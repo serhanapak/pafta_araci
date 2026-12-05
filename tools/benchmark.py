@@ -1,0 +1,228 @@
+"""Element-level accuracy benchmark against human ground truth.
+
+Ground truth is drawn by a person in a *copy* of the drawing, without looking
+at SCA output, on these layers:
+
+  GT_BOLGE  closed LWPOLYLINE/rectangle around one floor plan (analysis region)
+  GT_DIKEY  POINT at the centre of every column            (vertical element)
+  GT_PERDE  POINT at the centre of every shear wall          (vertical element)
+  GT_KIRIS  LINE along the axis of every beam (support face to face or centre to centre)
+
+The GT layers are removed from a temporary copy before SCA runs, so they can
+never act as evidence. Matching is one-to-one and greedy by distance:
+
+  vertical: GT point inside the detected contour, or within half its short side
+            of the detected centre (fallback when no contour is reported)
+  beam:     angle <= 5 deg, axis offset <= max(detected width, 30 cm),
+            overlap >= 50 % of the shorter axis
+
+Usage:
+  python tools/benchmark.py GT.dwg|GT.dxf --birim cm --kolon L1 [L2] --kiris L3 \
+        [--perde L4] [--aks L5] [--dwg-okuyucu acadsharp] [--json out.json]
+
+No accuracy figure is produced without ground truth; counts alone are never
+reported as accuracy.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+import tempfile
+import time
+import resource
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import ezdxf  # noqa: E402
+
+GT_LAYERS = {"GT_BOLGE", "GT_DIKEY", "GT_PERDE", "GT_KIRIS"}
+
+
+def _gt_oku(doc):
+    regions, verticals, beams = [], [], []
+    for e in doc.modelspace():
+        layer = str(e.dxf.get("layer", "")).upper()
+        if layer not in GT_LAYERS:
+            continue
+        t = e.dxftype()
+        if layer == "GT_BOLGE" and t in ("LWPOLYLINE", "POLYLINE"):
+            pts = [tuple(p[:2]) for p in (e.get_points("xy") if t == "LWPOLYLINE" else
+                                           [v.dxf.location for v in e.vertices])]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            regions.append((min(xs), min(ys), max(xs), max(ys)))
+        elif layer in ("GT_DIKEY", "GT_PERDE") and t in ("POINT", "CIRCLE"):
+            p = e.dxf.location if t == "POINT" else e.dxf.center
+            verticals.append({"xy": (float(p[0]), float(p[1])),
+                              "tur": "PERDE" if layer == "GT_PERDE" else "KOLON",
+                              "handle": e.dxf.handle})
+        elif layer == "GT_KIRIS" and t == "LINE":
+            beams.append({"p": tuple(e.dxf.start)[:2], "q": tuple(e.dxf.end)[:2], "handle": e.dxf.handle})
+    return regions, verticals, beams
+
+
+def _icinde(pt, poly):
+    x, y = pt
+    inside = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-300) + x1:
+            inside = not inside
+    return inside
+
+
+def _dikey_eslestir(gt, det, ham_per_cm):
+    pairs = []
+    for i, g in enumerate(gt):
+        for j, d in enumerate(det):
+            c = d["merkez"]
+            dist = math.dist(g["xy"], c)
+            contour = [tuple(map(float, p[:2])) for p in (d.get("source_contour_wcs_raw") or [])]
+            ok = (_icinde(g["xy"], contour) if len(contour) >= 3
+                  else dist <= max(float(d.get("kisa_kenar") or 0) / 2, 15 * ham_per_cm))
+            if ok:
+                pairs.append((dist, i, j))
+    return _greedy(pairs)
+
+
+def _kiris_eslestir(gt, det, ham_per_cm):
+    pairs = []
+    for i, g in enumerate(gt):
+        gp, gq = g["p"], g["q"]
+        gl = math.dist(gp, gq)
+        if gl <= 0:
+            continue
+        u = ((gq[0] - gp[0]) / gl, (gq[1] - gp[1]) / gl)
+        for j, d in enumerate(det):
+            dp, dq = d["p"], d["q"]
+            dl = math.dist(dp, dq)
+            if dl <= 0:
+                continue
+            v = ((dq[0] - dp[0]) / dl, (dq[1] - dp[1]) / dl)
+            if abs(u[0] * v[1] - u[1] * v[0]) > math.sin(math.radians(5)):
+                continue
+            n = (-u[1], u[0])
+            mid = ((dp[0] + dq[0]) / 2, (dp[1] + dq[1]) / 2)
+            offset = abs((mid[0] - gp[0]) * n[0] + (mid[1] - gp[1]) * n[1])
+            if offset > max(d.get("genislik") or 0, 30 * ham_per_cm):
+                continue
+            s = sorted(((x[0] - gp[0]) * u[0] + (x[1] - gp[1]) * u[1]) for x in (dp, dq))
+            overlap = min(gl, s[1]) - max(0.0, s[0])
+            if overlap < 0.5 * min(gl, dl):
+                continue
+            pairs.append((offset, i, j))
+    return _greedy(pairs)
+
+
+def _greedy(pairs):
+    used_i, used_j, matches = set(), set(), []
+    for dist, i, j in sorted(pairs):
+        if i in used_i or j in used_j:
+            continue
+        used_i.add(i); used_j.add(j); matches.append((i, j, dist))
+    return matches
+
+
+def _metrik(n_gt, n_det, n_tp):
+    p = n_tp / n_det if n_det else None
+    r = n_tp / n_gt if n_gt else None
+    f1 = 2 * p * r / (p + r) if p and r else (0.0 if p is not None and r is not None else None)
+    return {"gt": n_gt, "tespit": n_det, "TP": n_tp, "FP": n_det - n_tp, "FN": n_gt - n_tp,
+            "precision": p, "recall": r, "f1": f1}
+
+
+def calistir(args):
+    from pafta.kat import KatPaftasi
+
+    source = Path(args.gt)
+    tmp_owner = None
+    if source.suffix.lower() == ".dwg":
+        from pafta.dwg_okuyucu import acadsharp_dxf_hazirla
+        tmp_owner, path, _ = acadsharp_dxf_hazirla(source)
+        source = Path(path)
+    doc = ezdxf.readfile(source)
+    regions, gt_v, gt_b = _gt_oku(doc)
+    if len(regions) != 1:
+        raise SystemExit(f"GT_BOLGE katmanında tam olarak bir kapalı dikdörtgen olmalı (bulunan: {len(regions)})")
+    region = regions[0]
+    for e in [e for e in doc.modelspace() if str(e.dxf.get("layer", "")).upper() in GT_LAYERS]:
+        doc.modelspace().delete_entity(e)
+    work = Path(tempfile.mkdtemp(prefix="sca-bench-"))
+    clean = work / "kaynak_gt_siz.dxf"
+    doc.saveas(clean)
+
+    roles = {"KOLON": args.kolon, "KIRIS": args.kiris, "PERDE": args.perde or [], "AKS": args.aks or []}
+    t0 = time.perf_counter()
+    with KatPaftasi(clean, secimler=roles, birim_zorla=args.birim, analiz_bolgesi=region) as kp:
+        rapor = kp.temizle(work / "cikti.dxf").to_dict()
+        ham_per_cm = kp.ayar.olcek_modeli.ham_birim_per_cm
+    sure = time.perf_counter() - t0
+    # macOS reports ru_maxrss in bytes, Linux in kilobytes.
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    tepe_mb = rss / 1e6 if sys.platform == "darwin" else rss / 1e3
+
+    det_v = [{"merkez": tuple(map(float, x["merkez"][:2])), "kisa_kenar": x.get("kisa_kenar"),
+              "source_contour_wcs_raw": x.get("source_contour_wcs_raw"), "sinif": x["sinif"],
+              "handle": x.get("kaynak_handle")} for x in rapor["dikey_elemanlar"]]
+    vm = _dikey_eslestir(gt_v, det_v, ham_per_cm)
+    sinif_dogru = sum(
+        1 for i, j, _ in vm
+        if (gt_v[i]["tur"] == "KOLON" and det_v[j]["sinif"] == "KOLON")
+        or (gt_v[i]["tur"] == "PERDE" and det_v[j]["sinif"] == "PERDE_ADAYI"))
+
+    def beams(guvenler):
+        out = []
+        for x in rapor["kiris_adaylari"]:
+            if x["guven"] not in guvenler:
+                continue
+            g = x["geometri"]
+            out.append({"p": tuple(map(float, g[0][:2])), "q": tuple(map(float, g[-1][:2])),
+                        "genislik": None, "guven": x["guven"], "handle": x["kaynak_handle"]})
+        return out
+
+    sonuc = {
+        "dosya": Path(args.gt).name, "bolge": region, "birim": args.birim,
+        "sure_s": round(sure, 2), "tepe_rss_mb": round(tepe_mb, 1),
+        "dikey": {**_metrik(len(gt_v), len(det_v), len(vm)),
+                  "sinif_dogru_eslesen_icinde": sinif_dogru,
+                  "ortalama_merkez_hatasi_cm": (sum(d for *_, d in vm) / len(vm) / ham_per_cm) if vm else None,
+                  "FN_gt_handle": [gt_v[i]["handle"] for i in set(range(len(gt_v))) - {i for i, *_ in vm}],
+                  "FP_sca_handle": [det_v[j]["handle"] for j in set(range(len(det_v))) - {j for _, j, _ in vm}]},
+    }
+    for ad, guvenler in (("kiris_geometrik", {"GEOMETRIK"}), ("kiris_tum_adaylar", {"GEOMETRIK", "BELIRSIZ"})):
+        det_b = beams(guvenler)
+        bm = _kiris_eslestir(gt_b, det_b, ham_per_cm)
+        sonuc[ad] = {**_metrik(len(gt_b), len(det_b), len(bm)),
+                     "FN_gt_handle": [gt_b[i]["handle"] for i in set(range(len(gt_b))) - {i for i, *_ in bm}],
+                     "FP_sca_handle": [det_b[j]["handle"] for j in set(range(len(det_b))) - {j for _, j, _ in bm}]}
+    if tmp_owner is not None:
+        tmp_owner.cleanup()
+    return sonuc
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("gt")
+    ap.add_argument("--birim", choices=["mm", "cm", "m"], required=True)
+    ap.add_argument("--kolon", nargs="+", required=True)
+    ap.add_argument("--kiris", nargs="+", required=True)
+    ap.add_argument("--perde", nargs="*")
+    ap.add_argument("--aks", nargs="*")
+    ap.add_argument("--json")
+    args = ap.parse_args(argv)
+    sonuc = calistir(args)
+    text = json.dumps(sonuc, ensure_ascii=False, indent=2, default=str)
+    if args.json:
+        Path(args.json).write_text(text)
+    for key in ("dikey", "kiris_geometrik", "kiris_tum_adaylar"):
+        m = sonuc[key]
+        fmt = lambda v: "-" if v is None else f"{v:.3f}"
+        print(f"{key:18s} GT={m['gt']:4d} tespit={m['tespit']:4d} TP={m['TP']:4d} FP={m['FP']:4d} "
+              f"FN={m['FN']:4d} P={fmt(m['precision'])} R={fmt(m['recall'])} F1={fmt(m['f1'])}")
+    print(f"süre {sonuc['sure_s']} s, tepe RSS {sonuc['tepe_rss_mb']} MB")
+
+
+if __name__ == "__main__":
+    main()
