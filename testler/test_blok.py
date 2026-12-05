@@ -1,10 +1,6 @@
-from pathlib import Path
-
 import ezdxf
 
 from pafta.blok import blok_tani
-
-KOK = Path(__file__).resolve().parent.parent
 
 
 def test_normal_blok():
@@ -114,8 +110,11 @@ def test_donus_acisi():
     )
 
 
-def test_gercekci_dxf():
-    doc = ezdxf.readfile(KOK / "gercekci_kat.dxf")
+def test_coklu_blok_yerlesimi_sentetik_dxf():
+    doc = ezdxf.new()
+    doc.blocks.new("K3060")
+    doc.modelspace().add_blockref("K3060", (0, 0))
+    doc.modelspace().add_blockref("K3060", (100, 100))
 
     sonuc = blok_tani(doc)
 

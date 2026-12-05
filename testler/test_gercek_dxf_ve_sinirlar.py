@@ -1,4 +1,3 @@
-import shutil
 import time
 from pathlib import Path
 import ezdxf
@@ -38,22 +37,23 @@ def test_kolonsuz_dxf_aks_uret_hata_bulgusu_verir(tmp_path):
     assert any(b.kod == "AKS_KOLON_YOK" or b.kod == "KOLON_BULUNAMADI" for b in rapor.bulgular)
 
 
-def test_gercek_ornek_pafta_yetersiz_geometrik_kanitta_durur(tmp_path):
-    """
-    Projedeki gerçek DXF paftasının bir kopyası üzerinde analiz ve temizleme çalıştırılır.
-    Orijinal dosyaya kesinlikle dokunulmaz.
-    """
-    kok = Path(__file__).resolve().parent.parent
-    orijinal = kok / "ornek_pafta" / "two-bay-slab-formwork-plan-plan-de-coffrage.dxf"
-    if not orijinal.exists():
-        return
+def _sentetik_mimari_mm_pafta(path):
+    doc = ezdxf.new()
+    doc.header["$INSUNITS"] = 4
+    doc.layers.new("ARCHITECTURE")
+    doc.modelspace().add_line((0, 0), (5000, 0), dxfattribs={"layer": "ARCHITECTURE"})
+    doc.modelspace().add_lwpolyline(
+        [(0, 1000), (4000, 1000), (4000, 3000), (0, 3000), (0, 1000)],
+        dxfattribs={"layer": "ARCHITECTURE"},
+    )
+    doc.saveas(path)
 
-    kopya = tmp_path / "kopya_ornek.dxf"
-    shutil.copy2(orijinal, kopya)
 
-    cikis = tmp_path / "sonuc_ornek.dxf"
+def test_sentetik_mimari_mm_pafta_yetersiz_geometrik_kanitta_durur(tmp_path):
+    kopya = tmp_path / "synthetic_architecture.dxf"
+    cikis = tmp_path / "sonuc.dxf"
+    _sentetik_mimari_mm_pafta(kopya)
 
-    # Dosyanın mm başlığı olsa da doğrulanmış kolon geometrisi yoksa otomatik durmalı.
     import pytest
     from pafta.birim import BirimBelirsizHatasi
 
@@ -63,18 +63,11 @@ def test_gercek_ornek_pafta_yetersiz_geometrik_kanitta_durur(tmp_path):
     assert not cikis.exists()
 
 
-def test_gercek_ornek_pafta_acik_birimle_basariyla_analiz_edilir(tmp_path):
-    """Gerçek pafta, birim açıkça seçildiğinde geçerli bir DXF çıktısı üretmelidir."""
-    import pytest
-
-    kok = Path(__file__).resolve().parent.parent
-    orijinal = kok / "ornek_pafta" / "two-bay-slab-formwork-plan-plan-de-coffrage.dxf"
-    if not orijinal.exists():
-        pytest.skip("Gerçek örnek DXF bu çalışma ağacında bulunmuyor")
-
-    kopya = tmp_path / "kopya_acik_birim.dxf"
+def test_sentetik_pafta_acik_birimle_basariyla_analiz_edilir(tmp_path):
+    """Sentetik pafta, birim açıkça seçildiğinde geçerli DXF üretmelidir."""
+    kopya = tmp_path / "synthetic_architecture.dxf"
     cikis = tmp_path / "sonuc_acik_birim.dxf"
-    shutil.copy2(orijinal, kopya)
+    _sentetik_mimari_mm_pafta(kopya)
 
     rapor = temizle(str(kopya), str(cikis), birim="mm")
 
@@ -153,13 +146,36 @@ def test_r12_ve_eksik_tablo_handle_yukseltme(tmp_path):
     # R12 $INSUNITS bilgisini saklamaz; bu test sürüm yükseltmesini doğruladığı
     # için santimetre birimi açıkça verilir.
     kp = KatPaftasi(giris, birim_zorla="cm")
-    kp.temizle()
-    rapor = kp.aks_uret(cikis)
+    kp.temizle(cikis)
+    rapor = kp.aks_uret(cikis, tahmini_aks_uret=True)
 
     assert cikis.exists()
     assert rapor.kolon_sayisi == 4
-    assert (rapor.dusey_aks_sayisi, rapor.yatay_aks_sayisi) == (2, 2)
+    assert (rapor.dusey_aks_sayisi, rapor.yatay_aks_sayisi) == (0, 0)
+    assert len(rapor.tahmini_akslar) == 4
+    output = ezdxf.readfile(cikis)
+    assert len(list(output.modelspace().query('LINE[layer=="AKS_TAHMIN"]'))) == 4
     assert ezdxf.readfile(cikis).dxfversion >= "AC1015"
+
+
+def test_r12_yukseltme_ozgun_modelspace_handle_iliskisini_korur(tmp_path):
+    import ezdxf
+    from pafta.kat import KatPaftasi
+
+    doc = ezdxf.new("R12")
+    doc.layers.new("KOLON")
+    circle = doc.modelspace().add_circle((0, 0), radius=20, dxfattribs={"layer": "KOLON"})
+    source_handle = circle.dxf.handle
+    source = tmp_path / "source_r12.dxf"
+    output = tmp_path / "upgraded_r12.dxf"
+    doc.saveas(source)
+
+    drawing = KatPaftasi(source, birim_zorla="cm")
+    report = drawing.temizle(output)
+    assert report.dikey_elemanlar
+    assert report.dikey_elemanlar[0]["kaynak_handle"] == source_handle
+    assert report.dikey_elemanlar[0]["analiz_handle"] != source_handle
+    assert report.dikey_elemanlar[0]["kaynak_handle_guveni"] == "DOGRULANDI"
 
 
 def test_dairesel_kolon_ve_cok_dilli_katmanlar(tmp_path):
@@ -208,7 +224,7 @@ def test_kapali_polyline_kiris_eksen_uretimi(tmp_path):
     doc.saveas(giris)
 
     kp = KatPaftasi(giris, birim_zorla="cm")
-    kp.temizle()
+    kp.temizle(cikis)
     rapor = kp.aks_uret(cikis)
 
     assert rapor.kolon_sayisi == 2

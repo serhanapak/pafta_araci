@@ -3,6 +3,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The test process may run on macOS without an AppKit session. Select Qt's
+# headless backend before any test module can create QApplication; the actual
+# desktop application continues to use the native Cocoa platform.
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
 import pytest
 
 KOK = Path(__file__).resolve().parent

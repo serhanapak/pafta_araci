@@ -66,13 +66,17 @@ def test_metre_ciziminde_aks_uretimi(tmp_path):
     cikis = tmp_path / "m_aks.dxf"
     doc.saveas(giris)
 
-    rapor = aks_uret(str(giris), str(cikis))
+    rapor = aks_uret(str(giris), str(cikis), tahmini_aks_uret=True)
 
     assert rapor.birim == "m"
-    assert rapor.dusey_aks_sayisi == 3
-    assert rapor.yatay_aks_sayisi == 2
-    assert rapor.aciklik_x == [4.0, 5.0]
-    assert rapor.aciklik_y == [5.0]
+    assert rapor.dusey_aks_sayisi == 0  # No source axes were drawn.
+    assert rapor.yatay_aks_sayisi == 0
+    assert len([axis for axis in rapor.tahmini_akslar if axis["yon"] == "D"]) == 3
+    assert len([axis for axis in rapor.tahmini_akslar if axis["yon"] == "Y"]) == 2
+    assert rapor.aciklik_x == []
+    assert rapor.aciklik_y == []
+    output = ezdxf.readfile(cikis)
+    assert len(list(output.modelspace().query('LINE[layer=="AKS_TAHMIN"]'))) == 5
 
 
 def test_farkli_katman_adlari_otomatik_taninir(tmp_path):

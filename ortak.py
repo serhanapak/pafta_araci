@@ -160,24 +160,61 @@ def kiris_ciftle(cizgiler, en_min, en_max, tol=0.05):
 
 
 def eksen_uzat(p, q, merkezler, yuz_max, tol_dik, tol_uc=TOL_UC):
-    yatay = abs(p[1] - q[1]) < 1e-6
+    """Extend a beam axis to nearby column centers along its own direction.
 
-    def uv(n):
-        return (n[0], n[1]) if yatay else (n[1], n[0])
-
-    (u0, v), (u1, _) = uv(p), uv(q)
-    lo, hi = min(u0, u1), max(u0, u1)
-    sol = sag = None
-    for c in merkezler:
-        cu, cv = uv(c)
-        if abs(cv - v) > tol_dik:
-            continue
-        if lo - yuz_max <= cu <= lo + tol_uc and (sol is None or cu > sol):
-            sol = cu
-        if hi - tol_uc <= cu <= hi + yuz_max and (sag is None or cu < sag):
-            sag = cu
-    if sol is not None:
-        lo = sol
-    if sag is not None:
-        hi = sag
-    return ((lo, v), (hi, v)) if yatay else ((v, lo), (v, hi))
+    ``tol_dik`` is the allowed transverse distance and ``yuz_max``/``tol_uc``
+    retain their historical longitudinal search meaning. Invalid or
+    numerically degenerate axes return ``None`` so callers cannot promote them
+    to reliable geometry.
+    """
+    try:
+        p = (float(p[0]), float(p[1]))
+        q = (float(q[0]), float(q[1]))
+        limits = (float(yuz_max), float(tol_dik), float(tol_uc))
+        if not all(math.isfinite(value) for value in (*p, *q, *limits)):
+            return None
+        yuz_max, tol_dik, tol_uc = limits
+        if yuz_max < 0 or tol_dik < 0 or tol_uc < 0:
+            return None
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        length = math.hypot(dx, dy)
+        coordinate_scale = max(abs(value) for value in (*p, *q))
+        if not math.isfinite(length) or length <= math.ulp(coordinate_scale) * 8:
+            return None
+        ux, uy = dx / length, dy / length
+        # Preserve the historical positive-X/positive-Y ordering for
+        # horizontal/vertical axes and make reversed source endpoints stable.
+        if ux < 0 or (ux == 0 and uy < 0):
+            p, q = q, p
+            ux, uy = -ux, -uy
+        nx, ny = -uy, ux
+        start_t, end_t = 0.0, length
+        nearest_start = nearest_end = None
+        for center in merkezler:
+            cx, cy = float(center[0]), float(center[1])
+            if not (math.isfinite(cx) and math.isfinite(cy)):
+                continue
+            rx, ry = cx - p[0], cy - p[1]
+            along = rx * ux + ry * uy
+            across = rx * nx + ry * ny
+            if abs(across) > tol_dik:
+                continue
+            if -yuz_max <= along <= tol_uc and (nearest_start is None or along > nearest_start):
+                nearest_start = along
+            if length - tol_uc <= along <= length + yuz_max and (nearest_end is None or along < nearest_end):
+                nearest_end = along
+        if nearest_start is not None:
+            start_t = nearest_start
+        if nearest_end is not None:
+            end_t = nearest_end
+        if not math.isfinite(start_t) or not math.isfinite(end_t) or end_t - start_t <= math.ulp(coordinate_scale) * 8:
+            return None
+        result = (
+            (p[0] + ux * start_t, p[1] + uy * start_t),
+            (p[0] + ux * end_t, p[1] + uy * end_t),
+        )
+        if not all(math.isfinite(value) for point in result for value in point):
+            return None
+        return result
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None

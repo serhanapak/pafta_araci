@@ -35,6 +35,8 @@ def test_siddet_eski_adi_ve_bulgu_ozeti_sozlesmesi():
 
 
 def test_rapor_json_eski_alanlari_ve_katman_dinamik_alanlarini_tasir():
+    import pytest
+
     rapor = AnalizRaporu(dosya_adi="kat.dxf", birim="mm", bulgular=[])
     rapor.birim_baslik = "mm"
     rapor.poly_kolon_sayisi = 3
@@ -49,6 +51,34 @@ def test_rapor_json_eski_alanlari_ve_katman_dinamik_alanlarini_tasir():
     assert veri["perde_eksen_sayisi"] == 2
     assert veri["bos_aks_kesisimi"] == [1, 2]
     assert veri["kolon_disi_uc_sayisi"] == 4
+
+    rapor.kiris_adaylari = [{
+        "ic_kanit": (np.array([np.nan, np.inf, -np.inf]), [np.float64(2.5)]),
+    }]
+    json_metni = rapor.to_json()
+    strict_veri = json.loads(
+        json_metni,
+        parse_constant=lambda token: (_ for _ in ()).throw(ValueError(token)),
+    )
+    assert strict_veri["kiris_adaylari"][0]["ic_kanit"] == [[None, None, None], [2.5]]
+
+    cyclic = []
+    cyclic.append(cyclic)
+    rapor.kiris_adaylari = cyclic
+    with pytest.raises(ValueError, match="döngüsel"):
+        rapor.to_json()
+
+    rapor.kiris_adaylari = [object()]
+    with pytest.raises(TypeError, match="desteklenmeyen değer türü"):
+        rapor.to_json()
+
+
+def test_dogrudan_olusturulan_rapor_bilinmeyen_birimle_serilestirilir():
+    rapor = AnalizRaporu()
+
+    assert rapor.birim is None
+    assert json.loads(rapor.to_json())["birim"] is None
+    assert "birim : bilinmiyor" not in rapor.konsol_raporu()
 
 
 def test_json_turkce_karakterleri_escape_etmeden_korur():

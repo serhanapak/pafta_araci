@@ -9,7 +9,7 @@ class AnalizRaporu:
     # Eski çağıranlar için alan adlarını, sırasını ve varsayılanları koru.
     dosya_adi: str = ""
     cikis_dosyasi: str = ""
-    birim: str = "cm"
+    birim: str | None = None
     birim_baslik: str | None = None
     birim_medyan: float | None = None
     katmanlar: dict = field(default_factory=dict)
@@ -27,6 +27,10 @@ class AnalizRaporu:
     # Aks bilgileri
     dusey_aks_sayisi: int = 0
     yatay_aks_sayisi: int = 0
+    # A source axis may be represented by many fragmented LINE entities.
+    # These are intentionally separate from distinct axis coordinates.
+    kaynak_aks_cizgi_nesne_sayisi: int = 0
+    benzersiz_kaynak_aks_sayisi: int = 0
     aciklik_x: list[float] = field(default_factory=list)
     aciklik_y: list[float] = field(default_factory=list)
     bos_aks_kesisimi: int = 0
@@ -47,6 +51,82 @@ class AnalizRaporu:
     kolon_sonuc: object | None = None
     kiris_sonuc: object | None = None
     perde_sonuc: object | None = None
+    analiz_bolgesi: tuple | None = None
+    bolge_politikasi: str | None = None
+    bolge_nesneleri: dict | None = None
+    guvenilir_kiris_sayisi: int = 0
+    belirsiz_kiris_sayisi: int = 0
+    kiris_adaylari: list = field(default_factory=list)
+    kiris_sayisi_anlami: str = "geometrik ve belirsiz aday toplamı"
+    dikey_elemanlar: list = field(default_factory=list)
+    dikey_sinif_sayilari: dict = field(default_factory=dict)
+    # None means the vertical-element analysis was not run (e.g. aks-only API).
+    tekil_dikey_geometri_adedi: int | None = None
+    kolon_perde_sayilari_anlami: str = ('Kolon ve perde sayıları geometri adaylarıdır, fiziksel eleman adedi değildir; '
+                                        'tekil LINE perde sınırı kayıtları perde_sayisi alanına katılmaz')
+    kiris_kanit_ozeti: dict = field(default_factory=dict)
+    birim_insunits_kodu: int | None = None
+    birim_secim_kaynagi: str | None = None
+    birim_durumu: str | None = None
+    birim_guven_aciklamasi: str | None = None
+    birim_olcum_adedi: int | None = None
+    birim_fiziksel_gozlem_adedi: int | None = None
+    birim_bagimsiz_kaynak_adedi: int | None = None
+    birim_geometrik_adayi: str | None = None
+    # Additive shared-layer shape findings; not included in physical/legacy
+    # column or wall counters. Kept last to preserve positional construction.
+    geometrik_perde_adaylari: list = field(default_factory=list)
+    # Unclassified source-line geometry; never included in source axis counts.
+    kaynak_aks_adaylari: list = field(default_factory=list)
+    aks_kaynagi: str = "tahmin"
+    # Column-center estimates are explicit and separate from source geometry.
+    tahmini_akslar: list = field(default_factory=list)
+    # Optional DWG reader provenance; absent for direct DXF analysis.
+    dwg_okuyucu_ozeti: dict | None = None
+    # Additive scale provenance. Legacy ``birim`` remains the selected
+    # physical target unit; coordinates and geometry lengths remain raw WCS.
+    geometrik_olcu_birimi: str = "HAM_CAD_BIRIMI"
+    olcek_ham_birim_per_birim: float | None = None
+    olcek_kaynagi: str | None = None
+    kalibrasyon_durumu: str | None = None
+    kalibrasyon_referans_adedi: int = 0
+    kalibrasyon_bagimsiz_referans_adedi: int = 0
+    kalibrasyon_tekrar_adedi: int = 0
+    kalibrasyon_katsayilari: list = field(default_factory=list)
+    kalibrasyon_tutarlilik_toleransi: float | None = None
+    kalibrasyon_tolerans_gerekcesi: str | None = None
+    kalibrasyon_referanslari: list = field(default_factory=list)
+    kalibrasyon_fiziksel_dogrulama_beyanli: bool = False
+    kalibrasyon_fiziksel_referans_adedi: int = 0
+    # Additive source-topology findings; kept last to preserve positional API.
+    kiris_sembolleri: list = field(default_factory=list)
+    # Standalone LINEs can be boundary observations; they are not counted as
+    # independent wall geometries. The legacy ``perde_sayisi`` stays a
+    # geometric-candidate count, never a physical wall count.
+    perde_cizgi_siniri_kaydi_sayisi: int = 0
+    kolon_hatch_adayi_sayisi: int = 0
+    # Physical prescreens are separate from raw-coordinate geometry analysis.
+    fiziksel_on_kontrol_durumu: str = "DEGERLENDIRILMEDI"
+    fiziksel_on_kontrol_gerekcesi: str | None = None
+    fiziksel_olcu_guveni: str = "DEGERLENDIRILEMEDI"
+    fiziksel_olcu_guveni_gerekcesi: str | None = None
+    geometrik_tolerans_birim_uyarisi: str | None = None
+    aks_duzeni_durumu: str = "BELIRLENEMEDI"
+    # Spatially selected DIMSTYLE/DIMLFAC evidence is diagnostic only; it is
+    # never treated as a physical calibration by itself.
+    bolgesel_olcek_baglamlari: list = field(default_factory=list)
+    # Region-local source drawing language observations; no automatic physical
+    # labels are treated as user-verified training data.
+    bolgesel_cizim_profili: dict | None = None
+    dikey_cizim_profili: dict | None = None
+    # Structured human-review candidates. Human truth remains empty until an
+    # engineer records an explicit review.
+    manuel_inceleme_kuyrugu: dict | None = None
+    # Exploded dimension graphics are drawing-internal scale hypotheses only.
+    patlatilmis_olcu_kanitlari: dict | None = None
+
+    olcu_kanit_duzeyi: str = "DOGRULANMAMIS_OLCEK"
+    cizim_ici_olcu_guveni: str = "DEGERLENDIRILEMEDI"
 
     def bulgu_ozeti(self) -> dict:
         """Return the legacy severity counts (BILGI/UYARI/HATA)."""
@@ -63,22 +143,141 @@ class AnalizRaporu:
         return sonuc
 
     def to_json(self, indent: int = 2) -> str:
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent)
+        return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent, allow_nan=False)
 
     def konsol_raporu(self) -> str:
         lines = [
             f"giriş : {self.dosya_adi}",
-            f"KOLON : {self.kolon_sayisi} adet ({self.poly_kolon_sayisi} polyline + {self.blok_kolon_sayisi} blok) | "
+            f"KOLON : {self.kolon_sayisi} adet geometrik aday ({self.poly_kolon_sayisi} polyline/circle/line-loop + "
+            f"{self.kolon_hatch_adayi_sayisi} modelspace HATCH + {self.blok_kolon_sayisi} blok) | "
             f"açık->kapalı {self.acik_kolon_kapatilan} | çakışık silinen {self.cakisik_kolon_silinen} | "
             f"geçersiz silinen {self.gecersiz_kolon_silinen} | çakışık blok (silinmedi) {self.cakisik_blok_sayisi}",
-            f"KİRİŞ : {self.kiris_sayisi} adet | çift çizgiden eksen {self.cift_cizgi_eksen_sayisi} | "
+            f"KİRİŞ : {self.kiris_sayisi} adet aday | çift çizgiden eksen {self.cift_cizgi_eksen_sayisi} | "
             f"tek çizgi {self.tek_cizgi_sayisi} | uç yakalanan {self.uc_yakalanan_kiris} | "
             f"çakışık silinen {self.cakisik_kiris_silinen} | sıfır boy silinen {self.sifir_boy_kiris_silinen} | "
             f"kolon dışı uç {self.kolon_disi_uc_sayisi}",
             *(
-                [f"PERDE : {self.perde_sayisi} adet | eksen {self.perde_eksen_sayisi}"]
+                [f"PERDE : {self.perde_sayisi} kapalı/outline geometri adayı | eksen {self.perde_eksen_sayisi}"]
                 if self.perde_sayisi else []
             ),
             f"çıkış : {self.cikis_dosyasi}",
         ]
+        if self.geometrik_perde_adaylari:
+            lines.append(
+                f"ortak katman bileşik kesit inceleme adayları: {len(self.geometrik_perde_adaylari)} "
+                "(geometrik şekil kaydı; fiziksel perde türü doğrulanmadı)"
+            )
+        if self.tahmini_akslar:
+            lines.append(
+                f"aks tahmini : {len(self.tahmini_akslar)} adet kolon merkezinden türetildi; "
+                "kaynak aks değildir ve doğrulanmamıştır"
+            )
+        if self.kaynak_aks_adaylari:
+            lines.append(
+                f"kaynak aks geometrisi inceleme adayı: {len(self.kaynak_aks_adaylari)}; "
+                "aks sayısına dahil değildir"
+            )
+        if self.aks_kaynagi == "kaynak":
+            lines.append(
+                f"kaynak akslar: {self.kaynak_aks_cizgi_nesne_sayisi} LINE kaynak gözlemi | "
+                f"{self.benzersiz_kaynak_aks_sayisi} benzersiz koordinat doğrultusu "
+                f"({self.dusey_aks_sayisi} düşey, {self.yatay_aks_sayisi} yatay)"
+            )
+        if self.analiz_bolgesi is not None:
+            lines.append(f"analiz bölgesi : {self.analiz_bolgesi} | politika: {self.bolge_politikasi}")
+            lines.append(f"dışlanan nesneler : {self.bolge_nesneleri['dislanan_turler']} | nedenler: {self.bolge_nesneleri['dislanma_nedenleri']}")
+        if self.birim_secim_kaynagi:
+            lines.append(
+                f"birim : {self.birim or 'bilinmiyor'} | başlık $INSUNITS={self.birim_insunits_kodu} "
+                f"({self.birim_baslik or 'tanınmıyor'}) "
+                f"| karar kaynağı: {self.birim_secim_kaynagi} | durum: {self.birim_durumu}"
+            )
+        lines.append("geometri ve WCS koordinatları: ham CAD birimi")
+        lines.append(
+            f"fiziksel ön kontrol: {self.fiziksel_on_kontrol_durumu}"
+            + (f" | {self.fiziksel_on_kontrol_gerekcesi}" if self.fiziksel_on_kontrol_gerekcesi else "")
+        )
+        if self.geometrik_tolerans_birim_uyarisi:
+            lines.append(f"geometrik eşleştirme ölçek uyarısı: {self.geometrik_tolerans_birim_uyarisi}")
+        if self.cizim_ici_olcu_guveni != "DEGERLENDIRILEMEDI":
+            lines.append(
+                "Çizim içi kesit ölçüleri: kullanıcı doğrulamalı proje ölçeği; "
+                "bağımsız fiziksel doğrulama ve TBDY uygunluk sonucu değildir."
+            )
+        if self.kalibrasyon_durumu:
+            lines.append(
+                f"özel ölçek: 1 {self.birim} = {self.olcek_ham_birim_per_birim:.12g} ham CAD birimi "
+                f"| durum: {self.kalibrasyon_durumu} | referans: {self.kalibrasyon_referans_adedi} "
+                f"(farklı WCS aralığı: {self.kalibrasyon_bagimsiz_referans_adedi}; "
+                "kaynakların bağımsızlığı doğrulanmadı)"
+            )
+        lines.append(f"kiriş adayları : {self.guvenilir_kiris_sayisi} geometrik eşleşme | {self.belirsiz_kiris_sayisi} belirsiz")
+        kanit = self.kiris_kanit_ozeti
+        if not kanit and self.kiris_adaylari:
+            adaylar = self.kiris_adaylari
+            kanit = {
+                "geometrik_cift_adedi": sum(a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT" for a in adaylar),
+                "kaynakta_eslesen_etiket_adedi": sum(a.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") == "KAYNAKTA_ESLESTI" for a in adaylar),
+                "etiket_belirsiz_adedi": sum(a.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") != "KAYNAKTA_ESLESTI" for a in adaylar),
+                "uc_destegi_belirsiz_adedi": sum(a.get("kanitlar", {}).get("uc_destegi", {}).get("durum") == "BELIRSIZ" for a in adaylar),
+                "fiziksel_kiris_dogrulanan_adedi": 0,
+            }
+        if kanit:
+            lines.append(
+                "kiriş kanıtları: "
+                f"geometrik çift={kanit.get('geometrik_cift_adedi', 0)} | "
+                f"kaynak KZ eşleşmesi={kanit.get('kaynakta_eslesen_etiket_adedi', 0)} | "
+                f"etiket belirsiz={kanit.get('etiket_belirsiz_adedi', 0)} | "
+                f"uç desteği belirsiz={kanit.get('uc_destegi_belirsiz_adedi', 0)} | "
+                f"fiziksel kiriş doğrulandı={kanit.get('fiziksel_kiris_dogrulanan_adedi', 0)}"
+            )
+            lines.append("not: kiris_sayisi ve guvenilir_kiris_sayisi fiziksel kiriş adedi değildir.")
+        lines.append(
+            f"motor aday sayaçları: kolon={self.kolon_sayisi} | perde={self.perde_sayisi} "
+            "(bağımsız motor sonuçları; tekil eleman sayısı değildir)"
+        )
+        if self.perde_cizgi_siniri_kaydi_sayisi:
+            lines.append(
+                f"perde sınırı olarak incelenen tekil LINE kaydı: {self.perde_cizgi_siniri_kaydi_sayisi} "
+                "(fiziksel perde sayısına dahil edilmedi; tek/çift sınır çizgileri belirsizdir)"
+            )
+        if self.tekil_dikey_geometri_adedi is not None:
+            lines.append(
+                f"tekil dikey geometri: {self.tekil_dikey_geometri_adedi} aday "
+                "(kesin yapı elemanı adedi değildir)"
+            )
+        if self.dikey_sinif_sayilari:
+            lines.append(f"düşey eleman adayları : {self.dikey_sinif_sayilari} (kesin yapı türü değildir)")
+        if (
+            self.birim_baslik
+            and self.birim_baslik != self.birim
+            and not any(b.kod == "BIRIM_SECIM_BASLIK_CELISKISI" for b in self.bulgular)
+        ):
+            lines.append(f"UYARI: seçilen birim {self.birim}, DXF başlığı {self.birim_baslik}; birim doğrulanmadı")
+
+        # JSON'daki bulguları standart metin raporunda da göster. Aynı kod ve
+        # mesajla tekrarlanan bulguları adet ve örnek handle'larla grupla.
+        bulgu_gruplari = {}
+        for bulgu in self.bulgular:
+            if bulgu.siddet not in ("UYARI", "HATA"):
+                continue
+            mesaj = bulgu.mesaj or "Açıklama yok"
+            anahtar = (bulgu.siddet, bulgu.kod, mesaj)
+            grup = bulgu_gruplari.setdefault(anahtar, {"adet": 0, "handlelar": []})
+            grup["adet"] += 1
+            if bulgu.handle and bulgu.handle not in grup["handlelar"]:
+                grup["handlelar"].append(bulgu.handle)
+
+        if bulgu_gruplari:
+            lines.append("UYARILAR VE DIŞLAMALAR:")
+            for (siddet, kod, mesaj), grup in bulgu_gruplari.items():
+                satir = f"- {siddet} {kod} ({grup['adet']}): {mesaj}"
+                handlelar = grup["handlelar"]
+                if handlelar:
+                    ornekler = ", ".join(handlelar[:4])
+                    kalan = len(handlelar) - 4
+                    if kalan > 0:
+                        ornekler += f", +{kalan}"
+                    satir += f" [handle: {ornekler}]"
+                lines.append(satir)
         return "\n".join(lines)

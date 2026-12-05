@@ -49,13 +49,18 @@ def test_temizle_ve_aks_uret_python_api_rapor_dondurur(tmp_path):
     assert veri["cikis_dosyasi"] == str(cikis_t)
 
     # API çağrısı: aks_uret
-    rapor_a = aks_uret(str(cikis_t), str(cikis_a), birim="cm")
+    rapor_a = aks_uret(str(cikis_t), str(cikis_a), birim="cm", tahmini_aks_uret=True)
     assert isinstance(rapor_a, AnalizRaporu)
-    assert rapor_a.dusey_aks_sayisi == 2
-    assert rapor_a.yatay_aks_sayisi == 1
+    assert rapor_a.dusey_aks_sayisi == 0
+    assert rapor_a.yatay_aks_sayisi == 0
+    assert len(rapor_a.tahmini_akslar) == 3
+    visible_estimates = sum(axis["varsayilan_tam_boy_gorunur"] for axis in rapor_a.tahmini_akslar)
+    assert len(list(ezdxf.readfile(cikis_a).modelspace().query('LINE[layer=="AKS_TAHMIN"]'))) == visible_estimates
     aks_json = json.loads(rapor_a.to_json())
-    assert aks_json["dusey_aks_sayisi"] == 2
-    assert aks_json["yatay_aks_sayisi"] == 1
+    assert aks_json["dusey_aks_sayisi"] == 0
+    assert aks_json["yatay_aks_sayisi"] == 0
+    assert len(aks_json["tahmini_akslar"]) == 3
+    assert aks_json["aciklik_x"] == []
     assert aks_json["aciklik_x"] == rapor_a.aciklik_x
 
 
@@ -81,3 +86,104 @@ def test_cli_json_argumani_gecerli_json_uretir(tmp_path):
     veri = json.loads(r.stdout)
     assert veri["kolon_sayisi"] == 1
     assert "bulgular" in veri
+
+
+def test_cli_boZuk_dxf_hatasini_traceback_olmadan_bildirir(tmp_path):
+    source = tmp_path / "invalid.dxf"
+    source.write_bytes(b"this is not a DXF document\n")
+    output = tmp_path / "out.dxf"
+    root = Path(__file__).resolve().parent.parent
+
+    for script in (root / "temizle.py", root / "aks.py"):
+        result = subprocess.run(
+            [sys.executable, str(script), str(source), str(output), "--birim", "cm"],
+            capture_output=True, text=True,
+        )
+        assert result.returncode != 0
+        assert "HATA:" in result.stderr
+        assert "Traceback" not in result.stderr
+        assert not output.exists()
+
+
+def test_standart_cli_perde_dislamalarini_ve_birim_celiskisini_gosterir(tmp_path, capsys):
+    from ezdxf.xclip import XClip
+
+    doc = ezdxf.new("AC1015")
+    doc.header["$INSUNITS"] = 4
+    for layer in ("KOLON", "KIRIS", "AKS", "PERDE"):
+        doc.layers.add(layer)
+
+    # Düzlem doğrultusu desteklenmeyen Hatch, perde adayı olarak sayılmamalı
+    # ve standart metin raporunda dışlama nedeni görünmelidir.
+    hatch = doc.modelspace().add_hatch(
+        dxfattribs={"layer": "PERDE", "extrusion": (0, 0.6, 0.8)}
+    )
+    hatch.paths.add_polyline_path(
+        [(0, 0), (30, 0), (30, 180), (0, 180)], is_closed=True
+    )
+
+    leaf = doc.blocks.new("CLI_WALL_LEAF")
+    leaf.add_lwpolyline(
+        [(0, 0), (30, 0), (30, 180), (0, 180)],
+        close=True,
+        dxfattribs={"layer": "PERDE"},
+    )
+    nested = doc.blocks.new("CLI_WALL_NESTED")
+    nested.add_blockref("CLI_WALL_LEAF", (0, 0), dxfattribs={"layer": "PERDE"})
+    doc.modelspace().add_blockref("CLI_WALL_NESTED", (500, 0), dxfattribs={"layer": "0"})
+
+    clipped = doc.modelspace().add_blockref(
+        "CLI_WALL_LEAF", (1000, 0), dxfattribs={"layer": "PERDE"}
+    )
+    XClip(clipped).set_block_clipping_path(
+        [(0, 0), (100, 0), (100, 100), (0, 100)]
+    )
+
+    source = tmp_path / "perde_dislamalari.dxf"
+    output = tmp_path / "perde_dislamalari_out.dxf"
+    doc.saveas(source)
+
+    rapor = temizle(
+        str(source),
+        str(output),
+        katman_secimleri={
+            "KOLON": ["KOLON"],
+            "KIRIS": ["KIRIS"],
+            "AKS": ["AKS"],
+            "PERDE": ["PERDE"],
+        },
+        birim="cm",
+    )
+    console = capsys.readouterr().out
+    json_bulgulari = rapor.to_dict()["bulgular"]
+
+    expected = {
+        "PERDE_HATCH_GECERSIZ",
+        "PERDE_IC_ICE_INSERT_DESTEKLENMIYOR",
+        "PERDE_INSERT_XCLIP_DESTEKLENMIYOR",
+        "BIRIM_SECIM_BASLIK_CELISKISI",
+    }
+    assert expected <= {b["kod"] for b in json_bulgulari}
+    assert all(code in console for code in expected)
+    assert all(
+        b["mesaj"] in console
+        for b in json_bulgulari
+        if b["siddet"] in ("UYARI", "HATA")
+    )
+    assert console.count("BIRIM_SECIM_BASLIK_CELISKISI") == 1
+    assert "birim doğrulanmadı" in console
+
+
+def test_konsol_bulgulari_tekrarlari_kod_ve_adetle_ozetler():
+    from pafta.hata import Bulgu
+
+    report = AnalizRaporu(bulgular=[
+        Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", "HATCH doğrulanamadı", handle="A1"),
+        Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", "HATCH doğrulanamadı", handle="A2"),
+    ])
+
+    console = report.konsol_raporu()
+
+    assert console.count("PERDE_HATCH_GECERSIZ") == 1
+    assert "(2)" in console
+    assert "HATCH doğrulanamadı" in console

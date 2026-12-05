@@ -1,0 +1,223 @@
+import hashlib
+import json
+import subprocess
+
+import ezdxf
+import pytest
+
+import pafta.kat as kat_mod
+import pafta.dwg_okuyucu as dwg_mod
+from pafta.kat import KatPaftasi
+from pafta.dwg_okuyucu import DwgDonusumHatasi
+
+
+class _TempOwner:
+    def __init__(self):
+        self.cleaned = False
+
+    def cleanup(self):
+        self.cleaned = True
+
+
+def test_dwg_reader_is_explicit_and_reports_provenance_without_touching_source(tmp_path, monkeypatch):
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"DWG fixture placeholder")
+    original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    converted = tmp_path / "converted.dxf"
+    doc = ezdxf.new()
+    doc.header["$INSUNITS"] = 4
+    doc.saveas(converted)
+    owner = _TempOwner()
+    summary = {
+        "reader": "ACadSharp", "source_commit": "d7fd6b0", "status": "converted_with_warnings",
+        "insunits": 4, "warning_count": 1, "warning_counts": {"Warning": 1},
+        "warning_samples": {"Warning": "non-geometric metadata notice"},
+        "entity_count_scope_note": "not proof of geometry loss",
+    }
+    monkeypatch.setattr(kat_mod, "acadsharp_dxf_hazirla", lambda _: (owner, converted, summary))
+
+    with pytest.raises(ValueError, match="açıkça seçin"):
+        KatPaftasi(source, birim_zorla="mm")
+
+    pafta = KatPaftasi(source, birim_zorla="mm", dwg_okuyucu="acadsharp")
+    report = pafta.temizle(tmp_path / "result.dxf")
+    assert report.dwg_okuyucu_ozeti["source_commit"] == "d7fd6b0"
+    assert "not proof of geometry loss" in report.dwg_okuyucu_ozeti["entity_count_scope_note"]
+    assert json.loads(report.to_json())["dwg_okuyucu_ozeti"]["reader"] == "ACadSharp"
+    assert [item.kod for item in report.bulgular].count("DWG_DONUSTURULDU") == 1
+    assert any(item.kod == "DWG_OKUYUCU_UYARISI" for item in report.bulgular)
+    assert report.birim_insunits_kodu == 4
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == original_hash
+
+    with pytest.raises(ValueError, match="çıkış yolu belirtin"):
+        pafta.temizle()
+    with pytest.raises(ValueError, match=r"\.dxf olmalıdır"):
+        pafta.aks_uret(source)
+    pafta.close()
+    assert owner.cleaned
+
+
+def test_dxf_input_keeps_existing_path_and_does_not_call_dwg_reader(tmp_path, monkeypatch):
+    source = tmp_path / "input.dxf"
+    ezdxf.new().saveas(source)
+
+    def fail(_):
+        raise AssertionError("DXF path must not call the optional DWG reader")
+
+    monkeypatch.setattr(kat_mod, "acadsharp_dxf_hazirla", fail)
+    pafta = KatPaftasi(source, birim_zorla="mm")
+    assert pafta.dwg_okuyucu is None
+    assert pafta.dwg_okuyucu_ozeti is None
+
+
+def test_dwgs_are_not_accepted_as_acadsharp_output_files(tmp_path, monkeypatch):
+    source = tmp_path / "input.dwg"
+    source.write_bytes(b"unchanged")
+    converted = tmp_path / "converted.dxf"
+    ezdxf.new().saveas(converted)
+    monkeypatch.setattr(
+        kat_mod,
+        "acadsharp_dxf_hazirla",
+        lambda _: (_TempOwner(), converted, {"reader": "ACadSharp", "status": "converted", "warning_counts": {}}),
+    )
+    pafta = KatPaftasi(source, birim_zorla="mm", dwg_okuyucu="acadsharp")
+    with pytest.raises(ValueError, match=r"\.dxf olmalıdır"):
+        pafta.temizle(source)
+    alias = tmp_path / "alias.dxf"
+    alias.symlink_to(source)
+    with pytest.raises(ValueError, match="aynı dosyaya"):
+        pafta.temizle(alias)
+    assert source.read_bytes() == b"unchanged"
+    pafta.close()
+
+
+def test_critical_reader_notice_blocks_partial_dwg_conversion(tmp_path, monkeypatch):
+    source = tmp_path / "broken.dwg"
+    source.write_bytes(b"unchanged")
+    payload = {
+        "status": "reader_error",
+        "notices": [{"type": "Error", "message": "Could not read graphical entity"}],
+    }
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["reader-test-double"])
+    monkeypatch.setattr(
+        dwg_mod.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 2, json.dumps(payload), ""),
+    )
+
+    with pytest.raises(DwgDonusumHatasi, match="Could not read graphical entity"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+@pytest.mark.parametrize(
+    ("status", "exit_code"),
+    [("converted", 3), ("writer_error", 0), ("failed", 0), ("converted", 2)],
+)
+def test_dwg_sidecar_status_and_exit_must_agree(tmp_path, monkeypatch, status, exit_code):
+    source = tmp_path / f"protocol-{status}-{exit_code}.dwg"
+    source.write_bytes(b"unchanged")
+    payload = {"status": status, "notices": []}
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["reader-test-double"])
+    monkeypatch.setattr(
+        dwg_mod.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], exit_code, json.dumps(payload), ""),
+    )
+
+    with pytest.raises(DwgDonusumHatasi, match="güvenli biçimde tamamlanmadı"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+def _mock_acadsharp_conversion(monkeypatch, output_entities, source_types,
+                               source_block_types=None, source_block_count=0):
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["reader-test-double"])
+
+    def run(command, **kwargs):
+        target = command[-1]
+        doc = ezdxf.new()
+        doc.header["$INSUNITS"] = 0
+        doc.header["$MEASUREMENT"] = 0
+        for kind in output_entities:
+            if kind == "LINE":
+                doc.modelspace().add_line((0, 0), (1, 1))
+        doc.saveas(target)
+        payload = {
+            "status": "converted", "notices": [], "insunits": 0, "measurement": 0,
+            "protocolVersion": 1,
+            "entityCount": sum(source_types.values()),
+            "modelspaceTypeCounts": source_types,
+            "blockDefinitionCount": source_block_count,
+            "blockEntityTypeCounts": source_block_types or {},
+        }
+        return subprocess.CompletedProcess(command, 0, json.dumps(payload), "")
+
+    monkeypatch.setattr(dwg_mod.subprocess, "run", run)
+
+
+def test_dwg_type_count_detects_critical_modelspace_geometry_loss(tmp_path, monkeypatch):
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"unchanged")
+    _mock_acadsharp_conversion(monkeypatch, [], {"LINE": 1})
+
+    with pytest.raises(DwgDonusumHatasi, match="modelspace geometrik nesne türü sayısı azaldı"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+def test_dwg_block_inventory_detects_missing_block_geometry(tmp_path, monkeypatch):
+    source = tmp_path / "block-loss.dwg"
+    source.write_bytes(b"unchanged")
+    _mock_acadsharp_conversion(
+        monkeypatch, [], {}, {"LINE": 1}, source_block_count=1,
+    )
+
+    with pytest.raises(DwgDonusumHatasi, match="blok geometrik envanteri azaldı"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+def test_dwg_matching_type_counts_are_partial_evidence_not_equivalence(tmp_path, monkeypatch):
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"unchanged")
+    _mock_acadsharp_conversion(monkeypatch, ["LINE"], {"LINE": 1})
+
+    owner, output, report = dwg_mod.acadsharp_dxf_hazirla(source)
+    assert report["geometry_equivalence"] == "PARTIAL_COUNTS_ONLY"
+    assert report["source_modelspace_entity_type_counts"] == {"LINE": 1}
+    assert report["dxf_modelspace_entity_type_counts"] == {"LINE": 1}
+    assert report["reader_protocol_version"] == 1
+    assert report["source_block_entity_type_counts"] == {}
+    assert report["requires_review"] is True
+    assert "do not prove" in report["entity_count_scope_note"]
+    owner.cleanup()
+    assert source.read_bytes() == b"unchanged"
+
+
+@pytest.mark.parametrize("payload", [
+    {"status": "converted", "notices": [], "entityCount": 1},
+    {"status": "converted", "notices": [], "protocolVersion": 0,
+     "entityCount": 1, "modelspaceTypeCounts": {"LINE": 1},
+     "blockDefinitionCount": 0, "blockEntityTypeCounts": {}},
+    {"status": "converted", "notices": [], "protocolVersion": 1,
+     "entityCount": 2, "modelspaceTypeCounts": {"LINE": 1},
+     "blockDefinitionCount": 0, "blockEntityTypeCounts": {}},
+])
+def test_dwg_conversion_rejects_missing_or_inconsistent_inventory_protocol(tmp_path, monkeypatch, payload):
+    source = tmp_path / "old-sidecar.dwg"
+    source.write_bytes(b"unchanged")
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["reader-test-double"])
+
+    def run(command, **kwargs):
+        output = ezdxf.new()
+        output.header["$INSUNITS"] = 0
+        output.header["$MEASUREMENT"] = 0
+        output.modelspace().add_line((0, 0), (1, 1))
+        output.saveas(command[-1])
+        return subprocess.CompletedProcess(command, 0, json.dumps(payload), "")
+
+    monkeypatch.setattr(dwg_mod.subprocess, "run", run)
+    with pytest.raises(DwgDonusumHatasi, match="eski veya tutarsız envanter protokolü"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"

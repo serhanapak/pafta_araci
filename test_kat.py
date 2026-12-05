@@ -10,8 +10,11 @@ from ortak import (AKS_KATMAN, KIRIS_KATMAN, KOLON_KATMAN, katmandakiler,
 @pytest.fixture(scope="module")
 def kat_dizini(tmp_path_factory, calistir):
     d = tmp_path_factory.mktemp("kat")
-    for betik in ("uret_kat.py", "boz.py", "temizle.py", "aks.py"):
+    for betik in ("uret_kat.py", "boz.py", "temizle.py"):
         calistir(betik, d)
+    # Center-derived axes are an explicit, separate estimate layer; they are
+    # not source axes and are only written when requested.
+    calistir("aks.py", d, "--tahmini-akslar")
     return d
 
 
@@ -89,15 +92,18 @@ def test_temiz_cakisik_kiris(temiz):
 
 # aks dosyası
 def test_aks_cizgisi(aks):
-    assert len(katmandakiler(aks, "LINE", [AKS_KATMAN])) == 10
+    assert len(katmandakiler(aks, "LINE", [AKS_KATMAN])) == 0
+    assert len(katmandakiler(aks, "LINE", ["AKS_TAHMIN"])) == 10
 
 
 def test_aks_balonu(aks):
-    assert len(katmandakiler(aks, "CIRCLE", [AKS_KATMAN])) == 10
+    assert len(katmandakiler(aks, "CIRCLE", [AKS_KATMAN])) == 0
+    assert len(katmandakiler(aks, "CIRCLE", ["AKS_TAHMIN"])) == 10
 
 
 def test_aks_yazisi(aks):
-    assert len(katmandakiler(aks, "TEXT", [AKS_KATMAN])) == 10
+    assert len(katmandakiler(aks, "TEXT", [AKS_KATMAN])) == 0
+    assert len(katmandakiler(aks, "TEXT", ["AKS_TAHMIN"])) == 10
 
 
 def test_aks_dosyasinda_kolon(aks):

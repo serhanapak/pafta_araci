@@ -1,6 +1,7 @@
 from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
+import math
 
 
 class Kategori(str, Enum):
@@ -16,11 +17,19 @@ SIDDET = ("BILGI", "UYARI", "HATA")
 SIDDETLER = SIDDET
 
 
+class AnalizIptalEdildi(Exception):
+    """Cooperative cancellation requested at a safe analysis-loop boundary."""
+
+
 class HataKodu:
     DOSYA_OKUNDU = ("DOSYA_OKUNDU", Kategori.ISLEMSEL, "Dosya başarıyla okundu ve ayrıştırıldı.")
     DWG_DONUSTURULDU = (
         "DWG_DONUSTURULDU", Kategori.ISLEMSEL,
-        "DWG dosyası LibreDWG köprüsü ile DXF formatına dönüştürüldü.",
+        "DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü.",
+    )
+    DWG_OKUYUCU_UYARISI = (
+        "DWG_OKUYUCU_UYARISI", Kategori.ISLEMSEL,
+        "DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir.",
     )
     DOSYA_BASARISIZ = ("DOSYA_BASARISIZ", Kategori.ISLEMSEL, "Dosya işlenirken kritik hata oluştu.")
     KIRIS_CAKISIK_SILINEN = (
@@ -46,52 +55,71 @@ class HataKodu:
 
 
 def _json_deger(deger, gorulen=None):
-    """NumPy scalar/array, enum ve nested rapor değerlerini JSON uyumlu yapar."""
+    """Rapor değerlerini JSON uyumlu yapar.
+
+    Sonlu olmayan kayan nokta değerleri JSON standardında temsil edilemediği
+    için ``None`` olur. Bu dönüşüm bilgi kaybıdır; sayısal değer 0'a çevrilmez.
+    Döngüsel yapılar ve desteklenmeyen nesneler sessizce metne çevrilmez.
+    """
     if isinstance(deger, Enum):
         return deger.value
-    if deger is None or isinstance(deger, (str, int, float, bool)):
+    if deger is None or isinstance(deger, (str, int, bool)):
         return deger
-    if hasattr(deger, "item"):
-        try:
-            return _json_deger(deger.item(), gorulen)
-        except (ValueError, TypeError):
-            pass
-    if hasattr(deger, "tolist"):
-        try:
-            return _json_deger(deger.tolist(), gorulen)
-        except (ValueError, TypeError):
-            pass
-    if hasattr(deger, "to_dict"):
-        return _json_deger(deger.to_dict(), gorulen)
-
+    if isinstance(deger, float):
+        return deger if math.isfinite(deger) else None
     if gorulen is None:
         gorulen = set()
     kimlik = id(deger)
     if kimlik in gorulen:
-        return "<döngüsel başvuru>"
+        raise ValueError("JSON raporunda döngüsel veri yapısı desteklenmiyor")
+
+    # NumPy scalar/array ve rapor nesnelerini dönüştürürken de döngü denetle.
+    for method_name in ("item", "tolist", "to_dict"):
+        method = getattr(deger, method_name, None)
+        if callable(method):
+            gorulen.add(kimlik)
+            try:
+                converted = method()
+            except (ValueError, TypeError):
+                gorulen.remove(kimlik)
+                continue
+            try:
+                return _json_deger(converted, gorulen)
+            finally:
+                gorulen.remove(kimlik)
 
     if isinstance(deger, dict):
         gorulen.add(kimlik)
-        sonuc = {str(k): _json_deger(v, gorulen) for k, v in deger.items()}
-        gorulen.remove(kimlik)
+        try:
+            sonuc = {str(k): _json_deger(v, gorulen) for k, v in deger.items()}
+        finally:
+            gorulen.remove(kimlik)
         return sonuc
     if isinstance(deger, (list, tuple, set)):
         gorulen.add(kimlik)
-        sonuc = [_json_deger(v, gorulen) for v in deger]
-        gorulen.remove(kimlik)
+        try:
+            sonuc = [_json_deger(v, gorulen) for v in deger]
+        finally:
+            gorulen.remove(kimlik)
         return sonuc
     if hasattr(deger, "__dict__"):
         gorulen.add(kimlik)
-        sonuc = {k: _json_deger(v, gorulen) for k, v in vars(deger).items()}
-        gorulen.remove(kimlik)
+        try:
+            sonuc = {k: _json_deger(v, gorulen) for k, v in vars(deger).items()}
+        finally:
+            gorulen.remove(kimlik)
         return sonuc
-    return str(deger)
+    raise TypeError(f"JSON raporunda desteklenmeyen değer türü: {type(deger).__name__}")
 
 
 _ISLEMSEL_KODLAR = {
     "BIRIM_AZ_VERI",
     "BIRIM_BELIRSIZ",
     "BIRIM_BASLIK_UYUSMUYOR",
+    "BIRIM_BASLIK_DESTEKLENMIYOR",
+    "BIRIM_SECIM_GEO_CELISKISI",
+    "BIRIM_KANITI_YETERSIZ",
+    "BIRIM_SECIM_GEO_KANITI_CELISKILI",
     "BIRIM_OLCEK_UYARISI",
     "KATMAN_BELIRSIZ",
     "KATMAN_TANIMSIZ",
@@ -115,6 +143,9 @@ _GEOMETRIK_KODLAR = {
     "BLOK_CAKISIK",
     "KIRIS_UC_YAKALANDI",
     "KIRIS_SIFIR_BOY",
+    "KIRIS_KISA_CIZGI_BELIRSIZ",
+    "KIRIS_PLAN_PROJEKSIYONU_SIFIR",
+    "KIRIS_UC_YAKALAMA_GEOMETRIYI_COKERTTI",
     "KIRIS_CAKISIK",
     "KIRIS_EGIK",
     "KIRIS_KOLON_DISI_UC",

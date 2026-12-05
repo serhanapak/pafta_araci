@@ -60,6 +60,137 @@ def test_otomatik_siniflandirma(doc):
     assert "TARAMA" in r.tanimsiz
 
 
+def test_katman_sozcuk_sinirlari_ve_yapisal_es_adlar():
+    d = ezdxf.new()
+    names = ("AKSAM", "AKSESUAR", "WALLPAPER", "KOLONLAR_ESKI",
+             "COLUMNAS", "EJES", "VIGAS", "KOLON-01")
+    for name in names:
+        d.layers.add(name)
+    result = katman_tani(d)
+    assert not {"AKSAM", "AKSESUAR"} & set(result.katmanlar["AKS"])
+    assert "WALLPAPER" not in result.katmanlar["PERDE"]
+    assert {"AKSAM", "AKSESUAR", "WALLPAPER"}.issubset(result.tanimsiz)
+    assert "KOLONLAR_ESKI" in result.katmanlar["KOLON"]
+    assert "COLUMNAS" in result.katmanlar["KOLON"]
+    assert "KOLON-01" in result.katmanlar["KOLON"]
+    assert "EJES" in result.katmanlar["AKS"]
+    assert "VIGAS" in result.katmanlar["KIRIS"]
+
+
+def test_elle_secim_anahtar_sozcuk_eslesmesinden_bagimsizdir():
+    d = ezdxf.new()
+    for name in ("AKSAM", "KOLON", "KOLONLAR_ESKI"):
+        d.layers.add(name)
+    result = katman_tani(d, {"AKS": ["AKSAM"], "KOLON": ["KOLON"]})
+    assert result.katmanlar["AKS"] == ["AKSAM"]
+    assert result.katmanlar["KOLON"] == ["KOLON"]
+
+
+def test_ispanyolca_yapısal_katman_adlari_desteklenir():
+    d = ezdxf.new()
+    for name in ("VIGAS", "VIGA", "COLUMNAS", "EJES"):
+        d.layers.add(name)
+
+    result = katman_tani(d)
+
+    assert "VIGAS" in result.katmanlar["KIRIS"]
+    assert "VIGA" in result.katmanlar["KIRIS"]
+    assert "COLUMNAS" in result.katmanlar["KOLON"]
+    assert "EJES" in result.katmanlar["AKS"]
+
+
+def test_cadenas_kiris_adayi_olarak_belirsiz_kalir_ve_gorunus_katmani_secilmez():
+    d = ezdxf.new()
+    for name in ("CADENAS", "VIGAS-CORTE", "VIGAS-LLENA", "KIRIS GOR",
+                 "COLUMNAS-CORTE", "COLUMN_DET2", "COLUMNAS-LLENA", "EJES-SIMBOLO"):
+        d.layers.add(name)
+
+    result = katman_tani(d)
+
+    assert "CADENAS" not in result.katmanlar["KIRIS"]
+    assert "CADENAS" in result.tanimsiz
+    assert any(b.kod == "KATMAN_ADAYI_BELIRSIZ" and b.detay["kategori_adayi"] == "KIRIS"
+               for b in result.bulgular)
+    assert "VIGAS-CORTE" not in result.katmanlar["KIRIS"]
+    assert "VIGAS-LLENA" not in result.katmanlar["KIRIS"]
+    assert "KIRIS GOR" not in result.katmanlar["KIRIS"]
+    assert "COLUMNAS-CORTE" not in result.katmanlar["KOLON"]
+    assert "COLUMN_DET2" not in result.katmanlar["KOLON"]
+    assert "COLUMNAS-LLENA" not in result.katmanlar["KOLON"]
+    assert "EJES-SIMBOLO" not in result.katmanlar["AKS"]
+    assert all(any(b.kod == "KATMAN_BAGLAMI_BELIRSIZ" and b.detay["katman"] == name
+                   for b in result.bulgular)
+               for name in ("VIGAS-CORTE", "VIGAS-LLENA", "KIRIS GOR", "COLUMNAS-CORTE",
+                            "COLUMN_DET2", "COLUMNAS-LLENA", "EJES-SIMBOLO"))
+
+
+def test_belirsiz_cadenas_katmani_kullanici_tarafindan_acikca_secilebilir():
+    d = ezdxf.new()
+    d.layers.add("CADENAS")
+
+    result = katman_tani(d, {"KIRIS": ["CADENAS"]})
+
+    assert "CADENAS" in result.katmanlar["KIRIS"]
+
+
+def test_ayni_kaynak_katmani_acik_secimle_birden_fazla_motora_verilebilir():
+    d = ezdxf.new()
+    d.layers.add("PENC3")
+    d.modelspace().add_line((0, 0), (100, 0), dxfattribs={"layer": "PENC3"})
+
+    result = katman_tani(d, {"KIRIS": ["PENC3"], "AKS": ["PENC3"]})
+
+    assert result.katmanlar["KIRIS"] == ["PENC3"]
+    assert result.katmanlar["AKS"] == ["PENC3"]
+    assert not any(b.kod == "KATMAN_BELIRSIZ" for b in result.bulgular)
+
+
+def test_aksanli_ispanyolca_gorunus_eki_otomatik_kiris_secimini_engeller():
+    d = ezdxf.new()
+    d.layers.add("VIGAS-ELEVACIÓN")
+
+    result = katman_tani(d)
+
+    assert "VIGAS-ELEVACIÓN" not in result.katmanlar["KIRIS"]
+    assert any(
+        b.kod == "KATMAN_BAGLAMI_BELIRSIZ"
+        and b.detay["katman"] == "VIGAS-ELEVACIÓN"
+        and b.detay["baglam"] == "GORUNUS"
+        for b in result.bulgular
+    )
+
+
+def test_yalniz_text_olan_yapisal_adli_katman_geometri_katmani_secilemez():
+    d = ezdxf.new()
+    d.layers.add("VIGA")
+    d.layers.add("VIGAS")
+    d.modelspace().add_text("25/40", dxfattribs={"layer": "VIGA", "height": 2})
+    d.modelspace().add_line((0, 0), (100, 0), dxfattribs={"layer": "VIGAS"})
+
+    result = katman_tani(d)
+
+    assert "VIGA" not in result.katmanlar["KIRIS"]
+    assert "VIGAS" in result.katmanlar["KIRIS"]
+    assert any(b.kod == "KATMAN_YALNIZ_ANOTASYON" and b.detay["katman"] == "VIGA"
+               for b in result.bulgular)
+
+
+def test_blok_icindeki_geometri_katmani_yalniz_text_olarak_degerlendirilmez():
+    d = ezdxf.new()
+    d.layers.add("VIGA")
+    d.layers.add("BLOK")
+    d.modelspace().add_text("25/40", dxfattribs={"layer": "VIGA", "height": 2})
+    block = d.blocks.new("BEAM_BLOCK")
+    block.add_line((0, 0), (100, 0), dxfattribs={"layer": "VIGA"})
+    d.modelspace().add_blockref("BEAM_BLOCK", (0, 0), dxfattribs={"layer": "BLOK"})
+
+    result = katman_tani(d)
+
+    assert "VIGA" in result.katmanlar["KIRIS"]
+    assert not any(b.kod == "KATMAN_YALNIZ_ANOTASYON" and b.detay["katman"] == "VIGA"
+                   for b in result.bulgular)
+
+
 def test_kullanici_secimi_otomatigi_gecersiz_kilar(doc):
     r = katman_tani(doc, {"KOLON": ["ANTET"]})
     assert "ANTET" in r.katmanlar["KOLON"]

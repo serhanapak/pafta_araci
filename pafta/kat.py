@@ -1,19 +1,1064 @@
 import statistics
+import math
+import re
+from collections import Counter
+from types import SimpleNamespace
 from pathlib import Path
 import ezdxf
+from ezdxf import bbox as ezdxf_bbox
 from ezdxf.addons import Importer
 
-from pafta.birim import BirimBelirsizHatasi, birim_tahmin, Ayar
+from pafta.birim import (
+    BirimBelirsizHatasi, birim_tahmin, Ayar, INSUNITS_ADLARI, MIN_ORNEK,
+    DESTEKLENEN_INSUNITS, _insunits_kodu,
+)
+from pafta.birim import OlcekModeli, CM_KARSILIGI
+from pafta.kalibrasyon import KalibrasyonSonucu, kalibrasyon_hesapla
 from pafta.katman import katman_tani
 from pafta.blok import blok_tani
 from pafta.kolon import KolonOlcuDurumu, kolonlari_isle
 from pafta.kiris import kirisleri_isle
-from pafta.aks import akslari_isle
-from pafta.perde import perdeleri_isle
+from pafta.aks import akslari_isle, kaynak_akslari_oku
+from pafta.perde import perdeleri_isle, perde_orani_sinifla, _geometri_ayni
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
-from pafta.hata import Bulgu
+from pafta.hata import AnalizIptalEdildi, Bulgu
+from pafta.bolge import bolge_dogrula, bolge_belgesi_olustur
+from pafta.geometri import (
+    dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
+    segment_poligon_mesafesi,
+)
+from pafta.baglam import (
+    dimension_scale_contexts, line_intersects_box, source_context_annotations_near_box,
+)
+from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
+from pafta.dwg_okuyucu import acadsharp_dxf_hazirla
+
+
+# TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6.
+# Karar ham ölçülerle yapılır; eşiği geçmek için epsilon eklenmez. Bu yalnızca
+# PERDE_ADAYI üretir, yönetmelik uygunluğu veya taşıyıcı türü kararı vermez.
+PERDE_ADAY_ORANI_MIN = 6.0
+
+
+def _perde_orani_adayi(kisa, uzun):
+    if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
+        return False
+    return perde_orani_sinifla(kisa, uzun) == 'PERDE_ADAYI'
+
+
+def _kaynak_handle_coz(value, mapping, isolated):
+    """Resolve a working-document handle without presenting it as a source ID."""
+    if not value:
+        return ""
+    if value in mapping:
+        return str(mapping.get(value) or "")
+    if value in mapping.values():
+        return str(value)
+    return "" if isolated else str(value)
+
+
+def _kaynak_insert_coz(value, mapping, isolated):
+    if not value:
+        return ""
+    record = mapping.get(value)
+    if record:
+        return str(record.get('kaynak_insert_handle') or "")
+    known = {x.get('kaynak_insert_handle') for x in mapping.values()}
+    if value in known:
+        return str(value)
+    return "" if isolated else str(value)
+
+
+def _kaynak_zinciri_coz(chain, insert_mapping, isolated):
+    result = []
+    known = {x.get('kaynak_insert_handle') for x in insert_mapping.values()}
+    for value in chain or ():
+        record = insert_mapping.get(value)
+        resolved = record.get('kaynak_insert_handle') if record else (
+            value if value in known or not isolated else ""
+        )
+        if resolved and resolved not in result:
+            result.append(str(resolved))
+    return tuple(result)
+
+
+def _bolge_boyut_nesneleri(doc, region):
+    """Return top-level DIMENSION records relevant to the selected WCS region."""
+    try:
+        dimensions = list(doc.modelspace().query("DIMENSION"))
+    except Exception:
+        return []
+    if region is None:
+        return dimensions
+    xmin, ymin, xmax, ymax = region
+    selected = []
+    for entity in dimensions:
+        try:
+            points = [entity.dxf.get(name) for name in ("defpoint", "defpoint2", "defpoint3")]
+            if any(
+                point is not None
+                and all(math.isfinite(float(value)) for value in (point.x, point.y))
+                and xmin <= float(point.x) <= xmax
+                and ymin <= float(point.y) <= ymax
+                for point in points
+            ):
+                selected.append(entity)
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return selected
+
+
+def _aks_baglam_bolgesi(region, vertical_candidates):
+    """Derive a bounded source-axis read halo from the selected plan geometry.
+
+    This area is only for finding contextual axis candidates; the analysis
+    region and calibration-reference checks remain unchanged. The padding is
+    tied to measured section size and capped relative to the selected region.
+    """
+    if region is None:
+        return None
+    try:
+        x0, y0, x1, y1 = map(float, region)
+        widths = [float(item.kisa_kenar) for item in vertical_candidates or ()
+                  if getattr(item, "olcu_durumu", None) == KolonOlcuDurumu.KESIN
+                  and math.isfinite(float(item.kisa_kenar)) and float(item.kisa_kenar) > 0]
+    except (AttributeError, TypeError, ValueError):
+        return None
+    span = min(x1 - x0, y1 - y0)
+    if not math.isfinite(span) or span <= 0 or not widths:
+        return None
+    # The outer grid labels sit beyond the support contour by both a bubble
+    # radius and its offset from the plan edge. A halo of three observed short
+    # dimensions captures that annotation context without expanding the actual
+    # analysis region or the calibration-reference gate.
+    padding = min(3.0 * statistics.median(widths), 0.1 * span)
+    if not math.isfinite(padding) or padding <= 0:
+        return None
+    return x0 - padding, y0 - padding, x1 + padding, y1 + padding
+
+
+def _metin_wcs_konumu(entity):
+    """Return a TEXT/MTEXT insertion or alignment point in WCS XY."""
+    point = entity.dxf.insert
+    if entity.dxftype() == 'TEXT' and (entity.dxf.get('halign', 0) or entity.dxf.get('valign', 0)):
+        point = entity.dxf.get('align_point', point)
+    point = entity.ocs().to_wcs(point)
+    if not all(math.isfinite(float(value)) for value in (point.x, point.y)):
+        return None
+    return float(point.x), float(point.y)
+
+
+def _metin_wcs_kutusu(entity):
+    """Return an approximate WCS text extent; font metrics are not glyph truth."""
+    try:
+        box = ezdxf_bbox.extents([entity], fast=False)
+        if not box.has_data:
+            return None
+        values = (box.extmin.x, box.extmin.y, box.extmax.x, box.extmax.y)
+        if not all(math.isfinite(float(value)) for value in values):
+            return None
+        x0, y0, x1, y1 = (float(value) for value in values)
+        if x1 < x0 or y1 < y0:
+            return None
+        return x0, y0, x1, y1
+    except (AttributeError, TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _dikey_sekil_kodu(kolon):
+    """Describe a supported source outline without assigning a physical type."""
+    entity = kolon.entity
+    if entity is None:
+        if kolon.tur == 'CIRCLE':
+            return 'DAIRE', 'GEOMETRI_KESIN'
+        if kolon.tur == 'LINE_LOOP':
+            shape = ortogonal_poligon_ozellikleri(kolon.geometri_noktalari, kapali=True)
+            if shape is not None:
+                return shape['sekil'], shape['olcu_guveni']
+        return 'BELIRSIZ', 'BELIRSIZ'
+    if entity.dxftype() != 'LWPOLYLINE' or not entity.closed:
+        return 'BELIRSIZ', 'BELIRSIZ'
+    normal = entity.dxf.get('extrusion', (0, 0, 1))
+    if not all(math.isfinite(float(value)) for value in normal) or abs(normal[0]) > 1e-10 or abs(normal[1]) > 1e-10 or abs(abs(normal[2])-1) > 1e-10:
+        return 'BELIRSIZ', 'BELIRSIZ'
+    points = list(entity.get_points('xyb'))
+    if any(abs(float(point[2])) > 1e-12 for point in points):
+        return 'BELIRSIZ', 'BELIRSIZ'
+    shape = ortogonal_poligon_ozellikleri([(float(point[0]), float(point[1])) for point in points], kapali=True)
+    if shape is None:
+        return 'BELIRSIZ', 'BELIRSIZ'
+    return shape['sekil'], shape['olcu_guveni']
+
+
+def _dikey_semantik_haritasi(source_doc):
+    """Collect explicit column/wall detail headings keyed by their element code."""
+    headings = {}
+    if source_doc is None:
+        return headings
+    code_pattern = re.compile(r'\b([A-Z]{1,5}\s*\d{1,5})\b')
+    for entity in source_doc.modelspace().query('TEXT MTEXT'):
+        text = entity.dxf.text if entity.dxftype() == 'TEXT' else entity.text
+        normalized = ' '.join(str(text).upper().replace('\\P', ' ').split())
+        if 'DETAY' not in normalized and 'DETAIL' not in normalized:
+            continue
+        column = bool(re.search(r'\b(KOLON|COLUMN|SUTUN)\b', normalized))
+        wall = bool(re.search(r'\b(PERDE|WALL)\b', normalized))
+        if column == wall:
+            continue
+        point = _metin_wcs_konumu(entity)
+        for match in code_pattern.finditer(normalized):
+            code = re.sub(r'\s+', '', match.group(1))
+            dimensions_match = re.search(
+                r"\(?\s*(\d+(?:[.,]\d+)?)\s*[/xX×]\s*(\d+(?:[.,]\d+)?)\s*\)?",
+                normalized,
+            )
+            section_dimensions = None
+            if dimensions_match:
+                try:
+                    section_dimensions = tuple(sorted(
+                        float(value.replace(",", "."))
+                        for value in dimensions_match.groups()
+                    ))
+                except (TypeError, ValueError, OverflowError):
+                    section_dimensions = None
+            headings.setdefault(code, []).append({
+                'metin': normalized, 'handle': str(entity.dxf.get('handle', '')),
+                'katman': str(entity.dxf.get('layer', '')),
+                'konum_wcs': point,
+                'sinif': 'KOLON' if column else 'PERDE_ADAYI',
+                'kesit_olculeri_yazili': section_dimensions,
+            })
+    return headings
+
+
+def _dikey_detay_boyut_sinif_profili(headings):
+    """Build a drawing-local, conflict-aware section-to-source-class profile.
+
+    Only explicit column/wall detail headings contribute.  The profile is a
+    drawing-semantic hint and never establishes physical units or code
+    applicability.  Conflicting source classes for one written section are
+    intentionally omitted.
+    """
+    evidence = {}
+    for records in headings.values():
+        for record in records:
+            dimensions = record.get('kesit_olculeri_yazili')
+            member_class = record.get('sinif')
+            if (not dimensions or len(dimensions) != 2 or member_class not in
+                    ('KOLON', 'PERDE_ADAYI')):
+                continue
+            if any(not math.isfinite(float(value)) or float(value) <= 0 for value in dimensions):
+                continue
+            signature = tuple(round(float(value), 6) for value in sorted(dimensions))
+            evidence.setdefault(signature, []).append(record)
+    profile = {}
+    for signature, records in evidence.items():
+        classes = {record.get('sinif') for record in records}
+        if len(classes) != 1:
+            continue
+        # A single drawing note can be a local exception or an incomplete
+        # annotation. Require independent heading entities before using a
+        # dimension family to classify another plan element.
+        unique_handles = {record.get('handle') for record in records if record.get('handle')}
+        if len(unique_handles) < 2:
+            continue
+        profile[signature] = {
+            'sinif': next(iter(classes)),
+            'kesit_olculeri_yazili': signature,
+            'kaynak_detay_basliklari': records,
+            'kaynak_detay_baslik_sayisi': len(unique_handles),
+            'sinif_celiskisi_yok': True,
+            'fiziksel_birim_dogrulandi': False,
+        }
+    return profile
+
+
+def _dikey_detay_profili_eslestir(dimensions, profile):
+    """Match a measured section to an unambiguous written detail family.
+
+    DXF coordinates commonly carry small serialization noise. Matching is
+    therefore tolerant at the scale of the measured section, while requiring
+    both sides to agree and rejecting class conflicts. This is only a
+    drawing-semantic classification hint, never physical calibration.
+    """
+    if not dimensions or len(dimensions) != 2:
+        return None
+    measured = tuple(sorted(float(value) for value in dimensions))
+    if any(not math.isfinite(value) or value <= 0 for value in measured):
+        return None
+    matches = []
+    for signature, record in profile.items():
+        if all(math.isclose(actual, written, rel_tol=0.001, abs_tol=0.02)
+               for actual, written in zip(measured, signature)):
+            matches.append(record)
+    classes = {record.get('sinif') for record in matches}
+    if len(classes) != 1 or not matches:
+        return None
+    # If nearby written dimensions overlap the numeric matching band, they
+    # must still resolve to one class and the closest source family.
+    matches.sort(key=lambda record: math.dist(
+        measured, tuple(record.get('kesit_olculeri_yazili', (math.inf, math.inf)))
+    ))
+    best_distance = math.dist(measured, tuple(matches[0]['kesit_olculeri_yazili']))
+    equally_close = [record for record in matches if math.isclose(
+        math.dist(measured, tuple(record['kesit_olculeri_yazili'])),
+        best_distance, rel_tol=0.0, abs_tol=1e-9,
+    )]
+    if len({record.get('sinif') for record in equally_close}) != 1:
+        return None
+    return matches[0]
+
+
+def _dikey_kontur_imzasi(kolon):
+    """Return a rotation/reflection-independent signature for an exact L outline."""
+    points = getattr(kolon, 'geometri_noktalari', None) or ()
+    if not points:
+        entity = getattr(kolon, 'entity', None)
+        if entity is not None and entity.dxftype() == 'LWPOLYLINE' and entity.closed:
+            normal = entity.dxf.get('extrusion', (0, 0, 1))
+            if (all(math.isfinite(float(value)) for value in normal)
+                    and abs(float(normal[0])) < 1e-10
+                    and abs(float(normal[1])) < 1e-10
+                    and abs(abs(float(normal[2])) - 1.0) < 1e-10):
+                raw_points = list(entity.get_points('xyb'))
+                if not any(abs(float(vertex[2])) > 1e-12 for vertex in raw_points):
+                    points = tuple((float(vertex[0]), float(vertex[1]))
+                                   for vertex in raw_points)
+    if len(points) < 6:
+        return None
+    shape = ortogonal_poligon_ozellikleri(points, kapali=True)
+    if not shape or shape.get('sekil') != 'L' or shape.get('olcu_guveni') != 'GEOMETRI_KESIN':
+        return None
+    dimensions = tuple(sorted(float(value) for value in shape.get('yerel_boyutlar', ())))
+    arms = shape.get('kol_kalinliklari')
+    if len(dimensions) != 2 or not arms or any(
+        not math.isfinite(value) or value <= 0 for value in (*dimensions, *arms)
+    ):
+        return None
+    span = max(dimensions)
+    # Normalize by the local span to keep the signature independent of
+    # rotation, mirror orientation and harmless floating-point noise.
+    return ('L', *(round(value / span, 6) for value in dimensions),
+            *(round(value / span, 6) for value in sorted(arms)))
+
+
+def _geometrik_perde_semantik_bagla(source_doc, candidates, region):
+    """Attach local tag/detail evidence to compound vertical geometries.
+
+    This adds a drawing-level candidate classification only. It does not
+    convert the geometry into a physically verified wall or a code result.
+    """
+    if source_doc is None or not candidates:
+        return
+    headings = _dikey_semantik_haritasi(source_doc)
+    rx0, ry0, rx1, ry1 = region if region is not None else (-math.inf, -math.inf, math.inf, math.inf)
+    texts = []
+    pattern = re.compile(r"^([A-Z]{1,5}\s*\d{1,5})(?:\b|\s*\()")
+    beam_tag = re.compile(r"^K(?:Z\s*)?-?\s*\d+(?:\b|\s*\()")
+    for entity in source_doc.modelspace().query("TEXT MTEXT"):
+        raw = entity.dxf.text if entity.dxftype() == "TEXT" else entity.plain_text()
+        normalized = " ".join(str(raw).upper().replace("\\P", " ").split())
+        # Beam IDs near a shared vertical outline are competing nearby text,
+        # not column/wall identity labels. Keep their source data available to
+        # the beam motor, while preventing them from masking an S/SZ/P-style
+        # vertical tag in this independent vertical-element association.
+        if beam_tag.match(normalized):
+            continue
+        match = pattern.match(normalized)
+        if not match:
+            continue
+        point = _metin_wcs_konumu(entity)
+        if point is None or not (rx0 <= point[0] <= rx1 and ry0 <= point[1] <= ry1):
+            continue
+        code = re.sub(r"\s+", "", match.group(1))
+        texts.append({"code": code, "text": normalized, "handle": str(entity.dxf.get("handle", "")),
+                      "layer": str(entity.dxf.get("layer", "")), "point": tuple(point)})
+
+    def inside(point, polygon):
+        x, y = point
+        result = False
+        for index, (x1, y1) in enumerate(polygon):
+            x2, y2 = polygon[(index + 1) % len(polygon)]
+            if (y1 > y) != (y2 > y):
+                crossing = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+                if x < crossing:
+                    result = not result
+        return result
+
+    def segment_distance(point, a, b):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        length2 = dx*dx + dy*dy
+        if length2 <= 0:
+            return math.dist(point, a)
+        t = max(0.0, min(1.0, ((point[0]-a[0])*dx + (point[1]-a[1])*dy)/length2))
+        return math.dist(point, (a[0]+t*dx, a[1]+t*dy))
+
+    for candidate in candidates:
+        polygon = candidate.get("koseler") or []
+        if len(polygon) < 4:
+            continue
+        polygon = [(float(point[0]), float(point[1])) for point in polygon]
+        dimensions = candidate.get("yerel_boyutlar") or ()
+        positive = [float(value) for value in dimensions if math.isfinite(float(value)) and float(value) > 0]
+        if not positive:
+            continue
+        # Context radius follows the measured local cross-section, not a
+        # drawing-specific coordinate or a physical-unit assumption.
+        radius = 2.0 * min(positive)
+        matches = []
+        for label in texts:
+            distance = 0.0 if inside(label["point"], polygon) else min(
+                segment_distance(label["point"], polygon[i], polygon[(i + 1) % len(polygon)])
+                for i in range(len(polygon))
+            )
+            if distance <= radius:
+                matches.append((distance, label))
+        matches.sort(key=lambda item: (item[0], item[1]["handle"]))
+        if not matches:
+            continue
+        closest = matches[0][0]
+        near_ties = [item for item in matches if math.isclose(item[0], closest, rel_tol=0, abs_tol=1e-9)]
+        if len(near_ties) != 1 or (len(matches) > 1 and matches[1][0] < 1.5 * max(closest, 1e-9)):
+            candidate["kaynak_semantik_kaniti"] = {
+                "durum": "YAKIN_ETIKET_BIRDEN_FAZLA_GEOMETRI_ADAYI",
+                "etiket_adaylari": [{**label, "distance_raw": distance} for distance, label in matches],
+                "physical_type_verified": False,
+            }
+            continue
+        label = matches[0][1]
+        detail_records = headings.get(label["code"], [])
+        classes = {item["sinif"] for item in detail_records}
+        source_class = next(iter(classes)) if len(classes) == 1 else None
+        candidate["kaynak_semantik_kaniti"] = {
+            "durum": "PLAN_ETIKETI_VE_DETAY_BAGLAMI" if detail_records else "YAKIN_PLAN_ETIKETI",
+            "plan_etiketi": {**label, "distance_raw": closest},
+            "detay_basliklari": detail_records,
+            "kaynak_tur_adayi": source_class,
+            "physical_type_verified": False,
+            "gerekce": (
+                "Yerel plan etiketi, aynı kodu taşıyan perde detay başlığıyla eşleşti; bu pafta içi sınıflandırma kanıtıdır, fiziksel doğrulama veya yönetmelik sonucu değildir."
+                if source_class == "PERDE_ADAYI" else
+                "Yerel plan etiketi geometriyle ilişkilendirildi; kaynak detay başlığı kesin yapı türü vermiyor."
+            ),
+        }
+
+
+def _perde_semantigini_dikeylere_aktar(verticals, candidates):
+    """Keep source tag/detail provenance on the unified vertical record too.
+
+    Geometry and physical classification are left unchanged. This only joins
+    the already computed source evidence to a record with the same source
+    handle, so reports do not lose the wall candidate's provenance.
+    """
+    by_handle = {
+        str(candidate.get("kaynak_handle")): candidate.get("kaynak_semantik_kaniti")
+        for candidate in candidates
+        if candidate.get("kaynak_handle") and candidate.get("kaynak_semantik_kaniti")
+    }
+    for item in verticals:
+        handle = str(item.get("handle") or "")
+        evidence = by_handle.get(handle)
+        if evidence and not item.get("kaynak_semantik_kaniti"):
+            item["kaynak_semantik_kaniti"] = evidence
+
+
+def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
+                              excluded_label_handles=()):
+    """Link a local source tag to one geometry, including a nearby plan tag."""
+    if source_doc is None:
+        return {}
+    excluded_label_handles = {str(handle) for handle in excluded_label_handles if handle}
+    xmin, ymin, xmax, ymax = region if region is not None else (-math.inf, -math.inf, math.inf, math.inf)
+    labels = []
+    code_pattern = re.compile(r'([A-Z]{1,5}\s*\d{1,5})')
+    for entity in source_doc.modelspace().query('TEXT MTEXT'):
+        source_handle = str(entity.dxf.get('handle', ''))
+        # A source annotation already linked to a beam axis is not a second,
+        # competing vertical-element label merely because it lies near a
+        # column outline at a beam-column joint.
+        if source_handle in excluded_label_handles:
+            continue
+        text = entity.dxf.text if entity.dxftype() == 'TEXT' else entity.text
+        normalized = ' '.join(str(text).upper().replace('\\P', ' ').split())
+        match = re.fullmatch(r'([A-Z]{1,5}\s*\d{1,5})', normalized)
+        if not match:
+            continue
+        code = re.sub(r'\s+', '', match.group(1))
+        point = _metin_wcs_konumu(entity)
+        if point is None or not (xmin <= point[0] <= xmax and ymin <= point[1] <= ymax):
+            continue
+        labels.append({'code': code, 'metin': normalized, 'handle': source_handle,
+                       'katman': str(entity.dxf.get('layer', '')), 'konum_wcs': point,
+                       'text_bbox_wcs': _metin_wcs_kutusu(entity)})
+
+    assignments = {}
+    label_owners = {}
+    for label in labels:
+        x, y = label['konum_wcs']
+        matches = []
+        for index, candidate in enumerate(kolonlar):
+            x0, y0, x1, y1 = candidate.kutu
+            distance = math.hypot(max(x0-x, 0.0, x-x1), max(y0-y, 0.0, y-y1))
+            relation = 'YAKIN_KESIT_ETIKETI'
+            if distance == 0:
+                matches.append((0.0, index, 'ANKRAJ_KESIT_ICINDE'))
+                continue
+            text_box = label.get('text_bbox_wcs')
+            if text_box:
+                tx0, ty0, tx1, ty1 = text_box
+                text_distance = math.hypot(
+                    max(x0-tx1, 0.0, tx0-x1),
+                    max(y0-ty1, 0.0, ty0-y1),
+                )
+                if text_distance < distance:
+                    distance = text_distance
+                    relation = 'YAKLASIK_METIN_GOVDESI'
+                if distance == 0:
+                    matches.append((0.0, index, relation))
+                    continue
+            shape, confidence = _dikey_sekil_kodu(candidate)
+            # A tag just outside a rectangular outline is common in structural
+            # plans. Use the short side as the geometric scale. If the
+            # measured text body is available, allow the body height beyond
+            # that local cross-section distance; this links labels whose
+            # insertion anchor is offset while the text itself remains near
+            # the outline. Candidate and label uniqueness checks below remain
+            # mandatory, and rotated/irregular outlines are not relaxed.
+            association_limit = candidate.kisa_kenar * 1.25
+            if text_box:
+                text_body_height = min(abs(tx1 - tx0), abs(ty1 - ty0))
+                if math.isfinite(text_body_height) and text_body_height > 0:
+                    association_limit = max(
+                        association_limit,
+                        candidate.kisa_kenar + min(text_body_height, candidate.kisa_kenar),
+                    )
+            if (shape == 'DIKDORTGEN' and confidence == 'GEOMETRI_KESIN'
+                    and candidate.kisa_kenar > 0
+                    and distance <= association_limit):
+                matches.append((distance, index, relation))
+        if not matches:
+            continue
+        matches.sort()
+        if len(matches) > 1 and math.isclose(matches[0][0], matches[1][0], rel_tol=0, abs_tol=1e-12):
+            continue
+        distance, index, relation = matches[0]
+        assignments.setdefault(index, []).append({**label, 'iliski_turu': relation,
+                                                   'kesite_uzaklik_ham': distance})
+        label_owners.setdefault(label['handle'], set()).add(index)
+    # Infer label families from unambiguous labels in this selected region.
+    # Dimension/reference codes can sit beside a column and compete with its
+    # S/SZ/P-style tag; use the local plan's own unambiguous label convention
+    # rather than a project-wide prefix list.
+    family_counts = Counter()
+    for values in assignments.values():
+        if len(values) != 1 or len(label_owners.get(values[0]['handle'], ())) != 1:
+            continue
+        family = re.match(r'[A-Z]+', values[0]['code'])
+        if family:
+            family_counts[family.group(0)] += 1
+    dominant_family = None
+    if family_counts:
+        ordered_families = family_counts.most_common()
+        if ordered_families[0][1] >= 2 and (
+            len(ordered_families) == 1 or ordered_families[0][1] > ordered_families[1][1]
+        ):
+            dominant_family = ordered_families[0][0]
+
+    result = {}
+    for index, values in assignments.items():
+        values = [value for value in values
+                  if len(label_owners.get(value['handle'], ())) == 1]
+        selected = None
+        rejected = []
+        if len(values) == 1:
+            selected = values[0]
+        elif len(values) > 1 and dominant_family:
+            local_family_values = [
+                value for value in values
+                if (re.match(r'[A-Z]+', value['code']) or [None])[0] == dominant_family
+            ]
+            if len(local_family_values) == 1:
+                selected = local_family_values[0]
+                rejected = [value for value in values if value is not selected]
+        if selected is not None:
+            result[index] = {
+                **selected,
+                'alternatif_etiket_adaylari': [
+                    {**value, 'dislama_gerekcesi': 'SECILI_BOLGEDEKI_TEKIL_DUSEY_ETIKET_AILESIYLE_UYUSMUYOR'}
+                    for value in rejected
+                ],
+            }
+    # A text reused by multiple nearby candidates remains an unresolved link.
+    return result
+
+
+def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
+    """Report geometric beam/outline proximity without asserting support.
+
+    A beam axis may stop at the face of a column or be eccentric to its
+    centroid.  When a measured beam width is available, the swept section
+    envelope can therefore approach the real outline even though its axis
+    does not cross the column's bounding box.  The relation remains a
+    candidate and is never a structural adequacy check.
+    """
+    if not kiris_adaylari:
+        return []
+    outline = getattr(kolon, "geometri_noktalari", None)
+    if not outline or len(outline) < 3:
+        outline = None
+    coordinate_scale = max(1.0, *(abs(float(value)) for value in (kolon.kutu or ())[:4])) if kolon.kutu else 1.0
+    tolerance = max(math.ulp(coordinate_scale) * 32, 1e-12)
+    matches = []
+    for candidate in kiris_adaylari:
+        geometry = candidate.get('geometri')
+        if not isinstance(geometry, (tuple, list)) or len(geometry) < 2:
+            continue
+        relation = None
+        gap = None
+        half_width = None
+        if outline is not None:
+            gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
+            section = candidate.get('kanitlar', {}).get('kesit_notu', {})
+            raw_width = section.get('geometrik_genislik_ham')
+            try:
+                width = float(raw_width)
+                if math.isfinite(width) and width > 0:
+                    half_width = width / 2.0
+            except (TypeError, ValueError, OverflowError):
+                pass
+            if gap is not None and gap <= tolerance:
+                relation = 'CENTERLINE_TOUCHES_SOURCE_OUTLINE'
+            elif gap is not None and half_width is not None and gap <= half_width + tolerance:
+                relation = 'MEASURED_WIDTH_ENVELOPE_NEAR_SOURCE_OUTLINE'
+        elif kolon.kutu and line_intersects_box(geometry, kolon.kutu, tolerance):
+            relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
+            gap = 0.0
+        if relation:
+            proof = candidate.get('kanitlar', {}).get('geometri', {})
+            matches.append({
+                'kaynak_handleleri': list(candidate.get('kaynak_handle', ())),
+                'etiket': proof.get('etiket') or candidate.get('etiket'),
+                'durum': proof.get('durum', ''),
+                'geometri_wcs': [list(geometry[0]), list(geometry[-1])],
+                'outline_gap_raw': gap,
+                'beam_half_width_raw': half_width,
+                'relation': relation,
+                'physical_support_verified': False,
+            })
+    return matches
+
+
+def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
+                       source_doc=None, analiz_bolgesi=None, olcek_modeli=None,
+                       fiziksel_olcek_guvenli=True, kiris_adaylari=None,
+                       ortak_katman_kullanici_celiskisi=True):
+    """Kesit boyutu ve katman kanıtını korur; yapı türünü kesinleştirmez."""
+    kaynak = getattr(doc, '_bolge_kaynak_handle', {})
+    kaynak_insertleri = getattr(doc, '_bolge_kaynak_insert', {})
+    isolated = hasattr(doc, '_bolge_kaynak_handle')
+    layers = {x.upper() for x in kolon_katmanlari}
+    semantic_source = source_doc if source_doc is not None else doc
+    headings = _dikey_semantik_haritasi(semantic_source)
+    section_class_profile = _dikey_detay_boyut_sinif_profili(headings)
+    beam_label_handles = {
+        str(label.get('kaynak_handle'))
+        for candidate in (kiris_adaylari or ())
+        for label in (candidate.get('kanitlar', {}).get('kaynak_etiket'),)
+        if isinstance(label, dict)
+        and label.get('durum') == 'KAYNAKTA_ESLESTI'
+        and label.get('kaynak_handle')
+    }
+    semantic_labels = _dikey_semantik_etiketleri(
+        semantic_source, kolonlar, headings, analiz_bolgesi,
+        excluded_label_handles=beam_label_handles,
+    )
+    l_shape_class_evidence = {}
+    for candidate_index, candidate in enumerate(kolonlar):
+        label = semantic_labels.get(candidate_index)
+        if not label:
+            continue
+        signature = _dikey_kontur_imzasi(candidate)
+        records = headings.get(label.get('code'), ())
+        classes = {record.get('sinif') for record in records}
+        if signature and len(classes) == 1:
+            l_shape_class_evidence.setdefault(signature, []).extend(records)
+    labels = []
+    notes = []
+    for e in doc.modelspace().query('TEXT'):
+        if e.dxf.layer.upper() not in layers:
+            continue
+        value=e.dxf.text.strip()
+        note = re.fullmatch(r'\(?\s*(\d+(?:[.,]\d+)?)\s*[/xX×]\s*(\d+(?:[.,]\d+)?)\s*\)?', value)
+        if note:
+            pos=e.ocs().to_wcs(e.dxf.insert)
+            notes.append(((pos.x,pos.y), tuple(sorted(float(x.replace(',','.')) for x in note.groups())),
+                          _kaynak_handle_coz(e.dxf.handle, kaynak, isolated), e.dxf.handle))
+        if re.fullmatch(r'[A-Za-zÇĞİÖŞÜçğıöşü]{1,8}\s*\d{1,5}', value):
+            pos=e.ocs().to_wcs(e.dxf.insert)
+            labels.append((value, (pos.x,pos.y), _kaynak_handle_coz(e.dxf.handle, kaynak, isolated), e.dxf.handle))
+    result=[]; by_entity={}
+    for candidate_index, k in enumerate(kolonlar):
+        exact = k.olcu_durumu == KolonOlcuDurumu.KESIN and all(math.isfinite(v) and v > 0 for v in (k.kisa_kenar,k.uzun_kenar))
+        if k.tur == 'LINE_LOOP':
+            exact = exact and len(k.geometri_noktalari) == 4
+        if k.entity is not None and k.entity.dxftype() == 'LWPOLYLINE':
+            normal=k.entity.dxf.get('extrusion',(0,0,1))
+            exact = exact and all(math.isfinite(v) for v in normal) and abs(normal[0]) < 1e-10 and abs(normal[1]) < 1e-10 and abs(abs(normal[2])-1) < 1e-10
+        oran = k.uzun_kenar/k.kisa_kenar if exact else None
+        if not exact:
+            sinif, neden = 'BELIRSIZ', 'Kesit ölçüsü doğrulanamadı'
+        elif perde_orani_sinifla(k.kisa_kenar, k.uzun_kenar) == 'SINIRDA_BELIRSIZ':
+            sinif, neden = 'SINIRDA_BELIRSIZ', 'Ölçülen oran 6.0 ±0.001 manuel geometrik inceleme bandında; perde adayı otomatik kesinleştirilmedi'
+        elif _perde_orani_adayi(k.kisa_kenar, k.uzun_kenar):
+            sinif, neden = 'PERDE_ADAYI', 'Doğrulanmış kesit oranı en az 6; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı'
+        elif oran >= 3:
+            sinif, neden = 'BELIRSIZ', 'Uzun kesit: kolon/perde türü için ek kanıt gerekli'
+        else:
+            sinif, neden = 'KOLON', 'Seçili kolon katmanında doğrulanmış kesit; yapı türü adaydır'
+        near=sorted((math.dist(k.merkez,p),v,h,ah) for v,p,h,ah in labels)
+        label=None
+        if near and exact and near[0][0] <= 1.5*k.uzun_kenar and (len(near)==1 or near[1][0] > 1.5*near[0][0]):
+            label={'metin':near[0][1], 'handle':near[0][2], 'analiz_handle':near[0][3],
+                   'kaynak_handle_guveni':'DOGRULANDI' if near[0][2] else 'BELIRSIZ',
+                   'mesafe':near[0][0], 'guven':'YAKINLIK_ADAYI'}
+        note_result=None
+        if label:
+            label_pos=next(p for v,p,h,ah in labels if ah==label['analiz_handle'])
+            nearby=sorted((math.dist(label_pos,p), dims, h, ah) for p,dims,h,ah in notes)
+            if nearby and nearby[0][0]<=max(k.kisa_kenar, 1e-9) and (len(nearby)==1 or nearby[1][0]>1.5*nearby[0][0]):
+                dims=nearby[0][1]
+                physical_sides = (
+                    olcek_modeli.uzunluk_hamdan_fiziksele(k.kisa_kenar),
+                    olcek_modeli.uzunluk_hamdan_fiziksele(k.uzun_kenar),
+                ) if olcek_modeli else (k.kisa_kenar, k.uzun_kenar)
+                match=all(math.isclose(a,b,rel_tol=.001,abs_tol=1e-6) for a,b in zip(dims,physical_sides))
+                note_result={'handle':nearby[0][2], 'analiz_handle':nearby[0][3],
+                             'kaynak_handle_guveni':'DOGRULANDI' if nearby[0][2] else 'BELIRSIZ',
+                             'olculer':dims,'geometriyle_uyumlu':match,'guven':'YAKINLIK_ADAYI'}
+                if not match:
+                    sinif, neden = 'BELIRSIZ', 'Yakın ölçü notu ile doğrulanmış geometri çelişiyor; ilişki doğrulanmadı'
+        shape_code, shape_confidence = _dikey_sekil_kodu(k)
+        semantic_label = semantic_labels.get(candidate_index)
+        beam_connections = _dikey_kiris_baglantilari(k, kiris_adaylari)
+        context_notes = (source_context_annotations_near_box(semantic_source, k.kutu)
+                         if k.kutu else [])
+        semantic_evidence = None
+        if semantic_label:
+            matching_headings = headings.get(semantic_label['code'], [])
+            heading_classes = {item['sinif'] for item in matching_headings}
+            semantic_evidence = {
+                'etiket': semantic_label['metin'], 'etiket_handle': semantic_label['handle'],
+                'etiket_katmani': semantic_label['katman'], 'etiket_konum_wcs': semantic_label['konum_wcs'],
+                'eslesme_turu': semantic_label.get('iliski_turu', 'AYNI_KOD_DOKUMAN_REFERANSI'),
+                'kesite_uzaklik_ham': semantic_label.get('kesite_uzaklik_ham', 0.0),
+                'detay_basliklari': matching_headings,
+                'durum': ('TEKIL_DOKUMAN_REFERANSI' if len(matching_headings) == 1 else
+                          'DETAY_BULUNAMADI' if not heading_classes else
+                          'CELISKILI_DETAY_REFERANSI' if len(heading_classes) > 1 else
+                          'BIRDEN_FAZLA_DETAY_REFERANSI'),
+            }
+            if semantic_label.get('alternatif_etiket_adaylari'):
+                semantic_evidence['alternatif_etiket_adaylari'] = semantic_label['alternatif_etiket_adaylari']
+            if len(matching_headings) == 1 and len(heading_classes) == 1:
+                semantic_class = next(iter(heading_classes))
+                geometry_class = sinif if sinif in ('KOLON', 'PERDE_ADAYI') else None
+                if geometry_class and geometry_class != semantic_class:
+                    sinif, neden = 'BELIRSIZ', 'Geometrik sınıf adayı ile aynı kodlu kaynak detay başlığı çelişiyor'
+                    semantic_evidence['durum'] = 'GEOMETRI_VE_KAYNAK_CELISKISI'
+                else:
+                    sinif = semantic_class
+                    neden = 'Bölge içindeki tekil eleman etiketi, aynı kodlu kolon/perde detay başlığıyla eşleşiyor; sınıf pafta içi adaydır'
+            elif heading_classes:
+                sinif, neden = 'BELIRSIZ', 'Aynı eleman kodu için kaynak detay başlıkları çelişkili'
+            elif exact and shape_code == 'DIKDORTGEN':
+                # Relate a plan section to an explicit drawing-local detail
+                # section family. This is a source drafting-class hint only;
+                # it does not validate the physical conversion or TBDY result.
+                section_dimensions = (float(k.kisa_kenar), float(k.uzun_kenar))
+                if olcek_modeli is not None:
+                    section_dimensions = tuple(
+                        float(olcek_modeli.uzunluk_hamdan_fiziksele(value))
+                        for value in section_dimensions
+                    )
+                template = _dikey_detay_profili_eslestir(
+                    section_dimensions, section_class_profile
+                )
+                if template:
+                    sinif = template['sinif']
+                    neden = ('Plan kesit geometrisi, aynı çizimde birden fazla açık kolon/perde detay başlığında '
+                             'tekrarlanan tekil kesit sınıfıyla uyuşuyor; bu pafta içi sınıf kanıtıdır, '
+                             'fiziksel birim veya yönetmelik değerlendirmesi değildir')
+                    semantic_evidence.update({
+                        'durum': 'YAZILI_KESIT_OLCUSU_DETAY_AILESIYLE_ESLESTI',
+                        'kesit_detay_sinif_profili': {
+                            'sinif': template['sinif'],
+                            'olculer_yazili': list(template['kesit_olculeri_yazili']),
+                            'kaynak_detay_baslik_sayisi': template['kaynak_detay_baslik_sayisi'],
+                            'kaynak_detay_basliklari': template['kaynak_detay_basliklari'],
+                            'kesit_eslesmesi_fiziksel_olcek_hipotezidir': olcek_modeli is not None,
+                            'fiziksel_tur_dogrulandi': False,
+                        },
+                    })
+            elif (exact and shape_code == 'DIKDORTGEN' and oran is not None and oran < 6.0
+                  and len(beam_connections) >= 1
+                  and semantic_label.get('iliski_turu') in (
+                      'ANKRAJ_KESIT_ICINDE', 'YAKIN_KESIT_ETIKETI',
+                      'YAKLASIK_METIN_GOVDESI',
+                  )):
+                # A long rectangular outline alone does not settle column vs
+                # wall. A unique element tag adjacent to its source boundary
+                # plus a beam-axis intersection is independent plan-context
+                # evidence for a column candidate. It is not physical approval.
+                sinif = 'KOLON'
+                neden = 'Dikdörtgen kesit, tekil kaynak eleman etiketi ve kiriş ekseni bağlantısı birlikte kolon adayını destekliyor; fiziksel tür ve uygunluk ayrı doğrulanmalıdır'
+                semantic_evidence['durum'] = 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI'
+                semantic_evidence['tasiyici_baglanti_adaylari'] = beam_connections
+        else:
+            # A selected plan-role contour with no readable local tag may
+            # inherit only a repeated, conflict-free source detail family.
+            # Keep the missing tag explicit; the family is drafting evidence,
+            # not an element identity or a physical measurement.
+            if exact and shape_code == 'DIKDORTGEN':
+                section_dimensions = (float(k.kisa_kenar), float(k.uzun_kenar))
+                if olcek_modeli is not None:
+                    section_dimensions = tuple(
+                        float(olcek_modeli.uzunluk_hamdan_fiziksele(value))
+                        for value in section_dimensions
+                    )
+                template = _dikey_detay_profili_eslestir(
+                    section_dimensions, section_class_profile
+                )
+                if template:
+                    sinif = template['sinif']
+                    neden = ('Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan '
+                             'çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve '
+                             'fiziksel ölçü doğrulanmış sayılmaz.')
+                    semantic_evidence = {
+                        'etiket': None,
+                        'etiket_handle': None,
+                        'durum': 'ETIKETSIZ_KESIT_DETAY_AILESI_ADAYI',
+                        'kesit_detay_sinif_profili': {
+                            'sinif': template['sinif'],
+                            'olculer_yazili': list(template['kesit_olculeri_yazili']),
+                            'kaynak_detay_baslik_sayisi': template['kaynak_detay_baslik_sayisi'],
+                            'kaynak_detay_basliklari': template['kaynak_detay_basliklari'],
+                            'physical_type_verified': False,
+                            'physical_measurement_verified': False,
+                        },
+                    }
+        if (semantic_label and shape_code == 'L'
+                and semantic_evidence.get('durum') in ('YAKIN_PLAN_ETIKETI', 'DETAY_BULUNAMADI')):
+            signature = _dikey_kontur_imzasi(k)
+            templates = l_shape_class_evidence.get(signature, ()) if signature else ()
+            template_classes = {record.get('sinif') for record in templates}
+            template_labels = {record.get('handle') for record in templates if record.get('handle')}
+            if (len(template_classes) == 1 and next(iter(template_classes)) == 'PERDE_ADAYI'
+                    and template_labels):
+                sinif = 'PERDE_ADAYI'
+                neden = ('Kapalı L kesit, tekil plan etiketi ve aynı bölgedeki açık perde detay başlığıyla '
+                         'eşleşen yön/ayna bağımsız kesit ailesiyle uyuşuyor; fiziksel uygunluk ayrı değerlendirilir')
+                semantic_evidence.update({
+                    'durum': 'L_KONTUR_ESLESMELI_DETAY_AILESI',
+                    'kesit_detay_sinif_profili': {
+                        'sinif': 'PERDE_ADAYI',
+                        'kontur_imzasi': list(signature),
+                        'kaynak_detay_basliklari': list(templates),
+                        'ayni_baslik_fiziksel_turu_dogrulamadi': False,
+                    },
+                })
+        # A weak geometric/topology heuristic must not overwrite stronger
+        # source semantics (an element label linked to an explicit detail
+        # heading, or a conflict-aware repeated detail family).  This branch
+        # is only the fallback for a long rectangle with no semantic evidence.
+        if (semantic_evidence is None and exact and shape_code == 'DIKDORTGEN'
+                and oran is not None and 3.0 <= oran < 6.0
+                and len(beam_connections) >= 1):
+            sinif, neden = 'BELIRSIZ', 'Uzun dikdörtgen ve kiriş bağlantısı var; tekil kaynak eleman etiketi bulunmadığından kolon/perde türü açık kaldı'
+        # If a unique plan tag exists but this drawing contains no matching
+        # detail heading, a failed detail-family lookup must not mask the
+        # independent plan evidence above. Keep the fallback limited to the
+        # explicit no-heading state; a conflicting or matched detail remains
+        # authoritative for the drawing-local classification.
+        if (semantic_evidence
+                and semantic_evidence.get('durum') == 'DETAY_BULUNAMADI'
+                and exact and shape_code == 'DIKDORTGEN'
+                and oran is not None and oran < 6.0
+                and len(beam_connections) >= 1
+                and semantic_label
+                and semantic_label.get('iliski_turu') in (
+                    'ANKRAJ_KESIT_ICINDE', 'YAKIN_KESIT_ETIKETI',
+                    'YAKLASIK_METIN_GOVDESI',
+                )):
+            sinif = 'KOLON'
+            neden = 'Dikdörtgen kesit, tekil yerel eleman etiketi ve geometrik kiriş teması kolon adayını destekliyor; kaynak detay sınıfı bulunmadığından fiziksel tür ve uygunluk ayrı doğrulanmalıdır'
+            semantic_evidence['durum'] = 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI'
+            semantic_evidence['tasiyici_baglanti_adaylari'] = beam_connections
+        analysis_handle = k.handle or ''
+        region_insert = kaynak_insertleri.get(analysis_handle, {})
+        if not region_insert and k.kaynak_insert_handle:
+            region_insert = kaynak_insertleri.get(k.kaynak_insert_handle, {})
+        parent_handle = _kaynak_insert_coz(
+            region_insert.get('kaynak_insert_handle') or k.kaynak_insert_handle,
+            kaynak_insertleri, isolated,
+        )
+        source_child_handle = _kaynak_handle_coz(k.kaynak_handle, kaynak, isolated)
+        if not source_child_handle and k.tur != 'INSERT':
+            source_child_handle = _kaynak_handle_coz(analysis_handle, kaynak, isolated)
+        if not source_child_handle:
+            source_child_handle = next((
+                resolved for relation in k.kaynak_iliskileri
+                if (resolved := _kaynak_handle_coz(relation.get('cocuk_handle'), kaynak, isolated))
+            ), '')
+        source_handles = []
+        for raw_handle in (k.kaynak_handleleri or (k.kaynak_handle or analysis_handle,)):
+            resolved = _kaynak_handle_coz(raw_handle, kaynak, isolated)
+            if resolved and resolved not in source_handles:
+                source_handles.append(resolved)
+        source_chain = _kaynak_zinciri_coz(
+            region_insert.get('insert_zinciri') or k.insert_zinciri,
+            kaynak_insertleri, isolated,
+        )
+        if not source_chain and parent_handle:
+            source_chain = (parent_handle,)
+        source_links=[]
+        links_complete = True
+        for relation in k.kaynak_iliskileri:
+            child = relation.get('cocuk_handle')
+            original_child = _kaynak_handle_coz(child, kaynak, isolated)
+            raw_parent = relation.get('ebeveyn_insert_handle') or parent_handle
+            relation_parent = _kaynak_insert_coz(raw_parent, kaynak_insertleri, isolated)
+            mapped_parent = kaynak_insertleri.get(relation.get('ebeveyn_insert_handle'), {})
+            relation_chain = _kaynak_zinciri_coz(
+                mapped_parent.get('insert_zinciri') or relation.get('insert_zinciri', ()),
+                kaynak_insertleri, isolated,
+            )
+            links_complete &= bool(original_child) and (not raw_parent or bool(relation_parent))
+            source_links.append({**relation, 'cocuk_handle':original_child,
+                                 'ebeveyn_insert_handle':relation_parent,
+                                 'insert_zinciri':list(relation_chain)})
+        source_identity_ok = bool(source_child_handle) and (
+            not (k.kaynak_insert_handle or region_insert) or bool(parent_handle)
+        ) and links_complete and len(source_handles) == len(tuple(dict.fromkeys(
+            handle for handle in (k.kaynak_handleleri or (k.kaynak_handle or analysis_handle,)) if handle
+        )))
+        # ``analiz_handle`` belongs to the active analysis document. A MINSERT
+        # reuses its INSERT handle; placement fields distinguish its instances.
+        # Keep the legacy ``handle`` convention: INSERT-backed columns expose
+        # their parent; direct columns expose the source child.
+        item={'handle':parent_handle or source_child_handle,
+              'analiz_handle':analysis_handle,
+              'kaynak_handle':source_child_handle,
+              'kaynak_handleleri':source_handles,
+              'kaynak_handle_guveni':'DOGRULANDI' if source_identity_ok else 'BELIRSIZ',
+              'kaynak_insert_handle':parent_handle,
+              'insert_zinciri':list(source_chain),
+              'yerlesim_kimligi':k.yerlesim_kimligi or region_insert.get('yerlesim_kimligi', ''),
+              'yerlesim_satir':k.yerlesim_satir if k.yerlesim_satir is not None else region_insert.get('yerlesim_satir'),
+              'yerlesim_sutun':k.yerlesim_sutun if k.yerlesim_sutun is not None else region_insert.get('yerlesim_sutun'),
+              'kaynak_iliskileri':source_links,
+              'katman':k.katman, 'merkez':k.merkez,
+              'geometri_turu':k.tur,
+              # LINE_LOOP dimensions are derived from an exact four-LINE
+              # source cycle. Keep its WCS vertices so consumers can render
+              # the real outline instead of drawing the representative first
+              # LINE handle or inventing a bounding rectangle.
+              'geometri_noktalari':([list(point) for point in k.geometri_noktalari]
+                                    if k.tur == 'LINE_LOOP' and k.geometri_noktalari else []),
+              'kisa_kenar':k.kisa_kenar if exact else None, 'uzun_kenar':k.uzun_kenar if exact else None,
+              'olcu_birimi':'HAM_CAD_BIRIMI',
+              'fiziksel_olculer':({
+                  'kisa_kenar':olcek_modeli.uzunluk_hamdan_fiziksele(k.kisa_kenar),
+                  'uzun_kenar':olcek_modeli.uzunluk_hamdan_fiziksele(k.uzun_kenar),
+                  'birim':birim,
+              } if exact and olcek_modeli and fiziksel_olcek_guvenli else None),
+              'fiziksel_olculer_guveni':('KOSULLU_OLCEK_HIPOTEZI' if fiziksel_olcek_guvenli else 'DEGERLENDIRILEMEDI'),
+              'olcu_guveni':('BELIRSIZ' if not exact and k.olcu_durumu == KolonOlcuDurumu.KESIN else k.olcu_durumu.value), 'birim':birim, 'birim_guveni':'KULLANICI_SECIMI' if zorla else 'OTOMATIK',
+              'sinif':sinif, 'sinif_guveni':'ADAY' if sinif == 'PERDE_ADAYI' else 'SINIRDA_BELIRSIZ' if sinif == 'SINIRDA_BELIRSIZ' else 'BELIRSIZ',
+              'yonetmelik_uygunlugu':'DEGERLENDIRILMEDI',
+              'gerekce':neden, 'geometrik_sekil':shape_code, 'geometrik_sekil_guveni':shape_confidence,
+              'kaynak_semantik_kaniti':semantic_evidence,
+              'kaynak_baglam_kanitlari':context_notes,
+              'tasiyici_baglanti_kanitlari':beam_connections,
+              'etiket_adayi':label, 'olcu_notu_adayi':note_result, 'olcu_notu_guveni':'YAKINLIK_ADAYI' if note_result else 'DOGRULANMADI'}
+        if semantic_evidence and semantic_evidence['durum'] == 'TEKIL_DOKUMAN_REFERANSI':
+            item['sinif_guveni'] = 'KAYNAK_PAFTA_ADAYI'
+        elif semantic_evidence and semantic_evidence['durum'] == 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI':
+            item['sinif_guveni'] = 'KAYNAK_BAGLAMI_ADAYI'
+        result.append(item)
+        if k.tur != 'INSERT': by_entity[k.handle]=item
+    for p in perdeler:
+        if p.handle in by_entity:
+            if ortak_katman_kullanici_celiskisi:
+                item=by_entity[p.handle]
+                item.update(sinif='BELIRSIZ',sinif_guveni='BELIRSIZ',
+                            gerekce='Aynı kaynak nesne kullanıcı tarafından hem kolon hem perde rolünde seçilmiş')
+            continue
+        # A single physical rectangular boundary may be visible to both the
+        # column and wall paths (including an INSERT HATCH + modelspace copy).
+        # Require the entire measured box and area to agree; a shared center is
+        # not sufficient to merge different cross-sections.
+        duplicate = False
+        if p.geometri_dogrulandi and p.geometri_noktalari:
+            duplicate = any(
+                bool(k.geometri_noktalari) and _geometri_ayni(p.geometri_noktalari, k.geometri_noktalari)
+                for k in kolonlar
+            )
+        if duplicate:
+            continue
+        sides=(p.kalinlik,p.uzunluk) if p.geometri_dogrulandi else None
+        if sides and not all(math.isfinite(v) and v > 0 for v in sides):
+            sides=None
+        wall_class = perde_orani_sinifla(*sides) if p.geometri_dogrulandi and sides else None
+        candidate=wall_class == 'PERDE_ADAYI'
+        boundary_unknown=wall_class == 'SINIRDA_BELIRSIZ'
+        analysis_handle = p.handle or ''
+        source_child_handle = _kaynak_handle_coz(p.kaynak_handle or p.handle, kaynak, isolated)
+        source_parent_handle = _kaynak_insert_coz(p.kaynak_insert_handle, kaynak_insertleri, isolated)
+        source_chain = _kaynak_zinciri_coz(p.insert_zinciri, kaynak_insertleri, isolated)
+        if not source_chain and source_parent_handle:
+            source_chain = (source_parent_handle,)
+        wall_links=[]
+        links_complete=True
+        for relation in p.kaynak_iliskileri:
+            child = _kaynak_handle_coz(relation.get('cocuk_handle'), kaynak, isolated)
+            raw_parent = relation.get('ebeveyn_insert_handle') or source_parent_handle
+            parent = _kaynak_insert_coz(raw_parent, kaynak_insertleri, isolated)
+            chain = _kaynak_zinciri_coz(relation.get('insert_zinciri', ()), kaynak_insertleri, isolated)
+            links_complete &= bool(child) and (not raw_parent or bool(parent))
+            wall_links.append({**relation, 'cocuk_handle':child,
+                               'ebeveyn_insert_handle':parent, 'insert_zinciri':list(chain)})
+        identity_ok = bool(source_child_handle) and (
+            not p.kaynak_insert_handle or bool(source_parent_handle)
+        ) and links_complete
+        wall_context_notes = (source_context_annotations_near_box(semantic_source, p.kutu)
+                              if p.kutu else [])
+        # PerdeBilgi.handle historically identifies the child geometry, so
+        # keep that meaning while exposing analysis_handle separately.
+        result.append({'handle':source_child_handle,
+                       'analiz_handle':analysis_handle,
+                       'katman':p.katman,'merkez':p.merkez,
+                       'kisa_kenar':sides[0] if sides else None,'uzun_kenar':sides[1] if sides else None,
+                       'olcu_birimi':'HAM_CAD_BIRIMI',
+                       'fiziksel_olculer':({'kisa_kenar':olcek_modeli.uzunluk_hamdan_fiziksele(sides[0]),
+                                           'uzun_kenar':olcek_modeli.uzunluk_hamdan_fiziksele(sides[1]),
+                                           'birim':birim} if sides and olcek_modeli and fiziksel_olcek_guvenli else None),
+                       'fiziksel_olculer_guveni':('KOSULLU_OLCEK_HIPOTEZI' if fiziksel_olcek_guvenli else 'DEGERLENDIRILEMEDI'),
+                       'olcu_guveni':'KESIN' if sides else 'BELIRSIZ','birim':birim,
+                       'birim_guveni':'KULLANICI_SECIMI' if zorla else 'OTOMATIK','sinif':'PERDE_ADAYI' if candidate else 'SINIRDA_BELIRSIZ' if boundary_unknown else 'BELIRSIZ',
+                       'yonetmelik_uygunlugu':'DEGERLENDIRILMEDI',
+                       'sinif_guveni':'ADAY' if candidate else 'SINIRDA_BELIRSIZ' if boundary_unknown else 'BELIRSIZ','gerekce':p.sinif_gerekcesi if p.geometri_dogrulandi else p.sinif_gerekcesi or 'Sınır doğrulanmadı; perde türü belirlenmedi',
+                       'etiket_adayi':None,'olcu_notu_guveni':'DOGRULANMADI','insert_zinciri':list(source_chain),
+                       'kaynak_handle':source_child_handle,
+                       'kaynak_handle_guveni':'DOGRULANDI' if identity_ok else 'BELIRSIZ',
+                       'kaynak_insert_handle':source_parent_handle,
+                       'yerlesim_kimligi':p.yerlesim_kimligi,
+                       'yerlesim_satir':p.yerlesim_satir,
+                       'yerlesim_sutun':p.yerlesim_sutun,
+                       'kaynak_iliskileri':wall_links,
+                       'kaynak_baglam_kanitlari':wall_context_notes})
+    return result
 
 
 class KatPaftasi:
@@ -22,22 +1067,111 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None):
         self.dosya_yolu = Path(dosya_yolu)
         self.secimler = secimler or {}
         self.birim_zorla = birim_zorla
+        self.kalibrasyon_sonucu = kalibrasyon_sonucu
+        self.analiz_bolgesi = bolge_dogrula(analiz_bolgesi) if analiz_bolgesi is not None else None
+        self.iptal_kontrol = iptal_kontrol
+        self.aks_etiket_katman_profili = dict(aks_etiket_katman_profili or {})
+        self.olcek_modeli: OlcekModeli | None = None
+        if kalibrasyon_sonucu is not None:
+            if birim_zorla is not None:
+                raise ValueError("Açık birim seçimi ile kalibrasyon aynı anda kullanılamaz")
+            if not isinstance(kalibrasyon_sonucu, KalibrasyonSonucu):
+                raise ValueError("kalibrasyon_sonucu KalibrasyonSonucu olmalıdır")
+            if kalibrasyon_sonucu.durum not in {"TEK_REFERANS", "COKLU_REFERANS_TUTARLI"} or not isinstance(kalibrasyon_sonucu.olcek_modeli, OlcekModeli):
+                raise BirimBelirsizHatasi(
+                    f"Kalibrasyon geçersiz veya çelişkili ({kalibrasyon_sonucu.durum}); analiz yapılmadı. "
+                    "Referansları gözden geçirip kalibrasyonu yeniden hesaplayın."
+                )
+            # Derive evidence and scale from the actual references, not a caller's
+            # mutable summary of their verification status.
+            if kalibrasyon_sonucu.referanslar:
+                validated = kalibrasyon_hesapla(
+                    kalibrasyon_sonucu.referanslar, kalibrasyon_sonucu.birim
+                )
+                if (validated.olcek_modeli is None
+                        or validated.olcek_modeli != kalibrasyon_sonucu.olcek_modeli):
+                    raise BirimBelirsizHatasi(
+                        "Kalibrasyon özeti kaynak referanslarıyla uyuşmuyor; yeniden hesaplayın."
+                    )
+                kalibrasyon_sonucu = validated
+                self.kalibrasyon_sonucu = validated
+            elif kalibrasyon_sonucu.fiziksel_dogrulama_beyanli:
+                raise BirimBelirsizHatasi(
+                    "Fiziksel doğrulama beyanı için kaynak kalibrasyon referansları gereklidir."
+                )
+            if self.analiz_bolgesi is not None:
+                xmin, ymin, xmax, ymax = self.analiz_bolgesi
+                outside = [
+                    point for reference in kalibrasyon_sonucu.referanslar
+                    for point in (reference.nokta_a, reference.nokta_b)
+                    if not (xmin <= float(point[0]) <= xmax and ymin <= float(point[1]) <= ymax)
+                ]
+                if outside:
+                    raise BirimBelirsizHatasi(
+                        "Kalibrasyon referanslarının WCS noktaları seçili analiz bölgesinin dışında; "
+                        "başka plan/detay ölçeği bu bölgeye uygulanmadı. Bölge içinden yeniden kalibre edin."
+                    )
+            self.olcek_modeli = kalibrasyon_sonucu.olcek_modeli
+        self.dwg_okuyucu = None
+        self.dwg_okuyucu_ozeti = None
+        self._dwg_tempdir = None
         self.son_rapor: AnalizRaporu | None = None
+        self.bolge_bilgisi = None
 
-        ham_doc = ezdxf.readfile(str(self.dosya_yolu))
+        okuma_yolu = self.dosya_yolu
+        if self.dosya_yolu.suffix.lower() == ".dwg":
+            if dwg_okuyucu != "acadsharp":
+                raise ValueError(
+                    "DWG girdisi için okuyucuyu açıkça seçin: dwg_okuyucu='acadsharp'. "
+                    "LibreDWG ile önceden DXF'e dönüştürülen dosyalar mevcut DXF akışında açılabilir."
+                )
+            self.dwg_okuyucu = dwg_okuyucu
+            self._dwg_tempdir, okuma_yolu, self.dwg_okuyucu_ozeti = acadsharp_dxf_hazirla(self.dosya_yolu)
+        elif dwg_okuyucu is not None:
+            raise ValueError("dwg_okuyucu yalnızca .dwg girdisi için kullanılabilir")
+
+        ham_doc = ezdxf.readfile(str(okuma_yolu))
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)
             importer = Importer(ham_doc, yeni_doc)
-            importer.import_modelspace()
+            source_handle_map = {}
+            source_insert_map = {}
+            target_msp = yeni_doc.modelspace()
+            for source_entity in ham_doc.modelspace():
+                before = len(target_msp)
+                importer.import_entity(source_entity, target_msp)
+                if len(target_msp) == before + 1:
+                    imported = target_msp[-1]
+                    source_handle = str(source_entity.dxf.get("handle", "") or "")
+                    if source_handle:
+                        source_handle_map[imported.dxf.handle] = source_handle
+                        if source_entity.dxftype() == "INSERT":
+                            source_insert_map[imported.dxf.handle] = {
+                                "kaynak_insert_handle": source_handle,
+                                "insert_zinciri": (source_handle,),
+                            }
             importer.finalize()
+            # Importer assigns new entity handles and does not expose an
+            # entity-level mapping for imported modelspace records. Keep the
+            # original identities explicitly; analysis handles remain separate.
+            yeni_doc._bolge_kaynak_handle = source_handle_map
+            yeni_doc._bolge_kaynak_insert = source_insert_map
             self.doc = yeni_doc
         else:
             self.doc = ham_doc
+        # Keep source annotations available when a region document omits
+        # off-region axis bubbles and labels under the full-containment policy.
+        self.kaynak_doc = self.doc
+        if self.analiz_bolgesi is not None:
+            katmanlar = katman_tani(self.doc, self.secimler).katmanlar
+            self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
+                self.doc, self.analiz_bolgesi, katmanlar
+            )
         self.msp = self.doc.modelspace()
 
         self.katman_sonucu = katman_tani(self.doc, self.secimler)
@@ -46,30 +1180,418 @@ class KatPaftasi:
         self.aks_katmanlari = self.katman_sonucu.katmanlar.get("AKS", []) or ["AKS"]
         self.perde_katmanlari = self.katman_sonucu.katmanlar.get("PERDE", [])
 
-        if self.birim_zorla:
+        if self.kalibrasyon_sonucu is not None:
+            self.birim_sonucu = birim_tahmin(self.doc, self.kolon_katmanlari)
+            self.ayar = Ayar.olustur(self.olcek_modeli.birim, self.olcek_modeli)
+        elif self.birim_zorla:
             self.ayar = Ayar.olustur(self.birim_zorla)
-            self.birim_sonucu = None
+            # Keep user choice authoritative, while retaining auto-unit
+            # diagnostics so a header-matching override cannot hide a
+            # contradictory geometric hypothesis.
+            self.birim_sonucu = birim_tahmin(self.doc, self.kolon_katmanlari)
         else:
             self.birim_sonucu = birim_tahmin(self.doc, self.kolon_katmanlari)
             secilen_birim = self.birim_sonucu.birim
             if secilen_birim is None:
-                neden = next(
-                    (b.mesaj for b in self.birim_sonucu.bulgular if b.siddet == "HATA"),
-                    "Birim için yeterli ve tutarlı kanıt bulunamadı",
+                hata_bulgusu = next(
+                    (b for b in self.birim_sonucu.bulgular if b.siddet == "HATA"), None
                 )
+                neden = (
+                    hata_bulgusu.mesaj if hata_bulgusu
+                    else "Birim için yeterli ve tutarlı kanıt bulunamadı"
+                )
+                kod = f" [{hata_bulgusu.kod}]" if hata_bulgusu else ""
                 raise BirimBelirsizHatasi(
-                    f"Çizim birimi güvenilir biçimde belirlenemedi: {neden.rstrip('.')}. Analiz yapılmadı. "
+                    f"Çizim birimi güvenilir biçimde belirlenemedi: {neden.rstrip('.')}{kod}. Analiz yapılmadı. "
                     "DXF $INSUNITS başlığını doğrulayın veya birimi açıkça seçin "
                     "(Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m)."
                 )
             self.ayar = Ayar.olustur(secilen_birim)
+
+    def close(self):
+        """Release the private temporary DXF created for a DWG input."""
+        if getattr(self, "_dwg_tempdir", None) is not None:
+            self._dwg_tempdir.cleanup()
+            self._dwg_tempdir = None
+
+    def _iptal_kontrol_et(self):
+        if self.iptal_kontrol is not None and self.iptal_kontrol():
+            raise AnalizIptalEdildi("Analiz kullanıcı tarafından iptal edildi")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.close()
+
+    def __del__(self):
+        self.close()
+
+    def _cikis_yolu(self, cikis_yolu):
+        if cikis_yolu is None:
+            if self.dwg_okuyucu:
+                raise ValueError("DWG analizi için kaynak DWG'den ayrı bir DXF çıkış yolu belirtin")
+            raise ValueError(
+                "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. "
+                "Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir."
+            )
+        cikis = Path(cikis_yolu)
+        if self.dwg_okuyucu and cikis.suffix.lower() != ".dxf":
+            raise ValueError("DWG analiz çıktısı .dxf olmalıdır; kaynak DWG üzerine yazılmaz")
+        if self.dwg_okuyucu and cikis.resolve() == self.dosya_yolu.resolve():
+            raise ValueError("DWG analiz çıktısı kaynak DWG ile aynı dosyaya çözümlenemez")
+        return cikis
+
+    def _dwg_rapora_ekle(self, rapor):
+        if not self.dwg_okuyucu_ozeti:
+            return
+        rapor.dwg_okuyucu_ozeti = self.dwg_okuyucu_ozeti
+        if any(b.kod == "DWG_DONUSTURULDU" for b in rapor.bulgular):
+            return
+        rapor.bulgular.append(Bulgu(
+            "DWG_DONUSTURULDU", "BILGI",
+            "DWG, isteğe bağlı ACadSharp yan süreciyle geçici DXF'e dönüştürüldü; birim başlığı ve analiz güvenliği ayrıca değerlendirilir.",
+            detay=self.dwg_okuyucu_ozeti,
+        ))
+        for tur, adet in sorted(self.dwg_okuyucu_ozeti.get("warning_counts", {}).items()):
+            rapor.bulgular.append(Bulgu(
+                "DWG_OKUYUCU_UYARISI", "UYARI",
+                f"ACadSharp {tur} türünde {adet} bildirim üretti; örnek: {self.dwg_okuyucu_ozeti.get('warning_samples', {}).get(tur, '')}",
+                detay={"okuyucu": "ACadSharp", "bildirim_turu": tur, "adet": adet},
+            ))
+
+    def _bolge_rapora_ekle(self, rapor):
+        if self.analiz_bolgesi is not None:
+            rapor.analiz_bolgesi = self.analiz_bolgesi
+            rapor.bolge_politikasi = "tam_icerme"
+            rapor.bolge_nesneleri = self.bolge_bilgisi
+            rapor.bolgesel_olcek_baglamlari = dimension_scale_contexts(
+                self.kaynak_doc, self.analiz_bolgesi
+            )
+            # Many vendor and field drawings store dimensions as ordinary
+            # LINE/TEXT entities. Keep these as review-only evidence; this
+            # path never creates a calibration or changes the physical gate.
+            from pafta.olcu_ipucu import exploded_dimension_evidence
+
+            rapor.patlatilmis_olcu_kanitlari = exploded_dimension_evidence(
+                self.kaynak_doc, self.analiz_bolgesi
+            )
+            distinct_factors = {
+                item.get("effective_dimlfac")
+                for item in rapor.bolgesel_olcek_baglamlari
+                if item.get("effective_dimlfac") is not None
+            }
+            if len(distinct_factors) > 1:
+                rapor.bulgular.append(Bulgu(
+                    "BOLGE_DIMENSION_OLCEK_CELISKISI", "UYARI",
+                    "Seçili WCS bölgesinde farklı DIMLFAC bağlamları var. Bu değerler fiziksel ölçeği kanıtlamaz; çizim planı ve detay bölgeleri ayrılmadan fiziksel ön kontrol güvenli sayılamaz.",
+                    detay={"dimlfac_baglamlari": rapor.bolgesel_olcek_baglamlari,
+                           "otomatik_kalibrasyon_yapildi": False},
+                ))
+            if self.bolge_bilgisi["dislanan_turler"]:
+                rapor.bulgular.append(Bulgu("BOLGE_DISLANAN", "UYARI", "Bölge dışında, sınırı kesen veya güvenle aktarılamayan nesneler analiz edilmedi.", detay=self.bolge_bilgisi))
+            if self.bolge_bilgisi["motor_uyarilari"]:
+                rapor.bulgular.append(Bulgu("BOLGE_KATMAN_CAKISMASI", "UYARI", "Kolon ile kiriş veya perde katmanları çakışıyor; blok içindeki bazı adaylar kiriş/perde motoruna aktarılmadı.", detay=self.bolge_bilgisi["motor_uyarilari"]))
+
+    def _birim_rapora_ekle(self, rapor):
+        """Attach the same unit provenance and warnings to every analysis report."""
+        kod = _insunits_kodu(self.doc)
+        baslik = INSUNITS_ADLARI.get(kod)
+        rapor.birim = self.ayar.birim
+        rapor.birim_insunits_kodu = kod
+        rapor.birim_baslik = baslik
+
+        rapor.geometrik_olcu_birimi = "HAM_CAD_BIRIMI"
+        rapor.olcek_ham_birim_per_birim = self.ayar.olcek_modeli.ham_birim_per_birim
+        rapor.olcek_kaynagi = self.ayar.olcek_modeli.kaynak
+
+        if self.kalibrasyon_sonucu is not None:
+            calibration = self.kalibrasyon_sonucu
+            diagnostic = self.birim_sonucu
+            rapor.birim_secim_kaynagi = "KULLANICI_KALIBRASYONU"
+            rapor.birim_medyan = diagnostic.medyan
+            rapor.birim_olcum_adedi = diagnostic.adet
+            rapor.birim_fiziksel_gozlem_adedi = diagnostic.fiziksel_gozlem_adedi
+            rapor.birim_bagimsiz_kaynak_adedi = diagnostic.bagimsiz_kaynak_adedi
+            rapor.birim_geometrik_adayi = diagnostic.geometrik_birim_adayi or diagnostic.birim
+            rapor.kalibrasyon_durumu = calibration.durum
+            if calibration.fiziksel_dogrulama_beyanli:
+                rapor.olcu_kanit_duzeyi = "BAGIMSIZ_FIZIKSEL_REFERANS_KULLANICI_BEYANLI"
+            elif calibration.proje_olcusu_dogrulandi:
+                rapor.olcu_kanit_duzeyi = "KULLANICI_DOGRULAMALI_CIZIM_ICI_OLCEK"
+                rapor.cizim_ici_olcu_guveni = "PROJE_OLCUSUYLE_KALIBRE_EDILDI"
+            rapor.kalibrasyon_referans_adedi = len(calibration.referanslar)
+            rapor.kalibrasyon_bagimsiz_referans_adedi = calibration.bagimsiz_referans_adedi
+            rapor.kalibrasyon_tekrar_adedi = calibration.tekrar_adedi
+            rapor.kalibrasyon_fiziksel_dogrulama_beyanli = calibration.fiziksel_dogrulama_beyanli
+            rapor.kalibrasyon_fiziksel_referans_adedi = calibration.fiziksel_referans_adedi
+            rapor.kalibrasyon_katsayilari = list(calibration.katsayilar_ham_birim_per_birim)
+            rapor.kalibrasyon_tutarlilik_toleransi = calibration.tutarlilik_toleransi
+            rapor.kalibrasyon_tolerans_gerekcesi = calibration.tolerans_gerekcesi
+            rapor.kalibrasyon_referanslari = [
+                {"nokta_a_wcs_ham": ref.nokta_a, "nokta_b_wcs_ham": ref.nokta_b,
+                 "ham_mesafe": math.dist(ref.nokta_a, ref.nokta_b),
+                 "fiziksel_mesafe": ref.fiziksel_mesafe, "fiziksel_birim": ref.birim,
+                 "kaynak": ref.kaynak, "belirsizlik": ref.belirsizlik,
+                 "referans_kimligi": ref.referans_kimligi,
+                 "kaynak_turu": ref.kaynak_turu,
+                 "fiziksel_dogrulama_beyanli": ref.fiziksel_olarak_dogrulandigi_beyan_edildi}
+                for ref in calibration.referanslar
+            ]
+            # Compare physical scales, not the unit names: raw metres with a
+            # centimetre output have 0.01 raw units per cm and are consistent.
+            header_conflict = bool(
+                kod in DESTEKLENEN_INSUNITS
+                and not math.isclose(
+                    self.ayar.olcek_modeli.ham_birim_per_birim,
+                    CM_KARSILIGI[self.ayar.birim] / CM_KARSILIGI[baslik],
+                    rel_tol=1e-12, abs_tol=0.0,
+                )
+            )
+            unsupported_header = kod not in (None, 0, *DESTEKLENEN_INSUNITS)
+            # The standard unit classifier interprets raw lengths as mm/cm/m.
+            # That hypothesis is not comparable with a non-standard explicit
+            # calibration, which may intentionally map very small/large raw
+            # coordinates to an ordinary physical size.
+            standard_scale = math.isclose(
+                self.ayar.olcek_modeli.ham_birim_per_birim, 1.0,
+                rel_tol=0.0, abs_tol=math.ulp(1.0) * 4,
+            )
+            geometry_conflict = bool(
+                standard_scale and rapor.birim_geometrik_adayi
+                and rapor.birim_geometrik_adayi != self.ayar.birim
+            )
+            rapor.birim_durumu = "KALIBRASYON_TEK_REFERANS" if calibration.durum == "TEK_REFERANS" else "KALIBRASYON_COKLU_REFERANS_TUTARLI"
+            rapor.birim_guven_aciklamasi = (
+                f"Kullanıcı kalibrasyonu: 1 {self.ayar.birim} = "
+                f"{self.ayar.olcek_modeli.ham_birim_per_birim:.12g} ham CAD birimi. "
+                f"{calibration.bagimsiz_referans_adedi} farklı WCS referans aralığı; "
+                "aralıkların kaynakça bağımsızlığı ayrıca doğrulanmadı. Koordinatlar ve motor geometrileri ham WCS biriminde kalır."
+            )
+            rapor.bulgular.append(Bulgu(
+                "BIRIM_KULLANICI_KALIBRASYONU", "UYARI",
+                "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.",
+                detay={"durum": calibration.durum, "ham_birim_per_birim": self.ayar.olcek_modeli.ham_birim_per_birim,
+                       "referans_adedi": len(calibration.referanslar),
+                       "farkli_wcs_referans_araligi_adedi": calibration.bagimsiz_referans_adedi},
+            ))
+            if calibration.durum == "TEK_REFERANS":
+                rapor.bulgular.append(Bulgu(
+                    "BIRIM_TEK_REFERANS", "UYARI",
+                    "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.",
+                ))
+            if header_conflict or geometry_conflict:
+                rapor.birim_durumu += "_BASLIK_VEYA_GEOMETRI_FARKLI"
+                rapor.bulgular.append(Bulgu(
+                    "BIRIM_KALIBRASYON_METADATA_CELISKISI", "UYARI",
+                    f"Kalibrasyon ölçeği 1 {self.ayar.birim} = {self.ayar.olcek_modeli.ham_birim_per_birim:.12g} ham birim; "
+                    f"başlık birimi {baslik or 'tanınmıyor'}, geometrik hipotez {rapor.birim_geometrik_adayi or 'belirsiz'}. "
+                    "Kullanıcı kalibrasyonu açıkça seçildi; başlık birim/ölçek çelişkisi gizlenmedi.",
+                ))
+            if unsupported_header:
+                rapor.birim_durumu += "_BASLIK_DESTEKLENMIYOR"
+                rapor.bulgular.append(Bulgu(
+                    "BIRIM_BASLIK_DESTEKLENMIYOR", "UYARI",
+                    f"DXF $INSUNITS={kod} uygulamanın fiziksel birim kapsamı dışında; kalibrasyon geometrik ölçek varsayımı olarak kullanılabilir ancak fiziksel ön kontrolü açmaz.",
+                ))
+            return
+
+        if self.birim_zorla:
+            rapor.birim_secim_kaynagi = "KULLANICI_SECIMI"
+            sonuc = self.birim_sonucu
+            rapor.birim_medyan = sonuc.medyan
+            rapor.birim_olcum_adedi = sonuc.adet
+            rapor.birim_fiziksel_gozlem_adedi = sonuc.fiziksel_gozlem_adedi
+            rapor.birim_bagimsiz_kaynak_adedi = sonuc.bagimsiz_kaynak_adedi
+            geometrik_aday = sonuc.geometrik_birim_adayi or sonuc.birim
+            rapor.birim_geometrik_adayi = geometrik_aday
+            baslik_celiskili = bool(baslik and baslik != self.ayar.birim)
+            geometri_celiskili = bool(geometrik_aday and geometrik_aday != self.ayar.birim)
+            if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
+                rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_DESTEKLENMIYOR"
+                rapor.birim_guven_aciklamasi = (
+                    "Analiz birimi kullanıcı tarafından seçildi; sıfır olmayan DXF birim başlığı desteklenmediği için "
+                    "başlıkla fiziksel uyum doğrulanamadı."
+                )
+                rapor.bulgular.append(Bulgu(
+                    "BIRIM_BASLIK_DESTEKLENMIYOR", "UYARI",
+                    f"DXF $INSUNITS={kod} desteklenmiyor; açık kullanıcı birimi {self.ayar.birim} ile analiz sürdürüldü, fiziksel birim doğrulanmadı.",
+                ))
+            else:
+                if baslik_celiskili and geometri_celiskili:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI"
+                elif baslik_celiskili:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_CELISKILI"
+                elif geometri_celiskili:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_GEOMETRI_CELISKILI"
+                elif baslik:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_UYUMLU"
+                else:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_BELIRSIZ"
+                rapor.birim_guven_aciklamasi = (
+                    f"Analiz birimi kullanıcı tarafından seçildi; geometrik aday {geometrik_aday or 'belirsiz'}, "
+                    f"DXF başlık birimi {baslik or 'tanınmıyor'}. Bu kanıtlar fiziksel birimi bağımsız doğrulamaz."
+                )
+                if baslik_celiskili:
+                    rapor.bulgular.append(Bulgu(
+                        "BIRIM_SECIM_BASLIK_CELISKISI", "UYARI",
+                        f"Açık birim seçimi {self.ayar.birim}, DXF başlığı {baslik}; fiziksel birim doğrulanmadı.",
+                    ))
+                if geometri_celiskili:
+                    rapor.bulgular.append(Bulgu(
+                        "BIRIM_SECIM_GEO_CELISKISI", "UYARI",
+                        f"Açık birim seçimi {self.ayar.birim}, {sonuc.bagimsiz_kaynak_adedi} bağımsız geometri örneğine dayanan {geometrik_aday} hipoteziyle çelişiyor. Analiz seçilen birim varsayımıyla sürdürüldü; fiziksel birim doğrulanmış sayılmaz.",
+                    ))
+                elif geometrik_aday is None:
+                    geo_conflict = any(
+                        finding.kod == "BIRIM_GEO_TUTARSIZ"
+                        for finding in sonuc.bulgular
+                    )
+                    if geo_conflict:
+                        rapor.birim_durumu += "_GEO_KANITI_CELISKILI"
+                        rapor.bulgular.append(Bulgu(
+                            "BIRIM_SECIM_GEO_KANITI_CELISKILI", "UYARI",
+                            "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.",
+                            detay={"bagimsiz_kaynak_adedi": sonuc.bagimsiz_kaynak_adedi,
+                                   "olcum_adedi": sonuc.adet},
+                        ))
+                    else:
+                        rapor.birim_durumu += "_GEO_KANITI_YETERSIZ"
+                        rapor.bulgular.append(Bulgu(
+                            "BIRIM_KANITI_YETERSIZ", "UYARI",
+                            "Açık kullanıcı birimi için yeterli bağımsız geometrik kanıt yok. Analiz bu birimi yalnızca kullanıcı varsayımı olarak kullanır; fiziksel ölçüler doğrulanmış değildir.",
+                            detay={"bagimsiz_kaynak_adedi": sonuc.bagimsiz_kaynak_adedi,
+                                   "gerekli_bagimsiz_kaynak_adedi": MIN_ORNEK,
+                                   "olcum_adedi": sonuc.adet},
+                        ))
+            if kod in (None, 0, *DESTEKLENEN_INSUNITS) and baslik and geometrik_aday and baslik != geometrik_aday:
+                # Preserve the existing finding as a warning in an explicitly
+                # selected run; the automatic path still blocks this conflict.
+                rapor.bulgular.append(Bulgu(
+                    "BIRIM_BASLIK_UYUSMUYOR", "UYARI",
+                    f"DXF başlığı {baslik}, geometrik aday {geometrik_aday}; kullanıcı seçimi bu çelişkiyi otomatik çözmez.",
+                ))
+            return
+
+        sonuc = self.birim_sonucu
+        rapor.birim_secim_kaynagi = "OTOMATIK_GEOMETRI"
+        rapor.birim_medyan = sonuc.medyan
+        rapor.birim_olcum_adedi = sonuc.adet
+        rapor.birim_fiziksel_gozlem_adedi = sonuc.fiziksel_gozlem_adedi
+        rapor.birim_bagimsiz_kaynak_adedi = sonuc.bagimsiz_kaynak_adedi
+        rapor.birim_geometrik_adayi = sonuc.geometrik_birim_adayi or sonuc.birim
+        rapor.birim_durumu = (
+            "OTOMATIK_GEOMETRI_BASLIK_UYUMLU" if baslik
+            else "OTOMATIK_GEOMETRI_BASLIK_YOK"
+        )
+        rapor.birim_guven_aciklamasi = (
+            "Birim, doğrulanmış kesit geometrilerinin boyut aralığı sezgisiyle seçildi; "
+            "fiziksel birim bağımsız ölçüyle doğrulanmış değildir."
+        )
+        rapor.bulgular.extend(sonuc.bulgular)
+
+    def _fiziksel_on_kontrol_durumunu_ayarla(self, rapor):
+        """Keep geometry analysis available while gating physical prescreens on unit evidence."""
+        codes = {finding.kod for finding in rapor.bulgular}
+        conflict_codes = {
+            "BIRIM_SECIM_BASLIK_CELISKISI",
+            "BIRIM_SECIM_GEO_CELISKISI",
+            "BIRIM_SECIM_GEO_KANITI_CELISKILI",
+            "BIRIM_BASLIK_UYUSMUYOR",
+            "BIRIM_KALIBRASYON_METADATA_CELISKISI",
+            "BIRIM_BASLIK_DESTEKLENMIYOR",
+            "BOLGE_DIMENSION_OLCEK_CELISKISI",
+        }
+        conflict = bool(codes & conflict_codes)
+        evidence_insufficient = "BIRIM_KANITI_YETERSIZ" in codes
+        calibration_unverified = (
+            self.kalibrasyon_sonucu is not None
+            and not self.kalibrasyon_sonucu.fiziksel_dogrulama_beyanli
+        )
+        if conflict or calibration_unverified or evidence_insufficient:
+            reason = (
+                "Birim veya kalibrasyon kanıtı seçilen fiziksel ölçekle çelişiyor. "
+                "Ham geometri analizi sürdü; fiziksel eşikler ve ölçeğe bağlı eşleştirme toleransları doğrulanmış kabul edilemez."
+                if conflict else
+                "Açık kullanıcı birimini destekleyen yeterli ölçek kanıtı yok. "
+                "Geometrik analiz kullanıcı varsayımıyla sürdü; fiziksel ölçü ve ön kontrol değerlendirilmedi."
+                if evidence_insufficient else
+                "Kalibrasyon sayısal olarak tutarlı olsa bile referansların tümü birden fazla bağımsız fiziksel kaynakla kullanıcı tarafından doğrulanmış olarak işaretlenmedi; fiziksel ön kontrol yapılmadı."
+            )
+            rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
+            rapor.fiziksel_on_kontrol_gerekcesi = reason
+            rapor.fiziksel_olcu_guveni = "DEGERLENDIRILEMEDI"
+            rapor.fiziksel_olcu_guveni_gerekcesi = reason
+            rapor.geometrik_tolerans_birim_uyarisi = (
+                "Geometrik eşleştirme toleransları seçilen ölçek varsayımından türetilmiştir; "
+                "birim çelişkisinde ham koordinatlardaki toleranslar fiziksel olarak güvenilir değildir."
+            )
+            rapor.bulgular.append(Bulgu(
+                "FIZIKSEL_OLCEK_DOGRULANAMADI", "UYARI", reason,
+                detay={"fiziksel_on_kontrol": "DEGERLENDIRILEMEDI",
+                       "geometrik_analiz": "SURDURULDU",
+                       "geometrik_toleranslar_fiziksel_guvenilir": False,
+                       "kalibrasyon_fiziksel_dogrulama_beyanli": bool(
+                           self.kalibrasyon_sonucu and self.kalibrasyon_sonucu.fiziksel_dogrulama_beyanli
+                       )},
+            ))
+            return False
+        rapor.fiziksel_on_kontrol_durumu = "KOSULLU_ON_TARAMA"
+        rapor.fiziksel_on_kontrol_gerekcesi = (
+            "Ölçek çelişkisi saptanmadı; boyut bulguları koşullu ön taramadır, "
+            "fiziksel eleman sınıfı veya yönetmelik uygunluğu doğrulamaz."
+        )
+        rapor.fiziksel_olcu_guveni = "KOSULLU_OLCEK_HIPOTEZI"
+        rapor.fiziksel_olcu_guveni_gerekcesi = (
+            "Fiziksel değerler seçili ölçek varsayımına çevrilmiştir; bu analiz tek başına bağımsız birim doğrulaması değildir."
+        )
+        return True
+
+    def _cizim_ici_olculeri_ekle(self, rapor):
+        """Report owner-reviewed project dimensions without opening prescreens."""
+        calibrated = bool(self.kalibrasyon_sonucu
+                          and self.kalibrasyon_sonucu.proje_olcusu_dogrulandi)
+        scale = self.ayar.olcek_modeli
+        for item in rapor.dikey_elemanlar:
+            item["cizim_ici_olculer"] = None
+            if (calibrated and item.get("olcu_guveni") == "KESIN"
+                    and all(isinstance(item.get(k), (int, float))
+                            and math.isfinite(item[k]) and item[k] > 0
+                            for k in ("kisa_kenar", "uzun_kenar"))):
+                item["cizim_ici_olculer"] = {
+                    "kisa_kenar": scale.uzunluk_hamdan_fiziksele(item["kisa_kenar"]),
+                    "uzun_kenar": scale.uzunluk_hamdan_fiziksele(item["uzun_kenar"]),
+                    "birim": self.ayar.birim,
+                    "guven": "PROJE_OLCUSUYLE_KALIBRE_EDILDI",
+                    "bagimsiz_fiziksel_dogrulama": False,
+                }
+        for item in rapor.kiris_adaylari:
+            item["cizim_ici_olculer"] = None
+            # Only the boundary spacing is measured, never section depth
+            # inferred from a source label or an uncertain line pair.
+            width = item.get("kanitlar", {}).get("kesit_notu", {}).get("geometrik_genislik_ham")
+            if (calibrated and item.get("guven") == "GEOMETRIK"
+                    and isinstance(width, (int, float))
+                    and math.isfinite(width) and width > 0):
+                item["cizim_ici_olculer"] = {
+                    "sinirlar_arasi_mesafe": scale.uzunluk_hamdan_fiziksele(width),
+                    "birim": self.ayar.birim,
+                    "guven": "PROJE_OLCUSUYLE_KALIBRE_EDILDI",
+                    "bagimsiz_fiziksel_dogrulama": False,
+                }
+
+    def _bolge_cikis_kontrol(self, cikis):
+        if self.analiz_bolgesi is not None and Path(cikis).resolve() == self.dosya_yolu.resolve():
+            raise ValueError("Bölge analizi için kaynak dosyadan farklı bir çıktı yolu gerekli")
 
     @property
     def rapor(self) -> AnalizRaporu | None:
         return self.son_rapor
 
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
-        cikis = Path(cikis_yolu) if cikis_yolu else self.dosya_yolu
+        self._iptal_kontrol_et()
+        cikis = self._cikis_yolu(cikis_yolu)
+        self._bolge_cikis_kontrol(cikis)
         rapor = AnalizRaporu(
             dosya_adi=str(self.dosya_yolu),
             cikis_dosyasi=str(cikis),
@@ -77,11 +1599,11 @@ class KatPaftasi:
             katmanlar=self.katman_sonucu.katmanlar,
         )
 
+        self._bolge_rapora_ekle(rapor)
+        self._dwg_rapora_ekle(rapor)
         rapor.bulgular.extend(self.katman_sonucu.bulgular)
-        if self.birim_sonucu:
-            rapor.birim_baslik = self.birim_sonucu.baslik
-            rapor.birim_medyan = self.birim_sonucu.medyan
-            rapor.bulgular.extend(self.birim_sonucu.bulgular)
+        self._birim_rapora_ekle(rapor)
+        fiziksel_olcek_guvenli = self._fiziksel_on_kontrol_durumunu_ayarla(rapor)
 
         # Blok ölçek / dönüş açısı kontrolleri
         blok_sonuc = blok_tani(self.doc)
@@ -91,17 +1613,20 @@ class KatPaftasi:
 
         # 1. Kolonları işle
         kolon_sonuc = kolonlari_isle(
-            self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True
+            self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True,
+            kaynak_doc=self.kaynak_doc,
         )
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
-        rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE"))
+        rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP"))
         rapor.blok_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur == "INSERT")
+        rapor.kolon_hatch_adayi_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur == "HATCH")
         rapor.acik_kolon_kapatilan = kolon_sonuc.acik_kapatilan
         rapor.cakisik_kolon_silinen = kolon_sonuc.cakisik_kolon_sayisi
         rapor.gecersiz_kolon_silinen = kolon_sonuc.gecersiz_sayisi
         rapor.cakisik_blok_sayisi = kolon_sonuc.cakisik_blok_sayisi
         rapor.sifir_olcek_blok_sayisi = kolon_sonuc.sifir_olcek_sayisi
         rapor.bulgular.extend(kolon_sonuc.bulgular)
+        self._iptal_kontrol_et()
 
         # 2. Kirişleri işle
         kiris_sonuc = kirisleri_isle(
@@ -113,8 +1638,41 @@ class KatPaftasi:
             duzelt=True,
             eksen_uret=True,
             perde_katmanlari=self.perde_katmanlari,
+            kaynak_doc=self.kaynak_doc,
+            analiz_bolgesi=self.analiz_bolgesi,
+            iptal_kontrol=self.iptal_kontrol,
+            tasiyici_geometrileri=kolon_sonuc.kolonlar,
+            aks_katmanlari=self.aks_katmanlari,
+            tasiyici_handle_eslemesi=getattr(self.doc, "_bolge_kaynak_handle", {}),
         )
         rapor.kiris_sayisi = len(kiris_sonuc.nihai_kirisler)
+        rapor.guvenilir_kiris_sayisi = len(kiris_sonuc.guvenilir_adaylar)
+        rapor.belirsiz_kiris_sayisi = len(kiris_sonuc.belirsiz_adaylar)
+        rapor.kiris_adaylari = kiris_sonuc.guvenilir_adaylar + kiris_sonuc.belirsiz_adaylar
+        rapor.kiris_sembolleri = kiris_sonuc.aks_sembolleri
+        rapor.kiris_kanit_ozeti = {
+            "geometrik_cift_adedi": sum(a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT" for a in rapor.kiris_adaylari),
+            "ana_plan_geometrik_kiris_adayi_adedi": sum(
+                a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT"
+                and a.get("ana_plan_kirisi_adayi") is not False
+                for a in rapor.kiris_adaylari
+            ),
+            "kesit_detay_geometrik_cift_adedi": sum(
+                a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT"
+                and a.get("baglamsal_sinif") == "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL"
+                for a in rapor.kiris_adaylari
+            ),
+            "merdiven_baglamli_geometrik_cift_adedi": sum(
+                a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT"
+                and a.get("baglamsal_sinif") == "MERDIVEN_ILISKILI_BELIRSIZ"
+                for a in rapor.kiris_adaylari
+            ),
+            "kaynakta_eslesen_etiket_adedi": sum(a.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") == "KAYNAKTA_ESLESTI" for a in rapor.kiris_adaylari),
+            "etiket_belirsiz_adedi": sum(a.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") != "KAYNAKTA_ESLESTI" for a in rapor.kiris_adaylari),
+            "uc_destegi_belirsiz_adedi": sum(a.get("kanitlar", {}).get("uc_destegi", {}).get("durum") == "BELIRSIZ" for a in rapor.kiris_adaylari),
+            "fiziksel_kiris_dogrulanan_adedi": 0,
+            "aciklama": "Geometri eşleşmesi aday kanıtıdır; KZ etiketi kaynak pafta ilişkisi, uç desteği ise fiziksel mesnet doğrulaması değildir.",
+        }
         rapor.cift_cizgi_eksen_sayisi = len(kiris_sonuc.eksenler)
         rapor.tek_cizgi_sayisi = len(kiris_sonuc.tek_cizgiler)
         rapor.uc_yakalanan_kiris = kiris_sonuc.yakalanan_uc_sayisi
@@ -125,41 +1683,109 @@ class KatPaftasi:
 
         # 2b. Perde duvarları işle
         perde_sonuc = perdeleri_isle(
-            self.doc, self.msp, self.perde_katmanlari, self.ayar, duzelt=True
+            self.doc, self.msp, self.perde_katmanlari, self.ayar, duzelt=True,
+            ortak_katmanlar=self.kolon_katmanlari,
+            fiziksel_on_kontrol_guvenli=fiziksel_olcek_guvenli,
+            fiziksel_on_kontrol_gerekcesi=rapor.fiziksel_on_kontrol_gerekcesi,
         )
-        rapor.perde_sayisi = len(perde_sonuc.perdeler)
+        # LINE observations describe possible wall boundaries, not separate
+        # wall elements. Keep them in the detailed result while excluding
+        # them from the legacy geometric-candidate counter.
+        rapor.perde_sayisi = sum(1 for item in perde_sonuc.perdeler if item.tur != "LINE")
+        rapor.perde_cizgi_siniri_kaydi_sayisi = sum(1 for item in perde_sonuc.perdeler if item.tur == "LINE")
         rapor.perde_eksen_sayisi = len(perde_sonuc.eksenler)
+        rapor.geometrik_perde_adaylari = perde_sonuc.geometrik_adaylar
+        _geometrik_perde_semantik_bagla(
+            self.kaynak_doc, rapor.geometrik_perde_adaylari, self.analiz_bolgesi
+        )
         rapor.bulgular.extend(perde_sonuc.bulgular)
+        self._iptal_kontrol_et()
+
+        rapor.dikey_elemanlar = _dikey_siniflandir(self.doc, kolon_sonuc.kolonlar, perde_sonuc.perdeler, self.ayar.birim, bool(self.birim_zorla), self.kolon_katmanlari,
+                                                   source_doc=self.kaynak_doc, analiz_bolgesi=self.analiz_bolgesi,
+                                                   olcek_modeli=self.ayar.olcek_modeli,
+                                                   fiziksel_olcek_guvenli=fiziksel_olcek_guvenli,
+                                                   kiris_adaylari=rapor.kiris_adaylari,
+                                                   ortak_katman_kullanici_celiskisi=bool(
+                                                       set(self.secimler.get('KOLON', ()))
+                                                       & set(self.secimler.get('PERDE', ()))
+                                                   ))
+        _perde_semantigini_dikeylere_aktar(rapor.dikey_elemanlar, rapor.geometrik_perde_adaylari)
+        rapor.dikey_cizim_profili = link_hatch_and_carrier_evidence(
+            self.kaynak_doc, rapor.dikey_elemanlar, rapor.geometrik_perde_adaylari,
+            rapor.kiris_adaylari, self.secimler,
+        )
+        rapor.tekil_dikey_geometri_adedi = len(rapor.dikey_elemanlar)
+        rapor.dikey_sinif_sayilari = {name:sum(e['sinif']==name for e in rapor.dikey_elemanlar) for name in ('KOLON','PERDE_ADAYI','SINIRDA_BELIRSIZ','BELIRSIZ')}
+        for e in rapor.dikey_elemanlar:
+            if e['sinif'] != 'KOLON':
+                rapor.bulgular.append(Bulgu('DIKEY_ELEMAN_SINIFI_BELIRSIZ', 'UYARI', e['gerekce'], konum=e['merkez'], handle=e['handle'], detay={'sinif':e['sinif']}))
+            if e.get('kaynak_handle_guveni') != 'DOGRULANDI':
+                rapor.bulgular.append(Bulgu(
+                    'KAYNAK_HANDLE_BELIRSIZ', 'UYARI',
+                    'Dikey elemanın özgün kaynak handle ilişkisi doğrulanamadı; analiz handle kaynak kimliği olarak kullanılmadı.',
+                    konum=e['merkez'], handle=e.get('handle', ''),
+                    detay={'analiz_handle':e.get('analiz_handle', ''), 'sinif':e['sinif']},
+                ))
+            for label_key in ('etiket_adayi', 'olcu_notu_adayi'):
+                label = e.get(label_key)
+                if label and label.get('kaynak_handle_guveni') != 'DOGRULANDI':
+                    rapor.bulgular.append(Bulgu(
+                        'KAYNAK_HANDLE_BELIRSIZ', 'UYARI',
+                        'Yakın etiket/ölçü notunun özgün kaynak handle ilişkisi doğrulanamadı.',
+                        konum=e['merkez'], handle='',
+                        detay={'analiz_handle':label.get('analiz_handle', ''), 'alan':label_key},
+                    ))
 
         # 2c. Enkesit ön kontrolleri
-        rapor.bulgular.extend(tbdy_on_kontrol(kolon_sonuc, self.ayar))
+        # A geometrically exact section on a selected vertical-element layer
+        # receives a conditional dimension pre-screen even when its physical
+        # type remains uncertain. Applicability is never inferred here.
+        kontrol_kolonlari = list(kolon_sonuc.kolonlar)
+        rapor.bulgular.extend(tbdy_on_kontrol(
+            SimpleNamespace(kolonlar=kontrol_kolonlari), self.ayar,
+            fiziksel_olcek_guvenli=fiziksel_olcek_guvenli,
+            gerekce=rapor.fiziksel_on_kontrol_gerekcesi,
+        ))
 
         if gorsel_hata:
             hatalari_ciz(self.doc, self.msp, rapor.bulgular, self.ayar)
 
         # 3. Kısa kenar uyarısı
-        kesin_kisa_kenarlar = [
-            kolon.kisa_kenar
-            for kolon in kolon_sonuc.kolonlar
-            if kolon.olcu_durumu == KolonOlcuDurumu.KESIN and kolon.kisa_kenar > 0
-        ]
-        if kesin_kisa_kenarlar:
-            med = statistics.median(kesin_kisa_kenarlar)
-            if self.ayar.birim == "cm" and (med < 5 or med > 150):
-                rapor.bulgular.append(
-                    Bulgu(
-                        "BIRIM_OLCEK_UYARISI",
-                        "UYARI",
-                        f"Kolon kısa kenar medyanı {med:.1f}, çizim cm değil (m/mm) olabilir.",
+        if fiziksel_olcek_guvenli:
+            kesin_kisa_kenarlar = [
+                self.ayar.olcek_modeli.uzunluk_hamdan_fiziksele(kolon.kisa_kenar)
+                for kolon in kolon_sonuc.kolonlar
+                if kolon.olcu_durumu == KolonOlcuDurumu.KESIN and kolon.kisa_kenar > 0
+            ]
+            if kesin_kisa_kenarlar:
+                med = statistics.median(kesin_kisa_kenarlar)
+                if self.ayar.birim == "cm" and (med < 5 or med > 150):
+                    rapor.bulgular.append(
+                        Bulgu(
+                            "BIRIM_OLCEK_UYARISI",
+                            "UYARI",
+                            f"Kolon kısa kenar medyanı {med:.1f}, çizim cm değil (m/mm) olabilir.",
+                        )
                     )
-                )
 
+        # Persist the source-to-analysis gap and the separate carrier-confidence
+        # view even when callers run geometric analysis without the axis stage.
+        rapor.bolgesel_cizim_profili = build_region_profile(
+            self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
+        )
+
+        self._cizim_ici_olculeri_ekle(rapor)
         guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
         self.son_rapor = rapor
         return rapor
 
-    def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
-        cikis = Path(cikis_yolu) if cikis_yolu else self.dosya_yolu
+    def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
+                 *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
+        self._iptal_kontrol_et()
+        cikis = self._cikis_yolu(cikis_yolu)
+        self._bolge_cikis_kontrol(cikis)
+        yeni_rapor = self.son_rapor is None
         rapor = self.son_rapor or AnalizRaporu(
             dosya_adi=str(self.dosya_yolu),
             cikis_dosyasi=str(cikis),
@@ -167,43 +1793,171 @@ class KatPaftasi:
             katmanlar=self.katman_sonucu.katmanlar,
         )
         rapor.cikis_dosyasi = str(cikis)
+        if yeni_rapor:
+            self._birim_rapora_ekle(rapor)
+            self._bolge_rapora_ekle(rapor)
+        self._dwg_rapora_ekle(rapor)
 
         kolon_sonuc = kolonlari_isle(
-            self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=False
+            self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=False,
+            kaynak_doc=self.kaynak_doc,
         )
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
+        # Region-isolated polylines carry temporary analysis handles. Resolve
+        # their original identities before recording axis-estimate provenance.
+        source_handles = getattr(self.doc, "_bolge_kaynak_handle", {})
+        source_insert_map = getattr(self.doc, "_bolge_kaynak_insert", {})
+        isolated = hasattr(self.doc, "_bolge_kaynak_handle")
+        for column in kolon_sonuc.kolonlar:
+            if not column.kaynak_handle:
+                column.kaynak_handle = _kaynak_handle_coz(column.handle, source_handles, isolated)
+            if not column.kaynak_insert_handle:
+                column.kaynak_insert_handle = _kaynak_insert_coz(column.handle, source_insert_map, isolated)
+                if column.kaynak_insert_handle:
+                    column.insert_zinciri = _kaynak_zinciri_coz(
+                        column.insert_zinciri, source_insert_map, isolated
+                    )
 
-        if not kolon_sonuc.merkezler:
-            rapor.bulgular.append(
-                Bulgu("KOLON_BULUNAMADI", "HATA", "Aks üretimi için kolon bulunamadı")
-            )
-            self.son_rapor = rapor
-            return rapor
-
-        aks_sonuc = akslari_isle(
-            self.doc,
-            self.msp,
-            kolon_sonuc.merkezler,
-            self.ayar,
-            duzelt=True,
-            aks_katman=self.aks_katmanlari[0] if self.aks_katmanlari else "AKS",
+        aks_doc = self.kaynak_doc if self.analiz_bolgesi is not None else self.doc
+        axis_context_region = _aks_baglam_bolgesi(self.analiz_bolgesi, kolon_sonuc.kolonlar)
+        kaynak_aks_sonuc = kaynak_akslari_oku(
+            aks_doc, aks_doc.modelspace(), self.aks_katmanlari, self.ayar,
+            bolge=self.analiz_bolgesi, iptal_kontrol=self.iptal_kontrol,
+            etiket_katman_profili=self.aks_etiket_katman_profili,
+            baglamsal_bolge=axis_context_region,
+            baglamsal_katmanlar=(self.kolon_katmanlari + self.kiris_katmanlari
+                                  + self.perde_katmanlari),
         )
-        rapor.dusey_aks_sayisi = aks_sonuc.dusey_aks_sayisi
-        rapor.yatay_aks_sayisi = aks_sonuc.yatay_aks_sayisi
-        rapor.aciklik_x = aks_sonuc.aciklik_x
-        rapor.aciklik_y = aks_sonuc.aciklik_y
-        rapor.bos_aks_kesisimi = aks_sonuc.bos_kesisim
+        self._iptal_kontrol_et()
+        ortak_rol_katmanlari = sorted(
+            set(self.aks_katmanlari)
+            & (set(self.kolon_katmanlari) | set(self.kiris_katmanlari) | set(self.perde_katmanlari))
+        )
+        ortak_rol_katman_seti = {name.upper() for name in ortak_rol_katmanlari}
+        if kaynak_aks_sonuc is not None and ortak_rol_katmanlari:
+            kept = []
+            demoted = []
+            for axis in kaynak_aks_sonuc.kaynak_akslar:
+                if str(axis.get("katman", "")).upper() not in ortak_rol_katman_seti:
+                    kept.append(axis)
+                    continue
+                demoted.append(axis)
+                coordinate = float(axis["koordinat"])
+                start, end = float(axis["baslangic"]), float(axis["bitis"])
+                geometry = ([coordinate, start], [coordinate, end]) if axis["yon"] == "D" else (
+                    [start, coordinate], [end, coordinate]
+                )
+                handles = list(axis.get("kaynak_handlelar", []))
+                kaynak_aks_sonuc.kaynak_aks_adaylari.append({
+                    "durum": "AKS_KATMANI_ROL_CAKISMASI_BELIRSIZ",
+                    "kaynak_tur": "LINE_GROUP",
+                    "kaynak_handle": handles[0] if len(handles) == 1 else "",
+                    "kaynak_handlelar": handles,
+                    "kaynak_katman": axis.get("katman", ""),
+                    "yon": axis.get("yon"),
+                    "koordinat": coordinate,
+                    "baslangic": start,
+                    "bitis": end,
+                    "geometri": geometry,
+                    "insert_zinciri": list(axis.get("insert_zinciri", [])),
+                    "yerlesim_kimligi": axis.get("yerlesim_kimligi", ""),
+                    "etiket_aday_handlelari": list(axis.get("etiket_aday_handlelar", [])),
+                    "etiket_kaynak_iliskileri": list(axis.get("etiket_kaynak_iliskileri", [])),
+                    "balon_kaynak_iliskileri": list(axis.get("balon_kaynak_iliskileri", [])),
+                    "gerekce": "Aynı kaynak katmanı başka bir analiz rolüne de verildi; çizgi grubu bu nedenle kaynak aks olarak sayılmadı ve inceleme adayı olarak korundu.",
+                })
+            if demoted:
+                kaynak_aks_sonuc.kaynak_akslar = kept
+                kaynak_aks_sonuc.xs = sorted(axis["koordinat"] for axis in kept if axis["yon"] == "D")
+                kaynak_aks_sonuc.ys = sorted(axis["koordinat"] for axis in kept if axis["yon"] == "Y")
+                kaynak_aks_sonuc.dusey_aks_sayisi = len(kaynak_aks_sonuc.xs)
+                kaynak_aks_sonuc.yatay_aks_sayisi = len(kaynak_aks_sonuc.ys)
+                kaynak_aks_sonuc.aciklik_x = [round(b-a, 1) for a, b in zip(kaynak_aks_sonuc.xs, kaynak_aks_sonuc.xs[1:])]
+                kaynak_aks_sonuc.aciklik_y = [round(b-a, 1) for a, b in zip(kaynak_aks_sonuc.ys, kaynak_aks_sonuc.ys[1:])]
+                kaynak_aks_sonuc.bulgular.append(Bulgu(
+                    "AKS_KATMANI_ROL_CAKISMASI", "UYARI",
+                    "Aks için seçilen kaynak katmanı kolon, kiriş veya perde analizinde de kullanılıyor; bu katmandaki çizgi grupları kaynak aks sayılmadı.",
+                    detay={"katmanlar": ortak_rol_katmanlari,
+                           "inceleme_adayina_donusturulen_aks_grubu": len(demoted)},
+                ))
+        if kaynak_aks_sonuc is None or not kaynak_aks_sonuc.kaynak_akslar:
+            if kaynak_aks_sonuc is not None:
+                rapor.kaynak_aks_adaylari = kaynak_aks_sonuc.kaynak_aks_adaylari
+            if not kolon_sonuc.merkezler:
+                if kaynak_aks_sonuc is not None:
+                    rapor.bulgular.extend(kaynak_aks_sonuc.bulgular)
+                rapor.bulgular.append(
+                    Bulgu("KOLON_BULUNAMADI", "HATA", "Kaynak aks ve aks tahmini için kolon bulunamadı")
+                )
+                self.son_rapor = rapor
+                return rapor
+            aks_sonuc = akslari_isle(
+                self.doc, self.msp, kolon_sonuc.merkezler, self.ayar,
+                duzelt=tahmini_aks_uret, aks_katman="AKS_TAHMIN",
+                kolonlar=kolon_sonuc.kolonlar,
+                kiris_adaylari=getattr(rapor, "kiris_adaylari", []),
+                kaynak_aks_adaylari=(kaynak_aks_sonuc.kaynak_aks_adaylari if kaynak_aks_sonuc else []),
+                boyut_nesneleri=_bolge_boyut_nesneleri(aks_doc, self.analiz_bolgesi),
+                iptal_kontrol=self.iptal_kontrol,
+            )
+            aks_sonuc.bulgular.append(Bulgu("AKS_TAHMIN", "BILGI", "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi."))
+            if kaynak_aks_sonuc is not None:
+                aks_sonuc.kaynak_aks_adaylari = kaynak_aks_sonuc.kaynak_aks_adaylari
+                aks_sonuc.bulgular.extend(kaynak_aks_sonuc.bulgular)
+        else:
+            aks_sonuc = kaynak_aks_sonuc
+        rapor.aks_kaynagi = aks_sonuc.kaynak
+        rapor.kaynak_akslar = aks_sonuc.kaynak_akslar
+        rapor.kaynak_aks_adaylari = aks_sonuc.kaynak_aks_adaylari
+        rapor.tahmini_akslar = aks_sonuc.tahmini_akslar
+        rapor.kaynak_aks_cizgi_nesne_sayisi = (
+            aks_sonuc.kaynak_cizgi_nesne_sayisi if aks_sonuc.kaynak == "kaynak" else 0
+        )
+        if aks_sonuc.kaynak == "kaynak":
+            rapor.aks_duzeni_durumu = "KAYNAK_AKS_GEOMETRISI"
+            rapor.dusey_aks_sayisi = aks_sonuc.dusey_aks_sayisi
+            rapor.yatay_aks_sayisi = aks_sonuc.yatay_aks_sayisi
+            rapor.benzersiz_kaynak_aks_sayisi = (
+                aks_sonuc.dusey_aks_sayisi + aks_sonuc.yatay_aks_sayisi
+            )
+            rapor.aciklik_x = aks_sonuc.aciklik_x
+            rapor.aciklik_y = aks_sonuc.aciklik_y
+            rapor.bos_aks_kesisimi = aks_sonuc.bos_kesisim
+        else:
+            rapor.aks_duzeni_durumu = "KAYNAK_AKS_DUZENI_BELIRLENEMEDI"
+            # Keep center-derived references available for review but out of
+            # source-axis counters, verified spacings, and grid intersections.
+            rapor.dusey_aks_sayisi = 0
+            rapor.yatay_aks_sayisi = 0
+            rapor.benzersiz_kaynak_aks_sayisi = 0
+            rapor.aciklik_x = []
+            rapor.aciklik_y = []
+            rapor.bos_aks_kesisimi = 0
+            rapor.bulgular.append(Bulgu(
+                "AKS_DUZENI_BELIRLENEMEDI", "UYARI",
+                "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.",
+                detay={"dusuk_kanitli_referans_adedi": sum(
+                    item.get("kanit_sinifi") == "DUSUK_KANITLI_REFERANS" for item in rapor.tahmini_akslar
+                ), "tahmini_akslar_dxfye_yazildi": bool(tahmini_aks_uret)},
+            ))
         rapor.bulgular.extend(aks_sonuc.bulgular)
+
+        rapor.bolgesel_cizim_profili = build_region_profile(
+            self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
+        )
 
         if gorsel_hata:
             hatalari_ciz(self.doc, self.msp, rapor.bulgular, self.ayar)
 
+        self._iptal_kontrol_et()
+        self._cizim_ici_olculeri_ekle(rapor)
         guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
         self.son_rapor = rapor
         return rapor
 
     def hatalari_isaretle(self, cikis_yolu: str | Path | None = None) -> int:
-        cikis = Path(cikis_yolu) if cikis_yolu else self.dosya_yolu
+        cikis = self._cikis_yolu(cikis_yolu)
+        self._bolge_cikis_kontrol(cikis)
         if self.son_rapor is None:
             self.temizle(cikis, gorsel_hata=False)
         adet = hatalari_ciz(self.doc, self.msp, self.son_rapor.bulgular, self.ayar)

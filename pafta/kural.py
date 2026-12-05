@@ -9,15 +9,19 @@ from pafta.hata import HataKodu
 HATA_KATMAN = "PAFTA_HATA"
 
 
-def tbdy_on_kontrol(kolon_sonuc, ayar) -> list[Bulgu]:
+def tbdy_on_kontrol(kolon_sonuc, ayar, *, fiziksel_olcek_guvenli=True, gerekce=None) -> list[Bulgu]:
     bulgular: list[Bulgu] = []
+    scale = getattr(ayar, "olcek_modeli", None)
+
+    def physical(value):
+        return scale.uzunluk_hamdan_fiziksele(value) if scale is not None else value
 
     for kb in kolon_sonuc.kolonlar:
         if kb.olcu_durumu != KolonOlcuDurumu.KESIN:
             durum = KolonOlcuDurumu(kb.olcu_durumu).value
             yakin_olcu = (
-                f" Yaklaşık bbox kısa kenarı: {kb.kisa_kenar:.1f} {ayar.birim}."
-                if durum == KolonOlcuDurumu.YAKLASIK.value and kb.kisa_kenar > 0
+                f" Yaklaşık bbox kısa kenarı: {physical(kb.kisa_kenar):.1f} {ayar.birim}."
+                if fiziksel_olcek_guvenli and durum == KolonOlcuDurumu.YAKLASIK.value and kb.kisa_kenar > 0
                 else ""
             )
             bulgular.append(
@@ -30,20 +34,47 @@ def tbdy_on_kontrol(kolon_sonuc, ayar) -> list[Bulgu]:
                     detay={
                         "olcu_durumu": durum,
                         "yaklasik_kisa_kenar": kb.kisa_kenar if yakin_olcu else None,
+                        "olcu_birimi": "HAM_CAD_BIRIMI",
+                        "yaklasik_kisa_kenar_fiziksel": physical(kb.kisa_kenar) if yakin_olcu else None,
+                        "fiziksel_birim": ayar.birim if yakin_olcu else None,
                     },
                 )
             )
             continue
+        if not fiziksel_olcek_guvenli:
+            # Keep the source geometry visible, but do not compare it with a
+            # physical code threshold when the selected scale conflicts with
+            # available unit evidence.
+            olcu = None
+            if kb.olcu_durumu == KolonOlcuDurumu.KESIN and kb.kisa_kenar > 0:
+                olcu = kb.kisa_kenar
+            bulgular.append(Bulgu(
+                "FIZIKSEL_ON_KONTROL_BIRIM_CELISKISI", "UYARI",
+                "Fiziksel minimum kesit ön kontrolü değerlendirilmedi; seçilen ölçek için yeterli ve çelişkisiz kanıt bulunmuyor. "
+                "Ham geometri analizi bu uyarıdan bağımsızdır.",
+                konum=(float(kb.merkez[0]), float(kb.merkez[1])), handle=kb.handle,
+                detay={"kontrol_turu": "DEGERLENDIRILEMEDI", "olcu_birimi": "HAM_CAD_BIRIMI",
+                       "kisa_kenar_ham": olcu, "fiziksel_birim": None,
+                       "gerekce": gerekce or "Birim/kalibrasyon çelişkisi"},
+            ))
+            continue
         if kb.kisa_kenar <= 0:
             continue
-        if kb.tur == "POLYLINE" and kb.kisa_kenar < ayar.kolon_min_dikdortgen - 1e-6:
+        if kb.kose_sayisi == 4 and kb.tur != "CIRCLE" and kb.kisa_kenar < ayar.kolon_min_dikdortgen - 1e-6:
             bulgular.append(
                 Bulgu(
                     "KOLON_MIN_KESIT",
                     "UYARI",
-                    f"Dikdörtgen kolon kısa kenarı ({kb.kisa_kenar:.1f} {ayar.birim}) minimum {ayar.kolon_min_dikdortgen:.1f} {ayar.birim} sınırının altında",
+                    f"Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({physical(kb.kisa_kenar):.1f} {ayar.birim}), "
+                    f"TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen "
+                    f"{physical(ayar.kolon_min_dikdortgen):.1f} {ayar.birim} değerinin altında. "
+                    "Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.",
                     konum=(float(kb.merkez[0]), float(kb.merkez[1])),
                     handle=kb.handle,
+                    detay={"kontrol_turu": "ON_TARAMA", "yonetmelik_referansi": "TBDY 2018 7.3.1.1",
+                           "geometrik_temsil": kb.tur, "fiziksel_eleman_sinifi": "DEGERLENDIRILMEDI",
+                           "suneklilik_duzeyi": "BILINMIYOR",
+                           "uygulanabilirlik": "DEGERLENDIRILMEDI", "uygunluk_sonucu": "DEGERLENDIRILMEDI"},
                 )
             )
         elif kb.tur == "CIRCLE" and kb.kisa_kenar < ayar.kolon_min_dairesel - 1e-6:
@@ -51,9 +82,16 @@ def tbdy_on_kontrol(kolon_sonuc, ayar) -> list[Bulgu]:
                 Bulgu(
                     "KOLON_MIN_KESIT",
                     "UYARI",
-                    f"Dairesel kolon çapı ({kb.kisa_kenar:.1f} {ayar.birim}) minimum {ayar.kolon_min_dairesel:.1f} {ayar.birim} sınırının altında",
+                    f"Ön tarama: doğrulanmış dairesel sınır çapı ({physical(kb.kisa_kenar):.1f} {ayar.birim}), "
+                    f"TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen "
+                    f"{physical(ayar.kolon_min_dairesel):.1f} {ayar.birim} değerinin altında. "
+                    "Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.",
                     konum=(float(kb.merkez[0]), float(kb.merkez[1])),
                     handle=kb.handle,
+                    detay={"kontrol_turu": "ON_TARAMA", "yonetmelik_referansi": "TBDY 2018 7.3.1.1",
+                           "geometrik_temsil": kb.tur, "fiziksel_eleman_sinifi": "DEGERLENDIRILMEDI",
+                           "suneklilik_duzeyi": "BILINMIYOR",
+                           "uygulanabilirlik": "DEGERLENDIRILMEDI", "uygunluk_sonucu": "DEGERLENDIRILMEDI"},
                 )
             )
 
@@ -74,7 +112,8 @@ def hatalari_ciz(doc, msp, bulgular: list[Bulgu], ayar) -> int:
     if HATA_KATMAN not in doc.layers:
         doc.layers.add(HATA_KATMAN, color=1)
 
-    c = CARPAN[ayar.birim]
+    olcek = getattr(ayar, "olcek_modeli", None)
+    c = olcek.ham_birim_per_cm if olcek is not None else CARPAN[ayar.birim]
     yaricap = 25.0 * c
     yazi_h = 10.0 * c
     gorulen = set()

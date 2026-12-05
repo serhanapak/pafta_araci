@@ -71,7 +71,41 @@ def test_dogrulanmis_kucuk_dikdortgen_kesin_minimum_kesit_bulgusu_uretir():
     _, result = _analiz([_polyline(_dikdortgen(25, 50))])
 
     assert result.kolonlar[0].olcu_durumu is KolonOlcuDurumu.KESIN
-    assert [b.kod for b in _kontrol(result)] == ["KOLON_MIN_KESIT"]
+    finding = _kontrol(result)[0]
+    assert finding.kod == "KOLON_MIN_KESIT"
+    assert finding.detay["yonetmelik_referansi"] == "TBDY 2018 7.3.1.1"
+    assert finding.detay["uygulanabilirlik"] == "DEGERLENDIRILMEDI"
+    assert finding.detay["uygunluk_sonucu"] == "DEGERLENDIRILMEDI"
+    assert "aykırılığı sonucu değildir" in finding.mesaj
+
+
+@pytest.mark.parametrize("representation", ("line_loop", "hatch", "legacy_polyline", "insert_hatch"))
+def test_ayni_kucuk_dikdortgen_minimum_on_taramasi_temsilden_bagimsizdir(representation):
+    doc = ezdxf.new("R12" if representation == "legacy_polyline" else "AC1015")
+    msp = doc.modelspace()
+    points = _dikdortgen(25, 50)
+    if representation == "line_loop":
+        for start, end in zip(points, points[1:] + points[:1]):
+            msp.add_line(start, end, dxfattribs={"layer": "KOLON"})
+    elif representation == "hatch":
+        hatch = msp.add_hatch(dxfattribs={"layer": "KOLON"})
+        hatch.paths.add_polyline_path(points, is_closed=True)
+    elif representation == "legacy_polyline":
+        msp.add_polyline2d(points, close=True, dxfattribs={"layer": "KOLON"})
+    else:
+        block = doc.blocks.new("COLUMN_HATCH")
+        hatch = block.add_hatch(dxfattribs={"layer": "0"})
+        hatch.paths.add_polyline_path(points, is_closed=True)
+        msp.add_blockref("COLUMN_HATCH", (0, 0), dxfattribs={"layer": "KOLON"})
+
+    result = kolonlari_isle(doc, msp, ["KOLON"], Ayar.olustur("cm"), duzelt=False)
+    assert len(result.kolonlar) == 1
+    assert result.kolonlar[0].olcu_durumu is KolonOlcuDurumu.KESIN
+    finding = next(item for item in _kontrol(result) if item.kod == "KOLON_MIN_KESIT")
+    assert finding.detay["fiziksel_eleman_sinifi"] == "DEGERLENDIRILMEDI"
+    assert finding.detay["suneklilik_duzeyi"] == "BILINMIYOR"
+    assert finding.detay["uygulanabilirlik"] == "DEGERLENDIRILMEDI"
+    assert finding.detay["uygunluk_sonucu"] == "DEGERLENDIRILMEDI"
 
 
 def test_daire_capinin_kesin_olcumu_korunur():
@@ -83,7 +117,17 @@ def test_daire_capinin_kesin_olcumu_korunur():
 
     assert kolon.olcu_durumu is KolonOlcuDurumu.KESIN
     assert kolon.kisa_kenar == kolon.uzun_kenar == 30
-    assert [b.kod for b in _kontrol(result)] == ["KOLON_MIN_KESIT"]
+    circle_finding = _kontrol(result)[0]
+    assert circle_finding.kod == "KOLON_MIN_KESIT"
+    assert circle_finding.detay["uygulanabilirlik"] == "DEGERLENDIRILMEDI"
+
+    def add_nonfinite(msp):
+        msp.add_circle((100, 0), float("nan"), dxfattribs={"layer": "KOLON"})
+        msp.add_circle((200, 0), float("inf"), dxfattribs={"layer": "KOLON"})
+
+    _, invalid = _analiz([add_nonfinite])
+    assert invalid.kolonlar == []
+    assert [b.kod for b in invalid.bulgular] == ["KOLON_GECERSIZ", "KOLON_GECERSIZ"]
 
 
 @pytest.mark.parametrize(
@@ -105,6 +149,12 @@ def test_dogrulanamayan_kapali_polyline_kesin_ihlal_uretmez(points, bulge):
     assert "KOLON_MIN_KESIT" not in [b.kod for b in findings]
     assert [b.kod for b in findings] == ["KOLON_KESIT_OLCUSU_DOGRULANAMADI"]
     assert findings[0].detay["olcu_durumu"] == "YAKLASIK"
+
+    _, invalid = _analiz([_polyline([
+        (0, 0), (float("nan"), 0), (float("nan"), 30), (0, 30),
+    ])])
+    assert invalid.kolonlar == []
+    assert [b.kod for b in invalid.bulgular] == ["KOLON_GECERSIZ"]
 
 
 def test_yakindan_acik_polyline_duzeltmesiz_ve_duzeltmeli_yaklasik_kalir():
@@ -128,7 +178,7 @@ def test_uzak_uclu_acik_polyline_kolon_olmaz_ve_kesit_kontrolune_girmez():
     assert _kontrol(result) == []
 
 
-def test_olcusu_cikarilamayan_insert_belirsiz_olarak_bildirilir():
+def test_dogrulanmis_insert_dikdortgen_olcusu_kesin_olarak_cikarilir():
     doc = ezdxf.new()
     block = doc.blocks.new("COLUMN_BLOCK")
     block.add_lwpolyline(_dikdortgen(25, 50), close=True)
@@ -139,10 +189,12 @@ def test_olcusu_cikarilamayan_insert_belirsiz_olarak_bildirilir():
 
     assert len(result.kolonlar) == 1
     assert result.kolonlar[0].tur == "INSERT"
-    assert result.kolonlar[0].olcu_durumu is KolonOlcuDurumu.BELIRSIZ
+    assert result.kolonlar[0].olcu_durumu is KolonOlcuDurumu.KESIN
+    assert (result.kolonlar[0].kisa_kenar, result.kolonlar[0].uzun_kenar) == pytest.approx((25, 50))
     findings = _kontrol(result)
-    assert [b.kod for b in findings] == ["KOLON_KESIT_OLCUSU_DOGRULANAMADI"]
-    assert findings[0].detay["olcu_durumu"] == "BELIRSIZ"
+    assert [b.kod for b in findings] == ["KOLON_MIN_KESIT"]
+    assert findings[0].detay["geometrik_temsil"] == "INSERT"
+    assert findings[0].detay["uygulanabilirlik"] == "DEGERLENDIRILMEDI"
 
 
 def test_eski_kolon_bilgi_konumsal_parametre_sirasi_ve_varsayilan_durumu_korunur():
@@ -225,3 +277,45 @@ def test_kat_raporu_yaklasik_bbox_degerini_olcek_medyanina_sokmaz(tmp_path):
     codes = [finding.kod for finding in report.bulgular]
     assert "KOLON_KESIT_OLCUSU_DOGRULANAMADI" in codes
     assert "BIRIM_OLCEK_UYARISI" not in codes
+
+
+def test_layer_zero_insert_icindeki_kolon_hatch_olculeriyle_tespit_edilir():
+    doc = ezdxf.new()
+    doc.layers.add("S-COLS")
+
+    block = doc.blocks.new("GRID_BLOCK")
+    hatch = block.add_hatch(color=7, dxfattribs={"layer": "S-COLS"})
+    hatch.set_solid_fill()
+    hatch.paths.add_polyline_path(
+        [
+            (-150, -150),
+            (150, -150),
+            (150, 150),
+            (-150, 150),
+        ],
+        is_closed=True,
+    )
+
+    ins = doc.modelspace().add_blockref(
+        "GRID_BLOCK",
+        (1000, 2000),
+        dxfattribs={"layer": "0"},
+    )
+
+    result = kolonlari_isle(
+        doc,
+        doc.modelspace(),
+        ["S-COLS"],
+        Ayar.olustur("mm"),
+        duzelt=False,
+    )
+
+    assert len(result.kolonlar) == 1
+    kolon = result.kolonlar[0]
+
+    assert kolon.tur == "INSERT"
+    assert kolon.merkez == pytest.approx((1000, 2000))
+    assert kolon.alan == pytest.approx(90000)
+    assert kolon.kisa_kenar == pytest.approx(300)
+    assert kolon.uzun_kenar == pytest.approx(300)
+    assert kolon.olcu_durumu is KolonOlcuDurumu.KESIN
