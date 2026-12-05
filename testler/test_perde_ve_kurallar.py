@@ -35,7 +35,7 @@ def test_perde_oran_ve_kalinlik_kontrolu(tmp_path):
     cikis = tmp_path / "perdeli_cikis.dxf"
     doc.saveas(giris)
 
-    kp = KatPaftasi(giris, kalibrasyon_sonucu=_known_cm_calibration())
+    kp = KatPaftasi(giris, kalibrasyon_sonucu=_known_cm_calibration(), kapsam_onayli=True)
     rapor = kp.temizle(cikis)
 
     kodlar = [b.kod for b in rapor.bulgular]
@@ -87,7 +87,7 @@ def test_min_kolon_kesiti_ve_pafta_hata_katmani(tmp_path):
     cikis = tmp_path / "kucuk_kolon_cikis.dxf"
     doc.saveas(giris)
 
-    kp = KatPaftasi(giris, kalibrasyon_sonucu=_known_cm_calibration())
+    kp = KatPaftasi(giris, kalibrasyon_sonucu=_known_cm_calibration(), kapsam_onayli=True)
     rapor = kp.temizle(cikis, gorsel_hata=True)
     adet = kp.hatalari_isaretle(cikis)
 
@@ -450,3 +450,25 @@ def test_bolge_izolasyonu_minsert_kaynak_yerlesimlerini_korur(tmp_path):
     assert {x["yerlesim_kimligi"] for x in source_records} == {
         "r1:c1","r1:c2","r1:c3","r2:c1","r2:c2","r2:c3",
     }
+
+
+def test_kapsam_dogrulanmadan_tbdy_on_taramasi_uretilmez(tmp_path):
+    """Risk: bölgesiz karma/mimari paftada TBDY uyarısı (gerçek paftalarda 89 ve 11 adet).
+
+    Aynı geometri: kapsam beyan edilmeden fiziksel ön tarama kapalı ve açık bir
+    KAPSAM_DOGRULANMADI bulgusu var; beyan edilince ön tarama eski haliyle çalışır.
+    """
+    import ezdxf
+    giris = tmp_path / "k.dxf"
+    doc = ezdxf.new(); doc.header["$INSUNITS"] = 5; doc.layers.add("KOLON")
+    for i in range(6):
+        doc.modelspace().add_lwpolyline([(i * 500, 0), (i * 500 + 25, 0), (i * 500 + 25, 40), (i * 500, 40)],
+                                        close=True, dxfattribs={"layer": "KOLON"})
+    doc.saveas(giris)
+    kapsamsiz = KatPaftasi(giris, kalibrasyon_sonucu=_known_cm_calibration()).temizle(tmp_path / "a.dxf")
+    kodlar = {b.kod for b in kapsamsiz.bulgular}
+    assert "KAPSAM_DOGRULANMADI" in kodlar and "KOLON_MIN_KESIT" not in kodlar
+    assert kapsamsiz.fiziksel_on_kontrol_durumu == "DEGERLENDIRILEMEDI"
+    kapsamli = KatPaftasi(giris, kalibrasyon_sonucu=_known_cm_calibration(), kapsam_onayli=True).temizle(tmp_path / "b.dxf")
+    assert sum(b.kod == "KOLON_MIN_KESIT" for b in kapsamli.bulgular) == 6
+    assert kapsamsiz.kolon_sayisi == kapsamli.kolon_sayisi == 6

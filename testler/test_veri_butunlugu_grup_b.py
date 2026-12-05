@@ -49,7 +49,7 @@ def test_explicit_unit_with_insufficient_geometry_is_reported_as_unverified(tmp_
 def test_explicit_unit_conflicting_with_sufficient_geometry_is_not_silent(tmp_path):
     source = _six_column_plan(tmp_path / "geometry-cm-insunits-mm.dxf", insunits=4)
 
-    report = KatPaftasi(source, birim_zorla="mm").temizle(tmp_path / "forced-mm.dxf")
+    report = KatPaftasi(source, birim_zorla="mm", kapsam_onayli=True).temizle(tmp_path / "forced-mm.dxf")
 
     assert report.birim == "mm"  # no implicit override
     assert report.birim_geometrik_adayi == "cm"
@@ -238,7 +238,7 @@ def test_single_reference_calibration_does_not_run_physical_prescreen(tmp_path):
         (0, 0), (2, 0), 2, "cm", "single", referans_kimligi="single"
     ),), "cm")
 
-    report = KatPaftasi(source, kalibrasyon_sonucu=calibration).temizle(tmp_path / "single-out.dxf")
+    report = KatPaftasi(source, kalibrasyon_sonucu=calibration, kapsam_onayli=True).temizle(tmp_path / "single-out.dxf")
 
     assert report.kalibrasyon_durumu == "TEK_REFERANS"
     assert report.fiziksel_on_kontrol_durumu == "DEGERLENDIRILEMEDI"

@@ -18,13 +18,14 @@ def aks_uret(
     birim: str | None = None,
     analiz_bolgesi=None,
     dwg_okuyucu: str | None = None,
+    kapsam_onayli: bool = False,
     tahmini_aks_uret: bool = False,
 ) -> AnalizRaporu:
     """
     DXF dosyasındaki kolon merkezlerinden düşey ve yatay aks çizgileri,
     balonları ve aks yazılarını türetir.
     """
-    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu)
+    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
     rapor = pafta.aks_uret(cikis, tahmini_aks_uret=tahmini_aks_uret)
 
     if json_cikti:
@@ -103,12 +104,14 @@ def main():
     parser.add_argument("--tahmini-akslar", action="store_true",
                         help="Kolon merkezi referanslarını ayrı AKS_TAHMIN katmanına kesikli çizgilerle yazar")
 
+    parser.add_argument("--tek-plan", action="store_true",
+                        help="Dosyanın tek bir kat planı olduğunu beyan et; bölgesiz fiziksel ön taramayı açar")
     parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:
         rapor = aks_uret(args.giris, args.cikis, json_cikti=args.json, birim=args.birim,
                          analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu,
-                         tahmini_aks_uret=args.tahmini_akslar)
+                         tahmini_aks_uret=args.tahmini_akslar, kapsam_onayli=args.tek_plan)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
         sys.exit(f"HATA: {e}")
     if not (rapor.dusey_aks_sayisi or rapor.yatay_aks_sayisi or rapor.tahmini_akslar):

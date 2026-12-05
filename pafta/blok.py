@@ -19,6 +19,8 @@ def blok_tani(doc):
     sonuc.adet = len(bloklar)
 
     sayac = Counter()
+    ayna = {}
+    aci = {}
 
     for ins in bloklar:
         ad = ins.dxf.name
@@ -42,25 +44,26 @@ def blok_tani(doc):
                 )
             )
 
+        # Mirrored (negative scale) and out-of-range rotation INSERTs are
+        # ordinary CAD practice and are transformed correctly downstream. They
+        # are reported once per block name as information, not as warnings:
+        # one architectural sheet produced 981 per-insert warnings (audit).
         if x < 0 or y < 0 or z < 0:
-            sonuc.bulgular.append(
-                Bulgu(
-                    "BLOK_NEGATIF_OLCEK",
-                    "UYARI",
-                    f"{ad} bloğunda negatif ölçek bulundu.",
-                    handle=handle
-                )
-            )
-
+            ayna.setdefault(ad, []).append(handle)
         if not (0 <= donus < 360):
-            sonuc.bulgular.append(
-                Bulgu(
-                    "BLOK_DONUS_ACISI",
-                    "UYARI",
-                    f"{ad} bloğunun dönüş açısı alışılmadık: {donus}",
-                    handle=handle
-                )
-            )
+            aci.setdefault(ad, []).append(handle)
+
+    for kod, grup, metin in (
+        ("BLOK_NEGATIF_OLCEK", ayna, "aynalanmış (negatif ölçekli) yerleşim"),
+        ("BLOK_DONUS_ACISI", aci, "0–360° dışı dönüş açısı"),
+    ):
+        for ad, handles in grup.items():
+            sonuc.bulgular.append(Bulgu(
+                kod, "BILGI",
+                f"{ad} bloğunda {len(handles)} {metin}; geometri dönüşümle doğru okunur.",
+                handle=handles[0],
+                detay={"adet": len(handles), "handlelar": handles[:50]},
+            ))
 
     sonuc.isimler = dict(sayac)
 

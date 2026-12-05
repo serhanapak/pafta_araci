@@ -296,7 +296,7 @@ def test_two_user_attested_physical_references_open_only_conditional_prescreen(t
         for item in refs
     ), "cm")
 
-    report = KatPaftasi(source, kalibrasyon_sonucu=calibration).temizle(tmp_path / "two-external-out.dxf")
+    report = KatPaftasi(source, kalibrasyon_sonucu=calibration, kapsam_onayli=True).temizle(tmp_path / "two-external-out.dxf")
 
     assert calibration.fiziksel_dogrulama_beyanli is True
     assert report.fiziksel_on_kontrol_durumu == "KOSULLU_ON_TARAMA"

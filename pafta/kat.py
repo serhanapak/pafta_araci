@@ -1065,8 +1065,14 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False):
         self.dosya_yolu = Path(dosya_yolu)
+        # Physical/code prescreens need a confirmed analysis scope: a selected
+        # region, or the caller's explicit statement that the whole file is a
+        # single plan. Full mixed sheets (plans + sections + details, or
+        # architectural sheets) otherwise produced code warnings on elements
+        # whose drawing context was never established (audit 2026-12-06).
+        self.kapsam_onayli = bool(kapsam_onayli)
         self.secimler = secimler or {}
         self.birim_zorla = birim_zorla
         self.kalibrasyon_sonucu = kalibrasyon_sonucu
@@ -1497,6 +1503,23 @@ class KatPaftasi:
 
     def _fiziksel_on_kontrol_durumunu_ayarla(self, rapor):
         """Keep geometry analysis available while gating physical prescreens on unit evidence."""
+        if self.analiz_bolgesi is None and not self.kapsam_onayli:
+            reason = (
+                "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu "
+                "beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı "
+                "bilinmediğinden fiziksel ölçüler ve TBDY ön taraması üretilmedi. Bir analiz bölgesi "
+                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın."
+            )
+            rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
+            rapor.fiziksel_on_kontrol_gerekcesi = reason
+            rapor.fiziksel_olcu_guveni = "DEGERLENDIRILEMEDI"
+            rapor.fiziksel_olcu_guveni_gerekcesi = reason
+            rapor.bulgular.append(Bulgu(
+                "KAPSAM_DOGRULANMADI", "UYARI", reason,
+                detay={"fiziksel_on_kontrol": "DEGERLENDIRILEMEDI", "geometrik_analiz": "SURDURULDU",
+                       "eleman_sayilari_anlami": "Tüm dosyadaki geometrik adaylar; kat/plan ayrımı yapılmadı"},
+            ))
+            return False
         codes = {finding.kod for finding in rapor.bulgular}
         conflict_codes = {
             "BIRIM_SECIM_BASLIK_CELISKISI",

@@ -17,13 +17,14 @@ def temizle(
     birim: str | None = None,
     analiz_bolgesi=None,
     dwg_okuyucu: str | None = None,
+    kapsam_onayli: bool = False,
 ) -> AnalizRaporu:
     """
     DXF dosyasındaki kolon ve kiriş katmanlarını inceler, açık kolonları kapatır,
     çakışık elemanları birim duyarlı yöntemle ayıklar, kiriş eksenlerini türetir
     ve güvenli biçimde kaydeder.
     """
-    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu)
+    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
     rapor = pafta.temizle(cikis)
 
     if json_cikti:
@@ -42,10 +43,12 @@ def main():
     parser.add_argument("--birim", choices=["mm", "cm", "m"], help="Çizim birimini zorla (mm, cm, m)")
     parser.add_argument("--dwg-okuyucu", choices=["acadsharp"], help="DWG için isteğe bağlı okuyucuyu açıkça seç")
 
+    parser.add_argument("--tek-plan", action="store_true",
+                        help="Dosyanın tek bir kat planı olduğunu beyan et; bölgesiz fiziksel ön taramayı açar")
     parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:
-        temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim, analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu)
+        temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim, analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu, kapsam_onayli=args.tek_plan)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
         sys.exit(f"HATA: {e}")
 
