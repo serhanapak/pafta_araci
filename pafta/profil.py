@@ -17,7 +17,7 @@ from pafta.baglam import (
     dimension_scale_contexts, normalize_source_text,
     section_direction_marker_evidence, source_text_context,
 )
-from pafta.geometri import segment_poligon_mesafesi
+from pafta.geometri import metin_wcs_noktasi, segment_poligon_mesafesi
 from pafta.hata import Bulgu
 
 
@@ -183,7 +183,7 @@ def _simple_source_geometry(entity):
 def _context_annotation_record(entity, layer, handle, insert_chain, context, text):
     """Keep a drawing heading as proximity evidence, never as a hard label."""
     try:
-        point = entity.ocs().to_wcs(entity.dxf.insert)
+        point = metin_wcs_noktasi(entity)
         xy = [float(point.x), float(point.y)]
         height = float(entity.dxf.get("height", 0.0)) if entity.dxftype() == "TEXT" else float(
             entity.dxf.get("char_height", 0.0)
@@ -479,7 +479,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
             if label_match:
                 family = "BEAM" if label_match.group(1) in {"K", "KZ", "MK"} else "VERTICAL"
                 try:
-                    point = entity.ocs().to_wcs(entity.dxf.insert)
+                    point = metin_wcs_noktasi(entity)
                     structural_labels.append({
                         "handle": handle, "entity_type": kind, "layer": layer,
                         "source_text": raw, "normalized_label": normalized,
@@ -493,7 +493,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                     pass
             if context:
                 try:
-                    point = entity.ocs().to_wcs(entity.dxf.insert)
+                    point = metin_wcs_noktasi(entity)
                     height = float(entity.dxf.get(
                         "height" if kind == "TEXT" else "char_height", 0.0
                     ))

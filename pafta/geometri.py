@@ -568,3 +568,20 @@ def dikdortgen_kenar_olculeri(polyline):
     side_a = (lengths[0] + lengths[2]) / 2.0
     side_b = (lengths[1] + lengths[3]) / 2.0
     return (min(side_a, side_b), max(side_a, side_b))
+
+
+def metin_wcs_noktasi(entity, hizalama_noktasi=False):
+    """WCS insertion (or TEXT alignment) point of TEXT/MTEXT as a Vec3.
+
+    TEXT stores its points in OCS; MTEXT stores its insertion point in WCS.
+    Converting an MTEXT point through its OCS is wrong for mirrored text
+    (extrusion (0,0,-1)), which appears whenever a mirrored block is exploded.
+    """
+    from ezdxf.math import Vec3
+
+    if entity.dxftype() == "MTEXT":
+        return Vec3(entity.dxf.insert)
+    point = entity.dxf.insert
+    if hizalama_noktasi and (entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0)):
+        point = entity.dxf.get("align_point", point)
+    return entity.ocs().to_wcs(point)

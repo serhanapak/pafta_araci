@@ -6,6 +6,7 @@ physical-element labels and never delete source geometry.
 
 from __future__ import annotations
 
+from pafta.geometri import metin_wcs_noktasi
 import math
 import re
 from collections import deque
@@ -470,7 +471,7 @@ def section_direction_marker_evidence(doc, region=None, layers=None):
                 text = normalize_source_text(raw)
                 if not re.fullmatch(r"[A-ZÇĞİÖŞÜ]", text):
                     continue
-                point = entity.ocs().to_wcs(entity.dxf.insert)
+                point = metin_wcs_noktasi(entity)
                 xy = (float(point.x), float(point.y))
                 height = float(entity.dxf.get("height", 0.0)) if kind == "TEXT" else float(
                     entity.dxf.get("char_height", 0.0)
@@ -554,7 +555,7 @@ def _entity_xy(entity):
                 point = entity.dxf.get("align_point", point)
             point = entity.ocs().to_wcs(point)
         elif entity.dxftype() == "MTEXT":
-            point = entity.ocs().to_wcs(entity.dxf.insert)
+            point = metin_wcs_noktasi(entity)
         else:
             return None
         result = (float(point.x), float(point.y))

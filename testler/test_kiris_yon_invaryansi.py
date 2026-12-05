@@ -48,3 +48,23 @@ def test_yazili_kesit_notu_cizim_biriminden_bagimsiz_cm_okunur(birim, ham_genisl
         {"metin": "KZ25 (30/45)"}, ham_genislik, OlcekModeli.standart(birim))
     assert sonuc["matches"] is True
     assert sonuc["dimensions"][0]["matches_at_written_precision"] is True
+
+
+def test_ayna_metin_wcs_noktasi_ve_acisi():
+    """Risk: ayna blok açılınca (0,0,-1) normalli yazılar etiket olarak hiç eşleşmiyordu
+    ve MTEXT noktası OCS'den geçirilip simetrik tarafa taşınıyordu."""
+    from ezdxf.math import Matrix44
+    from pafta.geometri import metin_wcs_noktasi
+    from pafta.kiris import _etiket_acisi, _etiket_konumu
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    t = msp.add_text("KZ25 (30/45)", dxfattribs={"insert": (100, 50), "height": 10, "rotation": 30})
+    mt = msp.add_mtext("KZ26", dxfattribs={"insert": (100, 50), "char_height": 10})
+    ayna = Matrix44.scale(-1, 1, 1)
+    for e in (t, mt):
+        e.transform(ayna)
+        assert tuple(e.dxf.extrusion)[2] == -1
+        assert tuple(metin_wcs_noktasi(e))[:2] == pytest.approx((-100, 50))
+        assert _etiket_konumu(e) == pytest.approx((-100, 50))
+    assert _etiket_acisi(t) == pytest.approx((180 - 30) % 180)
+    assert _etiket_acisi(mt) == pytest.approx(0)

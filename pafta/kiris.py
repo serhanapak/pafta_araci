@@ -1252,9 +1252,13 @@ def _etiket_konumu(entity):
         if entity.dxftype() == "MTEXT":
             normal = tuple(float(value) for value in entity.dxf.get("extrusion", (0, 0, 1)))
             if (len(normal) != 3 or not all(math.isfinite(value) for value in normal)
-                    or abs(normal[0]) > 1e-9 or abs(normal[1]) > 1e-9 or normal[2] < 1 - 1e-9):
+                    or abs(normal[0]) > 1e-9 or abs(normal[1]) > 1e-9
+                    or abs(abs(normal[2]) - 1) > 1e-9):
                 return None
-            return tuple(entity.ocs().to_wcs(entity.dxf.insert))[:2]
+            # DXF stores the MTEXT insertion point in WCS. Mirrored text
+            # (e.g. exploded from a mirrored block) has extrusion (0,0,-1);
+            # an OCS conversion would move it to the opposite side.
+            return tuple(entity.dxf.insert)[:2]
         point = entity.dxf.insert
         if entity.dxftype() == "TEXT" and (entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0)):
             if not entity.dxf.hasattr("align_point"):
@@ -1268,13 +1272,17 @@ def _etiket_konumu(entity):
 def _etiket_acisi(entity):
     try:
         extrusion = entity.dxf.get("extrusion", (0, 0, 1))
-        if abs(float(extrusion[0])) > 1e-9 or abs(float(extrusion[1])) > 1e-9 or float(extrusion[2]) < 1 - 1e-9:
+        if (abs(float(extrusion[0])) > 1e-9 or abs(float(extrusion[1])) > 1e-9
+                or abs(abs(float(extrusion[2])) - 1) > 1e-9):
             return None
         direction = entity.dxf.get("text_direction") if entity.dxftype() == "MTEXT" else None
         if direction is not None and math.hypot(float(direction[0]), float(direction[1])) > 1e-12:
             angle = math.degrees(math.atan2(float(direction[1]), float(direction[0])))
         else:
             angle = float(entity.dxf.get("rotation", 0.0))
+            if float(extrusion[2]) < 0:
+                # OCS x-axis of a (0,0,-1) plane is -WCS x: WCS angle = 180° - θ.
+                angle = 180.0 - angle
         return angle % 180
     except (AttributeError, TypeError, ValueError, IndexError):
         return None
@@ -1481,7 +1489,7 @@ def _text_kontrol_zarfi_wcs(entity):
             return None
         # Plan analysis supports only text in a horizontal plane. Inclined
         # OCS text is intentionally left unresolved by this review geometry.
-        if abs(extrusion[0]) > 1e-9 or abs(extrusion[1]) > 1e-9 or extrusion[2] <= 0:
+        if abs(extrusion[0]) > 1e-9 or abs(extrusion[1]) > 1e-9 or abs(abs(extrusion[2]) - 1) > 1e-9:
             return None
         path = text2path.make_path_from_entity(entity)
         vertices = list(path.control_vertices())

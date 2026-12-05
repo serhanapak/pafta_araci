@@ -26,6 +26,7 @@ from pafta.duzelt import guvenli_kaydet
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.bolge import EkMetinliKaynakBelge, bolge_dogrula, bolge_belgesi_olustur
 from pafta.geometri import (
+    metin_wcs_noktasi,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
     segment_poligon_mesafesi,
 )
@@ -141,10 +142,7 @@ def _aks_baglam_bolgesi(region, vertical_candidates):
 
 def _metin_wcs_konumu(entity):
     """Return a TEXT/MTEXT insertion or alignment point in WCS XY."""
-    point = entity.dxf.insert
-    if entity.dxftype() == 'TEXT' and (entity.dxf.get('halign', 0) or entity.dxf.get('valign', 0)):
-        point = entity.dxf.get('align_point', point)
-    point = entity.ocs().to_wcs(point)
+    point = metin_wcs_noktasi(entity, hizalama_noktasi=True)
     if not all(math.isfinite(float(value)) for value in (point.x, point.y)):
         return None
     return float(point.x), float(point.y)
