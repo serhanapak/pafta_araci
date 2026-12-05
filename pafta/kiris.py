@@ -1230,6 +1230,11 @@ def _acik_iki_nokta_poliline_wcs(entity):
         return None
 
 
+# Written beam section notes such as "K101 30/60" follow Turkish structural
+# drafting practice: centimetres, independent of the drawing's unit. Comparing
+# them in the analysis unit made the same beam match in a cm drawing but not
+# in an identical mm drawing (2026-12-06 metamorphic scale test).
+KESIT_NOTU_BIRIMI = "cm"
 _KZ_ETIKETI = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)", re.IGNORECASE)
 _KESIT_NOTU = re.compile(r"\(?\s*(\d+(?:[.,]\d+)?)\s*[/xX×]\s*(\d+(?:[.,]\d+)?)\s*\)?")
 
@@ -1323,7 +1328,7 @@ def _kesit_notu_kaniti(label, geometric_width, olcek_modeli=None):
 
     raw_width = geometric_width
     comparison_width = (
-        olcek_modeli.uzunluk_hamdan_fiziksele(raw_width)
+        olcek_modeli.uzunluk_hamdan_fiziksele(raw_width, KESIT_NOTU_BIRIMI)
         if olcek_modeli is not None else raw_width
     )
     precision = label.get("kesit_notu_onbasamak", 0)
@@ -1401,7 +1406,7 @@ def _etiket_boyutu_geometriyle_uyusuyor(label, geometric_width, olcek_modeli=Non
     if match is None:
         return {"matches": False, "reason": "NO_WRITTEN_SECTION_DIMENSION"}
     try:
-        measured = (olcek_modeli.uzunluk_hamdan_fiziksele(float(geometric_width))
+        measured = (olcek_modeli.uzunluk_hamdan_fiziksele(float(geometric_width), KESIT_NOTU_BIRIMI)
                     if olcek_modeli is not None else float(geometric_width))
         measured_decimal = Decimal(str(measured))
     except (AttributeError, TypeError, ValueError, ArithmeticError):
@@ -2273,7 +2278,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     control_box.get("kontrol_noktalari_wcs", ()), p, u, n
                 )
                 note_dimensions = label.get("kesit_notu_yazim_sirasi") or label["kesit_notu"]
-                geometric_width = olcek_modeli.uzunluk_hamdan_fiziksele(width)
+                geometric_width = olcek_modeli.uzunluk_hamdan_fiziksele(width, KESIT_NOTU_BIRIMI)
                 precision = int(label.get("kesit_notu_onbasamak", 0))
                 display_half_step = float(Decimal(5).scaleb(-(precision + 1)))
                 section_width_matches = any(
@@ -4345,12 +4350,21 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
     for annotation, point, text, _context in section_annotations:
         for seed in eligible:
             group = []
+            u = seed["u"]
             for item in eligible:
-                if item["side"] != seed["side"]:
-                    continue
-                u = seed["u"]
                 v = item["u"]
-                if abs(u[0] * v[1] - u[1] * v[0]) <= sine_limit:
+                if abs(u[0] * v[1] - u[1] * v[0]) > sine_limit:
+                    continue
+                # Express antiparallel candidates in the seed's frame. Their
+                # own p->q order is arbitrary (near-vertical lines flip with
+                # coordinate noise), which made the result depend on drawing
+                # orientation (2026-12-06 metamorphic 90° rotation test).
+                if u[0] * v[0] + u[1] * v[1] < 0:
+                    lo, hi = item["interval"]
+                    side = {"BASLANGIC_TARAFI": "BITIS_TARAFI",
+                            "BITIS_TARAFI": "BASLANGIC_TARAFI"}[item["side"]]
+                    item = {**item, "interval": (-hi, -lo), "side": side}
+                if item["side"] == seed["side"]:
                     group.append(item)
             if len(group) < 3:
                 continue
@@ -5071,10 +5085,10 @@ def kirisleri_isle(
                 if section and ayar.olcek_modeli is not None:
                     try:
                         section_width_ham = ayar.olcek_modeli.uzunluk_fizikseldan_hama(
-                            section[0], ayar.birim
+                            section[0], KESIT_NOTU_BIRIMI
                         )
                         section_dimensions_ham = [
-                            ayar.olcek_modeli.uzunluk_fizikseldan_hama(value, ayar.birim)
+                            ayar.olcek_modeli.uzunluk_fizikseldan_hama(value, KESIT_NOTU_BIRIMI)
                             for value in section
                         ]
                     except (ValueError, TypeError, OverflowError):
