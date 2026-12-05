@@ -24,7 +24,7 @@ from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
 from pafta.hata import AnalizIptalEdildi, Bulgu
-from pafta.bolge import bolge_dogrula, bolge_belgesi_olustur
+from pafta.bolge import EkMetinliKaynakBelge, bolge_dogrula, bolge_belgesi_olustur
 from pafta.geometri import (
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
     segment_poligon_mesafesi,
@@ -1172,6 +1172,13 @@ class KatPaftasi:
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
                 self.doc, self.analiz_bolgesi, katmanlar
             )
+            flattened = getattr(self.doc, "_bolge_kaynak_insert", {})
+            ek_metinler = [
+                e for e in self.doc.modelspace().query("TEXT MTEXT")
+                if e.dxf.handle in flattened
+            ]
+            if ek_metinler:
+                self.kaynak_doc = EkMetinliKaynakBelge(self.kaynak_doc, ek_metinler)
         self.msp = self.doc.modelspace()
 
         self.katman_sonucu = katman_tani(self.doc, self.secimler)

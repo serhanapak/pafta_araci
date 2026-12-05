@@ -233,9 +233,15 @@ def test_ic_ice_insert_ve_xclip_raporlanir():
     clipped = doc.modelspace().add_blockref('inner', (20, 20))
     XClip(clipped).set_block_clipping_path([(0, 0), (5, 0), (5, 5), (0, 5)])
     result, info = bolge_belgesi_olustur(doc, (-100, -100, 100, 100))
-    assert len(result.modelspace()) == 0
-    assert info['dislanma_nedenleri']['desteklenmeyen'] == 1
+    # Nested INSERT geometry is now resolved with its full chain; XCLIP stays excluded.
+    assert 'desteklenmeyen' not in info['dislanma_nedenleri']
     assert info['dislanma_nedenleri']['xclip_desteklenmiyor'] == 1
+    lines = [e for ins in result.modelspace().query('INSERT') for e in result.blocks.get(ins.dxf.name)
+             if e.dxftype() == 'LINE']
+    assert len(lines) == 1
+    assert (lines[0].dxf.start.x, lines[0].dxf.end.x) == (0, 10)
+    chain = result._bolge_kaynak_insert[lines[0].dxf.handle]['insert_zinciri']
+    assert len(chain) == 2 and chain[0] == next(iter(doc.modelspace().query('INSERT'))).dxf.handle
 
 
 def test_aks_cli_kolonsuz_kaynak_aks_ve_bolge_ozeti(tmp_path, capsys, monkeypatch):

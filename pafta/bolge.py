@@ -10,6 +10,85 @@ from ezdxf.addons import Importer
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
 
 
+AZAMI_INSERT_DERINLIGI = 16
+
+
+def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
+                   skipped, discard, depth=0):
+    """Expand an INSERT to WCS leaf entities, resolving nested INSERTs.
+
+    Appends ``(leaf, effective_layer, nested_chain, non_uniform)``. Layer ``0``
+    children inherit the effective layer of the enclosing INSERT at every level.
+    ``nested_chain`` holds block-definition handles of nested INSERTs below the
+    top-level reference. Cycles, excessive depth and clipped nested INSERTs are
+    reported through ``discard`` instead of being guessed.
+    """
+    from ezdxf.xclip import XClip
+
+    for child in ref.virtual_entities(skipped_entity_callback=skipped):
+        layer = child.dxf.layer if child.dxf.layer != "0" else parent_layer
+        if child.dxftype() != "INSERT":
+            out.append((child, layer, chain, non_uniform))
+            continue
+        name = str(child.dxf.name)
+        if depth + 1 >= AZAMI_INSERT_DERINLIGI or name in name_stack:
+            discard(child, "ic_ice_insert_dongu_veya_derinlik", chain)
+            continue
+        try:
+            if XClip(child).has_clipping_path:
+                discard(child, "ic_ice_insert_xclip_desteklenmiyor", chain)
+                continue
+        except Exception:
+            discard(child, "ic_ice_insert_kirpma_belirsiz", chain)
+            continue
+        sx, sy = float(child.dxf.get("xscale", 1)), float(child.dxf.get("yscale", 1))
+        if not all(math.isfinite(v) and abs(v) >= 1e-12 for v in (sx, sy)):
+            discard(child, "ic_ice_insert_olcegi_gecersiz", chain)
+            continue
+        nested_non_uniform = non_uniform or not math.isclose(abs(sx), abs(sy), rel_tol=1e-9)
+        source = getattr(child, "source_of_copy", None)
+        handle = str(source.dxf.get("handle", "")) if source is not None else ""
+        refs = list(child.multi_insert()) if child.mcount > 1 else [child]
+        for nested in refs:
+            _yapraklari_ac(nested, layer, (*chain, handle), nested_non_uniform,
+                           (*name_stack, name), out, skipped, discard, depth + 1)
+
+
+def _kolon_ayak_izi_sayisi(entities):
+    """Count spatially disjoint footprints (bbox overlap groups) of entities."""
+    boxes = []
+    for entity in entities:
+        try:
+            b = bbox.extents([entity], fast=True)
+        except Exception:
+            continue
+        if b.has_data:
+            boxes.append((b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
+    if len(boxes) < 2:
+        return len(boxes)
+    span = max(max(b[2] for b in boxes) - min(b[0] for b in boxes),
+               max(b[3] for b in boxes) - min(b[1] for b in boxes))
+    tol = span * 1e-9
+    parent = list(range(len(boxes)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    order = sorted(range(len(boxes)), key=lambda i: boxes[i][0])
+    active = []
+    for i in order:
+        x0, y0, x1, y1 = boxes[i]
+        active = [j for j in active if boxes[j][2] >= x0 - tol]
+        for j in active:
+            if boxes[j][1] <= y1 + tol and boxes[j][3] >= y0 - tol:
+                parent[find(i)] = find(j)
+        active.append(i)
+    return len({find(i) for i in range(len(boxes))})
+
+
 def bolge_dogrula(bolge):
     try:
         values = tuple(float(x) for x in bolge)
@@ -90,7 +169,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
         details[reason] += 1
         record(entity, reason, parent, placement=placement)
 
-    def add(entity, layout, source_layer=None, parent=None, placement=None):
+    def add(entity, layout, source_layer=None, parent=None, placement=None, chain=None):
         typ = entity.dxftype()
         if typ not in DESTEKLENEN:
             discard(entity, "desteklenmeyen", parent)
@@ -121,7 +200,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                     )
                     target._bolge_kaynak_insert[clone.dxf.handle] = {
                         "kaynak_insert_handle": parent_handle,
-                        "insert_zinciri": (parent_handle,),
+                        "insert_zinciri": (parent_handle, *(chain or ())),
                         "yerlesim_kimligi": placement.get("yerlesim_kimligi", ""),
                         "yerlesim_satir": placement.get("yerlesim_satir"),
                         "yerlesim_sutun": placement.get("yerlesim_sutun"),
@@ -179,24 +258,39 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                 discard(e, "insert_donusumu_desteklenmiyor", entity, placement)
             try:
                 non_uniform = not math.isclose(abs(xs), abs(ys), rel_tol=1e-12, abs_tol=1e-12)
-                children = list(ref.virtual_entities(skipped_entity_callback=skipped))
-                for child in children:
-                    # ezdxf, eşit olmayan ölçekli INSERT metinlerinde yanlış
-                    # dönüşüm olabileceğini belirtir; etiketi tahmin etme.
-                    if non_uniform and child.dxftype() in ("TEXT", "MTEXT", "ATTRIB"):
-                        discard(child, "insert_metin_olcegi_belirsiz", entity, placement)
-                        continue
-                    layer = child.dxf.layer if child.dxf.layer != '0' else entity.dxf.layer
-                    # Kolon katmanları blok olarak kalır: HATCH ve eski blok
-                    # kolon tespiti ile birim kanıtının kaynak niteliği korunur.
-                    layout = target.modelspace() if (child.dxftype() in ('LINE', 'LWPOLYLINE') and layer.upper() in duz and layer.upper() not in kolon) else block
-                    if child.dxftype() in ('LINE', 'LWPOLYLINE') and layer.upper() in duz and layer.upper() in kolon:
-                        warnings['kolon_kiris_perde_katmani_cakisiyor'] += 1
-                        record(child, 'motor_kapsami_katman_cakismasi', entity, placement=placement)
-                    add(child, layout, entity.dxf.layer, entity, placement)
+                leaves = []
+                _yapraklari_ac(ref, str(entity.dxf.layer), (), non_uniform,
+                               (str(entity.dxf.name),), leaves, skipped,
+                               lambda e, reason, zincir: discard(e, reason, entity, placement))
             except Exception:
                 discard(entity, "insert_donusumu_desteklenmiyor", entity, placement)
                 continue
+            # A block that holds two or more disjoint footprints on a column
+            # layer cannot be a single column symbol; it is a container such as
+            # a whole plan wrapped in a block. Its leaves are analysed exactly
+            # like modelspace geometry (labels included). Single-footprint
+            # symbol blocks keep the established block-column path.
+            container = _kolon_ayak_izi_sayisi(
+                [leaf for leaf, layer, _, _ in leaves if layer.upper() in kolon]
+            ) >= 2
+            if container:
+                warnings['tasiyici_blok_duzlestirildi'] += 1
+            for child, layer, zincir, leaf_non_uniform in leaves:
+                # ezdxf, eşit olmayan ölçekli INSERT metinlerinde yanlış
+                # dönüşüm olabileceğini belirtir; etiketi tahmin etme.
+                if child.dxftype() in ("TEXT", "MTEXT", "ATTRIB") and leaf_non_uniform:
+                    discard(child, "insert_metin_olcegi_belirsiz", entity, placement)
+                    continue
+                if container:
+                    layout = target.modelspace()
+                else:
+                    # Kolon katmanları blok olarak kalır: HATCH ve eski blok
+                    # kolon tespiti ile birim kanıtının kaynak niteliği korunur.
+                    layout = target.modelspace() if (child.dxftype() in ('LINE', 'LWPOLYLINE') and layer.upper() in duz and layer.upper() not in kolon) else block
+                if child.dxftype() in ('LINE', 'LWPOLYLINE') and layer.upper() in duz and layer.upper() in kolon:
+                    warnings['kolon_kiris_perde_katmani_cakisiyor'] += 1
+                    record(child, 'motor_kapsami_katman_cakismasi', entity, placement=placement)
+                add(child, layout, layer, entity, placement, chain=zincir)
             if len(block):
                 try:
                     wrapper = target.modelspace().add_blockref(block.name, (0, 0), dxfattribs={"layer": entity.dxf.layer})
@@ -221,6 +315,48 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                     "kopyalanan_header_degiskenleri": [name for name in copied_headers if name in doc.header],
                     "aktarilmayan_bilgiler": [
                         "XDATA ve özel nesne dictionary ilişkilerinin tamamı garanti edilmez",
-                        "İç içe INSERT ve XCLIP bölgede çözülmez",
+                        "XCLIP içeren INSERT bölgede çözülmez; iç içe INSERT en fazla 16 seviye açılır",
                         "Modelspace dışındaki layout ve çizim yöneticisi metadata'sı kopyalanmaz",
                     ]}
+
+
+class _EkMetinliModelspace:
+    """Read-only modelspace view: source entities plus flattened container texts."""
+
+    def __init__(self, real, extra):
+        self._real = real
+        self._extra = list(extra)
+
+    def __iter__(self):
+        yield from self._real
+        yield from self._extra
+
+    def __len__(self):
+        return len(self._real) + len(self._extra)
+
+    def query(self, query="*"):
+        from ezdxf.query import EntityQuery
+        return EntityQuery(list(self), query)
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
+class EkMetinliKaynakBelge:
+    """Source document view used only for annotation lookups.
+
+    Texts that the region builder flattened out of container INSERTs are not
+    in the source modelspace; without this view, labels drawn inside a block
+    that wraps a plan are never matched. The source document is not modified.
+    """
+
+    def __init__(self, doc, extra_texts):
+        self._doc = doc
+        self._msp = _EkMetinliModelspace(doc.modelspace(), extra_texts)
+        self.ek_metin_sayisi = len(self._msp._extra)
+
+    def modelspace(self):
+        return self._msp
+
+    def __getattr__(self, name):
+        return getattr(self._doc, name)
