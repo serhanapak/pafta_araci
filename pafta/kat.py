@@ -1092,6 +1092,13 @@ def _tum_cizim_bolgesi(doc):
     return (lo.x - pad, lo.y - pad, hi.x + pad, hi.y + pad)
 
 
+def _aciklik_fiziksel(koordinatlar, ayar):
+    """Axis spacings in the analysis unit (ayar.birim), one decimal."""
+    model = getattr(ayar, "olcek_modeli", None)
+    donustur = (model.uzunluk_hamdan_fiziksele if model is not None else (lambda value: value))
+    return [round(float(donustur(b - a)), 1) for a, b in zip(koordinatlar, koordinatlar[1:])]
+
+
 class KatPaftasi:
     """
     Statik kat planı DXF çizimini temsil eden ve analiz, temizleme ve
@@ -2136,8 +2143,11 @@ class KatPaftasi:
             rapor.benzersiz_kaynak_aks_sayisi = (
                 aks_sonuc.dusey_aks_sayisi + aks_sonuc.yatay_aks_sayisi
             )
-            rapor.aciklik_x = aks_sonuc.aciklik_x
-            rapor.aciklik_y = aks_sonuc.aciklik_y
+            # Spans in the report's unit: rounding raw differences to 0.1
+            # turned a 5 m span on a 1/50 paper-metre sheet (0.1 units) into
+            # 0.1, and 4.5 m into 0.1 as well.
+            rapor.aciklik_x = _aciklik_fiziksel(aks_sonuc.xs, self.ayar)
+            rapor.aciklik_y = _aciklik_fiziksel(aks_sonuc.ys, self.ayar)
             rapor.bos_aks_kesisimi = aks_sonuc.bos_kesisim
         else:
             rapor.aks_duzeni_durumu = "KAYNAK_AKS_DUZENI_BELIRLENEMEDI"

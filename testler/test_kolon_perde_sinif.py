@@ -404,11 +404,12 @@ def test_dikdortgen_olcusu_bulge_ve_gecersiz_geometriyi_reddeder():
     invalid_coordinate = doc.modelspace().add_lwpolyline(
         [(0, 0), (40, 0), (40, math.inf), (0, 60)], close=True,
     )
-    # A drawn skew of 0.1 mm on 60 cm (0.01 degrees). Vertex rounding in DWG
-    # files reaches 1e-5 of the size on rotated rectangles (P047), so a skew
-    # below that is drafting noise, not geometry; see the rotated test below.
+    # A drawn skew of 0.5 mm on 60 cm (0.05 degrees). Six-decimal vertex
+    # rounding on rotated paper-metre sections reaches 1.5e-4 of the size
+    # (0.1 mm here), so a smaller skew cannot be told from rounding; see
+    # testler/test_yuvarlama_toleransi.py.
     skewed = doc.modelspace().add_lwpolyline(
-        [(0, 0), (40, 0), (40.01, 60), (0, 60)], close=True,
+        [(0, 0), (40, 0), (40.05, 60), (0, 60)], close=True,
     )
 
     assert dikdortgen_kenar_olculeri(invalid_bulge) is None

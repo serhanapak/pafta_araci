@@ -122,7 +122,9 @@ def hatalari_ciz(doc, msp, bulgular: list[Bulgu], ayar) -> int:
 
     for b in hedefler:
         x, y = float(b.konum[0]), float(b.konum[1])
-        anahtar = (b.kod, round(x, 2), round(y, 2))
+        # One mark per finding and 0.01 cm cell; raw rounding merged marks
+        # up to 50 cm apart on paper-metre sheets.
+        anahtar = (b.kod, round(x / (c * 0.01)), round(y / (c * 0.01)))
         if anahtar in gorulen:
             continue
         gorulen.add(anahtar)

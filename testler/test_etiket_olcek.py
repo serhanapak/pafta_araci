@@ -96,3 +96,27 @@ def test_column_label_is_found_behind_a_nearer_beam_label(tmp_path):
     oneri = etiket_olcek_onerisi(doc)
     assert oneri.durum == "ONERI" and oneri.cm_per_birim == OLCEK and oneri.kolon_katmani == "COLUMN"
     assert {e.etiket for e in oneri.eslesmeler} == {"(70/30)"}
+
+
+def test_aks_acikliklari_kagit_olcekli_paftada_cm_olarak_raporlanir(tmp_path):
+    """Spans were rounded to 0.1 in raw units: 5 m on a 1/50 paper-metre
+    sheet (0.1 units) and 4 m (0.08 units) both read 0.1."""
+    src = tmp_path / "s.dxf"
+    _pafta(src, kolon_katmani="PENC3", hatch=False)
+    doc = ezdxf.readfile(src)
+    doc.layers.add("AKS")
+    msp = doc.modelspace()
+    for x in (0, 500, 1000, 1400):
+        msp.add_line((x / OLCEK, -0.05), (x / OLCEK, 0.3), dxfattribs={"layer": "AKS"})
+    for y in (0, 400):
+        msp.add_line((-0.05, y / OLCEK), (0.8, y / OLCEK), dxfattribs={"layer": "AKS"})
+    doc.saveas(src)
+    oneri = etiket_olcek_onerisi(ezdxf.readfile(src))
+    kal = kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")
+    with KatPaftasi(str(src), kalibrasyon_sonucu=kal, kapsam_onayli=True,
+                    secimler={"KOLON": ["PENC3"], "AKS": ["AKS"]}) as sheet:
+        sheet.temizle(tmp_path / "o1.dxf")
+        rapor = sheet.aks_uret(tmp_path / "o2.dxf")
+    assert rapor.aks_kaynagi == "kaynak"
+    assert rapor.aciklik_x == pytest.approx([500.0, 500.0, 400.0], abs=1.0)
+    assert rapor.aciklik_y == pytest.approx([400.0], abs=1.0)

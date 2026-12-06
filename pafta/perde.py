@@ -18,6 +18,7 @@ from pafta.geometri import (
     dikdortgen_kenar_olculeri,
     dikdortgen_koselerini_normalize_et,
     ortogonal_poligon_ozellikleri,
+    DIKDORTGEN_BAGIL_TOLERANSI,
 )
 from ortak import katmandakiler, merkez
 
@@ -667,7 +668,7 @@ def _dikdortgen_uzun_eksen(points, short, long):
     """
     try:
         coordinate_scale = max(long, short, *(abs(float(v)) for point in points for v in point))
-        tolerance = max(long * 1e-9, math.ulp(coordinate_scale) * 8)
+        tolerance = max(long * DIKDORTGEN_BAGIL_TOLERANSI, math.ulp(coordinate_scale) * 8)
         if not all(math.isfinite(float(v)) for point in points for v in point):
             return None
         if long - short <= tolerance or len(points) != 4:
