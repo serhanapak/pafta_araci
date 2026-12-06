@@ -26,6 +26,7 @@ reported as accuracy.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import sys
@@ -153,6 +154,10 @@ def calistir(args):
     work = Path(tempfile.mkdtemp(prefix="sca-bench-"))
     clean = work / "kaynak_gt_siz.dxf"
     doc.saveas(clean)
+    # Release the GT copy before SCA loads the drawing again: on a 143 MB DXF
+    # holding both documents doubled peak memory (3.2 GB).
+    del doc
+    gc.collect()
 
     roles = {"KOLON": args.kolon, "KIRIS": args.kiris, "PERDE": args.perde or [], "AKS": args.aks or []}
     t0 = time.perf_counter()
