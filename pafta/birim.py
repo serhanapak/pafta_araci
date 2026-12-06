@@ -344,17 +344,30 @@ def birim_tahmin(doc, katmanlar=None):
     kod = _insunits_kodu(doc)
     baslik = INSUNITS_ADLARI.get(kod)
     kanitlar = _birim_kanitlari(doc.modelspace(), katmanlar)
+
+    if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
+        # Real Turkish sheets often keep AutoCAD's imperial template header
+        # (inch) while drawn in cm: 96 of 128 real files. Analysis still stops
+        # (an inch drawing is possible and inch values overlap the cm range),
+        # but the geometric hypothesis is evaluated with the same strict rules
+        # so the user is told what the drawing measures.
+        geometri = _kanitlardan_tahmin(None, kanitlar)
+        kisa = [k.olcu for k in kanitlar]
+        fiziksel_adet, bagimsiz_adet = _kanit_sayilari(kanitlar)
+        return _belirsiz_sonuc(
+            baslik, statistics.median(kisa) if kisa else None, len(kisa), [],
+            f"DXF $INSUNITS={kod} desteklenmiyor; geometri mm/cm/m birimine çevrilerek yorumlanmadı",
+            kod="BIRIM_BASLIK_DESTEKLENMIYOR", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
+            geometrik_birim_adayi=geometri.birim,
+        )
+    return _kanitlardan_tahmin(baslik, kanitlar)
+
+
+def _kanitlardan_tahmin(baslik, kanitlar):
     kisa = [k.olcu for k in kanitlar]
     dikdortgen_adedi = sum(k.tur == "rect" for k in kanitlar)
     fiziksel_adet, bagimsiz_adet = _kanit_sayilari(kanitlar)
     bulgular = []
-
-    if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
-        return _belirsiz_sonuc(
-            baslik, statistics.median(kisa) if kisa else None, len(kisa), bulgular,
-            f"DXF $INSUNITS={kod} desteklenmiyor; geometri mm/cm/m birimine çevrilerek yorumlanmadı",
-            kod="BIRIM_BASLIK_DESTEKLENMIYOR", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
-        )
 
     if not kisa:
         return _belirsiz_sonuc(

@@ -1279,11 +1279,33 @@ class KatPaftasi:
                     else "Birim için yeterli ve tutarlı kanıt bulunamadı"
                 )
                 kod = f" [{hata_bulgusu.kod}]" if hata_bulgusu else ""
-                raise BirimBelirsizHatasi(
+                aday = getattr(self.birim_sonucu, "geometrik_birim_adayi", None)
+                ipucu = (f" Ölçülen geometri '{aday}' birimini gösteriyor; çizimi tanıyorsanız "
+                         f"bu birimi seçebilirsiniz." if aday else "")
+                hata = BirimBelirsizHatasi(
                     f"Çizim birimi güvenilir biçimde belirlenemedi: {neden.rstrip('.')}{kod}. Analiz yapılmadı. "
                     "DXF $INSUNITS başlığını doğrulayın veya birimi açıkça seçin "
-                    "(Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m)."
+                    "(Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m)." + ipucu
                 )
+                # Callers (CLI, GUI) can show the evidence instead of parsing again.
+                hata.birim_sonucu = self.birim_sonucu
+                # Section labels next to shapes may state the sheet scale
+                # (e.g. a 1/50 sheet in paper metres). Suggestion only: the
+                # caller asks the user, then reruns with a calibration.
+                hata.etiket_olcek_onerisi = None
+                try:
+                    from pafta.etiket_olcek import etiket_olcek_onerisi
+                    oneri = etiket_olcek_onerisi(self.doc)
+                except Exception:  # noqa: BLE001 - a hint must never hide the stop
+                    oneri = None
+                if oneri is not None and oneri.durum == "ONERI":
+                    hata.etiket_olcek_onerisi = oneri
+                    hata.args = (hata.args[0] + (
+                        f" Kolon etiketleri ölçeği gösteriyor: {oneri.olcek_metni}, "
+                        f"kolon katmanı '{oneri.kolon_katmani}' ({oneri.eslesme_adedi} kolon, "
+                        f"ör. {oneri.eslesmeler[0].etiket}). Onaylarsanız bu ölçek kalibrasyon olarak kullanılır."
+                    ),)
+                raise hata
             self.ayar = Ayar.olustur(secilen_birim)
 
     def close(self):
@@ -1508,36 +1530,9 @@ class KatPaftasi:
             rapor.birim_geometrik_adayi = geometrik_aday
             baslik_celiskili = bool(baslik and baslik != self.ayar.birim)
             geometri_celiskili = bool(geometrik_aday and geometrik_aday != self.ayar.birim)
-            if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
-                rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_DESTEKLENMIYOR"
-                rapor.birim_guven_aciklamasi = (
-                    "Analiz birimi kullanıcı tarafından seçildi; sıfır olmayan DXF birim başlığı desteklenmediği için "
-                    "başlıkla fiziksel uyum doğrulanamadı."
-                )
-                rapor.bulgular.append(Bulgu(
-                    "BIRIM_BASLIK_DESTEKLENMIYOR", "UYARI",
-                    f"DXF $INSUNITS={kod} desteklenmiyor; açık kullanıcı birimi {self.ayar.birim} ile analiz sürdürüldü, fiziksel birim doğrulanmadı.",
-                ))
-            else:
-                if baslik_celiskili and geometri_celiskili:
-                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI"
-                elif baslik_celiskili:
-                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_CELISKILI"
-                elif geometri_celiskili:
-                    rapor.birim_durumu = "KULLANICI_SECIMI_GEOMETRI_CELISKILI"
-                elif baslik:
-                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_UYUMLU"
-                else:
-                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_BELIRSIZ"
-                rapor.birim_guven_aciklamasi = (
-                    f"Analiz birimi kullanıcı tarafından seçildi; geometrik aday {geometrik_aday or 'belirsiz'}, "
-                    f"DXF başlık birimi {baslik or 'tanınmıyor'}. Bu kanıtlar fiziksel birimi bağımsız doğrulamaz."
-                )
-                if baslik_celiskili:
-                    rapor.bulgular.append(Bulgu(
-                        "BIRIM_SECIM_BASLIK_CELISKISI", "UYARI",
-                        f"Açık birim seçimi {self.ayar.birim}, DXF başlığı {baslik}; fiziksel birim doğrulanmadı.",
-                    ))
+            def geometri_bulgulari():
+                # Same geometric checks whatever the header says; an
+                # unsupported header (inch) no longer skips them.
                 if geometri_celiskili:
                     rapor.bulgular.append(Bulgu(
                         "BIRIM_SECIM_GEO_CELISKISI", "UYARI",
@@ -1565,6 +1560,38 @@ class KatPaftasi:
                                    "gerekli_bagimsiz_kaynak_adedi": MIN_ORNEK,
                                    "olcum_adedi": sonuc.adet},
                         ))
+            if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
+                rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_DESTEKLENMIYOR"
+                rapor.birim_guven_aciklamasi = (
+                    "Analiz birimi kullanıcı tarafından seçildi; sıfır olmayan DXF birim başlığı desteklenmediği için "
+                    "başlıkla fiziksel uyum doğrulanamadı."
+                )
+                rapor.bulgular.append(Bulgu(
+                    "BIRIM_BASLIK_DESTEKLENMIYOR", "UYARI",
+                    f"DXF $INSUNITS={kod} desteklenmiyor; açık kullanıcı birimi {self.ayar.birim} ile analiz sürdürüldü, fiziksel birim doğrulanmadı.",
+                ))
+                geometri_bulgulari()
+            else:
+                if baslik_celiskili and geometri_celiskili:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI"
+                elif baslik_celiskili:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_CELISKILI"
+                elif geometri_celiskili:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_GEOMETRI_CELISKILI"
+                elif baslik:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_UYUMLU"
+                else:
+                    rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_BELIRSIZ"
+                rapor.birim_guven_aciklamasi = (
+                    f"Analiz birimi kullanıcı tarafından seçildi; geometrik aday {geometrik_aday or 'belirsiz'}, "
+                    f"DXF başlık birimi {baslik or 'tanınmıyor'}. Bu kanıtlar fiziksel birimi bağımsız doğrulamaz."
+                )
+                if baslik_celiskili:
+                    rapor.bulgular.append(Bulgu(
+                        "BIRIM_SECIM_BASLIK_CELISKISI", "UYARI",
+                        f"Açık birim seçimi {self.ayar.birim}, DXF başlığı {baslik}; fiziksel birim doğrulanmadı.",
+                    ))
+                geometri_bulgulari()
             if kod in (None, 0, *DESTEKLENEN_INSUNITS) and baslik and geometrik_aday and baslik != geometrik_aday:
                 # Preserve the existing finding as a warning in an explicitly
                 # selected run; the automatic path still blocks this conflict.
@@ -1628,7 +1655,10 @@ class KatPaftasi:
         # range) names the same unit, the header is the only dissent; the
         # prescreen runs as a conditional prescreen and the header conflict
         # stays reported. Decided with the project owner (civil engineer).
-        header_only = {"BIRIM_SECIM_BASLIK_CELISKISI", "BIRIM_BASLIK_UYUSMUYOR"}
+        # An unsupported header (inch from AutoCAD's imperial template, 96 of
+        # 128 real files) is the same kind of header-only dissent.
+        header_only = {"BIRIM_SECIM_BASLIK_CELISKISI", "BIRIM_BASLIK_UYUSMUYOR",
+                       "BIRIM_BASLIK_DESTEKLENMIYOR"}
         user_and_geometry_agree = (
             bool(self.birim_zorla)
             and self.kalibrasyon_sonucu is None

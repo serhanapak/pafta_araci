@@ -1,0 +1,79 @@
+"""Label-derived scale suggestion: shapes of real sheets, rebuilt minimally.
+
+The private benchmark (128 real sheets) is the evidence; these tests pin the
+behaviour that benchmark exposed: a 1/50 sheet drawn in paper metres with an
+inch header, columns on an unrecognised layer, and beam labels next to
+columns that must not pull the scale off.
+"""
+import ezdxf
+import pytest
+
+from pafta.birim import BirimBelirsizHatasi
+from pafta.etiket_olcek import etiket_olcek_onerisi, kalibrasyon_referanslari
+from pafta.kalibrasyon import kalibrasyon_hesapla
+from pafta.kat import KatPaftasi
+
+OLCEK = 5000.0  # 1/50 drawn in paper metres: 1 unit = 5000 cm
+
+
+def _pafta(path, kolon_katmani="TER", n=8, kiris_etiketi=True, hatch=True):
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 1  # imperial template header, as in the real sheets
+    doc.layers.add(kolon_katmani)
+    msp = doc.modelspace()
+    for i in range(n):
+        x, y = i * 500 / OLCEK, (i % 3) * 400 / OLCEK
+        w, h = 30 / OLCEK, 70 / OLCEK
+        pts = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        if hatch:
+            msp.add_hatch(dxfattribs={"layer": kolon_katmani}).paths.add_polyline_path(pts, is_closed=True)
+        else:
+            msp.add_lwpolyline(pts, close=True, dxfattribs={"layer": kolon_katmani})
+        msp.add_text(f"SB{i:02d} 30/70", height=0.002,
+                     dxfattribs={"layer": "YAZI", "insert": (x + w * 1.5, y + h / 2)})
+        if kiris_etiketi:
+            # Beam label 25/60: same aspect as 30/70 within 3 %, wrong scale 4166-4285.
+            msp.add_text("KB01 (25/60)", height=0.002,
+                         dxfattribs={"layer": "YAZI", "insert": (x + w / 2, y - h * 0.3)})
+    doc.saveas(path)
+
+
+def test_paper_metre_sheet_suggests_1_50_and_layer(tmp_path):
+    src = tmp_path / "s.dxf"
+    _pafta(src)
+    oneri = etiket_olcek_onerisi(ezdxf.readfile(src))
+    assert oneri.durum == "ONERI"
+    assert oneri.cm_per_birim == OLCEK
+    assert oneri.kolon_katmani == "TER"
+    assert oneri.olcek_metni == "1/50 (çizim birimi m)"
+    kal = kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")
+    assert kal.durum == "COKLU_REFERANS_TUTARLI"
+    assert kal.olcek_modeli.ham_birim_per_birim == pytest.approx(1 / OLCEK, rel=1e-3)  # midpoint of +/-0.5 cm intervals
+    assert not kal.fiziksel_dogrulama_beyanli
+
+
+def test_too_few_labelled_columns_gives_no_suggestion(tmp_path):
+    src = tmp_path / "s.dxf"
+    _pafta(src, n=4)
+    oneri = etiket_olcek_onerisi(ezdxf.readfile(src))
+    assert oneri.durum == "YETERSIZ" and oneri.cm_per_birim is None
+    with pytest.raises(ValueError):
+        kalibrasyon_referanslari(oneri)
+
+
+def test_unit_stop_carries_suggestion_and_accepting_it_analyses(tmp_path):
+    src = tmp_path / "s.dxf"
+    _pafta(src, kolon_katmani="PENC3", hatch=False)
+    with pytest.raises(BirimBelirsizHatasi) as info:
+        with KatPaftasi(str(src)) as sheet:
+            sheet.temizle(tmp_path / "o1.dxf")
+    oneri = info.value.etiket_olcek_onerisi
+    assert oneri is not None and oneri.kolon_katmani == "PENC3"
+    assert "1/50" in str(info.value)
+    kal = kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")
+    with KatPaftasi(str(src), kalibrasyon_sonucu=kal, secimler={"KOLON": ["PENC3"]},
+                    kapsam_onayli=True) as sheet:
+        rapor = sheet.temizle(tmp_path / "o2.dxf")
+    assert rapor.kolon_sayisi == 8
+    # Calibration from labels is not physical verification.
+    assert rapor.fiziksel_on_kontrol_durumu != "DOGRULANDI"

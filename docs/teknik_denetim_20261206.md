@@ -649,3 +649,43 @@ bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 t
   handle'ının üstünde (DWG 501E8D < 502128). `-m gercek` 4/4 (505 → 326 s).
 - GUI, G01 zemin: açılış 6,2 s / 765 MB → 2,0 s / 201 MB; analiz dahil tepe 953 → 399 MB.
 
+
+## 17. Beşinci tur: makinedeki tüm gerçek paftalar (128 dosya) ve birim kapısı
+
+Kullanıcının bilgisayarındaki 128 benzersiz gerçek dosya (118 DWG, 10 DXF; kodlar özel
+`dogrulama/tum_paftalar_20261206/eslesme.json`) yeni bir kullanıcının yapacağı gibi tam pafta,
+otomatik modda tek tek koşturuldu (`kosu.py`/`surucu.py`, sıralı, `nice`).
+
+**İlk durum:** 0 çökme, 0 kaynak değişikliği; ama 128'in 126'sında analiz birim kapısında durdu.
+Teşhis (`birim_teshis.py`):
+- 96 dosyada `$INSUNITS=1` (inch) — AutoCAD imperial şablon kalıntısı; desteklenmeyen başlık
+  geometri hipotezini hiç değerlendirmeden durduruyordu.
+- 50 dosya Sta4CAD çıktısı: 1/50 kağıt ölçeğinde metre (30/70 kolon = 0,006 × 0,014 birim).
+  Kullanıcı bir örneği ekranda doğruladı (antet 1/50, etiket "SB21 70/30"). Durmak doğru;
+  ölçeği önermemek yanlıştı.
+- 46 dosyada kolon katmanı adı tanınmıyor (ör. kalem katmanları PENC2/3/4, kolonlar "TER"
+  katmanında tarama).
+
+**Değişiklikler:**
+- `birim.py`: desteklenmeyen başlıkta da aynı katı geometrik kurallar değerlendirilip
+  `geometrik_birim_adayi` raporlanır; otomatik analiz yine durur. `kat.py`: açık kullanıcı
+  biriminde geometri bulguları başlık türünden bağımsız; desteklenmeyen başlık, yalnız başlık
+  kaynaklı çelişki sayılır (geometri + kullanıcı seçimi uyuşursa koşullu ön tarama).
+- Yeni `etiket_olcek.py`: kapalı şekil (LWPOLYLINE/tek yollu HATCH) yanındaki "a/b" kesit
+  yazısı ile ölçülen boyut, her iki kenarda %2 içinde ve **standart bir ölçeğe** (mm/cm/m ×
+  1, 1/20…1/200) oturuyorsa eşleşme sayılır; ≥5 konumda tek ölçek ve rakipsiz → öneri
+  (ölçek + kolon katmanı). Otomatik uygulanmaz: birim hatası öneriyi taşır, GUI sorar;
+  kabul edilirse etiketle ±0,5 cm örtüşen kolonlar kalibrasyon referansı olur
+  (`KULLANICI_GIRISI`, fiziksel doğrulama değil). Kiriş etiketinin (25/60) yanlış ölçek
+  (4166–4285) üretmesi standart-ölçek şartıyla elenir.
+
+**Ölçüm (128 dosya, önce → sonra):** analiz edilebilen 13 → 76 (2 otomatik, 70 etiket
+önerisi, 4 geometri önerisi). Etiket önerisi çıkan her dosyada ölçek, bağımsız bilinen ölçekle
+(geometri aralığı / antet) aynı; **yanlış ölçek önerisi 0**. Gerileme 0; aynı birimle koşan
+dosyalarda kolon/perde/kiriş/aks sayıları birebir aynı. 70 etiketli analizin hepsinde fiziksel
+ön kontrol `DEGERLENDIRILEMEDI` (ölçek çizimden okundu). `-m gercek` 4/4. Kaynak SHA 128/128 aynı.
+Bu sayılar doğruluk değildir (GT yok); yalnız "analiz yapılabildi" ve tutarlılık ölçüsüdür.
+
+**Açık:** 51 dosyada öneri yok (etiket uzak/farklı biçim, kolon şekli yok, hazır plan/detay
+paftaları). Tam-proje dosyaları (G02: 7 kat + drenaj + detaylar + tablolar) tek plan sanılıyor:
+788 s, 2,7 GB → plan bulucu ve çekirdek bellek işi (sonraki bölüm).
