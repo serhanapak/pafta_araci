@@ -188,11 +188,16 @@ def test_guvenli_kaydet_mevcut_dosya_izinlerini_korur(tmp_path):
     ezdxf.new().saveas(hedef)
 
     hedef.chmod(0o640)
+    # Windows has no Unix permission bits: chmod only toggles read-only, so
+    # the file stays 0o666 there. What must hold everywhere is that saving
+    # keeps whatever mode the file had.
+    once = stat.S_IMODE(hedef.stat().st_mode)
+    if os.name != "nt":
+        assert once == 0o640
 
     guvenli_kaydet(ezdxf.new(), hedef)
 
-    izinler = stat.S_IMODE(hedef.stat().st_mode)
-    assert izinler == 0o640
+    assert stat.S_IMODE(hedef.stat().st_mode) == once
 
 
 def test_guvenli_kaydet_bellekteki_dxf_surumu_korur(tmp_path):
