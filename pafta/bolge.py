@@ -132,6 +132,9 @@ def handle_uzayini_ayir(source, target):
             highest = max(highest, int(handle, 16))
         except (TypeError, ValueError):
             continue
+    # Definitions dropped before parsing (pafta.dxf_onfiltre) still own
+    # their handles in the source drawing.
+    highest = max(highest, int(getattr(source, "_ayiklanan_en_yuksek_handle", 0) or 0))
     current = int(str(target.entitydb.handles), 16)
     start = max(current, highest + 1)
     target.entitydb.handles.reset("%X" % start)

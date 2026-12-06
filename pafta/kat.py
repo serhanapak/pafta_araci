@@ -4,6 +4,8 @@ import re
 from collections import Counter
 from types import SimpleNamespace
 from pathlib import Path
+import tempfile
+
 import ezdxf
 from ezdxf import bbox as ezdxf_bbox
 from ezdxf.addons import Importer
@@ -39,6 +41,7 @@ from pafta.baglam import (
 )
 from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
+from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 
 
 # TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6.
@@ -1175,7 +1178,10 @@ class KatPaftasi:
             raise ValueError("dwg_okuyucu yalnızca .dwg girdisi için kullanılabilir")
 
         if kaynak_belge is None and self.dwg_okuyucu is None:
-            ham_doc = ezdxf.readfile(str(okuma_yolu))
+            # Unreachable block definitions are not parsed (pafta.dxf_onfiltre);
+            # drawn content and layer detection are unchanged.
+            with tempfile.TemporaryDirectory(prefix="sca-onfiltre-") as gecici:
+                ham_doc, self.onfiltre_ozeti = dxf_oku_ayiklayarak(okuma_yolu, gecici)
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)

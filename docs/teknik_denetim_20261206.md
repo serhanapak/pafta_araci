@@ -625,8 +625,27 @@ bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 t
 - G01 DWG bölge analizi (eski/yeni, iki sıra, tek süreç): 43,4/43,3 s → 33,8/33,7 s; rapor ve aks
   raporu özetleri aynı (`59a9bf22…`, `bafdee61…`). Tepe bellek değişmedi (≈1,38 GB): iki okuma
   ardışık olduğu için zirve tek belge kadardı.
-- Sonraki aday (ölçüldü, uygulanmadı): G01'de 2 409 blok tanımından 20'si çizimden erişiliyor
-  (235 599 blok nesnesinin 729'u). Erişilmeyen tanımları okumadan önce ayıklamak bellek ve süreyi
-  büyük ölçüde düşürür; ancak `katman.py` otomatik katman tanıma tüm bloklara baktığı için otomatik
-  modda sonucu değiştirebilir. 21 dosyada etkisi ölçülmeden eklenmeyecek.
+- Sonraki aday uygulandı: aşağıdaki bölüm.
+
+### Kullanılmayan blok tanımlarını okumadan ayıklama (`pafta/dxf_onfiltre.py`)
+- Ofis paftaları binlerce kütüphane bloğu taşıyor; G01'de 2 409 tanımdan 20'si çizimden erişiliyor.
+  ezdxf hepsini belleğe alıyordu. Filtre DXF etiket metninde çalışır, kaynağı yalnız okur:
+  isim (kod 2; başlıkta kod 1) ve işaretçi (320–369 hariç 330, 390, 480/481, 1005) ile hiçbir
+  kökten erişilemeyen tanımları ve BLOCK_RECORD kayıtlarını ayrı geçici kopyadan çıkarır.
+  Bir bloğa sahiplik zinciriyle (330) bağlı nesneler (SORTENTSTABLE, dinamik blok grafikleri)
+  o bloğun parçası sayılır. Eşleşmeler etiket hizasıyla doğrulanır (koordinat "320" kod sanılmaz).
+- Davranış korunur: otomatik katman tanıma ve kalibrasyon boyut sayımı çıkarılan içeriği
+  ayrıca alır (`_ayiklanan_*`); DWG doğrulaması blok tür sayılarını etiket düzeyinde tüm
+  tanımlardan sayar (ezdxf sayımıyla 17 dosyada aynı; VERTEX/SEQEND/ATTRIB ana nesneye ait).
+- Kazanç %10'un altındaysa (isimle erişime dayalı üst sınır) filtre erken çıkar. Filtre alt
+  süreçte çalışır: aynı süreçte boşaltılan ≈200 MB okuma sırasında yerleşik kalıyordu.
+- Ölçüm, 17 gerçek DWG (eski/yeni, tek süreç): dönüşüm raporu, durum, otomatik katmanlar,
+  çizilen içerik (katman×tür) ve blok içi boyut sayısı 17/17 aynı. Tepe bellek: G01 838→342,
+  G04 1008→638, G05 540→173, G12 755→180, G16 570→195 MB; hiçbir dosyada artmadı. Süre çoğunda
+  düştü (G12 12,8→7,6 s); en kötü G02 10,3→11,8 s (%11 ayıklanabilir, tarama maliyeti).
+- Tam analiz raporu (G01 zemin DXF, G01 DWG bölge): analiz kopyası handle numaraları dışında
+  aynı (numaralar görünüş sırasıyla normalleştirilince birebir). Eski taban, ezdxf'in okurken
+  handle'sız SEQEND'lere verdiği numaralarla şişiyordu; yeni taban yine gerçek en yüksek kaynak
+  handle'ının üstünde (DWG 501E8D < 502128). `-m gercek` 4/4 (505 → 326 s).
+- GUI, G01 zemin: açılış 6,2 s / 765 MB → 2,0 s / 201 MB; analiz dahil tepe 953 → 399 MB.
 

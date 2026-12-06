@@ -91,8 +91,15 @@ Full audit trail, including what failed and how it was fixed:
 
 About a quarter of the G02 time is DXF parsing in `ezdxf`.
 In the desktop interface the drawing is parsed once: region analysis reuses
-the loaded document (G01 region: 8.2 s → 1.1 s, peak memory 1.37 → 0.95 GB;
-DWG 34 s → 12 s), with an identical report.
+the loaded document (G01 region: 8.2 s → 1.1 s; DWG 34 s → 12 s), with an
+identical report.
+
+Office drawings often carry thousands of unused library block definitions
+(G01: 2,409, of which 20 are reachable). SCA drops unreachable definitions
+before parsing while keeping layer detection and DWG validation inputs
+unchanged. On 17 real DWGs, peak memory fell on every file (G05 540 → 173 MB,
+G12 755 → 180 MB) with identical validation, layers and drawn content; opening
+G01 in the GUI went from 6.2 s / 765 MB to 2.0 s / 201 MB.
 
 ## Quick start
 
@@ -177,7 +184,7 @@ physical checks run only when the unit and the drawing scope are established.
 ## Tests
 
 ```bash
-pytest              # 733 unit and synthetic regression tests (~11 s)
+pytest              # 737 unit and synthetic regression tests (~11 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~8 min)
 ```
 

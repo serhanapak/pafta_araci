@@ -251,7 +251,8 @@ def block_dimension_count(doc: Any) -> int:
             total += sum(1 for entity in block if entity.dxftype() == "DIMENSION")
     except Exception:
         return total
-    return total
+    # Definitions dropped before parsing (pafta.dxf_onfiltre) still count.
+    return total + int(getattr(doc, "_ayiklanan_blok_tur_sayilari", {}).get("DIMENSION", 0))
 
 
 def _group_scales(items: Iterable[DimensionSuggestion]) -> tuple[DimensionSuggestion, ...]:

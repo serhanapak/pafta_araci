@@ -87,6 +87,10 @@ def _katman_turleri(doc):
                         turler.setdefault(layer, set()).add(entity.dxftype())
     except Exception:
         return {}
+    # Definitions removed before parsing (dxf_onfiltre) still count, so the
+    # pre-filter never changes layer detection.
+    for layer, types in getattr(doc, "_ayiklanan_katman_turleri", {}).items():
+        turler.setdefault(layer, set()).update(types)
     return turler
 
 
@@ -177,6 +181,9 @@ def _program_uretimi_katmanlari(doc):
 
     except Exception:
         return set()
+
+    for katman, isaretler in getattr(doc, "_ayiklanan_katman_isaretleri", {}).items():
+        durumlar.setdefault(katman, []).extend(isaretler)
 
     return {
         katman

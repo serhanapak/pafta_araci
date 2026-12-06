@@ -13,6 +13,8 @@ import tempfile
 
 import ezdxf
 
+from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+
 
 class DwgDonusumHatasi(RuntimeError):
     """Conversion could not be completed without unresolved critical notices."""
@@ -145,7 +147,9 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         raise DwgDonusumHatasi("ACadSharp dönüşüm raporu başarılı olsa da geçerli çıktı dosyası yok")
     try:
         # Validate independently with the same DXF parser used by analysis.
-        parsed = ezdxf.readfile(str(output))
+        # Unreachable block definitions are dropped before parsing; their
+        # entity inventory is still counted at tag level for the comparison.
+        parsed, prefilter = dxf_oku_ayiklayarak(output, owner.name)
     except Exception as exc:
         owner.cleanup()
         raise DwgDonusumHatasi(f"ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {exc}") from exc
@@ -163,6 +167,9 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         1 for block in parsed.blocks
         if block.name.casefold() not in {"*model_space", "*paper_space"}
     )
+    if prefilter.cikarilan_blok:
+        output_block_types = Counter(prefilter.blok_tur_sayilari)
+        output_block_definition_count = prefilter.blok_tanimi_sayisi
     source_block_types = {str(key).upper(): value for key, value in source_block_types_raw.items()}
     critical_geometry_types = {
         "LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "ELLIPSE",
@@ -277,5 +284,6 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         "warning_count": len(notices),
         "requires_review": True,
         "output_bytes": output.stat().st_size,
+        "unused_block_prefilter": prefilter.ozet(),
     }
     return owner, output, report, parsed

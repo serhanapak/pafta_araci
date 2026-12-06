@@ -1438,7 +1438,10 @@ class DrawingLoadWorker(QThread):
                 snapshot_owner.cleanup()
                 return
             if doc is None:
-                doc = ezdxf.readfile(str(read_path))
+                from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+                # Unreachable block definitions are skipped (often >90 % of a
+                # sheet's size); drawn content is unchanged.
+                doc, _prefilter = dxf_oku_ayiklayarak(read_path, snapshot_owner.name)
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
                     reader_owner.cleanup()
