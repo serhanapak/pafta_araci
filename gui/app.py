@@ -1289,9 +1289,15 @@ class AnalysisWorker(QThread):
 
     def __init__(self, source: str, region: tuple[float, float, float, float], unit: str | None,
                  parent=None, calibration=None, secimler=None, tahmini_aks_uret=False,
-                 *, analysis_source: str | None = None, expected_sha256: str | None = None):
+                 *, analysis_source: str | None = None, expected_sha256: str | None = None,
+                 parsed_document=None, reader_summary=None):
         super().__init__(parent)
         self.source, self.region, self.unit = source, region, unit
+        # The display copy, parsed once at load from the verified snapshot.
+        # Region analysis only reads it, so the 2nd parse (hundreds of MB on
+        # sheets with many unused blocks) is skipped.
+        self.parsed_document = parsed_document
+        self.reader_summary = reader_summary
         self.analysis_source = analysis_source or source
         self.expected_sha256 = expected_sha256
         self.calibration = calibration
@@ -1332,9 +1338,12 @@ class AnalysisWorker(QThread):
             output = Path(owner.name) / "structural-output.dxf"
             axis_output = Path(owner.name) / "axis-output.dxf"
             with KatPaftasi(self.analysis_source, secimler=self.secimler, birim_zorla=self.unit,
-                            analiz_bolgesi=self.region, dwg_okuyucu=reader,
+                            analiz_bolgesi=self.region,
+                            dwg_okuyucu=None if self.parsed_document is not None else reader,
                             kalibrasyon_sonucu=self.calibration,
-                            iptal_kontrol=lambda: self.cancel_requested) as drawing:
+                            iptal_kontrol=lambda: self.cancel_requested,
+                            kaynak_belge=self.parsed_document,
+                            kaynak_belge_ozeti=self.reader_summary) as drawing:
                 report = drawing.temizle(output)
                 if self._cancel_at_boundary():
                     owner.cleanup()
@@ -1512,6 +1521,7 @@ class MainWindow(QMainWindow):
         self._region_overlay: QGraphicsRectItem | None = None
         self._reader_tempdir = None
         self._reader_summary: dict | None = None
+        self._doc_for_color = None
         self._load_worker: DrawingLoadWorker | None = None
         self._analysis_worker: AnalysisWorker | None = None
         self._analysis_output_owner = None
@@ -2487,6 +2497,8 @@ class MainWindow(QMainWindow):
             tahmini_aks_uret=self.estimated_axes_action.isChecked(),
             analysis_source=self._analysis_source_path or self._file_path,
             expected_sha256=self._source_sha256,
+            parsed_document=self._doc_for_color,
+            reader_summary=self._reader_summary,
         )
         self._analysis_worker.completed.connect(self._analysis_completed)
         self._analysis_worker.failed.connect(self._analysis_failed)

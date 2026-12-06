@@ -1,6 +1,7 @@
 """Analiz için kaynak çizime dokunmadan, tam içerilen geometriyi ayır."""
 import math
 from collections import Counter
+from contextlib import contextmanager
 
 import ezdxf
 from ezdxf import bbox
@@ -89,6 +90,30 @@ def _kolon_ayak_izi_sayisi(entities):
     return len({find(i) for i in range(len(boxes))})
 
 
+@contextmanager
+def _kaynak_tablolari_korunur(doc, table_names):
+    """Undo ezdxf Importer's writes to *source* table entries.
+
+    ezdxf 1.4 ``Importer._duplicate_table_entry`` sets ``doc``,
+    ``plotstyle_handle`` and ``material_handle`` on the source entry instead
+    of the copy. The source document must stay read-only: the GUI reuses its
+    parsed display document for analysis.
+    """
+    saved = []
+    for name in table_names:
+        for entry in getattr(doc.tables, name):
+            attrs = tuple((key, entry.dxf.get(key)) for key in ("plotstyle_handle", "material_handle")
+                          if entry.dxf.hasattr(key))
+            saved.append((entry, entry.doc, attrs))
+    try:
+        yield
+    finally:
+        for entry, owner, attrs in saved:
+            entry.doc = owner
+            for key, value in attrs:
+                entry.dxf.set(key, value)
+
+
 def handle_uzayini_ayir(source, target):
     """Start target handles above every source handle.
 
@@ -167,7 +192,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
     source_insert_aliases = getattr(doc, "_bolge_kaynak_insert", {})
     importer = Importer(doc, target)
     copied_tables = ("layers", "linetypes", "styles", "dimstyles")
-    importer.import_tables(copied_tables)
+    with _kaynak_tablolari_korunur(doc, copied_tables):
+        importer.import_tables(copied_tables)
     # DIMSTYLE arrowhead block names are references outside the table entries.
     # Import only referenced definitions so the isolated document remains
     # serializable without copying unrelated source blocks.

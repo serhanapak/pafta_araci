@@ -90,6 +90,9 @@ Full audit trail, including what failed and how it was fixed:
 | Full mixed sheet G02 | 155k entities + 91k inside blocks | 382 s (was > 58 min) |
 
 About a quarter of the G02 time is DXF parsing in `ezdxf`.
+In the desktop interface the drawing is parsed once: region analysis reuses
+the loaded document (G01 region: 8.2 s → 1.1 s, peak memory 1.37 → 0.95 GB;
+DWG 34 s → 12 s), with an identical report.
 
 ## Quick start
 
@@ -173,7 +176,7 @@ physical checks run only when the unit and the drawing scope are established.
 ## Tests
 
 ```bash
-pytest              # 727 unit and synthetic regression tests (~11 s)
+pytest              # 732 unit and synthetic regression tests (~11 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~8 min)
 ```
 

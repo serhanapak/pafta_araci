@@ -603,3 +603,19 @@ bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 t
   payla karşılaştırılıyor (kolon dikdörtgen/dairesel, perde kalınlığı ve oranı).
   Testler: `test_esik_toleransi.py`, `test_gercek_birim_kurali.py` (gerçek G01).
 
+### GUI: tek ayrıştırma ve ezdxf Importer kaynak yazımı
+- GUI paftayı görüntü için bir kez ayrıştırıyordu, analiz aynı dosyayı yeniden ayrıştırıyordu.
+  G01 zemin (64 MB DXF, 2 409 blok tanımının yalnız 3'ü kullanılıyor) için ikinci ayrıştırma
+  ≈660 MB ve 5,6 s. Artık bölge analizi GUI'nin yüklediği belgeyi okuyor (`kaynak_belge`, yalnız
+  bölge yolu; bölgesiz kullanım reddedilir).
+- Ölçüm (GUI offscreen, gerçek pafta): G01 DXF bölge analizi 8,2 s → 1,1 s, tepe bellek
+  1369 → 953 MB. G01 DWG bölge analizi 34,1 s → 11,9 s. Rapor ayrı ayrıştırmayla aynı
+  (DWG'de yalnız geçici DXF `output_bytes` farkı, önceden bilinen).
+- Bunu denerken ezdxf 1.4.5 hatası bulundu: `Importer._duplicate_table_entry` kopyaya değil
+  KAYNAK katman/çizgi tipi/stil kaydına `doc=hedef`, plotstyle ve malzeme handle'ı yazıyor.
+  Önceden kaynak belge atıldığı için görünmüyordu; paylaşılan belgede ikinci analiz farklı
+  sonuç veriyordu. `bolge._kaynak_tablolari_korunur` bu alanları içe aktarmadan sonra geri yazar.
+  Test: `test_kaynak_belge_paylasimi.py` (düzeltme olmadan başarısız). `-m gercek` 4/4 geçti.
+- GUI okunabilirlik: analiz sonrası kaynak çizim soluklaşır (Görünüm menüsünden kapatılabilir),
+  görünüm bölgeye yaklaşır, en üstte düz dilde özet satırı, yükleme sonrası "sıradaki adım" ipucu.
+

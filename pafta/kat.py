@@ -1088,7 +1088,7 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None):
         self.dosya_yolu = Path(dosya_yolu)
         # Physical/code prescreens need a confirmed analysis scope: a selected
         # region, or the caller's explicit statement that the whole file is a
@@ -1150,7 +1150,20 @@ class KatPaftasi:
         self.bolge_bilgisi = None
 
         okuma_yolu = self.dosya_yolu
-        if self.dosya_yolu.suffix.lower() == ".dwg":
+        if kaynak_belge is not None:
+            # An already parsed document (the GUI's display copy) avoids a
+            # second parse of large drawings: 660 MB and 5.6 s for a plan
+            # file carrying 2 409 unused block definitions. Only the region
+            # path is allowed: it analyses an isolated copy and never writes
+            # to the source document, which the caller keeps using.
+            if self.analiz_bolgesi is None:
+                raise ValueError("kaynak_belge yalnızca analiz bölgesiyle kullanılabilir")
+            if self.dosya_yolu.suffix.lower() == ".dwg":
+                self.dwg_okuyucu = "acadsharp"
+                self.dwg_okuyucu_ozeti = kaynak_belge_ozeti
+            ham_doc = kaynak_belge
+            okuma_yolu = None
+        elif self.dosya_yolu.suffix.lower() == ".dwg":
             if dwg_okuyucu != "acadsharp":
                 raise ValueError(
                     "DWG girdisi için okuyucuyu açıkça seçin: dwg_okuyucu='acadsharp'. "
@@ -1161,7 +1174,8 @@ class KatPaftasi:
         elif dwg_okuyucu is not None:
             raise ValueError("dwg_okuyucu yalnızca .dwg girdisi için kullanılabilir")
 
-        ham_doc = ezdxf.readfile(str(okuma_yolu))
+        if kaynak_belge is None:
+            ham_doc = ezdxf.readfile(str(okuma_yolu))
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)
