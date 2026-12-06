@@ -826,7 +826,7 @@ Analizin kendisi değişmiyor; bu yalnız açıklama.
 
 G02 açılışının ölçümü (DWG, 205 494 nesne + 44 459 yazı, `nice`):
 - DWG → DXF dönüşümü 4,0 s;
-- ön filtre 2,2 s (G02'de "kazanç düşük", dosyayı değiştirmiyor);
+- ön filtre 2,2 s (G02'de 87 erişilemeyen blok tanımını, 7,2 MB / %11 çıkarıyor);
 - ezdxf ayrıştırması 5,3 s;
 - plan bulucu 0,8 s;
 - sahne kurulumu 4,8 s. Sahne kurulumu ana iş parçacığındaydı ve pencere bu süre boyunca donuyordu.
@@ -848,4 +848,4 @@ Eşdeğerlik: G01, G02, G16 ve P045'te eski ve yeni sahne aynı. Kayıtların ka
 
 Kalan duraklamalar 0,3–0,7 s. Bunlar ezdxf'in büyük dosyayı tek C çağrısında çözmesinden ve tek tam GC taramasından geliyor.
 
-Açık: ön filtre büyük dosyada "kazanç düşük" kararını tam analizden sonra veriyor (G02'de 2,2 s).
+Ön filtre: G02'de çıkarma ayrıştırmayı 5,0 s'den 4,6 s'ye indiriyor ve çıkarılan blokları belleğe hiç almıyor. Analizin 2,1 s'lik maliyeti çıkarma kararından önce ödendiği için, eşiği değiştirmek süre kazandırmaz, yalnız bellek kaybettirir. Kazanç ancak analizin kendisi hızlandırılırsa gelir; bu açık bir iş. Erişilebilirlik mantığı korunarak yapılmalı, çünkü yanlış bir hızlandırma kullanılan bir bloğu silebilir.
