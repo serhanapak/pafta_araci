@@ -821,3 +821,31 @@ Analizin kendisi değişmiyor; bu yalnız açıklama.
 - analiz edilebilen dosyalardan 12'si uyarı alıyor; hepsi elle kontrol edildi ve gerçekten aplikasyon ya da detay paftası;
 - "KALIP PLANI" başlığı olan hiçbir pafta ipucu almıyor;
 - ipucu almayan 16 dosya başlıksız ya da başka biçimde (mimari, yabancı dilde detay, boş dosya).
+
+## §22 GUI açılışı: görüntü geometrisi yükleyici iş parçacığında, yüklemede GC duraklatılıyor
+
+G02 açılışının ölçümü (DWG, 205 494 nesne + 44 459 yazı, `nice`):
+- DWG → DXF dönüşümü 4,0 s;
+- ön filtre 2,2 s (G02'de 87 erişilemeyen blok tanımını, 7,2 MB / %11 çıkarıyor);
+- ezdxf ayrıştırması 5,3 s;
+- plan bulucu 0,8 s;
+- sahne kurulumu 4,8 s. Sahne kurulumu ana iş parçacığındaydı ve pencere bu süre boyunca donuyordu.
+
+Değişiklikler:
+- **Görüntü geometrisi yükleyici iş parçacığında.** Nesne gezintisi, INSERT açma, yolların ve sınır kutularının hesabı ile yazıların konum, yön ve hizalama parametreleri artık `_collect_display` içinde, yükleyici iş parçacığında hazırlanıyor. Burada yalnız Qt değer türleri kullanılıyor (`QPainterPath`, `QRectF`). Sahne öğeleri ana iş parçacığında kuruluyor.
+- **Yükleme süresince GC duraklatılıyor** (`_gc_paused`). Ayrıştırma milyonlarca uzun ömürlü nesne üretiyor ve her tam GC taraması bunların hepsini yeniden tarıyor; G02'de bunun maliyeti 1,7 s'ydi. Yüklemenin bıraktığı döngüsel çöp az (~80 bin nesne). Tek bir tam tarama, sahne kurulmadan önce yükleyici iş parçacığında yapılıyor; bu tarama sahne kurulumuna kalınca pencere ~1 s daha donuyordu. Koruma iç içe çağrılarda doğru çalışıyor ve GC'nin önceki durumunu, hata çıksa bile her zaman geri yüklüyor.
+
+G02'de eski ve yeni kod karşılaştırması:
+
+| | Eski | Yeni |
+|---|---|---|
+| Toplam açılış | 17,5 s | ~16 s |
+| En uzun pencere donması | 4,8 s | 1,4 s |
+| 0,2 s'yi aşan donmaların toplamı | 7,2–8,0 s | ~4 s |
+| Tepe bellek | 1645 MB | 1652 MB |
+
+Eşdeğerlik: G01, G02, G16 ve P045'te eski ve yeni sahne aynı. Kayıtların karması, yazıların konum, dönüşüm ve renk karması, katman ve desteklenmeyen nesne sayıları ve tam ekran görüntüsü piksel piksel karşılaştırıldı.
+
+Kalan duraklamalar 0,3–0,7 s. Bunlar ezdxf'in büyük dosyayı tek C çağrısında çözmesinden ve tek tam GC taramasından geliyor.
+
+Ön filtre: G02'de çıkarma ayrıştırmayı 5,0 s'den 4,6 s'ye indiriyor ve çıkarılan blokları belleğe hiç almıyor. Analizin 2,1 s'lik maliyeti çıkarma kararından önce ödendiği için, eşiği değiştirmek süre kazandırmaz, yalnız bellek kaybettirir. Kazanç ancak analizin kendisi hızlandırılırsa gelir; bu açık bir iş. Erişilebilirlik mantığı korunarak yapılmalı, çünkü yanlış bir hızlandırma kullanılan bir bloğu silebilir.

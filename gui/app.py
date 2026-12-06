@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import gc
 import math
 import os
 import shutil
@@ -16,6 +17,7 @@ import tempfile
 import time
 import threading
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -1604,6 +1606,205 @@ def _find_plan_regions(doc) -> list:
         return []
 
 
+_GC_PAUSE_LOCK = threading.Lock()
+_GC_PAUSE_STATE = {"depth": 0, "restore": False}
+
+
+@contextmanager
+def _gc_paused():
+    """Pause the cyclic garbage collector while a drawing is loaded.
+
+    Parsing builds millions of long-lived objects and each full collection
+    rescans all of them (G02: +1.7 s of 7.5 s, as 0.3-0.6 s stalls of the
+    whole process, the window included). The load leaves little cyclic
+    garbage (~80k objects, collected in 0.5 s afterwards); peak memory was
+    unchanged. Nesting-safe; the collector's prior state is restored when
+    the outermost pause ends, also on errors.
+    """
+    with _GC_PAUSE_LOCK:
+        if _GC_PAUSE_STATE["depth"] == 0:
+            _GC_PAUSE_STATE["restore"] = gc.isenabled()
+            gc.disable()
+        _GC_PAUSE_STATE["depth"] += 1
+    try:
+        yield
+    finally:
+        with _GC_PAUSE_LOCK:
+            _GC_PAUSE_STATE["depth"] -= 1
+            if _GC_PAUSE_STATE["depth"] == 0 and _GC_PAUSE_STATE["restore"]:
+                gc.enable()
+
+
+@dataclass
+class _TextSpec:
+    """Everything a text item needs, computed off the GUI thread."""
+    dxf_type: str
+    text: str
+    x: float
+    y: float
+    height: float
+    rotation: float
+    width_factor: float
+    alignment_name: str
+    oblique: float
+    generation: int
+    attachment: int
+    layer: str
+    handle: str
+    analysis_handle: str | None
+    chain: tuple[str, ...]
+    placement: str | None
+    color_spec: Any
+
+
+def _text_spec(entity, layer, handle, analysis_handle, chain, placement, color_spec, unsupported):
+    dxf_type = entity.dxftype()
+    try:
+        attachment = 1
+        if dxf_type == "MTEXT":
+            text = entity.plain_text()
+            anchor = entity.dxf.insert
+            height = float(entity.dxf.char_height)
+            rotation = float(entity.dxf.get("rotation", 0.0))
+            direction = entity.dxf.get("text_direction")
+            if direction is not None:
+                rotation = math.degrees(math.atan2(float(direction.y), float(direction.x)))
+            width_factor = 1.0
+            attachment = int(entity.dxf.get("attachment_point", 1))
+            alignment_name = f"ATTACHMENT_{entity.dxf.get('attachment_point', 1)}"
+            oblique = 0.0
+            generation = 0
+        else:
+            text = entity.dxf.text
+            alignment, anchor, align_point = entity.get_placement()
+            height = float(entity.dxf.height)
+            rotation = float(entity.dxf.get("rotation", 0.0))
+            width_factor = float(entity.dxf.get("width", 1.0))
+            alignment_name = alignment.name
+            oblique = float(entity.dxf.get("oblique", 0.0))
+            generation = int(entity.dxf.get("text_generation_flag", 0))
+            if alignment.name in {"ALIGNED", "FIT"} and align_point is not None:
+                dx, dy = align_point.x - anchor.x, align_point.y - anchor.y
+                if math.hypot(dx, dy) > 1e-9:
+                    rotation = math.degrees(math.atan2(dy, dx))
+        try:
+            anchor = entity.ocs().to_wcs(anchor)
+        except Exception:
+            unsupported[f"{dxf_type} OCS"] += 1
+            return None
+        if not text or not math.isfinite(height) or height <= 0:
+            unsupported[dxf_type] += 1
+            return None
+        return _TextSpec(dxf_type, text, float(anchor.x), float(anchor.y), height, rotation,
+                         width_factor, alignment_name, oblique, generation, attachment,
+                         layer, handle, analysis_handle, chain, placement, color_spec)
+    except Exception:
+        unsupported[dxf_type] += 1
+        return None
+
+
+@dataclass
+class _DisplayBuild:
+    """Display geometry of a drawing, built on the loader thread.
+
+    Only value types (QPainterPath, QRectF, plain data) are made here; the
+    scene items are created on the GUI thread from this.
+    """
+    records: list
+    per_layer_paths: dict
+    texts: list
+    unsupported: Counter
+    layer_counts: Counter
+    source_counts: Counter
+    cancelled: bool = False
+
+
+def _collect_display(doc, cancelled=lambda: False) -> _DisplayBuild:
+    records: list[EntityRecord] = []
+    per_layer_paths: dict[str, list[tuple[QPainterPath, QRectF, Any]]] = defaultdict(list)
+    texts: list[_TextSpec] = []
+    unsupported: Counter = Counter()
+    layer_counts: Counter = Counter()
+    source_counts: Counter = Counter()
+    model = doc.modelspace()
+
+    def visit(entity: Any, source_entity: Any | None = None, chain: tuple[str, ...] = (),
+              placement: str | None = None, depth: int = 0, block_stack: tuple[str, ...] = (),
+              inherited_layer: str | None = None, inherited_color: Any = None):
+        source = source_entity if source_entity is not None else entity
+        dxf_type = entity.dxftype()
+        if dxf_type in {"DIMENSION", "MULTILEADER"}:
+            try:
+                own = _entity_color_spec(entity, inherited_color)
+                for virtual in entity.virtual_entities():
+                    visit(virtual, source, chain, placement, depth + 1, block_stack, inherited_layer, own)
+            except Exception:
+                unsupported[dxf_type] += 1
+            return
+        if dxf_type == "INSERT" and depth < 8:
+            block_name = str(entity.dxf.name)
+            if block_name in block_stack:
+                unsupported["INSERT cycle"] += 1
+                return
+            try:
+                insert_layer = str(source.dxf.get("layer", inherited_layer or "0"))
+                if insert_layer == "0" and inherited_layer:
+                    insert_layer = inherited_layer
+                # BYBLOCK children take this; a BYLAYER insert means its layer.
+                insert_color = _entity_color_spec(entity, inherited_color) or ("layer", insert_layer)
+                if entity.mcount > 1:
+                    placements = list(entity.multi_insert())
+                else:
+                    placements = [entity]
+                for place_no, placement_insert in enumerate(placements):
+                    place_id = f"r{place_no // max(1, int(entity.dxf.column_count or 1)) + 1}c{place_no % max(1, int(entity.dxf.column_count or 1)) + 1}" if entity.mcount > 1 else placement
+                    virtual_children = list(placement_insert.virtual_entities())
+                    for virtual in virtual_children:
+                        # Expansion may skip ATTDEF/unsupported entities or split
+                        # one source into several primitives. List positions are
+                        # not source identities.
+                        child_source = virtual.origin_of_copy
+                        parent_handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
+                        next_chain = chain + ((parent_handle or "(source INSERT handle unavailable)"),)
+                        visit(virtual, child_source, next_chain, place_id, depth + 1,
+                              block_stack + (block_name,), insert_layer, insert_color)
+            except Exception as exc:
+                unsupported[f"INSERT {type(exc).__name__}"] += 1
+            return
+
+        layer = str(source.dxf.get("layer", entity.dxf.get("layer", "0")))
+        if layer == "0" and inherited_layer:
+            layer = inherited_layer
+        handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
+        analysis_handle = str(entity.dxf.get("handle", "")) if entity.dxf.hasattr("handle") else None
+        color_spec = _entity_color_spec(entity, inherited_color)
+        try:
+            if dxf_type in {"TEXT", "MTEXT", "ATTRIB", "ATTDEF"}:
+                spec = _text_spec(entity, layer, handle, analysis_handle, chain, placement,
+                                  color_spec, unsupported)
+                if spec is not None:
+                    texts.append(spec)
+                return
+            path = _entity_path(entity)
+            bounds = _finite_bbox(path)
+            if bounds is None:
+                unsupported[dxf_type] += 1
+                return
+            records.append(EntityRecord(entity, dxf_type, handle, analysis_handle, layer, chain, placement, bounds))
+            filled = dxf_type == "HATCH" and bool(entity.dxf.get("solid_fill", 0))
+            per_layer_paths[layer].append((path, bounds, (color_spec, filled)))
+            layer_counts[layer] += 1
+            source_counts[dxf_type] += 1
+        except Exception:
+            unsupported[dxf_type] += 1
+
+    for number, entity in enumerate(model):
+        if number % 512 == 0 and cancelled():
+            return _DisplayBuild([], {}, [], Counter(), Counter(), Counter(), cancelled=True)
+        visit(entity, entity)
+    return _DisplayBuild(records, per_layer_paths, texts, unsupported, layer_counts, source_counts)
+
+
 class DrawingLoadWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
@@ -1618,6 +1819,10 @@ class DrawingLoadWorker(QThread):
         self._cancel_requested.set()
 
     def run(self):
+        with _gc_paused():
+            self._run()
+
+    def _run(self):
         start = time.perf_counter()
         reader_owner = None
         snapshot_owner = None
@@ -1661,10 +1866,22 @@ class DrawingLoadWorker(QThread):
             if source_sha256(self.file_path) != source_digest or source_sha256(snapshot_path) != source_digest:
                 raise RuntimeError("Drawing changed while it was being loaded; loaded data was discarded")
             plans = _find_plan_regions(doc)
+            # Geometry for the view is built here, not on the GUI thread: on a
+            # 200k-entity sheet it froze the window for ~3 s.
+            display = _collect_display(doc, self._cancel_requested.is_set)
+            if display.cancelled:
+                if reader_owner is not None:
+                    reader_owner.cleanup()
+                snapshot_owner.cleanup()
+                return
+            # One full collection here, while the GUI still shows the old
+            # state: deferred to the scene build, the collector's first full
+            # scan of the new objects froze the window for another ~1 s.
+            gc.collect()
             bundle = _TemporaryOwnerBundle(snapshot_owner, reader_owner)
             self._reader_owner = bundle
             self.completed.emit((self.file_path, doc, bundle, reader_summary,
-                                 start, _rss_bytes(), source_digest, str(snapshot_path), plans))
+                                 start, _rss_bytes(), source_digest, str(snapshot_path), plans, display))
         except Exception as exc:
             if reader_owner is not None:
                 reader_owner.cleanup()
@@ -2473,6 +2690,10 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, self.close)
 
     def _drawing_loaded(self, payload):
+        with _gc_paused():
+            self._drawing_loaded_unpaused(payload)
+
+    def _drawing_loaded_unpaused(self, payload):
         file_path, doc, reader_owner, reader_summary, start, rss_before, source_digest, snapshot_path, *rest = payload
         self._set_plan_choices(rest[0] if rest else [])
         if self._load_worker is not None:
@@ -2533,80 +2754,15 @@ class MainWindow(QMainWindow):
         self._dxf_version = str(doc.dxfversion)
         self._unit_code = doc.header.get("$INSUNITS")
         self._set_unit_status(f"UNIT UNVERIFIED · DXF $INSUNITS={self._unit_code} ({_header_unit(self._unit_code)}); header metadata does not verify physical units")
-        per_layer_paths: dict[str, list[tuple[QPainterPath, QRectF]]] = defaultdict(list)
         model = doc.modelspace()
-
-        def visit(entity: Any, source_entity: Any | None = None, chain: tuple[str, ...] = (),
-                  placement: str | None = None, depth: int = 0, block_stack: tuple[str, ...] = (),
-                  inherited_layer: str | None = None, inherited_color: Any = None):
-            source = source_entity if source_entity is not None else entity
-            dxf_type = entity.dxftype()
-            if dxf_type in {"DIMENSION", "MULTILEADER"}:
-                try:
-                    own = _entity_color_spec(entity, inherited_color)
-                    for virtual in entity.virtual_entities():
-                        visit(virtual, source, chain, placement, depth + 1, block_stack, inherited_layer, own)
-                except Exception:
-                    self._unsupported[dxf_type] += 1
-                return
-            if dxf_type == "INSERT" and depth < 8:
-                block_name = str(entity.dxf.name)
-                if block_name in block_stack:
-                    self._unsupported["INSERT cycle"] += 1
-                    return
-                try:
-                    insert_layer = str(source.dxf.get("layer", inherited_layer or "0"))
-                    if insert_layer == "0" and inherited_layer:
-                        insert_layer = inherited_layer
-                    # BYBLOCK children take this; a BYLAYER insert means its layer.
-                    insert_color = _entity_color_spec(entity, inherited_color) or ("layer", insert_layer)
-                    if entity.mcount > 1:
-                        placements = list(entity.multi_insert())
-                    else:
-                        placements = [entity]
-                    for place_no, placement_insert in enumerate(placements):
-                        place_id = f"r{place_no // max(1, int(entity.dxf.column_count or 1)) + 1}c{place_no % max(1, int(entity.dxf.column_count or 1)) + 1}" if entity.mcount > 1 else placement
-                        virtual_children = list(placement_insert.virtual_entities())
-                        for virtual in virtual_children:
-                            # Expansion may skip ATTDEF/unsupported entities or split
-                            # one source into several primitives. List positions are
-                            # not source identities.
-                            child_source = virtual.origin_of_copy
-                            parent_handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
-                            next_chain = chain + ((parent_handle or "(source INSERT handle unavailable)"),)
-                            visit(virtual, child_source, next_chain, place_id, depth + 1,
-                                  block_stack + (block_name,), insert_layer, insert_color)
-                except Exception as exc:
-                    self._unsupported[f"INSERT {type(exc).__name__}"] += 1
-                return
-
-            layer = str(source.dxf.get("layer", entity.dxf.get("layer", "0")))
-            if layer == "0" and inherited_layer:
-                layer = inherited_layer
-            handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
-            analysis_handle = str(entity.dxf.get("handle", "")) if entity.dxf.hasattr("handle") else None
-            color_spec = _entity_color_spec(entity, inherited_color)
-            try:
-                if dxf_type in {"TEXT", "MTEXT", "ATTRIB", "ATTDEF"}:
-                    self._add_text(entity, source, layer, handle, analysis_handle, chain, placement,
-                                   per_layer_paths, color_spec)
-                    return
-                path = _entity_path(entity)
-                bounds = _finite_bbox(path)
-                if bounds is None:
-                    self._unsupported[dxf_type] += 1
-                    return
-                rec = EntityRecord(entity, dxf_type, handle, analysis_handle, layer, chain, placement, bounds)
-                self.records.append(rec)
-                filled = dxf_type == "HATCH" and bool(entity.dxf.get("solid_fill", 0))
-                per_layer_paths[layer].append((path, bounds, (color_spec, filled)))
-                self._layer_counts[layer] += 1
-                self._source_counts[dxf_type] += 1
-            except Exception:
-                self._unsupported[dxf_type] += 1
-
-        for entity in model:
-            visit(entity, entity)
+        display = rest[1] if len(rest) > 1 and rest[1] is not None else _collect_display(doc)
+        self._unsupported.update(display.unsupported)
+        self._layer_counts.update(display.layer_counts)
+        self._source_counts.update(display.source_counts)
+        self.records.extend(display.records)
+        per_layer_paths = display.per_layer_paths
+        for spec in display.texts:
+            self._add_text_item(spec)
 
         geometry_bounds = QRectF()
         for entries in per_layer_paths.values():
@@ -3485,45 +3641,11 @@ class MainWindow(QMainWindow):
         doc, dark = self._doc_for_color, self._dark_background
         return lambda spec: _rgb_for_spec(doc, layer, spec, dark)
 
-    def _add_text(self, entity, source, layer, handle, analysis_handle, chain, placement, per_layer_paths,
-                  color_spec=None):
+    def _add_text_item(self, spec: "_TextSpec"):
+        dxf_type, layer, height = spec.dxf_type, spec.layer, spec.height
+        width_factor, alignment_name = spec.width_factor, spec.alignment_name
         try:
-            dxf_type = entity.dxftype()
-            if dxf_type == "MTEXT":
-                text = entity.plain_text()
-                anchor = entity.dxf.insert
-                height = float(entity.dxf.char_height)
-                rotation = float(entity.dxf.get("rotation", 0.0))
-                direction = entity.dxf.get("text_direction")
-                if direction is not None:
-                    rotation = math.degrees(math.atan2(float(direction.y), float(direction.x)))
-                width_factor = 1.0
-                alignment_name = f"ATTACHMENT_{entity.dxf.get('attachment_point', 1)}"
-                oblique = 0.0
-                generation = 0
-            else:
-                text = entity.dxf.text
-                placement_info = entity.get_placement()
-                alignment, anchor, align_point = placement_info
-                height = float(entity.dxf.height)
-                rotation = float(entity.dxf.get("rotation", 0.0))
-                width_factor = float(entity.dxf.get("width", 1.0))
-                alignment_name = alignment.name
-                oblique = float(entity.dxf.get("oblique", 0.0))
-                generation = int(entity.dxf.get("text_generation_flag", 0))
-                if alignment.name in {"ALIGNED", "FIT"} and align_point is not None:
-                    dx, dy = align_point.x - anchor.x, align_point.y - anchor.y
-                    if math.hypot(dx, dy) > 1e-9:
-                        rotation = math.degrees(math.atan2(dy, dx))
-            try:
-                anchor = entity.ocs().to_wcs(anchor)
-            except Exception:
-                self._unsupported[f"{dxf_type} OCS"] += 1
-                return
-            if not text or not math.isfinite(height) or height <= 0:
-                self._unsupported[dxf_type] += 1
-                return
-            item = QGraphicsSimpleTextItem(text)
+            item = QGraphicsSimpleTextItem(spec.text)
             # QFont pixel sizes are integer device pixels, while DXF text height
             # is a floating-point drawing-unit value.  Using the DXF height as
             # a pixel size (and clamping it to one pixel) makes sub-unit CAD
@@ -3532,11 +3654,12 @@ class MainWindow(QMainWindow):
             # local bounds back to the entity's actual CAD height. One shared
             # QFont: Qt then shares its data across tens of thousands of labels.
             item.setFont(_label_font())
-            item.setBrush(_rgb_for_spec(self._doc_for_color, layer, color_spec, self._dark_background) if hasattr(self, "_doc_for_color") else QColor(225, 230, 235))
-            item.setData(2, color_spec)
+            item.setBrush(_rgb_for_spec(self._doc_for_color, layer, spec.color_spec, self._dark_background) if hasattr(self, "_doc_for_color") else QColor(225, 230, 235))
+            item.setData(2, spec.color_spec)
             flip = QTransform()
-            item_width = item.boundingRect().width() * width_factor
-            item_height = item.boundingRect().height()
+            local = item.boundingRect()
+            item_width = local.width() * width_factor
+            item_height = local.height()
             if not math.isfinite(item_height) or item_height <= 0:
                 self._unsupported[dxf_type] += 1
                 return
@@ -3545,9 +3668,8 @@ class MainWindow(QMainWindow):
                 -item_width if "RIGHT" in alignment_name else 0)
             offset_y = 0.0
             if dxf_type == "MTEXT":
-                attachment = int(entity.dxf.get("attachment_point", 1))
-                col = (attachment - 1) % 3
-                row = (attachment - 1) // 3
+                col = (spec.attachment - 1) % 3
+                row = (spec.attachment - 1) // 3
                 offset_x = (-item_width / 2 if col == 1 else (-item_width if col == 2 else 0))
                 offset_y = -item_height * (row / 2)
             else:
@@ -3557,20 +3679,20 @@ class MainWindow(QMainWindow):
             # convert them with the same scale as the glyphs before placing the
             # item at its WCS anchor.
             flip.translate(offset_x * glyph_scale, offset_y * glyph_scale)
-            flip.shear(math.tan(math.radians(max(-80.0, min(80.0, oblique)))), 0)
-            flip.scale((-1.0 if generation & 2 else max(0.05, min(20.0, width_factor))) * glyph_scale,
-                       (-1.0 if generation & 4 else 1.0) * glyph_scale)
+            flip.shear(math.tan(math.radians(max(-80.0, min(80.0, spec.oblique)))), 0)
+            flip.scale((-1.0 if spec.generation & 2 else max(0.05, min(20.0, width_factor))) * glyph_scale,
+                       (-1.0 if spec.generation & 4 else 1.0) * glyph_scale)
             item.setTransform(flip)
-            item.setRotation(-rotation)
-            item.setPos(float(anchor.x), -float(anchor.y))
+            item.setRotation(-spec.rotation)
+            item.setPos(spec.x, -spec.y)
             item.setZValue(2)
-            item.setData(0, {"text": text, "source_handle": handle or "unavailable",
-                             "analysis_handle": analysis_handle or "virtual/no handle",
+            item.setData(0, {"text": spec.text, "source_handle": spec.handle or "unavailable",
+                             "analysis_handle": spec.analysis_handle or "virtual/no handle",
                              "entity_type": dxf_type, "layer": layer,
-                             "text_height_raw": height, "rotation_degrees": rotation,
+                             "text_height_raw": height, "rotation_degrees": spec.rotation,
                              "alignment": alignment_name, "width_factor": width_factor,
-                             "oblique_degrees": oblique, "generation_flags": generation,
-                             "insert_chain": chain, "placement_id": placement or "—"})
+                             "oblique_degrees": spec.oblique, "generation_flags": spec.generation,
+                             "insert_chain": spec.chain, "placement_id": spec.placement or "—"})
             self.scene.addItem(item)
             self._text_items_by_layer[layer].append(item)
             self._text_lod.append((height, item, layer))
@@ -3578,7 +3700,7 @@ class MainWindow(QMainWindow):
             self._layer_counts[layer] += 1
             self._source_counts[dxf_type] += 1
         except Exception:
-            self._unsupported[entity.dxftype()] += 1
+            self._unsupported[dxf_type] += 1
 
     def _populate_layers(self, doc):
         self._doc_for_color = doc
