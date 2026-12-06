@@ -15,6 +15,7 @@ from pafta.baglam import source_text_context
 from ortak import (
     katmandakiler,
     kose_listesi,
+    kose_listesi_wcs,
     eksen_uzat,
     EKSEN_KATMAN,
 )
@@ -2983,7 +2984,7 @@ def _perde_segmentleri(msp, perde_katmanlari):
         return []
     segler = []
     for pl in katmandakiler(msp, "LWPOLYLINE", perde_katmanlari):
-        pts = kose_listesi(pl)
+        pts = kose_listesi_wcs(pl)
         n = len(pts)
         for i in range(n if pl.closed else n - 1):
             segler.append((pts[i], pts[(i + 1) % n]))

@@ -23,17 +23,39 @@ def katmandakiler(msp, tur, katmanlar):
 
 
 def kose_listesi(pl):
+    """Raw LWPOLYLINE vertices in the entity's OCS (block/plan local XY)."""
     return [(p[0], p[1]) for p in pl.get_points("xy")]
+
+
+def kose_listesi_wcs(pl):
+    """LWPOLYLINE vertices in WCS XY.
+
+    Mirrored geometry is stored with extrusion (0, 0, -1), where the OCS x
+    axis is -WCS x; reading raw OCS vertices placed mirrored columns at the
+    wrong side of the plan (found on a real sheet). For the usual +Z
+    extrusion the raw vertices are returned unchanged.
+    """
+    extrusion = tuple(float(v) for v in pl.dxf.get("extrusion", (0, 0, 1)))
+    raw = kose_listesi(pl)
+    if extrusion == (0.0, 0.0, 1.0):
+        return raw
+    ocs = pl.ocs()
+    elevation = float(pl.dxf.get("elevation", 0.0))
+    return [(float(v.x), float(v.y)) for v in (ocs.to_wcs((x, y, elevation)) for x, y in raw)]
 
 
 def merkez(pts):
     n = len(pts)
     if n == 0:
         return (0.0, 0.0)
+    # Shoelace terms are formed relative to the first vertex: with absolute
+    # coordinates (a plan placed at x=370000) x0*y1 - x1*y0 cancels
+    # catastrophically and the centre moved by ~1e-3 under pure translation.
+    ox, oy = float(pts[0][0]), float(pts[0][1])
     a2 = cx = cy = 0.0
     for i in range(n):
-        x0, y0 = pts[i]
-        x1, y1 = pts[(i + 1) % n]
+        x0, y0 = pts[i][0] - ox, pts[i][1] - oy
+        x1, y1 = pts[(i + 1) % n][0] - ox, pts[(i + 1) % n][1] - oy
         c = x0 * y1 - x1 * y0
         a2 += c
         cx += (x0 + x1) * c
@@ -42,7 +64,7 @@ def merkez(pts):
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         return ((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0)
-    return (cx / (3 * a2), cy / (3 * a2))
+    return (ox + cx / (3 * a2), oy + cy / (3 * a2))
 
 
 def blok_merkezleri(doc, ins):
@@ -62,7 +84,7 @@ def blok_merkezleri(doc, ins):
         if e.dxftype() == "LWPOLYLINE":
             if not e.closed:
                 continue
-            pts = kose_listesi(e)
+            pts = kose_listesi_wcs(e)
             if len(pts) < 3:
                 continue
             mx, my = merkez(pts)
@@ -82,7 +104,7 @@ def kolon_merkezleri(doc, msp, katmanlar=None):
         katmanlar = KOLON_KATMAN
     m = []
     for pl in katmandakiler(msp, "LWPOLYLINE", katmanlar):
-        pts = kose_listesi(pl)
+        pts = kose_listesi_wcs(pl)
         if len(pts) >= 3:
             m.append(merkez(pts))
     for c in katmandakiler(msp, "CIRCLE", katmanlar):

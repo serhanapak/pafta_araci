@@ -9,6 +9,7 @@ from pafta.baglam import rebar_circle_detail_evidence, rebar_detail_evidence_nea
 from ortak import (
     katmandakiler,
     kose_listesi,
+    kose_listesi_wcs,
     merkez,
 )
 
@@ -60,10 +61,11 @@ def poligon_alani(pts):
     n = len(pts)
     if n < 3:
         return 0.0
+    ox, oy = float(pts[0][0]), float(pts[0][1])  # see ortak.merkez
     a2 = 0.0
     for i in range(n):
-        x0, y0 = pts[i]
-        x1, y1 = pts[(i + 1) % n]
+        x0, y0 = pts[i][0] - ox, pts[i][1] - oy
+        x1, y1 = pts[(i + 1) % n][0] - ox, pts[(i + 1) % n][1] - oy
         a2 += x0 * y1 - x1 * y0
     return abs(a2) / 2.0
 
@@ -526,7 +528,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
     # --- 1. LWPOLYLINE Kolonlar ---
     for pl in katmandakiler(msp, "LWPOLYLINE", katmanlar):
         handle = pl.dxf.handle if hasattr(pl.dxf, "handle") else ""
-        pts = kose_listesi(pl)
+        pts = kose_listesi_wcs(pl)
 
         if not all(math.isfinite(float(c)) for point in pts for c in point):
             sonuc.gecersiz_sayisi += 1

@@ -30,3 +30,15 @@ def test_tolerans_disindaki_merkez_yine_reddedilir():
     kolon = (KOLON[0], KOLON[1] + 0.01)  # 10.01 cm > 10 cm
     sonuc = eksen_uzat(P, Q, [kolon], 60.0, 10.0, 1.0)
     assert sonuc[1][0] == pytest.approx(Q[0])
+
+
+@pytest.mark.parametrize("ofset", [(370000.0, -210000.0), (1e6, -1e6), (-5e5, 2.5e5)])
+def test_kolon_merkezi_ve_alani_tasimada_kaymaz(ofset):
+    from ortak import merkez
+    from pafta.kolon import poligon_alani
+    kare = [(-15157.65, -30524.34), (-15107.65, -30524.34), (-15107.65, -30474.34), (-15157.65, -30474.34)]
+    tasinmis = [(x + ofset[0], y + ofset[1]) for x, y in kare]
+    m0, m1 = merkez(kare), merkez(tasinmis)
+    assert m1[0] - ofset[0] == pytest.approx(m0[0], abs=1e-7)
+    assert m1[1] - ofset[1] == pytest.approx(m0[1], abs=1e-7)
+    assert poligon_alani(tasinmis) == pytest.approx(2500.0, abs=1e-6)
