@@ -10,7 +10,7 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§25.
 - Ağır gerçek pafta koşularını TEK TEK çalıştır (paralel koşu makineyi aşırı ısıttı). G02 cm bölgesiz >30 dk.
 - Arka plan koşusu sürerken `pafta/` kodunu değiştirme/stash'leme (sonuç karışır).
-- GT (H01, §25): dikey 38/38, sınıf 38/38 (TBDY 2018 7.6.1.2); kiriş TP 53 / FP 24 / FN 1, FP tanısı kullanıcıda (GTFP).
+- GT (H01, §25): dikey 38/38, sınıf 38/38 (TBDY 2018 7.6.1.2); kiriş ham 53/24/1; kullanıcı 24 FP’yi gerçek kiriş/konsol onayladı → 77/0/1 (yanlılık notu §25).
 - SIRADAKİ (kullanıcıya bağlı): 5 FN onayı; H01'de perde (GTP) ve kiriş (GTB) işaretleme;
   G09 (farklı ofis, ayar için KULLANILMADI) için GT. `temizle` uç yakalama/silme opt-in kararı.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
