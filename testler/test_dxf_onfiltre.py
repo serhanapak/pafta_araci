@@ -109,3 +109,37 @@ def test_filtered_document_keeps_handle_space_and_layer_inputs(tmp_path):
     assert target._analiz_handle_tabani > max(removed_handles)
     assert _katman_turleri(doc) == _katman_turleri(original)
     assert not list(tmp_path.glob("sca_ayiklanmis*"))
+
+
+def test_crlf_file_is_filtered_exactly_like_lf(tmp_path):
+    """DXF saved on Windows ends lines with CRLF; the scan must not depend on it."""
+    lf, crlf = tmp_path / "lf.dxf", tmp_path / "crlf.dxf"
+    _drawing(lf)
+    crlf.write_bytes(lf.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    out_lf, out_crlf = tmp_path / "o1.dxf", tmp_path / "o2.dxf"
+    a = kullanilmayan_bloklari_ayikla(lf, out_lf)
+    b = kullanilmayan_bloklari_ayikla(crlf, out_crlf)
+    assert set(a.cikarilan_ornek) == set(b.cikarilan_ornek) == {"UNUSED", "ONLY_FROM_UNUSED", "_CLOSEDFILLED"}
+    assert a.blok_tur_sayilari == b.blok_tur_sayilari
+    assert out_crlf.read_bytes() == out_lf.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
+def test_value_lines_that_look_like_codes_are_not_references(tmp_path):
+    """Values '330', '340', '2' sit on value lines; only code lines count."""
+    doc = ezdxf.new("R2010")
+    unused = doc.blocks.new("UNUSED")
+    for i in range(400):
+        unused.add_line((i, 0), (i, 1))
+    handle = unused.block_record_handle
+    msp = doc.modelspace()
+    # Text whose value equals a pointer code and the unused block's handle,
+    # and a layer and text named after the block: none is a reference.
+    msp.add_text("340", dxfattribs={"layer": "330"})
+    msp.add_text(str(handle))
+    msp.add_text("2")
+    msp.add_text("UNUSED", dxfattribs={"layer": "2"})
+    src, out = tmp_path / "in.dxf", tmp_path / "out.dxf"
+    doc.saveas(src)
+    result = kullanilmayan_bloklari_ayikla(src, out)
+    assert "UNUSED" in result.cikarilan_ornek
+    assert {e.dxf.text for e in ezdxf.readfile(out).modelspace()} == {"340", str(handle), "2", "UNUSED"}
