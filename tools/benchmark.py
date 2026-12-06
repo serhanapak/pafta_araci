@@ -32,6 +32,7 @@ import sys
 import tempfile
 import time
 import resource
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -187,11 +188,17 @@ def calistir(args):
         "sure_s": round(sure, 2), "tepe_rss_mb": round(tepe_mb, 1),
         "dikey": {**_metrik(len(gt_v), len(det_v), len(vm)),
                   "sinif_dogru_eslesen_icinde": sinif_dogru,
+                  "eslesen_sca_sinif_dagilimi": dict(Counter(det_v[j]["sinif"] for _, j, _ in vm)),
+                  "eslesen_gt_tur_dagilimi": dict(Counter(gt_v[i]["tur"] for i, _, _ in vm)),
                   "ortalama_merkez_hatasi_cm": (sum(d for *_, d in vm) / len(vm) / ham_per_cm) if vm else None,
                   "FN_gt_handle": [gt_v[i]["handle"] for i in set(range(len(gt_v))) - {i for i, *_ in vm}],
                   "FP_sca_handle": [det_v[j]["handle"] for j in set(range(len(det_v))) - {j for _, j, _ in vm}]},
     }
     for ad, guvenler in (("kiris_geometrik", {"GEOMETRIK"}), ("kiris_tum_adaylar", {"GEOMETRIK", "BELIRSIZ"})):
+        if not gt_b:
+            # No beam ground truth: precision would be reported as 0, which is false.
+            sonuc[ad] = {"olculmedi": "GT_KIRIS işaretlenmedi", "tespit": len(beams(guvenler))}
+            continue
         det_b = beams(guvenler)
         bm = _kiris_eslestir(gt_b, det_b, ham_per_cm)
         sonuc[ad] = {**_metrik(len(gt_b), len(det_b), len(bm)),
@@ -218,9 +225,14 @@ def main(argv=None):
         Path(args.json).write_text(text)
     for key in ("dikey", "kiris_geometrik", "kiris_tum_adaylar"):
         m = sonuc[key]
+        if "olculmedi" in m:
+            print(f"{key:18s} ölçülmedi ({m['olculmedi']}); SCA adayı={m['tespit']}")
+            continue
         fmt = lambda v: "-" if v is None else f"{v:.3f}"
         print(f"{key:18s} GT={m['gt']:4d} tespit={m['tespit']:4d} TP={m['TP']:4d} FP={m['FP']:4d} "
               f"FN={m['FN']:4d} P={fmt(m['precision'])} R={fmt(m['recall'])} F1={fmt(m['f1'])}")
+    d = sonuc["dikey"]
+    print(f"eşleşen SCA sınıfları {d['eslesen_sca_sinif_dagilimi']}, GT türleri {d['eslesen_gt_tur_dagilimi']}")
     print(f"süre {sonuc['sure_s']} s, tepe RSS {sonuc['tepe_rss_mb']} MB")
 
 

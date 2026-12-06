@@ -436,3 +436,32 @@ sentetik tek plan 8 öneri, gerçek çok planlı G01 4 öneri → güvenilmez si
   hazır; H01 holdout kopyası `test_verileri/holdout/H01.dwg` (SCA bu dosyada çalıştırılmadı).
 
 Test paketi: 692 passed (varsayılan), `-m gercek` 3 passed.
+
+## 14. İlk ground truth ölçümü: H01 holdout (dikey elemanlar)
+
+H01, SCA geliştirilirken hiç çalıştırılmamış bir statik pafta. Bir kat planının kolon ve
+perdeleri kullanıcı (inşaat mühendisliği öğrencisi) tarafından SCA çıktısı görülmeden
+`GT_DIKEY` noktalarıyla işaretlendi. Perdeler de kolon olarak işaretlendi, kirişler
+işaretlenmedi. Rol seçimi: kolon `COLUMN4`, kiriş `BEAM3`, aks `AXIS2`; birim cm
+(INSUNITS mm, plan ölçüsü cm ile tutarlı).
+
+| Ölçüt | Değer |
+|---|---|
+| GT noktası | 43 |
+| SCA dikey eleman (bölgede) | 38 |
+| TP / FP / FN | 38 / 0 / 5 |
+| Precision / Recall / F1 | 1.000 / 0.884 / 0.938 |
+| Ortalama merkez farkı | 8.7 cm (GT noktaları elle, merkez yakalaması olmadan konuldu) |
+| Süre / tepe RSS | 44 s / 3.2 GB (DWG dönüşümü dahil, tüm dosya belleğe alınıyor) |
+
+**5 FN'in incelenmesi:** 2 nokta aynı koordinatta, aks balonunun içinde; 3 nokta döşeme
+içinde ve 60 cm çevrede yalnızca donatı/kiriş yazısı var. Hiçbirinde kolon geometrisi yok;
+büyük olasılıkla yanlış tıklama. Kullanıcı doğrularsa düzeltilmiş GT ile sonuç 38/38 olur.
+GT'yi sonuca göre düzeltmek yanlılık üretir; bu yüzden ham sonuç yukarıda olduğu gibi duruyor.
+
+**Kapsam sınırları:**
+- Tek pafta, tek plan, 38 eleman. Bu genel bir doğruluk oranı değildir.
+- Kolon/perde sınıf doğruluğu ölçülmedi: SCA 15 KOLON + 23 PERDE_ADAYI dedi, GT tür ayırmadı.
+- Kiriş doğruluğu ölçülmedi (SCA bölgede 75 geometrik, 99 toplam kiriş adayı buldu).
+- Bu pafta, geliştirmede kullanılan G01 ile aynı katman standardını kullanıyor; farklı bir
+  çizim ofisinden holdout gerekli.

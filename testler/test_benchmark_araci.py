@@ -62,3 +62,14 @@ def test_gt_katmanlari_analize_kanit_olarak_girmez(tmp_path):
     doc.saveas(path)
     s = benchmark.calistir(_args(path))
     assert s["dikey"]["tespit"] == 6
+
+
+def test_kiris_gt_yoksa_kesinlik_sifir_raporlanmaz(tmp_path):
+    path = _gt_belgesi(tmp_path)
+    doc = ezdxf.readfile(path)
+    for e in [e for e in doc.modelspace() if e.dxf.layer == "GT_KIRIS"]:
+        doc.modelspace().delete_entity(e)
+    doc.saveas(path)
+    s = benchmark.calistir(_args(path))
+    assert "precision" not in s["kiris_geometrik"] and s["kiris_geometrik"]["olculmedi"]
+    assert s["dikey"]["eslesen_sca_sinif_dagilimi"] == {"KOLON": 6}

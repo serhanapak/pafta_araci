@@ -8,8 +8,9 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 - Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 692 passed (~10 s).
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈6 dk, yalnız yerel veriyle).
 - Yapılanlar ve açık kalanlar: `docs/teknik_denetim_20261206.md` §13.
-- SIRADAKİ: kullanıcı H01 (holdout) + G01 zemin için ground truth işaretleyecek
-  (`docs/ground_truth_rehberi.md`), sonra `tools/benchmark.py`. H01'de GT gelmeden SCA çalıştırma.
+- İlk GT ölçümü (H01, dikey): TP 38 / FP 0 / FN 5 (5 FN muhtemel yanlış tıklama) → §14.
+  SIRADAKİ: kullanıcı 5 FN'i doğrulasın; perde ayrımı (GTP) ve kirişler (GTB) işaretlensin;
+  farklı ofisten ikinci holdout. Bellek: H01'de tepe RSS 3.2 GB.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç.
 
 ## Kurallar
