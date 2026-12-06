@@ -556,7 +556,7 @@ büyük handle'ının üstünden başlar (çakışma imkânsız); rapor sonunda 
 handle'a çevrilir (`detay.analiz_handle` korunur, blok içinden gelenlerde `kaynak_insert_handle`),
 analizde üretilen nesneler için kaynak handle iddia edilmez (`ANALIZ_KOPYASINDA_URETILDI`).
 Sonra: G01 zemin'de handle'lı 22 bulgunun 22'si kaynakta var. Testler: `test_bulgu_handle_kaynak.py`.
-Not: bulgunun kaynakta *doğru* nesneyi (ör. kolon katmanı) gösterdiğinin gerçek paftada ayrıca
-sayılması, bilgisayar aşırı ısındığı için yarıda kesildi; sıradaki ilk iş.
+Doğruluk kontrolü (gerçek pafta): 22 bulgunun 22'si kaynakta COLUMN4 katmanındaki, raporlanan
+dikey elemanın kendi kaynak konturuna (LWPOLYLINE) işaret ediyor.
 
 Test paketi: 727 passed (varsayılan).
