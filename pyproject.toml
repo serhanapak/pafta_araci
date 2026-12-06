@@ -51,3 +51,5 @@ pafta = [
 # Only the versioned test suite. dogrulama/ is git-ignored private validation
 # material; collecting tests from it made local pass counts non-reproducible.
 testpaths = ["testler", "test_kat.py", "test_gercekci.py"]
+markers = ["gercek: yerel özel gerçek pafta verisi gerektirir (yavaş); pytest -m gercek"]
+addopts = "-m 'not gercek'"
