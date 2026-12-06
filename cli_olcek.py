@@ -1,0 +1,50 @@
+"""Command-line acceptance of the scale a drawing states in its own labels.
+
+Many sheets are drawn at paper scale (a 1/50 plan in paper metres with an
+inch header); the analysis then stops with ``BirimBelirsizHatasi`` and offers
+a label-derived scale suggestion. The desktop interface asks the user; on the
+command line the user accepts it explicitly with ``--etiket-olcegi``. The
+accepted scale is an ordinary user calibration: nothing is physically
+verified and every downstream warning about unverified calibration remains.
+"""
+from __future__ import annotations
+
+import sys
+
+from pafta.birim import BirimBelirsizHatasi
+from pafta.etiket_olcek import kalibrasyon_referanslari
+from pafta.kalibrasyon import kalibrasyon_hesapla
+from pafta.kat import KatPaftasi
+
+ETIKET_OLCEGI_YARDIM = (
+    "Birim belirsizse paftanın kolon kesit yazılarından okunan ölçek önerisini kabul et "
+    "(ör. kağıt metresinde 1/50). Kullanıcı kalibrasyonu sayılır; fiziksel doğrulama değildir."
+)
+
+
+def oneri_ipucu(exc: BaseException) -> str:
+    """One line telling the user how to accept a suggestion, if there is one."""
+    oneri = getattr(exc, "etiket_olcek_onerisi", None)
+    if oneri is None or getattr(oneri, "durum", None) != "ONERI":
+        return ""
+    return (f"\nÖneri: kolon yazılarına göre ölçek {oneri.olcek_metni}, kolon katmanı "
+            f"{oneri.kolon_katmani} ({oneri.eslesme_adedi} eşleşme). Kabul etmek için "
+            f"komutu --etiket-olcegi ile yeniden çalıştırın.")
+
+
+def pafta_ile(islem, giris, *, etiket_olcegi=False, secimler=None, **kwargs):
+    """Run ``islem(pafta)``; on a unit stop, optionally accept the label scale."""
+    try:
+        return islem(KatPaftasi(giris, secimler=secimler, **kwargs))
+    except BirimBelirsizHatasi as exc:
+        oneri = getattr(exc, "etiket_olcek_onerisi", None)
+        if not etiket_olcegi or oneri is None or oneri.durum != "ONERI":
+            raise
+    kalibrasyon = kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")
+    secimler = dict(secimler or {})
+    secimler.setdefault("KOLON", [oneri.kolon_katmani])
+    print(f"etiket ölçeği kabul edildi: {oneri.olcek_metni}, kolon katmanı {oneri.kolon_katmani}, "
+          f"{oneri.eslesme_adedi} eşleşme; kalibrasyon {kalibrasyon.durum} "
+          f"(kullanıcı kabulü, fiziksel doğrulama değil)", file=sys.stderr)
+    kwargs.pop("birim_zorla", None)
+    return islem(KatPaftasi(giris, secimler=secimler, kalibrasyon_sonucu=kalibrasyon, **kwargs))

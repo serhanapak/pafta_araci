@@ -5,8 +5,8 @@ import ezdxf
 
 from pafta.birim import BirimBelirsizHatasi
 from pafta.dwg_okuyucu import DwgDonusumHatasi
-from pafta.kat import KatPaftasi
 from pafta.rapor import AnalizRaporu
+from cli_olcek import ETIKET_OLCEGI_YARDIM, oneri_ipucu, pafta_ile
 
 
 def temizle(
@@ -18,14 +18,16 @@ def temizle(
     analiz_bolgesi=None,
     dwg_okuyucu: str | None = None,
     kapsam_onayli: bool = False,
+    etiket_olcegi: bool = False,
 ) -> AnalizRaporu:
     """
     DXF dosyasındaki kolon ve kiriş katmanlarını inceler, açık kolonları kapatır,
     çakışık elemanları birim duyarlı yöntemle ayıklar, kiriş eksenlerini türetir
     ve güvenli biçimde kaydeder.
     """
-    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
-    rapor = pafta.temizle(cikis)
+    rapor = pafta_ile(lambda pafta: pafta.temizle(cikis), giris, etiket_olcegi=etiket_olcegi,
+                      secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi,
+                      dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
 
     if json_cikti:
         print(rapor.to_json())
@@ -45,12 +47,14 @@ def main():
 
     parser.add_argument("--tek-plan", action="store_true",
                         help="Dosyanın tek bir kat planı olduğunu beyan et; tüm çizim analiz bölgesi sayılır (fiziksel ön tarama ve kiriş etiketi eşleme açılır)")
+    parser.add_argument("--etiket-olcegi", action="store_true", help=ETIKET_OLCEGI_YARDIM)
     parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:
-        temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim, analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu, kapsam_onayli=args.tek_plan)
+        temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim, analiz_bolgesi=args.bolge,
+                dwg_okuyucu=args.dwg_okuyucu, kapsam_onayli=args.tek_plan, etiket_olcegi=args.etiket_olcegi)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
-        sys.exit(f"HATA: {e}")
+        sys.exit(f"HATA: {e}{oneri_ipucu(e)}")
 
 
 if __name__ == "__main__":

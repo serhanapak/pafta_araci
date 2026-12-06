@@ -152,6 +152,10 @@ pafta-temizle plan.dxf result.dxf --birim cm --tek-plan
 
 # DWG through the optional ACadSharp reader (.NET 10 sidecar)
 pafta-temizle plan.dwg result.dxf --dwg-okuyucu acadsharp --birim mm
+
+# Paper-scale sheet (1/50 in paper metres, inch header): the run stops and
+# names the scale its column labels state; accept it explicitly
+pafta-temizle sheet.dwg result.dxf --dwg-okuyucu acadsharp --tek-plan --etiket-olcegi
 ```
 
 ```python

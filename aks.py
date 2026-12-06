@@ -4,10 +4,10 @@ from collections import Counter
 
 import ezdxf
 
-from pafta.kat import KatPaftasi
 from pafta.birim import BirimBelirsizHatasi
 from pafta.dwg_okuyucu import DwgDonusumHatasi
 from pafta.rapor import AnalizRaporu
+from cli_olcek import ETIKET_OLCEGI_YARDIM, oneri_ipucu, pafta_ile
 
 
 def aks_uret(
@@ -20,13 +20,15 @@ def aks_uret(
     dwg_okuyucu: str | None = None,
     kapsam_onayli: bool = False,
     tahmini_aks_uret: bool = False,
+    etiket_olcegi: bool = False,
 ) -> AnalizRaporu:
     """
     DXF dosyasındaki kolon merkezlerinden düşey ve yatay aks çizgileri,
     balonları ve aks yazılarını türetir.
     """
-    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
-    rapor = pafta.aks_uret(cikis, tahmini_aks_uret=tahmini_aks_uret)
+    rapor = pafta_ile(lambda pafta: pafta.aks_uret(cikis, tahmini_aks_uret=tahmini_aks_uret), giris,
+                      etiket_olcegi=etiket_olcegi, secimler=katman_secimleri, birim_zorla=birim,
+                      analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
 
     if json_cikti:
         print(rapor.to_json())
@@ -51,15 +53,13 @@ def aks_uret(
                     for a in eksenler
                 ) or "yok"
 
-            xs_kaynak = sorted({a["koordinat"] for a in kaynak_akslar if a.get("yon") == "D"})
-            ys_kaynak = sorted({a["koordinat"] for a in kaynak_akslar if a.get("yon") == "Y"})
-            aciklik_x = [round(b - a, 1) for a, b in zip(xs_kaynak, xs_kaynak[1:])]
-            aciklik_y = [round(b - a, 1) for a, b in zip(ys_kaynak, ys_kaynak[1:])]
             print(f"aks      : {dx} düşey, {dy} yatay | kaynak geometri")
             print("kaynak düşey akslar:", kaynak_aks_satiri("D"))
             print("kaynak yatay akslar:", kaynak_aks_satiri("Y"))
-            print("kaynak açıklık X:", aciklik_x)
-            print("kaynak açıklık Y:", aciklik_y)
+            # Spans come from the report, in the analysis unit (raw
+            # differences read 0.1 for every span on paper-metre sheets).
+            print(f"kaynak açıklık X ({rapor.birim}):", rapor.aciklik_x)
+            print(f"kaynak açıklık Y ({rapor.birim}):", rapor.aciklik_y)
         else:
             estimates = getattr(rapor, "tahmini_akslar", [])
             estimated_x = sum(axis.get("yon") == "D" for axis in estimates)
@@ -106,14 +106,16 @@ def main():
 
     parser.add_argument("--tek-plan", action="store_true",
                         help="Dosyanın tek bir kat planı olduğunu beyan et; tüm çizim analiz bölgesi sayılır (fiziksel ön tarama ve kiriş etiketi eşleme açılır)")
+    parser.add_argument("--etiket-olcegi", action="store_true", help=ETIKET_OLCEGI_YARDIM)
     parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:
         rapor = aks_uret(args.giris, args.cikis, json_cikti=args.json, birim=args.birim,
                          analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu,
-                         tahmini_aks_uret=args.tahmini_akslar, kapsam_onayli=args.tek_plan)
+                         tahmini_aks_uret=args.tahmini_akslar, kapsam_onayli=args.tek_plan,
+                         etiket_olcegi=args.etiket_olcegi)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
-        sys.exit(f"HATA: {e}")
+        sys.exit(f"HATA: {e}{oneri_ipucu(e)}")
     if not (rapor.dusey_aks_sayisi or rapor.yatay_aks_sayisi or rapor.tahmini_akslar):
         sys.exit("kaynak aks düzeni belirlenemedi; kolon merkezi referansı da üretilemedi")
 

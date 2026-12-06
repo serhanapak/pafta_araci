@@ -28,7 +28,7 @@ pafta-gui = "gui.app:main"
 
 [tool.setuptools]
 packages = ["pafta", "gui"]
-py-modules = ["aks", "temizle", "ortak"]
+py-modules = ["aks", "temizle", "ortak", "cli_olcek"]
 
 [tool.setuptools.package-data]
 pafta = [

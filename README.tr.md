@@ -82,6 +82,15 @@ olmalıdır:
 pafta-temizle kaynak.dwg analiz.dxf --dwg-okuyucu acadsharp --birim mm
 ```
 
+Kağıt ölçeğinde çizilmiş paftada (metre cinsinden 1/50, inç başlık) analiz
+durur ve kolon kesit yazılarının gösterdiği ölçeği önerir. Öneriyi komut
+satırında açıkça kabul etmek için `--etiket-olcegi` eklenir; bu bir kullanıcı
+kalibrasyonudur, fiziksel doğrulama değildir:
+
+```bash
+pafta-temizle pafta.dwg analiz.dxf --dwg-okuyucu acadsharp --tek-plan --etiket-olcegi
+```
+
 Bu okuyucu varsayılan olarak etkin değildir. Yan süreç ve dağıtım seçenekleri,
 MIT lisansları ve kaynak commit bilgisi `pafta/dwg_sidecar/README.md` ile
 `pafta/dwg_sidecar/VERSION.md` içinde açıklanır. LibreDWG ile önceden DXF'e
