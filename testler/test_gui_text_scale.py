@@ -353,3 +353,35 @@ def test_layer_batch_paints_only_exposed_spatial_chunks(qapp):
     assert image.pixelColor(90, 90) == QColor("#ffffff")
 
 
+
+
+def test_sub_pixel_text_is_skipped_until_zoomed_and_respects_layer_toggle(qapp, tmp_path):
+    """Wide views of real sheets spent ~90 % of each frame on invisible labels."""
+    path = tmp_path / "lod.dxf"
+    doc = ezdxf.new("R2010")
+    doc.layers.add("NOTES")
+    doc.modelspace().add_line((0, 0), (10000, 10000))
+    doc.modelspace().add_text("tiny", height=1.0, dxfattribs={"layer": "NOTES", "insert": (5000, 5000)})
+    doc.saveas(path)
+    window = MainWindow(str(path))
+    window.resize(800, 600)
+    window.show()
+    _wait_for_drawing_load(qapp, window, path)
+    window.view.fitInView(QRectF(0, -10000, 10000, 10000), Qt.AspectRatioMode.KeepAspectRatio)
+    window.view.viewport().repaint()
+    qapp.processEvents()
+    (text,) = window._text_items_by_layer["NOTES"]
+    assert not text.isVisible()  # 1 unit is ~0.06 px at this zoom
+    window.view.scale(100, 100)
+    window.view.viewport().repaint()
+    assert text.isVisible()
+    window._set_layer_source_visibility("NOTES", False)
+    assert not text.isVisible()
+    window.view.scale(0.01, 0.01)
+    window.view.viewport().repaint()
+    window.view.scale(100, 100)
+    window.view.viewport().repaint()
+    assert not text.isVisible()  # zooming must not resurrect a hidden layer
+    window._set_layer_source_visibility("NOTES", True)
+    assert text.isVisible()
+    window.close()

@@ -30,7 +30,7 @@ from ezdxf import colors
 from ezdxf.path import make_path
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication,
@@ -59,6 +59,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QWidget,
     QStatusBar,
+    QStyle,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
@@ -67,8 +69,29 @@ from PySide6.QtWidgets import (
 )
 
 
+class _VisibilityDelegate(QStyledItemDelegate):
+    def paint(self, painter, option, index):
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(option.rect, option.palette.highlight())
+        state = index.data(Qt.ItemDataRole.CheckStateRole)
+        checked = state is not None and Qt.CheckState(state) == Qt.CheckState.Checked
+        size = 16
+        rect = QRect(option.rect.center().x() - size // 2 + 1, option.rect.center().y() - size // 2 + 1, size, size)
+        _visibility_icon(bool(checked)).paint(painter, rect)
+
+    def sizeHint(self, option, index):
+        return QSize(28, 22)
+
+
 class LayerTree(QTreeWidget):
     """Make the whole visibility cell usable, including outside the indicator."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setRootIsDecorated(False)  # a flat list: no branch indent eating the cell
+        # Column 0 is painted by us: the native macOS style draws no visible
+        # check box here, and other styles would draw a second one.
+        self.setItemDelegateForColumn(0, _VisibilityDelegate(self))
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -727,6 +750,11 @@ def _rss_mib(value: int | None) -> str:
     return f"{value / 1048576:.1f}" if value is not None else "unavailable"
 
 
+# SCA_PERF_LOG=<file>: append one line per viewport paint (time, ms, scale)
+# so slow frames can be measured on the user's real screen.
+_PERF_LOG = open(os.environ["SCA_PERF_LOG"], "a", encoding="utf-8") if os.environ.get("SCA_PERF_LOG") else None
+
+
 def _contrast_ratio(a: QColor, b: QColor) -> float:
     def luminance(color: QColor) -> float:
         channels = [color.redF(), color.greenF(), color.blueF()]
@@ -797,6 +825,52 @@ def _technical_icon(kind: str, color: QColor) -> QIcon:
     return QIcon(pixmap)
 
 
+_LABEL_FONT: QFont | None = None
+
+
+def _label_font() -> QFont:
+    global _LABEL_FONT
+    if _LABEL_FONT is None:
+        _LABEL_FONT = QFont("Helvetica")
+        _LABEL_FONT.setPixelSize(100)
+    return _LABEL_FONT
+
+
+_VISIBILITY_ICONS: dict[bool, QIcon] = {}
+
+
+def _visibility_icon(checked: bool) -> QIcon:
+    """A drawn check box: the native macOS style paints none in this tree."""
+    icon = _VISIBILITY_ICONS.get(checked)
+    if icon is not None:
+        return icon
+    pixmap = QPixmap(32, 32)  # drawn at 2x, shown at 16 px
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    if checked:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#2f80ed"))
+        painter.drawRoundedRect(QRectF(3, 3, 26, 26), 6, 6)
+        pen = QPen(QColor("#ffffff"), 3.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                   Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        path = QPainterPath(QPointF(9, 16.5))
+        path.lineTo(14, 21.5)
+        path.lineTo(23, 11)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(path)
+    else:
+        painter.setPen(QPen(QColor("#8a949e"), 2.4))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(QRectF(4, 4, 24, 24), 6, 6)
+    painter.end()
+    pixmap.setDevicePixelRatio(2)
+    icon = QIcon(pixmap)
+    _VISIBILITY_ICONS[checked] = icon
+    return icon
+
+
 def _layer_swatch(color: QColor) -> QIcon:
     pixmap = QPixmap(12, 12)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -814,8 +888,11 @@ def _xy(value: Any) -> tuple[float, float]:
 
 def _finite_bbox(path: QPainterPath) -> QRectF | None:
     box = path.boundingRect()
-    vals = (box.left(), box.top(), box.right(), box.bottom())
-    return box if all(math.isfinite(v) for v in vals) and not box.isNull() else None
+    left, top, width, height = box.getRect()
+    # One isfinite on a combination: any inf/nan coordinate makes it non-finite.
+    if not math.isfinite(left + top + width + height) or box.isNull():
+        return None
+    return box
 
 
 @dataclass
@@ -869,90 +946,126 @@ def _entity_path(entity: Any) -> QPainterPath:
     return out
 
 
-class LayerBatch(QGraphicsItem):
-    """Static source geometry painted from viewport-sized spatial chunks.
+class _BinLevel:
+    """One uniform grid of clipped per-cell paths over the layer bounds."""
 
-    A single path per CAD layer made Qt revisit the complete sheet path for a
-    small viewport repaint.  This item keeps the layer visibility contract,
-    while its uniform spatial bins let Qt cull sheet regions before painting
-    and let the paint method skip bins outside the exposed scene rectangle.
-    Paths crossing a bin are clipped during painting, so their source
-    geometry and coordinates are never modified.
+    def __init__(self, bounds: QRectF, nx: int, ny: int, entries):
+        self.bounds = bounds
+        self.nx, self.ny = nx, ny
+        self.cell_w = max(bounds.width() / nx, 1e-12)
+        self.cell_h = max(bounds.height() / ny, 1e-12)
+        bins: dict[tuple[int, int], QPainterPath] = defaultdict(QPainterPath)
+        self.global_entries: list[tuple[QPainterPath, QRectF]] = []
+        # Same arithmetic as cell_for, inlined: this loop runs once per path
+        # per level (~800k times on a whole-project sheet).
+        bx, by, cw, ch = bounds.left(), bounds.top(), self.cell_w, self.cell_h
+        mx, my = nx - 1, ny - 1
+        floor = math.floor
+        for path, path_bounds in entries:
+            left, top, width, height = path_bounds.getRect()
+            ix0 = max(0, min(mx, int(floor((left - bx) / cw))))
+            iy0 = max(0, min(my, int(floor((top - by) / ch))))
+            ix1 = max(0, min(mx, int(floor((left + width - bx) / cw))))
+            iy1 = max(0, min(my, int(floor((top + height - by) / ch))))
+            if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) > 128:
+                self.global_entries.append((path, path_bounds))
+                continue
+            if ix0 == ix1 and iy0 == iy1:
+                bins[(ix0, iy0)].addPath(path)
+                continue
+            for ix in range(ix0, ix1 + 1):
+                for iy in range(iy0, iy1 + 1):
+                    bins[(ix, iy)].addPath(path)
+        self.bins = dict(bins)
+        self._last_key = None
+        self._last_bins: tuple[tuple[int, int], ...] = ()
+
+    def cell_for(self, x: float, y: float) -> tuple[int, int]:
+        ix = int(math.floor((x - self.bounds.left()) / self.cell_w))
+        iy = int(math.floor((y - self.bounds.top()) / self.cell_h))
+        return max(0, min(self.nx - 1, ix)), max(0, min(self.ny - 1, iy))
+
+    def visible_cells(self, exposed: QRectF) -> tuple[int, int, int, int]:
+        ix0, iy0 = self.cell_for(exposed.left(), exposed.top())
+        ix1, iy1 = self.cell_for(exposed.right(), exposed.bottom())
+        return ix0, iy0, ix1, iy1
+
+    def tile_rect(self, ix: int, iy: int) -> QRectF:
+        return QRectF(self.bounds.left() + ix * self.cell_w,
+                      self.bounds.top() + iy * self.cell_h,
+                      self.cell_w, self.cell_h).intersected(self.bounds)
+
+    def paint(self, painter, exposed: QRectF, key):
+        if key != self._last_key:
+            ix0, iy0, ix1, iy1 = key
+            self._last_bins = tuple((ix, iy) for ix in range(ix0, ix1 + 1)
+                                    for iy in range(iy0, iy1 + 1) if (ix, iy) in self.bins)
+            self._last_key = key
+        for ix, iy in self._last_bins:
+            cell = self.tile_rect(ix, iy).intersected(exposed)
+            if cell.isEmpty():
+                continue
+            painter.save()
+            painter.setClipRect(cell, Qt.ClipOperation.IntersectClip)
+            painter.drawPath(self.bins[(ix, iy)])
+            painter.restore()
+        for path, path_bounds in self.global_entries:
+            if path_bounds.intersects(exposed):
+                painter.drawPath(path)
+
+
+class LayerBatch(QGraphicsItem):
+    """Static source geometry painted from a pyramid of spatial bins.
+
+    One path per CAD layer made Qt revisit the whole sheet for a small
+    repaint; one fine grid made wide views clip thousands of cells. Like map
+    tiles, the layer keeps a few grid levels (finest = ``chunk_size``, then
+    4x and 16x coarser) and each paint uses the finest level that leaves at
+    most ``MAX_VISIBLE_BINS`` cells on screen. Paths crossing a cell are
+    clipped while painting; source geometry is never modified.
     """
+
+    MAX_VISIBLE_BINS = 24
 
     def __init__(self, layer: str, entries, color: QColor, bounds: QRectF,
                  chunk_size: tuple[float, float]):
         super().__init__()
         self.layer_name = layer
         self._bounds = QRectF(bounds)
-        self._nx = max(1, min(64, math.ceil(self._bounds.width() / max(chunk_size[0], 1e-12))))
-        self._ny = max(1, min(64, math.ceil(self._bounds.height() / max(chunk_size[1], 1e-12))))
-        self._cell_w = max(self._bounds.width() / self._nx, 1e-12)
-        self._cell_h = max(self._bounds.height() / self._ny, 1e-12)
-        raw_bins: dict[tuple[int, int], QPainterPath] = defaultdict(QPainterPath)
-        self._global_entries: list[tuple[QPainterPath, QRectF]] = []
-        self.path_count = 0
-        for path, path_bounds in entries:
-            if path.isEmpty() or path_bounds.isNull():
-                continue
-            self.path_count += 1
-            ix0, iy0 = self._cell_for(path_bounds.left(), path_bounds.top())
-            ix1, iy1 = self._cell_for(path_bounds.right(), path_bounds.bottom())
-            covered = (ix1 - ix0 + 1) * (iy1 - iy0 + 1)
-            if covered > 128:
-                self._global_entries.append((path, path_bounds))
-                continue
-            for ix in range(ix0, ix1 + 1):
-                for iy in range(iy0, iy1 + 1):
-                    raw_bins[(ix, iy)].addPath(path)
-        self._bins = raw_bins
-        self.tile_count = len(raw_bins)
-        self._last_visible_key = None
-        self._last_visible_bins: tuple[tuple[int, int], ...] = ()
+        valid = [(path, path_bounds) for path, path_bounds in entries
+                 if not path.isEmpty() and not path_bounds.isNull()]
+        self.path_count = len(valid)
+        nx = max(1, min(64, math.ceil(self._bounds.width() / max(chunk_size[0], 1e-12))))
+        ny = max(1, min(64, math.ceil(self._bounds.height() / max(chunk_size[1], 1e-12))))
+        self._levels: list[_BinLevel] = []
+        while True:
+            self._levels.append(_BinLevel(self._bounds, nx, ny, valid))
+            # A 4x4 grid never exceeds MAX_VISIBLE_BINS; coarser copies only
+            # cost memory.
+            if nx * ny <= self.MAX_VISIBLE_BINS:
+                break
+            nx, ny = max(1, math.ceil(nx / 4)), max(1, math.ceil(ny / 4))
+        self.tile_count = len(self._levels[0].bins)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption, True)
         self.setZValue(0)
         self.set_layer_color(color)
 
-    def _cell_for(self, x: float, y: float) -> tuple[int, int]:
-        ix = int(math.floor((x - self._bounds.left()) / self._cell_w))
-        iy = int(math.floor((y - self._bounds.top()) / self._cell_h))
-        return max(0, min(self._nx - 1, ix)), max(0, min(self._ny - 1, iy))
-
     def boundingRect(self) -> QRectF:
         return QRectF(self._bounds)
-
-    def _tile_rect(self, ix: int, iy: int) -> QRectF:
-        return QRectF(self._bounds.left() + ix * self._cell_w,
-                      self._bounds.top() + iy * self._cell_h,
-                      self._cell_w, self._cell_h).intersected(self._bounds)
 
     def paint(self, painter, option, widget=None):
         exposed = option.exposedRect.intersected(self._bounds)
         if exposed.isEmpty():
             return
-        ix0, iy0 = self._cell_for(exposed.left(), exposed.top())
-        ix1, iy1 = self._cell_for(exposed.right(), exposed.bottom())
-        key = (ix0, iy0, ix1, iy1)
-        if key != self._last_visible_key:
-            bins = tuple((ix, iy) for ix in range(ix0, ix1 + 1)
-                         for iy in range(iy0, iy1 + 1) if (ix, iy) in self._bins)
-            self._last_visible_key = key
-            self._last_visible_bins = bins
+        for level in self._levels:
+            key = level.visible_cells(exposed)
+            ix0, iy0, ix1, iy1 = key
+            if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) <= self.MAX_VISIBLE_BINS or level is self._levels[-1]:
+                break
         painter.save()
         painter.setPen(self._pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for ix, iy in self._last_visible_bins:
-            cell = self._tile_rect(ix, iy).intersected(exposed)
-            if cell.isEmpty():
-                continue
-            path = self._bins[(ix, iy)]
-            painter.save()
-            painter.setClipRect(cell, Qt.ClipOperation.IntersectClip)
-            painter.drawPath(path)
-            painter.restore()
-        for path, path_bounds in self._global_entries:
-            if path_bounds.intersects(exposed):
-                painter.drawPath(path)
+        level.paint(painter, exposed, key)
         painter.restore()
 
     def set_layer_color(self, color: QColor):
@@ -1021,6 +1134,7 @@ class CadView(QGraphicsView):
         self._input_flush_timer.setInterval(8)
         self._input_flush_timer.timeout.connect(self._flush_navigation_input)
         self._fit_scale = 1.0
+        self.scale_changed_callback = None
         self.cursor_callback = None
         self.select_callback = None
         self.first_paint_callback = None
@@ -1116,8 +1230,33 @@ class CadView(QGraphicsView):
         elif not self.region_selection_mode and not self._pan:
             self.setCursor(Qt.CursorShape.ArrowCursor)
 
+    PINCH_GAIN = 1.6
+
+    def viewportEvent(self, event):
+        if not _PERF_LOG:
+            return super().viewportEvent(event)
+        started = time.perf_counter()
+        result = super().viewportEvent(event)
+        elapsed = (time.perf_counter() - started) * 1000
+        if elapsed >= 2.0 and event.type() != QEvent.Type.Paint:
+            _PERF_LOG.write(f"{time.time():.3f}\tevent:{event.type().name}\t{elapsed:.2f}\n")
+            _PERF_LOG.flush()
+        return result
+
     def paintEvent(self, event):
+        # Level of detail for text: decided once per zoom level, before Qt
+        # walks the scene, so sub-pixel labels never reach the painter.
+        callback = self.scale_changed_callback
+        if callback:
+            transform = self.transform()
+            callback(math.hypot(transform.m11(), transform.m12()))
+        started = time.perf_counter() if _PERF_LOG else 0.0
         super().paintEvent(event)
+        if _PERF_LOG:
+            transform = self.transform()
+            _PERF_LOG.write(f"{time.time():.3f}\tpaint\t{(time.perf_counter() - started) * 1000:.2f}\t"
+                            f"{math.hypot(transform.m11(), transform.m12()):.6g}\n")
+            _PERF_LOG.flush()
         callback = self.first_paint_callback
         if callback:
             self.first_paint_callback = None
@@ -1160,9 +1299,11 @@ class CadView(QGraphicsView):
             if gesture == Qt.NativeGestureType.ZoomNativeGesture:
                 value = float(event.value())
                 if math.isfinite(value):
-                    # Native magnification is incremental on macOS. Clamping
-                    # limits a single malformed/native event, not drawing scale.
-                    factor = max(0.5, min(2.0, 1.0 + value))
+                    # Native magnification is incremental on macOS. Applied
+                    # in log space so pinching in and out are symmetric; the
+                    # gain makes leaving a close-up of a large sheet take
+                    # fewer pinches. Clamping limits one malformed event.
+                    factor = max(0.5, min(2.0, math.exp(self.PINCH_GAIN * value)))
                     self._queue_zoom(factor, event.position())
                 event.accept()
                 return True
@@ -1305,6 +1446,7 @@ class AnalysisWorker(QThread):
         self.expected_sha256 = expected_sha256
         self.calibration = calibration
         self.secimler = {key: list(value) for key, value in (secimler or {}).items()}
+        self.label_scale_suggestion = None
         self.tahmini_aks_uret = bool(tahmini_aks_uret)
         self._cancel_requested = threading.Event()
         self._temp_owner = None
@@ -1372,6 +1514,7 @@ class AnalysisWorker(QThread):
             if isinstance(exc, AnalizIptalEdildi):
                 self.cancelled.emit()
                 return
+            self.label_scale_suggestion = getattr(exc, "etiket_olcek_onerisi", None)
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
     def release_output(self):
@@ -1509,11 +1652,19 @@ class MainWindow(QMainWindow):
         self.scene.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.BspTreeIndex)
         self.scene.setBspTreeDepth(10)
         self.view = CadView(self.scene, self)
+        self.view.scale_changed_callback = self._update_text_lod
         self.setCentralWidget(self.view)
         self.records: list[EntityRecord] = []
         self._record_xmin: list[float] = []
         self._layer_items: dict[str, LayerBatch] = {}
         self._text_items_by_layer: dict[str, list[Any]] = defaultdict(list)
+        # Text items sorted by DXF height; the first _text_lod_hidden of them
+        # are below TEXT_MIN_SCREEN_PX on screen and are not drawn.
+        self._text_lod: list[tuple[float, Any, str]] = []
+        self._text_lod_dirty = False
+        self._text_lod_hidden = 0
+        self._text_lod_scale = None
+        self._layer_checked: dict[str, bool] = {}
         self._layer_counts: Counter[str] = Counter()
         self._source_counts: Counter[str] = Counter()
         self._selected_item: QGraphicsPathItem | None = None
@@ -1548,6 +1699,7 @@ class MainWindow(QMainWindow):
         self._analysis_selection_sync = False
         self._calibration_result = None
         self._calibration_region_bounds = None
+        self._calibration_from_labels = False
         self._source_sha256: str | None = None
         self._calibration_dialog: ScaleCalibrationDialog | None = None
         self._calibration_store = calibration_store or self._default_calibration_store()
@@ -1555,6 +1707,7 @@ class MainWindow(QMainWindow):
         self._close_pending = False
         self._calibration_snap_points: list[tuple[float, float, str, str, str]] = []
         self._calibration_snap_x: list[float] = []
+        self._calibration_snap_dirty = False
         self._build_docks()
         self._build_actions()
         self._build_statusbar()
@@ -1961,6 +2114,7 @@ class MainWindow(QMainWindow):
                 return
         self._calibration_result = dialog.result
         self._calibration_region_bounds = dialog.analysis_region
+        self._calibration_from_labels = False
         self.reset_calibration_action.setEnabled(True)
         self._clear_stale_analysis("The active calibration changed; previous analysis results were cleared.")
         unit = dialog.result.birim
@@ -2042,6 +2196,7 @@ class MainWindow(QMainWindow):
         self.view.set_calibration_pick_slot(None)
         self._calibration_result = None
         self._calibration_region_bounds = None
+        self._calibration_from_labels = False
         self.unit_combo.setEnabled(True)
         self.unit_combo.setCurrentIndex(0)
         self.reset_calibration_action.setEnabled(False)
@@ -2069,6 +2224,11 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"{kind.title()} snap · {handle} · {layer}", 1000)
 
     def _nearest_calibration_snap(self, scene_point: QPointF):
+        if self._calibration_snap_dirty:
+            # Built on first use: only calibration picking needs it, and on a
+            # whole-project sheet it cost ~1 s and ~100 MB at every open.
+            self._build_calibration_snap_index()
+            self._calibration_snap_dirty = False
         if not self._calibration_snap_points:
             return None
         scale = math.hypot(self.view.transform().m11(), self.view.transform().m12())
@@ -2253,6 +2413,7 @@ class MainWindow(QMainWindow):
         self._clear_calibration_overlay()
         self._calibration_result = None
         self._calibration_region_bounds = None
+        self._calibration_from_labels = False
         self.reset_calibration_action.setEnabled(False)
         self._last_report = None
         self._last_axis_report = None
@@ -2277,6 +2438,10 @@ class MainWindow(QMainWindow):
         self._source_counts.clear()
         self._layer_items.clear()
         self._text_items_by_layer.clear()
+        self._text_lod.clear()
+        self._text_lod_dirty = False
+        self._text_lod_hidden = 0
+        self._layer_checked.clear()
         self._analysis_graphics.clear()
         self._analysis_row_graphics.clear()
         self._analysis_graphic_rows.clear()
@@ -2364,26 +2529,21 @@ class MainWindow(QMainWindow):
                 geometry_bounds = bounds if geometry_bounds.isNull() else geometry_bounds.united(bounds)
         if geometry_bounds.isNull() or not geometry_bounds.isValid():
             geometry_bounds = QRectF(-100, -100, 200, 200)
-        viewport_width = max(1, self.view.viewport().width())
-        viewport_height = max(1, self.view.viewport().height())
-        if self._initial_window:
-            x1, y1, x2, y2 = self._initial_window
-            chunk_width = max(abs(x2 - x1) / 2.0, geometry_bounds.width() / 64.0, 1e-12)
-            chunk_height = max(abs(y2 - y1) / 2.0, geometry_bounds.height() / 64.0, 1e-12)
-        else:
-            fit_scale = min(viewport_width / max(geometry_bounds.width(), 1e-12),
-                            viewport_height / max(geometry_bounds.height(), 1e-12))
-            visible_width = viewport_width / max(fit_scale, 1e-12)
-            visible_height = viewport_height / max(fit_scale, 1e-12)
-            chunk_width = max(visible_width / 2.0, geometry_bounds.width() / 64.0, 1e-12)
-            chunk_height = max(visible_height / 2.0, geometry_bounds.height() / 64.0, 1e-12)
+        # Bins follow the drawing, not the first view: a whole-project file
+        # zoomed onto one floor must only paint the bins on screen. (Sizing
+        # bins to half the fit view left ~1 bin per layer on such files, so
+        # every close-up frame painted all 200k paths.)
+        chunk_width = max(geometry_bounds.width() / 64.0, 1e-12)
+        chunk_height = max(geometry_bounds.height() / 64.0, 1e-12)
         for layer, entries in per_layer_paths.items():
             item = LayerBatch(layer, entries, _rgb_for_layer(doc, layer, self._dark_background),
                               geometry_bounds, (chunk_width, chunk_height))
             self.scene.addItem(item)
             self._layer_items[layer] = item
         self._records_index()
-        self._build_calibration_snap_index()
+        self._calibration_snap_points = []
+        self._calibration_snap_x = []
+        self._calibration_snap_dirty = True
         self._populate_layers(doc)
         self._drawing_bounds = self.scene.itemsBoundingRect()
         if self._drawing_bounds.isNull() or not self._drawing_bounds.isValid():
@@ -2468,6 +2628,7 @@ class MainWindow(QMainWindow):
         if self._calibration_result is not None and self._calibration_region_bounds != new_region:
             self._calibration_result = None
             self._calibration_region_bounds = None
+            self._calibration_from_labels = False
             self.unit_combo.setEnabled(True)
             self.reset_calibration_action.setEnabled(False)
             self._clear_calibration_overlay()
@@ -2492,7 +2653,8 @@ class MainWindow(QMainWindow):
         if not self._file_path:
             self.statusBar().showMessage("Open a DXF or DWG before analysis", 5000)
             return
-        if whole_plan and self._calibration_result is not None:
+        self._last_analysis_whole_plan = whole_plan
+        if whole_plan and self._calibration_result is not None and not getattr(self, "_calibration_from_labels", False):
             self.statusBar().showMessage(
                 "Calibration belongs to a selected region; clear it or analyse that region", 8000)
             return
@@ -2618,6 +2780,57 @@ class MainWindow(QMainWindow):
         if worker is not None:
             worker.deleteLater()
         self._deferred_close_if_ready()
+        rerun = getattr(self, "_pending_label_rerun", None)
+        self._pending_label_rerun = None
+        if rerun is not None:
+            QTimer.singleShot(0, lambda: self._start_analysis(whole_plan=rerun))
+
+    def _ask_label_scale(self, text: str) -> bool:
+        answer = QMessageBox.question(
+            self, "Scale found in column labels", text,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def _offer_label_scale(self, suggestion) -> None:
+        """Ask before using a scale read from the drawing's own column labels."""
+        from pafta.etiket_olcek import kalibrasyon_referanslari
+        from pafta.kalibrasyon import kalibrasyon_hesapla
+
+        samples = ", ".join(dict.fromkeys(m.etiket for m in suggestion.eslesmeler[:6]))
+        text = (
+            f"The unit could not be determined automatically, but {suggestion.eslesme_adedi} column labels "
+            f"agree with the drawn shapes at one standard scale:\n\n"
+            f"    Scale: {suggestion.olcek_metni}  ({suggestion.cm_per_birim:g} cm per drawing unit)\n"
+            f"    Column layer: {suggestion.kolon_katmani}\n"
+            f"    Labels read: {samples}\n\n"
+            "Check the title block (e.g. 1/50). If it matches, the analysis will use this scale as a "
+            "calibration. It is read from the drawing, not physically verified; the report keeps that warning.\n\n"
+            "Analyse with this scale?"
+        )
+        if not self._ask_label_scale(text):
+            self.statusBar().showMessage("Label scale not used; choose a unit or calibrate manually", 8000)
+            return
+        try:
+            calibration = kalibrasyon_hesapla(kalibrasyon_referanslari(suggestion), "cm")
+        except ValueError as exc:
+            self.statusBar().showMessage(f"Label scale could not be used: {exc}", 10000)
+            return
+        if calibration.olcek_modeli is None:
+            self.statusBar().showMessage("Label references were inconsistent; scale not used", 10000)
+            return
+        self._calibration_result = calibration
+        self._calibration_region_bounds = self._region_bounds
+        self._calibration_from_labels = True
+        self.reset_calibration_action.setEnabled(True)
+        selector = self._analysis_layer_selectors.get("KOLON")
+        if selector is not None:
+            index = selector.findData(suggestion.kolon_katmani)
+            if index >= 0:
+                selector.setCurrentIndex(index)
+        self._pending_label_rerun = bool(getattr(self, "_last_analysis_whole_plan", False))
+        self.statusBar().showMessage(
+            f"Re-running with label scale {suggestion.olcek_metni}, column layer {suggestion.kolon_katmani}…", 8000)
 
     def _analysis_failed(self, message: str):
         self._clear_analysis_output()
@@ -2634,6 +2847,10 @@ class MainWindow(QMainWindow):
             self._append_result_row("Unit safety", "Analysis stopped", "UNIT AMBIGUOUS", "", details)
             self._set_unit_status("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred")
             self.statusBar().showMessage("Analysis stopped: unit could not be selected safely", 10000)
+            suggestion = getattr(self._analysis_worker, "label_scale_suggestion", None)
+            if suggestion is not None:
+                self.results_dock.show()
+                self._offer_label_scale(suggestion)
         else:
             self._append_result_row("Analysis error", "No analysis result", "ERROR", "", message)
             self._set_unit_status("Unit status unavailable — analysis failed")
@@ -3188,15 +3405,14 @@ class MainWindow(QMainWindow):
                 self._unsupported[dxf_type] += 1
                 return
             item = QGraphicsSimpleTextItem(text)
-            font = QFont("Helvetica")
             # QFont pixel sizes are integer device pixels, while DXF text height
             # is a floating-point drawing-unit value.  Using the DXF height as
             # a pixel size (and clamping it to one pixel) makes sub-unit CAD
             # annotations hundreds of times larger than their source geometry.
             # Build glyphs at a stable vector-friendly size, then scale their
-            # local bounds back to the entity's actual CAD height.
-            font.setPixelSize(100)
-            item.setFont(font)
+            # local bounds back to the entity's actual CAD height. One shared
+            # QFont: Qt then shares its data across tens of thousands of labels.
+            item.setFont(_label_font())
             item.setBrush(_rgb_for_layer(self._doc_for_color, layer, self._dark_background) if hasattr(self, "_doc_for_color") else QColor(225, 230, 235))
             flip = QTransform()
             item_width = item.boundingRect().width() * width_factor
@@ -3237,6 +3453,8 @@ class MainWindow(QMainWindow):
                              "insert_chain": chain, "placement_id": placement or "—"})
             self.scene.addItem(item)
             self._text_items_by_layer[layer].append(item)
+            self._text_lod.append((height, item, layer))
+            self._text_lod_dirty = True
             self._layer_counts[layer] += 1
             self._source_counts[dxf_type] += 1
         except Exception:
@@ -3291,12 +3509,49 @@ class MainWindow(QMainWindow):
         self._set_layer_source_visibility(layer, visible)
 
     def _set_layer_source_visibility(self, layer: str, layer_visible: bool):
+        self._layer_checked[layer] = bool(layer_visible)
         visible = self._source_drawing_visible and layer_visible
         graphic = self._layer_items.get(layer)
         if graphic is not None:
             graphic.setVisible(visible)
         for text_graphic in self._text_items_by_layer.get(layer, ()):
-            text_graphic.setVisible(visible)
+            text_graphic.setVisible(visible and not text_graphic.data(1))
+
+    # Labels smaller than this on screen are unreadable blobs; drawing
+    # thousands of them made wide views of real sheets ~10x slower. The limit
+    # does not change while zooming: readable text never disappears mid-zoom.
+    TEXT_MIN_SCREEN_PX = 2.0
+
+    def _update_text_lod(self, scale: float):
+        if scale == self._text_lod_scale and not self._text_lod_dirty:
+            return
+        self._text_lod_scale = scale
+        if self._text_lod_dirty:
+            for _h, item, _layer in self._text_lod[:self._text_lod_hidden]:
+                item.setData(1, False)
+            self._text_lod.sort(key=lambda entry: entry[0])
+            self._text_lod_dirty = False
+            self._text_lod_hidden = 0
+        if not self._text_lod or not math.isfinite(scale) or scale <= 0:
+            return
+        threshold = self.TEXT_MIN_SCREEN_PX / scale
+        low, high = 0, len(self._text_lod)
+        while low < high:
+            mid = (low + high) // 2
+            if self._text_lod[mid][0] < threshold:
+                low = mid + 1
+            else:
+                high = mid
+        old, new = self._text_lod_hidden, low
+        if old == new:
+            return
+        for index in range(min(old, new), max(old, new)):
+            _h, item, layer = self._text_lod[index]
+            hidden = index < new
+            item.setData(1, hidden)
+            item.setVisible(not hidden and self._source_drawing_visible
+                            and self._layer_checked.get(layer, True))
+        self._text_lod_hidden = new
 
     def _set_source_drawing_visible(self, visible: bool):
         self._source_drawing_visible = bool(visible)
@@ -3311,7 +3566,8 @@ class MainWindow(QMainWindow):
         self.layer_tree.blockSignals(True)
         try:
             for index in range(self.layer_tree.topLevelItemCount()):
-                self.layer_tree.topLevelItem(index).setCheckState(0, state)
+                item = self.layer_tree.topLevelItem(index)
+                item.setCheckState(0, state)
         finally:
             self.layer_tree.blockSignals(False)
         self._set_source_drawing_visible(self.show_source_checkbox.isChecked())
