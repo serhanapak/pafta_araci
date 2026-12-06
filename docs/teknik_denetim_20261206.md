@@ -619,3 +619,14 @@ bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 t
 - GUI okunabilirlik: analiz sonrası kaynak çizim soluklaşır (Görünüm menüsünden kapatılabilir),
   görünüm bölgeye yaklaşır, en üstte düz dilde özet satırı, yükleme sonrası "sıradaki adım" ipucu.
 
+### DWG: dönüşüm doğrulamasındaki okumayı yeniden kullanma
+- ACadSharp çıktısı doğrulama için `ezdxf.readfile` ile okunuyor, ardından motor ve GUI aynı DXF'i
+  ikinci kez okuyordu. `acadsharp_belge_hazirla` doğrulamada okunan (yalnız okunmuş) belgeyi döndürür.
+- G01 DWG bölge analizi (eski/yeni, iki sıra, tek süreç): 43,4/43,3 s → 33,8/33,7 s; rapor ve aks
+  raporu özetleri aynı (`59a9bf22…`, `bafdee61…`). Tepe bellek değişmedi (≈1,38 GB): iki okuma
+  ardışık olduğu için zirve tek belge kadardı.
+- Sonraki aday (ölçüldü, uygulanmadı): G01'de 2 409 blok tanımından 20'si çizimden erişiliyor
+  (235 599 blok nesnesinin 729'u). Erişilmeyen tanımları okumadan önce ayıklamak bellek ve süreyi
+  büyük ölçüde düşürür; ancak `katman.py` otomatik katman tanıma tüm bloklara baktığı için otomatik
+  modda sonucu değiştirebilir. 21 dosyada etkisi ölçülmeden eklenmeyecek.
+

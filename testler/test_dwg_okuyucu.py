@@ -34,7 +34,8 @@ def test_dwg_reader_is_explicit_and_reports_provenance_without_touching_source(t
         "warning_samples": {"Warning": "non-geometric metadata notice"},
         "entity_count_scope_note": "not proof of geometry loss",
     }
-    monkeypatch.setattr(kat_mod, "acadsharp_dxf_hazirla", lambda _: (owner, converted, summary))
+    monkeypatch.setattr(kat_mod, "acadsharp_belge_hazirla",
+                        lambda _: (owner, converted, summary, ezdxf.readfile(converted)))
 
     with pytest.raises(ValueError, match="açıkça seçin"):
         KatPaftasi(source, birim_zorla="mm")
@@ -64,7 +65,7 @@ def test_dxf_input_keeps_existing_path_and_does_not_call_dwg_reader(tmp_path, mo
     def fail(_):
         raise AssertionError("DXF path must not call the optional DWG reader")
 
-    monkeypatch.setattr(kat_mod, "acadsharp_dxf_hazirla", fail)
+    monkeypatch.setattr(kat_mod, "acadsharp_belge_hazirla", fail)
     pafta = KatPaftasi(source, birim_zorla="mm")
     assert pafta.dwg_okuyucu is None
     assert pafta.dwg_okuyucu_ozeti is None
@@ -77,8 +78,9 @@ def test_dwgs_are_not_accepted_as_acadsharp_output_files(tmp_path, monkeypatch):
     ezdxf.new().saveas(converted)
     monkeypatch.setattr(
         kat_mod,
-        "acadsharp_dxf_hazirla",
-        lambda _: (_TempOwner(), converted, {"reader": "ACadSharp", "status": "converted", "warning_counts": {}}),
+        "acadsharp_belge_hazirla",
+        lambda _: (_TempOwner(), converted, {"reader": "ACadSharp", "status": "converted", "warning_counts": {}},
+                   ezdxf.readfile(converted)),
     )
     pafta = KatPaftasi(source, birim_zorla="mm", dwg_okuyucu="acadsharp")
     with pytest.raises(ValueError, match=r"\.dxf olmalıdır"):

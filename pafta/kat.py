@@ -38,7 +38,7 @@ from pafta.baglam import (
     dimension_scale_contexts, line_intersects_box, source_context_annotations_near_box,
 )
 from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
-from pafta.dwg_okuyucu import acadsharp_dxf_hazirla
+from pafta.dwg_okuyucu import acadsharp_belge_hazirla
 
 
 # TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6.
@@ -1170,11 +1170,11 @@ class KatPaftasi:
                     "LibreDWG ile önceden DXF'e dönüştürülen dosyalar mevcut DXF akışında açılabilir."
                 )
             self.dwg_okuyucu = dwg_okuyucu
-            self._dwg_tempdir, okuma_yolu, self.dwg_okuyucu_ozeti = acadsharp_dxf_hazirla(self.dosya_yolu)
+            self._dwg_tempdir, okuma_yolu, self.dwg_okuyucu_ozeti, ham_doc = acadsharp_belge_hazirla(self.dosya_yolu)
         elif dwg_okuyucu is not None:
             raise ValueError("dwg_okuyucu yalnızca .dwg girdisi için kullanılabilir")
 
-        if kaynak_belge is None:
+        if kaynak_belge is None and self.dwg_okuyucu is None:
             ham_doc = ezdxf.readfile(str(okuma_yolu))
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")

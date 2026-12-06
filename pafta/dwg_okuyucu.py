@@ -61,6 +61,17 @@ def _acadsharp_command() -> list[str]:
 
 def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600):
     """Convert one DWG to a private temporary DXF and return its owner and report."""
+    owner, output, report, _parsed = acadsharp_belge_hazirla(kaynak, timeout)
+    return owner, output, report
+
+
+def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
+    """Like :func:`acadsharp_dxf_hazirla`, also returning the parsed document.
+
+    The converted DXF is parsed once for validation; that read-only parse is
+    returned so callers do not parse the same file a second time (on large
+    sheets the parse dominates load time).
+    """
     source = Path(kaynak).expanduser().resolve()
     if not source.is_file():
         raise FileNotFoundError(f"DWG dosyası bulunamadı: {source}")
@@ -267,4 +278,4 @@ def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600):
         "requires_review": True,
         "output_bytes": output.stat().st_size,
     }
-    return owner, output, report
+    return owner, output, report, parsed

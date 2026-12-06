@@ -1414,6 +1414,7 @@ class DrawingLoadWorker(QThread):
             source_digest_before = source_sha256(self.file_path)
             suffix = Path(self.file_path).suffix.lower()
             reader_summary = None
+            doc = None
             if suffix not in {".dwg", ".dxf"}:
                 raise ValueError("Only DXF and DWG drawings are supported")
             snapshot_owner = tempfile.TemporaryDirectory(prefix="sca-drawing-snapshot-")
@@ -1427,14 +1428,17 @@ class DrawingLoadWorker(QThread):
                 raise RuntimeError("Drawing changed while a read-only working snapshot was being created")
             read_path = str(snapshot_path)
             if suffix == ".dwg":
-                from pafta.dwg_okuyucu import acadsharp_dxf_hazirla
-                reader_owner, read_path, reader_summary = acadsharp_dxf_hazirla(snapshot_path)
+                from pafta.dwg_okuyucu import acadsharp_belge_hazirla
+                # The converter already parsed its output for validation;
+                # reuse that document instead of parsing the file again.
+                reader_owner, read_path, reader_summary, doc = acadsharp_belge_hazirla(snapshot_path)
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
                     reader_owner.cleanup()
                 snapshot_owner.cleanup()
                 return
-            doc = ezdxf.readfile(str(read_path))
+            if doc is None:
+                doc = ezdxf.readfile(str(read_path))
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
                     reader_owner.cleanup()
