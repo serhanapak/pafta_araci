@@ -616,8 +616,11 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
             kisa_kenar=kisa_kenar,
             uzun_kenar=uzun_kenar,
             olcu_durumu=olcu_durumu,
+            # pts are WCS (kose_listesi_wcs), so a mirrored (0,0,-1) outline is
+            # as valid a source contour as a +Z one.
             geometri_noktalari=tuple((float(x), float(y)) for x, y in pts)
-            if kenar_olculeri is not None and pl.dxf.get("extrusion", (0, 0, 1)) == (0, 0, 1)
+            if kenar_olculeri is not None
+            and tuple(float(v) for v in pl.dxf.get("extrusion", (0, 0, 1))) in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0))
             else (),
             kaynak_handle=handle,
             kaynak_handleleri=(handle,) if handle else (),

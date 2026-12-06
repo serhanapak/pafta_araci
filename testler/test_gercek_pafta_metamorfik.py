@@ -8,7 +8,6 @@ birimi, yöne bağlı kesit kümesi) geri gelmeye karşı korur.
 
 Bilinen ve kapsam dışı bırakılan farklar (docs/teknik_denetim_20261206.md):
 - K100 ×10 ölçekte 3 belirsiz kiriş imzası değişiyor (kök neden bulunamadı).
-- Ayna varyantında G01'de iki 30×180 kolon SINIRDA_BELIRSIZ'e düşüyor.
 """
 import importlib.util
 from pathlib import Path
@@ -20,7 +19,7 @@ MODUL = ROOT / "dogrulama/claude_denetim_20261206/metamorfik.py"
 pytestmark = [pytest.mark.gercek,
               pytest.mark.skipif(not MODUL.exists(), reason="yerel gerçek pafta verisi yok")]
 
-VARYANTLAR = ("taban", "tasima", "don90", "don30", "olcek10", "blok1", "blok2")
+VARYANTLAR = ("taban", "tasima", "don90", "don30", "ayna", "olcek10", "blok1", "blok2", "blok1_don30")
 
 
 @pytest.fixture(scope="module")
@@ -44,6 +43,8 @@ def test_gercek_plan_temsil_ve_donusum_invaryansi(meta, vaka):
             continue
         assert "hata" not in r, (ad, r)
         assert r["dikey_imza_farki"] == 0, ad
+        # Same elements must be reported at the same (back-transformed) place.
+        assert r["merkez_sapmasi"] < 1e-6, ad
         assert r["sinif"] == taban["sinif"], ad
         assert (r["kiris_g"], r["kiris_b"]) == (taban["kiris_g"], taban["kiris_b"]), ad
         assert r["kiris_imza_farki"] == 0, ad
