@@ -1050,3 +1050,56 @@ P047 bu iki düzeltmede kullanıldığı için **artık holdout değil**. Sonuç
   - kullanıcının "kiriş" dediği 6 çizgi iki kirişin yüz çizgileriydi (aralarında 25 cm); bunlar 2 orta çizgiyle değiştirildi;
   - sonuç: dikey 25/25, sınıf 25/25, kiriş 38/0/0.
 - Yanlılık notu §27 geçerli: GT inceleme modunda oluşturuldu.
+
+## §29 Tam kod okuması ve ardından gelen düzeltmeler (2026-12-07)
+
+**Kod okuması:** 25,5 bin satırın tamamı okundu. Kiriş bağlam yardımcıları (yaklaşık 2 bin satır) satır satır değil, karar noktaları üzerinden okundu. Ayrıntılı notlar özel `dogrulama/` altında. Bulunan hatalar aşağıda; her biri, eski kodda düşen bir testle doğrulandı.
+
+**1. DWG köşe yuvarlaması bütün şekil yardımcılarında** (`pafta/geometri.py`, `pafta/perde.py`)
+- §28'deki düzeltme yalnız dikdörtgen ölçüsünü kapsıyordu. Aşağıdakiler hâlâ 10⁻⁹–10⁻¹² sınırları kullanıyor ve yuvarlanmış döndürülmüş şekilleri reddediyordu:
+  - L/U/T kesit okuyucusu; dikdörtgen kiriş poligonları da bundan geçiyor;
+  - doğrusal ara köşe ayıklama;
+  - perde ekseni.
+- Ölçüm: 1/50 kağıt metresinde, 6 ondalığa yuvarlanmış, her açıda döndürülmüş 25/25, 30/70 ve L kesitlerde sapma boyutun 1,5·10⁻⁴'üne kadar çıkıyor (P047'nin kendisinde 5·10⁻⁵). Bu nedenle tek bir tolerans, boyutun 2·10⁻⁴'ü (70 cm'de 0,14 mm), artık hepsine uygulanıyor.
+- Yerel eksen tek kenardan değil, kenar uzunluğuyla ağırlıklı ortalama yönden alınıyor. Yerel koordinatlar ortak kenar çizgisine oturtuluyor.
+- Eğiklik testi 0,5 mm'ye çıkarıldı. 0,1 mm'lik bir eğiklik bu yuvarlamadan ayırt edilemiyor; bu bir ölçüm sonucudur, testi gevşetmek değildir.
+
+**2. Aks açıklıkları ham birimdeydi** (`pafta/kat.py`)
+- Açıklıklar ham koordinat farkının 0,1'e yuvarlanmasıyla hesaplanıyordu. Kağıt metresindeki 1/50 paftada her açıklık "0.1" çıkıyordu.
+- Artık analiz biriminde (cm) raporlanıyor.
+
+**3. Hata işaretlerinin birleşmesi** (`pafta/kural.py`)
+- Çift işaret ayıklaması ham koordinatı 0,01'e yuvarlıyordu; kağıt ölçeğinde 50 cm'ye kadar ayrı işaretler tek işaret oluyordu.
+- Artık 0,01 cm hücre kullanılıyor.
+
+**4. Blok içindeki kolonlar** (`pafta/kolon.py`)
+- Kapanış köşesi tekrarlanmış ya da kenarında ara köşe bulunan dikdörtgen, model alanında ölçülüyor ama blok içinde BELIRSIZ kalıyordu. Artık blok içinde de ölçülüyor.
+
+**5. Komut satırı** (`temizle.py`, `aks.py`, `cli_olcek.py`)
+- Kağıt ölçekli pafta komut satırında birim belirsiz diye duruyordu ve ilerlemenin yolu yoktu.
+- Durma mesajı artık etiketten okunan ölçek önerisini gösteriyor. `--etiket-olcegi` bu öneriyi kullanıcı kalibrasyonu olarak kabul ediyor; bu fiziksel doğrulama değildir.
+- `pafta-aks` açıklıkları cm yazıyor.
+
+**Yanlış alarm:** "Kolon dışı kiriş ucu" sayacının yanlış saydığını düşünmüştüm. Denemede doğru çıktı: eksenler kolon merkezine kadar uzatıldığı için yalnız gerçekten boşta biten uç sayılıyor.
+
+**Ölçüm (değişiklik sonrası)**
+- Test takımı: 812 test geçti.
+- Gerçek pafta metamorfik regresyonu (`-m gercek`): 4/4.
+- H01: değişmedi (dikey 38/0/5, sınıf 23 PERDE + 15 KOLON, kiriş 53/24/1).
+- P047 düzeltilmiş GT: dikey 25/25, kiriş 38/0/0.
+
+**128 pafta, v3 → v4 (§28 düzeltmeleri)**
+- Hiçbir kaynak dosya değişmedi. Yeni hata ya da durma yok.
+- 54 paftada sayılar değişti, hepsi beklenen yönde:
+  - 28 paftada BELIRSIZ olan elemanlar KOLON oldu;
+  - 30 paftada tek çizgi kiriş adayı azaldı, geometrik kiriş arttı.
+
+**Analiz yapılamayan 44 pafta**
+- 44'ünde de etiket ölçek önerisi çıkmıyor ve plan bulucu yapısal kat planı bulmuyor.
+- Başlık ve katmanlara göre hiçbiri yapısal kalıp planı değil:
+  - detay, kesit ya da donatı paftası: 31;
+  - merdiven detayı: 4;
+  - mimari pafta: 3;
+  - tek bloklu kalıp detayı: 6.
+- Birim kapısının bunlarda durması doğru davranış.
+- Kalıp planı olup da analiz edilemeyen pafta bulunmadı. Analiz edilen 84 paftanın 78'i etiket ölçeği kabulüyle, 4'ü aday birim seçimiyle, 2'si otomatik çalışıyor.
