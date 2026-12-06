@@ -995,3 +995,29 @@ Ham sonuç (53/24/1) yukarıda olduğu gibi duruyor. `BELIRSIZ` güvenle verilen
 - G09 bu kapsamın dışında: farklı ülkenin çizim alışkanlıklarıyla hazırlanmış, kolonları ölçülendirme katmanında, Peru tarzı etiketler kullanıyor. Bu yüzden G09'daki uyumsuzluk bir hata sayılmıyor ve ona göre düzeltme yapılmıyor.
 - G09 sonucu yalnız "kapsam dışı pafta" bilgisi olarak duruyor.
 - Bundan sonraki holdout, farklı bir ofisten bir Türkiye veya Avrupa paftası olmalı.
+
+## §27 P047 holdout (farklı Türk ofisi, `COLUMN`/`BEAM` standardı): inceleme modu (2026-12-07)
+
+**Yöntem:**
+- Paftada tek kalıp planı var: 3. Normal Kat, kağıt ölçeğinde 1/50. Ölçek etiket önerisinden alındı: 21 eşleşme, 1/50.
+- **İnceleme modu:** Programın tespitleri DWG kopyasına AutoCAD LISP ile GT katmanlarına çizildi. Kullanıcı yanlışları silebiliyor, eksikleri ekleyebiliyordu.
+- Kullanıcı hiçbir şeyi silmedi ve hiçbir şey eklemedi. Programın emin olmadığı 6 kiriş adayının 6'sına da "kiriş" dedi.
+- **Bağımsız kontrol** (ham çizimden):
+  - kolon katmanındaki 25 şeklin hepsinde nokta var, fazla nokta yok;
+  - işaretsiz kiriş yüzü çifti yok;
+  - 42 çizginin 3'ünün iki yanında kiriş yüzü bulunamadı. Bunlar yan yana iki çizgi olarak görünüyor. Kullanıcı resim ve AutoCAD üzerinde bakıp 3'ünün de gerçek kiriş olduğuna karar verdi; GT 42 kiriş.
+- GT sınıfı kolon şeklinin kendi ölçüsünden çıkarıldı, ölçüt TBDY 2018 7.6.1.2. Sonuç 25 kolon, perde yok: 30/70 ×20, 34/72 ×4, 30/135 ×1.
+
+**Sonuç** (`dogrulama/benchmark/P047_v1.json`):
+
+| | GT | Tespit | TP | FP | FN |
+|---|---|---|---|---|---|
+| Dikey eleman | 25 | 25 | 25 | 0 | 0 |
+| Kiriş (geometrik) | 42 | 36 | 36 | 0 | 6 |
+| Kiriş (tüm adaylar) | 42 | 42 | 42 | 0 | 0 |
+
+- **Sınıf:** 21/25 doğru. 4 kolon (34/72) `BELIRSIZ` kaldı; yanlış sınıf verilmedi.
+- **Programın emin olmadığı adaylar:** 6 kiriş `BELIRSIZ` güvenle verildi ve kullanıcıya göre hepsi gerçek kiriş. Program burada fazla temkinli davranıyor.
+- **Merkez hatası:** Anlamsız (~0). GT noktaları programın kendi noktaları olduğu için ölçülemiyor.
+
+**Yanlılık:** İnceleme modunda GT programın çıktısından başlar. Program ile kullanıcının birlikte kaçırdığı bir eleman bu ölçümde görünmez; bunu ham çizim taraması kısmen kapatıyor. Bu sonuç körlemesine işaretlenmiş bir GT ile aynı ağırlıkta sayılmamalı.
