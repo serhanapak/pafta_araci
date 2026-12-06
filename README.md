@@ -87,7 +87,7 @@ Full audit trail, including what failed and how it was fixed:
 |---|---|---|
 | Single floor plan (region) | 500–1,000 entities | 1–12 s |
 | Full structural sheet G01 | 38k entities + 59k inside blocks | 38 s |
-| Full mixed sheet G02 | 155k entities + 91k inside blocks | 409 s (was > 58 min) |
+| Full mixed sheet G02 | 155k entities + 91k inside blocks | 382 s (was > 58 min) |
 
 About a quarter of the G02 time is DXF parsing in `ezdxf`.
 

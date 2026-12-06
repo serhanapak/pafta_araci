@@ -4581,11 +4581,26 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
     # the annotation; only the final envelope test uses the annotation point.
     # Recomputing them per annotation was annotations x seeds x candidates
     # (137 s on G02). Same loop order, so the same evidence wins.
+    # Only candidates within 1 degree (mod 180) can join a seed's group, so
+    # seeds look at neighbouring 1-degree direction bins (a safe superset);
+    # members are visited in the original order. Seeds yielding the same
+    # members (with the same flips) share one component computation.
+    bin_count = 180
+    direction_bins = defaultdict(list)
+    for index, item in enumerate(eligible):
+        angle = math.degrees(math.atan2(item["u"][1], item["u"][0])) % 180.0
+        direction_bins[int(angle) % bin_count].append(index)
+    components_by_members = {}
     seed_components = []
     for seed in eligible:
         group = []
+        members = []
         u = seed["u"]
-        for item in eligible:
+        seed_bin = int(math.degrees(math.atan2(u[1], u[0])) % 180.0) % bin_count
+        nearby = sorted({index for delta in (-2, -1, 0, 1, 2)
+                         for index in direction_bins.get((seed_bin + delta) % bin_count, ())})
+        for index in nearby:
+            item = eligible[index]
             v = item["u"]
             if abs(u[0] * v[1] - u[1] * v[0]) > sine_limit:
                 continue
@@ -4593,13 +4608,19 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
             # own p->q order is arbitrary (near-vertical lines flip with
             # coordinate noise), which made the result depend on drawing
             # orientation (2026-12-06 metamorphic 90° rotation test).
-            if u[0] * v[0] + u[1] * v[1] < 0:
+            flipped = u[0] * v[0] + u[1] * v[1] < 0
+            if flipped:
                 lo, hi = item["interval"]
                 side = {"BASLANGIC_TARAFI": "BITIS_TARAFI",
                         "BITIS_TARAFI": "BASLANGIC_TARAFI"}[item["side"]]
                 item = {**item, "interval": (-hi, -lo), "side": side}
             if item["side"] == seed["side"]:
                 group.append(item)
+                members.append((index, flipped))
+        members = tuple(members)
+        if members in components_by_members:
+            seed_components.append(components_by_members[members])
+            continue
         components = []
         if len(group) >= 3:
             # Partition candidates by a connected overlap of their projected
@@ -4625,6 +4646,7 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
                         max(item["box"][2] for item in component),
                         max(item["box"][3] for item in component))
                 components.append((component, bbox))
+        components_by_members[members] = components
         seed_components.append(components)
 
     for annotation, point, text, _context in section_annotations:

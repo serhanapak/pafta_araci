@@ -587,3 +587,7 @@ Sonra: 13 çalıştırmada (sabit tohum 1–7, rastgele tohumlu yalıtılmış k
 dışında), taşıyıcı blok düzleştirme (~40 s), `_kesit_baglam_kumesi` içindeki aday×aday gruplama.
 Not: bu paftada 9 014 belirsiz kiriş ve 4 351 eğik kiriş uyarısı çıkıyor; tam pafta (plan+kesit+detay)
 için beklenen gürültü; doğruluk iddiası değildir, bölge seçimi gerekir.
+`_kesit_baglam_kumesi` ikinci adım: adaylar 1°'lik yön kovalarına ayrıldı (tohum yalnız ±2 kovaya
+bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 tam rapor (58 MB JSON)
+önceki commit ile aynı (tek fark DWG dönüşüm geçici dosyasının bayt sayısı, analiz dışı);
+416 → 382 s. G01 zemin ve K100 bölge raporları bit düzeyinde aynı.
