@@ -2,7 +2,14 @@
 
 [English](README.md) | Türkçe
 
-AutoCAD ve Sta4CAD öncesi/sonrası yapısal kat planı DXF dosyalarını temizleyen, kiriş ve perde merkez eksenlerini çıkaran, kolon yerleşimine göre aks ızgarası üreten Python aracı.
+Yapısal kat planı çizimlerini (DXF; isteğe bağlı okuyucuyla DWG) okuyup ham CAD
+çizgilerinden kolon, perde, kiriş ve aks envanteri çıkaran, her sonucu onu üreten
+kaynak nesneye bağlı tutan bir **çizim inceleme aracı**. Yapı analizi yazılımı
+değildir; yönetmelik uygunluğu veya taşıyıcı sistem güvenliği kararı vermez.
+
+Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizce
+[README](README.md)'de; tüm denetim kaydı
+[`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md)'de.
 
 ## Ne Yapar?
 
@@ -11,6 +18,17 @@ AutoCAD ve Sta4CAD öncesi/sonrası yapısal kat planı DXF dosyalarını temizl
 - Açık kalmış kolon poligonlarını kapatır, üst üste binmiş mükerrer çizgileri eler, `CIRCLE` ve `INSERT` blok kolonlarını okur.
 - Paralel çift kiriş çizgilerinden ve kapalı poligon kesitlerden kiriş merkez ekseni (`KIRIS_EKSEN`), perde poligonlarından perde ekseni (`PERDE_EKSEN`) üretir.
 - Kaynak çizimdeki desteklenen aks geometrilerini okur. Kaynak aks yoksa kolon merkezlerinden türetilen referansları ayrı ve doğrulanmamış olarak raporlar; bunları kaynak aks sayısına veya doğrulanmış açıklık hesabına katmaz.
+- **Ölçeği çizimin kendisinden okur.** Birçok pafta kağıt ölçeğinde çizilir (metre
+  cinsinden 1/50 plan, anlamsız inç başlığı). Kapalı şekillerin yanındaki
+  `SB21 70/30` gibi kesit yazıları ile ölçülen boyut standart bir ölçeğe oturuyorsa
+  ölçek ve kolon katmanı **önerilir**; kullanıcı onaylarsa açık kalibrasyon olarak
+  kullanılır. 128 gerçek dosyada analiz edilebilen dosya 13 → 76, yanlış ölçek önerisi 0.
+- **Tüm projeyi tek dosyada tutan paftalar.** Kat planları (çoğu zaman iki kopya),
+  drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
+  başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
+  analiz bölgesi olur.
+- **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
+  taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms.
 - Kiriş ucu/kolon yakınlığı ve aks kesişimleri için geometrik uyarılar ile sınırlı TBDY 2018 ön kontrolleri raporlar; bunlar mesnet doğrulaması, yönetmelik uygunluğu veya taşıyıcı sistem güvenliği kararı değildir. Bulgular istenirse `PAFTA_HATA` katmanında işaretlenebilir.
 
 Kiriş raporunda `kiris_sayisi` geriye dönük olarak tüm adayları içerir.
@@ -106,7 +124,8 @@ katman adı eşleşmelerini tahmin etmez.
 ## Test
 
 ```bash
-pytest
+pytest              # 756 birim ve sentetik regresyon testi (~21 s)
+pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri yoksa atlanır)
 ```
 
 ## Teknik kapsam ve sınırlar
@@ -186,3 +205,16 @@ GUI ve paketli DWG okuyucu platform doğrulaması yapılmadan desteklenmiş
 sayılmaz. Projenin kökünde dağıtım lisansı dosyası bulunmadığı için kaynak
 kodu yeniden dağıtım lisansı ayrıca seçilmelidir; ACadSharp ve CSUtilities
 MIT bildirimleri `pafta/dwg_sidecar/vendor/` altında korunur.
+
+## Proje geçmişi
+
+SCA, Kasım 2026'da DXF temizleyici ve aks üretici olarak paylaşılan `pafta_araci`dan
+doğdu (`main` dalı, PR #1'e kadar). Kasım sonundan itibaren denetlenip bir çizim
+inceleme aracına dönüştürüldü: birim ve kapsam kapıları, kaynak handle izlenebilirliği,
+iç içe bloklar, DWG okuma, ground truth ve gerçek pafta regresyonu, ardından masaüstü
+arayüz. Depo ve Python paketi özgün adını korur; komutlar hâlâ `pafta-temizle` /
+`pafta-aks`.
+
+[`structural-cad-analyzer-audit`](https://github.com/serhanapak/structural-cad-analyzer-audit)
+deposu, 28 Kasım 2026'da dış kod denetimi için alınmış tek commit'lik bir kaynak
+anlık görüntüsüdür; yalnız başvuru içindir ve bu depo onun yerini alır.

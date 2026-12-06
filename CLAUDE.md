@@ -4,8 +4,8 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 `TASKS.md` (158 KB) tarihsel günlüktür; bütünüyle okuma, yalnız ilgili başlığı `grep` ile bul.
 
 ## Güncel durum (2026-12-06, 4. tur)
-- Branch `development/devralma-20261206`. 3.–4. tur commit'leri push edilmedi (kullanıcı push eder).
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 754 passed (~20 s). G02 tam pafta ≈7 dk.
+- Branch `development/devralma-20261206` (push edildi 2026-12-06; PR → main açılacak). Push kullanıcı onayıyla.
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 756 passed (~21 s). G02 tam pafta ≈7 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§16.
 - Ağır gerçek pafta koşularını TEK TEK çalıştır (paralel koşu makineyi aşırı ısıttı). G02 cm bölgesiz >30 dk.

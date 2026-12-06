@@ -33,6 +33,17 @@ is in `cm`. Instead of guessing, SCA reports what it cannot establish.
 - **Units are a decision, not an assumption.** The `$INSUNITS` header and
   measured geometry are compared; if they disagree or the evidence is thin,
   the analysis stops and asks for an explicit unit or a two-point calibration.
+- **Scale read from the drawing itself.** Many sheets are drawn at paper
+  scale (a 1/50 plan in metres, with a leftover inch header). When section
+  labels such as `SB21 70/30` sit next to closed shapes, the measured
+  label-to-shape ratio, snapped to a standard scale, gives the drawing's own
+  statement of its scale and of the column layer. It is a suggestion: the
+  user confirms it, and it then enters as an explicit calibration.
+- **Whole-project files.** Offices often keep every floor (sometimes twice),
+  drainage and plant-room plans, schedules and details side by side in one
+  file. SCA finds each titled formwork plan ("… KALIP PLANI") and the columns
+  above its title, and offers them as a list; one click frames that plan as
+  the analysis region.
 - **Source drawings are never modified.** Output goes to a separate file;
   SHA-256 of the source is compared before and after in all validation runs.
 
@@ -78,6 +89,15 @@ DXF) and compared file by file. Region reports are checked to be identical
 across runs and Python hash seeds (a set-ordering defect was found and fixed
 this way).
 
+**4. Every real drawing on the machine (128 files).** Run as a new user
+would (whole file, automatic), one file at a time. 0 crashes and 0 source
+changes. Before the label-scale work 13 files could be analysed; after, 76
+(70 through a confirmed label-scale suggestion). Every suggested scale agreed
+with the scale known independently (geometry range or title block): no wrong
+scale. The plan finder, run on the same 128 files, took at most 0.84 s per
+file; its frames were checked by eye on two whole-project files (5 and 8
+plans). These are consistency figures, not accuracy.
+
 Full audit trail, including what failed and how it was fixed:
 [`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md) (Turkish).
 
@@ -88,8 +108,10 @@ Full audit trail, including what failed and how it was fixed:
 | Single floor plan (region) | 500–1,000 entities | 1–12 s |
 | Full structural sheet G01 | 38k entities + 59k inside blocks | 38 s |
 | Full mixed sheet G02 | 155k entities + 91k inside blocks | 382 s (was > 58 min) |
+| One plan selected on G02 | same file, one floor region | 19 s (was 35 s) |
 
-About a quarter of the G02 time is DXF parsing in `ezdxf`.
+About a quarter of the full-sheet G02 time is DXF parsing in `ezdxf`. With
+the plan finder the whole-file path is no longer the recommended one.
 In the desktop interface the drawing is parsed once: region analysis reuses
 the loaded document (G01 region: 8.2 s → 1.1 s; DWG 34 s → 12 s), with an
 identical report.
@@ -100,6 +122,13 @@ before parsing while keeping layer detection and DWG validation inputs
 unchanged. On 17 real DWGs, peak memory fell on every file (G05 540 → 173 MB,
 G12 755 → 180 MB) with identical validation, layers and drawn content; opening
 G01 in the GUI went from 6.2 s / 765 MB to 2.0 s / 201 MB.
+
+The viewer keeps each layer in a pyramid of spatial bins (like map tiles) and
+skips labels smaller than 2 screen pixels. On G02 a close-up frame takes
+about 5 ms (was 16 ms); on a user's screen 598 frames of panning and zooming
+a sheet had none over 16 ms. Entities are drawn in their own colours
+(48–94 % of entities on real sheets carry one) and solid hatches are filled,
+as in AutoCAD.
 
 ## Quick start
 
@@ -130,8 +159,10 @@ print(report.guvenilir_kiris_sayisi, "paired beam candidates")
 ```
 
 A Qt desktop interface is available with `pip install -e ".[gui]"` and
-`pafta-gui`: select a region around one floor plan (or declare that the whole
-file is one plan), choose the unit or calibrate with two points, analyse.
+`pafta-gui`: pick a floor plan from the Plan list (shown when the file holds
+several) or select a region by hand (or declare that the whole file is one
+plan), choose the unit, calibrate with two points or accept a label-scale
+suggestion, analyse.
 
 Measuring accuracy on your own drawing: mark ground truth in AutoCAD with
 [`tools/gt_isaretle.lsp`](tools/gt_isaretle.lsp), then run
@@ -156,6 +187,9 @@ DXF / DWG ──► reader (ezdxf; ACadSharp sidecar for DWG)
 | `pafta/kiris.py` | Beam pairing, label association, contextual evidence |
 | `pafta/aks.py` | Source grid axes and labels |
 | `pafta/birim.py`, `pafta/kalibrasyon.py` | Unit evidence and explicit calibration |
+| `pafta/etiket_olcek.py` | Scale and column-layer suggestion from section labels |
+| `pafta/plan_bolge.py` | Titled floor plans in whole-project files |
+| `gui/app.py` | Qt viewer and analysis front end |
 | `tools/benchmark.py` | Ground-truth matching (one-to-one, greedy by distance) |
 
 Principles applied throughout: every reported element carries its source
@@ -179,14 +213,33 @@ physical checks run only when the unit and the drawing scope are established.
   multi-loop hatch boundaries as element outlines.
 - Beam-pairing rules in `pafta/kiris.py` are heuristic and large; new rules are
   accepted only with metamorphic and benchmark evidence.
+- The plan finder needs drawing titles; architectural "KAT PLANI" titles are
+  listed with formwork plans. Its frames were checked by eye on two files only.
+- Label-scale suggestions read modelspace shapes only (labels inside blocks
+  are not used); 51 of 128 real files got no suggestion.
 - Validated on macOS, Python 3.11+. The DWG sidecar must be built per platform.
 
 ## Tests
 
 ```bash
-pytest              # 737 unit and synthetic regression tests (~11 s)
-pytest -m gercek    # metamorphic tests on private real drawings (~8 min)
+pytest              # 756 unit and synthetic regression tests (~21 s)
+pytest -m gercek    # metamorphic tests on private real drawings (~5 min)
 ```
+
+## Project history
+
+SCA grew out of `pafta_araci` ("drawing-sheet tool"), first shared in
+November 2026 as a DXF cleaner and grid-axis generator (the `main` branch up
+to PR #1). From late November 2026 it was audited and rebuilt as a drawing-review
+tool: unit and scope gates, source-handle provenance, nested blocks, DWG
+reading, ground truth and real-drawing regression, then the desktop
+interface. The repository and the Python package keep the original name;
+the CLI commands are still `pafta-temizle` / `pafta-aks`.
+
+[`structural-cad-analyzer-audit`](https://github.com/serhanapak/structural-cad-analyzer-audit)
+is a single-commit source snapshot from 28 November 2026, made for an
+external code audit. It is kept for reference only and is superseded by this
+repository.
 
 ## License
 
