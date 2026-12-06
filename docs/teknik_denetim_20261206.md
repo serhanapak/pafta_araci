@@ -849,3 +849,25 @@ Eşdeğerlik: G01, G02, G16 ve P045'te eski ve yeni sahne aynı. Kayıtların ka
 Kalan duraklamalar 0,3–0,7 s. Bunlar ezdxf'in büyük dosyayı tek C çağrısında çözmesinden ve tek tam GC taramasından geliyor.
 
 Ön filtre: G02'de çıkarma ayrıştırmayı 5,0 s'den 4,6 s'ye indiriyor ve çıkarılan blokları belleğe hiç almıyor. Analizin 2,1 s'lik maliyeti çıkarma kararından önce ödendiği için, eşiği değiştirmek süre kazandırmaz, yalnız bellek kaybettirir. Kazanç ancak analizin kendisi hızlandırılırsa gelir; bu açık bir iş. Erişilebilirlik mantığı korunarak yapılmalı, çünkü yanlış bir hızlandırma kullanılan bir bloğu silebilir.
+
+## §23 Analiz: yazı harf yolları her farklı metin için bir kez
+
+Tek plan seçilmiş G02 analizinde (profilsiz ölçüm) en büyük aşamalar şunlardı:
+- bölge önerileri: 5,6 s;
+- kiriş etiket eşleştirme: 4,2 s; bunun 3,0 s'i yazı zarfı hesabı (`_text_kontrol_zarfi_wcs`, her TEXT'in harf şekilleri yola çevriliyor);
+- `KatPaftasi.__init__`: 3,8 s;
+- kesit notu bağlama: 2,6 s.
+
+Yazı zarfı 12 977 kez isteniyordu. Bunlarda yalnız 9 618 farklı nesne ve 2 864 farklı (metin, font, boy, hizalama, uzunluk) birleşimi var.
+
+Değişiklik: yerleştirilmemiş harf yolu bu birleşimle önbelleğe alınıyor, yerleşim matrisi her nesneye ayrıca uygulanıyor. Bu, `text2path.make_path_from_entity`'nin iki adımının aynısı. `transform` yeni bir yol döndürdüğü için önbellekteki yol hiç değişmiyor. Önbellek en çok 50 000 kayıt tutuyor.
+
+Doğrulama:
+- G01, G02, G16 ve P045'teki 48 236 TEXT'in zarfı ezdxf'in kendi hesabıyla birebir aynı.
+- G02 tam plan raporu da aynı; tek farklar geçici klasör yolu ve DWG çeviricisinin çıktı boyutu (çevirici her koşuda birkaç bayt farklı dosya yazıyor).
+- `-m gercek` geçiyor.
+- Süre 18,9 s'den 17,2 s'ye indi.
+
+Bırakılanlar:
+- **INSERT sınırları:** 47 INSERT, 2,3 s. Blok kutusundan dönüşümle türetilen kutu, ezdxf'in dönüştürülmüş yaprak nesnelerden bulduğu kutuyla bit düzeyinde aynı değil (yay ve daire kontrol noktaları farklı aritmetikle çıkıyor).
+- **GC duraklatma:** analizde yalnız %3 kazandırıyor, bellek riskine değmez.
