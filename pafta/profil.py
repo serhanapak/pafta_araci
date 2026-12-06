@@ -1298,6 +1298,38 @@ def _assign_structural_plan_memberships(proposal_report, report, role_summary,
     )
 
 
+_BOLGE_ONERI_ONBELLEGI = {}
+
+
+def _onbellekli_bolge_onerileri(doc):
+    """``_drawing_region_proposals`` once per unchanged source document.
+
+    The proposals describe the whole modelspace and do not depend on the
+    analysed region or report, yet the GUI's clean and axis passes each
+    rebuilt them (G02 plan: about half of the axis pass). The key holds the
+    document identity and its entity counts, so an added or deleted entity
+    recomputes; callers get a deep copy and cannot alter the cached value.
+    """
+    import copy
+    import weakref
+
+    try:
+        key = (id(doc), len(doc.entitydb), len(doc.modelspace()))
+    except (AttributeError, TypeError):
+        return _drawing_region_proposals(doc)
+    cached = _BOLGE_ONERI_ONBELLEGI
+    ref = cached.get("ref")
+    if cached.get("key") == key and ref is not None and ref() is doc:
+        return copy.deepcopy(cached["value"])
+    value = _drawing_region_proposals(doc)
+    cached.clear()
+    try:
+        cached.update(key=key, ref=weakref.ref(doc), value=value)
+    except TypeError:
+        return value
+    return copy.deepcopy(value)
+
+
 def build_region_profile(doc, region, report, selected_roles=None, *, record_limit=3000):
     """Summarize selected-layer geometry visible in the source and consumed by analysis.
 
@@ -1566,7 +1598,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
     } & set(context_types)
     mixed_context = bool(plan_contexts and secondary_contexts)
     secondary_context_present = bool(secondary_contexts)
-    region_proposals = _drawing_region_proposals(doc)
+    region_proposals = _onbellekli_bolge_onerileri(doc)
     _assign_structural_plan_memberships(
         region_proposals, report, role_summary, selected_roles, region
     )
