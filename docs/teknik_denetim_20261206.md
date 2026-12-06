@@ -251,8 +251,8 @@ Varyantlar yalnızca scratchpad'e yazıldı. Doğru bir sistemde dört satır ay
 9. **README genel olarak dürüst**: iç içe INSERT ve XCLIP desteklenmediğini
    (`README.md:73-74, 113`) ve DWG'nin isteğe bağlı ACadSharp ile okunduğunu söylüyor.
    Eksik: varsayılan akışın Türk statik paftalarında birim kapısında durduğu bilgisi.
-10. **Depo hijyeni:** `kolon.py.onceki`, `pafta_araci.zip` (2,4 MB), `build/`, `boz.py`,
-    `incele.py`, `testle.py`, `uret_*.py` kökte. `TASKS.md` 158 KB; yeni bir oturumun
+10. **Depo hijyeni:** `kolon.py.onceki`, `pafta_araci.zip` (2,4 MB), `build/`, `testler/boz.py`,
+    `scripts/legacy/incele.py`, `scripts/legacy/testle.py`, `uret_*.py` kökte. `TASKS.md` 158 KB; yeni bir oturumun
     okuyabileceği boyutta değil.
 
 ---
