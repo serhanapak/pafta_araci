@@ -735,3 +735,24 @@ Diğer dosyalar gözle denetlenmedi; ground truth yok, bu yüzden doğruluk oran
 Bilinen sınırlar:
 - Mimari "KAT PLANI" başlıkları da plan sayılıyor (G05, G14, G15).
 - Başlığı olmayan dosyada öneri çıkmıyor.
+
+**Seçili tek planın analizi (commit 9d06e7b, 80fbbf8).** G02'den bir kat planı cm ile analiz edildi: süre 34,6 → 19,2 s, tepe bellek 1509 → 1429 MB.
+
+Yapılanlar:
+- Bölgenin kesin dışındaki nesneler ucuz ve muhafazakâr kutularla eleniyor. OCS'deki (aynalı) yazı ve yaylı polyline gibi şüpheli durumlar tam yola düşüyor.
+- Bölge dışındaki INSERT'ler patlatılmıyor.
+- Bileşen boşluk aramasında, sonucu değiştiremeyecek kutu grupları atlanıyor.
+- Kaynak notlar dikey sınıflandırmada bir kez okunuyor.
+- LINE sınır kutusu doğrudan hesaplanıyor; G02'deki 226.896 çizgide ezdxf ile bit düzeyinde aynı.
+
+Doğrulama:
+- HEAD ile tam rapor karşılaştırması: geometri, sınıflar, sayılar ve kaynak handle'lar aynı.
+- Farklar: dahili analiz-kopyası handle numaraları kaydı. Bölgenin tamamen dışındaki bir bloktan gelen "taşıyıcı blok/katman çakışması" uyarısı artık çıkmıyor; bu uyarı o bölge için yanlış alarmdı.
+- İlk sürümdeki aynalı yazı hatasını `-m gercek` ayna varyantı yakaladı. Hata düzeltildi ve birim testiyle sabitlendi.
+
+Kalan maliyetler (profilli ölçüm):
+- tüm kaynak belge üzerinde bölge profili (`_extent`, diğer türler) yaklaşık 15 s;
+- kiriş etiket eşleşmesi (`_text_kontrol_zarfi_wcs`) yaklaşık 6,5 s;
+- dışarıdaki büyük blokların sınırları 3,6 s.
+
+Tüm dosyanın tek plan olarak analizi (788 s, 2,7 GB) ölçülmedi. Plan seçici geldiği için o yol artık önerilmiyor.
