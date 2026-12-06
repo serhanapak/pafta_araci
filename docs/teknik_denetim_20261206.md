@@ -459,6 +459,14 @@ içinde ve 60 cm çevrede yalnızca donatı/kiriş yazısı var. Hiçbirinde kol
 büyük olasılıkla yanlış tıklama. Kullanıcı doğrularsa düzeltilmiş GT ile sonuç 38/38 olur.
 GT'yi sonuca göre düzeltmek yanlılık üretir; bu yüzden ham sonuç yukarıda olduğu gibi duruyor.
 
+**Kullanıcı onayı (2026-12-06):** Kullanıcı 5 noktanın her birine AutoCAD'de `GTFN` komutuyla tek tek baktı. Sonuç:
+- 2 nokta yanlış tıklama;
+- 3 nokta kirişe tıklanmış; orada kolon ya da perde yok.
+
+Hiçbiri dikey eleman değil. GT dosyasından silinmediler; kayıt `dogrulama/benchmark/H01_fn_onayi.json` dosyasında (özel).
+
+Onaylanmış GT ile dikey eleman sonucu: 38 gerçek eleman, TP 38 / FP 0 / FN 0. Ham sonuç (38/0/5) da yukarıdaki tabloda olduğu gibi duruyor. Kapsam sınırları değişmedi: tek pafta, tek plan, geliştirmede kullanılan G01 ile aynı katman standardı.
+
 **Kapsam sınırları:**
 - Tek pafta, tek plan, 38 eleman. Bu genel bir doğruluk oranı değildir.
 - Kolon/perde sınıf doğruluğu ölçülmedi: SCA 15 KOLON + 23 PERDE_ADAYI dedi, GT tür ayırmadı.
@@ -896,3 +904,47 @@ Bırakılanlar:
   - `tools/benchmark.py` Unix'e özgü `resource` modülünü koşulsuz yüklüyordu;
   - bir test Unix dosya izni değeri (0o640) bekliyordu.
 - Programın kendisinde Windows'a özgü bir hata çıkmadı. Gerçek paftalar CI'a gitmiyor.
+
+## §25 H01 holdout: dikey sınıf ve kiriş ölçümü (kullanıcı GT'si, 2026-12-06)
+
+**Kapsam:**
+- Tek pafta, tek plan bölgesi.
+- Geliştirmede kullanılan G01 ile aynı katman standardı.
+- H01'e göre hiçbir ayar yapılmadı.
+- Ham ölçüm: `dogrulama/benchmark/H01_v3.json`.
+- Sınıflı GT kopyası ve ölçümü: `dogrulama/benchmark/H01_gt_tbdy2018.dxf`, `dogrulama/benchmark/H01_v3_tbdy2018.json`. Kullanıcının GT dosyası değişmedi.
+
+**Dikey elemanlar**
+- 5 FN noktası kullanıcı onayıyla dikey eleman değil (§14 notu).
+- Bu düzeltmeyle 38 gerçek elemanın 38'i bulundu; yanlış tespit yok.
+- Ortalama merkez hatası 8,7 cm.
+
+**Kolon/perde sınıfı**
+- GT türü, paftanın kendi kesit yazılarından okundu (her `SZnn` etiketinin yanındaki `(a/b)`). Programın kararından okunmadı.
+- Ölçüt TBDY 2018 7.6.1.2: "Perdeler, planda uzun kenarının kalınlığına oranı en az altı olan düşey taşıyıcı sistem elemanlarıdır." Kaynak: Resmî Gazete 18.03.2018 sayı 30364 mükerrer, PDF s.147.
+- Bu ölçütle 23 perde, 15 kolon çıkıyor:
+  - 15 eleman 30/180 kesitli, oranı tam 6, "en az altı" olduğu için perde;
+  - 8 eleman 260/30–497/30, açıkça perde;
+  - 15 eleman 60/60–110/40, kolon.
+- Programın sınıfı 38/38 eşleşmede doğru.
+- Sınır durumu: 30/180'ler eşik değerinde. Ölçüt "altıdan büyük" olsaydı 15'i yanlış olurdu.
+- Ekim 2026'da yeni bir Bina Deprem Yönetmeliği yayımlandığına dair haber var, ama metne ulaşılamadı. Bu ölçüm yalnız 2018 metnine göre.
+
+**Kirişler** (GT: kullanıcının açıklık başına çizdiği 54 eksen çizgisi)
+- Geometrik kirişler: 77 tespit, TP 53 / FP 24 / FN 1 (P 0,69, R 0,98).
+- Bütün adaylar: 97 tespit, TP 53 / FP 44 / FN 1.
+- Kiriş tespitinin zayıf yanı fazla tespit; kaçırma neredeyse yok.
+- FP'lerin türü henüz incelenmedi. H01'e göre ayar yapılmayacak; inceleme yalnız tanı amaçlı olabilir.
+
+**Kiriş FP ön tanısı** (tanı amaçlı, ayar yapılmadı; `dogrulama/benchmark/H01_kiris_fp.json`)
+
+24 FP'nin uç ve konum dökümü:
+- **13 konsol şeklinde:** bir ucu mesnette, öbürü boşta.
+  - 12'sinin 120 cm yakınında `KZnn` kiriş etiketi var.
+  - Kullanıcı GT'yi "mesnetten mesnede" işaretlediği için konsolları büyük ihtimalle işaretlemedi.
+- **9 iki ucu da mesnette:** kolon veya perde. En yakın GT kirişten 4–9 m uzaktalar.
+  - 4'ünün yanında `KZnn` etiketi var.
+  - Bunlar GT'de atlanmış kirişler olabilir.
+- **2 iki ucu da boşta:** GT kirişe 145 cm paralel, yanlarında `DZ` (döşeme) etiketi var. Muhtemel gerçek FP.
+
+Kesin sonuç kullanıcının her birine AutoCAD'de bakmasından sonra yazılacak (`GTFP` komutu, özel `dogrulama/` altında). Etiket yakınlığı tek başına kanıt sayılmaz.

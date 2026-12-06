@@ -15,7 +15,7 @@
   ad)
 
 (defun sca:nokta (katman mesaj / p n)
-  (sca:katman katman (if (= katman "GT_PERDE") 6 3))
+  (sca:katman katman (if (= katman "GT_PERDE") 30 3))
   (setvar "PDMODE" 34) (setvar "PDSIZE" -2)
   (setq n 0)
   (while (setq p (getpoint (strcat "\n" mesaj " (Enter = bitir): ")))
@@ -28,7 +28,7 @@
 (defun c:GTP () (sca:nokta "GT_PERDE" "Perde merkezi"))
 
 (defun c:GTB (/ a b n)
-  (sca:katman "GT_KIRIS" 1)
+  (sca:katman "GT_KIRIS" 6) ; mor: statik paftalarda kiris kirmizi, doseme mavi, yazi sari
   (setq n 0)
   (while (setq a (getpoint "\nKiris ekseni baslangici (Enter = bitir): "))
     (if (setq b (getpoint a "\nKiris ekseni sonu: "))
