@@ -188,6 +188,15 @@ def eksen_uzat(p, q, merkezler, yuz_max, tol_dik, tol_uc=TOL_UC):
             p, q = q, p
             ux, uy = -ux, -uy
         nx, ny = -uy, ux
+        # A distance equal to a tolerance is accepted ("<=" contract). Real
+        # sheets carry ~1e-4 drafting noise (a 50 cm column measured 49.99995 x
+        # 50.0001), so a centre exactly at the limit fell on either side
+        # depending only on where the plan sat in WCS. A relative band of
+        # 1e-4 of each tolerance makes that decision translation-invariant.
+        slack = lambda limit: limit * 1e-4 + math.ulp(coordinate_scale) * 64
+        tol_dik_s, yuz_max_s, tol_uc_s = (
+            tol_dik + slack(tol_dik), yuz_max + slack(yuz_max), tol_uc + slack(tol_uc)
+        )
         start_t, end_t = 0.0, length
         nearest_start = nearest_end = None
         for center in merkezler:
@@ -197,11 +206,11 @@ def eksen_uzat(p, q, merkezler, yuz_max, tol_dik, tol_uc=TOL_UC):
             rx, ry = cx - p[0], cy - p[1]
             along = rx * ux + ry * uy
             across = rx * nx + ry * ny
-            if abs(across) > tol_dik:
+            if abs(across) > tol_dik_s:
                 continue
-            if -yuz_max <= along <= tol_uc and (nearest_start is None or along > nearest_start):
+            if -yuz_max_s <= along <= tol_uc_s and (nearest_start is None or along > nearest_start):
                 nearest_start = along
-            if length - tol_uc <= along <= length + yuz_max and (nearest_end is None or along < nearest_end):
+            if length - tol_uc_s <= along <= length + yuz_max_s and (nearest_end is None or along < nearest_end):
                 nearest_end = along
         if nearest_start is not None:
             start_t = nearest_start

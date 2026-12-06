@@ -10,7 +10,7 @@ from ezdxf.addons import text2path
 from ezdxf.fonts import fonts as ezdxf_fonts
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
-from pafta.geometri import ortogonal_poligon_ozellikleri
+from pafta.geometri import metin_wcs_noktasi, ortogonal_poligon_ozellikleri
 from pafta.baglam import source_text_context
 from ortak import (
     katmandakiler,
@@ -1463,6 +1463,48 @@ def _text_aabb_wcs(entity):
         return None
 
 
+def _text_yonlu_kutu_wcs(entity):
+    """Text body rectangle in the text's own direction, as four WCS corners.
+
+    The WCS AABB of a rotated label is inflated (a 30° label's AABB covers
+    the neighbouring beam strip), so adjacency tests on it depend on the
+    plan's orientation. The text is rotated into its own frame about its
+    insertion point, measured there, and the corners rotated back. For an
+    unrotated label this equals the AABB corners exactly.
+    """
+    if entity.dxftype() != "TEXT":
+        return None
+    angle = _etiket_acisi(entity)
+    aabb = _text_aabb_wcs(entity)
+    if angle is None or aabb is None:
+        return None
+    if angle == 0.0:
+        x0, y0, x1, y1 = aabb
+        return [(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)]
+    try:
+        from ezdxf.math import Matrix44
+        pivot = metin_wcs_noktasi(entity)
+        to_local = Matrix44.chain(
+            Matrix44.translate(-pivot.x, -pivot.y, 0.0),
+            Matrix44.z_rotate(-math.radians(angle)),
+            Matrix44.translate(pivot.x, pivot.y, 0.0),
+        )
+        local = entity.copy()
+        local.transform(to_local)
+        box = ezdxf_bbox.extents([local], fast=False)
+        if not box.has_data:
+            return None
+        x0, y0, x1, y1 = box.extmin.x, box.extmin.y, box.extmax.x, box.extmax.y
+        back = to_local.copy()
+        back.inverse()
+        corners = [tuple(back.transform((x, y, 0.0))) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        if not all(math.isfinite(float(v)) for c in corners for v in c[:2]):
+            return None
+        return [(float(c[0]), float(c[1]), 0.0) for c in corners]
+    except (AttributeError, TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
 def _text_kontrol_zarfi_wcs(entity):
     """Return an approximate WCS glyph-control envelope for direct TEXT.
 
@@ -2051,6 +2093,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 "etiket_ankraji_cozulemedi": not point_is_finite,
                 "entity_type": entity.dxftype(),
                 "text_aabb_wcs": _text_aabb_wcs(entity),
+                "text_yonlu_kutu_wcs": _text_yonlu_kutu_wcs(entity),
                 "text_kontrol_zarfi_wcs": _text_kontrol_zarfi_wcs(entity),
                 "font_adi": entity.font_name() if entity.dxftype() == "TEXT" else None,
                 "yukseklik": height,
@@ -2387,8 +2430,8 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             if (angle_diff <= 1.0 and text_box and label.get("entity_type") == "TEXT"
                     and text_height is not None and text_height > 0):
                 x0, y0, x1, y1 = text_box
-                body_points = ((x0, y0, 0.0), (x1, y0, 0.0),
-                               (x1, y1, 0.0), (x0, y1, 0.0))
+                body_points = label.get("text_yonlu_kutu_wcs") or (
+                    (x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0))
                 projected = _text_kiris_eksen_araliklari(body_points, p, u, n)
                 if projected is not None:
                     body_run, body_strip = projected

@@ -68,3 +68,24 @@ def test_ayna_metin_wcs_noktasi_ve_acisi():
         assert _etiket_konumu(e) == pytest.approx((-100, 50))
     assert _etiket_acisi(t) == pytest.approx((180 - 30) % 180)
     assert _etiket_acisi(mt) == pytest.approx(0)
+
+
+def test_donuk_yazinin_yonlu_kutusu_aabb_gibi_sismez():
+    """G01 normal1 30° varyantında 3 etiket, yazının WCS AABB'si şiştiği için düşüyordu."""
+    import math
+    import ezdxf
+    from pafta.kiris import _text_aabb_wcs, _text_yonlu_kutu_wcs
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    duz = msp.add_text("KZ13  (30/60)", dxfattribs={"height": 12.5, "insert": (100, 50)})
+    kutu0 = _text_yonlu_kutu_wcs(duz)
+    x0, y0, x1, y1 = _text_aabb_wcs(duz)
+    assert kutu0 == [(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)]
+    don = msp.add_text("KZ13  (30/60)", dxfattribs={"height": 12.5, "insert": (100, 50), "rotation": 30})
+    kutu = _text_yonlu_kutu_wcs(don)
+    kenar = lambda a, b: math.dist(a[:2], b[:2])
+    # The oriented box keeps the unrotated body size (length x height).
+    assert kenar(kutu[0], kutu[1]) == pytest.approx(x1 - x0, rel=1e-6)
+    assert kenar(kutu[1], kutu[2]) == pytest.approx(y1 - y0, rel=1e-6)
+    a0, b0, a1, b1 = _text_aabb_wcs(don)
+    assert (b1 - b0) > 3 * (y1 - y0)  # the AABB is inflated, the oriented box is not

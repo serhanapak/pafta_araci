@@ -47,6 +47,5 @@ def test_gercek_plan_temsil_ve_donusum_invaryansi(meta, vaka):
         assert r["sinif"] == taban["sinif"], ad
         assert (r["kiris_g"], r["kiris_b"]) == (taban["kiris_g"], taban["kiris_b"]), ad
         assert r["kiris_imza_farki"] == 0, ad
-        if ad.startswith("blok"):
-            # Labels inside a block must resolve exactly as in modelspace.
-            assert r["etiketli"] == taban["etiketli"], ad
+        # Beam labels (section notes) must survive every representation change.
+        assert r["etiketli"] == taban["etiketli"], ad
