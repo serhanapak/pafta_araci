@@ -21,6 +21,9 @@ from __future__ import annotations
 
 import re
 from array import array
+# Bound at import: tests replace subprocess.run with fake DWG sidecars, and
+# the filter's own child process must not be routed to them.
+from subprocess import run as _subprocess_run
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -470,7 +473,7 @@ def _ayri_surecte_ayikla(kaynak, hedef) -> OnFiltreSonucu:
     import sys
     isaret = _isaret_tanimi()
     try:
-        done = subprocess.run(
+        done = _subprocess_run(
             [sys.executable, "-I", str(Path(__file__).resolve()), str(kaynak), str(hedef),
              isaret[0], *isaret[1]],
             capture_output=True, text=True, timeout=600, check=True,
