@@ -948,8 +948,8 @@ Bırakılanlar:
 - **2 iki ucu da boşta:** GT kirişe 145 cm paralel, yanlarında `DZ` (döşeme) etiketi var. Muhtemel gerçek FP.
 
 **Kullanıcı kararı (2026-12-06):** Kullanıcı 24 tespitin her birine AutoCAD'de `GTFP` komutuyla baktı. Cevaplar `dogrulama/benchmark/H01_fp_cevap.txt` dosyasında. Sonuç:
-- 17'si gerçek kiriş, işaretlemede atlanmış;
-- 7'si konsol kiriş;
+- 18'i gerçek kiriş, işaretlemede atlanmış;
+- 6'sı konsol kiriş;
 - yanlış tespit yok.
 
 Ön tanıda "muhtemel gerçek FP" dediğim 2 tespit de gerçek kiriş çıktı (1 kiriş, 1 konsol). Etiket ve uç dökümüne dayanan tahmin bu ikisinde yanılmıştı.
