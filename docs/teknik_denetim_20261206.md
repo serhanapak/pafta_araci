@@ -773,3 +773,35 @@ Ek düzeltme: sahnenin en dış kenarındaki geometri (örneğin pafta çerçeve
 Maliyet: kare süresi G02 medyan 4,5 → 5,2 ms, G01 ve P013 değişmedi; G02 açılış belleği değişmedi.
 
 P045 çıktısı kullanıcının AutoCAD tarifiyle karşılaştırıldı ve uyumlu: kirişler gri, aks üstündeki kısımları kırmızı, aks balonları sarı.
+
+## §20 Etiket ölçeği: kolonun kendi etiketi, daha yakındaki kiriş etiketinin arkasında
+
+Analiz edilemeyen 51 dosyanın içeriği okundu (en büyük yazılar ve katman adları; `ne_bu.py`).
+
+Bunların çoğu kat kalıp planı değil:
+- perde ve kiriş donatı detayları;
+- metraj ve malzeme tabloları;
+- kolon ve temel aplikasyon planları;
+- mimari paftalar;
+- çelik detaylar;
+- boş bir dosya.
+
+Bu dosyalarda durmak doğru.
+
+Gerçek kayıp 7 Sta4CAD kalıp planıydı ("ZEMIN KAT KALIP PLANI (1/50)", katmanlar `COLUMN` ve `BEAM`). Bu planlarda kiriş etiketi `KZ02 (25/60)`, kolonun kendi `(70/30)` etiketi kadar ya da ondan daha yakındaydı. Eşleştirici yalnız en yakın yazıya baktığı için oran tutmuyor ve eşleşme kayboluyordu.
+
+Değişiklik: arama yarıçapındaki yazılardan, iki kenarda da %2 içinde tutan ve standart ölçeğe oturan en yakın yazı alınıyor. Diğer kurallar aynı: en az 5 konum, rakipsiz ölçek, kullanıcı onayı.
+
+128 dosyada eski ve yeni kod aynı belge üzerinde karşılaştırıldı (`etiket_karsilastir.py`):
+- öneri sayısı 72 → 79;
+- yeni öneri alan 7 dosyanın hepsi 1/50 metre; bu, kendi başlıklarındaki "(1/50)" ile ve 50 cm kolon geometrisiyle uyumlu;
+- var olan önerilerden hiçbiri kaybolmadı ve hiçbirinin ölçeği değişmedi;
+- yeni çelişki çıkmadı.
+
+G16'da ölçek aynı kaldı, kolon katmanı `CAM`'dan `COLUMN4`'e geçti. `CAM` şekilleri iç içe 55×260 ve 49×254 cm dikdörtgenler, yani pencere çerçeveleri; bu katman önceden 122 sahte "kolon" veriyordu. `COLUMN4` 35×80 ve 50×50 kolonlar ile 30×180 perdelerden oluşuyor; şimdi 18 eleman çıkıyor ve bu sayı plan bulucunun saydığıyla aynı.
+
+Uçtan uca: 8 dosyanın hepsi onaylı etiket ölçeğiyle analiz edildi (25–33 kolon), kaynaklar değişmedi.
+
+Analiz edilebilen dosya sayısı 77 → 84 / 128. Bu bir doğruluk ölçüsü değildir.
+
+Açık: bu Sta4CAD planlarında `AXIS2` katmanı olduğu halde kaynak aks sayısı 0 çıkıyor.

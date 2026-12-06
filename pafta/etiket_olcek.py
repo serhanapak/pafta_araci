@@ -158,21 +158,25 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         uzun, kisa = max(x1 - x0, y1 - y0), min(x1 - x0, y1 - y0)
         gx, gy = math.floor(cx / hucre), math.floor(cy / hucre)
+        # A column's own label often sits as close as a beam label ("KZ02
+        # (25/60)") next to it; take the nearest label that fits the shape on
+        # both sides and snaps to a standard scale, not merely the nearest.
         en_yakin = None
         for i in (-1, 0, 1):
             for j in (-1, 0, 1):
                 for etiket in izgara.get((gx + i, gy + j), ()):
                     d = math.dist((cx, cy), etiket[:2])
-                    if d <= _ARAMA_KATSAYISI * uzun and (en_yakin is None or d < en_yakin[0]):
-                        en_yakin = (d, etiket)
-        if en_yakin is None:
-            continue
-        _, (_, _, uzun_cm, kisa_cm, metin) = en_yakin
-        r1, r2 = uzun_cm / uzun, kisa_cm / kisa
-        if abs(r1 - r2) / max(r1, r2) > _ORAN_TOLERANSI:
-            continue
-        olcek = _standart_olcege_oturt((r1 + r2) / 2)
-        if olcek is not None:
+                    if d > _ARAMA_KATSAYISI * uzun or (en_yakin is not None and d >= en_yakin[0]):
+                        continue
+                    _, _, uzun_cm, kisa_cm, metin = etiket
+                    r1, r2 = uzun_cm / uzun, kisa_cm / kisa
+                    if abs(r1 - r2) / max(r1, r2) > _ORAN_TOLERANSI:
+                        continue
+                    olcek = _standart_olcege_oturt((r1 + r2) / 2)
+                    if olcek is not None:
+                        en_yakin = (d, metin, uzun_cm, kisa_cm, olcek)
+        if en_yakin is not None:
+            _, metin, uzun_cm, kisa_cm, olcek = en_yakin
             eslesmeler.append(EtiketEslesmesi(katman, tur, x0, y0, x1, y1, metin, uzun_cm, kisa_cm, olcek))
 
     # A pline and a hatch drawn on the same column are one observation.

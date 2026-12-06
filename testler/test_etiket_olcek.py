@@ -77,3 +77,22 @@ def test_unit_stop_carries_suggestion_and_accepting_it_analyses(tmp_path):
     assert rapor.kolon_sayisi == 8
     # Calibration from labels is not physical verification.
     assert rapor.fiziksel_on_kontrol_durumu != "DOGRULANDI"
+
+
+def test_column_label_is_found_behind_a_nearer_beam_label(tmp_path):
+    """Sta4CAD sheets put 'KZ02 (25/60)' beam labels closer to a column than
+    its own '(70/30)' label (7 real formwork plans got no suggestion)."""
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 1
+    doc.layers.add("COLUMN")
+    msp = doc.modelspace()
+    for i in range(8):
+        x, y = i * 500 / OLCEK, 0.0
+        w, h = 70 / OLCEK, 30 / OLCEK
+        msp.add_lwpolyline([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], close=True,
+                           dxfattribs={"layer": "COLUMN"})
+        msp.add_text(f"KZ{i:02d}  (25/60)", height=0.002, dxfattribs={"insert": (x + w / 2, y + h * 1.1)})
+        msp.add_text("(70/30)", height=0.002, dxfattribs={"insert": (x + w / 2, y - h * 1.4)})
+    oneri = etiket_olcek_onerisi(doc)
+    assert oneri.durum == "ONERI" and oneri.cm_per_birim == OLCEK and oneri.kolon_katmani == "COLUMN"
+    assert {e.etiket for e in oneri.eslesmeler} == {"(70/30)"}
