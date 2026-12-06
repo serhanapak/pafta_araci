@@ -1021,3 +1021,32 @@ Ham sonuç (53/24/1) yukarıda olduğu gibi duruyor. `BELIRSIZ` güvenle verilen
 - **Merkez hatası:** Anlamsız (~0). GT noktaları programın kendi noktaları olduğu için ölçülemiyor.
 
 **Yanlılık:** İnceleme modunda GT programın çıktısından başlar. Program ile kullanıcının birlikte kaçırdığı bir eleman bu ölçümde görünmez; bunu ham çizim taraması kısmen kapatıyor. Bu sonuç körlemesine işaretlenmiş bir GT ile aynı ağırlıkta sayılmamalı.
+
+## §28 P047'den çıkan iki düzeltme (2026-12-07)
+
+P047 bu iki düzeltmede kullanıldığı için **artık holdout değil**. Sonuçları "düzeltme sonrası aynı pafta" diye okunmalı. Bağımsız doğruluk için yeni bir pafta gerekir.
+
+**1. T birleşiminde üst üste binen karşı kiriş yüzü** (`pafta/kiris.py`)
+- **Durum:** Bir kirişe yandan başka bir kiriş bağlanıyor.
+  - Yakın yüz birleşim genişliği kadar kesik; program bunu zaten birleştiriyordu.
+  - Karşı yüz iki LINE olarak çizilmiş ve parçalar birleşim genişliği (25 cm) kadar üst üste biniyor. Ortak uçları yok.
+  - Bu parçalar birleştirme adayına hiç girmiyordu. Sonuç olarak kiriş tek çift olmadı; yüzleri 3 ayrı "belirsiz" tek çizgi adayı olarak çıktı.
+- **Değişiklik:** Aynı katmanda ve aynı hatta olup en fazla bir kiriş genişliği kadar üst üste binen parçalar aynı yüz sayılıyor. Daha uzun örtüşmeler ve farklı katmanlar eskisi gibi ayrı kalıyor.
+- **Testler:** 3 yeni test. Asıl test eski kodda düşüyor; iki koruma testi ikisinde de geçiyor.
+- **Etki:**
+  - P047: geometrik kiriş 36 → 38, belirsiz 6 → 0.
+  - H01: geometrik kirişler aynı. Bir kirişin 3 tek yüz adayı, yüzlerin tam ortasında tek bir (yine belirsiz) adaya indi; toplam aday 97 → 95.
+
+**2. Döndürülmüş dikdörtgen kolonlar** (`pafta/geometri.py`)
+- **Durum:** P047'nin eğik kenarındaki 4 adet 30/70 kolon, köşe koordinatları DWG'de yuvarlandığı için kesin dikdörtgenden 10⁻⁵ bağıl (4 mikron) sapıyor. "Kesit ölçüsü doğrulanamadı" deniyordu.
+- **Değişiklik:** Dikdörtgen toleransı 10⁻⁹'dan 10⁻⁴'e çekildi: 70 cm'de 0,07 mm, yaklaşık 0,006°.
+- **Değişen test:** Mevcut eğik dörtgen testi 1 mikronluk bir kaymayı reddettiğini doğruluyordu. Bu değer çizim hassasiyetinin altında olduğu için test 0,1 mm'lik çizilmiş bir eğiklikle güncellendi; amacı (eğik dörtgeni reddetmek) korunuyor.
+- **Yeni test:** P047'deki köşe değerleriyle döndürülmüş kolon testi. Eski kodda düşüyor.
+- **Etki:** P047'de sınıf 21/25 → 25/25. H01 değişmedi.
+
+**P047 ölçümü** (`dogrulama/benchmark/P047_v2_*.json`)
+- **Kullanıcı GT'si (42 çizgi):** kiriş 38/0/4.
+- **Düzeltilmiş GT kopyası** (`P047_gt_duzeltilmis.dxf`, kullanıcı dosyası değişmedi):
+  - kullanıcının "kiriş" dediği 6 çizgi iki kirişin yüz çizgileriydi (aralarında 25 cm); bunlar 2 orta çizgiyle değiştirildi;
+  - sonuç: dikey 25/25, sınıf 25/25, kiriş 38/0/0.
+- Yanlılık notu §27 geçerli: GT inceleme modunda oluşturuldu.
