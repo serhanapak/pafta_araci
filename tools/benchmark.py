@@ -32,7 +32,11 @@ import math
 import sys
 import tempfile
 import time
-import resource
+
+try:
+    import resource
+except ImportError:  # Windows has no Unix resource module; peak memory is then not reported.
+    resource = None
 from collections import Counter
 from pathlib import Path
 
@@ -166,8 +170,11 @@ def calistir(args):
         ham_per_cm = kp.ayar.olcek_modeli.ham_birim_per_cm
     sure = time.perf_counter() - t0
     # macOS reports ru_maxrss in bytes, Linux in kilobytes.
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    tepe_mb = rss / 1e6 if sys.platform == "darwin" else rss / 1e3
+    if resource is None:
+        tepe_mb = None
+    else:
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        tepe_mb = rss / 1e6 if sys.platform == "darwin" else rss / 1e3
 
     det_v = [{"merkez": tuple(map(float, x["merkez"][:2])), "kisa_kenar": x.get("kisa_kenar"),
               "source_contour_wcs_raw": x.get("source_contour_wcs_raw"), "sinif": x["sinif"],
@@ -190,7 +197,7 @@ def calistir(args):
 
     sonuc = {
         "dosya": Path(args.gt).name, "bolge": region, "birim": args.birim,
-        "sure_s": round(sure, 2), "tepe_rss_mb": round(tepe_mb, 1),
+        "sure_s": round(sure, 2), "tepe_rss_mb": None if tepe_mb is None else round(tepe_mb, 1),
         "dikey": {**_metrik(len(gt_v), len(det_v), len(vm)),
                   "sinif_dogru_eslesen_icinde": sinif_dogru,
                   "eslesen_sca_sinif_dagilimi": dict(Counter(det_v[j]["sinif"] for _, j, _ in vm)),
