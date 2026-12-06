@@ -70,8 +70,11 @@ bir analiz alanı seçer. Örneğin `pafta-aks giris.dxf sonuc.dxf --birim mm
 ile yapılır. Bölge çizim birimindedir ve kendi başına birim kanıtı değildir.
 Yalnızca sınır kutusu bütünüyle bölgeye giren desteklenen nesneler alınır;
 sınırı kesen, sınırı hesaplanamayan ve desteklenmeyen nesneler dışlanır.
-Rapor, dışlanan nesne türlerini ve nedenlerini içerir. Doğrudan INSERT
-yerleşimleri dönüştürülür; iç içe INSERT ve kırpılmış bloklar desteklenmez.
+Rapor, dışlanan nesne türlerini ve nedenlerini içerir. INSERT yerleşimleri
+iç içe 16 seviyeye kadar dönüştürülür (tam INSERT zinciri raporlanır); kolon
+katmanında birden fazla ayrık ayak izi taşıyan bloklar plan kabı sayılıp
+modelspace gibi analiz edilir. Kırpılmış (XCLIP) bloklar desteklenmez ve
+blok içinden gelen kiriş sınırlarına kiriş etiketi eşleştirilmez.
 Bölge seçildiğinde çıktı kaynak dosyadan farklı olmalıdır.
 
 Python içinden:
@@ -105,12 +108,26 @@ pytest
 
 ## Teknik kapsam ve sınırlar
 
+**Analiz kapsamı.** Fiziksel ölçüler ve TBDY ön taraması yalnızca analiz
+kapsamı doğrulanmışsa üretilir: bir analiz bölgesi seçildiğinde veya dosyanın
+tek bir kat planı olduğu `--tek-plan` / `kapsam_onayli=True` ile beyan
+edildiğinde. Bölgesiz tam paftada (plan + kesit + detay veya mimari pafta)
+eleman sayıları tüm dosyadaki geometrik adaylardır, kat bazında eleman adedi
+değildir. Türk statik paftalarında sık görülen "başlık mm, çizim cm" durumunda
+otomatik birim kararı verilmez; birim açıkça seçilmelidir.
+
+**Doğruluk.** Eleman bazında doğruluk yalnızca insan ground truth'u ile
+`tools/benchmark.py` kullanılarak ölçülür (`docs/ground_truth_rehberi.md`).
+Ölçülmüş bir doğruluk oranı yayımlanana kadar bu araç bir inceleme
+yardımcısıdır; yazılım testi sayısı doğruluk göstergesi değildir. Yazılı kiriş
+kesit notları ("30/60") Türk pratiğine göre cm kabul edilir.
+
 Analiz, DXF geometrisini ağırlıklı olarak WCS/plan XY izdüşümünde işler.
 Desteklenen kaynaklar arasında LINE, doğrulanabilir kapalı LWPOLYLINE ve
 eski POLYLINE kesitleri, CIRCLE, bazı tek kapalı polyline HATCH sınırları,
 seçili INSERT içindeki desteklenen doğrudan çocuk geometri ve kiriş için
 paralel çizgi çiftleri bulunur. Bu biçimlerin desteklenmesi, çizimin fiziksel
-eleman türünü doğrulamaz. Eğrisel, çok yollu/boşluklu HATCH, iç içe INSERT,
+eleman türünü doğrulamaz. Eğrisel, çok yollu/boşluklu HATCH,
 XCLIP, dinamik blok ve diğer çözümlenemeyen örnekler kapsam uyarısı veya
 belirsiz kayıt olarak kalabilir; tüm CAD semantiği çözümlenmiş sayılmaz.
 

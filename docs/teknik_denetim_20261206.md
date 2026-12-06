@@ -390,3 +390,49 @@ Ham sonuç: `dogrulama/claude_denetim_20261206/sonuclar_cm.jsonl`. Otomatik katm
   Bölgesiz tam paftada 101 dikey ve 1.076 kiriş adayı çıkıyor: aynı paftadaki diğer kat
   planları, kesitler ve detaylar ayrılmadan sayılıyor. **Bölgesiz eleman sayıları mühendislik
   anlamı taşımıyor**; rapor bunu sayıların yanında açıkça söylemeli (P0 #3).
+
+---
+
+## 13. İkinci tur (aynı gün): gerçek pafta metamorfik testleri ve düzeltmeler
+
+Ground truth gerektirmeyen yöntem: gerçek bir planın bölge içeriği alınır ve aynı
+geometri taşınır, döndürülür (90°, 30°), aynalanır, ×10 ölçeklenir (cm→mm), tek/iç içe
+bloğa sarılır. Doğru bir program aynı elemanları bulmalıdır. Vakalar: G01 zemin, G01
+normal1, K100 (kalibrasyonlu). Betik: `dogrulama/claude_denetim_20261206/metamorfik.py`;
+kalıcı regresyon: `pytest -m gercek` (yerel veri yoksa atlanır).
+
+### Bulunan ve düzeltilen hatalar
+
+| # | Hata (gerçek paftada) | Kök neden | Düzeltme | Kanıt |
+|---|---|---|---|---|
+| 1 | İç içe blokta 0 eleman; tek blokta K100'ün 18 kolonu kayıp, etiketler görülmüyor | `bolge.py` tek seviye açıyor; kolon katmanı ve yazılar anonim blokta kalıyor | Özyinelemeli açma (zincir, katman-0 mirası, döngü/derinlik koruması); ≥2 ayrık kolon ayak izi taşıyan blok = plan kabı → modelspace; açılan yazılar etiket aramasına salt-okunur görünümle verildi | `test_blok_temsil_invaryansi.py` (eski kodda 4/4 başarısız) |
+| 2 | Aynı kiriş cm paftada etiketle eşleşiyor, mm paftada eşleşmiyor (KZ25) | Yazılı kesit notu analiz biriminde yorumlanıyordu (4 yer) | `KESIT_NOTU_BIRIMI = "cm"` | `test_yazili_kesit_notu_...` |
+| 3 | K100 90° döndürülünce B-B kesit çizgisi çiftleri ana plan kirişi oldu (yanlış pozitif) | Kesit kümesinde her aday kendi p→q yönüyle çerçeveleniyordu; düşeye yakın çizgilerde sıra gürültüyle değişiyor | Antiparalel adaylar tohum çerçevesine çevriliyor | `test_kesit_kumesi_aday_yonunden_bagimsiz` (eski kodda 2/4 başarısız) |
+| 4 | Aynalanınca tüm kiriş etiketleri kayboldu | (0,0,−1) normalli yazılar reddediliyor; MTEXT noktası 6 yerde yanlışlıkla OCS'den geçiriliyordu | `geometri.metin_wcs_noktasi`; ±Z kabul; −Z'de açı 180°−θ | `test_ayna_metin_wcs_noktasi_ve_acisi` |
+| 5 | Mimari paftalarda 89 ve 11 TBDY uyarısı | Kapı yalnız birim tutarlılığına bakıyordu | `kapsam_onayli` / bölge olmadan fiziksel ön tarama yok, `KAPSAM_DOGRULANMADI`; CLI `--tek-plan` | `test_kapsam_dogrulanmadan_...`; 21 dosyada G06 89→0, G15 11→0 |
+| 6 | Ayna bloklar 981 UYARI | Normal CAD işlemi uyarı sayılıyordu | BILGI, blok adı başına tek kayıt | G04 981→40 kayıt |
+
+Reddedilen yaklaşım: kapsamı "bölge önerisi sayısı ≥2" ile otomatik belirlemek. Ölçüm:
+sentetik tek plan 8 öneri, gerçek çok planlı G01 4 öneri → güvenilmez sinyal, kullanılmadı.
+
+### Metamorfik sonuç (son durum)
+
+| Vaka | taşıma | 90° | 30° | ×10 | ayna | tek blok | iç içe blok |
+|---|---|---|---|---|---|---|---|
+| G01 zemin | = | = | = | = | dikey 2 sınıf farkı, kiriş 2 imza | dikey =, kiriş 2 imza, kiriş etiketi yok | tek blokla = |
+| G01 normal1 | = | = | = | = | dikey 2 sınıf farkı | dikey =, kiriş =, kiriş etiketi yok | tek blokla = |
+| K100 | = | = | = | **3 belirsiz kiriş imzası** | = | = (kiriş etiketi yok) | = |
+
+"=" : dikey eleman kaynak handle + sınıf imzası ve kiriş sayıları tabanla aynı.
+
+### Açık kalanlar
+- K100 ×10: iki tekil belirsiz çizgi (20 cm aralıklı) ölçekli varyantta bir çifte dönüşüyor;
+  çok küçük koordinatlı pafta (1 cm = 0,0002 birim). Kök neden bulunamadı.
+- Blok içinden gelen kiriş sınırlarına kiriş etiketi eşleşmiyor: etiket kuralı kaynak
+  handle'dan blok tanımı koordinatına gidiyor; WCS kopyası kullanılmalı.
+- LINE ile çizilmiş K100 kolonlarında kesit ölçüsü raporlanmıyor (`kisa_kenar = 0`).
+- Bölgesiz tam pafta analizinde plan kabı blokları açılmıyor (yalnız bölge yolunda).
+- Hâlâ **eleman bazında ground truth yok**: `tools/benchmark.py` + `docs/ground_truth_rehberi.md`
+  hazır; H01 holdout kopyası `test_verileri/holdout/H01.dwg` (SCA bu dosyada çalıştırılmadı).
+
+Test paketi: 692 passed (varsayılan), `-m gercek` 3 passed.
