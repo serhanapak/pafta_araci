@@ -1,4 +1,5 @@
 import math
+from collections import defaultdict
 import re
 import statistics
 import time
@@ -1927,9 +1928,65 @@ def _ikinci_asama_etiket_kaniti(candidates, labels, frames, label_edges, region,
             ]
 
 
+class _WcsKaynakCozucu:
+    """Resolve a source handle to an entity whose coordinates are WCS.
+
+    A direct modelspace entity is returned as is. A handle that belongs to a
+    block definition (block coordinates) is resolved only through the region
+    document's recorded WCS copy (``_bolge_kaynak_insert``) and only when the
+    copy is unique: a block placed several times leaves the handle ambiguous
+    and it stays unresolved.
+    """
+
+    def __init__(self, source_doc, analysis_doc=None):
+        self.source_doc = source_doc
+        try:
+            self.model_handles = {e.dxf.handle for e in source_doc.modelspace()}
+        except (AttributeError, TypeError):
+            self.model_handles = set()
+        self.analysis_doc = analysis_doc
+        flattened = getattr(analysis_doc, "_bolge_kaynak_insert", {}) if analysis_doc is not None else {}
+        aliases = getattr(analysis_doc, "_bolge_kaynak_handle", {}) if analysis_doc is not None else {}
+        reverse = defaultdict(list)
+        for analysis_handle in flattened:
+            source_handle = aliases.get(analysis_handle)
+            if source_handle:
+                reverse[str(source_handle)].append(analysis_handle)
+        self.reverse = reverse
+        self.flattened = flattened
+
+    def __call__(self, handle):
+        """Return (entity, provenance) or (None, reason)."""
+        handle = str(handle)
+        entity = self.source_doc.entitydb.get(handle)
+        if entity is not None and entity.dxf.handle in self.model_handles:
+            return entity, "MODELSPACE"
+        copies = self.reverse.get(handle, ())
+        if len(copies) == 1:
+            copy = self.analysis_doc.entitydb.get(copies[0])
+            if copy is not None:
+                return copy, "INSERT_ZINCIRI_WCS_KOPYASI"
+        return None, ("INSERT_KOPYASI_TEKIL_DEGIL" if copies else "MODELSPACE_DISI_VEYA_BULUNAMADI")
+
+    def insert_zinciri(self, entity):
+        record = self.flattened.get(entity.dxf.handle)
+        return list(record.get("insert_zinciri", ())) if record else []
+
+    def flattened_lines(self, layers):
+        if self.analysis_doc is None:
+            return []
+        return [e for e in self.analysis_doc.modelspace().query("LINE")
+                if e.dxf.handle in self.flattened and e.dxf.layer in layers]
+
+    def source_handle(self, entity):
+        if entity.dxf.handle in self.flattened:
+            return str(getattr(self.analysis_doc, "_bolge_kaynak_handle", {}).get(entity.dxf.handle, ""))
+        return entity.dxf.handle
+
+
 def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                               analysis_unit=None, olcek_modeli=None,
-                              geometric_tolerance=0.0):
+                              geometric_tolerance=0.0, analysis_doc=None):
     """Conservative source-label association; unsupported provenance stays unknown.
 
     A label is associated only when both its source text and all beam boundary
@@ -1942,9 +1999,10 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
     dimension agrees with the measured raw width under the caller's scale
     hypothesis. That association evidence does not validate the scale or the
     physical beam.
-    INSERT child annotations are deliberately left unresolved because their
-    source WCS and placement chain are not currently carried into this path.
+    Boundary lines from a block definition are used only through their unique
+    recorded WCS copy in ``analysis_doc`` (see ``_WcsKaynakCozucu``).
     """
+    resolve = _WcsKaynakCozucu(source_doc, analysis_doc)
     try:
         source_msp = source_doc.modelspace()
         model_handles = {e.dxf.handle for e in source_msp}
@@ -2076,13 +2134,15 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             ))
         entities = []
         if eligible:
-            entities = [source_doc.entitydb.get(str(h)) for h in source_handles]
+            resolved = [resolve(h) for h in source_handles]
+            entities = [e for e, _ in resolved]
             eligible = all(
-                e is not None
-                and e.dxftype() in ("LINE", "LWPOLYLINE", "POLYLINE")
-                and e.dxf.handle in model_handles
+                e is not None and e.dxftype() in ("LINE", "LWPOLYLINE", "POLYLINE")
                 for e in entities
             )
+            if eligible and any(kind != "MODELSPACE" for _, kind in resolved):
+                tag_evidence["sinir_kaynagi"] = "INSERT_ZINCIRI_WCS_KOPYASI"
+                tag_evidence["sinir_insert_zincirleri"] = [resolve.insert_zinciri(e) for e in entities]
             if not eligible:
                 reason = "Kaynak sınır çizgilerinin tamamı doğrudan modelspace geometrisi değil; INSERT bağlamı çözümlenemedi."
                 reasons.append(ret_record(
@@ -4590,7 +4650,8 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
 
 
 def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
-                                axis_layers, region, ayar, carriers, handle_map=None):
+                                axis_layers, region, ayar, carriers, handle_map=None,
+                                analysis_doc=None):
     """Resolve an explicitly labelled beam sharing a source axis LINE.
 
     This adds a geometric use of the unchanged axis, never reclassifies/removes
@@ -4600,8 +4661,12 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
     axis_layers = set(axis_layers or ()) - set(beam_layers or ())
     if not axis_layers or region is None or not carriers:
         return []
+    resolve = _WcsKaynakCozucu(source_doc, analysis_doc)
     axes = [e for e in source_doc.modelspace().query("LINE")
             if e.dxf.layer in axis_layers]
+    # Axis lines flattened from a block, as unique recorded WCS copies.
+    axes += [e for e in resolve.flattened_lines(axis_layers)
+             if len(resolve.reverse.get(resolve.source_handle(e), ())) == 1]
     proposals = []
     scale = getattr(ayar, "olcek_modeli", None)
     tolerance = ayar.tol_uc
@@ -4609,7 +4674,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
         handles = old.get("kaynak_handle", ())
         if len(handles) != 1 or old.get("geometri_turu"):
             continue
-        beam = source_doc.entitydb.get(str(handles[0]))
+        beam, _ = resolve(handles[0])
         if beam is None or beam.dxftype() != "LINE" or beam.dxf.layer not in beam_layers:
             continue
         a, b = tuple(beam.dxf.start)[:2], tuple(beam.dxf.end)[:2]
@@ -4667,10 +4732,10 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
             end = {tuple(x["carrier_source_handles"]) for x in contacts if x["beam_axis_endpoint"] == "END" and x["carrier_source_handles"]}
             if not any(s != e for s in start for e in end):
                 continue
-            candidate = {"geometri": (p,q), "kaynak_handle": [str(handles[0]),axis.dxf.handle],
+            candidate = {"geometri": (p,q), "kaynak_handle": [str(handles[0]),resolve.source_handle(axis)],
                          "analiz_handle": list(old.get("analiz_handle",())),
                          "kaynak_handle_guveni": "DOGRULANDI", "guven": "GEOMETRIK",
-                         "ortak_aks_siniri": {"aks_handle": axis.dxf.handle,
+                         "ortak_aks_siniri": {"aks_handle": resolve.source_handle(axis),
                              "aks_katmanlari": sorted(axis_layers), "aks_kaynak_rolu_korundu": True,
                              "aks_cizgi_tipi": axis.dxf.get("linetype", "BYLAYER"),
                              "aks_wcs": [tuple(axis.dxf.start),tuple(axis.dxf.end)],
@@ -4686,7 +4751,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
         return []
     _kaynak_etiket_eslesmeleri(candidates, source_doc, set(beam_layers), region,
                              analysis_unit=ayar.birim, olcek_modeli=scale,
-                             geometric_tolerance=tolerance)
+                             geometric_tolerance=tolerance, analysis_doc=analysis_doc)
     accepted = []
     for old,candidate in proposals:
         label = candidate["kanitlar"]["kaynak_etiket"]
@@ -5315,6 +5380,7 @@ def kirisleri_isle(
         sonuc.belirsiz_adaylar, sonuc.guvenilir_adaylar,
         kaynak_doc if kaynak_doc is not None else doc, katmanlar, aks_katmanlari,
         analiz_bolgesi, ayar, tasiyici_geometrileri, tasiyici_handle_eslemesi,
+        analysis_doc=doc,
     )
     for old, candidate in shared_candidates:
         sonuc.belirsiz_adaylar.remove(old)
@@ -5375,6 +5441,7 @@ def kirisleri_isle(
         analysis_unit=ayar.birim,
         olcek_modeli=getattr(ayar, "olcek_modeli", None),
         geometric_tolerance=max(tol_uc, 1e-12),
+        analysis_doc=doc,
     )
     _baglamsal_kiris_siniflandir(
         msp, sonuc.guvenilir_adaylar, sonuc.belirsiz_adaylar,

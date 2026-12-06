@@ -9,7 +9,6 @@ birimi, yöne bağlı kesit kümesi) geri gelmeye karşı korur.
 Bilinen ve kapsam dışı bırakılan farklar (docs/teknik_denetim_20261206.md):
 - K100 ×10 ölçekte 3 belirsiz kiriş imzası değişiyor (kök neden bulunamadı).
 - Ayna varyantında G01'de iki 30×180 kolon SINIRDA_BELIRSIZ'e düşüyor.
-- Blok içi kiriş sınırlarından gelen kiriş etiketleri eşleşmiyor.
 """
 import importlib.util
 from pathlib import Path
@@ -46,5 +45,8 @@ def test_gercek_plan_temsil_ve_donusum_invaryansi(meta, vaka):
         assert "hata" not in r, (ad, r)
         assert r["dikey_imza_farki"] == 0, ad
         assert r["sinif"] == taban["sinif"], ad
-        assert (r["kiris_g"], r["kiris_b"]) == (taban["kiris_g"], taban["kiris_b"]) or (
-            vaka == "G01_zemin" and ad.startswith("blok")), ad
+        assert (r["kiris_g"], r["kiris_b"]) == (taban["kiris_g"], taban["kiris_b"]), ad
+        assert r["kiris_imza_farki"] == 0, ad
+        if ad.startswith("blok"):
+            # Labels inside a block must resolve exactly as in modelspace.
+            assert r["etiketli"] == taban["etiketli"], ad
