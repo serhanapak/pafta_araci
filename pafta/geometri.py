@@ -462,6 +462,9 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
     }
 
 
+DIKDORTGEN_BAGIL_TOLERANSI = 1e-4
+
+
 def dikdortgen_koselerini_normalize_et(polyline):
     """Gereksiz doğrusal köşeleri ayıklayıp doğrulanmış dört köşeyi döndür.
 
@@ -537,15 +540,19 @@ def dikdortgen_koselerini_normalize_et(polyline):
     if scale == 0 or min(lengths) <= scale * 1e-12:
         return None
 
-    # Karşılıklı kenarlar eşit ve zıt yönlü olmalıdır.
-    vector_tolerance = scale * 1e-9
+    # Karşılıklı kenarlar eşit ve zıt yönlü olmalıdır. A rotated rectangle
+    # stored in a DWG has its vertices rounded: on P047 four 30/70 columns on
+    # an inclined edge deviate by up to 1e-5 of their size (4 micrometres)
+    # and were reported as unmeasurable. 1e-4 of the size (0.07 mm on 70 cm,
+    # 0.006 degrees) still rejects any drawn skew or taper.
+    vector_tolerance = scale * DIKDORTGEN_BAGIL_TOLERANSI
     for first, opposite in ((edges[0], edges[2]), (edges[1], edges[3])):
         if math.hypot(first[0] + opposite[0], first[1] + opposite[1]) > vector_tolerance:
             return None
 
     # Komşu kenarlar dik olmalıdır.
     dot = edges[0][0] * edges[1][0] + edges[0][1] * edges[1][1]
-    if abs(dot) > lengths[0] * lengths[1] * 1e-9:
+    if abs(dot) > lengths[0] * lengths[1] * DIKDORTGEN_BAGIL_TOLERANSI:
         return None
 
     return tuple(points)

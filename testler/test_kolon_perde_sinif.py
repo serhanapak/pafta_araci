@@ -404,14 +404,32 @@ def test_dikdortgen_olcusu_bulge_ve_gecersiz_geometriyi_reddeder():
     invalid_coordinate = doc.modelspace().add_lwpolyline(
         [(0, 0), (40, 0), (40, math.inf), (0, 60)], close=True,
     )
+    # A drawn skew of 0.1 mm on 60 cm (0.01 degrees). Vertex rounding in DWG
+    # files reaches 1e-5 of the size on rotated rectangles (P047), so a skew
+    # below that is drafting noise, not geometry; see the rotated test below.
     skewed = doc.modelspace().add_lwpolyline(
-        [(0, 0), (40, 0), (40.0001, 60), (0, 60)], close=True,
+        [(0, 0), (40, 0), (40.01, 60), (0, 60)], close=True,
     )
 
     assert dikdortgen_kenar_olculeri(invalid_bulge) is None
     assert dikdortgen_kenar_olculeri(curved) is None
     assert dikdortgen_kenar_olculeri(invalid_coordinate) is None
     assert dikdortgen_kenar_olculeri(skewed) is None
+
+
+def test_dondurulmus_dikdortgen_kose_yuvarlamasiyla_olculur():
+    """P047: a 30/70 column on an inclined edge, 1/50 in paper metres, vertices
+    as stored (rounded to 1e-6). Its sides are measured, not left uncertain."""
+    from pafta.geometri import dikdortgen_kenar_olculeri
+
+    doc = ezdxf.new()
+    column = doc.modelspace().add_lwpolyline(
+        [(0.604842, 0.683547), (0.61083, 0.683173), (0.609957, 0.6692), (0.603969, 0.669575)],
+        close=True,
+    )
+    short, long_ = dikdortgen_kenar_olculeri(column)
+    assert short * 5000 == pytest.approx(30.0, abs=0.01)
+    assert long_ * 5000 == pytest.approx(70.0, abs=0.01)
 
 
 @pytest.mark.parametrize("shape, expected, reflex", [
