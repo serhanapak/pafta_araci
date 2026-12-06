@@ -131,7 +131,7 @@ def test_dwg_sidecar_status_and_exit_must_agree(tmp_path, monkeypatch, status, e
 
 
 def _mock_acadsharp_conversion(monkeypatch, output_entities, source_types,
-                               source_block_types=None, source_block_count=0):
+                               source_block_types=None, source_block_count=0, notices=()):
     monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["reader-test-double"])
 
     def run(command, **kwargs):
@@ -144,7 +144,7 @@ def _mock_acadsharp_conversion(monkeypatch, output_entities, source_types,
                 doc.modelspace().add_line((0, 0), (1, 1))
         doc.saveas(target)
         payload = {
-            "status": "converted", "notices": [], "insunits": 0, "measurement": 0,
+            "status": "converted", "notices": list(notices), "insunits": 0, "measurement": 0,
             "protocolVersion": 1,
             "entityCount": sum(source_types.values()),
             "modelspaceTypeCounts": source_types,
@@ -220,4 +220,23 @@ def test_dwg_conversion_rejects_missing_or_inconsistent_inventory_protocol(tmp_p
     monkeypatch.setattr(dwg_mod.subprocess, "run", run)
     with pytest.raises(DwgDonusumHatasi, match="eski veya tutarsız envanter protokolü"):
         dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+def test_unreadable_dimstyle_is_reported_not_hidden(tmp_path, monkeypatch):
+    """Real foreign sheet (G09) was rejected for one unreadable DIMSTYLE.
+
+    The sidecar now reports it as a non-blocking DegradedStyle notice; the
+    conversion is accepted but the notice stays visible and review is required.
+    """
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"unchanged")
+    notice = {"type": "DegradedStyle", "message": "Could not read DIMSTYLE with handle: 137750"}
+    _mock_acadsharp_conversion(monkeypatch, ["LINE"], {"LINE": 1}, notices=[notice])
+    owner, output, report = dwg_mod.acadsharp_dxf_hazirla(source)
+    assert report["status"] == "converted_with_warnings"
+    assert report["requires_review"] is True
+    assert any(d.get("type", d.get("kind")) == "DegradedStyle" or "DIMSTYLE" in str(d)
+               for d in report["warning_details"])
+    owner.cleanup()
     assert source.read_bytes() == b"unchanged"

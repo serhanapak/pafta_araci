@@ -13,6 +13,12 @@ void Notify(object? sender, NotificationEventArgs e)
 {
     var type = e.NotificationType.ToString();
     var message = e.Message;
+    // An unreadable dimension style is annotation styling, not geometry: the
+    // drawing's entities and block inventories are still checked downstream.
+    // It is reported (never silently dropped) as a non-blocking degradation.
+    if (type.Equals("Error", StringComparison.OrdinalIgnoreCase)
+        && message.StartsWith("Could not read DIMSTYLE with handle", StringComparison.Ordinal))
+        type = "DegradedStyle";
     notices.Add(new ReaderNotice(type, message));
 }
 
@@ -89,6 +95,8 @@ catch (Exception ex)
 
 static bool IsBlockingNotice(ReaderNotice notice)
 {
+    if (notice.Type.Equals("DegradedStyle", StringComparison.Ordinal))
+        return false;
     if (notice.Type.Equals("Error", StringComparison.OrdinalIgnoreCase))
         return true;
     if (notice.Type.Equals("NotImplemented", StringComparison.OrdinalIgnoreCase))
