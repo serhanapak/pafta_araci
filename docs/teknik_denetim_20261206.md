@@ -560,3 +560,30 @@ Doğruluk kontrolü (gerçek pafta): 22 bulgunun 22'si kaynakta COLUMN4 katmanı
 dikey elemanın kendi kaynak konturuna (LWPOLYLINE) işaret ediyor.
 
 Test paketi: 727 passed (varsayılan).
+
+### Performans ve tekrarlanabilirlik (aynı tur, gerçek pafta G02 profili)
+G02 (cm zorlamalı, bölgesiz) 30 dk'yı aşıyordu. cProfile (5–9 dk pencere) ile sırayla bulunan ve
+giderilen darboğazlar; hepsi sonucu değiştirmeyen ön süzme/önbellek (asıl testler aynen):
+
+| Fonksiyon | Sorun | Önce | Düzeltme |
+|---|---|---|---|
+| `ayri_kiris_etiketi_olan_parcalar` | Her parça çifti için tüm kiriş etiketleri tarandı, aynı parça tekrar tekrar | 174 / 197 s | Katman başına x-sıralı etiket indeksi + parça başına önbellek |
+| `t_birlesim_kapagi_destekli` | Her uç için tüm destek çizgisi çiftleri (N²) | 13,5 s / çağrı | Yalnız uç noktalarına √2·tol içindeki çizgiler çiftlenir |
+| `_kesit_baglam_kumesi` | Gruplar her kesit başlığı için yeniden kuruldu | 137 s | Gruplar bir kez; başlık yalnız zarf testinde |
+| `_tasiyici_kontur_temas_kaniti` | 10 340 aday × tüm kontur | 106 s | Kontur kutusu + toleransı bir kez; kutu dışındakiler atlanır |
+| `_dis_cevre_kontur_kaniti` | Her ray tüm kaynak çizgilerini taradı | 63 s (öz) | 3 ray boyu içindeki çizgiler, özgün sırayla |
+
+Doğrulama: G01 zemin bölge raporu (868 KB JSON) bit düzeyinde aynı; G01 tam pafta (cm) özeti aynı,
+süre 48 → 38 s.
+
+**Tekrarlanabilirlik hatası (bu sırada bulundu):** K100 bölge raporu aynı girdiyle iki farklı
+sonuç verebiliyordu (merdiven kanıtında seçilen basamak/sınır çizgisi farklı). Neden: aday
+handle'ları bir `set` üzerinden geziliyordu; metin kümelerinin sırası Python'da çalıştırmadan
+çalıştırmaya değişir. Üç kanıt fonksiyonunda gezinme adayın kendi handle sırasına sabitlendi.
+Sonra: 13 çalıştırmada (sabit tohum 1–7, rastgele tohumlu yalıtılmış kip, tek/çok vaka) tek rapor.
+
+**Sonuç:** G02 (cm, bölgesiz) önce 58 dk'da bitmemişti; şimdi 409 s'de tamamlanıyor (tepe bellek
+2,4 GB, kaynak SHA-256 aynı). Kalan en büyük maliyetler: ezdxf ayrıştırma (~100 s, bizim kodumuz
+dışında), taşıyıcı blok düzleştirme (~40 s), `_kesit_baglam_kumesi` içindeki aday×aday gruplama.
+Not: bu paftada 9 014 belirsiz kiriş ve 4 351 eğik kiriş uyarısı çıkıyor; tam pafta (plan+kesit+detay)
+için beklenen gürültü; doğruluk iddiası değildir, bölge seçimi gerekir.

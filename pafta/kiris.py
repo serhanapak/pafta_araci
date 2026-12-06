@@ -1,4 +1,5 @@
 import math
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 import re
 import statistics
@@ -385,6 +386,47 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     witnesses.add(pair_handles)
         return len(witnesses) == 1
 
+    # Source beam labels indexed once per layer and sorted by x. On large
+    # sheets (G02) every fragment pair scanned every label, repeatedly for the
+    # same fragment: 174 of 197 profiled seconds. The bisect window is only a
+    # conservative prefilter; each label still passes the original test.
+    label_index = {}
+
+    def labels_for_layer(layer):
+        key = str(layer).casefold()
+        cached = label_index.get(key)
+        if cached is None:
+            rows = []
+            for item in kaynak_kiris_etiketleri or ():
+                if str(item.get("layer", "")).casefold() != key:
+                    continue
+                point, identity = item.get("wcs"), item.get("identity")
+                if not point or not identity:
+                    continue
+                rows.append((
+                    point[0], point[1], str(identity).casefold(),
+                    max(0.0, float(item.get("height", 0.0) or 0.0)),
+                    float(item.get("section_width_ham", 0.0) or 0.0),
+                ))
+            rows.sort(key=lambda row: row[0])
+            cached = (
+                rows, [row[0] for row in rows],
+                max((row[3] for row in rows), default=0.0),
+                max((row[4] for row in rows), default=0.0),
+            )
+            label_index[key] = cached
+        return cached
+
+    def labels_near(rows, xs, p, q, envelope):
+        margin = envelope * 1.01 + 1e-9 * max(1.0, abs(p[0]), abs(q[0]), abs(p[1]), abs(q[1]))
+        x0, x1 = min(p[0], q[0]) - margin, max(p[0], q[0]) + margin
+        y0, y1 = min(p[1], q[1]) - margin, max(p[1], q[1]) + margin
+        for row in rows[bisect_left(xs, x0):bisect_right(xs, x1)]:
+            if y0 <= row[1] <= y1:
+                yield row
+
+    local_id_cache = {}
+
     def ayri_kiris_etiketi_olan_parcalar(first_index, second_index):
         """Do not bridge a T-gap when each span carries a distinct local beam ID.
 
@@ -401,27 +443,25 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             layer_index = groups[group_index][2][0]
             layer = (cizgi_katmanlari[layer_index]
                      if layer_index < len(cizgi_katmanlari) else "")
+            key = ("id", tuple(p), tuple(q), str(layer).casefold())
+            if key in local_id_cache:
+                return local_id_cache[key]
             u, length = geometry(p, q)
             if u is None:
                 return set()
+            rows, xs, max_height, _ = labels_for_layer(layer)
             ids = set()
-            for item in labels:
-                if str(item.get("layer", "")).casefold() != str(layer).casefold():
-                    continue
-                point = item.get("wcs")
-                identity = item.get("identity")
-                if not point or not identity:
-                    continue
-                dx, dy = point[0] - p[0], point[1] - p[1]
+            for x, y, identity, height, _ in labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
+                dx, dy = x - p[0], y - p[1]
                 station = dx * u[0] + dy * u[1]
                 perpendicular = abs(dx * -u[1] + dy * u[0])
-                height = max(0.0, float(item.get("height", 0.0) or 0.0))
                 # Use the text's own height as the association envelope. A
                 # beam-width-sized search would attach labels from crossing
                 # or adjacent members to unrelated boundary fragments.
                 if (-height <= station <= length + height
                         and perpendicular <= max(height, tol)):
-                    ids.add(str(identity).casefold())
+                    ids.add(identity)
+            local_id_cache[key] = ids
             return ids
 
         first_ids, second_ids = local_ids(first_index), local_ids(second_index)
@@ -446,19 +486,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             layer_index = groups[group_index][2][0]
             layer = (cizgi_katmanlari[layer_index]
                      if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
+            key = ("kesit", tuple(p), tuple(q), str(layer).casefold())
+            if key in local_id_cache:
+                return local_id_cache[key]
+            rows, xs, _, max_reach = labels_for_layer(layer)
             identities = set()
-            for item in labels:
-                if str(item.get("layer", "")).casefold() != str(layer).casefold():
+            for x, y, identity, _, reach in labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
+                if reach <= 0:
                     continue
-                reach = float(item.get("section_width_ham", 0.0) or 0.0)
-                point, identity = item.get("wcs"), item.get("identity")
-                if reach <= 0 or not point or not identity:
-                    continue
-                dx, dy = point[0]-p[0], point[1]-p[1]
+                dx, dy = x-p[0], y-p[1]
                 station = dx*u[0] + dy*u[1]
                 lateral = abs(dx*-u[1] + dy*u[0])
                 if -reach <= station <= length+reach and lateral <= reach:
-                    identities.add(str(identity).casefold())
+                    identities.add(identity)
+            local_id_cache[key] = identities
             return identities
 
         first_section_ids = local_section_ids(first_index)
@@ -738,7 +779,26 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     def t_birlesim_kapagi_destekli(cap, layer, candidate_handles):
         """Accept an asymmetric beam end only on two distinct joint boundaries."""
         witnesses = set()
-        for first_index, first in enumerate(destek_cizgileri or ()):
+        lines = destek_cizgileri or ()
+        # A witness needs cap[0] on one line and cap[1] on the other (within
+        # tol along and across), so only lines within sqrt(2)*tol of a cap
+        # point can take part. Checking all line pairs was O(N^2) per call
+        # (13.5 s each on G02); the exact tests below are unchanged.
+        margin = 1.5 * tol + 1e-9 * max(1.0, *(abs(c) for point in cap for c in point))
+
+        def near_cap(start, end):
+            vx, vy = end[0]-start[0], end[1]-start[1]
+            length2 = vx*vx + vy*vy
+            for point in cap:
+                px, py = point[0]-start[0], point[1]-start[1]
+                t = 0.0 if length2 <= 0 else max(0.0, min(1.0, (px*vx + py*vy) / length2))
+                if math.hypot(px - t*vx, py - t*vy) <= margin:
+                    return True
+            return False
+
+        nearby = [index for index, (a, b, _, _) in enumerate(lines) if near_cap(a, b)]
+        for position, first_index in enumerate(nearby):
+            first = lines[first_index]
             a, b, first_handle, first_layer = first
             if first_layer.casefold() != layer.casefold() or first_handle in candidate_handles:
                 continue
@@ -748,7 +808,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 continue
             first_unit = (first_vector[0]/first_length, first_vector[1]/first_length)
             first_normal = (-first_unit[1], first_unit[0])
-            for second in (destek_cizgileri or ())[first_index+1:]:
+            for second in (lines[index] for index in nearby[position+1:]):
                 c, d, second_handle, second_layer = second
                 if (second_layer.casefold() != layer.casefold()
                         or second_handle in candidate_handles or first_handle == second_handle):
@@ -2879,6 +2939,9 @@ def _uc_destegi_kaniti(p, q, centers):
     }
 
 
+_TASIYICI_KONTUR_ONBELLEK = {}
+
+
 def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
     """Report beam-axis endpoints lying on or inside a source carrier outline.
 
@@ -2911,8 +2974,14 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
             best = min(best, math.dist(point, (ax + t * dx, ay + t * dy)))
         return best
 
-    contacts = []
-    for endpoint_name, point in (("START", p), ("END", q)):
+    # Carrier outlines and their tolerances are the same for every beam
+    # candidate; G02 recomputed them for 10 340 candidates x all carriers
+    # (106 s). A point outside an outline's box widened by its tolerance is
+    # neither inside nor within tolerance of it, so it is skipped exactly.
+    cache = _TASIYICI_KONTUR_ONBELLEK
+    signature = tuple(id(carrier) for carrier in tasiyicilar or ())
+    if cache.get("kaynak") is not tasiyicilar or cache.get("imza") != signature:
+        prepared = []
         for carrier in tasiyicilar or ():
             polygon = tuple(getattr(carrier, "geometri_noktalari", ()) or ())
             if len(polygon) < 3:
@@ -2925,6 +2994,21 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
                 span = max((box[2] - box[0]), (box[3] - box[1])) if box else 0.0
                 numeric_tol = max(math.ulp(max(1.0, *(abs(value) for value in values))) * 16,
                                   math.ulp(max(1.0, span)) * 16)
+                xs, ys = values[0::2], values[1::2]
+                prepared.append((carrier, polygon, numeric_tol,
+                                 (min(xs) - numeric_tol, min(ys) - numeric_tol,
+                                  max(xs) + numeric_tol, max(ys) + numeric_tol)))
+            except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+                continue
+        cache.clear()
+        cache.update(kaynak=tasiyicilar, imza=signature, hazir=prepared)
+
+    contacts = []
+    for endpoint_name, point in (("START", p), ("END", q)):
+        for carrier, polygon, numeric_tol, (x0, y0, x1, y1) in cache["hazir"]:
+            try:
+                if not (x0 <= point[0] <= x1 and y0 <= point[1] <= y1):
+                    continue
                 inside = icinde(point, list(polygon))
                 distance = edge_distance(point, list(polygon))
                 if not inside and distance > numeric_tol:
@@ -3519,7 +3603,9 @@ def _donati_detayi_baglam_kaniti(msp, candidate, source_index, tolerance, source
         return None
     analysis_handles = {str(handle) for handle in candidate.get("analiz_handle", []) if handle}
     candidate_lines = []
-    for handle in analysis_handles:
+    # Candidate order, not set order: set iteration of strings changes
+    # between runs and made the chosen evidence differ run to run (K100).
+    for handle in dict.fromkeys(str(handle) for handle in candidate.get("analiz_handle", []) if handle):
         entity = msp.doc.entitydb.get(handle)
         if entity is None or entity.dxftype() != "LINE":
             continue
@@ -3627,7 +3713,9 @@ def _merdiven_baglam_kaniti(msp, candidate, selected_layers, tolerance, source_h
     """
     analysis_handles = {str(handle) for handle in candidate.get("analiz_handle", []) if handle}
     boundary_lines = []
-    for handle in analysis_handles:
+    # Candidate order, not set order: set iteration of strings changes
+    # between runs and made the chosen evidence differ run to run (K100).
+    for handle in dict.fromkeys(str(handle) for handle in candidate.get("analiz_handle", []) if handle):
         entity = msp.doc.entitydb.get(handle)
         if entity is None or entity.dxftype() != "LINE":
             continue
@@ -3779,7 +3867,9 @@ def _dis_cevre_kontur_kaniti(msp, candidate, selected_layers, tolerance, source_
     """
     handles = {str(handle) for handle in candidate.get("analiz_handle", []) if handle}
     entities = []
-    for handle in handles:
+    # Candidate order, not set order: set iteration of strings changes
+    # between runs and made the chosen evidence differ run to run (K100).
+    for handle in dict.fromkeys(str(handle) for handle in candidate.get("analiz_handle", []) if handle):
         entity = msp.doc.entitydb.get(handle)
         if entity is None or entity.dxftype() != "LINE":
             continue
@@ -3810,12 +3900,35 @@ def _dis_cevre_kontur_kaniti(msp, candidate, selected_layers, tolerance, source_
                         found[entity.dxf.handle] = record
         return tuple(found.values())
 
+    # Every rail scanned every source line (G02: 5 058 candidates, 63 s
+    # self time). A usable peer overlaps >= 80 % of the longer line along the
+    # rail and its corner lies one spacing away from a rail corner, so the
+    # spacing and the peer's span are bounded by ~1.25 rail lengths. Lines
+    # whose first endpoint is outside the rail box widened by 3 rail lengths
+    # cannot pass; the exact tests below are unchanged.
+    line_index = source_index.get("_cizgi_x_indeksi")
+    if line_index is None:
+        ordered = sorted(enumerate(all_lines), key=lambda item: item[1][1][0])
+        line_index = (ordered, [item[1][1][0] for item in ordered])
+        source_index["_cizgi_x_indeksi"] = line_index
+    ordered_lines, ordered_x = line_index
+
+    def nearby_lines(a, b, rail_length):
+        reach = 3.0 * rail_length + 10.0 * tolerance
+        x0, x1 = min(a[0], b[0]) - reach, max(a[0], b[0]) + reach
+        y0, y1 = min(a[1], b[1]) - reach, max(a[1], b[1]) + reach
+        # Original order is kept so evidence lists are unchanged.
+        hits = [item for item in ordered_lines[bisect_left(ordered_x, x0):bisect_right(ordered_x, x1)]
+                if y0 <= item[1][1][1] <= y1]
+        hits.sort(key=lambda item: item[0])
+        return [record for _, record in hits]
+
     sine_limit = math.sin(math.radians(1.0))
     witnesses = []
     for rail, a, b, rail_length in entities:
         ux, uy = (b[0] - a[0]) / rail_length, (b[1] - a[1]) / rail_length
         nx, ny = -uy, ux
-        for peer, c, d, peer_length in all_lines:
+        for peer, c, d, peer_length in nearby_lines(a, b, rail_length):
             if peer.dxf.handle == rail.dxf.handle:
                 continue
             if str(peer.dxf.get("layer", "")).casefold() != str(rail.dxf.get("layer", "")).casefold():
@@ -4464,27 +4577,31 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
     sine_limit = math.sin(math.radians(1.0))
     section_annotations = [record for record in source_index.get("texts", ())
                            if record[3] == "KESIT_VEYA_DETAY"]
-    for annotation, point, text, _context in section_annotations:
-        for seed in eligible:
-            group = []
-            u = seed["u"]
-            for item in eligible:
-                v = item["u"]
-                if abs(u[0] * v[1] - u[1] * v[0]) > sine_limit:
-                    continue
-                # Express antiparallel candidates in the seed's frame. Their
-                # own p->q order is arbitrary (near-vertical lines flip with
-                # coordinate noise), which made the result depend on drawing
-                # orientation (2026-12-06 metamorphic 90° rotation test).
-                if u[0] * v[0] + u[1] * v[1] < 0:
-                    lo, hi = item["interval"]
-                    side = {"BASLANGIC_TARAFI": "BITIS_TARAFI",
-                            "BITIS_TARAFI": "BASLANGIC_TARAFI"}[item["side"]]
-                    item = {**item, "interval": (-hi, -lo), "side": side}
-                if item["side"] == seed["side"]:
-                    group.append(item)
-            if len(group) < 3:
+    # Groups and their connected components depend only on the seed, not on
+    # the annotation; only the final envelope test uses the annotation point.
+    # Recomputing them per annotation was annotations x seeds x candidates
+    # (137 s on G02). Same loop order, so the same evidence wins.
+    seed_components = []
+    for seed in eligible:
+        group = []
+        u = seed["u"]
+        for item in eligible:
+            v = item["u"]
+            if abs(u[0] * v[1] - u[1] * v[0]) > sine_limit:
                 continue
+            # Express antiparallel candidates in the seed's frame. Their
+            # own p->q order is arbitrary (near-vertical lines flip with
+            # coordinate noise), which made the result depend on drawing
+            # orientation (2026-12-06 metamorphic 90° rotation test).
+            if u[0] * v[0] + u[1] * v[1] < 0:
+                lo, hi = item["interval"]
+                side = {"BASLANGIC_TARAFI": "BITIS_TARAFI",
+                        "BITIS_TARAFI": "BASLANGIC_TARAFI"}[item["side"]]
+                item = {**item, "interval": (-hi, -lo), "side": side}
+            if item["side"] == seed["side"]:
+                group.append(item)
+        components = []
+        if len(group) >= 3:
             # Partition candidates by a connected overlap of their projected
             # intervals instead of using a drawing-unit distance threshold.
             remaining = set(range(len(group)))
@@ -4503,11 +4620,18 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
                         stack.append(other)
                 if len(component) < 3:
                     continue
-                x0 = min(item["box"][0] for item in component)
-                y0 = min(item["box"][1] for item in component)
-                x1 = max(item["box"][2] for item in component)
-                y1 = max(item["box"][3] for item in component)
-                if not (x0 <= float(point[0]) <= x1 and y0 <= float(point[1]) <= y1):
+                bbox = (min(item["box"][0] for item in component),
+                        min(item["box"][1] for item in component),
+                        max(item["box"][2] for item in component),
+                        max(item["box"][3] for item in component))
+                components.append((component, bbox))
+        seed_components.append(components)
+
+    for annotation, point, text, _context in section_annotations:
+        px, py = float(point[0]), float(point[1])
+        for components in seed_components:
+            for component, (x0, y0, x1, y1) in components:
+                if not (x0 <= px <= x1 and y0 <= py <= y1):
                     continue
                 handles = sorted({str(handle) for item in component
                                   for handle in item["candidate"].get("kaynak_handle", ()) if handle})
