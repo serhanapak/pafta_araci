@@ -1536,6 +1536,17 @@ class _TemporaryOwnerBundle:
             owner.cleanup()
 
 
+def _find_plan_regions(doc) -> list:
+    """Titled floor plans in a multi-drawing file; a suggestion list only."""
+    try:
+        from pafta.katman import katman_tani
+        from pafta.plan_bolge import plan_bolgelerini_bul
+        columns = katman_tani(doc, None).katmanlar.get("KOLON") or []
+        return [p for p in plan_bolgelerini_bul(doc, columns) if p.tur == "PLAN"]
+    except Exception:  # noqa: BLE001 - a hint must never block opening a drawing
+        return []
+
+
 class DrawingLoadWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
@@ -1592,10 +1603,11 @@ class DrawingLoadWorker(QThread):
                 return
             if source_sha256(self.file_path) != source_digest or source_sha256(snapshot_path) != source_digest:
                 raise RuntimeError("Drawing changed while it was being loaded; loaded data was discarded")
+            plans = _find_plan_regions(doc)
             bundle = _TemporaryOwnerBundle(snapshot_owner, reader_owner)
             self._reader_owner = bundle
             self.completed.emit((self.file_path, doc, bundle, reader_summary,
-                                 start, _rss_bytes(), source_digest, str(snapshot_path)))
+                                 start, _rss_bytes(), source_digest, str(snapshot_path), plans))
         except Exception as exc:
             if reader_owner is not None:
                 reader_owner.cleanup()
@@ -2012,6 +2024,15 @@ class MainWindow(QMainWindow):
         analysis_toolbar.addSeparator()
         analysis_toolbar.addWidget(QLabel("Unit"))
         analysis_toolbar.addWidget(self.unit_combo)
+        self.plan_combo = QComboBox()
+        self.plan_combo.setMinimumWidth(220)
+        self.plan_combo.setToolTip(
+            "Floor plans found by their titles (… KALIP PLANI) and the columns above them. "
+            "Choosing one selects its region; check the frame before analysing.")
+        self.plan_combo.activated.connect(self._plan_chosen)
+        self._plan_combo_action = analysis_toolbar.addWidget(self.plan_combo)
+        self._plan_combo_action.setVisible(False)
+        self._plan_regions: list = []
         self.addToolBar(analysis_toolbar)
 
     def _build_statusbar(self):
@@ -2395,7 +2416,8 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, self.close)
 
     def _drawing_loaded(self, payload):
-        file_path, doc, reader_owner, reader_summary, start, rss_before, source_digest, snapshot_path = payload
+        file_path, doc, reader_owner, reader_summary, start, rss_before, source_digest, snapshot_path, *rest = payload
+        self._set_plan_choices(rest[0] if rest else [])
         if self._load_worker is not None:
             self._load_worker._reader_owner = None
         same_drawing = bool(self._file_path) and Path(self._file_path).resolve() == Path(file_path).resolve()
@@ -2602,6 +2624,9 @@ class MainWindow(QMainWindow):
         warnings = sum(self._unsupported.values())
         next_step = ("Next: choose the unit, then Analysis → Select analysis region around one floor plan "
                      "and Analyze selected region (or Analyze whole drawing if the file is a single plan)")
+        if len(self._plan_regions) >= 2:
+            next_step = (f"This file holds {len(self._plan_regions)} floor plans: pick one in the Plan list "
+                         "of the Analysis toolbar (analysing the whole file as one plan is meaningless)")
         self.statusBar().showMessage(
             f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s · "
             f"{warnings} unsupported/unrendered entity instances · {next_step}" if warnings else
@@ -2611,6 +2636,31 @@ class MainWindow(QMainWindow):
     def open_dxf(self, file_path: str):
         """Backward-compatible opener; DXF and DWG sources are accepted."""
         self.open_drawing(file_path)
+
+    def _set_plan_choices(self, plans):
+        self._plan_regions = list(plans)
+        self.plan_combo.clear()
+        if len(self._plan_regions) < 2:
+            # One plan or none: the whole-drawing / manual flow is unchanged.
+            self._plan_combo_action.setVisible(False)
+            return
+        self.plan_combo.addItem(f"{len(self._plan_regions)} plans found — choose…", None)
+        for index, plan in enumerate(self._plan_regions):
+            title = (plan.baslik or "untitled").strip()
+            self.plan_combo.addItem(f"{title} · {plan.kolon_adedi} col.", index)
+        self._plan_combo_action.setVisible(True)
+
+    def _plan_chosen(self, combo_index):
+        index = self.plan_combo.itemData(combo_index)
+        if index is None:
+            return
+        plan = self._plan_regions[index]
+        self._region_selected(plan.bolge)
+        if self._region_bounds == plan.bolge:
+            xmin, ymin, xmax, ymax = plan.bolge
+            self._fit_view_to_bounds(QRectF(xmin, -ymax, xmax - xmin, ymax - ymin), padding_ratio=0.08)
+            self.statusBar().showMessage(
+                f"Region set to '{plan.baslik}'. Check the orange frame, then Analyze selected region.", 8000)
 
     def _region_selected(self, region):
         if self._analysis_worker is not None:

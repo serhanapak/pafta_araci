@@ -689,3 +689,49 @@ Bu sayılar doğruluk değildir (GT yok); yalnız "analiz yapılabildi" ve tutar
 **Açık:** 51 dosyada öneri yok (etiket uzak/farklı biçim, kolon şekli yok, hazır plan/detay
 paftaları). Tam-proje dosyaları (G02: 7 kat + drenaj + detaylar + tablolar) tek plan sanılıyor:
 788 s, 2,7 GB → plan bulucu ve çekirdek bellek işi (sonraki bölüm).
+
+## §18 GUI performansı ve plan bulucu (2026-12-06, 5. tur)
+
+**GUI (commit 82db958).** Ölçümler ekran dışı Qt, retina piksel haritası, kare süresi:
+- Bütün projeyi taşıyan G02 için yakın zoom 16 → 4,4 ms, medyan 16 → 4,5 ms, uzak görünüm 23 ms.
+- G01 ve P013'te gerileme yok.
+- Kullanıcı ekranında P013'te 598 karenin hiçbiri 16 ms'yi geçmedi.
+- G02 açılış belleği 1680 → 1439 MB.
+
+Ne yapıldı:
+- Ekranda 2 pikselden küçük yazılar çizilmiyor.
+- Katman geometrisi uzamsal kutu piramidinde tutuluyor (kenar başına 64/16/4 hücre).
+- Kalibrasyon yakalama dizini ilk kullanımda kuruluyor.
+- Etiket ölçeği önerisi için onay penceresi eklendi.
+- Katman listesine görünür onay kutusu eklendi.
+
+G02 açılış süresinin dökümü:
+- DWG→DXF dönüşümü 3,9 s;
+- ezdxf okuma 5,4 s;
+- sahne kurulumu yaklaşık 5,5 s.
+
+Açık işler:
+- G02 sahnesi hâlâ yaklaşık 700 MB tutuyor. Bunun bir kısmı, kayıtların içinde canlı tutulan sanal ezdxf varlıkları.
+- Nesne rengi ve tarama dolgusu çizilmiyor.
+
+**Plan bulucu (`pafta/plan_bolge.py`).** Bütün projeyi tek modelspace'te tutan dosyalarda her başlıklı çizim için bir bölge önerir. Kat planları çoğu zaman iki kopya halinde yan yana durur; drenaj, makine dairesi, tablolar ve kesitler de aynı dosyadadır. Yöntem:
+- Başlıklar, medyandan büyük ve çizim türü adı içeren yazılardır.
+- İlk geçişte yalnız "KALIP PLANI" başlıkları kolonları alır: her kolon, altında yatayda en yakın olan başlığa gider. Kaba kutu, x aks adımında 2,5 kattan büyük boşlukta bölünüp başlığa en yakın parçaya indirgenir.
+- Kaba kutunun içindeki kolonlar o plana aittir. İçindeki "A-A kesiti" gibi yazılar kesit işaretidir, başlık sayılmaz.
+- Plan sayılmak için en az 4 kolon gerekir.
+
+Sonuç yalnız bir öneridir. GUI'de dosyada 2 veya daha fazla plan bulunursa "Plan" listesi görünür; seçilen planın bölgesi turuncu çerçeveyle gösterilir.
+
+128 gerçek pafta üzerinde (özel; `dogrulama/tum_paftalar_20261206/plan_tara_v3.jsonl`):
+- dağılım: 59 dosyada plan bulunmadı, 34 dosyada 1 plan, 35 dosyada 2–18 plan;
+- hata 0, kaynak değişikliği 0, süre en çok 0,84 s.
+
+G01 (5 plan) ve G02 (8 plan) çerçeveleri gözle incelendi:
+- her kalıp planını kapsıyorlar;
+- aplikasyon planlarını, tabloları ve detayları dışarıda bırakıyorlar.
+
+Diğer dosyalar gözle denetlenmedi; ground truth yok, bu yüzden doğruluk oranı yazılmadı.
+
+Bilinen sınırlar:
+- Mimari "KAT PLANI" başlıkları da plan sayılıyor (G05, G14, G15).
+- Başlığı olmayan dosyada öneri çıkmıyor.

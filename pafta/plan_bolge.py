@@ -1,0 +1,253 @@
+"""Find the separate drawings laid out side by side in one file.
+
+Real project files often hold a whole project in modelspace: every floor
+plan (sometimes twice), drainage and plant-room plans, column schedules,
+sections and details, each with its title underneath. Analysing that as one
+floor plan is meaningless and expensive. This module proposes one region per
+titled drawing so the user can pick a plan with a click.
+
+Method, anchored on what the drawing itself says:
+
+* titles are texts naming a drawing type ("... KALIP PLANI", "... KESITI",
+  "... DETAYI"), larger than the median text;
+* every column shape (closed polyline or hatch on a column layer) goes to the
+  title below it that is horizontally nearest - two copies of a floor drawn
+  side by side are split by their two titles even when dimensions or notes
+  touch between them;
+* a region is the box of its columns, widened for beams/axes but never past
+  half the gap to a neighbouring region.
+
+These are suggestions shown to the user, never an automatic scope decision.
+Without titles nothing is proposed and the user selects a region by hand.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+import re
+import statistics
+
+from ezdxf import bbox as ezbbox
+
+_TUR_KELIMELERI = (
+    # Checked first: "A-A TEMEL KESITI" is a section, not a foundation plan.
+    ("DIGER", ("DRENAJ", "MAKINE", "TESISAT", "DONATI", "TABLO", "DETAY", "DETAIL", "KESIT",
+               "SECTION", "GORUNUS", "SCHEDULE", "MIMARI", "CATI", "MERDIVEN", "APLIKASYON",
+               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET")),
+    ("KALIP", ("KALIP", "FORMWORK", "STRUCTURAL PLAN", "KAT PLANI", "TEMEL PLANI",
+               "FOUNDATION PLAN", "RADYE")),
+)
+_PLAN_KELIMESI = re.compile(r"\bPLANI?\b")
+# Widening of a region around its columns, as a share of its size.
+_PAY = 0.12
+
+
+@dataclass(frozen=True)
+class PlanBolgesi:
+    xmin: float
+    ymin: float
+    xmax: float
+    ymax: float
+    kolon_adedi: int
+    baslik: str | None
+    tur: str  # "PLAN" (structural floor plan) or "DIGER" (other drawing)
+    tur_kaniti: str = ""  # "BASLIK" (title words) or "KOLON" (column count only)
+
+    @property
+    def bolge(self) -> tuple[float, float, float, float]:
+        return (self.xmin, self.ymin, self.xmax, self.ymax)
+
+
+def _sade(metin: str) -> str:
+    return metin.translate(str.maketrans("İIıÇçĞğÖöŞşÜü", "IIICCGGOOSSUU")).upper()
+
+
+def baslik_turu(baslik: str | None) -> str | None:
+    if not baslik:
+        return None
+    ust = _sade(baslik)
+    for tur, kelimeler in _TUR_KELIMELERI:
+        if any(k in ust for k in kelimeler):
+            # "KALIP DIKMELERININ SOKULMESI" is a note, not a formwork plan.
+            if tur == "KALIP" and not _PLAN_KELIMESI.search(ust):
+                return None
+            return tur
+    return None
+
+
+def _metin(e) -> str:
+    try:
+        return e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _yukseklik(e) -> float:
+    try:
+        if e.dxftype() == "MTEXT":
+            return float(e.dxf.get("char_height", 0) or 0)
+        return float(e.dxf.get("height", 0) or 0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _basliklar(msp):
+    yazilar = []
+    for e in msp.query("TEXT MTEXT"):
+        metin = (_metin(e) or "").strip()
+        h = _yukseklik(e)
+        if metin and h > 0 and math.isfinite(h):
+            p = e.dxf.insert
+            yazilar.append((float(p.x), float(p.y), h, metin))
+    if not yazilar:
+        return []
+    medyan = statistics.median(y[2] for y in yazilar)
+    sonuc = []
+    for x, y, h, metin in yazilar:
+        if h < 1.2 * medyan or len(metin) > 90:
+            continue
+        tur = baslik_turu(metin)
+        if tur is None and not _PLAN_KELIMESI.search(_sade(metin)):
+            continue
+        # The insertion point is the text's left end; judge by its middle.
+        sonuc.append((x + 0.3 * h * len(metin), y, h, metin, tur))
+    return sonuc
+
+
+def _kolonlar(msp, kolon_katmanlari):
+    kat = {k.upper() for k in kolon_katmanlari}
+    cache = ezbbox.Cache()
+    for e in msp.query("LWPOLYLINE HATCH"):
+        if e.dxf.layer.upper() not in kat:
+            continue
+        try:
+            if e.dxftype() == "LWPOLYLINE":
+                pts = e.get_points("xy")
+                if len(pts) < 3:
+                    continue
+                xs = [p[0] for p in pts]
+                ys = [p[1] for p in pts]
+                yield min(xs), min(ys), max(xs), max(ys)
+            else:
+                b = ezbbox.extents([e], cache=cache)
+                if b.has_data:
+                    yield b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
+        except Exception:  # noqa: BLE001
+            continue
+
+
+def _ata(kolonlar, basliklar, adaylar) -> dict[int, list]:
+    """Each column goes to the horizontally nearest candidate title below it."""
+    atama: dict[int, list] = {}
+    for k in kolonlar:
+        cx, cy = (k[0] + k[2]) / 2, (k[1] + k[3]) / 2
+        en_iyi = None
+        for i in adaylar:
+            tx, ty = basliklar[i][0], basliklar[i][1]
+            if ty >= cy:
+                continue
+            # Horizontal nearness decides; vertical distance only separates
+            # rows of drawings stacked above each other.
+            skor = abs(cx - tx) + 0.25 * (cy - ty)
+            if en_iyi is None or skor < en_iyi[0]:
+                en_iyi = (skor, i)
+        if en_iyi is not None:
+            atama.setdefault(en_iyi[1], []).append(k)
+    return atama
+
+
+def _ana_kume(ks, baslik_x):
+    """Columns of the plan itself, without a neighbouring drawing's columns.
+
+    Column x positions of one plan step by its axis spacing; a jump well
+    beyond the typical step is the gap to another drawing. Keep the run of
+    positions nearest the title.
+    """
+    boyut = statistics.median(max(k[2] - k[0], k[3] - k[1]) for k in ks)
+    xs = sorted((k[0] + k[2]) / 2 for k in ks)
+    konumlar = [xs[0]]
+    for x in xs[1:]:
+        if x - konumlar[-1] > boyut:  # same axis line within a column size
+            konumlar.append(x)
+    adimlar = [b - a for a, b in zip(konumlar, konumlar[1:])]
+    if len(adimlar) < 3:
+        return ks
+    esik = 2.5 * statistics.median(adimlar)
+    parcalar, bas = [], konumlar[0]
+    for a, b in zip(konumlar, konumlar[1:]):
+        if b - a > esik:
+            parcalar.append((bas, a))
+            bas = b
+    parcalar.append((bas, konumlar[-1]))
+    x0, x1 = min(parcalar, key=lambda p: 0 if p[0] <= baslik_x <= p[1] else min(abs(baslik_x - p[0]), abs(baslik_x - p[1])))
+    pay = boyut
+    return [k for k in ks if x0 - pay <= (k[0] + k[2]) / 2 <= x1 + pay]
+
+
+def _kutu(ks):
+    return (min(k[0] for k in ks), min(k[1] for k in ks), max(k[2] for k in ks), max(k[3] for k in ks))
+
+
+def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
+    """One region per titled drawing that has columns above its title."""
+    msp = doc.modelspace()
+    basliklar = _basliklar(msp)
+    kolonlar = [k for k in _kolonlar(msp, kolon_katmanlari) if all(map(math.isfinite, k))]
+    if not basliklar or not kolonlar:
+        return []
+    # First pass: formwork-plan titles only. A column inside one of those
+    # rough plan boxes belongs to that plan; texts inside them ("A-A kesiti"
+    # section marks) are labels, and a detail title next to a plan may only
+    # claim columns outside every plan.
+    kaba = {i: ks for i, ks in _ata(kolonlar, basliklar,
+                                    [i for i, b in enumerate(basliklar) if b[4] == "KALIP"]).items()
+            if len(ks) >= 4}
+    kaba_kutu = {i: _kutu(_ana_kume(ks, basliklar[i][0])) for i, ks in kaba.items()}
+    gecerli = [i for i, (tx, ty, _h, _m, tur) in enumerate(basliklar)
+               if i in kaba or not any(a < tx < c and b < ty < d for a, b, c, d in kaba_kutu.values())]
+    atama: dict[int, list] = {}
+    disarida = []
+    for k in kolonlar:
+        cx, cy = (k[0] + k[2]) / 2, (k[1] + k[3]) / 2
+        sahip = next((i for i, (a, b, c, d) in kaba_kutu.items() if a <= cx <= c and b <= cy <= d), None)
+        if sahip is None:
+            disarida.append(k)
+        else:
+            atama.setdefault(sahip, []).append(k)
+    for i, ks in _ata(disarida, basliklar, gecerli).items():
+        atama.setdefault(i, []).extend(ks)
+    kutular = []
+    for i, ks in atama.items():
+        if len(ks) < 2:
+            continue
+        kutular.append([min(k[0] for k in ks), min(k[1] for k in ks),
+                        max(k[2] for k in ks), max(k[3] for k in ks), len(ks), i])
+    sonuc = []
+    for no, (x0, y0, x1, y1, adet, i) in enumerate(kutular):
+        pay = _PAY * max(x1 - x0, y1 - y0)
+        sol = sag = alt = ust = pay
+        for m, (a, b, c, d, _n, _i) in enumerate(kutular):
+            if m == no:
+                continue
+            if b < y1 and d > y0:  # side by side: stop at half the gap
+                if c <= x0:
+                    sol = min(sol, (x0 - c) / 2)
+                elif a >= x1:
+                    sag = min(sag, (a - x1) / 2)
+            if a < x1 and c > x0:  # stacked
+                if d <= y0:
+                    alt = min(alt, (y0 - d) / 2)
+                elif b >= y1:
+                    ust = min(ust, (b - y1) / 2)
+        _tx, ty, h, metin, tur_b = basliklar[i]
+        if tur_b == "DIGER":
+            tur, kanit = "DIGER", "BASLIK"
+        elif tur_b == "KALIP" and adet >= 4:
+            tur, kanit = "PLAN", "BASLIK"
+        else:
+            tur, kanit = ("PLAN" if adet >= 4 else "DIGER"), "KOLON"
+        sonuc.append(PlanBolgesi(x0 - sol, min(y0 - alt, ty - h), x1 + sag, y1 + ust,
+                                 adet, metin, tur, kanit))
+    sonuc.sort(key=lambda p: (p.tur != "PLAN", p.xmin))
+    return sonuc
