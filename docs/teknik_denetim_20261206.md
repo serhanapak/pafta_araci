@@ -465,3 +465,52 @@ GT'yi sonuca göre düzeltmek yanlılık üretir; bu yüzden ham sonuç yukarıd
 - Kiriş doğruluğu ölçülmedi (SCA bölgede 75 geometrik, 99 toplam kiriş adayı buldu).
 - Bu pafta, geliştirmede kullanılan G01 ile aynı katman standardını kullanıyor; farklı bir
   çizim ofisinden holdout gerekli.
+
+## 15. Üçüncü tur (kullanıcı uyurken, otonom): gerçek paftada değişmezlik
+
+Yöntem §13 ile aynı (G01 zemin, G01 normal1, K100; taşıma, 90°, 30°, ayna, ×10,
+tek/iç içe blok, blok+30°). Bu turda imzaya iki ölçüt eklendi: kiriş **etiketi**
+sayısı ve geri dönüştürülmüş kolon **merkezi**. Handle imzası tek başına yanlış
+konumda raporlanan bir kolonu yakalamıyordu.
+
+| # | Gerçek paftada bulunan hata | Kök neden | Düzeltme |
+|---|---|---|---|
+| 7 | Plan bloğa sarılınca kiriş etiketleri 0 (G01 zemin 25, normal1 19, K100 24 → 0) | Kiriş sınır çizgisi blok tanımı (blok koordinatı) üzerinden okunuyordu | `_WcsKaynakCozucu`: bölge belgesindeki **tekil** WCS kopyası; çok kez yerleştirilmiş blok belirsiz kalır |
+| 8 | Yalnız taşıma bir kiriş etiketini düşürüyordu | Kolon merkezi eksenden tam `tol_eksen` (10 cm) uzakta; çizim gürültüsü (~1e-4) kararı WCS konumuna bağlıyordu | `eksen_uzat`: toleransa 1e-4 bağıl eşitlik bandı |
+| 9 | 30° döndürmede 3 etiket kayıp | Yazı gövdesi bitişiklik kuralı WCS AABB kullanıyordu (döndürülmüş yazıda şişer) | Yazının kendi yönündeki kutu (`_text_yonlu_kutu_wcs`; döndürülmemiş yazıda AABB ile birebir) |
+| 10 | **Aynalanmış kolon planın öbür tarafında raporlanıyordu** (x işareti ters) | `kose_listesi` OCS köşesi döndürüyor; (0,0,−1) polyline'da OCS x = −WCS x | `kose_listesi_wcs` (kolon, perde segmenti, kolon merkezleri); +Z girdide değişiklik yok |
+| 11 | Taşımada kolon merkezi 7e-4 kayıyordu | Shoelace terimleri mutlak koordinatla (x≈370000) → sayısal iptal | Terimler ilk köşeye göre |
+| 12 | G09 (yabancı ofis, İspanyolca statik pafta) hiç açılamıyordu | ACadSharp tek bir DIMSTYLE'ı okuyamıyor, yan süreç tüm dosyayı reddediyordu | Yalnız bu bildirim `DegradedStyle` (engellemeyen, raporda görünür); diğer okuyucu hataları engelleyici |
+| 13 | `TBDY_UYUMSUZ_KATMAN` uydurma yönetmelik ilişkisi | — | Açıklama "kullanımdan kaldırıldı"; kod eski raporlar için korundu |
+
+Her düzeltmenin testi var ve eski kodda başarısız olduğu ayrıca doğrulandı
+(`test_eksen_uzat_tasima.py`, `test_ayna_poliline_wcs.py`, `test_kiris_yon_invaryansi.py`,
+`test_dwg_okuyucu.py`). Gerçek pafta regresyonu (`pytest -m gercek`) artık ayna ve
+blok+30° dahil 9 varyantı, kolon merkezini ve etiket sayısını kontrol ediyor.
+
+### Metamorfik sonuç (son durum)
+
+G01 zemin ve G01 normal1: **8 varyantın hepsinde** dikey eleman/sınıf/merkez, kiriş imzası
+ve kiriş etiketi tabanla aynı. K100: ×10 hariç hepsi aynı.
+
+### Ölçüm, performans
+- H01 GT (gerileme kontrolü, H01'e göre ayar yapılmadı): TP 38 / FP 0 / FN 5 — değişmedi.
+  Benchmark tepe belleği 3.2 → 2.2 GB (GT kopyası SCA'dan önce serbest bırakılıyor).
+- G01 bölge analizi 67 s: ≈30 s ezdxf'in 81 MB DXF'i ayrıştırması (kütüphane), 19 s bölge
+  profili (≈11 s tüm paftada bölge önerileri). Önbellek denendi, kazanç yok (çağrılar her
+  seferinde yeni sanal INSERT varlıkları üzerinde); geri alındı.
+- K100 "0x0" kesitleri test aracının görüntüleme hatasıydı (kalibrasyonlu ham birim
+  yuvarlanıyordu); gerçek kesitler 25×60 (10), 30×30 (6), 25×120, 25×95.
+
+### Açık kalanlar
+- K100 ×10: iki tekil belirsiz çizgi (0.004 birim aralık) yalnız ×10'da çift oluyor. Kök neden yok.
+- Bölgesiz tam pafta analizinde plan kabı bloklar açılmıyor.
+- `temizle` komutunun kiriş uçlarını kolon merkezine yakalaması ve çakışık çizgi silmesi
+  çıktı dosyasını değiştiren bir ürün kararıdır; isteğe bağlı yapılması kullanıcı kararı.
+- G09 ikinci (farklı ofis) holdout adayı: ayar için kullanılmadı; GT işaretlenmeli.
+- 21 gerçek dosya (varsayılan akış, bölgesiz) tur öncesi/sonrası: yalnız G09 değişti
+  (dönüşüm hatası → analiz edildi). Diğer 20 dosyada sonuç aynı; SHA-256 ile kaynakların
+  hiçbiri değişmedi. Not: bu akışta 21 dosyanın yalnız 4'ü birim kapısını geçiyor; bu
+  karşılaştırma çöküş/gerileme kontrolüdür, doğruluk ölçümü değildir.
+
+Test paketi: 719 passed (varsayılan), `-m gercek` 3 passed.

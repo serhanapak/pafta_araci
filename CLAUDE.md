@@ -3,15 +3,15 @@
 Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §11'i oku.
 `TASKS.md` (158 KB) tarihsel günlüktür; bütünüyle okuma, yalnız ilgili başlığı `grep` ile bul.
 
-## Güncel durum (2026-12-06, 2. tur sonu)
-- Branch `development/devralma-20261206` (push yok). main'e dokunulmadı.
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 692 passed (~10 s).
-  Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈6 dk, yalnız yerel veriyle).
-- Yapılanlar ve açık kalanlar: `docs/teknik_denetim_20261206.md` §13.
-- İlk GT ölçümü (H01, dikey): TP 38 / FP 0 / FN 5 (5 FN muhtemel yanlış tıklama) → §14.
-  SIRADAKİ: kullanıcı 5 FN'i doğrulasın; perde ayrımı (GTP) ve kirişler (GTB) işaretlensin;
-  farklı ofisten ikinci holdout. Bellek: H01'de tepe RSS 3.2 GB.
-- Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç.
+## Güncel durum (2026-12-06, 3. tur sonu)
+- Branch `development/devralma-20261206`. 3. tur commit'leri push edilmedi (kullanıcı push eder).
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 719 passed (~11 s).
+  Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈8 dk, 9 varyant, merkez+etiket dahil).
+- Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§15.
+- GT: H01 dikey TP 38 / FP 0 / FN 5 (5 FN muhtemel yanlış tıklama, kullanıcı doğrulamadı) → §14.
+- SIRADAKİ (kullanıcıya bağlı): 5 FN onayı; H01'de perde (GTP) ve kiriş (GTB) işaretleme;
+  G09 (farklı ofis, ayar için KULLANILMADI) için GT. `temizle` uç yakalama/silme opt-in kararı.
+- Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
 
 ## Kurallar
 - Kaynak DWG/DXF'e yazma; çıktılar ayrı dosyaya. Analiz öncesi/sonrası SHA-256 karşılaştır.
