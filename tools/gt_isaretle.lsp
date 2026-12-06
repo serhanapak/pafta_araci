@@ -4,6 +4,8 @@
 ;;;   GTK  : GT_DIKEY katmanina kolon merkez noktalari (Enter ile bitir)
 ;;;   GTP  : GT_PERDE katmanina perde merkez noktalari
 ;;;   GTB  : GT_KIRIS katmanina kiris ekseni (iki nokta; Enter ile bitir)
+;;;   GTPERDEYAP : secilen GT_DIKEY noktalarini GT_PERDE katmanina tasir
+;;;                (perdeleri kolon noktasiyla isaretlediysen yeniden tiklamak gerekmez)
 ;;; Noktalar WCS'ye cevrilerek yazilir; mevcut cizime baska hicbir sey yapilmaz.
 
 (defun sca:katman (ad renk)
@@ -48,5 +50,19 @@
                      (list 10 (car b) (cadr b)) (list 10 (car a) (cadr b))))))
   (princ))
 
-(princ "\nSCA GT: GTR (bolge), GTK (kolon), GTP (perde), GTB (kiris) yuklendi.")
+(defun c:GTPERDEYAP (/ ss i n e d)
+  (sca:katman "GT_PERDE" 6)
+  (princ "\nPerde olan GT_DIKEY noktalarini sec (tek tek ya da pencereyle), Enter: ")
+  (if (setq ss (ssget '((0 . "POINT") (8 . "GT_DIKEY"))))
+    (progn
+      (setq i 0 n (sslength ss))
+      (repeat n
+        (setq e (ssname ss i) d (entget e))
+        (entmod (subst '(8 . "GT_PERDE") (assoc 8 d) d))
+        (setq i (1+ i)))
+      (princ (strcat "\n" (itoa n) " nokta GT_PERDE katmanina tasindi.")))
+    (princ "\nGT_DIKEY noktasi secilmedi."))
+  (princ))
+
+(princ "\nSCA GT: GTR (bolge), GTK (kolon), GTP (perde), GTB (kiris), GTPERDEYAP yuklendi.")
 (princ)
