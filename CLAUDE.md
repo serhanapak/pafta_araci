@@ -3,11 +3,13 @@
 Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §11'i oku.
 `TASKS.md` (158 KB) tarihsel günlüktür; bütünüyle okuma, yalnız ilgili başlığı `grep` ile bul.
 
-## Güncel durum (2026-12-06, 3. tur sonu)
-- Branch `development/devralma-20261206`. 3. tur commit'leri push edilmedi (kullanıcı push eder).
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 719 passed (~11 s).
+## Güncel durum (2026-12-06, 4. tur)
+- Branch `development/devralma-20261206`. 3.–4. tur commit'leri push edilmedi (kullanıcı push eder).
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 727 passed (~11 s).
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈8 dk, 9 varyant, merkez+etiket dahil).
-- Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§15.
+- Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§16.
+- Ağır gerçek pafta koşularını TEK TEK çalıştır (paralel koşu makineyi aşırı ısıttı). G02 cm bölgesiz >30 dk.
+- Arka plan koşusu sürerken `pafta/` kodunu değiştirme/stash'leme (sonuç karışır).
 - GT: H01 dikey TP 38 / FP 0 / FN 5 (5 FN muhtemel yanlış tıklama, kullanıcı doğrulamadı) → §14.
 - SIRADAKİ (kullanıcıya bağlı): 5 FN onayı; H01'de perde (GTP) ve kiriş (GTB) işaretleme;
   G09 (farklı ofis, ayar için KULLANILMADI) için GT. `temizle` uç yakalama/silme opt-in kararı.
