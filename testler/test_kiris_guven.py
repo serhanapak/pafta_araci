@@ -2109,3 +2109,59 @@ def test_kiris_baglanti_genisligi_kismi_dxf_entity_kaydini_guvenle_atlar():
     }
 
     assert _beam_candidate_width(candidate, ModelSpace()) == 0.0
+
+
+def _p047_t_birlesimi():
+    """P047 (1/50 paper metres): a vertical beam with a beam framing in from
+    the left. The near rail has a T gap; the far rail is two LINEs that
+    overlap by the crossing width, so no endpoint is shared."""
+    return [
+        ((0.21488, 0.52117), (0.21488, 0.54119)),   # near rail, above the gap
+        ((0.21488, 0.44195), (0.21488, 0.51617)),   # near rail, below the gap
+        ((0.21988, 0.51617), (0.21988, 0.54119)),   # far rail, upper piece
+        ((0.21988, 0.44195), (0.21988, 0.52117)),   # far rail, lower piece (overlaps)
+        ((0.12000, 0.51617), (0.21488, 0.51617)),   # crossing member rails
+        ((0.12000, 0.52117), (0.21488, 0.52117)),
+    ]
+
+
+def _bul(segments, layers=None):
+    doc = ezdxf.new(); msp = doc.modelspace()
+    layers = layers or ["BEAM"] * len(segments)
+    entities = [msp.add_line(a, b, dxfattribs={"layer": layer}) for (a, b), layer in zip(segments, layers)]
+    result = _parcalari_ve_ciftleri_bul(
+        segments, [[e.dxf.handle] for e in entities],
+        Ayar.olustur("cm", OlcekModeli("cm", 0.0002)),
+        [(0.21738, 0.5482), (0.21738, 0.4385)],
+        destek_cizgileri=[(a, b, e.dxf.handle, e.dxf.layer) for (a, b), e in zip(segments, entities)],
+        cizgi_katmanlari=layers,
+    )
+    return entities, result
+
+
+def test_t_birlesiminde_ustuste_binen_karsi_sinir_tek_kiris_olur():
+    entities, (axes, sources, remaining, _, _) = _bul(_p047_t_birlesimi())
+    vertical = {e.dxf.handle for e in entities[:4]}
+    match = [axis for axis, source in zip(axes, sources) if set(source) == vertical]
+    assert len(match) == 1
+    (x0, y0), (x1, y1) = match[0]
+    assert x0 == pytest.approx(0.21738) and x1 == pytest.approx(0.21738)
+    assert sorted((y0, y1)) == [pytest.approx(0.44195), pytest.approx(0.54119)]
+    assert not any(set(group[2]) & {0, 1, 2, 3} for group in remaining)
+
+
+def test_kiris_genisliginden_uzun_ortusme_tek_sinir_sayilmaz():
+    # Overlap of 0.03 raw (150 cm) is longer than any beam width: two source
+    # observations that need other evidence, as before.
+    segments = [((0.0, 0.0), (0.0, 0.06)), ((0.0, 0.03), (0.0, 0.10))]
+    _, (axes, _, remaining, _, _) = _bul(segments)
+    assert axes == []
+    assert len(remaining) == 2
+
+
+def test_t_birlesimi_ustuste_parcalar_farkli_katmanda_birlesmez():
+    segments = _p047_t_birlesimi()
+    layers = ["BEAM", "BEAM", "BEAM", "AUX", "BEAM", "BEAM"]
+    entities, (axes, sources, _, _, _) = _bul(segments, layers)
+    vertical = {e.dxf.handle for e in entities[:4]}
+    assert not any(set(source) == vertical for source in sources)

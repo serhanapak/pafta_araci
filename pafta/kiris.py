@@ -696,7 +696,13 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                      or section_supported_fragment_continuation(i, j))):
             union(i, j)
 
-    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs)):
+    # Overlapping rails are found through the beam-width endpoint grid too:
+    # at a T joint the rail opposite the crossing member is often drawn as
+    # two LINEs that overlap by the crossing width, so their endpoints are a
+    # beam width apart rather than coincident (P047). The exact tests below
+    # still decide; for touching or gapped pairs nothing changes because they
+    # require gap <= tol, which the tolerance grid already found.
+    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
         rel = relation(groups[i], groups[j])
@@ -738,7 +744,17 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     shared_endpoint = min(
                         math.dist(a, b) for a in (p, q) for b in (r, s)
                     ) <= duplicate_tolerance
-                    if (coincident and shared_endpoint
+                    # Coincident rails overlapping by at most one beam width
+                    # without a shared endpoint are the far rail of a T
+                    # joint, split where the crossing member frames in. A
+                    # longer partial overlap stays as it was: two separate
+                    # observations that need other evidence.
+                    joint_overlap = (
+                        not shared_endpoint
+                        and overlap <= ayar.kiris_en_max + tol
+                        and overlap < min(length_a, length_b) - tol
+                    )
+                    if (coincident and (shared_endpoint or joint_overlap)
                             and not ayri_kiris_etiketi_olan_parcalar(i, j)):
                         union(i, j)
             continue
