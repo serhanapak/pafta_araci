@@ -7,10 +7,10 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 - `main` güncel: PR #2 (development/devralma-20261206) 2026-12-06 merge edildi. Yeni iş için main'den dal aç. Push kullanıcı onayıyla.
 - Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 768 passed (~22 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈7 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
-- Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§24.
+- Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§25.
 - Ağır gerçek pafta koşularını TEK TEK çalıştır (paralel koşu makineyi aşırı ısıttı). G02 cm bölgesiz >30 dk.
 - Arka plan koşusu sürerken `pafta/` kodunu değiştirme/stash'leme (sonuç karışır).
-- GT: H01 dikey TP 38 / FP 0 / FN 5 (5 FN muhtemel yanlış tıklama, kullanıcı doğrulamadı) → §14.
+- GT (H01, §25): dikey 38/38, sınıf 38/38 (TBDY 2018 7.6.1.2); kiriş TP 53 / FP 24 / FN 1, FP tanısı kullanıcıda (GTFP).
 - SIRADAKİ (kullanıcıya bağlı): 5 FN onayı; H01'de perde (GTP) ve kiriş (GTB) işaretleme;
   G09 (farklı ofis, ayar için KULLANILMADI) için GT. `temizle` uç yakalama/silme opt-in kararı.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
