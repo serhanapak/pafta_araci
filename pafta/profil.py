@@ -39,6 +39,14 @@ _REVIEW_ONLY_ROLE_TYPES = {
 
 def _extent(entity):
     try:
+        if entity.dxftype() == "LINE":
+            # Same floats ezdxf returns for a line (min/max of its two end
+            # points), without its general machinery: ~60 % of the entities
+            # on real sheets are lines and this runs for each, twice.
+            a, b = entity.dxf.start, entity.dxf.end
+            result = (float(min(a.x, b.x)), float(min(a.y, b.y)),
+                      float(max(a.x, b.x)), float(max(a.y, b.y)))
+            return result if all(math.isfinite(x) for x in result) else None
         value = bbox.extents([entity], fast=True)
         if not value.has_data:
             return None
