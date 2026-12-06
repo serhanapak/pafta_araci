@@ -1,7 +1,10 @@
 import sys
 import argparse
-from pathlib import Path
 
+import ezdxf
+
+from pafta.birim import BirimBelirsizHatasi
+from pafta.dwg_okuyucu import DwgDonusumHatasi
 from pafta.kat import KatPaftasi
 from pafta.rapor import AnalizRaporu
 
@@ -12,23 +15,21 @@ def temizle(
     json_cikti: bool = False,
     katman_secimleri: dict | None = None,
     birim: str | None = None,
+    analiz_bolgesi=None,
+    dwg_okuyucu: str | None = None,
+    kapsam_onayli: bool = False,
 ) -> AnalizRaporu:
     """
     DXF dosyasındaki kolon ve kiriş katmanlarını inceler, açık kolonları kapatır,
     çakışık elemanları birim duyarlı yöntemle ayıklar, kiriş eksenlerini türetir
     ve güvenli biçimde kaydeder.
     """
-    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim)
+    pafta = KatPaftasi(giris, secimler=katman_secimleri, birim_zorla=birim, analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
     rapor = pafta.temizle(cikis)
 
     if json_cikti:
         print(rapor.to_json())
     else:
-        # Birim uyarısı varsa yazdır
-        for b in rapor.bulgular:
-            if b.kod == "BIRIM_OLCEK_UYARISI":
-                print(f"UYARI: {b.mesaj} Toleranslar cm varsayıyor, ortak.py'den ayarla.")
-
         print(rapor.konsol_raporu())
 
     return rapor
@@ -40,11 +41,15 @@ def main():
     parser.add_argument("cikis", nargs="?", default="temiz_kat.dxf", help="Çıkış DXF dosyası")
     parser.add_argument("--json", action="store_true", help="Çıktıyı JSON formatında ver")
     parser.add_argument("--birim", choices=["mm", "cm", "m"], help="Çizim birimini zorla (mm, cm, m)")
+    parser.add_argument("--dwg-okuyucu", choices=["acadsharp"], help="DWG için isteğe bağlı okuyucuyu açıkça seç")
 
+    parser.add_argument("--tek-plan", action="store_true",
+                        help="Dosyanın tek bir kat planı olduğunu beyan et; tüm çizim analiz bölgesi sayılır (fiziksel ön tarama ve kiriş etiketi eşleme açılır)")
+    parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:
-        temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim)
-    except Exception as e:
+        temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim, analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu, kapsam_onayli=args.tek_plan)
+    except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
         sys.exit(f"HATA: {e}")
 
 

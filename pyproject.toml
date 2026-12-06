@@ -9,19 +9,47 @@ description = "Yapısal CAD (DXF) Kat Planı Kalite Kontrol, Temizleme ve Otomat
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "ezdxf>=1.1.0",
-    "numpy>=1.26.0",
+    "ezdxf>=1.2.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+    "numpy>=1.26.0",
+]
+gui = [
+    "PySide6-Essentials>=6.8,<7",
 ]
 
 [project.scripts]
 pafta-temizle = "temizle:main"
 pafta-aks = "aks:main"
+pafta-gui = "gui.app:main"
 
 [tool.setuptools]
-packages = ["pafta"]
+packages = ["pafta", "gui"]
 py-modules = ["aks", "temizle", "ortak"]
+
+[tool.setuptools.package-data]
+pafta = [
+    "dwg_sidecar/*.cs",
+    "dwg_sidecar/*.csproj",
+    "dwg_sidecar/*.md",
+    "dwg_sidecar/vendor/*.props",
+    "dwg_sidecar/vendor/*.snk",
+    "dwg_sidecar/vendor/**/*.cs",
+    "dwg_sidecar/vendor/**/*.csproj",
+    "dwg_sidecar/vendor/**/*.projitems",
+    "dwg_sidecar/vendor/**/*.props",
+    "dwg_sidecar/vendor/**/*.snk",
+    "dwg_sidecar/vendor/**/*.md",
+    "dwg_sidecar/vendor/**/LICENSE",
+    "dwg_sidecar/publish/**/*",
+]
+
+[tool.pytest.ini_options]
+# Only the versioned test suite. dogrulama/ is git-ignored private validation
+# material; collecting tests from it made local pass counts non-reproducible.
+testpaths = ["testler"]
+markers = ["gercek: yerel özel gerçek pafta verisi gerektirir (yavaş); pytest -m gercek"]
+addopts = "-m 'not gercek'"

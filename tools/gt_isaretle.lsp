@@ -1,0 +1,52 @@
+;;; SCA ground-truth isaretleme yardimcisi (AutoCAD / AutoLISP)
+;;; Yukleme: APPLOAD -> bu dosya.  Komutlar:
+;;;   GTR  : GT_BOLGE katmaninda plan cevresine dikdortgen
+;;;   GTK  : GT_DIKEY katmanina kolon merkez noktalari (Enter ile bitir)
+;;;   GTP  : GT_PERDE katmanina perde merkez noktalari
+;;;   GTB  : GT_KIRIS katmanina kiris ekseni (iki nokta; Enter ile bitir)
+;;; Noktalar WCS'ye cevrilerek yazilir; mevcut cizime baska hicbir sey yapilmaz.
+
+(defun sca:katman (ad renk)
+  (if (not (tblsearch "LAYER" ad))
+    (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord")
+                   '(100 . "AcDbLayerTableRecord") (cons 2 ad) '(70 . 0) (cons 62 renk))))
+  ad)
+
+(defun sca:nokta (katman mesaj / p n)
+  (sca:katman katman (if (= katman "GT_PERDE") 6 3))
+  (setvar "PDMODE" 34) (setvar "PDSIZE" -2)
+  (setq n 0)
+  (while (setq p (getpoint (strcat "\n" mesaj " (Enter = bitir): ")))
+    (entmake (list '(0 . "POINT") (cons 8 katman) (cons 10 (trans p 1 0))))
+    (setq n (1+ n)))
+  (princ (strcat "\n" (itoa n) " nokta " katman " katmanina yazildi."))
+  (princ))
+
+(defun c:GTK () (sca:nokta "GT_DIKEY" "Kolon merkezi"))
+(defun c:GTP () (sca:nokta "GT_PERDE" "Perde merkezi"))
+
+(defun c:GTB (/ a b n)
+  (sca:katman "GT_KIRIS" 1)
+  (setq n 0)
+  (while (setq a (getpoint "\nKiris ekseni baslangici (Enter = bitir): "))
+    (if (setq b (getpoint a "\nKiris ekseni sonu: "))
+      (progn
+        (entmake (list '(0 . "LINE") '(8 . "GT_KIRIS") (cons 10 (trans a 1 0)) (cons 11 (trans b 1 0))))
+        (setq n (1+ n)))))
+  (princ (strcat "\n" (itoa n) " kiris ekseni yazildi."))
+  (princ))
+
+(defun c:GTR (/ a b)
+  (sca:katman "GT_BOLGE" 2)
+  (if (and (setq a (getpoint "\nPlan bolgesi kosesi: "))
+           (setq b (getcorner a "\nKarsi kose: ")))
+    (progn
+      (setq a (trans a 1 0) b (trans b 1 0))
+      (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(8 . "GT_BOLGE")
+                     '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
+                     (list 10 (car a) (cadr a)) (list 10 (car b) (cadr a))
+                     (list 10 (car b) (cadr b)) (list 10 (car a) (cadr b))))))
+  (princ))
+
+(princ "\nSCA GT: GTR (bolge), GTK (kolon), GTP (perde), GTB (kiris) yuklendi.")
+(princ)

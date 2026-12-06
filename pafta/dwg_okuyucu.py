@@ -1,0 +1,289 @@
+"""Opt-in, temporary DWG-to-DXF conversion adapters."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections import Counter
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import tempfile
+
+import ezdxf
+
+from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+
+
+class DwgDonusumHatasi(RuntimeError):
+    """Conversion could not be completed without unresolved critical notices."""
+
+
+def _rid() -> str:
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x64", "amd64": "x64"}.get(machine)
+    if system == "darwin":
+        return f"osx-{arch}" if arch else ""
+    if system == "windows":
+        return f"win-{arch}" if arch else ""
+    if system == "linux":
+        return f"linux-{arch}" if arch else ""
+    return ""
+
+
+def _acadsharp_command() -> list[str]:
+    configured = os.environ.get("PAFTA_ACADSHARP_READER")
+    candidates = [Path(configured)] if configured else []
+    rid = _rid()
+    if rid:
+        name = "PaftaDwgReader.exe" if rid.startswith("win-") else "PaftaDwgReader"
+        candidates.append(Path(__file__).resolve().parent / "dwg_sidecar" / "publish" / rid / name)
+    candidates.append(Path(__file__).resolve().parent / "dwg_sidecar" / "bin" / "Release" / "net10.0" / "PaftaDwgReader.dll")
+
+    for candidate in candidates:
+        if candidate.is_file():
+            if candidate.suffix.lower() == ".dll":
+                dotnet = shutil.which("dotnet")
+                if not dotnet:
+                    raise DwgDonusumHatasi("ACadSharp yan süreci DLL olarak bulundu ancak .NET 10 runtime bulunamadı")
+                return [dotnet, str(candidate)]
+            if os.access(candidate, os.X_OK):
+                return [str(candidate)]
+            raise DwgDonusumHatasi(f"ACadSharp yan süreci çalıştırılabilir değil: {candidate}")
+
+    if configured:
+        raise DwgDonusumHatasi(f"PAFTA_ACADSHARP_READER dosyası bulunamadı: {configured}")
+    raise DwgDonusumHatasi(
+        "İsteğe bağlı ACadSharp yan süreci bulunamadı. Araç paketini derleyin veya "
+        "PAFTA_ACADSHARP_READER ile çalıştırılabilir dosya/DLL yolunu belirtin."
+    )
+
+
+def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600):
+    """Convert one DWG to a private temporary DXF and return its owner and report."""
+    owner, output, report, _parsed = acadsharp_belge_hazirla(kaynak, timeout)
+    return owner, output, report
+
+
+def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
+    """Like :func:`acadsharp_dxf_hazirla`, also returning the parsed document.
+
+    The converted DXF is parsed once for validation; that read-only parse is
+    returned so callers do not parse the same file a second time (on large
+    sheets the parse dominates load time).
+    """
+    source = Path(kaynak).expanduser().resolve()
+    if not source.is_file():
+        raise FileNotFoundError(f"DWG dosyası bulunamadı: {source}")
+    owner = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
+    output = Path(owner.name) / "converted.dxf"
+    command = [*_acadsharp_command(), "convert", str(source), str(output)]
+    try:
+        process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        owner.cleanup()
+        raise DwgDonusumHatasi(f"ACadSharp yan süreci çalıştırılamadı: {exc}") from exc
+
+    try:
+        result = json.loads(process.stdout)
+    except (json.JSONDecodeError, TypeError) as exc:
+        owner.cleanup()
+        detail = process.stderr.strip() or process.stdout.strip() or "yan süreç rapor üretmedi"
+        raise DwgDonusumHatasi(f"ACadSharp yan süreç sonucu okunamadı: {detail}") from exc
+
+    notices = result.get("notices") or []
+    blocking = [n for n in notices if str(n.get("type", "")).lower() == "error"]
+    if process.returncode != 0 or result.get("status") != "converted" or blocking:
+        owner.cleanup()
+        lines = [f"ACadSharp DWG dönüştürmesi güvenli biçimde tamamlanmadı (exit={process.returncode})."]
+        if result.get("error"):
+            lines.append(str(result["error"]))
+        lines.extend(f"{n.get('type', 'Notice')}: {n.get('message', '')}" for n in notices[:30])
+        if len(notices) > 30:
+            lines.append(f"… {len(notices) - 30} ek okuyucu bildirimi")
+        if process.stderr.strip():
+            lines.append(process.stderr.strip()[:4000])
+        raise DwgDonusumHatasi("\n".join(lines))
+
+    # Sidecar payloads are versioned because an older compiled executable can
+    # emit "converted" while omitting the source inventory required to check
+    # entity-type losses. Never silently downgrade that check to total counts.
+    protocol = result.get("protocolVersion")
+    source_types_raw = result.get("modelspaceTypeCounts")
+    source_block_types_raw = result.get("blockEntityTypeCounts")
+    block_definition_count = result.get("blockDefinitionCount")
+    source_count = result.get("entityCount")
+    inventory_error = None
+    if protocol != 1:
+        inventory_error = f"reader protocolVersion={protocol!r}; required version is 1"
+    elif not isinstance(source_types_raw, dict) or not isinstance(source_block_types_raw, dict):
+        inventory_error = "source modelspace/block entity type inventories are missing"
+    elif not isinstance(block_definition_count, int) or block_definition_count < 0:
+        inventory_error = "blockDefinitionCount is missing or invalid"
+    elif not isinstance(source_count, int) or source_count < 0:
+        inventory_error = "entityCount is missing or invalid"
+    else:
+        for inventory_name, inventory in (("modelspaceTypeCounts", source_types_raw),
+                                          ("blockEntityTypeCounts", source_block_types_raw)):
+            if any(not isinstance(key, str) or not key.strip()
+                   or not isinstance(value, int) or value < 0
+                   for key, value in inventory.items()):
+                inventory_error = f"{inventory_name} contains invalid entity counts"
+                break
+        if inventory_error is None and sum(source_types_raw.values()) != source_count:
+            inventory_error = "modelspaceTypeCounts does not reconcile with entityCount"
+    if inventory_error:
+        owner.cleanup()
+        raise DwgDonusumHatasi(
+            "ACadSharp yan süreci eski veya tutarsız envanter protokolü üretti; "
+            "tür bazlı kaynak/çıktı karşılaştırması yapılamadığı için dönüşüm reddedildi: "
+            + inventory_error
+        )
+
+    if not output.is_file() or output.stat().st_size == 0:
+        owner.cleanup()
+        raise DwgDonusumHatasi("ACadSharp dönüşüm raporu başarılı olsa da geçerli çıktı dosyası yok")
+    try:
+        # Validate independently with the same DXF parser used by analysis.
+        # Unreachable block definitions are dropped before parsing; their
+        # entity inventory is still counted at tag level for the comparison.
+        parsed, prefilter = dxf_oku_ayiklayarak(output, owner.name)
+    except Exception as exc:
+        owner.cleanup()
+        raise DwgDonusumHatasi(f"ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {exc}") from exc
+
+    source_types = {str(key).upper(): value for key, value in source_types_raw.items()}
+    output_types = Counter(entity.dxftype().upper() for entity in parsed.modelspace())
+    output_block_types = Counter(
+        entity.dxftype().upper()
+        for block in parsed.blocks
+        if block.name.casefold() not in {"*model_space", "*paper_space"}
+        for entity in block
+        if entity.dxftype() not in {"ENDBLK"}
+    )
+    output_block_definition_count = sum(
+        1 for block in parsed.blocks
+        if block.name.casefold() not in {"*model_space", "*paper_space"}
+    )
+    if prefilter.cikarilan_blok:
+        output_block_types = Counter(prefilter.blok_tur_sayilari)
+        output_block_definition_count = prefilter.blok_tanimi_sayisi
+    source_block_types = {str(key).upper(): value for key, value in source_block_types_raw.items()}
+    critical_geometry_types = {
+        "LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "ELLIPSE",
+        "SPLINE", "INSERT", "HATCH", "SOLID", "TRACE", "3DFACE",
+    }
+    type_differences = []
+    critical_losses = []
+    for entity_type in sorted(set(source_types) | set(output_types)):
+        expected_count = source_types.get(entity_type, 0)
+        actual_count = output_types.get(entity_type, 0)
+        if expected_count == actual_count:
+            continue
+        difference = {"scope": "MODELSPACE", "entity_type": entity_type,
+                      "source_count": expected_count, "converted_count": actual_count,
+                      "delta": actual_count - expected_count}
+        type_differences.append(difference)
+        if entity_type in critical_geometry_types and actual_count < expected_count:
+            critical_losses.append(difference)
+    for entity_type in sorted(set(source_block_types) | set(output_block_types)):
+        expected_count = source_block_types.get(entity_type, 0)
+        actual_count = output_block_types.get(entity_type, 0)
+        if expected_count == actual_count:
+            continue
+        difference = {"scope": "BLOCK_DEFINITIONS_AGGREGATE", "entity_type": entity_type,
+                      "source_count": expected_count, "converted_count": actual_count,
+                      "delta": actual_count - expected_count}
+        type_differences.append(difference)
+        if entity_type in critical_geometry_types and actual_count < expected_count:
+            critical_losses.append(difference)
+    block_definition_difference = output_block_definition_count - block_definition_count
+    if block_definition_difference < 0:
+        critical_losses.append({
+            "scope": "BLOCK_DEFINITION_COUNT",
+            "source_count": block_definition_count,
+            "converted_count": output_block_definition_count,
+            "delta": block_definition_difference,
+        })
+    if critical_losses:
+        owner.cleanup()
+        raise DwgDonusumHatasi(
+            "ACadSharp dönüşümünde modelspace geometrik nesne türü sayısı azaldı veya blok geometrik envanteri azaldı; "
+            "çıktı analiz için reddedildi. Modelspace/blok tür-adet eşleşmesi tam geometrik eşdeğerlik kanıtlamaz. "
+            + json.dumps(critical_losses, ensure_ascii=False, sort_keys=True)
+        )
+
+    converted_insunits = parsed.header.get("$INSUNITS", 0)
+    source_insunits = result.get("insunits")
+    if source_insunits is not None and int(converted_insunits) != int(source_insunits):
+        owner.cleanup()
+        raise DwgDonusumHatasi(
+            f"ACadSharp birim başlığı tutarsız: DWG INSUNITS={source_insunits}, "
+            f"üretilen DXF INSUNITS={converted_insunits}; analiz yapılmadı."
+        )
+
+    warning_counts: dict[str, int] = {}
+    warning_samples: dict[str, str] = {}
+    warning_details: dict[tuple[str, str], int] = {}
+    for notice in notices:
+        key = str(notice.get("type") or "Notice")
+        message = str(notice.get("message") or "")
+        warning_counts[key] = warning_counts.get(key, 0) + 1
+        warning_samples.setdefault(key, message)
+        warning_details[(key, message)] = warning_details.get((key, message), 0) + 1
+    converted_measurement = parsed.header.get("$MEASUREMENT")
+    source_measurement = result.get("measurement")
+    if source_measurement is not None and converted_measurement is not None and int(source_measurement) != int(converted_measurement):
+        key = "HeaderMetadata"
+        message = (
+            f"MEASUREMENT başlığı farklı: DWG={source_measurement}, "
+            f"üretilen DXF={converted_measurement}; fiziksel birim kararı değildir."
+        )
+        warning_counts[key] = warning_counts.get(key, 0) + 1
+        warning_samples.setdefault(key, message)
+        warning_details[(key, message)] = warning_details.get((key, message), 0) + 1
+    report = {
+        "reader": "ACadSharp",
+        "reader_protocol_version": protocol,
+        "source_commit": "d7fd6b0",
+        "source_project_version": "3.8.37",
+        "status": "converted_with_warnings" if warning_counts else "converted",
+        "dwg_version": result.get("dwgVersion"),
+        "source_insunits": source_insunits,
+        "insunits": converted_insunits,
+        "source_measurement": source_measurement,
+        "measurement": converted_measurement,
+        "entity_count": result.get("entityCount"),
+        "layer_count": result.get("layerCount"),
+        "block_count": result.get("blockCount"),
+        "dxf_entity_count": len(parsed.modelspace()),
+        "source_modelspace_entity_type_counts": source_types,
+        "dxf_modelspace_entity_type_counts": dict(sorted(output_types.items())),
+        "source_block_definition_count": block_definition_count,
+        "source_block_entity_type_counts": source_block_types,
+        "dxf_block_definition_count": output_block_definition_count,
+        "block_definition_count_difference": block_definition_difference,
+        "dxf_block_entity_type_counts": dict(sorted(output_block_types.items())),
+        "comparable_entity_type_differences": type_differences,
+        "critical_modelspace_geometry_losses": critical_losses,
+        "geometry_equivalence": "PARTIAL_COUNTS_ONLY",
+        "entity_count_scope_note": (
+            "Per-type modelspace and aggregate block-definition inventories are compared. A lower count for "
+            "recognized geometric types blocks conversion. Aggregate counts do not prove per-block identity, "
+            "coordinate, topology, INSERT-transform, or full DWG/DXF equivalence."
+        ),
+        "dxf_header_insunits": parsed.header.get("$INSUNITS", 0),
+        "warning_counts": warning_counts,
+        "warning_samples": warning_samples,
+        "warning_details": [
+            {"type": kind, "message": message, "count": count}
+            for (kind, message), count in sorted(warning_details.items())
+        ],
+        "warning_count": len(notices),
+        "requires_review": True,
+        "output_bytes": output.stat().st_size,
+        "unused_block_prefilter": prefilter.ozet(),
+    }
+    return owner, output, report, parsed

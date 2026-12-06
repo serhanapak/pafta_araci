@@ -1,0 +1,823 @@
+# SCA — Bağımsız Teknik Devralma Denetimi (2026-12-06)
+
+Denetleyen: Claude (Opus 5.5), Claude Code oturumu. Önceki AI raporları kanıt olarak
+değil iddia olarak ele alındı; aşağıdaki her sayı bu oturumda yeniden üretildi.
+
+Gizlilik: Gerçek proje dosyaları `G01…G21` kodlarıyla anılır. Kod → dosya adı
+eşlemesi ve ham sonuçlar git'te yok sayılan
+`dogrulama/claude_denetim_20261206/` altındadır (`dosya_eslemesi.json`,
+`sonuclar.jsonl`, `blok_deneyi.json`, betikler).
+
+---
+
+## 0. Dürüst özet
+
+1. **Varsayılan kullanımda SCA gerçek statik paftalarda sonuç üretmiyor.** 21 gerçek
+   dosyanın 17'si birim kapısında durdu, 1'i DWG dönüşümünde düştü. Otomatik olarak
+   sonuna kadar çalışan 3 dosyanın üçünün de adında "MİMARİ"/mimari proje izi var ve
+   SCA bunlarda 89 ve 11 adet TBDY kolon ön-tarama uyarısı üretti. Yani güvenlik
+   kapısı statik planları reddederken mimari/karma paftaları geçiriyor. Bu ters
+   sonuç, kapının çizim **türünü** değil yalnızca **birim tutarlılığını** sorguladığını gösteriyor.
+2. **Blok (INSERT) problemi kaynak koddan ve kontrollü deneyle doğrulandı.** Gerçek bir
+   planın (G01 zemin) aynı geometrisi tek bloğa sarılınca sonuç değişiyor
+   (perde adayı 5→2, geometrik kiriş 25→22); iki seviyeli iç içe blokta **bütün
+   elemanlar 0'a düşüyor**, rapor yalnızca diğer rutin uyarılarla aynı seviyede tek bir
+   `BOLGE_DISLANAN` UYARI'sı veriyor. Gerçek paftalarda geometrinin %10–%95'i
+   blok içinde, iç içe derinlik 3–4'e kadar çıkıyor.
+3. **ezdxf'in yerleşik `disassemble.recursive_decompose` fonksiyonu aynı dört varyantta
+   birebir aynı 99.524 yaprak entity'yi ~3 s'de doğru dönüşümle veriyor.** Blok problemi
+   yeni bağımlılık gerektirmeden çözülebilir; asıl eksik, ortak bir normalizasyon katmanı.
+4. **683 test** geçiyordu; bunların 7'si git'te yok sayılan özel klasörden geliyordu.
+   Düzeltmeden sonra sürümlü paket: **676 passed (9.4 s)**. Hiçbir pytest testi gerçek
+   pafta kullanmıyor (`test_gercek_dxf_ve_sinirlar.py` adına rağmen tamamen sentetik).
+5. **Eleman bazında ground truth yok.** 84 insan kaydı var; çoğu motorun ürettiği
+   adayların gözden geçirilmesi. Bu yöntem kesinliğe (precision) kısmen ışık tutar,
+   kaçırılan elemanları (recall) ölçemez. Bu nedenle hiçbir doğruluk yüzdesi verilemez.
+6. **13.285 satırlık iş commit edilmemiş durumda** (29 değişmiş + 30 izlenmeyen dosya).
+   `pafta/kiris.py` commit'li hâlinde 268 satır, çalışma kopyasında 5.415 satır. GitHub'daki
+   sürüm bugünkü kodu temsil etmiyor ve bu çalışmanın yedeği yok.
+
+Portföy hazırlığı: **Hazır değil.** Kod tabanında ciddi bir mühendislik disiplini
+var (kaynak izlenebilirliği, birim kapısı, atomik kayıt, kesin/yaklaşık ölçü ayrımı,
+TBDY ön-taramasında temkinli dil). Ancak temel iddia olan "gerçek statik paftada eleman
+tespiti" ölçülmüş değil, varsayılan akışta da çalışmıyor.
+
+---
+
+## 1. Başlangıç durumu (Git güvenliği)
+
+| Öğe | Değer |
+|---|---|
+| Branch | `main` |
+| HEAD | `cfc8288be9139cedbf3803c8cdcfebba7004292b` (= `origin/main`) |
+| Değişmiş izlenen dosya | 29 (`git diff --stat`: +13.285 / −420) |
+| İzlenmeyen dosya/dizin | 30 (`pafta/baglam.py`, `bolge.py`, `profil.py`, `kalibrasyon.py`, `olcu_ipucu.py`, `dwg_okuyucu.py`, `dwg_sidecar/`, `gui/`, 21 test dosyası, `TASKS.md`) |
+| Staged silme | 100 DXF (örnek/web kaynaklı paftalar index'ten çıkarılmış, diskte duruyor, `.gitignore:*.dxf`) |
+| Stash / worktree | yok |
+
+Bu oturumda: reset/clean/push/commit yapılmadı. Kaynak çizimlerin SHA-256'sı her koşu
+öncesi/sonrası karşılaştırıldı; 21/21 dosya değişmedi.
+
+---
+
+## 2. Ortam (doğrudan ölçüldü)
+
+Python 3.14.10 (`.venv`), ezdxf 1.4.5, NumPy 2.5.4, pytest 9.2.0, PySide6-Essentials 6.12.0,
+.NET (`/usr/local/share/dotnet/dotnet`), ACadSharp yan süreci derlenmiş
+(`pafta/dwg_sidecar/bin/Release/net10.0/`). ODA File Converter yok, AutoCAD uygulaması yok.
+Shapely/rtree/scipy kurulu değil (gerekli olduğu da gösterilmedi).
+
+---
+
+## 3. Gerçek mimari (S1–S3)
+
+Giriş noktası: `pafta/kat.py:1064 KatPaftasi`. CLI'lar (`temizle.py`, `aks.py`) ve GUI
+(`gui/app.py`, 3.649 satır) bu sınıfı çağırır.
+
+```
+DWG ──(isteğe bağlı) ACadSharp .NET yan süreci → geçici DXF   pafta/dwg_okuyucu.py:62
+DXF ── ezdxf.readfile                                           pafta/kat.py:1136
+   ├─ R12/eksik handle → Importer ile AC1015'e kopya (yalnız modelspace)  kat.py:1137
+   ├─ (bölge seçiliyse) bölge belgesi: INSERT'leri TEK seviye açar       bolge.py:25, :182
+   ├─ katman_tani  — anahtar kelime/token ile rol önerisi                 katman.py:188
+   ├─ birim_tahmin — INSUNITS + KOLON katmanındaki dikdörtgen kesitler    birim.py:325
+   │     (kolon katmanı bulunamazsa sabit ["KOLON"] varsayımı)            kat.py:1178
+   ├─ kolonlari_isle (duzelt=True)                                        kolon.py:499
+   ├─ kirisleri_isle (duzelt=True)                                        kiris.py:4685
+   ├─ perdeleri_isle (duzelt=True)                                        perde.py
+   ├─ _dikey_siniflandir (kolon/perde adayı/sınırda belirsiz/belirsiz)   kat.py:653
+   ├─ tbdy_on_kontrol                                                     kural.py:12
+   └─ AnalizRaporu → JSON + çıktı DXF (atomik kayıt, yedek)               rapor.py, duzelt.py:66-126
+```
+
+**Ortak bir "entity normalizasyonu" katmanı yok.** Her modül modelspace'i kendi sorgular
+ve INSERT'i kendi yorumlar. Birbirinden farklı en az altı INSERT yolu var:
+
+| Modül | INSERT davranışı | Kanıt |
+|---|---|---|
+| `bolge.py` | Tek seviye `virtual_entities`; iç içe INSERT çözülmez | `bolge.py:182`, `:224` |
+| `kolon.py` | Doğrudan çocuklar; iç içe geometri bulunursa yalnız uyarı | `kolon.py:878-935` (`KOLON_IC_ICE_INSERT_DESTEKLENMIYOR`) |
+| `kiris.py` | Kiriş çizgileri yalnız `msp.query("LINE")`; blok içi geometri yalnız uyarı | `kiris.py:4740` (`katmandakiler`), `:5042` (`KIRIS_INSERT_TEMSILI_INCELENMEDI`) |
+| `perde.py` | İki ayrı yol, her ikisi tek seviye | `perde.py:553/568`, `:923/937` |
+| `aks.py` | Özyinelemeli, zincir ve döngü korumalı (en olgun uygulama) | `aks.py:640-770`, `:943` |
+| `birim.py`, `baglam.py`, `profil.py` | Kendi kısmi taramaları | `birim.py:257`, `baglam.py:235/283`, `profil.py:81` |
+
+Elemanlar **katman rolü + geometri + etiket** ile sınıflandırılıyor (S3): katman yalnız
+aday kümesini belirliyor (`ortak.py:20 katmandakiler` → katman adı eşleşmesi zorunlu),
+geometri ölçü/oran (perde oranı ≥6, `kat.py:39-45`), etiketler (`kiris.py:1233`
+`_KZ_ETIKETI`: yalnız `K/KZ/KB/NB` biçimi) güven seviyesini etkiliyor.
+
+---
+
+## 4. Test paketinin denetimi (S6, S7)
+
+- Sonuç: **676 passed in 9.40 s** (`pyproject.toml`'a `testpaths` eklendikten sonra).
+  Önceki 683'ün 7'si `dogrulama/teknik_devralma_20261202/evidence/test_before_defects.py`
+  idi; `dogrulama/` git'te yok sayıldığı için temiz klonda bu sayı tekrar üretilemezdi.
+- **Gerçek pafta kullanan pytest testi: 0.** Gerçek paftalar yalnızca `dogrulama/`
+  altındaki tek seferlik betiklerle koşulmuş; regresyon paketinin parçası değil.
+- `testler/test_gercek_dxf_ve_sinirlar.py` adı yanıltıcı: tüm girdiler `tmp_path`
+  içinde üretiliyor.
+- `test_kiris_guven.py` (98 test, 391 assert) gibi dosyalar belirli gerçek vakalardan
+  türetilmiş mikro senaryoları sabitliyor (`test_ikinci_asama_kz17_gibi_...`). Bunlar
+  **sezgilerin mevcut davranışını koruyan regresyon testleri**; mühendislik doğruluğunu
+  ölçmüyor. Değerleri var (istenmeyen değişikliği yakalarlar) ama "doğrulama" değil.
+- Gerçek davranışı doğrulayan türden testler: birim kapısı (`test_birim_guvenligi*.py`),
+  atomik kayıt/yedek (`test_guvenlik.py`, `test_veri_butunlugu_grup_b.py`), döndürülmüş
+  kesit ölçümü (`test_kolon_dondurulmus_olculer.py`), L/U/T winding bağımsızlığı
+  (`test_geometri_grup_a.py`). Bunlar geometrik invaryantları test ettiği için değerli.
+- Eksik: aynı geometrinin farklı CAD temsillerinde (modelspace / blok / iç içe blok /
+  döndürülmüş blok / ayna blok) **aynı sonucu verme invaryantı** test edilmiyor. Bölüm 6'daki
+  deney bu boşluğun gerçek bir hataya karşılık geldiğini gösteriyor.
+
+---
+
+## 5. Gerçek dosyalarda bağımsız koşu (S4, S5, S12)
+
+Koşul: bölge seçimi yok, otomatik katman ve birim, `KatPaftasi(path).temizle(...)`;
+DWG'ler ACadSharp ile geçici DXF'e çevrildi. Betik: `probe_one.py`, `run_all.py`.
+
+| Kod | Ada göre tür (görsel doğrulanmadı) | INSUNITS | MS entity | Blok içi geometri | Maks. INSERT derinliği | Sonuç | Süre / tepe RSS |
+|---|---|---|---|---|---|---|---|
+| G01 | statik | 4 (mm) | 38.458 | %65 | 3 | Birim durdu: başlık mm ↔ geometri cm | 31 s / 1,4 GB |
+| G02 | statik | 4 | 155.232 | %43 | 3 | Birim durdu: başlık ↔ geometri | 27 s / 1,2 GB |
+| G03 | belirsiz | 4 | 844 | %78 | 2 | Birim durdu: örnek yok | 1 s |
+| G04 | mimari | 5 (cm) | 151.394 | %54 | 4 | **Çalıştı:** 303 dikey aday (177 kolon, 84 perde adayı), 0 kiriş, 981 `BLOK_NEGATIF_OLCEK` | 93 s / 2,4 GB |
+| G05 | belirsiz | 4 | 22.140 | %38 | 3 | Birim durdu: örnek yok | 23 s |
+| G06 | belirsiz (muhtemelen mimari) | 5 | 77.805 | %67 | 3 | **Çalıştı:** 785 dikey, 702 kiriş, **89 `KOLON_MIN_KESIT`** | 123 s / 2,1 GB |
+| G07 | mimari | 4 | 20.637 | %44 | 3 | Birim durdu: başlık ↔ geometri | 6 s |
+| G08 | belirsiz | 4 | 843 | %77 | 2 | Birim durdu: örnek yok | 1 s |
+| G09 | statik (İspanyolca) | – | – | – | – | **ACadSharp dönüşüm hatası** (DIMSTYLE okunamadı) | 1 s |
+| G10 | statik (İspanyolca) | 4 | 9.101 | %10 | 1 | Birim durdu: başlık mm ↔ geometri m | 2 s |
+| G11 | detay | 1 (inch) | 36 | %95 | 3 | Birim durdu: inch desteklenmiyor | – |
+| G12 | mimari | 4 | 23.163 | %44 | 3 | Birim durdu: başlık ↔ geometri | 32 s / 1,3 GB |
+| G13 | statik | 4 | 23.360 | %45 | 3 | Birim durdu: başlık ↔ geometri | 8 s |
+| G14 | statik? | 4 | 13.315 | %46 | 3 | Birim durdu: başlık ↔ geometri | 3 s |
+| G15 | mimari | 5 | 43.062 | %40 | 3 | **Çalıştı:** 105 kolon, 126 kiriş, **11 `KOLON_MIN_KESIT`** | 19 s / 0,8 GB |
+| G16 | mimari | 4 | 22.325 | %63 | 3 | Birim durdu: başlık ↔ geometri | 23 s |
+| G17–G19 | web detay paftaları | 4 | 6 | %100 | 1 | Birim durdu: örnek yok (beklenen; detay paftası) | <1 s |
+| G20 | belirsiz | 4 | 857 | %82 | 2 | Birim durdu: örnek yok | 1 s |
+| G21 | web aks ızgarası | 4 | 1 | %100 | 1 | Birim durdu: tek örnek (aks ızgarası kolon içermiyor) | <1 s |
+
+Çıkarımlar:
+
+- **Türk statik pratiğinde yaygın olan "1 birim = 1 cm, INSUNITS = mm" durumu** varsayılan
+  akışta her statik paftayı durduruyor. Durmak güvenli bir tercih; ancak kullanıcının ilk
+  deneyimi sıfır sonuç. Önceki bütün başarılı gerçek pafta koşuları elle katman seçimi +
+  `birim_zorla='cm'` + elle çizilmiş analiz bölgesi ile yapılmış
+  (`dogrulama/standart_plan_20261203/analyze.py`).
+- **Kapı ters işliyor:** INSUNITS=cm olan dosyalar (G04, G06, G15) otomatik geçiyor;
+  mimari/karma pafta olup olmadığı sorulmuyor ve TBDY ön-tarama uyarıları üretiliyor.
+  Bu, yanlış pozitif mühendislik uyarısı riskidir (bu 100 uyarının hangilerinin gerçek
+  kolon olduğu ölçülmedi; G06/G15 içerik türü görsel doğrulama bekliyor).
+- **Ayna bloklar gürültü üretiyor:** `pafta/blok.py:46-53` negatif ölçeği UYARI sayıyor.
+  CAD'de ayna kapı/pencere bloğu normaldir; G04'te 981 uyarı. Dönüş açısı
+  `[0,360)` dışı da (`blok.py:55`) normal bir CAD değeri.
+- Bellek: 150 bin entity'lik paftada ~2,4 GB tepe RSS, ~90–120 s. 18 GB makinede
+  çalışır, ancak darboğaz ölçülmeden optimizasyon önerilmiyor.
+
+İki statik paftanın (G01, G13) `birim_zorla='cm'` ile bölgesiz koşusu ayrıca
+`sonuclar_cm.jsonl` dosyasına yazılmıştır (bkz. Ek A).
+
+---
+
+## 6. Kontrollü blok deneyi (S5, en kritik bulgu)
+
+Betik: `blok_deneyi.py`. Kaynak: önceki çalışmanın G01 standart plan kopyası
+(`dogrulama/standart_plan_20261203/standard_source.dxf`), aynı ayarlar
+(`KOLON=COLUMN4, KIRIS=BEAM3, AKS=AXIS2`, `birim_zorla='cm'`, aynı WCS bölgeleri).
+Varyantlar yalnızca scratchpad'e yazıldı. Doğru bir sistemde dört satır aynı olmalı.
+
+| Bölge / varyant | Dikey | Kolon | Perde adayı | Sınırda belirsiz | Geometrik kiriş | Belirsiz kiriş |
+|---|---|---|---|---|---|---|
+| zemin / A özgün | 17 | 12 | 5 | 0 | 25 | 0 |
+| zemin / B tek blok | 17 | 12 | **2** | **3** | **22** | **4** |
+| zemin / C iç içe 2 seviye | **0** | **0** | **0** | 0 | **0** | 0 |
+| zemin / D tek blok, 90° | 17 | 12 | 2 | 3 | 22 | 4 |
+| normal1 / A özgün | 14 | 9 | 5 | 0 | 19 | 0 |
+| normal1 / B tek blok | 14 | 9 | **2** | **3** | **17** | **3** |
+| normal1 / C iç içe 2 seviye | **0** | **0** | **0** | 0 | **0** | 0 |
+| normal1 / D tek blok, 90° | 14 | 9 | 2 | 3 | 17 | 3 |
+
+- B = D → tek seviye dönüşüm (döndürme dahil) tutarlı.
+- A ≠ B → aynı geometrinin blok içinde olması sınıflandırmayı değiştiriyor (perde ve kiriş
+  yolları bloktaki LINE/HATCH temsillerini modelspace'tekiyle aynı ele almıyor).
+- C → tüm plan kayboluyor. Raporda 7 bulgu var; tek ilgili olan
+  `UYARI BOLGE_DISLANAN` (`bolge_nesneleri.dislanma_nedenleri = {"desteklenmeyen": 1}`).
+  Sonuç "0 kolon, 0 kiriş" diye sunuluyor. Analiz geçersiz olmasına rağmen bu
+  **engelleyici bir durum olarak raporlanmıyor**.
+- Aynı dosyalarda `ezdxf.disassemble.recursive_decompose(msp)`: dört varyantta da
+  99.524 yaprak entity, 78.516 LINE, 449 LWPOLYLINE, 950 HATCH; sınırlayıcı kutu D'de
+  doğru 90° dönmüş. Süre 2,1–3,3 s.
+
+---
+
+## 7. Diğer kaynak kod bulguları
+
+1. **Birim kanıtı kolon katmanına bağlı (döngüsel bağımlılık).** `birim_tahmin(doc,
+   kolon_katmanlari)` (`kat.py:1186-1202`, `birim.py:325`) birimi kolon kesitlerinin
+   15–120 cm aralığına (`birim.py:122`) uymasından çıkarıyor. Kolon katmanı tanınmazsa
+   `["KOLON"]` varsayılıyor (`kat.py:1178`). Katman tanıma yanlışsa birim kanıtı da yanlış
+   örnekten geliyor.
+2. **`temizle` analiz ile çizim değişikliğini birleştiriyor.** `kat.py:1616/1638/1686`
+   kolon/kiriş/perde için `duzelt=True` sabit; çıktı DXF'te mükerrer kolon/çizgi siliniyor
+   (`kolon.py:630/689/733`, `kiris.py:4763/4836`), açık polyline kapatılıyor (`kolon.py:558`),
+   kiriş çizgisi uçları 1 cm içindeki kolon **merkezine** taşınıyor (`kiris.py:4870-4873`).
+   Kaynak dosya korunuyor (doğrulandı), fakat "analiz çıktısı" olarak verilen DXF
+   kaynaktan farklı geometri içeriyor. Kiriş sınır çizgisinin uçlarını kolon merkezine çekmek
+   çift çizgili kiriş temsilinde fiziksel olarak anlamsız (yüz çizgisi kolon yüzünde biter).
+3. **Kiriş genişliği üst sınırı 80 cm** (`birim.py:183`, `kiris_en_max = 80*c`). Türk
+   pratiğindeki geniş yassı kirişler (ör. 100/32) bu sınırın dışında kalır; davranışı
+   gerçek paftada ölçülmedi.
+4. **Kiriş etiketi yalnız Türkçe `K/KZ/KB/NB` biçimi** (`kiris.py:1233`). Uluslararası
+   hedef için sınırlama; README'de açıkça yazılmalı.
+5. **`kiris.py` 268 → 5.415 satır** (commit edilmemiş). Günlükteki değişikliklerin çoğu
+   tek bir gerçek vakadan türetilmiş dar kurallar (ör. `_ortak_aks_siniri_adaylari`,
+   `kiris.py:4570`, G01 KZ25 için). Bağımsız test seti olmadan bu büyüme aşırı uyum
+   (overfitting) riskini ölçülemez hâle getiriyor. Fonksiyon `kirisleri_isle` tek başına
+   ~730 satır.
+6. **Yanıltıcı yönetmelik kodu:** `hata.py:47 TBDY_UYUMSUZ_KATMAN` — "TBDY 2018
+   standartlarına uymayan katman". TBDY katman adı standardı tanımlamaz. Kod üretimde
+   kullanılmıyor, yalnız testlerde (`test_rapor_uyumluluk.py:99,154,159`). Kaldırılmalı veya
+   yeniden adlandırılmalı.
+7. **TBDY ön-taraması dili temkinli ve doğru kurgulanmış** (`kural.py:12-110`): yalnız
+   `KESIN` ölçülü dikdörtgen/daire, "uygunluk sonucu değildir" ifadesi, süneklik düzeyi
+   `BILINMIYOR`. Madde numaraları (7.3.1.1 kolon, `kat.py:39` 7.6.1.2 perde oranı) resmi
+   metinle bu oturumda karşılaştırılmadı; doğrulanması gerekiyor. Perde 25 cm eşiği doğru
+   biçimde "yazılım içi inceleme eşiği" olarak sunuluyor (`perde.py:970-974`).
+8. **Rapor şemasında sürüm alanı yok** (`rapor.py`). Şiddetler `BILGI/UYARI/HATA` +
+   `Kategori` (`hata.py:7-15`); "UNSUPPORTED/UNCERTAIN" karşılığı yalnız kategori olarak var,
+   şiddet olarak yok. "Analiz geçersiz" durumunu taşıyacak bir seviye yok.
+9. **README genel olarak dürüst**: iç içe INSERT ve XCLIP desteklenmediğini
+   (`README.md:73-74, 113`) ve DWG'nin isteğe bağlı ACadSharp ile okunduğunu söylüyor.
+   Eksik: varsayılan akışın Türk statik paftalarında birim kapısında durduğu bilgisi.
+10. **Depo hijyeni:** `kolon.py.onceki`, `pafta_araci.zip` (2,4 MB), `build/`, `testler/boz.py`,
+    `scripts/legacy/incele.py`, `scripts/legacy/testle.py`, `uret_*.py` kökte. `TASKS.md` 158 KB; yeni bir oturumun
+    okuyabileceği boyutta değil.
+
+---
+
+## 8. Önceki doğrulamaların güvenilirliği (S14)
+
+- Kayıtlar dikkatli ve kendi sınırlarını belirtiyor (bu takdir edilecek bir taraf).
+  Ancak:
+- **Bağımsız holdout yok.** `TASKS.md` görev 31 "Bekliyor". G01 bile 2026-12-03'te
+  geliştirmede kullanıldığı için holdout statüsünü kaybetmiş (kayıt bunu kendisi söylüyor).
+- 84 insan kaydının dağılımı: pafta A: 57, B: 9, C: 7, D: 5, E: 5, G01: 1 (kod eşlemesi `dogrulama/manuel_inceleme/insan_referanslari_v1.json` içinde).
+  Çoğu **motor adayının onayı**; tam envanter değil. Recall ölçülemez.
+- Doğrulama DXF kopyaları daha önce `/private/tmp/...` altında tutulmuş (silinmiş).
+  Kopyalar artık `dogrulama/teknik_devralma_20261202/sources/` altında; tekrar üretim
+  mümkün ama betikler tek seferlik ve pytest'e bağlı değil.
+- Holdout adayı: repo dışındaki kişisel bir klasörde **H01** kodlu bir statik DWG
+  olan bir DWG var; geliştirme kayıtlarında geçmiyor. **Bu oturumda açılmadı**
+  (repo dışındaki kişisel klasöre dokunulmadı); kullanım için onay gerekiyor.
+
+---
+
+## 9. 15 soruya kısa cevaplar
+
+1. **Mimari:** Bölüm 3. Tek orkestratör (`KatPaftasi`), ortak normalizasyon yok, her eleman
+   modülü kendi entity okumasını yapıyor.
+2. **DXF'in geçtiği aşamalar:** okuma → (R12 yükseltme) → (bölge kopyası, tek seviye blok
+   açma) → katman rolü → birim kapısı → kolon → kiriş → perde → dikey sınıflandırma →
+   TBDY ön-tarama → rapor + çıktı DXF.
+3. **Sınıflandırma:** katman rolü zorunlu ön filtre; geometri (kapalı dikdörtgen/daire/L-U-T,
+   oran ≥6), etiket ve temas ilişkileri güveni belirliyor.
+4. **Gerçekten çalışan (kanıtlı):** birim kapısı (21/21 dosyada güvenli durdu veya ilerledi;
+   ama bkz. 5.), kaynak dosya korunması (21/21 SHA aynı), tek seviye blok dönüşümü (B=D),
+   atomik kayıt yolu, ACadSharp ile 20/21 DWG dönüşümü.
+5. **Yalnız sentetikte/elle ayarlanmış koşulda çalışan:** iç içe bloklu paftalarda kolon/
+   kiriş/perde tespiti; otomatik katman tanıma (gerçek başarılı koşuların hepsi elle seçim);
+   bölgesiz karma pafta analizi.
+6. **Gerçek davranışı doğrulayan testler:** birim kapısı, atomik kayıt, döndürülmüş kesit,
+   L/U/T winding invaryantı (Bölüm 4).
+7. **Mevcut davranışı tekrar eden testler:** vaka türevi kiriş/etiket mikro senaryoları
+   (`test_kiris_guven.py`, `test_kolon_perde_sinif.py`'nin büyük kısmı).
+8. **En kritik beş problem:** Bölüm 10 tablosunun ilk beş satırı.
+9. **Teknik borç:** dağınık INSERT yolları; 5.415 satırlık `kiris.py`; commit edilmemiş 13 bin
+   satır; gerçek veri regresyon paketinin yokluğu; 158 KB'lık görev günlüğü.
+10. **Yeniden tasarım gerekebilecek:** entity okuma (ortak katmana), `kiris.py` sezgi
+    zinciri (benchmark sonrası sadeleştirme), `blok.py` uyarı politikası, `temizle`'nin
+    analiz/düzeltme ayrımı.
+11. **Korunmalı:** `birim.py`/`kalibrasyon.py` birim kapısı, `duzelt.py` atomik kayıt,
+    `geometri.py` kesit ölçümü, `kural.py` temkinli TBDY dili, `aks.py`'nin özyinelemeli
+    INSERT yolu (ortak katmana model olabilir), ACadSharp yan süreci (MIT).
+12. **Başarısız olduğu gerçek senaryolar:** cm ile çizilip başlığı mm olan Türk statik
+    paftaları (varsayılan akış); iç içe blok içindeki planlar; karma/mimari paftada bölgesiz
+    analiz; ACadSharp'ın okuyamadığı DIMSTYLE içeren DWG (G09); inch başlıklı dosyalar.
+13. **Sınırlar:** Doğrudan DWG desteği yok (ACadSharp ile DXF'e dönüşüm var); XCLIP, iç içe
+    INSERT, dinamik blok, XREF yok; yalnız Türkçe kiriş etiketleri; yapısal analiz/taşıma
+    gücü yok (ve olmamalı).
+14. **Önceki doğrulamaların güvenilirliği:** Bölüm 8 — titiz ama holdout'suz ve recall'suz.
+15. **Portföye hazır mı:** Hayır. Önce Bölüm 11'deki üç iş.
+
+---
+
+## 10. Problem tablosu
+
+| # | Problem | Kanıt | Mühendislik etkisi | Öncelik | Önerilen çözüm | Doğrulama yöntemi |
+|---|---|---|---|---|---|---|
+| 1 | Ortak entity normalizasyonu yok; iç içe blokta plan tamamen kayboluyor | Bölüm 6 (C=0); `bolge.py:224`, `kolon.py:933`, `kiris.py:5042`, `perde.py:568` | Sessiz yanlış negatif: "0 kolon" geçerli sonuç gibi görünüyor | P0 | Tek bir okuma katmanı: özyinelemeli INSERT açma (MINSERT, layer 0/BYBLOCK, döngü koruması), her yaprakta `insert_zinciri` + dönüşüm matrisi + etkin katman; XCLIP/XREF açıkça UNSUPPORTED | A=B=C=D invaryant testi (gerçek + sentetik); bölüm 6 deneyi tekrar |
+| 2 | Aynı geometri blok içinde farklı sınıflanıyor | Bölüm 6 (A≠B: perde 5→2, kiriş 25→22) | Sonuç çizim alışkanlığına bağlı, geometriye değil | P0 | #1 sonrası eleman modülleri yalnız normalize edilmiş yaprakları okusun | Aynı invaryant testi |
+| 3 | Kapı çizim türünü sorgulamıyor; mimari paftada TBDY uyarıları | G04/G06/G15 (Bölüm 5), `kural.py:12` | Yanlış pozitif mühendislik uyarısı | P0 | Bölgesiz tam paftada TBDY ön-taramasını kapat veya "kapsam doğrulanmadı" statüsüyle bastır; bölge/plan sınıfı onaylanmadan eleman sayısı "aday" olarak raporlansın | G04/G06/G15'te 0 `KOLON_MIN_KESIT`; onaylı bölgede eski sonuç korunur |
+| 4 | Eleman bazında ground truth ve holdout yok | Bölüm 8; `TASKS.md` görev 31 | Doğruluk iddiası yapılamıyor | P0 | 2 plan (G01 zemin/normal1) için tam insan envanteri + 1 dokunulmamış holdout; merkez uzaklığı/IoU ile eşleştirme, P/R/F1 | Benchmark betiği pytest dışı ama tekrarlanabilir; sonuçlar sürümlü |
+| 5 | 13 bin satır commit edilmemiş, yedeksiz | Bölüm 1 | Disk arızası/yanlış komutla tüm çalışma kaybı | P0 (operasyonel) | Ayrı branch'e commit (onay gerekli); push ayrıca onaylı | `git log` + `git status` temiz |
+| 6 | "Analiz geçersiz" seviyesi yok | Bölüm 6 bulgu listesi; `hata.py:15` | Tüm plan atılsa bile rapor normal görünüyor | P1 | Rapora `analiz_durumu: GECERLI/KISMI/GECERSIZ` + atılan geometri oranı | Bölüm 6 C varyantında `GECERSIZ` |
+| 7 | Ayna/negatif açılı bloklar UYARI | G04: 981 uyarı; `blok.py:46-62` | Rapor gürültüsü önemli uyarıları gömüyor | P1 | BILGI'ye indir; yalnız sıfır ölçek HATA kalsın | G04 uyarı sayısı; mevcut testler |
+| 8 | `temizle` geometriyi değiştiriyor (uç yakalama, silme, kapatma) | `kat.py:1616-1686`, `kiris.py:4870` | Analiz çıktısı kaynakla aynı değil; denetlenebilirlik azalıyor | P1 | Varsayılan salt-analiz; düzeltmeler ayrı, açık bayrakla ve ayrı katmanda öneri olarak | Çıktı DXF'te kaynak entity'lerin geometri karşılaştırması |
+| 9 | Birim kanıtı kolon katmanına bağlı | `birim.py:325`, `kat.py:1178` | Katman yanlışsa birim kanıtı yanlış örnekten | P2 | Kanıt kaynakları: DIMENSION ölçü/geometri oranı (mevcut `olcu_ipucu.py`) + kolon; çelişki raporu | Mevcut birim testleri + G01/G13 |
+| 10 | `kiris.py` 5.415 satır, vaka türevi kurallar | Bölüm 7.5 | Aşırı uyum; bakım zorluğu | P2 | Benchmark kurulmadan yeni kiriş sezgisi ekleme dondurulsun; sonra kural bazında ablation | Holdout F1 karşılaştırması |
+| 11 | Pytest gerçek paftaları kapsamıyor | Bölüm 4 | Regresyonlar fark edilmeden geçer | P2 | Gerçek pafta regresyonu yerel opsiyonel işaretle (`-m gercek`), veri yoksa skip | Yerelde koşar, CI'da skip |
+| 12 | `TBDY_UYUMSUZ_KATMAN` uydurma ilişki | `hata.py:47` | İnceleyen mühendise güven kaybı | P3 | Kaldır/yeniden adlandır (API kırılmasın diye alias) | `grep` + rapor testleri |
+| 13 | ACadSharp DIMSTYLE hatası | G09 | Bazı DWG'ler okunamıyor | P3 | Hata mesajını kullanıcıya "AutoCAD/ODA ile DXF'e çevirin" yönlendirmesiyle ver | G09 mesajı |
+
+---
+
+## 11. En yüksek etkili üç görev (önerilen sıra)
+
+**Görev 1 — Ortak CAD okuma/normalizasyon katmanı (P0 #1, #2, #6).**
+Yeni modül (ör. `pafta/okuma.py`), yeni bağımlılık yok. Girdi: ezdxf belgesi (+ isteğe
+bağlı bölge). Çıktı: yaprak geometri kayıtları — entity kopyası (WCS'de), `kaynak_handle`,
+`insert_zinciri`, etkin katman (layer 0 → üst INSERT; BYBLOCK), dönüşüm matrisi,
+ayna/eşit-olmayan ölçek bayrağı; ayrıca atılanların sayımı/nedeni. `aks.py:640-770`'teki
+mevcut özyinelemeli yol ve `bolge.py`'nin izlenebilirlik alanları model alınır. Eleman modülleri
+kademeli olarak bu kayıtları okumaya geçer (önce kolon ve perde, sonra kiriş).
+Kabul: Bölüm 6 deneyinde A=B=C=D; 676 test geçer; eski sonuçtan sapma her biri gerekçeli.
+**Bu bir mimari değişikliktir; onayın gerekiyor.**
+
+**Görev 2 — Eleman bazında benchmark (P0 #4).**
+`dogrulama/` altında (özel) insan envanteri şeması: eleman türü, WCS poligon/merkez,
+kesit, etiket. G01 zemin + normal1 için tam envanter (motor çıktısını göstermeden, AutoCAD
+LISP seçim yardımıyla), H01 holdout. Eşleştirme: merkez uzaklığı ≤ yarım
+kısa kenar + IoU; açgözlü atama yeterli (eleman sayısı yüzlerde; scipy gereksiz).
+Metrikler: TP/FP/FN, P/R/F1, konum ve kesit hatası, süre, bellek.
+Sonuçlar Görev 1'den **önce** ölçülmeli ki iyileşme gösterilebilsin.
+
+**Görev 3 — Kapsam kapısı ve rapor dürüstlüğü (P0 #3, P1 #6, #7).**
+Bölgesiz/karma pafta için TBDY ön-taramasını bastırma, "analiz geçerliliği" alanı, ayna
+blok uyarılarını BILGI'ye indirme, rapora şema sürümü. Küçük ve düşük riskli; gerçek
+paftalarda ölçülebilir etkisi var (G04/G06/G15).
+
+Bunlardan önce (Adım 0): mevcut çalışmanın ayrı bir branch'e commit edilmesi.
+
+---
+
+## 12. Bu oturumda yapılan değişiklikler
+
+| Dosya | Değişiklik | Gerekçe | Doğrulama |
+|---|---|---|---|
+| `pyproject.toml` | `[tool.pytest.ini_options] testpaths` eklendi | Git dışı `dogrulama/` testleri sayıma karışıyordu; sonuç tekrar üretilemezdi | 676 passed / 9.40 s |
+| `docs/teknik_denetim_20261206.md` | Bu rapor | — | — |
+| `CLAUDE.md` | Kısa durum + çalışma kuralları | Yeni oturumların 158 KB'lık `TASKS.md`'yi okumadan devam edebilmesi | — |
+| `dogrulama/claude_denetim_20261206/` (git dışı) | Betikler, ham sonuçlar, dosya eşlemesi | Tekrar üretilebilirlik, gizlilik | — |
+
+Üretim kodu değiştirilmedi.
+
+---
+
+## Ek A — `birim_zorla='cm'` ile bölgesiz statik pafta koşusu
+
+Ham sonuç: `dogrulama/claude_denetim_20261206/sonuclar_cm.jsonl`. Otomatik katman, bölge yok.
+
+| Kod | Dikey aday (kolon / perde adayı / sınırda / belirsiz) | Kiriş geometrik / belirsiz | TBDY ön-tarama | Süre / RSS |
+|---|---|---|---|---|
+| G01 | 101 (70 / 31 / 0 / 0) | 154 / **922** | 101× `FIZIKSEL_ON_KONTROL_BIRIM_CELISKISI` (doğru: değerlendirilmedi) | 49 s / 2,3 GB |
+| G13 | 107 (69 / 0 / 25 / 13) | 145 / 48 | 98× aynı | 11 s / 0,8 GB |
+
+- Elle birim seçimi INSUNITS ile çelişince fiziksel kapı **doğru biçimde kapalı kalıyor**;
+  TBDY uyarısı üretilmiyor. Bu, birim güvenliğinin korunması gereken bir başarısı.
+- G01'de elle seçilmiş iki kat bölgesinde toplam 31 dikey eleman vardı (Bölüm 6, A).
+  Bölgesiz tam paftada 101 dikey ve 1.076 kiriş adayı çıkıyor: aynı paftadaki diğer kat
+  planları, kesitler ve detaylar ayrılmadan sayılıyor. **Bölgesiz eleman sayıları mühendislik
+  anlamı taşımıyor**; rapor bunu sayıların yanında açıkça söylemeli (P0 #3).
+
+---
+
+## 13. İkinci tur (aynı gün): gerçek pafta metamorfik testleri ve düzeltmeler
+
+Ground truth gerektirmeyen yöntem: gerçek bir planın bölge içeriği alınır ve aynı
+geometri taşınır, döndürülür (90°, 30°), aynalanır, ×10 ölçeklenir (cm→mm), tek/iç içe
+bloğa sarılır. Doğru bir program aynı elemanları bulmalıdır. Vakalar: G01 zemin, G01
+normal1, K100 (kalibrasyonlu). Betik: `dogrulama/claude_denetim_20261206/metamorfik.py`;
+kalıcı regresyon: `pytest -m gercek` (yerel veri yoksa atlanır).
+
+### Bulunan ve düzeltilen hatalar
+
+| # | Hata (gerçek paftada) | Kök neden | Düzeltme | Kanıt |
+|---|---|---|---|---|
+| 1 | İç içe blokta 0 eleman; tek blokta K100'ün 18 kolonu kayıp, etiketler görülmüyor | `bolge.py` tek seviye açıyor; kolon katmanı ve yazılar anonim blokta kalıyor | Özyinelemeli açma (zincir, katman-0 mirası, döngü/derinlik koruması); ≥2 ayrık kolon ayak izi taşıyan blok = plan kabı → modelspace; açılan yazılar etiket aramasına salt-okunur görünümle verildi | `test_blok_temsil_invaryansi.py` (eski kodda 4/4 başarısız) |
+| 2 | Aynı kiriş cm paftada etiketle eşleşiyor, mm paftada eşleşmiyor (KZ25) | Yazılı kesit notu analiz biriminde yorumlanıyordu (4 yer) | `KESIT_NOTU_BIRIMI = "cm"` | `test_yazili_kesit_notu_...` |
+| 3 | K100 90° döndürülünce B-B kesit çizgisi çiftleri ana plan kirişi oldu (yanlış pozitif) | Kesit kümesinde her aday kendi p→q yönüyle çerçeveleniyordu; düşeye yakın çizgilerde sıra gürültüyle değişiyor | Antiparalel adaylar tohum çerçevesine çevriliyor | `test_kesit_kumesi_aday_yonunden_bagimsiz` (eski kodda 2/4 başarısız) |
+| 4 | Aynalanınca tüm kiriş etiketleri kayboldu | (0,0,−1) normalli yazılar reddediliyor; MTEXT noktası 6 yerde yanlışlıkla OCS'den geçiriliyordu | `geometri.metin_wcs_noktasi`; ±Z kabul; −Z'de açı 180°−θ | `test_ayna_metin_wcs_noktasi_ve_acisi` |
+| 5 | Mimari paftalarda 89 ve 11 TBDY uyarısı | Kapı yalnız birim tutarlılığına bakıyordu | `kapsam_onayli` / bölge olmadan fiziksel ön tarama yok, `KAPSAM_DOGRULANMADI`; CLI `--tek-plan` | `test_kapsam_dogrulanmadan_...`; 21 dosyada G06 89→0, G15 11→0 |
+| 6 | Ayna bloklar 981 UYARI | Normal CAD işlemi uyarı sayılıyordu | BILGI, blok adı başına tek kayıt | G04 981→40 kayıt |
+
+Reddedilen yaklaşım: kapsamı "bölge önerisi sayısı ≥2" ile otomatik belirlemek. Ölçüm:
+sentetik tek plan 8 öneri, gerçek çok planlı G01 4 öneri → güvenilmez sinyal, kullanılmadı.
+
+### Metamorfik sonuç (son durum)
+
+| Vaka | taşıma | 90° | 30° | ×10 | ayna | tek blok | iç içe blok |
+|---|---|---|---|---|---|---|---|
+| G01 zemin | = | = | = | = | dikey 2 sınıf farkı, kiriş 2 imza | dikey =, kiriş 2 imza, kiriş etiketi yok | tek blokla = |
+| G01 normal1 | = | = | = | = | dikey 2 sınıf farkı | dikey =, kiriş =, kiriş etiketi yok | tek blokla = |
+| K100 | = | = | = | **3 belirsiz kiriş imzası** | = | = (kiriş etiketi yok) | = |
+
+"=" : dikey eleman kaynak handle + sınıf imzası ve kiriş sayıları tabanla aynı.
+
+### Açık kalanlar
+- K100 ×10: iki tekil belirsiz çizgi (20 cm aralıklı) ölçekli varyantta bir çifte dönüşüyor;
+  çok küçük koordinatlı pafta (1 cm = 0,0002 birim). Kök neden bulunamadı.
+- Blok içinden gelen kiriş sınırlarına kiriş etiketi eşleşmiyor: etiket kuralı kaynak
+  handle'dan blok tanımı koordinatına gidiyor; WCS kopyası kullanılmalı.
+- LINE ile çizilmiş K100 kolonlarında kesit ölçüsü raporlanmıyor (`kisa_kenar = 0`).
+- Bölgesiz tam pafta analizinde plan kabı blokları açılmıyor (yalnız bölge yolunda).
+- Hâlâ **eleman bazında ground truth yok**: `tools/benchmark.py` + `docs/ground_truth_rehberi.md`
+  hazır; H01 holdout kopyası `test_verileri/holdout/H01.dwg` (SCA bu dosyada çalıştırılmadı).
+
+Test paketi: 692 passed (varsayılan), `-m gercek` 3 passed.
+
+## 14. İlk ground truth ölçümü: H01 holdout (dikey elemanlar)
+
+H01, SCA geliştirilirken hiç çalıştırılmamış bir statik pafta. Bir kat planının kolon ve
+perdeleri kullanıcı (inşaat mühendisliği öğrencisi) tarafından SCA çıktısı görülmeden
+`GT_DIKEY` noktalarıyla işaretlendi. Perdeler de kolon olarak işaretlendi, kirişler
+işaretlenmedi. Rol seçimi: kolon `COLUMN4`, kiriş `BEAM3`, aks `AXIS2`; birim cm
+(INSUNITS mm, plan ölçüsü cm ile tutarlı).
+
+| Ölçüt | Değer |
+|---|---|
+| GT noktası | 43 |
+| SCA dikey eleman (bölgede) | 38 |
+| TP / FP / FN | 38 / 0 / 5 |
+| Precision / Recall / F1 | 1.000 / 0.884 / 0.938 |
+| Ortalama merkez farkı | 8.7 cm (GT noktaları elle, merkez yakalaması olmadan konuldu) |
+| Süre / tepe RSS | 44 s / 3.2 GB (DWG dönüşümü dahil, tüm dosya belleğe alınıyor) |
+
+**5 FN'in incelenmesi:** 2 nokta aynı koordinatta, aks balonunun içinde; 3 nokta döşeme
+içinde ve 60 cm çevrede yalnızca donatı/kiriş yazısı var. Hiçbirinde kolon geometrisi yok;
+büyük olasılıkla yanlış tıklama. Kullanıcı doğrularsa düzeltilmiş GT ile sonuç 38/38 olur.
+GT'yi sonuca göre düzeltmek yanlılık üretir; bu yüzden ham sonuç yukarıda olduğu gibi duruyor.
+
+**Kapsam sınırları:**
+- Tek pafta, tek plan, 38 eleman. Bu genel bir doğruluk oranı değildir.
+- Kolon/perde sınıf doğruluğu ölçülmedi: SCA 15 KOLON + 23 PERDE_ADAYI dedi, GT tür ayırmadı.
+- Kiriş doğruluğu ölçülmedi (SCA bölgede 75 geometrik, 99 toplam kiriş adayı buldu).
+- Bu pafta, geliştirmede kullanılan G01 ile aynı katman standardını kullanıyor; farklı bir
+  çizim ofisinden holdout gerekli.
+
+## 15. Üçüncü tur (kullanıcı uyurken, otonom): gerçek paftada değişmezlik
+
+Yöntem §13 ile aynı (G01 zemin, G01 normal1, K100; taşıma, 90°, 30°, ayna, ×10,
+tek/iç içe blok, blok+30°). Bu turda imzaya iki ölçüt eklendi: kiriş **etiketi**
+sayısı ve geri dönüştürülmüş kolon **merkezi**. Handle imzası tek başına yanlış
+konumda raporlanan bir kolonu yakalamıyordu.
+
+| # | Gerçek paftada bulunan hata | Kök neden | Düzeltme |
+|---|---|---|---|
+| 7 | Plan bloğa sarılınca kiriş etiketleri 0 (G01 zemin 25, normal1 19, K100 24 → 0) | Kiriş sınır çizgisi blok tanımı (blok koordinatı) üzerinden okunuyordu | `_WcsKaynakCozucu`: bölge belgesindeki **tekil** WCS kopyası; çok kez yerleştirilmiş blok belirsiz kalır |
+| 8 | Yalnız taşıma bir kiriş etiketini düşürüyordu | Kolon merkezi eksenden tam `tol_eksen` (10 cm) uzakta; çizim gürültüsü (~1e-4) kararı WCS konumuna bağlıyordu | `eksen_uzat`: toleransa 1e-4 bağıl eşitlik bandı |
+| 9 | 30° döndürmede 3 etiket kayıp | Yazı gövdesi bitişiklik kuralı WCS AABB kullanıyordu (döndürülmüş yazıda şişer) | Yazının kendi yönündeki kutu (`_text_yonlu_kutu_wcs`; döndürülmemiş yazıda AABB ile birebir) |
+| 10 | **Aynalanmış kolon planın öbür tarafında raporlanıyordu** (x işareti ters) | `kose_listesi` OCS köşesi döndürüyor; (0,0,−1) polyline'da OCS x = −WCS x | `kose_listesi_wcs` (kolon, perde segmenti, kolon merkezleri); +Z girdide değişiklik yok |
+| 11 | Taşımada kolon merkezi 7e-4 kayıyordu | Shoelace terimleri mutlak koordinatla (x≈370000) → sayısal iptal | Terimler ilk köşeye göre |
+| 12 | G09 (yabancı ofis, İspanyolca statik pafta) hiç açılamıyordu | ACadSharp tek bir DIMSTYLE'ı okuyamıyor, yan süreç tüm dosyayı reddediyordu | Yalnız bu bildirim `DegradedStyle` (engellemeyen, raporda görünür); diğer okuyucu hataları engelleyici |
+| 13 | `TBDY_UYUMSUZ_KATMAN` uydurma yönetmelik ilişkisi | — | Açıklama "kullanımdan kaldırıldı"; kod eski raporlar için korundu |
+
+Her düzeltmenin testi var ve eski kodda başarısız olduğu ayrıca doğrulandı
+(`test_eksen_uzat_tasima.py`, `test_ayna_poliline_wcs.py`, `test_kiris_yon_invaryansi.py`,
+`test_dwg_okuyucu.py`). Gerçek pafta regresyonu (`pytest -m gercek`) artık ayna ve
+blok+30° dahil 9 varyantı, kolon merkezini ve etiket sayısını kontrol ediyor.
+
+### Metamorfik sonuç (son durum)
+
+G01 zemin ve G01 normal1: **8 varyantın hepsinde** dikey eleman/sınıf/merkez, kiriş imzası
+ve kiriş etiketi tabanla aynı. K100: ×10 hariç hepsi aynı.
+
+### Ölçüm, performans
+- H01 GT (gerileme kontrolü, H01'e göre ayar yapılmadı): TP 38 / FP 0 / FN 5 — değişmedi.
+  Benchmark tepe belleği 3.2 → 2.2 GB (GT kopyası SCA'dan önce serbest bırakılıyor).
+- G01 bölge analizi 67 s: ≈30 s ezdxf'in 81 MB DXF'i ayrıştırması (kütüphane), 19 s bölge
+  profili (≈11 s tüm paftada bölge önerileri). Önbellek denendi, kazanç yok (çağrılar her
+  seferinde yeni sanal INSERT varlıkları üzerinde); geri alındı.
+- K100 "0x0" kesitleri test aracının görüntüleme hatasıydı (kalibrasyonlu ham birim
+  yuvarlanıyordu); gerçek kesitler 25×60 (10), 30×30 (6), 25×120, 25×95.
+
+### Açık kalanlar
+- K100 ×10: iki tekil belirsiz çizgi (0.004 birim aralık) yalnız ×10'da çift oluyor. Kök neden yok.
+- Bölgesiz tam pafta analizinde plan kabı bloklar açılmıyor.
+- `temizle` komutunun kiriş uçlarını kolon merkezine yakalaması ve çakışık çizgi silmesi
+  çıktı dosyasını değiştiren bir ürün kararıdır; isteğe bağlı yapılması kullanıcı kararı.
+- G09 ikinci (farklı ofis) holdout adayı: ayar için kullanılmadı; GT işaretlenmeli.
+- 21 gerçek dosya (varsayılan akış, bölgesiz) tur öncesi/sonrası: yalnız G09 değişti
+  (dönüşüm hatası → analiz edildi). Diğer 20 dosyada sonuç aynı; SHA-256 ile kaynakların
+  hiçbiri değişmedi. Not: bu akışta 21 dosyanın yalnız 4'ü birim kapısını geçiyor; bu
+  karşılaştırma çöküş/gerileme kontrolüdür, doğruluk ölçümü değildir.
+
+Test paketi: 719 passed (varsayılan), `-m gercek` 3 passed.
+
+## 16. Dördüncü tur (otonom): bölgesiz analizde blok, tek-plan beyanı, ölçek sınırı
+
+Yöntem önceki turla aynı: gerçek plan (G01 zemin, K100) metamorfik varyantları ve 21 gerçek
+dosyanın varsayılan akışta önce/sonra karşılaştırması. Her düzeltmenin testi eski kodda
+başarısız, yeni kodda başarılı olduğu ayrı bir kopyada doğrulandı.
+
+| # | Hata | Gerçek kanıt | Düzeltme | Test |
+|---|---|---|---|---|
+| 1 | Bölgesiz tam pafta analizinde blok içindeki plan kayboluyor | G01 zemin bölgesiz: düz 17 dikey/24 kiriş; tek blokta 0 kiriş; iç içe blokta 0 eleman | Modelspace'te taşıyıcı INSERT (≥2 ayrık kolon ayak izi, bölge yoluyla aynı kural) varsa tüm pafta sınırsız bölge olarak düzleştirilir; `TASIYICI_BLOK_DUZLESTIRILDI` (BILGI); aks/etiket kaynak paftadan; kaynak üzerine yazma reddedilir | `test_bolgesiz_tam_paftada_bloga_sarili_plan_kaybolmaz`, `test_tasiyici_duzlestirmede_kaynak_uzerine_yazilmaz` |
+| 2 | Düzleştirilmiş HATCH kolonlar birim kanıtı vermiyor | Sentetik 18 HATCH kolonlu taşıyıcı blok | Bölge/düzleştirme belgesinde INSERT'ten gelen HATCH'ler `insert` kökenli kanıt (tek bağımsız kaynak politikası korunur) | `test_sentetik_hatch_kolonlariyla_otomatik_birim_ve_analiz` (kolonların INSERT kökeni doğrulanır) |
+| 3 | `--tek-plan` beyanında kiriş etiketi hiç eşlenmiyor (`ANALIZ_BOLGESI_YOK`) | G01 zemin: bölgeyle 25 etiket, beyanla 0 | Beyan = tüm çizim sınırları (%1 pay) bölge olarak; `TEK_PLAN_TUM_CIZIM_BOLGESI` (BILGI) | `test_tek_plan_beyani_tum_cizimi_bolge_olarak_analiz_eder` |
+| 4 | K100 ×10 ölçekte kiriş çifti değişiyor (3. turda kök neden yok) | İki ray 20 cm aralıklı, uçları tam 20 cm kaydırılmış; uç kayması = sınır. ×1'de eşit, ×10'da 4,4e-14 bağıl fazla → tekil | Uç kapağı sınırına `eksen_uzat` ile aynı bağıl pay (1e-4 + ulp) | `test_kiris_cift_olcek_siniri.py` (gerçek koordinatlar) |
+
+### Gerçek paftada sonuç
+- Metamorfik: G01 zemin ve K100'ün 9 varyantının hepsinde dikey imza, kiriş imzası, etiket
+  sayısı ve merkezler tabanla aynı (merkez sapması ≤ 3e-11). K100 ×10 istisnası testten kaldırıldı.
+- G01 zemin (bölgesiz, cm): düz / tek blok / iç içe blok → 17 dikey, 24 güvenilir, 1 belirsiz kiriş;
+  dikey ve kiriş imzaları aynı. Fark: kolon sembol bloklarındaki 2 HATCH düzleştirmede
+  modelspace'e çıktığı için 2 ek `PERDE_HATCH_KATMANI_SECILMEDI` uyarısı (bölge yoluyla aynı davranış).
+- G01 zemin: `--tek-plan` ile bölge seçimi aynı sonuç (17 dikey, 25 kiriş, 25 etiket).
+- 21 dosya varsayılan akış (bölgesiz, birim otomatik) önce/sonra: 17 dosya aynı; 4 dosya değişti,
+  hepsi gerçek taşıyıcı blok içeriyor (mimari/karma paftalar; plan 600–32 000 yapraklı bir
+  INSERT içinde). G06: 1101 `KOLON_INSERT_COCUGU_DESTEKLENMIYOR` kayboldu, dikey 785→813.
+  G04 ve G15: blok içinde gizli kalan geometri birim kanıtıyla çelişti → artık `BIRIM_DURDU`
+  (önce yanlış kapsamda "cm" ile TAMAM). G07: yalnız durdurma mesajı değişti. Kaynakların
+  SHA-256'sı değişmedi.
+- G01 (cm zorlamalı, bölgesiz): çatı planı bir blokta (49 035 yaprak, LINE kolonlar); kolon
+  101→103, güvenilir kiriş 154→155, belirsiz 922→947.
+- Maliyet: taşıyıcı bloklu paftalarda düzleştirme süresi eklenir (G01 varsayılan 10→19 s).
+
+### Açık kalanlar
+- G02 (cm zorlamalı) eski ve yeni kodda 30 dk'yı aşıyor; performans incelenmeli.
+
+### Bulgu handle'ları (aynı tur, ikinci commit)
+Bölge/düzleştirme belgesinin handle'ları 1'den başlıyordu; bulgulardaki analiz handle'ı
+kaynak paftada başka bir nesneye denk geliyordu (G01 zemin bölge analizi: 30 bulgudan 17'si,
+hepsi `FIZIKSEL_ON_KONTROL_BIRIM_CELISKISI`). Düzeltme: analiz belgesi handle'ları kaynağın en
+büyük handle'ının üstünden başlar (çakışma imkânsız); rapor sonunda kopyadan gelen handle kaynak
+handle'a çevrilir (`detay.analiz_handle` korunur, blok içinden gelenlerde `kaynak_insert_handle`),
+analizde üretilen nesneler için kaynak handle iddia edilmez (`ANALIZ_KOPYASINDA_URETILDI`).
+Sonra: G01 zemin'de handle'lı 22 bulgunun 22'si kaynakta var. Testler: `test_bulgu_handle_kaynak.py`.
+Doğruluk kontrolü (gerçek pafta): 22 bulgunun 22'si kaynakta COLUMN4 katmanındaki, raporlanan
+dikey elemanın kendi kaynak konturuna (LWPOLYLINE) işaret ediyor.
+
+Test paketi: 727 passed (varsayılan).
+
+### Performans ve tekrarlanabilirlik (aynı tur, gerçek pafta G02 profili)
+G02 (cm zorlamalı, bölgesiz) 30 dk'yı aşıyordu. cProfile (5–9 dk pencere) ile sırayla bulunan ve
+giderilen darboğazlar; hepsi sonucu değiştirmeyen ön süzme/önbellek (asıl testler aynen):
+
+| Fonksiyon | Sorun | Önce | Düzeltme |
+|---|---|---|---|
+| `ayri_kiris_etiketi_olan_parcalar` | Her parça çifti için tüm kiriş etiketleri tarandı, aynı parça tekrar tekrar | 174 / 197 s | Katman başına x-sıralı etiket indeksi + parça başına önbellek |
+| `t_birlesim_kapagi_destekli` | Her uç için tüm destek çizgisi çiftleri (N²) | 13,5 s / çağrı | Yalnız uç noktalarına √2·tol içindeki çizgiler çiftlenir |
+| `_kesit_baglam_kumesi` | Gruplar her kesit başlığı için yeniden kuruldu | 137 s | Gruplar bir kez; başlık yalnız zarf testinde |
+| `_tasiyici_kontur_temas_kaniti` | 10 340 aday × tüm kontur | 106 s | Kontur kutusu + toleransı bir kez; kutu dışındakiler atlanır |
+| `_dis_cevre_kontur_kaniti` | Her ray tüm kaynak çizgilerini taradı | 63 s (öz) | 3 ray boyu içindeki çizgiler, özgün sırayla |
+
+Doğrulama: G01 zemin bölge raporu (868 KB JSON) bit düzeyinde aynı; G01 tam pafta (cm) özeti aynı,
+süre 48 → 38 s.
+
+**Tekrarlanabilirlik hatası (bu sırada bulundu):** K100 bölge raporu aynı girdiyle iki farklı
+sonuç verebiliyordu (merdiven kanıtında seçilen basamak/sınır çizgisi farklı). Neden: aday
+handle'ları bir `set` üzerinden geziliyordu; metin kümelerinin sırası Python'da çalıştırmadan
+çalıştırmaya değişir. Üç kanıt fonksiyonunda gezinme adayın kendi handle sırasına sabitlendi.
+Sonra: 13 çalıştırmada (sabit tohum 1–7, rastgele tohumlu yalıtılmış kip, tek/çok vaka) tek rapor.
+
+**Sonuç:** G02 (cm, bölgesiz) önce 58 dk'da bitmemişti; şimdi 409 s'de tamamlanıyor (tepe bellek
+2,4 GB, kaynak SHA-256 aynı). Kalan en büyük maliyetler: ezdxf ayrıştırma (~100 s, bizim kodumuz
+dışında), taşıyıcı blok düzleştirme (~40 s), `_kesit_baglam_kumesi` içindeki aday×aday gruplama.
+Not: bu paftada 9 014 belirsiz kiriş ve 4 351 eğik kiriş uyarısı çıkıyor; tam pafta (plan+kesit+detay)
+için beklenen gürültü; doğruluk iddiası değildir, bölge seçimi gerekir.
+`_kesit_baglam_kumesi` ikinci adım: adaylar 1°'lik yön kovalarına ayrıldı (tohum yalnız ±2 kovaya
+bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 tam rapor (58 MB JSON)
+önceki commit ile aynı (tek fark DWG dönüşüm geçici dosyasının bayt sayısı, analiz dışı);
+416 → 382 s. G01 zemin ve K100 bölge raporları bit düzeyinde aynı.
+
+### Birim kuralı ve eşik gürültüsü (proje sahibi kararı)
+- Proje sahibinin (inşaat mühendisi) kararı: kullanıcı birimi açıkça seçmişse ve sıkı geometrik hipotez
+  (≥5 bağımsız örnek, hepsi aynı birim aralığında) aynı birimi gösteriyorsa, tek çelişki başlık
+  olduğunda fiziksel ön kontrol `KOSULLU_ON_TARAMA` olarak yapılır; `BIRIM_SECIM_BASLIK_CELISKISI`
+  raporda kalır, ek olarak `BIRIM_BASLIK_SECIM_VE_GEOMETRIYLE_ASILDI` uyarısı yazılır.
+  Önce: G01 zemin `--birim cm` ile ön kontrol hiç çalışmıyordu (21 dosyanın 17'si bu durumda).
+- İlk çalıştırmada ortaya çıkan yanlış alarm: 30 cm kolon 29,99991 cm ölçüldü ve "TBDY 30 cm
+  altında" uyarısı aldı. Eşikler sabit 1e-6 ham birim yerine sınırın %0,1'i (30 cm'de 0,3 mm)
+  payla karşılaştırılıyor (kolon dikdörtgen/dairesel, perde kalınlığı ve oranı).
+  Testler: `test_esik_toleransi.py`, `test_gercek_birim_kurali.py` (gerçek G01).
+
+### GUI: tek ayrıştırma ve ezdxf Importer kaynak yazımı
+- GUI paftayı görüntü için bir kez ayrıştırıyordu, analiz aynı dosyayı yeniden ayrıştırıyordu.
+  G01 zemin (64 MB DXF, 2 409 blok tanımının yalnız 3'ü kullanılıyor) için ikinci ayrıştırma
+  ≈660 MB ve 5,6 s. Artık bölge analizi GUI'nin yüklediği belgeyi okuyor (`kaynak_belge`, yalnız
+  bölge yolu; bölgesiz kullanım reddedilir).
+- Ölçüm (GUI offscreen, gerçek pafta): G01 DXF bölge analizi 8,2 s → 1,1 s, tepe bellek
+  1369 → 953 MB. G01 DWG bölge analizi 34,1 s → 11,9 s. Rapor ayrı ayrıştırmayla aynı
+  (DWG'de yalnız geçici DXF `output_bytes` farkı, önceden bilinen).
+- Bunu denerken ezdxf 1.4.5 hatası bulundu: `Importer._duplicate_table_entry` kopyaya değil
+  KAYNAK katman/çizgi tipi/stil kaydına `doc=hedef`, plotstyle ve malzeme handle'ı yazıyor.
+  Önceden kaynak belge atıldığı için görünmüyordu; paylaşılan belgede ikinci analiz farklı
+  sonuç veriyordu. `bolge._kaynak_tablolari_korunur` bu alanları içe aktarmadan sonra geri yazar.
+  Test: `test_kaynak_belge_paylasimi.py` (düzeltme olmadan başarısız). `-m gercek` 4/4 geçti.
+- GUI okunabilirlik: analiz sonrası kaynak çizim soluklaşır (Görünüm menüsünden kapatılabilir),
+  görünüm bölgeye yaklaşır, en üstte düz dilde özet satırı, yükleme sonrası "sıradaki adım" ipucu.
+
+### DWG: dönüşüm doğrulamasındaki okumayı yeniden kullanma
+- ACadSharp çıktısı doğrulama için `ezdxf.readfile` ile okunuyor, ardından motor ve GUI aynı DXF'i
+  ikinci kez okuyordu. `acadsharp_belge_hazirla` doğrulamada okunan (yalnız okunmuş) belgeyi döndürür.
+- G01 DWG bölge analizi (eski/yeni, iki sıra, tek süreç): 43,4/43,3 s → 33,8/33,7 s; rapor ve aks
+  raporu özetleri aynı (`59a9bf22…`, `bafdee61…`). Tepe bellek değişmedi (≈1,38 GB): iki okuma
+  ardışık olduğu için zirve tek belge kadardı.
+- Sonraki aday uygulandı: aşağıdaki bölüm.
+
+### Kullanılmayan blok tanımlarını okumadan ayıklama (`pafta/dxf_onfiltre.py`)
+- Ofis paftaları binlerce kütüphane bloğu taşıyor; G01'de 2 409 tanımdan 20'si çizimden erişiliyor.
+  ezdxf hepsini belleğe alıyordu. Filtre DXF etiket metninde çalışır, kaynağı yalnız okur:
+  isim (kod 2; başlıkta kod 1) ve işaretçi (320–369 hariç 330, 390, 480/481, 1005) ile hiçbir
+  kökten erişilemeyen tanımları ve BLOCK_RECORD kayıtlarını ayrı geçici kopyadan çıkarır.
+  Bir bloğa sahiplik zinciriyle (330) bağlı nesneler (SORTENTSTABLE, dinamik blok grafikleri)
+  o bloğun parçası sayılır. Eşleşmeler etiket hizasıyla doğrulanır (koordinat "320" kod sanılmaz).
+- Davranış korunur: otomatik katman tanıma ve kalibrasyon boyut sayımı çıkarılan içeriği
+  ayrıca alır (`_ayiklanan_*`); DWG doğrulaması blok tür sayılarını etiket düzeyinde tüm
+  tanımlardan sayar (ezdxf sayımıyla 17 dosyada aynı; VERTEX/SEQEND/ATTRIB ana nesneye ait).
+- Kazanç %10'un altındaysa (isimle erişime dayalı üst sınır) filtre erken çıkar. Filtre alt
+  süreçte çalışır: aynı süreçte boşaltılan ≈200 MB okuma sırasında yerleşik kalıyordu.
+- Ölçüm, 17 gerçek DWG (eski/yeni, tek süreç): dönüşüm raporu, durum, otomatik katmanlar,
+  çizilen içerik (katman×tür) ve blok içi boyut sayısı 17/17 aynı. Tepe bellek: G01 838→342,
+  G04 1008→638, G05 540→173, G12 755→180, G16 570→195 MB; hiçbir dosyada artmadı. Süre çoğunda
+  düştü (G12 12,8→7,6 s); en kötü G02 10,3→11,8 s (%11 ayıklanabilir, tarama maliyeti).
+- Tam analiz raporu (G01 zemin DXF, G01 DWG bölge): analiz kopyası handle numaraları dışında
+  aynı (numaralar görünüş sırasıyla normalleştirilince birebir). Eski taban, ezdxf'in okurken
+  handle'sız SEQEND'lere verdiği numaralarla şişiyordu; yeni taban yine gerçek en yüksek kaynak
+  handle'ının üstünde (DWG 501E8D < 502128). `-m gercek` 4/4 (505 → 326 s).
+- GUI, G01 zemin: açılış 6,2 s / 765 MB → 2,0 s / 201 MB; analiz dahil tepe 953 → 399 MB.
+
+
+## 17. Beşinci tur: makinedeki tüm gerçek paftalar (128 dosya) ve birim kapısı
+
+Kullanıcının bilgisayarındaki 128 benzersiz gerçek dosya (118 DWG, 10 DXF; kodlar özel
+`dogrulama/tum_paftalar_20261206/eslesme.json`) yeni bir kullanıcının yapacağı gibi tam pafta,
+otomatik modda tek tek koşturuldu (`kosu.py`/`surucu.py`, sıralı, `nice`).
+
+**İlk durum:** 0 çökme, 0 kaynak değişikliği; ama 128'in 126'sında analiz birim kapısında durdu.
+Teşhis (`birim_teshis.py`):
+- 96 dosyada `$INSUNITS=1` (inch) — AutoCAD imperial şablon kalıntısı; desteklenmeyen başlık
+  geometri hipotezini hiç değerlendirmeden durduruyordu.
+- 50 dosya Sta4CAD çıktısı: 1/50 kağıt ölçeğinde metre (30/70 kolon = 0,006 × 0,014 birim).
+  Kullanıcı bir örneği ekranda doğruladı (antet 1/50, etiket "SB21 70/30"). Durmak doğru;
+  ölçeği önermemek yanlıştı.
+- 46 dosyada kolon katmanı adı tanınmıyor (ör. kalem katmanları PENC2/3/4, kolonlar "TER"
+  katmanında tarama).
+
+**Değişiklikler:**
+- `birim.py`: desteklenmeyen başlıkta da aynı katı geometrik kurallar değerlendirilip
+  `geometrik_birim_adayi` raporlanır; otomatik analiz yine durur. `kat.py`: açık kullanıcı
+  biriminde geometri bulguları başlık türünden bağımsız; desteklenmeyen başlık, yalnız başlık
+  kaynaklı çelişki sayılır (geometri + kullanıcı seçimi uyuşursa koşullu ön tarama).
+- Yeni `etiket_olcek.py`: kapalı şekil (LWPOLYLINE/tek yollu HATCH) yanındaki "a/b" kesit
+  yazısı ile ölçülen boyut, her iki kenarda %2 içinde ve **standart bir ölçeğe** (mm/cm/m ×
+  1, 1/20…1/200) oturuyorsa eşleşme sayılır; ≥5 konumda tek ölçek ve rakipsiz → öneri
+  (ölçek + kolon katmanı). Otomatik uygulanmaz: birim hatası öneriyi taşır, GUI sorar;
+  kabul edilirse etiketle ±0,5 cm örtüşen kolonlar kalibrasyon referansı olur
+  (`KULLANICI_GIRISI`, fiziksel doğrulama değil). Kiriş etiketinin (25/60) yanlış ölçek
+  (4166–4285) üretmesi standart-ölçek şartıyla elenir.
+
+**Ölçüm (128 dosya, önce → sonra):** analiz edilebilen 13 → 76 (2 otomatik, 70 etiket
+önerisi, 4 geometri önerisi). Etiket önerisi çıkan her dosyada ölçek, bağımsız bilinen ölçekle
+(geometri aralığı / antet) aynı; **yanlış ölçek önerisi 0**. Gerileme 0; aynı birimle koşan
+dosyalarda kolon/perde/kiriş/aks sayıları birebir aynı. 70 etiketli analizin hepsinde fiziksel
+ön kontrol `DEGERLENDIRILEMEDI` (ölçek çizimden okundu). `-m gercek` 4/4. Kaynak SHA 128/128 aynı.
+Bu sayılar doğruluk değildir (GT yok); yalnız "analiz yapılabildi" ve tutarlılık ölçüsüdür.
+
+**Açık:** 51 dosyada öneri yok (etiket uzak/farklı biçim, kolon şekli yok, hazır plan/detay
+paftaları). Tam-proje dosyaları (G02: 7 kat + drenaj + detaylar + tablolar) tek plan sanılıyor:
+788 s, 2,7 GB → plan bulucu ve çekirdek bellek işi (sonraki bölüm).
+
+## §18 GUI performansı ve plan bulucu (2026-12-06, 5. tur)
+
+**GUI (commit 82db958).** Ölçümler ekran dışı Qt, retina piksel haritası, kare süresi:
+- Bütün projeyi taşıyan G02 için yakın zoom 16 → 4,4 ms, medyan 16 → 4,5 ms, uzak görünüm 23 ms.
+- G01 ve P013'te gerileme yok.
+- Kullanıcı ekranında P013'te 598 karenin hiçbiri 16 ms'yi geçmedi.
+- G02 açılış belleği 1680 → 1439 MB.
+
+Ne yapıldı:
+- Ekranda 2 pikselden küçük yazılar çizilmiyor.
+- Katman geometrisi uzamsal kutu piramidinde tutuluyor (kenar başına 64/16/4 hücre).
+- Kalibrasyon yakalama dizini ilk kullanımda kuruluyor.
+- Etiket ölçeği önerisi için onay penceresi eklendi.
+- Katman listesine görünür onay kutusu eklendi.
+
+G02 açılış süresinin dökümü:
+- DWG→DXF dönüşümü 3,9 s;
+- ezdxf okuma 5,4 s;
+- sahne kurulumu yaklaşık 5,5 s.
+
+Açık işler:
+- G02 sahnesi hâlâ yaklaşık 700 MB tutuyor. Bunun bir kısmı, kayıtların içinde canlı tutulan sanal ezdxf varlıkları.
+- Nesne rengi ve tarama dolgusu çizilmiyor.
+
+**Plan bulucu (`pafta/plan_bolge.py`).** Bütün projeyi tek modelspace'te tutan dosyalarda her başlıklı çizim için bir bölge önerir. Kat planları çoğu zaman iki kopya halinde yan yana durur; drenaj, makine dairesi, tablolar ve kesitler de aynı dosyadadır. Yöntem:
+- Başlıklar, medyandan büyük ve çizim türü adı içeren yazılardır.
+- İlk geçişte yalnız "KALIP PLANI" başlıkları kolonları alır: her kolon, altında yatayda en yakın olan başlığa gider. Kaba kutu, x aks adımında 2,5 kattan büyük boşlukta bölünüp başlığa en yakın parçaya indirgenir.
+- Kaba kutunun içindeki kolonlar o plana aittir. İçindeki "A-A kesiti" gibi yazılar kesit işaretidir, başlık sayılmaz.
+- Plan sayılmak için en az 4 kolon gerekir.
+
+Sonuç yalnız bir öneridir. GUI'de dosyada 2 veya daha fazla plan bulunursa "Plan" listesi görünür; seçilen planın bölgesi turuncu çerçeveyle gösterilir.
+
+128 gerçek pafta üzerinde (özel; `dogrulama/tum_paftalar_20261206/plan_tara_v3.jsonl`):
+- dağılım: 59 dosyada plan bulunmadı, 34 dosyada 1 plan, 35 dosyada 2–18 plan;
+- hata 0, kaynak değişikliği 0, süre en çok 0,84 s.
+
+G01 (5 plan) ve G02 (8 plan) çerçeveleri gözle incelendi:
+- her kalıp planını kapsıyorlar;
+- aplikasyon planlarını, tabloları ve detayları dışarıda bırakıyorlar.
+
+Diğer dosyalar gözle denetlenmedi; ground truth yok, bu yüzden doğruluk oranı yazılmadı.
+
+Bilinen sınırlar:
+- Mimari "KAT PLANI" başlıkları da plan sayılıyor (G05, G14, G15).
+- Başlığı olmayan dosyada öneri çıkmıyor.
+
+**Seçili tek planın analizi (commit 9d06e7b, 80fbbf8).** G02'den bir kat planı cm ile analiz edildi: süre 34,6 → 19,2 s, tepe bellek 1509 → 1429 MB.
+
+Yapılanlar:
+- Bölgenin kesin dışındaki nesneler ucuz ve muhafazakâr kutularla eleniyor. OCS'deki (aynalı) yazı ve yaylı polyline gibi şüpheli durumlar tam yola düşüyor.
+- Bölge dışındaki INSERT'ler patlatılmıyor.
+- Bileşen boşluk aramasında, sonucu değiştiremeyecek kutu grupları atlanıyor.
+- Kaynak notlar dikey sınıflandırmada bir kez okunuyor.
+- LINE sınır kutusu doğrudan hesaplanıyor; G02'deki 226.896 çizgide ezdxf ile bit düzeyinde aynı.
+
+Doğrulama:
+- HEAD ile tam rapor karşılaştırması: geometri, sınıflar, sayılar ve kaynak handle'lar aynı.
+- Farklar: dahili analiz-kopyası handle numaraları kaydı. Bölgenin tamamen dışındaki bir bloktan gelen "taşıyıcı blok/katman çakışması" uyarısı artık çıkmıyor; bu uyarı o bölge için yanlış alarmdı.
+- İlk sürümdeki aynalı yazı hatasını `-m gercek` ayna varyantı yakaladı. Hata düzeltildi ve birim testiyle sabitlendi.
+
+Kalan maliyetler (profilli ölçüm):
+- tüm kaynak belge üzerinde bölge profili (`_extent`, diğer türler) yaklaşık 15 s;
+- kiriş etiket eşleşmesi (`_text_kontrol_zarfi_wcs`) yaklaşık 6,5 s;
+- dışarıdaki büyük blokların sınırları 3,6 s.
+
+Tüm dosyanın tek plan olarak analizi (788 s, 2,7 GB) ölçülmedi. Plan seçici geldiği için o yol artık önerilmiyor.
+
+## §19 Nesne rengi ve dolu tarama (GUI)
+
+Ölçüm (6 gerçek pafta): varlıkların %48–94'ü kendi açık ACI rengini taşıyor (G06'da %14). GUI hepsini katman rengiyle çiziyordu ve AutoCAD görüntüsünden ayrışıyordu.
+
+Artık:
+- ACI ve true color doğrudan kullanılıyor; BYBLOCK, üst INSERT'in rengini alıyor; BYLAYER eskisi gibi katman rengini kullanıyor.
+- SOLID taramalar dolu çiziliyor. Desenli taramalar eskisi gibi yalnız sınır olarak gösteriliyor.
+- Yazılar da kendi renklerini alıyor.
+- Renkler, arka planda okunur kalacak biçimde aynı kontrast ayarından geçiyor.
+- Katman öğesi tek kaldığı için görünürlük kutucukları değişmedi; her hücre renk başına ayrı yol tutuyor.
+
+Ek düzeltme: sahnenin en dış kenarındaki geometri (örneğin pafta çerçevesi) yarı açık hücre kırpması yüzünden kaybolabiliyordu. Katman sınırına %0,5 pay eklendi.
+
+Maliyet: kare süresi G02 medyan 4,5 → 5,2 ms, G01 ve P013 değişmedi; G02 açılış belleği değişmedi.
+
+P045 çıktısı kullanıcının AutoCAD tarifiyle karşılaştırıldı ve uyumlu: kirişler gri, aks üstündeki kısımları kırmızı, aks balonları sarı.
+
+## §20 Etiket ölçeği: kolonun kendi etiketi, daha yakındaki kiriş etiketinin arkasında
+
+Analiz edilemeyen 51 dosyanın içeriği okundu (en büyük yazılar ve katman adları; `ne_bu.py`).
+
+Bunların çoğu kat kalıp planı değil:
+- perde ve kiriş donatı detayları;
+- metraj ve malzeme tabloları;
+- kolon ve temel aplikasyon planları;
+- mimari paftalar;
+- çelik detaylar;
+- boş bir dosya.
+
+Bu dosyalarda durmak doğru.
+
+Gerçek kayıp 7 Sta4CAD kalıp planıydı ("ZEMIN KAT KALIP PLANI (1/50)", katmanlar `COLUMN` ve `BEAM`). Bu planlarda kiriş etiketi `KZ02 (25/60)`, kolonun kendi `(70/30)` etiketi kadar ya da ondan daha yakındaydı. Eşleştirici yalnız en yakın yazıya baktığı için oran tutmuyor ve eşleşme kayboluyordu.
+
+Değişiklik: arama yarıçapındaki yazılardan, iki kenarda da %2 içinde tutan ve standart ölçeğe oturan en yakın yazı alınıyor. Diğer kurallar aynı: en az 5 konum, rakipsiz ölçek, kullanıcı onayı.
+
+128 dosyada eski ve yeni kod aynı belge üzerinde karşılaştırıldı (`etiket_karsilastir.py`):
+- öneri sayısı 72 → 79;
+- yeni öneri alan 7 dosyanın hepsi 1/50 metre; bu, kendi başlıklarındaki "(1/50)" ile ve 50 cm kolon geometrisiyle uyumlu;
+- var olan önerilerden hiçbiri kaybolmadı ve hiçbirinin ölçeği değişmedi;
+- yeni çelişki çıkmadı.
+
+G16'da ölçek aynı kaldı, kolon katmanı `CAM`'dan `COLUMN4`'e geçti. `CAM` şekilleri iç içe 55×260 ve 49×254 cm dikdörtgenler, yani pencere çerçeveleri; bu katman önceden 122 sahte "kolon" veriyordu. `COLUMN4` 35×80 ve 50×50 kolonlar ile 30×180 perdelerden oluşuyor; şimdi 18 eleman çıkıyor ve bu sayı plan bulucunun saydığıyla aynı.
+
+Uçtan uca: 8 dosyanın hepsi onaylı etiket ölçeğiyle analiz edildi (25–33 kolon), kaynaklar değişmedi.
+
+Analiz edilebilen dosya sayısı 77 → 84 / 128. Bu bir doğruluk ölçüsü değildir.
+
+Not: toplu koşunun "kaynak aks 0" değeri bir ölçüm yanılgısıydı. `benzersiz_kaynak_aks_sayisi` yalnız `aks_uret()` içinde doluyor, koşu ise yalnız `temizle()` çağırıyordu. `aks_uret()` ile kontrol edildi: P048'de 16, P045'te 14 kaynak aks çıkıyor; P045 görüntüsündeki balon sayısıyla uyumlu.
+
+## §21 Pafta türü ipucu: kat kalıp planı olmayan paftalar
+
+Analiz edilemeyen paftaların çoğu detay, tablo ya da aplikasyon paftası (§20). Bu paftalarda kullanıcı yalnız "birim belirlenemedi" mesajını görüyordu. Ayrıca bölge seçmeden analiz edilen 12 dosya da aslında kalıp planı değildi: kolon aplikasyon planları ve detay paftaları. Örneğin P054'te 141 "kolon" raporlanıyordu; kolon donatı detayları da kolon sayılıyordu.
+
+`plan_bolge.pafta_turu_ipucu` paftanın kendi başlıklarına bakıyor (medyandan büyük, çizim türü adı içeren yazılar). Hiç kalıp planı başlığı yoksa ve detay, kesit, tablo, aplikasyon ya da metraj başlıkları varsa ipucu üretiyor. Kullanıldığı iki yer:
+- **Birim kapısı durduğunda** ve etiket önerisi yoksa, mesaja "bu bir kat kalıp planı değil gibi görünüyor (ör. '…')" ekleniyor (`hata.pafta_turu_ipucu`).
+- **Bölge seçilmeden ya da tek-plan beyanıyla tüm dosya analiz edildiğinde** rapora `PAFTA_TURU_KAT_PLANI_DEGIL_GIBI` uyarısı ekleniyor. Bölge seçilmişse eklenmiyor.
+
+Analizin kendisi değişmiyor; bu yalnız açıklama.
+
+128 dosyadaki etki (`tur_ipucu.py`):
+- analiz edilemeyen 44 dosyanın 28'i ipucu alıyor; başlıklar perde ve kolon detayları, kesitler, aplikasyon planları ve donatı tabloları;
+- analiz edilebilen dosyalardan 12'si uyarı alıyor; hepsi elle kontrol edildi ve gerçekten aplikasyon ya da detay paftası;
+- "KALIP PLANI" başlığı olan hiçbir pafta ipucu almıyor;
+- ipucu almayan 16 dosya başlıksız ya da başka biçimde (mimari, yabancı dilde detay, boş dosya).

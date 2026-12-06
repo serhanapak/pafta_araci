@@ -1,0 +1,111 @@
+"""Unreachable block definitions are dropped before parsing; drawn content is not."""
+import ezdxf
+
+from pafta.dxf_onfiltre import kullanilmayan_bloklari_ayikla
+
+
+def _drawing(path):
+    doc = ezdxf.new("R2010")
+    doc.layers.add("2")  # a value line "2" must not be read as a name code
+    used = doc.blocks.new("USED")
+    used.add_line((0, 0), (1, 0), dxfattribs={"layer": "2"})
+    used.add_blockref("NESTED", (5, 5))
+    nested = doc.blocks.new("NESTED")
+    nested.add_circle((0, 0), 1)
+    arrow = doc.blocks.new("ARROW_ONLY_BY_HANDLE")
+    arrow.add_line((0, 0), (1, 1))
+    doc.dimstyles.get("Standard").set_arrows(blk="ARROW_ONLY_BY_HANDLE")
+    unused = doc.blocks.new("UNUSED")
+    first = unused.add_line((0, 0), (9, 9))
+    second = unused.add_line((9, 0), (0, 9))
+    unused.set_redraw_order({first.dxf.handle: "A", second.dxf.handle: "B"})  # SORTENTSTABLE
+    unused.add_blockref("ONLY_FROM_UNUSED", (0, 0))
+    for i in range(400):  # removable part must exceed the minimum gain
+        unused.add_line((i, 0), (i, 1))
+    only = doc.blocks.new("ONLY_FROM_UNUSED")
+    only.add_line((0, 0), (2, 2))
+    turk = doc.blocks.new("KOLON_STATİK")
+    turk.add_line((0, 0), (3, 3))
+    msp = doc.modelspace()
+    msp.add_blockref("USED", (0, 0))
+    msp.add_blockref("KOLON_STATİK", (10, 0))
+    msp.add_text("UNUSED")  # text content is not a reference
+    doc.saveas(path)
+
+
+def test_unreachable_blocks_are_removed_and_reachable_ones_kept(tmp_path):
+    src, out = tmp_path / "in.dxf", tmp_path / "out.dxf"
+    _drawing(src)
+    before = src.read_bytes()
+
+    result = kullanilmayan_bloklari_ayikla(src, out)
+
+    assert src.read_bytes() == before
+    assert result.uygulandi
+    # ezdxf adds an unreferenced _CLOSEDFILLED arrow block; it goes too.
+    assert set(result.cikarilan_ornek) == {"UNUSED", "ONLY_FROM_UNUSED", "_CLOSEDFILLED"}
+    doc = ezdxf.readfile(out)
+    names = {block.name for block in doc.blocks}
+    assert {"USED", "NESTED", "ARROW_ONLY_BY_HANDLE", "KOLON_STATİK"} <= names
+    assert "UNUSED" not in names and "ONLY_FROM_UNUSED" not in names
+    assert "UNUSED" not in {record.dxf.name for record in doc.block_records}
+    original = ezdxf.readfile(src)
+
+    def drawn(d):
+        out_ = []
+        for insert in d.modelspace().query("INSERT"):
+            out_ += sorted((e.dxftype(), e.dxf.layer) for e in insert.virtual_entities())
+        return out_
+
+    assert drawn(doc) == drawn(original)
+    auditor = doc.audit()
+    assert not auditor.has_errors
+
+
+def test_nothing_to_remove_leaves_target_unwritten(tmp_path):
+    src, out = tmp_path / "in.dxf", tmp_path / "out.dxf"
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("B").add_line((0, 0), (1, 1))
+    doc.modelspace().add_blockref("B", (0, 0))
+    doc.saveas(src)
+    result = kullanilmayan_bloklari_ayikla(src, out)
+    assert result.cikarilan_blok == 0 and not out.exists()
+
+
+def test_r12_is_not_filtered(tmp_path):
+    src, out = tmp_path / "in.dxf", tmp_path / "out.dxf"
+    doc = ezdxf.new("R12")
+    doc.blocks.new("UNUSED").add_line((0, 0), (1, 1))
+    doc.saveas(src)
+    result = kullanilmayan_bloklari_ayikla(src, out)
+    assert not result.uygulandi and not out.exists()
+
+
+def test_filtered_document_keeps_handle_space_and_layer_inputs(tmp_path):
+    """Removed definitions still own their handles and their layer evidence.
+
+    The header $HANDSEED (kept by the filter) already covers removed handles;
+    ``_ayiklanan_en_yuksek_handle`` is a second guard for files whose seed is
+    stale.
+    """
+    from pafta.bolge import handle_uzayini_ayir
+    from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+    from pafta.katman import _katman_turleri
+
+    src = tmp_path / "in.dxf"
+    build = ezdxf.new("R2010")
+    build.blocks.new("USED").add_line((0, 0), (1, 1))
+    build.modelspace().add_blockref("USED", (0, 0))
+    late = build.blocks.new("UNUSED")  # created last: owns the highest handles
+    for i in range(300):
+        late.add_text(f"N{i}", dxfattribs={"layer": "ONLY_IN_UNUSED"})
+    build.saveas(src)
+    original = ezdxf.readfile(src)
+    removed_handles = [int(e.dxf.handle, 16) for e in original.blocks.get("UNUSED")]
+    doc, result = dxf_oku_ayiklayarak(src, tmp_path)
+    assert result.cikarilan_blok and "UNUSED" not in doc.blocks
+    target = ezdxf.new()
+    handle_uzayini_ayir(doc, target)
+    assert target._analiz_handle_tabani > max(removed_handles)
+    assert _katman_turleri(doc) == _katman_turleri(original)
+    assert not list(tmp_path.glob("sca_ayiklanmis*"))

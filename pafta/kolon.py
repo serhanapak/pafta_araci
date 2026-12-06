@@ -1,13 +1,16 @@
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from ezdxf.math import Matrix44
 from pafta.hata import Bulgu
 from pafta.geometri import dikdortgen_kenar_olculeri
+from pafta.katman import _siniflandir
+from pafta.baglam import rebar_circle_detail_evidence, rebar_detail_evidence_near_box
 from ortak import (
     katmandakiler,
     kose_listesi,
+    kose_listesi_wcs,
     merkez,
-    blok_merkezleri,
 )
 
 
@@ -30,6 +33,15 @@ class KolonBilgi:
     kisa_kenar: float = 0.0
     uzun_kenar: float = 0.0
     olcu_durumu: KolonOlcuDurumu = KolonOlcuDurumu.BELIRSIZ
+    geometri_noktalari: tuple[tuple[float, float], ...] = ()
+    kaynak_handle: str = ""
+    kaynak_handleleri: tuple[str, ...] = ()
+    kaynak_insert_handle: str = ""
+    insert_zinciri: tuple[str, ...] = ()
+    yerlesim_kimligi: str = ""
+    yerlesim_satir: int | None = None
+    yerlesim_sutun: int | None = None
+    kaynak_iliskileri: tuple[dict, ...] = ()
 
 
 @dataclass
@@ -49,10 +61,11 @@ def poligon_alani(pts):
     n = len(pts)
     if n < 3:
         return 0.0
+    ox, oy = float(pts[0][0]), float(pts[0][1])  # see ortak.merkez
     a2 = 0.0
     for i in range(n):
-        x0, y0 = pts[i]
-        x1, y1 = pts[(i + 1) % n]
+        x0, y0 = pts[i][0] - ox, pts[i][1] - oy
+        x1, y1 = pts[(i + 1) % n][0] - ox, pts[(i + 1) % n][1] - oy
         a2 += x0 * y1 - x1 * y0
     return abs(a2) / 2.0
 
@@ -88,18 +101,443 @@ def _komsular(izgara, pt, boyut):
                 yield item
 
 
-def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
+def _dikdortgen_line_donguleri(msp, katmanlar):
+    """Return simple four-LINE rectangular cycles in source endpoint topology.
+
+    Topology is formed from identical WCS endpoints rather than a proximity
+    snap. Near endpoints therefore remain open/ambiguous and cannot silently
+    merge separate source objects. Branching component edges are not included
+    in a cycle unless they are one of its four actual contour edges.
+    """
+    lines = []
+    endpoint_edges = {}
+    for entity in katmandakiler(msp, "LINE", katmanlar):
+        handle = str(entity.dxf.get("handle", ""))
+        try:
+            start = tuple(float(v) for v in entity.dxf.start)
+            end = tuple(float(v) for v in entity.dxf.end)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if (len(start) != 3 or len(end) != 3
+                or not all(math.isfinite(v) for v in (*start, *end))
+                or start == end):
+            continue
+        index = len(lines)
+        layer_key = str(entity.dxf.get("layer", "")).casefold()
+        lines.append((entity, handle, start, end, layer_key))
+        # A user-selected analysis role may span multiple source layers. Exact
+        # WCS endpoint topology can still establish one closed contour across
+        # those layers; the layer and handle provenance remains on every edge.
+        # Coincident duplicate edges create a branch (degree > 2) and make the
+        # component ineligible instead of being silently merged.
+        endpoint_edges.setdefault(start, []).append(index)
+        endpoint_edges.setdefault(end, []).append(index)
+
+    adjacency = [set() for _ in lines]
+    for incident in endpoint_edges.values():
+        for index in incident:
+            adjacency[index].update(other for other in incident if other != index)
+
+    # Find simple four-edge cycles inside each connected component. A valid
+    # outline can share an endpoint with a leader, hatch edge, or another
+    # contour; requiring the *whole* component to contain exactly four lines
+    # incorrectly discarded those outlines. Only the four cycle edges are
+    # used, and the existing rectangle check still rejects non-rectangular
+    # or ambiguous cycles.
+    visited = set()
+    components = []
+    for initial in range(len(lines)):
+        if initial in visited:
+            continue
+        stack = [initial]
+        visited.add(initial)
+        component = []
+        while stack:
+            index = stack.pop()
+            component.append(index)
+            for other in adjacency[index]:
+                if other not in visited:
+                    visited.add(other)
+                    stack.append(other)
+        components.append(component)
+
+    emitted = set()
+    for component in components:
+        component_set = set(component)
+        component_nodes = sorted({
+            endpoint for index in component for endpoint in lines[index][2:4]
+        })
+        for start_node in component_nodes:
+            def walk(node, path_nodes, path_edges):
+                if len(path_edges) == 4:
+                    if node != start_node or len(set(path_nodes[:-1])) != 4:
+                        return
+                    edge_key = tuple(sorted(path_edges))
+                    if edge_key in emitted:
+                        return
+                    emitted.add(edge_key)
+                    cycle_nodes = path_nodes[:-1]
+                    cycle_edges = set(path_edges)
+                    if any(sum(index in cycle_edges for index in endpoint_edges[p]) != 2
+                           for p in cycle_nodes):
+                        return
+                    # A dangling annotation/leader may touch one outline
+                    # corner without changing the contour. An external path
+                    # connecting two contour corners (for example, a
+                    # diagonal across the rectangle) makes the boundary
+                    # ambiguous, so do not promote that cycle.
+                    cycle_node_set = set(cycle_nodes)
+                    outside_edges = component_set - cycle_edges
+                    for origin in cycle_nodes:
+                        pending = [origin]
+                        reached = {origin}
+                        while pending:
+                            current = pending.pop()
+                            for outside_index in endpoint_edges[current]:
+                                if outside_index not in outside_edges:
+                                    continue
+                                outside = lines[outside_index]
+                                neighbor = outside[3] if outside[2] == current else outside[2]
+                                if neighbor in cycle_node_set and neighbor != origin:
+                                    return
+                                if neighbor not in reached:
+                                    reached.add(neighbor)
+                                    pending.append(neighbor)
+                    if len({p[2] for p in cycle_nodes}) != 1:
+                        return
+
+                    ordered = [(p[0], p[1]) for p in cycle_nodes]
+
+                    class _ClosedOutline:
+                        closed = True
+
+                        def get_points(self, _format):
+                            return [(x, y, 0.0) for x, y in ordered]
+
+                    dimensions = dikdortgen_kenar_olculeri(_ClosedOutline())
+                    if dimensions is None:
+                        return
+                    area = poligon_alani(ordered)
+                    if not math.isfinite(area) or area <= 0:
+                        return
+                    source_indices = sorted(cycle_edges)
+                    source = tuple(sorted(
+                        lines[index][1] for index in source_indices if lines[index][1]
+                    ))
+                    entities = tuple(lines[index][0] for index in source_indices)
+                    yield ordered, dimensions, area, source, entities
+                    return
+
+                for edge_index in endpoint_edges[node]:
+                    edge = lines[edge_index]
+                    neighbor = edge[3] if edge[2] == node else edge[2]
+                    if edge_index not in component_set or edge_index in path_edges:
+                        continue
+                    # Canonicalize the start vertex to avoid traversing the
+                    # same cycle from each of its four vertices.
+                    if neighbor != start_node and neighbor < start_node:
+                        continue
+                    if neighbor != start_node and neighbor in path_nodes:
+                        continue
+                    if len(path_edges) == 3 and neighbor != start_node:
+                        continue
+                    yield from walk(neighbor, path_nodes + [neighbor],
+                                    path_edges + [edge_index])
+
+            yield from walk(start_node, [start_node], [])
+
+
+def _insert_etkin_katman(entity, ins):
+    """Blok içindeki katman 0, dış INSERT katmanını devralır."""
+    return ins.dxf.layer if entity.dxf.layer.upper() == "0" else entity.dxf.layer
+
+
+def _minsert_yerlesimleri(insert):
+    """Return ezdxf MINSERT copies with their stable source row/column."""
+    if insert.mcount <= 1:
+        return [(insert, None, None)]
+    refs = iter(insert.multi_insert())
+    seen = set()
+    result = []
+    for row in range(insert.dxf.row_count):
+        for col in range(insert.dxf.column_count):
+            offset = (col * insert.dxf.column_spacing, row * insert.dxf.row_spacing)
+            if offset in seen:
+                continue
+            seen.add(offset)
+            try:
+                result.append((next(refs), row + 1, col + 1))
+            except StopIteration:
+                return result
+    return result
+
+
+def _hatch_kolon_olculeri(hatch, matrix):
+    """Tek düz poligon sınırını hem yerel hem dünya düzleminde doğrula."""
+    if len(hatch.paths) != 1:
+        return None
+    path = hatch.paths[0]
+    if not hasattr(path, "vertices") or not path.is_closed:
+        return None
+    vertices = list(path.vertices)
+    if len(vertices) != 4 or any(
+        len(v) > 2 and (not math.isfinite(float(v[2])) or abs(float(v[2])) > 1e-12)
+        for v in vertices
+    ):
+        return None
+
+    class _Dortgen:
+        closed = True
+
+        def __init__(self, points):
+            self.points = points
+
+        def get_points(self, _format):
+            return [(x, y, 0) for x, y in self.points]
+
+    local = [(float(v[0]), float(v[1])) for v in vertices]
+    if not all(math.isfinite(c) for p in local for c in p):
+        return None
+    if dikdortgen_kenar_olculeri(_Dortgen(local)) is None:
+        return None
+    ocs = hatch.ocs()
+    elevation = hatch.dxf.elevation.z
+    transformed = [matrix.transform(ocs.to_wcs((x, y, elevation))) for x, y in local]
+    if not all(math.isfinite(c) for p in transformed for c in p):
+        return None
+    # XY izdüşümü gerçek kenar uzunluğu değildir; dünya düzlemine eğik
+    # sınırların ölçüsünü kesin kabul etme. Sabit elevation geçerlidir.
+    for i, p in enumerate(transformed):
+        edge = transformed[(i + 1) % 4] - p
+        if abs(edge.z) > edge.magnitude * 1e-12:
+            return None
+    points = [(p.x, p.y) for p in transformed]
+    sides = dikdortgen_kenar_olculeri(_Dortgen(points))
+    if sides is None:
+        return None
+    return points, sides
+
+
+def _eski_poliline_kolon_geometrisi(entity):
+    """Resolve a closed, straight 2D legacy POLYLINE rectangle in WCS."""
+    try:
+        if entity.dxftype() != "POLYLINE" or not entity.is_2d_polyline or not entity.is_closed:
+            return None
+        vertices = list(entity.vertices)
+        if len(vertices) != 4 or any(abs(float(v.dxf.get("bulge", 0.0))) > 1e-12 for v in vertices):
+            return None
+        local = [(float(v.dxf.location.x), float(v.dxf.location.y)) for v in vertices]
+        if not all(math.isfinite(value) for point in local for value in point):
+            return None
+
+        class _Outline:
+            closed = True
+
+            def get_points(self, _format):
+                return [(x, y, 0.0) for x, y in local]
+
+        sides = dikdortgen_kenar_olculeri(_Outline())
+        if sides is None:
+            return None
+        elevation = float(entity.dxf.elevation.z)
+        ocs = entity.ocs()
+        wcs = [ocs.to_wcs((x, y, elevation)) for x, y in local]
+        if not all(math.isfinite(value) for point in wcs for value in point):
+            return None
+        extent = max(1.0, *(math.dist(wcs[0], point) for point in wcs))
+        if max(point.z for point in wcs) - min(point.z for point in wcs) > extent * 1e-10:
+            return None
+        points = [(float(point.x), float(point.y)) for point in wcs]
+        class _WorldOutline:
+            closed = True
+
+            def get_points(self, _format):
+                return [(x, y, 0.0) for x, y in points]
+
+        world_sides = dikdortgen_kenar_olculeri(_WorldOutline())
+        if world_sides is None:
+            return None
+        return points, world_sides, float(wcs[0].z)
+    except (ArithmeticError, TypeError, ValueError, AttributeError, IndexError):
+        return None
+
+
+def _ayni_blok_geometrisi(ilk, ikinci):
+    """Yalnızca türü ve bütün doğrulanmış sınır noktaları eşleşenleri birleştir."""
+    if ilk is None or ikinci is None or ilk[0] != ikinci[0]:
+        return False
+    a, b = ilk[1], ikinci[1]
+    extent = max(math.dist(a[0], p) for p in a)
+    tolerance = max(extent * 1e-9, 1e-9)
+    return all(any(math.dist(p, q) <= tolerance for q in b) for p in a) and all(
+        any(math.dist(q, p) <= tolerance for p in a) for q in b
+    )
+
+
+def _eski_blok_adayi(entity, matrix):
+    """Nesne OCS merkezini ve doğrulanabilir sınırını INSERT ile dönüştür."""
+    tur = entity.dxftype()
+    ocs = entity.ocs()
+    if tur == "LWPOLYLINE":
+        pts = kose_listesi(entity)
+        if not entity.closed or len(pts) < 3:
+            return None
+        mx, my = merkez(pts)
+        elevation = entity.dxf.get("elevation", 0)
+        local_center = ocs.to_wcs((mx, my, elevation))
+        shape = None
+        if dikdortgen_kenar_olculeri(entity) is not None and len(pts) == 4:
+            vertices = [matrix.transform(ocs.to_wcs((x, y, elevation))) for x, y in pts]
+            if all(math.isfinite(c) for p in vertices for c in p):
+                shape = ("rect", tuple((p.x, p.y, p.z) for p in vertices))
+    elif tur == "POLYLINE" and entity.is_2d_polyline and entity.is_closed:
+        outline = _eski_poliline_kolon_geometrisi(entity)
+        if outline is None:
+            return None
+        pts, _, elevation = outline
+        local_center = (sum(x for x, _ in pts) / 4,
+                        sum(y for _, y in pts) / 4, elevation)
+        vertices = [matrix.transform((x, y, elevation)) for x, y in pts]
+        if all(math.isfinite(c) for point in vertices for c in point):
+            shape = ("rect", tuple((point.x, point.y, point.z) for point in vertices))
+    elif tur == "CIRCLE":
+        radius = float(entity.dxf.radius)
+        if not math.isfinite(radius) or radius <= 0:
+            return None
+        local_center = ocs.to_wcs(entity.dxf.center)
+        vertices = [matrix.transform(p) for p in entity.vertices((0, 90, 180, 270))]
+        shape = ("circle", tuple((p.x, p.y, p.z) for p in vertices)) if all(
+            math.isfinite(c) for p in vertices for c in p
+        ) else None
+    else:
+        return None
+    point = matrix.transform(local_center)
+    if not all(math.isfinite(v) for v in (point.x, point.y, point.z)):
+        return None
+    return (point.x, point.y), shape
+
+
+def _wcs_dikdortgen_kenar_olculeri(points3):
+    """Measure a transformed 3D vertex set only when it remains a flat rectangle."""
+    try:
+        points3 = [tuple(float(value) for value in point) for point in points3]
+        if len(points3) != 4 or any(len(point) != 3 for point in points3):
+            return None
+        if not all(math.isfinite(value) for point in points3 for value in point):
+            return None
+        extent = max(1.0, *(math.dist(points3[0], point) for point in points3))
+        if max(point[2] for point in points3) - min(point[2] for point in points3) > extent * 1e-10:
+            return None
+
+        class _WcsOutline:
+            closed = True
+
+            def get_points(self, _format):
+                return [(x, y, 0.0) for x, y, _ in points3]
+
+        return dikdortgen_kenar_olculeri(_WcsOutline())
+    except (ArithmeticError, TypeError, ValueError, AttributeError, IndexError):
+        return None
+
+
+def _plan_kolon_kanitlari(block, katmanlar):
+    """Genel katmandaki sınırları aks ve iç tarama kanıtıyla ayır."""
+    if block is None:
+        return None
+    # Katman adı dışında, görünüşün kolon içerdiğine ilişkin çizim notu gerekir.
+    metinler = [e.dxf.text.upper() for e in block.query("TEXT")]
+    if not any(any(w in text for w in ("COLUMN", "KOLON", "SUTUN", "POTEAU")) for text in metinler):
+        return None
+    axes = ({}, {})
+    tarama = []
+    for line in block.query("LINE"):
+        a, b = line.dxf.start, line.dxf.end
+        if not all(math.isfinite(v) for v in (*a, *b)):
+            continue
+        if "AKS" in _siniflandir(line.dxf.layer):
+            if abs(a.x - b.x) < 1e-7 and abs(a.y - b.y) > 1e-7:
+                axes[0].setdefault(round(a.x, 7), []).extend((a.y, b.y))
+            elif abs(a.y - b.y) < 1e-7 and abs(a.x - b.x) > 1e-7:
+                axes[1].setdefault(round(a.y, 7), []).extend((a.x, b.x))
+        elif "HATCH" in line.dxf.layer.upper() and abs(a.x - b.x) > 1e-7 and abs(a.y - b.y) > 1e-7:
+            tarama.append((a, b))
+    if len(axes[0]) < 2 or len(axes[1]) < 2:
+        return None
+    bulunan = set()
+    katman_bulunan = set()
+    for pl in block.query("LWPOLYLINE"):
+        katman = pl.dxf.layer.upper()
+        if katman not in katmanlar or "KOLON" in _siniflandir(katman):
+            continue
+        sides = dikdortgen_kenar_olculeri(pl)
+        pts = kose_listesi(pl)
+        if sides is None or len(pts) != 4 or pl.dxf.get("extrusion", (0, 0, 1)) != (0, 0, 1):
+            continue
+        # Yalnızca eksenlere paralel sınırlar ve içindeki paralel taramalar.
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        tol = max(sides) * 1e-7
+        if any(min(abs(x-x0), abs(x-x1)) > tol or min(abs(y-y0), abs(y-y1)) > tol for x, y in pts):
+            continue
+        cx, cy = (x0+x1)/2, (y0+y1)/2
+        dik = any(abs(x-cx) <= tol and min(v) <= cy <= max(v) for x, v in axes[0].items())
+        yat = any(abs(y-cy) <= tol and min(v) <= cx <= max(v) for y, v in axes[1].items())
+        if not (dik and yat):
+            continue
+        ic = [(a, b) for a, b in tarama if all(
+            x0-tol <= p.x <= x1+tol and y0-tol <= p.y <= y1+tol for p in (a, b)
+        )]
+        if len(ic) < 3:
+            continue
+        a, b = ic[0]
+        dx, dy = b.x-a.x, b.y-a.y
+        paralel = sum(abs(dx*(q.y-p.y)-dy*(q.x-p.x)) <= 1e-7 * math.hypot(dx, dy) * math.hypot(q.x-p.x, q.y-p.y) for p, q in ic)
+        if paralel >= 3:
+            bulunan.add(pl.dxf.handle)
+            katman_bulunan.add(katman)
+    return (bulunan, katman_bulunan) if bulunan else None
+
+
+def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> KolonAnalizSonucu:
     sonuc = KolonAnalizSonucu()
     tol_uc = ayar.tol_uc
     tol_cakisma = tol_uc * 0.2
     hucre_boyutu = max(tol_cakisma * 2.0, 1e-3)
+    source_geometry_doc = kaynak_doc if kaynak_doc is not None else doc
+    rebar_context_cache = {}
+    reported_rebar_contexts = set()
 
-    poly_izgara: dict[tuple[int, int], list[KolonBilgi]] = {}
+    def report_rebar_context(evidence, point, fallback_handle=""):
+        if evidence is None:
+            return
+        group_key = tuple(evidence["circle_handles"])
+        if group_key in reported_rebar_contexts:
+            return
+        reported_rebar_contexts.add(group_key)
+        sonuc.bulgular.append(Bulgu(
+            "KOLON_DONATI_DETAYI_BELIRSIZ", "UYARI",
+            "Düzenli donatı kesiti/etriye geometrisi kolon adayı sayılmadı; kaynak çizim nesneleri korunup bağlam kanıtı kaydedildi.",
+            konum=point,
+            handle=(group_key[0] if group_key else fallback_handle),
+            detay=evidence,
+        ))
+
+    fiziksel_izgara: dict[tuple[int, int], list[tuple[KolonBilgi, object]]] = {}
+    birim_matrisi = Matrix44()
 
     # --- 1. LWPOLYLINE Kolonlar ---
     for pl in katmandakiler(msp, "LWPOLYLINE", katmanlar):
         handle = pl.dxf.handle if hasattr(pl.dxf, "handle") else ""
-        pts = kose_listesi(pl)
+        pts = kose_listesi_wcs(pl)
+
+        if not all(math.isfinite(float(c)) for point in pts for c in point):
+            sonuc.gecersiz_sayisi += 1
+            sonuc.bulgular.append(Bulgu(
+                "KOLON_GECERSIZ", "UYARI",
+                "Sonlu olmayan koordinat içeren polyline kolon analizi dışında bırakıldı.",
+                handle=handle,
+            ))
+            continue
 
         if len(pts) < 3:
             sonuc.gecersiz_sayisi += 1
@@ -178,9 +616,21 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
             kisa_kenar=kisa_kenar,
             uzun_kenar=uzun_kenar,
             olcu_durumu=olcu_durumu,
+            # pts are WCS (kose_listesi_wcs), so a mirrored (0,0,-1) outline is
+            # as valid a source contour as a +Z one.
+            geometri_noktalari=tuple((float(x), float(y)) for x, y in pts)
+            if kenar_olculeri is not None
+            and tuple(float(v) for v in pl.dxf.get("extrusion", (0, 0, 1))) in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0))
+            else (),
+            kaynak_handle=handle,
+            kaynak_handleleri=(handle,) if handle else (),
         )
 
-        if any(kolon_cakisik_mi(kb, mevcut, tol_cakisma) for mevcut in _komsular(poly_izgara, m, hucre_boyutu)):
+        aday = _eski_blok_adayi(pl, birim_matrisi)
+        shape = aday[1] if aday else None
+        if any(mevcut[0].katman.casefold() == pl.dxf.layer.casefold()
+               and _ayni_blok_geometrisi(shape, mevcut[1])
+               for mevcut in _komsular(fiziksel_izgara, m, hucre_boyutu)):
             if duzelt:
                 msp.delete_entity(pl)
             sonuc.cakisik_kolon_sayisi += 1
@@ -195,7 +645,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
             )
             continue
 
-        poly_izgara.setdefault(_hucre_anahtari(m, hucre_boyutu), []).append(kb)
+        fiziksel_izgara.setdefault(_hucre_anahtari(m, hucre_boyutu), []).append((kb, shape))
         sonuc.kolonlar.append(kb)
         sonuc.merkezler.append(m)
         sonuc.kisa_kenarlar.append(kb.kisa_kenar)
@@ -204,7 +654,41 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
     for c in katmandakiler(msp, "CIRCLE", katmanlar):
         handle = c.dxf.handle if hasattr(c.dxf, "handle") else ""
         r = float(c.dxf.radius)
-        m = (float(c.dxf.center.x), float(c.dxf.center.y))
+        try:
+            normal = tuple(float(v) for v in c.dxf.get("extrusion", (0, 0, 1)))
+            center_wcs = c.ocs().to_wcs(c.dxf.center)
+            m = (float(center_wcs.x), float(center_wcs.y))
+        except (ArithmeticError, TypeError, ValueError, AttributeError):
+            normal = ()
+            m = None
+        normal_xy = (
+            len(normal) == 3
+            and all(math.isfinite(v) for v in normal)
+            and abs(normal[0]) <= 1e-10
+            and abs(normal[1]) <= 1e-10
+            and abs(abs(normal[2]) - 1.0) <= 1e-10
+        )
+        if not normal_xy or m is None or not all(math.isfinite(v) for v in m):
+            sonuc.gecersiz_sayisi += 1
+            sonuc.bulgular.append(
+                Bulgu(
+                    "KOLON_DUZLEM_DESTEKLENMIYOR",
+                    "UYARI",
+                    "Düz XY düzleminde olmayan veya WCS merkezi hesaplanamayan CIRCLE kolon geometrisi dışlandı.",
+                    konum=m,
+                    handle=handle,
+                    detay={"extrusion": normal or None},
+                )
+            )
+            continue
+        if not math.isfinite(r):
+            sonuc.gecersiz_sayisi += 1
+            sonuc.bulgular.append(Bulgu(
+                "KOLON_GECERSIZ", "UYARI",
+                "Sonlu olmayan yarıçaplı dairesel kolon geometrisi analiz dışında bırakıldı.",
+                konum=m, handle=handle,
+            ))
+            continue
         if r <= 0:
             if duzelt:
                 msp.delete_entity(c)
@@ -220,6 +704,15 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
             )
             continue
 
+        detail_context = rebar_circle_detail_evidence(
+            source_geometry_doc, m, r, c.dxf.layer, cache=rebar_context_cache
+        )
+        if detail_context is not None:
+            # Keep the source circles in the document and expose their handles
+            # as a contextual observation. Do not count detail bars as columns.
+            report_rebar_context(detail_context, m, handle)
+            continue
+
         cap = 2.0 * r
         kb = KolonBilgi(
             merkez=m,
@@ -232,9 +725,15 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
             kisa_kenar=cap,
             uzun_kenar=cap,
             olcu_durumu=KolonOlcuDurumu.KESIN,
+            kaynak_handle=handle,
+            kaynak_handleleri=(handle,) if handle else (),
         )
 
-        if any(kolon_cakisik_mi(kb, mevcut, tol_cakisma) for mevcut in _komsular(poly_izgara, m, hucre_boyutu)):
+        aday = _eski_blok_adayi(c, birim_matrisi)
+        shape = aday[1] if aday else None
+        if any(mevcut[0].katman.casefold() == c.dxf.layer.casefold()
+               and _ayni_blok_geometrisi(shape, mevcut[1])
+               for mevcut in _komsular(fiziksel_izgara, m, hucre_boyutu)):
             if duzelt:
                 msp.delete_entity(c)
             sonuc.cakisik_kolon_sayisi += 1
@@ -249,17 +748,199 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
             )
             continue
 
-        poly_izgara.setdefault(_hucre_anahtari(m, hucre_boyutu), []).append(kb)
+        fiziksel_izgara.setdefault(_hucre_anahtari(m, hucre_boyutu), []).append((kb, shape))
         sonuc.kolonlar.append(kb)
         sonuc.merkezler.append(m)
         sonuc.kisa_kenarlar.append(cap)
 
-    # --- 3. INSERT (Blok) Kolonlar ---
-    blok_izgara: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    # --- 2b. Four-source-LINE rectangular column outlines ---
+    for points, sides, area, source_handles, source_entities in _dikdortgen_line_donguleri(msp, katmanlar):
+        xs = [point[0] for point in points]
+        ys = [point[1] for point in points]
+        center = (sum(xs) / 4.0, sum(ys) / 4.0)
+        elevation = float(source_entities[0].dxf.start.z)
+        shape = ("rect", tuple((x, y, elevation) for x, y in points))
+        layer = source_entities[0].dxf.layer
+        detail_context = rebar_detail_evidence_near_box(
+            source_geometry_doc, (min(xs), min(ys), max(xs), max(ys)),
+            layer, cache=rebar_context_cache,
+        )
+        if detail_context is not None:
+            report_rebar_context(detail_context, center, source_handles[0] if source_handles else "")
+            continue
+        existing = next((item for item in _komsular(fiziksel_izgara, center, hucre_boyutu)
+                         if item[0].katman.casefold() == layer.casefold()
+                         and _ayni_blok_geometrisi(shape, item[1])), None)
+        if existing is not None:
+            current = existing[0]
+            current.kaynak_handleleri = tuple(dict.fromkeys(
+                (*current.kaynak_handleleri, *source_handles)
+            ))
+            continue
 
-    for ins in katmandakiler(msp, "INSERT", katmanlar):
+        handle = source_handles[0] if source_handles else ""
+        kolon = KolonBilgi(
+            merkez=center,
+            alan=area,
+            kutu=(min(xs), min(ys), max(xs), max(ys)),
+            tur="LINE_LOOP",
+            entity=None,
+            handle=handle,
+            katman=layer,
+            kose_sayisi=4,
+            kisa_kenar=sides[0],
+            uzun_kenar=sides[1],
+            olcu_durumu=KolonOlcuDurumu.KESIN,
+            geometri_noktalari=tuple(points),
+            kaynak_handle=handle,
+            kaynak_handleleri=source_handles,
+            kaynak_iliskileri=tuple({
+                "cocuk_handle": str(entity.dxf.get("handle", "")),
+                "katman": str(entity.dxf.get("layer", "")),
+                "iliski_turu": "KAPALI_KONTUR_KENARI",
+                "insert_zinciri": (),
+            } for entity in source_entities),
+        )
+        fiziksel_izgara.setdefault(_hucre_anahtari(center, hucre_boyutu), []).append((kolon, shape))
+        sonuc.kolonlar.append(kolon)
+        sonuc.merkezler.append(center)
+        sonuc.kisa_kenarlar.append(sides[0])
+
+    # --- 2c. Standalone modelspace HATCH and legacy 2D POLYLINE rectangles ---
+    def add_modelspace_rectangle(entity, points, sides, elevation, source_type):
+        handle = str(entity.dxf.get("handle", ""))
+        layer = str(entity.dxf.get("layer", ""))
+        center = (sum(point[0] for point in points) / 4.0,
+                  sum(point[1] for point in points) / 4.0)
+        detail_context = rebar_detail_evidence_near_box(
+            source_geometry_doc,
+            (min(point[0] for point in points), min(point[1] for point in points),
+             max(point[0] for point in points), max(point[1] for point in points)),
+            layer, cache=rebar_context_cache,
+        )
+        if detail_context is not None:
+            report_rebar_context(detail_context, center, handle)
+            return
+        shape = ("rect", tuple((x, y, elevation) for x, y in points))
+        existing = next((item for item in _komsular(fiziksel_izgara, center, hucre_boyutu)
+                         if item[0].katman.casefold() == layer.casefold()
+                         and _ayni_blok_geometrisi(shape, item[1])), None)
+        if existing is not None:
+            old = existing[0]
+            old.kaynak_handleleri = tuple(dict.fromkeys((*old.kaynak_handleleri, handle)))
+            sonuc.cakisik_kolon_sayisi += 1
+            return
+        short, long = sides
+        column = KolonBilgi(
+            merkez=center,
+            alan=short * long,
+            kutu=(min(p[0] for p in points), min(p[1] for p in points),
+                  max(p[0] for p in points), max(p[1] for p in points)),
+            tur=source_type,
+            entity=entity,
+            handle=handle,
+            katman=layer,
+            kose_sayisi=4,
+            kisa_kenar=short,
+            uzun_kenar=long,
+            olcu_durumu=KolonOlcuDurumu.KESIN,
+            geometri_noktalari=tuple(points),
+            kaynak_handle=handle,
+            kaynak_handleleri=(handle,) if handle else (),
+        )
+        fiziksel_izgara.setdefault(_hucre_anahtari(center, hucre_boyutu), []).append((column, shape))
+        sonuc.kolonlar.append(column)
+        sonuc.merkezler.append(center)
+        sonuc.kisa_kenarlar.append(short)
+
+    for hatch in katmandakiler(msp, "HATCH", katmanlar):
+        outline = _hatch_kolon_olculeri(hatch, birim_matrisi)
+        if outline is None:
+            sonuc.bulgular.append(Bulgu(
+                "KOLON_HATCH_SINIRI_DESTEKLENMIYOR", "UYARI",
+                "Seçili katmandaki HATCH tek, kapalı, düzlemsel ve doğrulanmış dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi.",
+                handle=str(hatch.dxf.get("handle", "")),
+            ))
+            continue
+        points, sides = outline
+        elevation = float(hatch.ocs().to_wcs((0, 0, hatch.dxf.elevation.z)).z)
+        add_modelspace_rectangle(hatch, points, sides, elevation, "HATCH")
+
+    for polyline in katmandakiler(msp, "POLYLINE", katmanlar):
+        outline = _eski_poliline_kolon_geometrisi(polyline)
+        if outline is None:
+            sonuc.bulgular.append(Bulgu(
+                "KOLON_ESKI_POLYLINE_DESTEKLENMIYOR", "UYARI",
+                "Seçili katmandaki eski POLYLINE kapalı, düz kenarlı ve doğrulanmış dikdörtgen 2D kesit olarak çözülemedi.",
+                handle=str(polyline.dxf.get("handle", "")),
+                detay={"kapali": bool(getattr(polyline, "is_closed", False)),
+                       "iki_boyutlu": bool(getattr(polyline, "is_2d_polyline", False))},
+            ))
+            continue
+        points, sides, elevation = outline
+        add_modelspace_rectangle(polyline, points, sides, elevation, "POLYLINE")
+
+    # --- 3. INSERT (Blok) Kolonlar ---
+    secili_katmanlar = {katman.upper() for katman in katmanlar}
+
+    def nested_selected_geometry(name, inherited_layer, visited=frozenset()):
+        if name in visited:
+            return None
+        try:
+            block = doc.blocks.get(name)
+        except (AttributeError, KeyError, TypeError):
+            return None
+        visited = visited | {name}
+        for child in block:
+            child_layer = inherited_layer if str(child.dxf.get("layer", "0")).upper() == "0" else str(child.dxf.layer)
+            if child.dxftype() == "INSERT":
+                nested = nested_selected_geometry(child.dxf.name, child_layer, visited)
+                if nested is not None:
+                    return (child, nested[1])
+            elif child_layer.upper() in secili_katmanlar and child.dxftype() in ("LWPOLYLINE", "POLYLINE", "CIRCLE", "HATCH", "LINE"):
+                return (child, child_layer)
+        return None
+
+    plan_kanitlari = {}
+    genel_katmanlar = set()
+    for referans in msp.query("INSERT"):
+        kanit = _plan_kolon_kanitlari(doc.blocks.get(referans.dxf.name), secili_katmanlar)
+        if kanit:
+            plan_kanitlari[referans.dxf.name] = kanit[0]
+            genel_katmanlar.update(kanit[1])
+    for ins in msp.query("INSERT"):
+        blk = doc.blocks.get(ins.dxf.name)
+        nested_geometry = None
+        for child in blk or ():
+            if child.dxftype() == "INSERT":
+                inherited = _insert_etkin_katman(child, ins)
+                nested_geometry = nested_selected_geometry(child.dxf.name, inherited)
+                if nested_geometry is not None:
+                    break
+        hatchler = [
+            e for e in blk or ()
+            if e.dxftype() == "HATCH" and _insert_etkin_katman(e, ins).upper() in secili_katmanlar
+        ]
+        dis_katman_secili = ins.dxf.layer.upper() in secili_katmanlar
+        eskiler = [
+            e for e in blk or ()
+            if e.dxftype() in ("LWPOLYLINE", "POLYLINE", "CIRCLE")
+            and (e.dxf.layer.upper() in secili_katmanlar
+                 or (e.dxf.layer.upper() == "0" and dis_katman_secili))
+        ]
+        if not hatchler and not eskiler and not dis_katman_secili and nested_geometry is None:
+            continue
         handle = ins.dxf.handle if hasattr(ins.dxf, "handle") else ""
         ad = ins.dxf.name
+        if nested_geometry is not None:
+            nested_entity, nested_layer = nested_geometry
+            sonuc.bulgular.append(Bulgu(
+                "KOLON_IC_ICE_INSERT_DESTEKLENMIYOR", "UYARI",
+                "Seçili kolon katmanında iç içe INSERT geometrisi bulundu; dönüşüm zinciri bu analiz yolunda çözümlenmedi.",
+                handle=str(getattr(getattr(nested_entity, "dxf", None), "get", lambda *_: "")("handle", "") or handle),
+                detay={"ebeveyn_insert_handle": handle, "katman": nested_layer,
+                       "blok_adi": ins.dxf.name},
+            ))
 
         xs = ins.dxf.get("xscale", 1.0)
         ys = ins.dxf.get("yscale", 1.0)
@@ -275,31 +956,162 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True) -> KolonAnalizSonucu:
             )
             continue
 
-        for bm in blok_merkezleri(doc, ins):
-            if any(math.dist(bm, mevcut_m) <= tol_cakisma for mevcut_m in _komsular(blok_izgara, bm, hucre_boyutu)):
+        adaylar = []
+        for hatch in hatchler:
+            if _hatch_kolon_olculeri(hatch, Matrix44()) is None:
+                sonuc.bulgular.append(Bulgu(
+                    "KOLON_HATCH_SINIRI_DESTEKLENMIYOR", "UYARI",
+                    "INSERT içindeki seçili HATCH tek, kapalı ve düzlemsel dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi.",
+                    handle=str(hatch.dxf.get("handle", "") or handle),
+                    detay={"ebeveyn_insert_handle": handle,
+                           "cocuk_handle": str(hatch.dxf.get("handle", "")),
+                           "katman": _insert_etkin_katman(hatch, ins)},
+                ))
+        for yerlesim, row, col in _minsert_yerlesimleri(ins):
+            matrix = yerlesim.matrix44()
+            for hatch in hatchler:
+                olcu = _hatch_kolon_olculeri(hatch, matrix)
+                if olcu is not None:
+                    pts, sides = olcu
+                    bm = (sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4)
+                    z = matrix.transform(hatch.ocs().to_wcs((0, 0, hatch.dxf.elevation.z))).z
+                    shape = ("rect", tuple((x, y, z) for x, y in pts))
+                    adaylar.append((bm, pts, sides, _insert_etkin_katman(hatch, ins), shape,
+                                    hatch.dxf.get("handle", ""), row, col))
+            for entity in eskiler:
+                etkin_katman = _insert_etkin_katman(entity, ins).upper()
+                if etkin_katman in genel_katmanlar:
+                    if entity.dxftype() != "LWPOLYLINE" or entity.dxf.handle not in plan_kanitlari.get(ins.dxf.name, set()):
+                        sonuc.bulgular.append(Bulgu(
+                            "KOLON_ADAYI_BELIRSIZ", "UYARI",
+                            "Genel katmandaki nesne kolon için yeterli aks ve tarama kanıtı taşımıyor; değerlendirme dışında bırakıldı.",
+                            handle=handle,
+                        ))
+                        continue
+                    olcu = dikdortgen_kenar_olculeri(entity)
+                    aday = _eski_blok_adayi(entity, matrix)
+                    if aday is not None and aday[1] is not None:
+                        bm, shape = aday
+                        points3 = shape[1]
+                        if max(p[2] for p in points3) - min(p[2] for p in points3) <= max(olcu) * 1e-12:
+                            class _Dortgen:
+                                closed = True
+                                def get_points(self, _format):
+                                    return [(p[0], p[1], 0) for p in points3]
+                            sides = dikdortgen_kenar_olculeri(_Dortgen())
+                            if sides is not None:
+                                adaylar.append((bm, [(p[0], p[1]) for p in points3], sides, entity.dxf.layer, shape,
+                                                entity.dxf.get("handle", ""), row, col))
+                    continue
+                aday = _eski_blok_adayi(entity, matrix)
+                if aday is not None:
+                    bm, shape = aday
+                    katman = ins.dxf.layer if entity.dxf.layer == "0" else entity.dxf.layer
+                    points = None
+                    sides = None
+                    if shape is not None and shape[0] == "rect":
+                        points3 = shape[1]
+                        sides = _wcs_dikdortgen_kenar_olculeri(points3)
+                        if sides is not None:
+                            points = [(point[0], point[1]) for point in points3]
+                    if sides is None:
+                        sonuc.bulgular.append(Bulgu(
+                            "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
+                            "INSERT içindeki seçili geometrinin fiziksel kesit ölçüsü doğrulanamadı; kaynak nesne kolon ölçüsü olarak kullanılmadı.",
+                            handle=str(entity.dxf.get("handle", "") or handle),
+                            detay={"ebeveyn_insert_handle": handle,
+                                   "cocuk_handle": str(entity.dxf.get("handle", "")),
+                                   "entity_turu": entity.dxftype(), "katman": etkin_katman},
+                        ))
+                    adaylar.append((bm, points, sides, katman, shape, entity.dxf.get("handle", ""), row, col))
+                else:
+                    sonuc.bulgular.append(Bulgu(
+                        "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
+                        "INSERT içindeki seçili geometrik nesne desteklenen doğrulanmış kolon sınırına çevrilemedi.",
+                        handle=str(entity.dxf.get("handle", "") or handle),
+                        detay={"ebeveyn_insert_handle": handle,
+                               "cocuk_handle": str(entity.dxf.get("handle", "")),
+                               "entity_turu": entity.dxftype(), "katman": etkin_katman},
+                    ))
+
+            supported_children = {id(entity) for entity in eskiler} | {id(entity) for entity in hatchler}
+            for child in blk or ():
+                if id(child) in supported_children or child.dxftype() == "INSERT":
+                    continue
+                child_layer = _insert_etkin_katman(child, ins)
+                if child_layer.upper() in secili_katmanlar and child.dxftype() in ("LINE", "HATCH", "LWPOLYLINE", "POLYLINE", "CIRCLE"):
+                    sonuc.bulgular.append(Bulgu(
+                        "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
+                        "INSERT içindeki seçili katman geometrisi bu analiz yolunda bağımsız kolon sınırı olarak çözümlenmedi.",
+                        handle=str(child.dxf.get("handle", "") or handle),
+                        detay={"ebeveyn_insert_handle": handle,
+                               "cocuk_handle": str(child.dxf.get("handle", "")),
+                               "entity_turu": child.dxftype(), "katman": child_layer},
+                    ))
+
+        for bm, pts, sides, katman, shape, child_handle, row, col in adaylar:
+            placement_id = f"r{row}:c{col}" if row is not None else ""
+            relation = {
+                "cocuk_handle": child_handle,
+                "ebeveyn_insert_handle": handle,
+                "insert_zinciri": (handle,),
+                "yerlesim_kimligi": placement_id,
+            }
+            mevcut = next((item for item in _komsular(fiziksel_izgara, bm, hucre_boyutu)
+                           if item[0].katman.casefold() == katman.casefold()
+                           and _ayni_blok_geometrisi(shape, item[1])), None)
+            if mevcut is not None:
+                eski = mevcut[0]
+                relation_keys = {(x.get("cocuk_handle"), x.get("ebeveyn_insert_handle"), x.get("yerlesim_kimligi")) for x in eski.kaynak_iliskileri}
+                if (child_handle, handle, placement_id) not in relation_keys:
+                    eski.kaynak_iliskileri = eski.kaynak_iliskileri + (relation,)
+                if sides and eski.olcu_durumu == KolonOlcuDurumu.BELIRSIZ:
+                    eski.alan = sides[0] * sides[1]
+                    eski.kutu = (min(p[0] for p in pts), min(p[1] for p in pts),
+                                 max(p[0] for p in pts), max(p[1] for p in pts))
+                    eski.entity, eski.handle, eski.katman = ins, handle, katman
+                    eski.kose_sayisi = 4
+                    eski.kisa_kenar, eski.uzun_kenar = sides
+                    eski.olcu_durumu = KolonOlcuDurumu.KESIN
+                    sonuc.kisa_kenarlar.append(sides[0])
                 sonuc.cakisik_blok_sayisi += 1
                 sonuc.bulgular.append(
                     Bulgu(
-                        "BLOK_CAKISIK",
-                        "BILGI",
-                        f"{ad} bloğu çakışık konumda tespit edildi",
-                        konum=bm,
-                        handle=handle,
+                        "BLOK_CAKISIK", "BILGI",
+                        f"{ad} bloğunda çakışık geometri tespit edildi",
+                        konum=bm, handle=handle,
                     )
                 )
                 continue
 
-            blok_izgara.setdefault(_hucre_anahtari(bm, hucre_boyutu), []).append(bm)
             kb = KolonBilgi(
                 merkez=bm,
-                alan=0.0,
-                kutu=(bm[0], bm[1], bm[0], bm[1]),
+                alan=sides[0] * sides[1] if sides else 0.0,
+                kutu=(min(p[0] for p in pts), min(p[1] for p in pts),
+                      max(p[0] for p in pts), max(p[1] for p in pts)) if pts else (bm[0], bm[1], bm[0], bm[1]),
                 tur="INSERT",
                 entity=ins,
                 handle=handle,
-                katman=ins.dxf.layer,
+                katman=katman,
+                kose_sayisi=4 if pts else 0,
+                kisa_kenar=sides[0] if sides else 0.0,
+                uzun_kenar=sides[1] if sides else 0.0,
+                olcu_durumu=KolonOlcuDurumu.KESIN if sides else KolonOlcuDurumu.BELIRSIZ,
+                geometri_noktalari=tuple((float(p[0]), float(p[1])) for p in pts)
+                if pts and sides else (),
+                kaynak_handle=child_handle,
+                kaynak_handleleri=(child_handle,) if child_handle else (),
+                kaynak_insert_handle=handle,
+                insert_zinciri=(handle,),
+                yerlesim_kimligi=placement_id,
+                yerlesim_satir=row,
+                yerlesim_sutun=col,
+                kaynak_iliskileri=(relation,),
             )
+            fiziksel_izgara.setdefault(_hucre_anahtari(bm, hucre_boyutu), []).append((kb, shape))
             sonuc.kolonlar.append(kb)
             sonuc.merkezler.append(bm)
+            if sides:
+                sonuc.kisa_kenarlar.append(sides[0])
 
     return sonuc
