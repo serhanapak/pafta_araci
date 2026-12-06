@@ -1300,6 +1300,7 @@ class KatPaftasi:
                 # (e.g. a 1/50 sheet in paper metres). Suggestion only: the
                 # caller asks the user, then reruns with a calibration.
                 hata.etiket_olcek_onerisi = None
+                hata.pafta_turu_ipucu = None
                 try:
                     from pafta.etiket_olcek import etiket_olcek_onerisi
                     oneri = etiket_olcek_onerisi(self.doc)
@@ -1312,8 +1313,24 @@ class KatPaftasi:
                         f"kolon katmanı '{oneri.kolon_katmani}' ({oneri.eslesme_adedi} kolon, "
                         f"ör. {oneri.eslesmeler[0].etiket}). Onaylarsanız bu ölçek kalibrasyon olarak kullanılır."
                     ),)
+                else:
+                    ipucu = self._pafta_turu_ipucu()
+                    hata.pafta_turu_ipucu = ipucu
+                    if ipucu is not None:
+                        hata.args = (hata.args[0] + (
+                            f" Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/"
+                            f"aplikasyon paftası olduğunu gösteriyor (ör. '{ipucu['ornek_basliklar'][0]}'); "
+                            "SCA kat kalıp planlarını analiz eder."
+                        ),)
                 raise hata
             self.ayar = Ayar.olustur(secilen_birim)
+
+    def _pafta_turu_ipucu(self):
+        try:
+            from pafta.plan_bolge import pafta_turu_ipucu
+            return pafta_turu_ipucu(self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc)
+        except Exception:  # noqa: BLE001 - a hint must never change the analysis
+            return None
 
     def close(self):
         """Release the private temporary DXF created for a DWG input."""
@@ -1368,6 +1385,18 @@ class KatPaftasi:
             ))
 
     def _bolge_rapora_ekle(self, rapor):
+        # Whole-file analysis of a sheet whose own titles name details,
+        # schedules or application plans: counts include detail elements.
+        if self.analiz_bolgesi is None or self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
+            ipucu = self._pafta_turu_ipucu()
+            if ipucu is not None:
+                rapor.bulgular.append(Bulgu(
+                    "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI", "UYARI",
+                    "Paftanın başlıkları bir kat kalıp planı değil, detay/tablo/aplikasyon paftası "
+                    f"olduğunu gösteriyor (ör. '{ipucu['ornek_basliklar'][0]}'). Bölge seçilmeden "
+                    "bulunan eleman sayıları detay ve tablo çizimlerini de içerebilir.",
+                    detay=ipucu,
+                ))
         if self.tasiyici_duzlestirildi:
             bilgi = self.bolge_bilgisi
             rapor.bolge_politikasi = "tum_pafta_tasiyici_blok_duzlestirme"

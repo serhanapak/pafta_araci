@@ -805,3 +805,19 @@ Uçtan uca: 8 dosyanın hepsi onaylı etiket ölçeğiyle analiz edildi (25–33
 Analiz edilebilen dosya sayısı 77 → 84 / 128. Bu bir doğruluk ölçüsü değildir.
 
 Not: toplu koşunun "kaynak aks 0" değeri bir ölçüm yanılgısıydı. `benzersiz_kaynak_aks_sayisi` yalnız `aks_uret()` içinde doluyor, koşu ise yalnız `temizle()` çağırıyordu. `aks_uret()` ile kontrol edildi: P048'de 16, P045'te 14 kaynak aks çıkıyor; P045 görüntüsündeki balon sayısıyla uyumlu.
+
+## §21 Pafta türü ipucu: kat kalıp planı olmayan paftalar
+
+Analiz edilemeyen paftaların çoğu detay, tablo ya da aplikasyon paftası (§20). Bu paftalarda kullanıcı yalnız "birim belirlenemedi" mesajını görüyordu. Ayrıca bölge seçmeden analiz edilen 12 dosya da aslında kalıp planı değildi: kolon aplikasyon planları ve detay paftaları. Örneğin P054'te 141 "kolon" raporlanıyordu; kolon donatı detayları da kolon sayılıyordu.
+
+`plan_bolge.pafta_turu_ipucu` paftanın kendi başlıklarına bakıyor (medyandan büyük, çizim türü adı içeren yazılar). Hiç kalıp planı başlığı yoksa ve detay, kesit, tablo, aplikasyon ya da metraj başlıkları varsa ipucu üretiyor. Kullanıldığı iki yer:
+- **Birim kapısı durduğunda** ve etiket önerisi yoksa, mesaja "bu bir kat kalıp planı değil gibi görünüyor (ör. '…')" ekleniyor (`hata.pafta_turu_ipucu`).
+- **Bölge seçilmeden ya da tek-plan beyanıyla tüm dosya analiz edildiğinde** rapora `PAFTA_TURU_KAT_PLANI_DEGIL_GIBI` uyarısı ekleniyor. Bölge seçilmişse eklenmiyor.
+
+Analizin kendisi değişmiyor; bu yalnız açıklama.
+
+128 dosyadaki etki (`tur_ipucu.py`):
+- analiz edilemeyen 44 dosyanın 28'i ipucu alıyor; başlıklar perde ve kolon detayları, kesitler, aplikasyon planları ve donatı tabloları;
+- analiz edilebilen dosyalardan 12'si uyarı alıyor; hepsi elle kontrol edildi ve gerçekten aplikasyon ya da detay paftası;
+- "KALIP PLANI" başlığı olan hiçbir pafta ipucu almıyor;
+- ipucu almayan 16 dosya başlıksız ya da başka biçimde (mimari, yabancı dilde detay, boş dosya).

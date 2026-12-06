@@ -34,7 +34,7 @@ _TUR_KELIMELERI = (
     # Checked first: "A-A TEMEL KESITI" is a section, not a foundation plan.
     ("DIGER", ("DRENAJ", "MAKINE", "TESISAT", "DONATI", "TABLO", "DETAY", "DETAIL", "KESIT",
                "SECTION", "GORUNUS", "SCHEDULE", "MIMARI", "CATI", "MERDIVEN", "APLIKASYON",
-               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET")),
+               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET", "METRAJ")),
     ("KALIP", ("KALIP", "FORMWORK", "STRUCTURAL PLAN", "KAT PLANI", "TEMEL PLANI",
                "FOUNDATION PLAN", "RADYE")),
 )
@@ -251,3 +251,23 @@ def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
                                  adet, metin, tur, kanit))
     sonuc.sort(key=lambda p: (p.tur != "PLAN", p.xmin))
     return sonuc
+
+
+def pafta_turu_ipucu(doc) -> dict | None:
+    """Say when a sheet's own titles show it is not a formwork plan.
+
+    Used only to explain a stop (unit gate) to the user: a rebar detail or a
+    quantity table has no columns to measure, and "unit unknown" alone hides
+    that. Returns None unless the sheet has drawing titles and none of them
+    names a formwork/floor plan.
+    """
+    try:
+        basliklar = _basliklar(doc.modelspace())
+    except Exception:  # noqa: BLE001
+        return None
+    if not basliklar or any(tur == "KALIP" for *_r, tur in basliklar):
+        return None
+    diger = [metin for _x, _y, h, metin, tur in sorted(basliklar, key=lambda b: -b[2]) if tur == "DIGER"]
+    if not diger:
+        return None
+    return {"durum": "KAT_PLANI_DEGIL_GIBI", "ornek_basliklar": list(dict.fromkeys(diger))[:3]}

@@ -118,3 +118,48 @@ def test_section_marks_inside_a_plan_do_not_split_it(tmp_path):
     _kat(msp, 3000, "1. NORMAL KAT KALIP PLANI (1/50)")
     planlar = [p for p in plan_bolgelerini_bul(doc, ["KOLON"]) if p.tur == "PLAN"]
     assert [p.kolon_adedi for p in planlar] == [12, 12]
+
+
+def _detay_paftasi(path):
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 1  # unsupported header: the unit gate stops
+    msp = doc.modelspace()
+    # Section outlines without size labels: no label-scale suggestion.
+    for i in range(6):
+        x = i * 300
+        msp.add_lwpolyline([(x, 0), (x + 30, 0), (x + 30, 60), (x, 60)], close=True,
+                           dxfattribs={"layer": "KOLON"})
+    for i, baslik in enumerate(("P803 PERDE DETAYI", "KOLON DONATI TABLOSU")):
+        msp.add_text(baslik, height=60, dxfattribs={"insert": (i * 2000, -300)})
+    for i in range(10):  # dimensions and notes: real sheets are mostly small text
+        msp.add_text(f"not {i}", height=10, dxfattribs={"insert": (i * 100, -600)})
+    doc.saveas(path)
+
+
+def test_unit_stop_on_a_detail_sheet_says_it_is_not_a_plan(tmp_path):
+    from pafta.birim import BirimBelirsizHatasi
+    from pafta.kat import KatPaftasi
+    from pafta.plan_bolge import pafta_turu_ipucu
+
+    src = tmp_path / "detay.dxf"
+    _detay_paftasi(src)
+    with pytest.raises(BirimBelirsizHatasi) as info:
+        with KatPaftasi(str(src)) as sheet:
+            sheet.temizle(tmp_path / "o.dxf")
+    assert info.value.pafta_turu_ipucu["durum"] == "KAT_PLANI_DEGIL_GIBI"
+    assert "kat kalıp planı değil" in str(info.value)
+    # A formwork plan never gets the hint.
+    assert pafta_turu_ipucu(_proje(tmp_path / "p.dxf")) is None
+
+
+def test_whole_file_report_warns_but_a_selected_region_does_not(tmp_path):
+    from pafta.kat import KatPaftasi
+
+    src = tmp_path / "detay.dxf"
+    _detay_paftasi(src)
+    with KatPaftasi(str(src), birim_zorla="cm", kapsam_onayli=True) as sheet:
+        rapor = sheet.temizle(tmp_path / "o1.dxf")
+    assert "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI" in {b.kod for b in rapor.bulgular}
+    with KatPaftasi(str(src), birim_zorla="cm", analiz_bolgesi=(-100, -100, 1700, 1000)) as sheet:
+        rapor = sheet.temizle(tmp_path / "o2.dxf")
+    assert "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI" not in {b.kod for b in rapor.bulgular}
