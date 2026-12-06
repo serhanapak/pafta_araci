@@ -514,3 +514,40 @@ ve kiriş etiketi tabanla aynı. K100: ×10 hariç hepsi aynı.
   karşılaştırma çöküş/gerileme kontrolüdür, doğruluk ölçümü değildir.
 
 Test paketi: 719 passed (varsayılan), `-m gercek` 3 passed.
+
+## 16. Dördüncü tur (otonom): bölgesiz analizde blok, tek-plan beyanı, ölçek sınırı
+
+Yöntem önceki turla aynı: gerçek plan (G01 zemin, K100) metamorfik varyantları ve 21 gerçek
+dosyanın varsayılan akışta önce/sonra karşılaştırması. Her düzeltmenin testi eski kodda
+başarısız, yeni kodda başarılı olduğu ayrı bir kopyada doğrulandı.
+
+| # | Hata | Gerçek kanıt | Düzeltme | Test |
+|---|---|---|---|---|
+| 1 | Bölgesiz tam pafta analizinde blok içindeki plan kayboluyor | G01 zemin bölgesiz: düz 17 dikey/24 kiriş; tek blokta 0 kiriş; iç içe blokta 0 eleman | Modelspace'te taşıyıcı INSERT (≥2 ayrık kolon ayak izi, bölge yoluyla aynı kural) varsa tüm pafta sınırsız bölge olarak düzleştirilir; `TASIYICI_BLOK_DUZLESTIRILDI` (BILGI); aks/etiket kaynak paftadan; kaynak üzerine yazma reddedilir | `test_bolgesiz_tam_paftada_bloga_sarili_plan_kaybolmaz`, `test_tasiyici_duzlestirmede_kaynak_uzerine_yazilmaz` |
+| 2 | Düzleştirilmiş HATCH kolonlar birim kanıtı vermiyor | Sentetik 18 HATCH kolonlu taşıyıcı blok | Bölge/düzleştirme belgesinde INSERT'ten gelen HATCH'ler `insert` kökenli kanıt (tek bağımsız kaynak politikası korunur) | `test_sentetik_hatch_kolonlariyla_otomatik_birim_ve_analiz` (kolonların INSERT kökeni doğrulanır) |
+| 3 | `--tek-plan` beyanında kiriş etiketi hiç eşlenmiyor (`ANALIZ_BOLGESI_YOK`) | G01 zemin: bölgeyle 25 etiket, beyanla 0 | Beyan = tüm çizim sınırları (%1 pay) bölge olarak; `TEK_PLAN_TUM_CIZIM_BOLGESI` (BILGI) | `test_tek_plan_beyani_tum_cizimi_bolge_olarak_analiz_eder` |
+| 4 | K100 ×10 ölçekte kiriş çifti değişiyor (3. turda kök neden yok) | İki ray 20 cm aralıklı, uçları tam 20 cm kaydırılmış; uç kayması = sınır. ×1'de eşit, ×10'da 4,4e-14 bağıl fazla → tekil | Uç kapağı sınırına `eksen_uzat` ile aynı bağıl pay (1e-4 + ulp) | `test_kiris_cift_olcek_siniri.py` (gerçek koordinatlar) |
+
+### Gerçek paftada sonuç
+- Metamorfik: G01 zemin ve K100'ün 9 varyantının hepsinde dikey imza, kiriş imzası, etiket
+  sayısı ve merkezler tabanla aynı (merkez sapması ≤ 3e-11). K100 ×10 istisnası testten kaldırıldı.
+- G01 zemin (bölgesiz, cm): düz / tek blok / iç içe blok → 17 dikey, 24 güvenilir, 1 belirsiz kiriş;
+  dikey ve kiriş imzaları aynı. Fark: kolon sembol bloklarındaki 2 HATCH düzleştirmede
+  modelspace'e çıktığı için 2 ek `PERDE_HATCH_KATMANI_SECILMEDI` uyarısı (bölge yoluyla aynı davranış).
+- G01 zemin: `--tek-plan` ile bölge seçimi aynı sonuç (17 dikey, 25 kiriş, 25 etiket).
+- 21 dosya varsayılan akış (bölgesiz, birim otomatik) önce/sonra: 17 dosya aynı; 4 dosya değişti,
+  hepsi gerçek taşıyıcı blok içeriyor (mimari/karma paftalar; plan 600–32 000 yapraklı bir
+  INSERT içinde). G06: 1101 `KOLON_INSERT_COCUGU_DESTEKLENMIYOR` kayboldu, dikey 785→813.
+  G04 ve G15: blok içinde gizli kalan geometri birim kanıtıyla çelişti → artık `BIRIM_DURDU`
+  (önce yanlış kapsamda "cm" ile TAMAM). G07: yalnız durdurma mesajı değişti. Kaynakların
+  SHA-256'sı değişmedi.
+- G01 (cm zorlamalı, bölgesiz): çatı planı bir blokta (49 035 yaprak, LINE kolonlar); kolon
+  101→103, güvenilir kiriş 154→155, belirsiz 922→947.
+- Maliyet: taşıyıcı bloklu paftalarda düzleştirme süresi eklenir (G01 varsayılan 10→19 s).
+
+### Açık kalanlar
+- G02 (cm zorlamalı) eski ve yeni kodda 30 dk'yı aşıyor; performans incelenmeli.
+- Bulgu handle'ları bölge/düzleştirme belgesinde analiz kopyasının handle'ı olabiliyor ve
+  kaynakta başka bir nesneye denk gelebiliyor (G01 zemin bölge: 17 bulgu). Sıradaki iş.
+
+Test paketi: 723 passed (varsayılan).

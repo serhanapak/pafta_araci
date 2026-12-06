@@ -111,7 +111,9 @@ pytest
 **Analiz kapsamı.** Fiziksel ölçüler ve TBDY ön taraması yalnızca analiz
 kapsamı doğrulanmışsa üretilir: bir analiz bölgesi seçildiğinde veya dosyanın
 tek bir kat planı olduğu `--tek-plan` / `kapsam_onayli=True` ile beyan
-edildiğinde. Bölgesiz tam paftada (plan + kesit + detay veya mimari pafta)
+edildiğinde. Beyan, tüm çizimin sınırlarını kapsayan bir bölge seçmekle
+aynı sonucu verir. Plan bir blok (veya iç içe bloklar) içindeyse bölgesiz
+analizde de düzleştirilir (`TASIYICI_BLOK_DUZLESTIRILDI`). Bölgesiz tam paftada (plan + kesit + detay veya mimari pafta)
 eleman sayıları tüm dosyadaki geometrik adaylardır, kat bazında eleman adedi
 değildir. Türk statik paftalarında sık görülen "başlık mm, çizim cm" durumunda
 otomatik birim kararı verilmez; birim açıkça seçilmelidir.

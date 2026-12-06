@@ -75,3 +75,52 @@ def test_dongusel_blok_referansi_sonlanir_ve_raporlanir(tmp_path):
         r = kp.temizle(tmp_path / "dongu_out.dxf")
     assert len(r.dikey_elemanlar) == 6
     assert kp.bolge_bilgisi["dislanma_nedenleri"].get("ic_ice_insert_dongu_veya_derinlik", 0) >= 1
+
+
+def _tam_pafta_ozet(tmp_path, doc, ad):
+    path = tmp_path / f"{ad}.dxf"
+    doc.saveas(path)
+    with KatPaftasi(path, secimler=SECIM, birim_zorla="cm") as kp:
+        r = kp.temizle(tmp_path / f"{ad}_out.dxf")
+        duz = kp.tasiyici_duzlestirildi
+    merkezler = sorted((round(float(x["merkez"][0])), round(float(x["merkez"][1])), x["sinif"])
+                       for x in r.dikey_elemanlar)
+    kodlar = {b.kod for b in r.bulgular}
+    return (merkezler, r.guvenilir_kiris_sayisi, r.belirsiz_kiris_sayisi), duz, kodlar
+
+
+@pytest.mark.parametrize("seviye", [1, 2])
+def test_bolgesiz_tam_paftada_bloga_sarili_plan_kaybolmaz(tmp_path, seviye):
+    # Gerçek pafta (G01 zemin, bölgesiz): düz 17 dikey/24 kiriş, tek blokta 0 kiriş,
+    # iç içe blokta 0 eleman veriyordu. Bölge yolundaki taşıyıcı kuralı tüm paftaya uygulanır.
+    referans, duz0, _ = _tam_pafta_ozet(tmp_path, _belge(0), "ms")
+    assert len(referans[0]) == 6 and referans[1] > 0 and not duz0
+    sonuc, duz, kodlar = _tam_pafta_ozet(tmp_path, _belge(seviye), f"blok{seviye}")
+    assert sonuc == referans
+    assert duz and "TASIYICI_BLOK_DUZLESTIRILDI" in kodlar
+
+
+def test_tasiyici_duzlestirmede_kaynak_uzerine_yazilmaz(tmp_path):
+    path = tmp_path / "blok.dxf"
+    _belge(1).saveas(path)
+    with KatPaftasi(path, secimler=SECIM, birim_zorla="cm") as kp:
+        with pytest.raises(ValueError, match="Taşıyıcı blok"):
+            kp.temizle(path)
+
+
+def test_tek_plan_beyani_tum_cizimi_bolge_olarak_analiz_eder(tmp_path):
+    # "Dosya tek plan" beyanı, tüm çizimi kapsayan bölge ile aynı anlamdadır.
+    # Önceden bölgesiz yol kiriş etiketlerini ANALIZ_BOLGESI_YOK ile bırakıyordu
+    # (G01 zemin: bölgeyle 25 etiket, beyanla 0).
+    path = tmp_path / "plan.dxf"
+    _belge(2).saveas(path)
+    with KatPaftasi(path, secimler=SECIM, birim_zorla="cm", kapsam_onayli=True) as kp:
+        r = kp.temizle(tmp_path / "tek_out.dxf")
+    assert r.analiz_bolgesi is not None
+    assert "TEK_PLAN_TUM_CIZIM_BOLGESI" in {b.kod for b in r.bulgular}
+    for aday in r.kiris_adaylari:
+        nedenler = aday["kanitlar"]["kaynak_etiket"].get("ret_nedenleri", [])
+        assert all(n.get("alt_neden") != "ANALIZ_BOLGESI_YOK" for n in nedenler)
+    merkezler = sorted((round(float(x["merkez"][0])), round(float(x["merkez"][1])), x["sinif"])
+                       for x in r.dikey_elemanlar)
+    assert merkezler == _ozet(tmp_path, _belge(2), "bolge")[0]

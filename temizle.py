@@ -44,7 +44,7 @@ def main():
     parser.add_argument("--dwg-okuyucu", choices=["acadsharp"], help="DWG için isteğe bağlı okuyucuyu açıkça seç")
 
     parser.add_argument("--tek-plan", action="store_true",
-                        help="Dosyanın tek bir kat planı olduğunu beyan et; bölgesiz fiziksel ön taramayı açar")
+                        help="Dosyanın tek bir kat planı olduğunu beyan et; tüm çizim analiz bölgesi sayılır (fiziksel ön tarama ve kiriş etiketi eşleme açılır)")
     parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:

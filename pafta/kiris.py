@@ -898,6 +898,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if width < ayar.kiris_en_min and not label_supports_width(i, j, rel, width):
             continue
         cap_limit=max(width,tol*2)
+        # Rails whose ends are staggered by exactly the beam width sit on the
+        # "<=" boundary; float noise (4e-14 relative on K100) decided the pair
+        # only after scaling the drawing x10. Same relative band as eksen_uzat.
+        coordinate_scale = max(abs(c) for point in (*groups[i][:2], *groups[j][:2]) for c in point)
+        cap_limit += cap_limit * 1e-4 + math.ulp(coordinate_scale) * 64
         cap_offsets=(abs(lo), abs(hi-la))
         if max(cap_offsets)>cap_limit:
             if min(cap_offsets)>cap_limit:

@@ -270,6 +270,24 @@ def _birim_kanitlari(msp, katmanlar=None):
                 olcu = _hatch_kolon_olculeri(hatch, matrix)
                 if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
                     kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
+    # A region or container-flattened document holds block HATCHes as
+    # modelspace copies already in WCS. They keep the conservative "insert"
+    # provenance: one block is not several independent drawing sources.
+    from_insert = getattr(msp.doc, "_bolge_kaynak_insert", {})
+    if from_insert:
+        from ezdxf.math import Matrix44
+
+        identity = Matrix44()
+        for hatch in msp.query("HATCH"):
+            if hatch.dxf.handle not in from_insert:
+                continue
+            if kat is not None and hatch.dxf.layer.upper() not in kat:
+                continue
+            if tuple(hatch.dxf.get("extrusion", (0, 0, 1))) != (0, 0, 1):
+                continue
+            olcu = _hatch_kolon_olculeri(hatch, identity)
+            if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
+                kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
     return kanitlar
 
 

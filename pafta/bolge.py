@@ -89,6 +89,35 @@ def _kolon_ayak_izi_sayisi(entities):
     return len({find(i) for i in range(len(boxes))})
 
 
+def tasiyici_insert_var_mi(doc, kolon_katmanlari):
+    """Is any modelspace INSERT a container (whole plan wrapped in a block)?
+
+    Uses the same rule as the region builder: an INSERT whose expanded leaves
+    hold two or more disjoint footprints on a column layer is not a column
+    symbol. Results are cached per (block name, INSERT layer).
+    """
+    kolon = {x.upper() for x in (kolon_katmanlari or ["KOLON"])}
+    cache = {}
+    ignore = lambda *args: None
+    for entity in doc.modelspace().query("INSERT"):
+        key = (str(entity.dxf.name), str(entity.dxf.layer))
+        if key not in cache:
+            leaves = []
+            try:
+                _yapraklari_ac(entity, key[1], (), False, (key[0],), leaves, ignore, ignore)
+            except Exception:
+                leaves = []
+            cache[key] = _kolon_ayak_izi_sayisi(
+                [leaf for leaf, layer, _, _ in leaves if layer.upper() in kolon]
+            ) >= 2
+        if cache[key]:
+            return True
+    return False
+
+
+TUM_PAFTA = (-math.inf, -math.inf, math.inf, math.inf)
+
+
 def bolge_dogrula(bolge):
     try:
         values = tuple(float(x) for x in bolge)

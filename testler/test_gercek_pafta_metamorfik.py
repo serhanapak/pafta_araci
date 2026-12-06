@@ -6,8 +6,8 @@ sınıfları ve kiriş sayıları değişmemeli. Bu testler 2026-12-06'da gerçe
 paftalarda bulunan dört hatayı (iç içe blok kaybı, blok içi etiket, kesit notu
 birimi, yöne bağlı kesit kümesi) geri gelmeye karşı korur.
 
-Bilinen ve kapsam dışı bırakılan farklar (docs/teknik_denetim_20261206.md):
-- K100 ×10 ölçekte 3 belirsiz kiriş imzası değişiyor (kök neden bulunamadı).
+K100 ×10 farkı (uç kayması tam kiriş genişliğinde, kayan nokta sınırı) 4. turda
+giderildi; artık istisna yok.
 """
 import importlib.util
 from pathlib import Path
@@ -35,7 +35,7 @@ def test_gercek_plan_temsil_ve_donusum_invaryansi(meta, vaka):
     case = meta._vakalar()[vaka]
     if not Path(case["src"]).exists():
         pytest.skip("kaynak kopya yok")
-    sec = set(VARYANTLAR) - ({"olcek10"} if vaka == "K100" else set())
+    sec = set(VARYANTLAR)
     sonuc = meta.calistir(vaka, case, sadece=sec)
     taban = sonuc["taban"]
     for ad, r in sonuc.items():

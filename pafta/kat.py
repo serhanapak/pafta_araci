@@ -24,7 +24,9 @@ from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
 from pafta.hata import AnalizIptalEdildi, Bulgu
-from pafta.bolge import EkMetinliKaynakBelge, bolge_dogrula, bolge_belgesi_olustur
+from pafta.bolge import (
+    TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula, tasiyici_insert_var_mi,
+)
 from pafta.geometri import (
     metin_wcs_noktasi,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
@@ -1059,6 +1061,25 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
     return result
 
 
+def _tum_cizim_bolgesi(doc):
+    """Padded WCS extents of all modelspace geometry, or None if unknown."""
+    from ezdxf import bbox as _bbox
+
+    try:
+        ext = _bbox.extents(doc.modelspace(), fast=True)
+    except Exception:
+        return None
+    if not ext.has_data:
+        return None
+    lo, hi = ext.extmin, ext.extmax
+    values = (lo.x, lo.y, hi.x, hi.y)
+    if not all(math.isfinite(v) for v in values):
+        return None
+    span = max(hi.x - lo.x, hi.y - lo.y, 1.0)
+    pad = span * 0.01
+    return (lo.x - pad, lo.y - pad, hi.x + pad, hi.y + pad)
+
+
 class KatPaftasi:
     """
     Statik kat planı DXF çizimini temsil eden ve analiz, temizleme ve
@@ -1171,10 +1192,30 @@ class KatPaftasi:
         # Keep source annotations available when a region document omits
         # off-region axis bubbles and labels under the full-containment policy.
         self.kaynak_doc = self.doc
-        if self.analiz_bolgesi is not None:
-            katmanlar = katman_tani(self.doc, self.secimler).katmanlar
+        self.tasiyici_duzlestirildi = False
+        self.bolge_kaynagi = "KULLANICI_SECIMI" if self.analiz_bolgesi is not None else None
+        if self.analiz_bolgesi is None and self.kapsam_onayli:
+            # "The whole file is one plan" is the same statement as a region
+            # covering the whole drawing. Using the region path keeps label,
+            # axis and container handling identical to a selected region.
+            kapsam = _tum_cizim_bolgesi(self.doc)
+            if kapsam is not None:
+                self.analiz_bolgesi = kapsam
+                self.bolge_kaynagi = "TEK_PLAN_BEYANI_TUM_CIZIM"
+        katmanlar = (
+            katman_tani(self.doc, self.secimler).katmanlar if self.analiz_bolgesi is None else None
+        )
+        if self.analiz_bolgesi is None and tasiyici_insert_var_mi(self.doc, katmanlar.get("KOLON")):
+            # A plan wrapped in a container block is invisible to the element
+            # modules, which read modelspace. Flatten the whole sheet exactly
+            # like a region (unbounded), so full-sheet and region analysis of
+            # the same plan agree.
+            self.tasiyici_duzlestirildi = True
+        if self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi:
+            if katmanlar is None:
+                katmanlar = katman_tani(self.doc, self.secimler).katmanlar
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
-                self.doc, self.analiz_bolgesi, katmanlar
+                self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar
             )
             flattened = getattr(self.doc, "_bolge_kaynak_insert", {})
             ek_metinler = [
@@ -1272,9 +1313,32 @@ class KatPaftasi:
             ))
 
     def _bolge_rapora_ekle(self, rapor):
+        if self.tasiyici_duzlestirildi:
+            bilgi = self.bolge_bilgisi
+            rapor.bolge_politikasi = "tum_pafta_tasiyici_blok_duzlestirme"
+            rapor.bolge_nesneleri = bilgi
+            rapor.bulgular.append(Bulgu(
+                "TASIYICI_BLOK_DUZLESTIRILDI", "BILGI",
+                "Plan geometrisi bir taşıyıcı blok (INSERT) içinde; tüm pafta bölge analizindeki "
+                "kuralla düzleştirilerek analiz edildi. Ölçü (DIMENSION) gibi desteklenmeyen türler "
+                "eleman motorlarına aktarılmadı, aks ve etiket okuması kaynak paftadan yapıldı.",
+                detay={"alinan_turler": bilgi["alinan_turler"],
+                       "dislanan_turler": bilgi["dislanan_turler"],
+                       "dislanma_nedenleri": bilgi["dislanma_nedenleri"],
+                       "motor_uyarilari": bilgi["motor_uyarilari"]},
+            ))
+            if bilgi["motor_uyarilari"].get("kolon_kiris_perde_katmani_cakisiyor"):
+                rapor.bulgular.append(Bulgu("BOLGE_KATMAN_CAKISMASI", "UYARI", "Kolon ile kiriş veya perde katmanları çakışıyor; blok içindeki bazı adaylar kiriş/perde motoruna aktarılmadı.", detay=bilgi["motor_uyarilari"]))
         if self.analiz_bolgesi is not None:
             rapor.analiz_bolgesi = self.analiz_bolgesi
             rapor.bolge_politikasi = "tam_icerme"
+            if self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
+                rapor.bulgular.append(Bulgu(
+                    "TEK_PLAN_TUM_CIZIM_BOLGESI", "BILGI",
+                    "Bölge seçilmedi; kullanıcı dosyanın tek bir kat planı olduğunu beyan etti. "
+                    "Analiz bölgesi tüm çizimin sınırları (%1 pay) olarak alındı.",
+                    detay={"analiz_bolgesi": list(self.analiz_bolgesi)},
+                ))
             rapor.bolge_nesneleri = self.bolge_bilgisi
             rapor.bolgesel_olcek_baglamlari = dimension_scale_contexts(
                 self.kaynak_doc, self.analiz_bolgesi
@@ -1611,6 +1675,11 @@ class KatPaftasi:
     def _bolge_cikis_kontrol(self, cikis):
         if self.analiz_bolgesi is not None and Path(cikis).resolve() == self.dosya_yolu.resolve():
             raise ValueError("Bölge analizi için kaynak dosyadan farklı bir çıktı yolu gerekli")
+        if self.tasiyici_duzlestirildi and Path(cikis).resolve() == self.dosya_yolu.resolve():
+            raise ValueError(
+                "Taşıyıcı blok düzleştirilerek analiz edildi; çıktı kaynak dosyanın blok yapısını "
+                "korumaz. Kaynak dosyadan farklı bir çıktı yolu verin."
+            )
 
     @property
     def rapor(self) -> AnalizRaporu | None:
@@ -1846,7 +1915,7 @@ class KatPaftasi:
                         column.insert_zinciri, source_insert_map, isolated
                     )
 
-        aks_doc = self.kaynak_doc if self.analiz_bolgesi is not None else self.doc
+        aks_doc = self.kaynak_doc if (self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi) else self.doc
         axis_context_region = _aks_baglam_bolgesi(self.analiz_bolgesi, kolon_sonuc.kolonlar)
         kaynak_aks_sonuc = kaynak_akslari_oku(
             aks_doc, aks_doc.modelspace(), self.aks_katmanlari, self.ayar,

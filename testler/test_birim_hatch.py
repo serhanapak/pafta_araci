@@ -49,7 +49,15 @@ def test_sentetik_hatch_kolonlariyla_otomatik_birim_ve_analiz(tmp_path, monkeypa
     monkeypatch.setattr(kat_modulu, "kolonlari_isle", izle)
     rapor = pafta.temizle(tmp_path / "sonuc.dxf")
     assert rapor.birim == "mm"
-    assert rapor.kolon_sayisi == rapor.blok_kolon_sayisi == 18
+    # One INSERT holding 18 disjoint column hatches is a container, not a
+    # column symbol: it is flattened like a region, and every column keeps the
+    # INSERT as its provenance.
+    assert pafta.tasiyici_duzlestirildi
+    assert rapor.kolon_sayisi == rapor.kolon_hatch_adayi_sayisi == 18
+    insert_handle = next(iter(pafta.kaynak_doc.modelspace().query("INSERT"))).dxf.handle
+    assert {(x["kaynak_insert_handle"], tuple(x["insert_zinciri"])) for x in rapor.dikey_elemanlar} == {
+        (insert_handle, (insert_handle,))
+    }
     assert len(bulunan) == 18
     assert all(k.olcu_durumu is KolonOlcuDurumu.KESIN for k in bulunan)
     assert all(k.kisa_kenar == pytest.approx(300) and k.uzun_kenar == pytest.approx(300) for k in bulunan)
