@@ -31,7 +31,7 @@ from ezdxf.path import make_path
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
+from PySide6.QtGui import QAction, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -775,7 +775,41 @@ def _rgb_for_layer(doc: Any, layer_name: str, dark_background: bool = True) -> Q
         color = QColor(rgb.r, rgb.g, rgb.b)
     except Exception:
         color = QColor(225, 230, 235) if dark_background else QColor(45, 52, 59)
+    return _readable_on_background(color, dark_background)
 
+
+def _entity_color_spec(entity: Any, inherited: Any = None):
+    """Colour an entity asks for: None = BYLAYER, else ('aci', n), ('rgb', v)
+    or ('layer', name). BYBLOCK takes the enclosing INSERT's colour."""
+    try:
+        dxf = entity.dxf
+        if dxf.hasattr("true_color"):
+            return ("rgb", int(dxf.true_color))
+        aci = int(dxf.get("color", 256))
+    except Exception:
+        return None
+    if aci == 256:
+        return None
+    if aci == 0:
+        return inherited
+    return ("aci", abs(aci))
+
+
+def _rgb_for_spec(doc: Any, layer_name: str, spec: Any, dark_background: bool = True) -> QColor:
+    if spec is None:
+        return _rgb_for_layer(doc, layer_name, dark_background)
+    kind, value = spec
+    if kind == "layer":
+        return _rgb_for_layer(doc, value, dark_background)
+    try:
+        rgb = colors.int2rgb(value) if kind == "rgb" else colors.aci2rgb(value)
+        color = QColor(rgb.r, rgb.g, rgb.b)
+    except Exception:
+        return _rgb_for_layer(doc, layer_name, dark_background)
+    return _readable_on_background(color, dark_background)
+
+
+def _readable_on_background(color: QColor, dark_background: bool) -> QColor:
     background = QColor("#212830") if dark_background else QColor("#ffffff")
     target = QColor("#ffffff") if dark_background else QColor("#111820")
     # Preserve the CAD hue where possible; lift/darken only colors that would
@@ -954,29 +988,30 @@ class _BinLevel:
         self.nx, self.ny = nx, ny
         self.cell_w = max(bounds.width() / nx, 1e-12)
         self.cell_h = max(bounds.height() / ny, 1e-12)
-        bins: dict[tuple[int, int], QPainterPath] = defaultdict(QPainterPath)
-        self.global_entries: list[tuple[QPainterPath, QRectF]] = []
+        # Per cell, one path per display style (entity colour / solid fill).
+        bins: dict[tuple[int, int], dict] = defaultdict(lambda: defaultdict(QPainterPath))
+        self.global_entries: list[tuple[QPainterPath, QRectF, Any]] = []
         # Same arithmetic as cell_for, inlined: this loop runs once per path
         # per level (~800k times on a whole-project sheet).
         bx, by, cw, ch = bounds.left(), bounds.top(), self.cell_w, self.cell_h
         mx, my = nx - 1, ny - 1
         floor = math.floor
-        for path, path_bounds in entries:
+        for path, path_bounds, style in entries:
             left, top, width, height = path_bounds.getRect()
             ix0 = max(0, min(mx, int(floor((left - bx) / cw))))
             iy0 = max(0, min(my, int(floor((top - by) / ch))))
             ix1 = max(0, min(mx, int(floor((left + width - bx) / cw))))
             iy1 = max(0, min(my, int(floor((top + height - by) / ch))))
             if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) > 128:
-                self.global_entries.append((path, path_bounds))
+                self.global_entries.append((path, path_bounds, style))
                 continue
             if ix0 == ix1 and iy0 == iy1:
-                bins[(ix0, iy0)].addPath(path)
+                bins[(ix0, iy0)][style].addPath(path)
                 continue
             for ix in range(ix0, ix1 + 1):
                 for iy in range(iy0, iy1 + 1):
-                    bins[(ix, iy)].addPath(path)
-        self.bins = dict(bins)
+                    bins[(ix, iy)][style].addPath(path)
+        self.bins = {key: tuple(groups.items()) for key, groups in bins.items()}
         self._last_key = None
         self._last_bins: tuple[tuple[int, int], ...] = ()
 
@@ -995,7 +1030,7 @@ class _BinLevel:
                       self.bounds.top() + iy * self.cell_h,
                       self.cell_w, self.cell_h).intersected(self.bounds)
 
-    def paint(self, painter, exposed: QRectF, key):
+    def paint(self, painter, exposed: QRectF, key, apply_style):
         if key != self._last_key:
             ix0, iy0, ix1, iy1 = key
             self._last_bins = tuple((ix, iy) for ix in range(ix0, ix1 + 1)
@@ -1007,10 +1042,13 @@ class _BinLevel:
                 continue
             painter.save()
             painter.setClipRect(cell, Qt.ClipOperation.IntersectClip)
-            painter.drawPath(self.bins[(ix, iy)])
+            for style, path in self.bins[(ix, iy)]:
+                apply_style(painter, style)
+                painter.drawPath(path)
             painter.restore()
-        for path, path_bounds in self.global_entries:
+        for path, path_bounds, style in self.global_entries:
             if path_bounds.intersects(exposed):
+                apply_style(painter, style)
                 painter.drawPath(path)
 
 
@@ -1028,12 +1066,22 @@ class LayerBatch(QGraphicsItem):
     MAX_VISIBLE_BINS = 24
 
     def __init__(self, layer: str, entries, color: QColor, bounds: QRectF,
-                 chunk_size: tuple[float, float]):
+                 chunk_size: tuple[float, float], resolve=None):
         super().__init__()
         self.layer_name = layer
-        self._bounds = QRectF(bounds)
-        valid = [(path, path_bounds) for path, path_bounds in entries
-                 if not path.isEmpty() and not path_bounds.isNull()]
+        # Geometry on the outermost edge (a sheet frame) lies exactly on the
+        # bounds; the half-open cell clip would cut it off. Pad by 0.5 %.
+        pad = 0.005 * max(bounds.width(), bounds.height(), 1e-9)
+        self._bounds = QRectF(bounds).adjusted(-pad, -pad, pad, pad)
+        # Entries are (path, bounds) or (path, bounds, style); style is
+        # (colour spec, solid fill) and None means layer colour, outline.
+        valid = []
+        for entry in entries:
+            path, path_bounds = entry[0], entry[1]
+            style = entry[2] if len(entry) > 2 else (None, False)
+            if not path.isEmpty() and not path_bounds.isNull():
+                valid.append((path, path_bounds, style))
+        self.styles = sorted({style for _p, _b, style in valid}, key=repr)
         self.path_count = len(valid)
         nx = max(1, min(64, math.ceil(self._bounds.width() / max(chunk_size[0], 1e-12))))
         ny = max(1, min(64, math.ceil(self._bounds.height() / max(chunk_size[1], 1e-12))))
@@ -1048,7 +1096,7 @@ class LayerBatch(QGraphicsItem):
         self.tile_count = len(self._levels[0].bins)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption, True)
         self.setZValue(0)
-        self.set_layer_color(color)
+        self.set_layer_color(color, resolve)
 
     def boundingRect(self) -> QRectF:
         return QRectF(self._bounds)
@@ -1063,15 +1111,24 @@ class LayerBatch(QGraphicsItem):
             if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) <= self.MAX_VISIBLE_BINS or level is self._levels[-1]:
                 break
         painter.save()
-        painter.setPen(self._pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        level.paint(painter, exposed, key)
+        level.paint(painter, exposed, key, self._apply_style)
         painter.restore()
 
-    def set_layer_color(self, color: QColor):
-        self._pen = QPen(color)
-        self._pen.setCosmetic(True)
-        self._pen.setWidth(0)
+    def _apply_style(self, painter, style):
+        pen, brush = self._pens.get(style) or self._pens[(None, False)]
+        painter.setPen(pen)
+        painter.setBrush(brush)
+
+    def set_layer_color(self, color: QColor, resolve=None):
+        """Layer colour for BYLAYER paths; ``resolve(spec)`` for entity colours."""
+        self._pens = {}
+        for style in {*self.styles, (None, False)}:
+            spec, filled = style
+            pen_color = color if spec is None or resolve is None else resolve(spec)
+            pen = QPen(pen_color)
+            pen.setCosmetic(True)
+            pen.setWidth(0)
+            self._pens[style] = (pen, QBrush(pen_color) if filled else QBrush(Qt.BrushStyle.NoBrush))
         self.update()
 
 
@@ -2481,13 +2538,14 @@ class MainWindow(QMainWindow):
 
         def visit(entity: Any, source_entity: Any | None = None, chain: tuple[str, ...] = (),
                   placement: str | None = None, depth: int = 0, block_stack: tuple[str, ...] = (),
-                  inherited_layer: str | None = None):
+                  inherited_layer: str | None = None, inherited_color: Any = None):
             source = source_entity if source_entity is not None else entity
             dxf_type = entity.dxftype()
             if dxf_type in {"DIMENSION", "MULTILEADER"}:
                 try:
+                    own = _entity_color_spec(entity, inherited_color)
                     for virtual in entity.virtual_entities():
-                        visit(virtual, source, chain, placement, depth + 1, block_stack, inherited_layer)
+                        visit(virtual, source, chain, placement, depth + 1, block_stack, inherited_layer, own)
                 except Exception:
                     self._unsupported[dxf_type] += 1
                 return
@@ -2500,6 +2558,8 @@ class MainWindow(QMainWindow):
                     insert_layer = str(source.dxf.get("layer", inherited_layer or "0"))
                     if insert_layer == "0" and inherited_layer:
                         insert_layer = inherited_layer
+                    # BYBLOCK children take this; a BYLAYER insert means its layer.
+                    insert_color = _entity_color_spec(entity, inherited_color) or ("layer", insert_layer)
                     if entity.mcount > 1:
                         placements = list(entity.multi_insert())
                     else:
@@ -2515,7 +2575,7 @@ class MainWindow(QMainWindow):
                             parent_handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
                             next_chain = chain + ((parent_handle or "(source INSERT handle unavailable)"),)
                             visit(virtual, child_source, next_chain, place_id, depth + 1,
-                                  block_stack + (block_name,), insert_layer)
+                                  block_stack + (block_name,), insert_layer, insert_color)
                 except Exception as exc:
                     self._unsupported[f"INSERT {type(exc).__name__}"] += 1
                 return
@@ -2525,9 +2585,11 @@ class MainWindow(QMainWindow):
                 layer = inherited_layer
             handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
             analysis_handle = str(entity.dxf.get("handle", "")) if entity.dxf.hasattr("handle") else None
+            color_spec = _entity_color_spec(entity, inherited_color)
             try:
                 if dxf_type in {"TEXT", "MTEXT", "ATTRIB", "ATTDEF"}:
-                    self._add_text(entity, source, layer, handle, analysis_handle, chain, placement, per_layer_paths)
+                    self._add_text(entity, source, layer, handle, analysis_handle, chain, placement,
+                                   per_layer_paths, color_spec)
                     return
                 path = _entity_path(entity)
                 bounds = _finite_bbox(path)
@@ -2536,7 +2598,8 @@ class MainWindow(QMainWindow):
                     return
                 rec = EntityRecord(entity, dxf_type, handle, analysis_handle, layer, chain, placement, bounds)
                 self.records.append(rec)
-                per_layer_paths[layer].append((path, bounds))
+                filled = dxf_type == "HATCH" and bool(entity.dxf.get("solid_fill", 0))
+                per_layer_paths[layer].append((path, bounds, (color_spec, filled)))
                 self._layer_counts[layer] += 1
                 self._source_counts[dxf_type] += 1
             except Exception:
@@ -2547,7 +2610,7 @@ class MainWindow(QMainWindow):
 
         geometry_bounds = QRectF()
         for entries in per_layer_paths.values():
-            for _path, bounds in entries:
+            for _path, bounds, _style in entries:
                 geometry_bounds = bounds if geometry_bounds.isNull() else geometry_bounds.united(bounds)
         if geometry_bounds.isNull() or not geometry_bounds.isValid():
             geometry_bounds = QRectF(-100, -100, 200, 200)
@@ -2559,7 +2622,8 @@ class MainWindow(QMainWindow):
         chunk_height = max(geometry_bounds.height() / 64.0, 1e-12)
         for layer, entries in per_layer_paths.items():
             item = LayerBatch(layer, entries, _rgb_for_layer(doc, layer, self._dark_background),
-                              geometry_bounds, (chunk_width, chunk_height))
+                              geometry_bounds, (chunk_width, chunk_height),
+                              self._color_resolver(layer))
             self.scene.addItem(item)
             self._layer_items[layer] = item
         self._records_index()
@@ -3417,7 +3481,12 @@ class MainWindow(QMainWindow):
         if self._load_metrics:
             self._load_metrics["first_paint_seconds"] = time.perf_counter() - self._built_at
 
-    def _add_text(self, entity, source, layer, handle, analysis_handle, chain, placement, per_layer_paths):
+    def _color_resolver(self, layer):
+        doc, dark = self._doc_for_color, self._dark_background
+        return lambda spec: _rgb_for_spec(doc, layer, spec, dark)
+
+    def _add_text(self, entity, source, layer, handle, analysis_handle, chain, placement, per_layer_paths,
+                  color_spec=None):
         try:
             dxf_type = entity.dxftype()
             if dxf_type == "MTEXT":
@@ -3463,7 +3532,8 @@ class MainWindow(QMainWindow):
             # local bounds back to the entity's actual CAD height. One shared
             # QFont: Qt then shares its data across tens of thousands of labels.
             item.setFont(_label_font())
-            item.setBrush(_rgb_for_layer(self._doc_for_color, layer, self._dark_background) if hasattr(self, "_doc_for_color") else QColor(225, 230, 235))
+            item.setBrush(_rgb_for_spec(self._doc_for_color, layer, color_spec, self._dark_background) if hasattr(self, "_doc_for_color") else QColor(225, 230, 235))
+            item.setData(2, color_spec)
             flip = QTransform()
             item_width = item.boundingRect().width() * width_factor
             item_height = item.boundingRect().height()
@@ -3633,11 +3703,15 @@ class MainWindow(QMainWindow):
         background = QColor("#ffffff") if white else QColor("#212830")
         self.view.setBackgroundBrush(background)
         for layer, graphic in self._layer_items.items():
-            graphic.set_layer_color(_rgb_for_layer(self._doc_for_color, layer, self._dark_background))
+            graphic.set_layer_color(_rgb_for_layer(self._doc_for_color, layer, self._dark_background),
+                                    self._color_resolver(layer))
         for layer, graphics in self._text_items_by_layer.items():
-            color = _rgb_for_layer(self._doc_for_color, layer, self._dark_background)
+            resolved = {}
             for graphic in graphics:
-                graphic.setBrush(color)
+                spec = graphic.data(2)
+                if spec not in resolved:
+                    resolved[spec] = _rgb_for_spec(self._doc_for_color, layer, spec, self._dark_background)
+                graphic.setBrush(resolved[spec])
         for index in range(self.layer_tree.topLevelItemCount()):
             item = self.layer_tree.topLevelItem(index)
             layer = item.text(2)

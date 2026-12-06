@@ -756,3 +756,20 @@ Kalan maliyetler (profilli ölçüm):
 - dışarıdaki büyük blokların sınırları 3,6 s.
 
 Tüm dosyanın tek plan olarak analizi (788 s, 2,7 GB) ölçülmedi. Plan seçici geldiği için o yol artık önerilmiyor.
+
+## §19 Nesne rengi ve dolu tarama (GUI)
+
+Ölçüm (6 gerçek pafta): varlıkların %48–94'ü kendi açık ACI rengini taşıyor (G06'da %14). GUI hepsini katman rengiyle çiziyordu ve AutoCAD görüntüsünden ayrışıyordu.
+
+Artık:
+- ACI ve true color doğrudan kullanılıyor; BYBLOCK, üst INSERT'in rengini alıyor; BYLAYER eskisi gibi katman rengini kullanıyor.
+- SOLID taramalar dolu çiziliyor. Desenli taramalar eskisi gibi yalnız sınır olarak gösteriliyor.
+- Yazılar da kendi renklerini alıyor.
+- Renkler, arka planda okunur kalacak biçimde aynı kontrast ayarından geçiyor.
+- Katman öğesi tek kaldığı için görünürlük kutucukları değişmedi; her hücre renk başına ayrı yol tutuyor.
+
+Ek düzeltme: sahnenin en dış kenarındaki geometri (örneğin pafta çerçevesi) yarı açık hücre kırpması yüzünden kaybolabiliyordu. Katman sınırına %0,5 pay eklendi.
+
+Maliyet: kare süresi G02 medyan 4,5 → 5,2 ms, G01 ve P013 değişmedi; G02 açılış belleği değişmedi.
+
+P045 çıktısı kullanıcının AutoCAD tarifiyle karşılaştırıldı ve uyumlu: kirişler gri, aks üstündeki kısımları kırmızı, aks balonları sarı.
