@@ -1,5 +1,7 @@
 # Structural CAD Analyzer (SCA)
 
+[![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
+
 English | [Türkçe](README.tr.md)
 
 SCA reads structural floor-plan drawings (DXF, and DWG through an optional
@@ -91,8 +93,11 @@ this way).
 
 **4. Every real drawing on the machine (128 files).** Run as a new user
 would (whole file, automatic), one file at a time. 0 crashes and 0 source
-changes. Before the label-scale work 13 files could be analysed; after, 76
-(70 through a confirmed label-scale suggestion). Every suggested scale agreed
+changes. Before the label-scale work 13 files could be analysed; now 84
+(78 through a confirmed label-scale suggestion). Most of the other 44 are not
+formwork plans (rebar details, schedules, application plans, architectural
+sheets); where a sheet's own titles show that, SCA says so instead of only
+reporting an unknown unit. Every suggested scale agreed
 with the scale known independently (geometry range or title block): no wrong
 scale. The plan finder, run on the same 128 files, took at most 0.84 s per
 file; its frames were checked by eye on two whole-project files (5 and 8
@@ -108,7 +113,8 @@ Full audit trail, including what failed and how it was fixed:
 | Single floor plan (region) | 500–1,000 entities | 1–12 s |
 | Full structural sheet G01 | 38k entities + 59k inside blocks | 38 s |
 | Full mixed sheet G02 | 155k entities + 91k inside blocks | 382 s (was > 58 min) |
-| One plan selected on G02 | same file, one floor region | 19 s (was 35 s) |
+| One plan selected on G02 | same file, one floor region | 17 s (was 35 s) |
+| Opening G02 in the viewer | DWG, 205k displayed entities | ~16 s; longest window freeze 1.4 s (was 4.8 s) |
 
 About a quarter of the full-sheet G02 time is DXF parsing in `ezdxf`. With
 the plan finder the whole-file path is no longer the recommended one.
@@ -121,7 +127,8 @@ Office drawings often carry thousands of unused library block definitions
 before parsing while keeping layer detection and DWG validation inputs
 unchanged. On 17 real DWGs, peak memory fell on every file (G05 540 → 173 MB,
 G12 755 → 180 MB) with identical validation, layers and drawn content; opening
-G01 in the GUI went from 6.2 s / 765 MB to 2.0 s / 201 MB.
+G01 in the GUI went from 6.2 s / 765 MB to 2.0 s / 201 MB. The pre-scan itself
+is 24 % faster than at first (128 files: byte-identical output).
 
 The viewer keeps each layer in a pyramid of spatial bins (like map tiles) and
 skips labels smaller than 2 screen pixels. On G02 a close-up frame takes
@@ -216,13 +223,15 @@ physical checks run only when the unit and the drawing scope are established.
 - The plan finder needs drawing titles; architectural "KAT PLANI" titles are
   listed with formwork plans. Its frames were checked by eye on two files only.
 - Label-scale suggestions read modelspace shapes only (labels inside blocks
-  are not used); 51 of 128 real files got no suggestion.
-- Validated on macOS, Python 3.11+. The DWG sidecar must be built per platform.
+  are not used); 49 of 128 real files got no suggestion.
+- Unit and synthetic tests run on every push on Linux, Windows and macOS (Python
+  3.14; 3.11 on Linux). Real-drawing validation and the GUI by hand: macOS only.
+  The DWG sidecar must be built per platform.
 
 ## Tests
 
 ```bash
-pytest              # 756 unit and synthetic regression tests (~21 s)
+pytest              # 768 unit and synthetic regression tests (~22 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~5 min)
 ```
 
