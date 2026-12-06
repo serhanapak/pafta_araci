@@ -804,4 +804,4 @@ Uçtan uca: 8 dosyanın hepsi onaylı etiket ölçeğiyle analiz edildi (25–33
 
 Analiz edilebilen dosya sayısı 77 → 84 / 128. Bu bir doğruluk ölçüsü değildir.
 
-Açık: bu Sta4CAD planlarında `AXIS2` katmanı olduğu halde kaynak aks sayısı 0 çıkıyor.
+Not: toplu koşunun "kaynak aks 0" değeri bir ölçüm yanılgısıydı. `benzersiz_kaynak_aks_sayisi` yalnız `aks_uret()` içinde doluyor, koşu ise yalnız `temizle()` çağırıyordu. `aks_uret()` ile kontrol edildi: P048'de 16, P045'te 14 kaynak aks çıkıyor; P045 görüntüsündeki balon sayısıyla uyumlu.
