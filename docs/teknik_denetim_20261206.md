@@ -990,3 +990,8 @@ Ham sonuç (53/24/1) yukarıda olduğu gibi duruyor. `BELIRSIZ` güvenle verilen
 - **Genelleme:** Farklı ofisin paftasında dikey eleman bulma tutuyor. Sınıflama ve kiriş bulma zayıflıyor.
 
 **Sıradaki iş:** 17 `BELIRSIZ` ile 17 kaçan kirişin nedenini tanı amaçlı incelemek. Düzeltme yapılırsa G09'a göre ayar sayılır. Bu yüzden düzeltmeden sonra G09 artık holdout olarak raporlanamaz; ya yeni bir holdout gerekir ya da bu açıkça yazılır.
+
+**Kapsam kararı (kullanıcı, 2026-12-06):** Hedef Türkiye ve Avrupa paftalarıdır.
+- G09 bu kapsamın dışında: farklı ülkenin çizim alışkanlıklarıyla hazırlanmış, kolonları ölçülendirme katmanında, Peru tarzı etiketler kullanıyor. Bu yüzden G09'daki uyumsuzluk bir hata sayılmıyor ve ona göre düzeltme yapılmıyor.
+- G09 sonucu yalnız "kapsam dışı pafta" bilgisi olarak duruyor.
+- Bundan sonraki holdout, farklı bir ofisten bir Türkiye veya Avrupa paftası olmalı.

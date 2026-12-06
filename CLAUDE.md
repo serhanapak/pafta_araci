@@ -11,7 +11,7 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 - Ağır gerçek pafta koşularını TEK TEK çalıştır (paralel koşu makineyi aşırı ısıttı). G02 cm bölgesiz >30 dk.
 - Arka plan koşusu sürerken `pafta/` kodunu değiştirme/stash'leme (sonuç karışır).
 - GT (H01, §25): dikey 38/38, sınıf 38/38 (TBDY 2018 7.6.1.2); kiriş ham 53/24/1; kullanıcı 24 FP’yi gerçek kiriş/konsol onayladı → 77/0/1 (yanlılık notu §25).
-- G09 (§26): dikey 25/25 (+1 FP), sınıf 8/25 (17 BELIRSIZ), kiriş geometrik 46/0/17. SIRADAKİ: nedeni tanı; düzeltme G09 holdout niteliğini bozar.
+- G09 (§26, KAPSAM DIŞI: başka ülke; hedef Türkiye+Avrupa): dikey 25/25, sınıf 8/25, kiriş 46/0/17; buna göre ayar yok. Sıradaki holdout: başka ofisten TR/AB paftası.
   Açık karar: `temizle` uç yakalama/silme opt-in.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
 
