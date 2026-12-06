@@ -119,7 +119,11 @@ aynı sonucu verir. Plan bir blok (veya iç içe bloklar) içindeyse bölgesiz
 analizde de düzleştirilir (`TASIYICI_BLOK_DUZLESTIRILDI`). Bölgesiz tam paftada (plan + kesit + detay veya mimari pafta)
 eleman sayıları tüm dosyadaki geometrik adaylardır, kat bazında eleman adedi
 değildir. Türk statik paftalarında sık görülen "başlık mm, çizim cm" durumunda
-otomatik birim kararı verilmez; birim açıkça seçilmelidir.
+otomatik birim kararı verilmez; birim açıkça seçilmelidir. Kullanıcı birimi
+seçtiğinde ve sıkı geometrik hipotez (en az 5 bağımsız örnek, hepsi aynı birim
+aralığında) aynı birimi gösterdiğinde fiziksel ön tarama koşullu olarak yapılır;
+başlık çelişkisi raporda uyarı olarak kalır. Eşik karşılaştırmaları sınırın
+binde biri kadar çizim gürültüsü payı kullanır.
 
 **Doğruluk.** Eleman bazında doğruluk yalnızca insan ground truth'u ile
 `tools/benchmark.py` kullanılarak ölçülür (`docs/ground_truth_rehberi.md`).

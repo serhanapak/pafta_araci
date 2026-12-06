@@ -1599,6 +1599,31 @@ class KatPaftasi:
         }
         conflict = bool(codes & conflict_codes)
         evidence_insufficient = "BIRIM_KANITI_YETERSIZ" in codes
+        # Turkish structural sheets very often carry an mm header with cm
+        # geometry. When the user explicitly chose the unit and the strict
+        # geometric hypothesis (>= 5 independent samples, all in one unit
+        # range) names the same unit, the header is the only dissent; the
+        # prescreen runs as a conditional prescreen and the header conflict
+        # stays reported. Decided with the project owner (civil engineer).
+        header_only = {"BIRIM_SECIM_BASLIK_CELISKISI", "BIRIM_BASLIK_UYUSMUYOR"}
+        user_and_geometry_agree = (
+            bool(self.birim_zorla)
+            and self.kalibrasyon_sonucu is None
+            and getattr(self.birim_sonucu, "geometrik_birim_adayi", None) == self.ayar.birim
+        )
+        if conflict and user_and_geometry_agree and (codes & conflict_codes) <= header_only:
+            conflict = False
+            rapor.bulgular.append(Bulgu(
+                "BIRIM_BASLIK_SECIM_VE_GEOMETRIYLE_ASILDI", "UYARI",
+                f"DXF başlığı {INSUNITS_ADLARI.get(_insunits_kodu(self.doc))}, ancak açık kullanıcı seçimi ve "
+                f"en az {self.birim_sonucu.bagimsiz_kaynak_adedi} bağımsız geometri örneği {self.ayar.birim} "
+                "biriminde uyuşuyor. Fiziksel ön kontrol koşullu ön tarama olarak yapıldı; başlık çelişkisi "
+                "çözülmüş değil, gözden geçirilmeli.",
+                detay={"baslik_birimi": INSUNITS_ADLARI.get(_insunits_kodu(self.doc)),
+                       "kullanici_birimi": self.ayar.birim,
+                       "geometrik_birim_adayi": self.birim_sonucu.geometrik_birim_adayi,
+                       "bagimsiz_geometri_ornegi": self.birim_sonucu.bagimsiz_kaynak_adedi},
+            ))
         calibration_unverified = (
             self.kalibrasyon_sonucu is not None
             and not self.kalibrasyon_sonucu.fiziksel_dogrulama_beyanli

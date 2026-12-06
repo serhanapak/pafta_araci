@@ -13,6 +13,7 @@ from pafta.isaret import (
 )
 from pafta.kolon import _hatch_kolon_olculeri
 from pafta.geometri import (
+    esik_altinda,
     basit_poligon_ozellikleri,
     dikdortgen_kenar_olculeri,
     dikdortgen_koselerini_normalize_et,
@@ -967,7 +968,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                        "fiziksel_birim": None, "uygulanabilirlik": "DEGERLENDIRILMEDI",
                        "gerekce": fiziksel_on_kontrol_gerekcesi or "Fiziksel ölçek güvenilir değil"},
             ))
-        elif item.geometri_dogrulandi and item.kalinlik < ayar.perde_min_kalinlik - 1e-6:
+        elif item.geometri_dogrulandi and esik_altinda(item.kalinlik, ayar.perde_min_kalinlik):
             sonuc.bulgular.append(Bulgu(
                 "PERDE_KALINLIK_YETERSIZ", "UYARI",
                 f"Geometrik ön tarama: doğrulanmış sınır kalınlığı ({physical(item.kalinlik):.1f} {ayar.birim}) "
@@ -980,7 +981,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                        "fiziksel_eleman_turu": "ADAY",
                        "uygunluk_sonucu": "DEGERLENDIRILMEDI"},
             ))
-        if item.geometri_dogrulandi and item.oran < ayar.perde_min_oran - 1e-6:
+        if item.geometri_dogrulandi and esik_altinda(item.oran, ayar.perde_min_oran):
             sonuc.bulgular.append(Bulgu("PERDE_ORAN_YETERSIZ", "UYARI", f"Perde adayı en/boy oranı (uzun/kalınlık={item.oran:.2f} < {ayar.perde_min_oran:.1f}) sınırının altında; eleman türü ek kanıtla belirlenmeli", konum=item.merkez, handle=item.handle))
         if not item.geometri_dogrulandi:
             sonuc.bulgular.append(Bulgu("PERDE_GEOMETRI_BELIRSIZ", "UYARI", item.sinif_gerekcesi or "Perde geometrisi kesin doğrulanamadı", konum=item.merkez, handle=item.handle))

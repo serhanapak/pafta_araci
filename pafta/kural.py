@@ -1,6 +1,7 @@
 from ezdxf.enums import TextEntityAlignment
 
 from pafta.birim import CARPAN
+from pafta.geometri import esik_altinda
 from pafta.hata import Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_HATA
 from pafta.kolon import KolonOlcuDurumu
@@ -60,7 +61,7 @@ def tbdy_on_kontrol(kolon_sonuc, ayar, *, fiziksel_olcek_guvenli=True, gerekce=N
             continue
         if kb.kisa_kenar <= 0:
             continue
-        if kb.kose_sayisi == 4 and kb.tur != "CIRCLE" and kb.kisa_kenar < ayar.kolon_min_dikdortgen - 1e-6:
+        if kb.kose_sayisi == 4 and kb.tur != "CIRCLE" and esik_altinda(kb.kisa_kenar, ayar.kolon_min_dikdortgen):
             bulgular.append(
                 Bulgu(
                     "KOLON_MIN_KESIT",
@@ -77,7 +78,7 @@ def tbdy_on_kontrol(kolon_sonuc, ayar, *, fiziksel_olcek_guvenli=True, gerekce=N
                            "uygulanabilirlik": "DEGERLENDIRILMEDI", "uygunluk_sonucu": "DEGERLENDIRILMEDI"},
                 )
             )
-        elif kb.tur == "CIRCLE" and kb.kisa_kenar < ayar.kolon_min_dairesel - 1e-6:
+        elif kb.tur == "CIRCLE" and esik_altinda(kb.kisa_kenar, ayar.kolon_min_dairesel):
             bulgular.append(
                 Bulgu(
                     "KOLON_MIN_KESIT",

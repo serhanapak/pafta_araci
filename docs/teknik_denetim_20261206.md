@@ -591,3 +591,15 @@ için beklenen gürültü; doğruluk iddiası değildir, bölge seçimi gerekir.
 bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 tam rapor (58 MB JSON)
 önceki commit ile aynı (tek fark DWG dönüşüm geçici dosyasının bayt sayısı, analiz dışı);
 416 → 382 s. G01 zemin ve K100 bölge raporları bit düzeyinde aynı.
+
+### Birim kuralı ve eşik gürültüsü (proje sahibi kararı)
+- Proje sahibinin (inşaat mühendisi) kararı: kullanıcı birimi açıkça seçmişse ve sıkı geometrik hipotez
+  (≥5 bağımsız örnek, hepsi aynı birim aralığında) aynı birimi gösteriyorsa, tek çelişki başlık
+  olduğunda fiziksel ön kontrol `KOSULLU_ON_TARAMA` olarak yapılır; `BIRIM_SECIM_BASLIK_CELISKISI`
+  raporda kalır, ek olarak `BIRIM_BASLIK_SECIM_VE_GEOMETRIYLE_ASILDI` uyarısı yazılır.
+  Önce: G01 zemin `--birim cm` ile ön kontrol hiç çalışmıyordu (21 dosyanın 17'si bu durumda).
+- İlk çalıştırmada ortaya çıkan yanlış alarm: 30 cm kolon 29,99991 cm ölçüldü ve "TBDY 30 cm
+  altında" uyarısı aldı. Eşikler sabit 1e-6 ham birim yerine sınırın %0,1'i (30 cm'de 0,3 mm)
+  payla karşılaştırılıyor (kolon dikdörtgen/dairesel, perde kalınlığı ve oranı).
+  Testler: `test_esik_toleransi.py`, `test_gercek_birim_kurali.py` (gerçek G01).
+

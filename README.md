@@ -160,7 +160,10 @@ physical checks run only when the unit and the drawing scope are established.
   (sections and details are not plans); select a region or declare a single
   plan for per-floor results.
 - Many Turkish drawings have an `mm` header with `cm` geometry; SCA stops and
-  asks for the unit instead of choosing.
+  asks for the unit instead of choosing. When the user then selects the unit
+  and the strict geometric hypothesis (at least 5 independent samples, all in
+  one unit range) agrees, physical pre-screens run as conditional pre-screens
+  and the header conflict stays in the report.
 - Not supported: XCLIP-clipped blocks, dynamic-block parameters, curved or
   multi-loop hatch boundaries as element outlines.
 - Beam-pairing rules in `pafta/kiris.py` are heuristic and large; new rules are

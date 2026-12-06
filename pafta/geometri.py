@@ -585,3 +585,18 @@ def metin_wcs_noktasi(entity, hizalama_noktasi=False):
     if hizalama_noktasi and (entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0)):
         point = entity.dxf.get("align_point", point)
     return entity.ocs().to_wcs(point)
+
+
+ESIK_BAGIL_TOLERANSI = 1e-3
+
+
+def esik_altinda(deger, esik):
+    """True only if ``deger`` is clearly below ``esik``.
+
+    Drawn sections carry drafting noise: a 30 cm column on G01 measured
+    29.99991 cm and was reported below the 30 cm prescreen limit. A margin of
+    0.1 % of the limit (0.3 mm at 30 cm) is physically negligible, far above
+    such noise, and scales with the drawing unit.
+    """
+    return deger < esik - max(abs(esik) * ESIK_BAGIL_TOLERANSI, 1e-12)
+
