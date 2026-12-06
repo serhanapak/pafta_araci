@@ -1446,6 +1446,26 @@ class DrawingLoadWorker(QThread):
             self._reader_owner = None
 
 
+def _plain_summary(report) -> tuple[str, str, str, str]:
+    """One plain-language row an engineer reads first: what was found, how sure."""
+    classes = report.dikey_sinif_sayilari or {}
+    vertical = sum(int(v or 0) for v in classes.values())
+    parts = [f"{int(classes.get('KOLON', 0) or 0)} columns",
+             f"{int(classes.get('PERDE_ADAYI', 0) or 0)} wall candidates"]
+    borderline = int(classes.get("SINIRDA_BELIRSIZ", 0) or 0) + int(classes.get("BELIRSIZ", 0) or 0)
+    if borderline:
+        parts.append(f"{borderline} to review")
+    labelled = int((report.kiris_kanit_ozeti or {}).get("kaynakta_eslesen_etiket_adedi", 0) or 0)
+    beams = (f"{report.guvenilir_kiris_sayisi} paired beams ({labelled} with a source label)"
+             + (f", {report.belirsiz_kiris_sayisi} uncertain" if report.belirsiz_kiris_sayisi else ""))
+    severities = Counter(finding.siddet for finding in report.bulgular)
+    result = f"{vertical} vertical elements: " + ", ".join(parts) + f" · {beams}"
+    status = f"Pre-screen: {report.fiziksel_on_kontrol_durumu or 'n/a'}"
+    details = (f"{severities.get('HATA', 0)} errors, {severities.get('UYARI', 0)} warnings, "
+               f"{severities.get('BILGI', 0)} notes. Counts are geometric candidates, not verified members.")
+    return result, status, "", details
+
+
 class MainWindow(QMainWindow):
     def __init__(self, initial_file: str | None = None,
                  initial_window: tuple[float, float, float, float] | None = None,
@@ -1711,6 +1731,11 @@ class MainWindow(QMainWindow):
         info_action = QAction("Drawing information…", self)
         info_action.triggered.connect(self._show_drawing_info)
         view_menu.addAction(info_action)
+        self.dim_source_action = QAction("Dim source drawing behind results", self)
+        self.dim_source_action.setCheckable(True)
+        self.dim_source_action.setChecked(True)
+        self.dim_source_action.toggled.connect(lambda _checked: self._apply_source_dimming())
+        view_menu.addAction(self.dim_source_action)
         view_menu.addSeparator()
         view_menu.addAction(self.layer_dock.toggleViewAction())
         view_menu.addAction(self.props_dock.toggleViewAction())
@@ -2377,10 +2402,12 @@ class MainWindow(QMainWindow):
             self.scene.removeItem(self._region_overlay)
             self._region_overlay = None
         warnings = sum(self._unsupported.values())
+        next_step = ("Next: Analysis → Select analysis region and drag around one floor plan, "
+                     "choose the unit, then Analysis → Analyze selected region")
         self.statusBar().showMessage(
             f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s · "
-            f"{warnings} unsupported/unrendered entity instances" if warnings else
-            f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s"
+            f"{warnings} unsupported/unrendered entity instances · {next_step}" if warnings else
+            f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s · {next_step}"
         )
 
     def open_dxf(self, file_path: str):
@@ -2573,6 +2600,7 @@ class MainWindow(QMainWindow):
         self._last_axis_report = axis_report
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
+        self._append_result_row("Summary", *_plain_summary(report))
         unit_details = (f"DXF $INSUNITS={report.birim_insunits_kodu} ({report.birim_baslik or 'unrecognized'}); "
                         f"geometric hypothesis: {report.birim_geometrik_adayi or 'unknown'}; "
                         f"analysis unit: {report.birim}; geometry and coordinates remain {report.geometrik_olcu_birimi}")
@@ -2866,6 +2894,9 @@ class MainWindow(QMainWindow):
                                     properties={"Technical finding code": finding.kod, "Severity": finding.siddet,
                                                 "Original message": finding.mesaj, "Details": finding.detay})
         self.results_dock.show()
+        self._apply_source_dimming()
+        if self._region_overlay is not None:
+            self._fit_view_to_bounds(self._region_overlay.sceneBoundingRect(), padding_ratio=0.04)
         self.statusBar().showMessage("Analysis complete · candidate semantics and unit warnings are shown below", 8000)
 
     def _append_result_row(self, category, result, status, source, details, *,
@@ -2875,6 +2906,7 @@ class MainWindow(QMainWindow):
         self.results_table.insertRow(row)
         for column, value in enumerate((category, result, status, source, details)):
             item = QTableWidgetItem(str(value))
+            item.setToolTip(str(value))  # full text; cells are elided
             if column == 0:
                 item.setData(Qt.ItemDataRole.UserRole, properties or {})
             self.results_table.setItem(row, column, item)
@@ -2895,6 +2927,22 @@ class MainWindow(QMainWindow):
         self._analysis_graphics.clear()
         self._analysis_row_graphics.clear()
         self._analysis_graphic_rows.clear()
+        self._apply_source_dimming()
+
+    def _apply_source_dimming(self):
+        """Fade source linework while analysis overlays are shown.
+
+        Detected columns and beams are thin coloured overlays on an already
+        multi-coloured drawing; at full strength they were hard to tell apart.
+        """
+        action = getattr(self, "dim_source_action", None)
+        dim = bool(self._analysis_graphics) and action is not None and action.isChecked()
+        opacity = 0.28 if dim else 1.0
+        for graphic in self._layer_items.values():
+            graphic.setOpacity(opacity)
+        for graphics in self._text_items_by_layer.values():
+            for graphic in graphics:
+                graphic.setOpacity(opacity)
 
     def _set_analysis_category_visible(self, category: str, visible: bool):
         for graphic in self._analysis_graphics.values():
