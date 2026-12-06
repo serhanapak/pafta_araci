@@ -44,9 +44,13 @@ class HataKodu:
         "MUKERRER_BULGU", Kategori.GEOMETRIK,
         "Aynı konumda mükerrer bulgu raporlandı.",
     )
+    # Deprecated, never emitted. TBDY 2018 contains no CAD layer rules, so the
+    # old description invented a regulatory relation. The code is kept only
+    # so that previously saved reports still deserialize.
     TBDY_UYUMSUZ_KATMAN = (
         "TBDY_UYUMSUZ_KATMAN", Kategori.BELIRSIZ,
-        "TBDY 2018 standartlarına uymayan katman veya eleman.",
+        "Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
+        "eski raporların okunabilmesi için tutulur.",
     )
     KOLON_KESIT_OLCUSU_DOGRULANAMADI = (
         "KOLON_KESIT_OLCUSU_DOGRULANAMADI", Kategori.BELIRSIZ,
