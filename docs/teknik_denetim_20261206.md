@@ -871,3 +871,28 @@ Doğrulama:
 Bırakılanlar:
 - **INSERT sınırları:** 47 INSERT, 2,3 s. Blok kutusundan dönüşümle türetilen kutu, ezdxf'in dönüştürülmüş yaprak nesnelerden bulduğu kutuyla bit düzeyinde aynı değil (yay ve daire kontrol noktaları farklı aritmetikle çıkıyor).
 - **GC duraklatma:** analizde yalnız %3 kazandırıyor, bellek riskine değmez.
+
+## §24 Güncel kodla 128 dosya yeniden; ön filtre taraması; CI
+
+**Toplu koşu (`sonuclar_v3.jsonl`)**
+- Güncel `main` ile 128 dosyanın tamamı tek tek koşturuldu.
+- Hata 0, kaynak değişikliği 0.
+- Analiz edilebilen dosya sayısı 77 → 84:
+  - etiket ölçeği onayıyla 78;
+  - geometrik aday birimle 4;
+  - otomatik 2.
+- Durumu değişen dosyalar yalnızca §20'deki 7 Sta4CAD kalıp planı.
+- README'de 76 yazıyordu. Bunun nedeni, özet betiğinin sonuçları dosya koduna göre toplamasıydı: eşleme dosyasında iki farklı dosya (SHA'ları farklı) aynı `G04` koduyla kayıtlı ve biri ötekinin üstüne yazılıyordu. Sayılar artık satır bazında hesaplanıyor. Eşleme dosyası değiştirilmedi.
+
+**Ön filtre taraması**
+- Kod satırı düzenli ifadeleri `(?m)^` yerine düz bir `\n` ile başlıyor; regex motoru artık satır sonları arasında atlayarak ilerliyor.
+- 128 dosyada (DWG'ler yan süreçle dönüştürülerek) sonuç özetleri ve filtrelenmiş çıktılar eskisiyle bayt bayt aynı.
+- Ön filtrenin toplam süresi 42,1 s'den 32,2 s'ye indi.
+- Yeni testler: CRLF satır sonlu dosyalar ve grup koduna benzeyen değer satırları. İkisi de eski kodda da geçiyor.
+
+**CI** (`.github/workflows/testler.yml`)
+- Her push'ta Linux, Windows ve macOS'ta Python 3.14 ile, ayrıca Linux'ta Python 3.11 ile birim ve sentetik testler çalışıyor.
+- Windows'ta ilk kez çalıştırıldı. İki taşınabilirlik sorunu çıktı ve düzeltildi:
+  - `tools/benchmark.py` Unix'e özgü `resource` modülünü koşulsuz yüklüyordu;
+  - bir test Unix dosya izni değeri (0o640) bekliyordu.
+- Programın kendisinde Windows'a özgü bir hata çıkmadı. Gerçek paftalar CI'a gitmiyor.

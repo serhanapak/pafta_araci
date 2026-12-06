@@ -1,5 +1,7 @@
 # Structural CAD Analyzer
 
+[![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
+
 [English](README.md) | Türkçe
 
 Yapısal kat planı çizimlerini (DXF; isteğe bağlı okuyucuyla DWG) okuyup ham CAD
@@ -22,13 +24,16 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   cinsinden 1/50 plan, anlamsız inç başlığı). Kapalı şekillerin yanındaki
   `SB21 70/30` gibi kesit yazıları ile ölçülen boyut standart bir ölçeğe oturuyorsa
   ölçek ve kolon katmanı **önerilir**; kullanıcı onaylarsa açık kalibrasyon olarak
-  kullanılır. 128 gerçek dosyada analiz edilebilen dosya 13 → 76, yanlış ölçek önerisi 0.
+  kullanılır. 128 gerçek dosyada analiz edilebilen dosya 13 → 84, yanlış ölçek önerisi 0.
+  Kalanların çoğu kalıp planı değil (donatı detayı, tablo, aplikasyon, mimari);
+  paftanın kendi başlıkları bunu gösteriyorsa SCA bunu açıkça söyler.
 - **Tüm projeyi tek dosyada tutan paftalar.** Kat planları (çoğu zaman iki kopya),
   drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
   başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
   analiz bölgesi olur.
 - **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
-  taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms.
+  taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms,
+  açılışta pencerenin en uzun donması 1,4 s (önce 4,8 s).
 - Kiriş ucu/kolon yakınlığı ve aks kesişimleri için geometrik uyarılar ile sınırlı TBDY 2018 ön kontrolleri raporlar; bunlar mesnet doğrulaması, yönetmelik uygunluğu veya taşıyıcı sistem güvenliği kararı değildir. Bulgular istenirse `PAFTA_HATA` katmanında işaretlenebilir.
 
 Kiriş raporunda `kiris_sayisi` geriye dönük olarak tüm adayları içerir.
@@ -124,7 +129,7 @@ katman adı eşleşmelerini tahmin etmez.
 ## Test
 
 ```bash
-pytest              # 756 birim ve sentetik regresyon testi (~21 s)
+pytest              # 768 birim ve sentetik regresyon testi (~22 s)
 pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri yoksa atlanır)
 ```
 
@@ -197,8 +202,9 @@ atomik olarak yazılır ve mevcut hedef önce üzerine yazılmayan benzersiz bir
 `.bak` yedeğine alınır. Farklı mevcut bir çıktı yolunun yedeği bu davranışa
 dahil değildir.
 
-Doğrulanan yerel ortam macOS üzerinde Python 3.11+ ve mevcut test
-bağımlılıklarıdır. Qt arayüzü `.[gui]` ile ayrıca kurulur. DWG okuma isteğe
+Birim ve sentetik testler her push'ta Linux, Windows ve macOS'ta çalışır (Python
+3.14; Linux'ta ayrıca 3.11). Gerçek pafta doğrulaması ve arayüzün elle denenmesi
+yalnız macOS'ta yapıldı. Qt arayüzü `.[gui]` ile ayrıca kurulur. DWG okuma isteğe
 bağlı, .NET 10 tabanlı ACadSharp yan sürecidir; hedef işletim sistemi ve
 mimari için ayrıca yayımlanıp doğrulanması gerekir. macOS dışındaki gerçek
 GUI ve paketli DWG okuyucu platform doğrulaması yapılmadan desteklenmiş
