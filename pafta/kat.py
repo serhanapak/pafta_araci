@@ -1156,8 +1156,8 @@ class KatPaftasi:
             # file carrying 2 409 unused block definitions. Only the region
             # path is allowed: it analyses an isolated copy and never writes
             # to the source document, which the caller keeps using.
-            if self.analiz_bolgesi is None:
-                raise ValueError("kaynak_belge yalnızca analiz bölgesiyle kullanılabilir")
+            if self.analiz_bolgesi is None and not kapsam_onayli:
+                raise ValueError("kaynak_belge yalnızca analiz bölgesi veya tek plan beyanıyla kullanılabilir")
             if self.dosya_yolu.suffix.lower() == ".dwg":
                 self.dwg_okuyucu = "acadsharp"
                 self.dwg_okuyucu_ozeti = kaynak_belge_ozeti
@@ -1219,6 +1219,9 @@ class KatPaftasi:
             if kapsam is not None:
                 self.analiz_bolgesi = kapsam
                 self.bolge_kaynagi = "TEK_PLAN_BEYANI_TUM_CIZIM"
+        if kaynak_belge is not None and self.analiz_bolgesi is None:
+            # Without a region the engine would write into this document.
+            raise ValueError("Paylaşılan belgede çizim kapsamı belirlenemedi; analiz durduruldu")
         katmanlar = (
             katman_tani(self.doc, self.secimler).katmanlar if self.analiz_bolgesi is None else None
         )

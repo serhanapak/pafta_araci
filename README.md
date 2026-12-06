@@ -123,7 +123,8 @@ print(report.guvenilir_kiris_sayisi, "paired beam candidates")
 ```
 
 A Qt desktop interface is available with `pip install -e ".[gui]"` and
-`pafta-gui` (region selection and two-point calibration).
+`pafta-gui`: select a region around one floor plan (or declare that the whole
+file is one plan), choose the unit or calibrate with two points, analyse.
 
 Measuring accuracy on your own drawing: mark ground truth in AutoCAD with
 [`tools/gt_isaretle.lsp`](tools/gt_isaretle.lsp), then run
@@ -176,7 +177,7 @@ physical checks run only when the unit and the drawing scope are established.
 ## Tests
 
 ```bash
-pytest              # 732 unit and synthetic regression tests (~11 s)
+pytest              # 733 unit and synthetic regression tests (~11 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~8 min)
 ```
 

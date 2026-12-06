@@ -78,3 +78,19 @@ def test_paylasilan_belge_bolgesiz_reddedilir(tmp_path):
     _plan(src)
     with pytest.raises(ValueError):
         KatPaftasi(src, birim_zorla="cm", kaynak_belge=ezdxf.readfile(src))
+
+
+def test_paylasilan_belge_tek_plan_beyani(tmp_path):
+    src = tmp_path / "plan.dxf"
+    _plan(src)
+    secim = {"KOLON": ["KOLON"], "KIRIS": ["KIRIS"], "PERDE": [], "AKS": []}
+    with KatPaftasi(src, birim_zorla="cm", secimler=secim, kapsam_onayli=True) as sheet:
+        expected = _rapor(sheet.temizle(tmp_path / "out.dxf"))
+    shared = ezdxf.readfile(src)
+    before = _icerik(shared)
+    with KatPaftasi(src, birim_zorla="cm", secimler=secim, kapsam_onayli=True,
+                    kaynak_belge=shared) as sheet:
+        report = sheet.temizle(tmp_path / "out.dxf")
+    assert _rapor(report) == expected
+    assert any(b.kod == "TEK_PLAN_TUM_CIZIM_BOLGESI" for b in report.bulgular)
+    assert _icerik(shared) == before

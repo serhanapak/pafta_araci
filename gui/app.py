@@ -1290,7 +1290,7 @@ class AnalysisWorker(QThread):
     def __init__(self, source: str, region: tuple[float, float, float, float], unit: str | None,
                  parent=None, calibration=None, secimler=None, tahmini_aks_uret=False,
                  *, analysis_source: str | None = None, expected_sha256: str | None = None,
-                 parsed_document=None, reader_summary=None):
+                 parsed_document=None, reader_summary=None, whole_plan: bool = False):
         super().__init__(parent)
         self.source, self.region, self.unit = source, region, unit
         # The display copy, parsed once at load from the verified snapshot.
@@ -1298,6 +1298,9 @@ class AnalysisWorker(QThread):
         # sheets with many unused blocks) is skipped.
         self.parsed_document = parsed_document
         self.reader_summary = reader_summary
+        # User statement "this file is one floor plan": the engine uses the
+        # padded drawing extents as the region (TEK_PLAN_BEYANI_TUM_CIZIM).
+        self.whole_plan = bool(whole_plan)
         self.analysis_source = analysis_source or source
         self.expected_sha256 = expected_sha256
         self.calibration = calibration
@@ -1343,6 +1346,7 @@ class AnalysisWorker(QThread):
                             kalibrasyon_sonucu=self.calibration,
                             iptal_kontrol=lambda: self.cancel_requested,
                             kaynak_belge=self.parsed_document,
+                            kapsam_onayli=self.whole_plan,
                             kaynak_belge_ozeti=self.reader_summary) as drawing:
                 report = drawing.temizle(output)
                 if self._cancel_at_boundary():
@@ -1761,8 +1765,15 @@ class MainWindow(QMainWindow):
         self.analyze_action = QAction("Analyze selected region", self)
         self.analyze_action.setToolTip("Run the existing analysis engine without blocking the interface")
         self.analyze_action.setStatusTip(self.analyze_action.toolTip())
-        self.analyze_action.triggered.connect(self._start_analysis)
+        self.analyze_action.triggered.connect(lambda _checked=False: self._start_analysis())
         analysis_menu.addAction(self.analyze_action)
+        self.analyze_whole_action = QAction("Analyze whole drawing as one floor plan", self)
+        self.analyze_whole_action.setToolTip(
+            "Use when the file contains a single floor plan only (no sections or details); "
+            "no region selection needed")
+        self.analyze_whole_action.setStatusTip(self.analyze_whole_action.toolTip())
+        self.analyze_whole_action.triggered.connect(lambda _checked=False: self._start_analysis(whole_plan=True))
+        analysis_menu.addAction(self.analyze_whole_action)
         analysis_menu.addAction(self.cancel_analysis_action)
         self.estimated_axes_action = QAction("Write estimated axes to DXF (AKS_TAHMIN)", self)
         self.estimated_axes_action.setCheckable(True)
@@ -1819,14 +1830,23 @@ class MainWindow(QMainWindow):
         analysis_toolbar.setObjectName("analysisToolbar")
         analysis_toolbar.setMovable(True)
         analysis_toolbar.setIconSize(QSize(18, 18))
-        analysis_toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        # The main workflow (region → analyse) must be readable without
+        # hovering: icon plus a short label.
+        analysis_toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.select_region_action.setIcon(_technical_icon("region", icon_color))
         self.analyze_action.setIcon(_technical_icon("analyze", icon_color))
         self.calibrate_action.setIcon(_technical_icon("scale", icon_color))
         self.reset_calibration_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogResetButton))
         self.select_region_action.setToolTip("Select analysis region (drag rectangle)")
+        self.analyze_whole_action.setIcon(_technical_icon("fit", icon_color))
+        self.select_region_action.setIconText("1 · Select region")
+        self.analyze_action.setIconText("2 · Analyze region")
+        self.analyze_whole_action.setIconText("Whole drawing = one plan")
+        self.calibrate_action.setIconText("Calibrate")
+        self.reset_calibration_action.setIconText("Clear calibration")
         analysis_toolbar.addAction(self.select_region_action)
         analysis_toolbar.addAction(self.analyze_action)
+        analysis_toolbar.addAction(self.analyze_whole_action)
         analysis_toolbar.addAction(self.calibrate_action)
         analysis_toolbar.addAction(self.reset_calibration_action)
         analysis_toolbar.addSeparator()
@@ -2003,6 +2023,7 @@ class MainWindow(QMainWindow):
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
         self.analyze_action.setEnabled(True)
+        self.analyze_whole_action.setEnabled(True)
         self.statusBar().showMessage(message, 8000)
 
     def _clear_active_calibration(self):
@@ -2412,8 +2433,8 @@ class MainWindow(QMainWindow):
             self.scene.removeItem(self._region_overlay)
             self._region_overlay = None
         warnings = sum(self._unsupported.values())
-        next_step = ("Next: Analysis → Select analysis region and drag around one floor plan, "
-                     "choose the unit, then Analysis → Analyze selected region")
+        next_step = ("Next: choose the unit, then Analysis → Select analysis region around one floor plan "
+                     "and Analyze selected region (or Analyze whole drawing if the file is a single plan)")
         self.statusBar().showMessage(
             f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s · "
             f"{warnings} unsupported/unrendered entity instances · {next_step}" if warnings else
@@ -2458,14 +2479,25 @@ class MainWindow(QMainWindow):
         self.select_region_action.setChecked(False)
         self.statusBar().showMessage("Analysis region selected in WCS coordinates", 5000)
 
-    def _start_analysis(self):
+    def _start_analysis(self, whole_plan: bool = False):
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             return
         if not self._file_path:
             self.statusBar().showMessage("Open a DXF or DWG before analysis", 5000)
             return
-        if self._region_bounds is None:
-            self.statusBar().showMessage("Select a rectangular analysis region first", 6000)
+        if whole_plan and self._calibration_result is not None:
+            self.statusBar().showMessage(
+                "Calibration belongs to a selected region; clear it or analyse that region", 8000)
+            return
+        if whole_plan and self._region_overlay is not None:
+            self.scene.removeItem(self._region_overlay)
+            self._region_overlay = None
+            self._region_bounds = None
+            self.region_label.setText("Region: whole drawing (single floor plan)")
+        if self._region_bounds is None and not whole_plan:
+            self.statusBar().showMessage(
+                "Select a rectangular analysis region first, or use Analysis → Analyze whole drawing "
+                "as one floor plan", 8000)
             return
         calibration = self._calibration_result
         if calibration is not None and calibration.olcek_modeli is None:
@@ -2477,6 +2509,7 @@ class MainWindow(QMainWindow):
             return
         unit = None if calibration is not None else self.unit_combo.currentData()
         self.analyze_action.setEnabled(False)
+        self.analyze_whole_action.setEnabled(False)
         self._clear_analysis_output()
         self._last_report = None
         self._last_axis_report = None
@@ -2499,6 +2532,7 @@ class MainWindow(QMainWindow):
             expected_sha256=self._source_sha256,
             parsed_document=self._doc_for_color,
             reader_summary=self._reader_summary,
+            whole_plan=whole_plan,
         )
         self._analysis_worker.completed.connect(self._analysis_completed)
         self._analysis_worker.failed.connect(self._analysis_failed)
@@ -2571,6 +2605,7 @@ class MainWindow(QMainWindow):
 
     def _analysis_finished(self):
         self.analyze_action.setEnabled(True)
+        self.analyze_whole_action.setEnabled(True)
         self.cancel_analysis_action.setEnabled(False)
         worker, self._analysis_worker = self._analysis_worker, None
         if worker is not None:
@@ -2909,6 +2944,8 @@ class MainWindow(QMainWindow):
         self._apply_source_dimming()
         if self._region_overlay is not None:
             self._fit_view_to_bounds(self._region_overlay.sceneBoundingRect(), padding_ratio=0.04)
+        else:
+            self.fit_drawing()
         self.statusBar().showMessage("Analysis complete · candidate semantics and unit warnings are shown below", 8000)
 
     def _append_result_row(self, category, result, status, source, details, *,
