@@ -182,6 +182,97 @@ def bolge_dogrula(bolge):
     return values
 
 
+def _blok_yaprak_sayimi(doc, name, stack, _cache=None):
+    """Leaf types a reference to ``name`` expands to, counted on the definition.
+
+    Mirrors ``_yapraklari_ac`` + ezdxf virtual entities for the plain case
+    (ATTDEF skipped, nested arrays multiplied). Returns None whenever the
+    expansion could drop or reroute entities - non-uniform or invalid scale,
+    XCLIP, cycles, depth - so the caller explodes exactly instead.
+    """
+    from ezdxf.xclip import XClip
+
+    if name in stack or len(stack) + 1 >= AZAMI_INSERT_DERINLIGI:
+        return None
+    block = doc.blocks.get(name)
+    if block is None:
+        return None
+    sayim = Counter()
+    for e in block:
+        typ = e.dxftype()
+        if typ == "ATTDEF":
+            continue
+        if typ != "INSERT":
+            sayim[typ] += 1
+            continue
+        try:
+            sx, sy, sz = (float(e.dxf.get(k, 1)) for k in ("xscale", "yscale", "zscale"))
+            if not (math.isclose(abs(sx), abs(sy), rel_tol=1e-9) and math.isclose(abs(sx), abs(sz), rel_tol=1e-9)
+                    and math.isfinite(sx) and abs(sx) >= 1e-12):
+                return None
+            if XClip(e).has_clipping_path or e.attribs:
+                return None
+            alt = _blok_yaprak_sayimi(doc, str(e.dxf.name), (*stack, name))
+        except Exception:
+            return None
+        if alt is None:
+            return None
+        for t, n in alt.items():
+            sayim[t] += n * max(1, e.mcount)
+    return sayim
+
+
+def _kesin_disarida(entity, typ, xmin, ymin, xmax, ymax) -> bool:
+    """Cheap, conservative test: True only if the entity surely misses the region.
+
+    A whole-project sheet has ~150k entities and nearly all lie outside a
+    selected plan; ezdxf's general bbox costs ~40 us each. The boxes here
+    are supersets of the true extents, so an entity is never wrongly
+    excluded; whatever this cannot decide goes through the exact path.
+    """
+    try:
+        dxf = entity.dxf
+        if typ == "LINE":
+            a, b = dxf.start, dxf.end
+            x0, x1 = min(a.x, b.x), max(a.x, b.x)
+            y0, y1 = min(a.y, b.y), max(a.y, b.y)
+        elif typ in ("CIRCLE", "ARC"):
+            c, r = dxf.center, abs(float(dxf.radius))
+            if any(abs(v) > 1e-12 for v in dxf.extrusion[:2]):
+                return False  # tilted OCS: leave to the exact path
+            x0, x1, y0, y1 = c.x - r, c.x + r, c.y - r, c.y + r
+            if dxf.extrusion[2] < 0:
+                x0, x1 = -x1, -x0
+        elif typ == "LWPOLYLINE":
+            if any(abs(v) > 1e-12 for v in dxf.extrusion[:2]) or dxf.extrusion[2] < 0:
+                return False
+            pts = entity.get_points("xyb")
+            if not pts or any(p[2] for p in pts):
+                return False  # bulges bow outside the vertices
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        elif typ == "TEXT":
+            ext = dxf.extrusion
+            if abs(ext[0]) > 1e-12 or abs(ext[1]) > 1e-12 or ext[2] <= 0:
+                return False  # insert is in OCS (mirrored or tilted text)
+            p = dxf.insert
+            # Any alignment, rotation, width factor up to 3 and oblique text
+            # stays within this many heights of its insertion point.
+            h = abs(float(dxf.get("height", 1.0))) * (3 * max(1, len(dxf.text)) * max(1.0, abs(float(dxf.get("width", 1.0)))) + 3)
+            x0, x1, y0, y1 = p.x - h, p.x + h, p.y - h, p.y + h
+            a = dxf.get("align_point")
+            if a is not None:
+                x0, x1, y0, y1 = min(x0, a.x - h), max(x1, a.x + h), min(y0, a.y - h), max(y1, a.y + h)
+        else:
+            return False
+    except Exception:
+        return False
+    if not all(math.isfinite(v) for v in (x0, x1, y0, y1)):
+        return False
+    return x1 < xmin or x0 > xmax or y1 < ymin or y0 > ymax
+
+
 def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
     """Tam içerme: kesişen, hesaplanamayan ve desteklenmeyen nesneler dışlanır."""
     xmin, ymin, xmax, ymax = bolge
@@ -257,6 +348,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
         if typ not in DESTEKLENEN:
             discard(entity, "desteklenmeyen", parent)
             return
+        if _kesin_disarida(entity, typ, xmin, ymin, xmax, ymax):
+            discard(entity, "tamamen_disarida", parent)
+            return
         try:
             bounds = bbox.extents([entity], fast=True)
             if not bounds.has_data:
@@ -298,6 +392,62 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             else:
                 discard(entity, "siniri_kesen", parent)
 
+    blok_sinirlari = {}
+    blok_yaprak_turleri = {}
+
+    def yaprak_turleri(ref):
+        """Leaf entity types of one reference, counted once per block definition."""
+        name = ref.dxf.name
+        if name not in blok_yaprak_turleri:
+            sayim = _blok_yaprak_sayimi(doc, name, ())
+            if sayim is not None:
+                blok_yaprak_turleri[name] = sayim
+                return sayim
+            leaves = []
+            try:
+                _yapraklari_ac(ref, "0", (), False, (str(name),), leaves,
+                               lambda e, reason: None, lambda e, reason, zincir: None)
+            except Exception:
+                blok_yaprak_turleri[name] = None
+            else:
+                blok_yaprak_turleri[name] = Counter(leaf.dxftype() for leaf, _l, _c, _n in leaves)
+        return blok_yaprak_turleri[name]
+
+    def insert_kesin_disarida(ref):
+        """True only when a generous box around the whole reference misses the region.
+
+        Block extents are computed once per definition; the 8 corners are
+        transformed by the reference matrix, so rotation and mirroring stay
+        conservative. Anything uncertain returns False and takes the exact
+        leaf-by-leaf path below.
+        """
+        name = ref.dxf.name
+        if name not in blok_sinirlari:
+            try:
+                b = bbox.extents(doc.blocks.get(name), fast=True)
+                blok_sinirlari[name] = (b.extmin, b.extmax) if b.has_data else None
+            except Exception:
+                blok_sinirlari[name] = None
+        kutu = blok_sinirlari[name]
+        if kutu is None:
+            return False
+        try:
+            lo, hi = kutu
+            pay_x = 0.05 * (hi.x - lo.x) + 1e-9 * max(1.0, abs(lo.x), abs(hi.x))
+            pay_y = 0.05 * (hi.y - lo.y) + 1e-9 * max(1.0, abs(lo.y), abs(hi.y))
+            pay_z = 0.05 * (hi.z - lo.z)
+            m = ref.matrix44()
+            koseler = list(m.transform_vertices(
+                (x, y, z) for x in (lo.x - pay_x, hi.x + pay_x)
+                for y in (lo.y - pay_y, hi.y + pay_y) for z in (lo.z - pay_z, hi.z + pay_z)))
+        except Exception:
+            return False
+        xs = [v.x for v in koseler]
+        ys = [v.y for v in koseler]
+        if not all(math.isfinite(v) for v in (*xs, *ys)):
+            return False
+        return max(xs) < xmin or min(xs) > xmax or max(ys) < ymin or min(ys) > ymax
+
     for entity in doc.modelspace():
         if entity.dxftype() != "INSERT":
             add(entity, target.modelspace())
@@ -336,6 +486,16 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                 "yerlesim_satir": row,
                 "yerlesim_sutun": col,
             }
+            turler = yaprak_turleri(ref) if insert_kesin_disarida(ref) else None
+            if turler is not None:
+                # Whole reference outside: its leaves are counted by type as
+                # before, without per-leaf transforms and boxes (~250k on a
+                # whole-project file). One traceability record per reference.
+                for typ, n in turler.items():
+                    omitted[typ] += n
+                    details["tamamen_disarida" if typ in DESTEKLENEN else "desteklenmeyen"] += n
+                record(ref, "insert_tamamen_disarida", entity, placement=placement)
+                continue
             block = target.blocks.new_anonymous_block()
             def skipped(e, reason):
                 discard(e, "insert_donusumu_desteklenmiyor", entity, placement)

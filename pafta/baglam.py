@@ -801,9 +801,20 @@ def line_intersects_box(points, box, tolerance=0.0):
     return True
 
 
-def source_context_annotations_near_box(doc, box):
-    """Return source annotation facts near a geometric envelope, without deciding type."""
-    return _context_annotations_for_box(_source_context_annotation_observations(doc), box)
+def source_context_annotations_near_box(doc, box, observations=None):
+    """Return source annotation facts near a geometric envelope, without deciding type.
+
+    ``observations`` from ``source_context_annotation_observations(doc)`` may be
+    passed when many boxes are queried against one unchanged document; the
+    texts are then read and classified once instead of once per box.
+    """
+    if observations is None:
+        observations = _source_context_annotation_observations(doc)
+    return _context_annotations_for_box(observations, box)
+
+
+def source_context_annotation_observations(doc):
+    return _source_context_annotation_observations(doc)
 
 
 def _source_context_annotation_observations(doc):
@@ -847,6 +858,6 @@ def _context_annotations_for_box(observations, box):
         distance = math.hypot(dx, dy)
         if distance <= 3.0 * diagonal:
             evidence.append({
-                **annotation, "distance_to_geometry_raw": distance,
+                **annotation, "wcs": list(point), "distance_to_geometry_raw": distance,
             })
     return sorted(evidence, key=lambda item: (item["distance_to_geometry_raw"], item["handle"]))

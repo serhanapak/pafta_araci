@@ -360,10 +360,36 @@ def _box_gap(point, box):
     return math.hypot(dx, dy)
 
 
+def _cell_component_groups(occupied, anchors, anchor_components):
+    """Per cell: (component, union box, member boxes) for the gap query below."""
+    groups = {}
+    for key, indices in occupied.items():
+        by_component = defaultdict(list)
+        for anchor_index in indices:
+            component_index = anchor_components.get(anchor_index)
+            if component_index is not None:
+                by_component[component_index].append(anchors[anchor_index]["extent"])
+        groups[key] = [
+            (component_index,
+             (min(b[0] for b in boxes), min(b[1] for b in boxes),
+              max(b[2] for b in boxes), max(b[3] for b in boxes)),
+             boxes)
+            for component_index, boxes in by_component.items()
+        ]
+    return groups
+
+
 def _nearest_component_gaps(point, occupied, anchors, anchor_components, cell, origin,
                             max_search_cells, ambiguity_distance, max_anchor_radius,
-                            component_count):
-    """Find nearby source components with one shared expanding-grid query."""
+                            component_count, cell_groups=None):
+    """Find nearby source components with one shared expanding-grid query.
+
+    With ``cell_groups`` the member boxes of one component in one cell are
+    skipped when the gap to their union box already cannot beat that
+    component's best gap; the minima, and so the result, are unchanged.
+    """
+    if cell_groups is None:
+        cell_groups = _cell_component_groups(occupied, anchors, anchor_components)
     x, y = point
     ix = math.floor((x - origin[0]) / cell)
     iy = math.floor((y - origin[1]) / cell)
@@ -374,13 +400,15 @@ def _nearest_component_gaps(point, occupied, anchors, anchor_components, cell, o
             for dy in range(-radius, radius + 1):
                 if radius and abs(dx) != radius and abs(dy) != radius:
                     continue
-                for anchor_index in occupied.get((ix + dx, iy + dy), ()):
-                    component_index = anchor_components.get(anchor_index)
-                    if component_index is None:
+                for component_index, union, boxes in cell_groups.get((ix + dx, iy + dy), ()):
+                    best = best_by_component.get(component_index, math.inf)
+                    if _box_gap(point, union) >= best:
                         continue
-                    gap = _box_gap(point, anchors[anchor_index]["extent"])
-                    if gap < best_by_component.get(component_index, math.inf):
-                        best_by_component[component_index] = gap
+                    for box in boxes:
+                        gap = _box_gap(point, box)
+                        if gap < best:
+                            best = gap
+                    best_by_component[component_index] = best
         if best_by_component:
             left, bottom = origin[0] + (ix - radius) * cell, origin[1] + (iy - radius) * cell
             right, top = origin[0] + (ix + radius + 1) * cell, origin[1] + (iy + radius + 1) * cell
@@ -635,6 +663,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
             if _region_relation(bridge["extent"], component["box"]) != "BOLGE_DISI"
         ]
 
+    cell_groups = _cell_component_groups(occupied, anchors, anchor_components)
     attached_annotations = defaultdict(list)
     attached_structural_labels = defaultdict(list)
     unassigned = []
@@ -650,6 +679,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
         ranked, certified = _nearest_component_gaps(
             point, occupied, anchors, anchor_components, cell, (min_x, min_y),
             proximity_search_limit, ambiguity_distance, max_anchor_radius, len(components),
+            cell_groups,
         )
         if not ranked or ranked[0][0] > max_gap:
             unassigned.append({**annotation, "association": "UNASSIGNED_CONTEXT",
@@ -686,6 +716,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
         ranked, certified = _nearest_component_gaps(
             point, occupied, anchors, anchor_components, cell, (min_x, min_y),
             proximity_search_limit, ambiguity_distance, max_anchor_radius, len(components),
+            cell_groups,
         )
         if not ranked or ranked[0][0] > max_gap or not certified:
             continue

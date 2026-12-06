@@ -38,6 +38,7 @@ from pafta.geometri import (
 )
 from pafta.baglam import (
     dimension_scale_contexts, line_intersects_box, source_context_annotations_near_box,
+    source_context_annotation_observations,
 )
 from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
@@ -665,6 +666,14 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
     isolated = hasattr(doc, '_bolge_kaynak_handle')
     layers = {x.upper() for x in kolon_katmanlari}
     semantic_source = source_doc if source_doc is not None else doc
+    # Read-only source: classify its annotations once for every box below.
+    context_observations = None
+
+    def context_notes_near(box):
+        nonlocal context_observations
+        if context_observations is None:
+            context_observations = source_context_annotation_observations(semantic_source)
+        return source_context_annotations_near_box(semantic_source, box, context_observations)
     headings = _dikey_semantik_haritasi(semantic_source)
     section_class_profile = _dikey_detay_boyut_sinif_profili(headings)
     beam_label_handles = {
@@ -747,8 +756,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         shape_code, shape_confidence = _dikey_sekil_kodu(k)
         semantic_label = semantic_labels.get(candidate_index)
         beam_connections = _dikey_kiris_baglantilari(k, kiris_adaylari)
-        context_notes = (source_context_annotations_near_box(semantic_source, k.kutu)
-                         if k.kutu else [])
+        context_notes = context_notes_near(k.kutu) if k.kutu else []
         semantic_evidence = None
         if semantic_label:
             matching_headings = headings.get(semantic_label['code'], [])
@@ -1037,8 +1045,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         identity_ok = bool(source_child_handle) and (
             not p.kaynak_insert_handle or bool(source_parent_handle)
         ) and links_complete
-        wall_context_notes = (source_context_annotations_near_box(semantic_source, p.kutu)
-                              if p.kutu else [])
+        wall_context_notes = context_notes_near(p.kutu) if p.kutu else []
         # PerdeBilgi.handle historically identifies the child geometry, so
         # keep that meaning while exposing analysis_handle separately.
         result.append({'handle':source_child_handle,

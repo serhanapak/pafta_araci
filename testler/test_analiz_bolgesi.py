@@ -267,3 +267,21 @@ def test_insert_kiris_katman_sifir_devralinir(tmp_path):
     assert tuple(line.dxf.start)[:2] == pytest.approx((1000, 1000))
     assert tuple(line.dxf.end)[:2] == pytest.approx((1000, 500))
     assert kp.temizle(tmp_path / 'out.dxf').kiris_sayisi == 1
+
+
+def test_hizli_disarida_testi_ayna_ocs_metni_kaybetmez():
+    """A mirrored TEXT's insert is in OCS (x negated); the cheap outside test
+    must not drop it. Regression from the real-sheet mirror variant."""
+    from pafta.bolge import bolge_belgesi_olustur, _kesin_disarida
+
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    metin = msp.add_text("K101 25/50", height=10, dxfattribs={"insert": (-1000, 50), "extrusion": (0, 0, -1)})
+    yay = msp.add_arc((-1000, 50), 5, 0, 90, dxfattribs={"extrusion": (0, 0, -1)})
+    # In WCS both sit at x=+1000 (the text runs leftwards), inside the region;
+    # read as WCS, the OCS insert would be ~2000 units outside it.
+    bolge = (800, -50, 1200, 150)
+    assert not _kesin_disarida(metin, "TEXT", *bolge)
+    assert not _kesin_disarida(yay, "ARC", *bolge)
+    _, bilgi = bolge_belgesi_olustur(doc, bolge)
+    assert bilgi["alinan_turler"].get("TEXT") == 1 and bilgi["alinan_turler"].get("ARC") == 1
