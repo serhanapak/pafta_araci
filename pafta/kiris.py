@@ -1571,6 +1571,32 @@ def _text_yonlu_kutu_wcs(entity):
         return None
 
 
+# Glyph paths of a text string at its origin, before placement. A sheet
+# repeats the same strings many times (G02: 12 977 envelope requests, 2 864
+# distinct strings); rendering glyphs dominated the label stage. Placement is
+# applied per entity, exactly as text2path.make_path_from_entity does.
+_YEREL_METIN_YOLLARI: dict = {}
+_YEREL_METIN_YOLU_SINIRI = 50_000
+
+
+def _text_yolu_wcs(entity):
+    """``text2path.make_path_from_entity`` with the unplaced path cached."""
+    text = entity.plain_text()
+    face = ezdxf_fonts.get_font_face(entity.font_name())
+    size = entity.dxf.height
+    align = entity.get_align_enum()
+    length = entity.fit_length()
+    key = (text, face, size, align, length)
+    local = _YEREL_METIN_YOLLARI.get(key)
+    if local is None:
+        local = text2path.make_path_from_str(text, face, size=size, align=align, length=length)
+        if len(_YEREL_METIN_YOLLARI) >= _YEREL_METIN_YOLU_SINIRI:
+            _YEREL_METIN_YOLLARI.clear()
+        _YEREL_METIN_YOLLARI[key] = local
+    # transform() returns a new path; the cached one is never modified.
+    return local.transform(entity.wcs_transformation_matrix())
+
+
 def _text_kontrol_zarfi_wcs(entity):
     """Return an approximate WCS glyph-control envelope for direct TEXT.
 
@@ -1600,7 +1626,7 @@ def _text_kontrol_zarfi_wcs(entity):
         # OCS text is intentionally left unresolved by this review geometry.
         if abs(extrusion[0]) > 1e-9 or abs(extrusion[1]) > 1e-9 or abs(abs(extrusion[2]) - 1) > 1e-9:
             return None
-        path = text2path.make_path_from_entity(entity)
+        path = _text_yolu_wcs(entity)
         vertices = list(path.control_vertices())
         if not vertices:
             return None
