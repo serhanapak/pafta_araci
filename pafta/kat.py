@@ -25,7 +25,9 @@ from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.bolge import (
-    TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula, tasiyici_insert_var_mi,
+    TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula,
+    bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
+    tasiyici_insert_var_mi,
 )
 from pafta.geometri import (
     metin_wcs_noktasi,
@@ -1163,6 +1165,7 @@ class KatPaftasi:
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)
+            handle_uzayini_ayir(ham_doc, yeni_doc)
             importer = Importer(ham_doc, yeni_doc)
             source_handle_map = {}
             source_insert_map = {}
@@ -1874,6 +1877,7 @@ class KatPaftasi:
 
         self._cizim_ici_olculeri_ekle(rapor)
         guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
         return rapor
 
@@ -1986,6 +1990,7 @@ class KatPaftasi:
                 rapor.bulgular.append(
                     Bulgu("KOLON_BULUNAMADI", "HATA", "Kaynak aks ve aks tahmini için kolon bulunamadı")
                 )
+                bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
                 self.son_rapor = rapor
                 return rapor
             aks_sonuc = akslari_isle(
@@ -2049,6 +2054,7 @@ class KatPaftasi:
         self._iptal_kontrol_et()
         self._cizim_ici_olculeri_ekle(rapor)
         guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
         return rapor
 

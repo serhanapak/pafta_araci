@@ -89,6 +89,30 @@ def _kolon_ayak_izi_sayisi(entities):
     return len({find(i) for i in range(len(boxes))})
 
 
+def handle_uzayini_ayir(source, target):
+    """Start target handles above every source handle.
+
+    Analysis documents get fresh handles. Starting them at 1 made an
+    analysis handle equal an unrelated source handle, so a reported handle
+    could select a different object in the source drawing. Disjoint ranges
+    keep every reported handle unambiguous.
+    """
+    highest = 0
+    try:
+        highest = int(str(source.header.get("$HANDSEED", "0")), 16)
+    except (TypeError, ValueError):
+        pass
+    for handle in source.entitydb.keys():
+        try:
+            highest = max(highest, int(handle, 16))
+        except (TypeError, ValueError):
+            continue
+    current = int(str(target.entitydb.handles), 16)
+    start = max(current, highest + 1)
+    target.entitydb.handles.reset("%X" % start)
+    target._analiz_handle_tabani = start
+
+
 def tasiyici_insert_var_mi(doc, kolon_katmanlari):
     """Is any modelspace INSERT a container (whole plan wrapped in a block)?
 
@@ -134,6 +158,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
     """Tam içerme: kesişen, hesaplanamayan ve desteklenmeyen nesneler dışlanır."""
     xmin, ymin, xmax, ymax = bolge
     target = ezdxf.new(doc.dxfversion if doc.dxfversion >= "AC1015" else "AC1015")
+    handle_uzayini_ayir(doc, target)
     target._bolge_kaynak_handle = {}
     # Synthetic INSERT handles in the isolated document are implementation
     # details. Keep their relation to the original INSERT separately.
@@ -347,6 +372,44 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                         "XCLIP içeren INSERT bölgede çözülmez; iç içe INSERT en fazla 16 seviye açılır",
                         "Modelspace dışındaki layout ve çizim yöneticisi metadata'sı kopyalanmaz",
                     ]}
+
+
+def bulgu_handlelarini_kaynaga_cevir(bulgular, analysis_doc):
+    """Report source handles in findings raised on an analysis copy.
+
+    A handle the analysis document copied from the source is replaced by the
+    source handle (the copy stays in ``detay['analiz_handle']``). A handle of
+    an entity created during analysis has no source counterpart: it is moved
+    to ``detay`` and no source handle is claimed. Other handles already are
+    source handles and are kept.
+    """
+    base = getattr(analysis_doc, "_analiz_handle_tabani", None)
+    if base is None:
+        return
+    aliases = getattr(analysis_doc, "_bolge_kaynak_handle", {})
+    inserts = getattr(analysis_doc, "_bolge_kaynak_insert", {})
+    for bulgu in bulgular:
+        handle = bulgu.handle
+        if not handle:
+            continue
+        try:
+            value = int(str(handle), 16)
+        except ValueError:
+            continue
+        if value < base:
+            continue
+        detay = {**(bulgu.detay or {}), "analiz_handle": handle}
+        if handle in aliases:
+            bulgu.handle = aliases[handle]
+            insert = inserts.get(handle)
+            if insert and insert.get("kaynak_insert_handle"):
+                detay.setdefault("kaynak_insert_handle", insert["kaynak_insert_handle"])
+        elif handle in inserts and inserts[handle].get("kaynak_insert_handle"):
+            bulgu.handle = inserts[handle]["kaynak_insert_handle"]
+        else:
+            bulgu.handle = None
+            detay["kaynak_handle_durumu"] = "ANALIZ_KOPYASINDA_URETILDI"
+        bulgu.detay = detay
 
 
 class _EkMetinliModelspace:

@@ -547,7 +547,16 @@ başarısız, yeni kodda başarılı olduğu ayrı bir kopyada doğrulandı.
 
 ### Açık kalanlar
 - G02 (cm zorlamalı) eski ve yeni kodda 30 dk'yı aşıyor; performans incelenmeli.
-- Bulgu handle'ları bölge/düzleştirme belgesinde analiz kopyasının handle'ı olabiliyor ve
-  kaynakta başka bir nesneye denk gelebiliyor (G01 zemin bölge: 17 bulgu). Sıradaki iş.
 
-Test paketi: 723 passed (varsayılan).
+### Bulgu handle'ları (aynı tur, ikinci commit)
+Bölge/düzleştirme belgesinin handle'ları 1'den başlıyordu; bulgulardaki analiz handle'ı
+kaynak paftada başka bir nesneye denk geliyordu (G01 zemin bölge analizi: 30 bulgudan 17'si,
+hepsi `FIZIKSEL_ON_KONTROL_BIRIM_CELISKISI`). Düzeltme: analiz belgesi handle'ları kaynağın en
+büyük handle'ının üstünden başlar (çakışma imkânsız); rapor sonunda kopyadan gelen handle kaynak
+handle'a çevrilir (`detay.analiz_handle` korunur, blok içinden gelenlerde `kaynak_insert_handle`),
+analizde üretilen nesneler için kaynak handle iddia edilmez (`ANALIZ_KOPYASINDA_URETILDI`).
+Sonra: G01 zemin'de handle'lı 22 bulgunun 22'si kaynakta var. Testler: `test_bulgu_handle_kaynak.py`.
+Not: bulgunun kaynakta *doğru* nesneyi (ör. kolon katmanı) gösterdiğinin gerçek paftada ayrıca
+sayılması, bilgisayar aşırı ısındığı için yarıda kesildi; sıradaki ilk iş.
+
+Test paketi: 727 passed (varsayılan).
