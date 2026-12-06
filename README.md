@@ -114,6 +114,8 @@ Full audit trail, including what failed and how it was fixed:
 | Full structural sheet G01 | 38k entities + 59k inside blocks | 38 s |
 | Full mixed sheet G02 | 155k entities + 91k inside blocks | 382 s (was > 58 min) |
 | One plan selected on G02 | same file, one floor region | 17 s (was 35 s) |
+| Desktop analysis of that plan (clean + axis pass) | same region | 25 s (was 31 s) |
+| Desktop analysis of one G01 plan (clean + axis pass) | one floor region | 11 s (was 14 s) |
 | Opening G02 in the viewer | DWG, 205k displayed entities | ~16 s; longest window freeze 1.4 s (was 4.8 s) |
 
 About a quarter of the full-sheet G02 time is DXF parsing in `ezdxf`. With

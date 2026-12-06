@@ -598,9 +598,20 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     def apply_matrices(point, matrices):
         return _transform_stack_point(point, matrices)
 
+    # The same INSERT is tested by the modelspace pass and again by the
+    # top-level block pass; its extents (the whole block) dominated the axis
+    # read on G02. Same entity, same transform stack: same answer.
+    region_cache = {}
+
     def region_intersects(entity, matrices):
         if bolge is None:
             return True
+        key = (id(entity), tuple(value for matrix in matrices for value in matrix))
+        if key not in region_cache:
+            region_cache[key] = (entity, _region_intersects(entity, matrices))
+        return region_cache[key][1]
+
+    def _region_intersects(entity, matrices):
         try:
             bounds = ezdxf_bbox.extents([entity], fast=True)
             if not bounds.has_data:
