@@ -959,3 +959,34 @@ Düzeltilmiş GT (54 + 24 = 78 kiriş açıklığı) ile geometrik kirişler: 77
 **Yanlılık notu:** GT'ye sonradan eklenen 24 kiriş, kullanıcının programın tespitlerini görerek verdiği kararlardır. Kullanıcı programın bulmadığı kirişleri ayrıca aramadı. Bu yüzden FN sayısı (1) yalnız ilk, bağımsız işaretlemeye göre geçerli. Programın da GT'nin de atladığı kirişler bu ölçümde görünmez.
 
 Ham sonuç (53/24/1) yukarıda olduğu gibi duruyor. `BELIRSIZ` güvenle verilen 20 ek aday incelenmedi.
+
+## §26 G09 holdout (farklı ofis): ilk ölçüm (kullanıcı GT'si, 2026-12-06)
+
+**Pafta:** İspanyolca statik pafta, metre birimli. 3.–7. kat kalıp planı işaretlendi. Bu paftaya göre hiçbir ayar yapılmadı. Sonuçlar `dogrulama/benchmark/G09_v1.json`, sınıflı GT kopyası `G09_gt_tbdy2018.dxf` (ikisi de özel).
+
+**GT'nin hazırlanışı:**
+- Kullanıcı 25 dikey eleman ve 57 kiriş işaretledi. Konsollar bu sefer işaretlendi; balkon konsolları "çık–git–dön" diye üç parça çizildi.
+- Ham çizimden çıkan kontrol 6 işaretsiz kiriş çifti ve 1 şüpheli nokta gösterdi. Kullanıcı `GTKONTROL` komutuyla baktı:
+  - 6 kirişi ekledi; toplam 63 kiriş.
+  - Şüpheli nokta C şeklindeki asansör perdesi çıktı; yerinde kaldı.
+- **Sınıflar:** 1 perde (C asansör perdesi) ve 24 kolon. Kolon kesitlerinin dış ölçüsü 50/50 ile 141/52 arası, oran en fazla 2,7. Sınıflama TBDY 2018 7.6.1.2 ölçütüyle yapıldı.
+
+**Programa verilen katmanlar:**
+- **Kolon:** `_E-Acotación`. Bu paftada kolonlar ölçülendirme katmanına çizilmiş; ayrı kolon katmanı yok.
+- **Kiriş:** `VIGAS`.
+- **Aks:** `Layer1`.
+
+**Sonuç:**
+
+| | GT | Tespit | TP | FP | FN |
+|---|---|---|---|---|---|
+| Dikey eleman | 25 | 26 | 25 | 1 | 0 |
+| Kiriş (geometrik) | 63 | 46 | 46 | 0 | 17 |
+| Kiriş (tüm adaylar) | 63 | 54 | 50 | 4 | 13 |
+
+- **Dikey elemanlar:** Hepsi bulundu, 1 fazla tespit var. Ortalama merkez hatası 7,4 cm.
+- **Sınıf:** Yalnız 8/25 doğru. 17 eleman `BELIRSIZ` kaldı; program sınıf vermedi.
+- **Kiriş:** Yanlış geometrik kiriş yok, ama 63 kirişin 17'si kaçırıldı. H01'den farklı bir tablo: orada sorun fazla tespitti, burada kaçırma.
+- **Genelleme:** Farklı ofisin paftasında dikey eleman bulma tutuyor. Sınıflama ve kiriş bulma zayıflıyor.
+
+**Sıradaki iş:** 17 `BELIRSIZ` ile 17 kaçan kirişin nedenini tanı amaçlı incelemek. Düzeltme yapılırsa G09'a göre ayar sayılır. Bu yüzden düzeltmeden sonra G09 artık holdout olarak raporlanamaz; ya yeni bir holdout gerekir ya da bu açıkça yazılır.
