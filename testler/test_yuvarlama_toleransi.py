@@ -95,3 +95,26 @@ def test_hata_isaretleri_kagit_olcekte_10_cm_arayla_ayri_cizilir():
                 Bulgu("X", "UYARI", "b", konum=(0.6 + 10 / OLCEK, 0.6)),
                 Bulgu("X", "UYARI", "c", konum=(0.6, 0.6))]
     assert hatalari_ciz(doc, doc.modelspace(), bulgular, ayar) == 2
+
+
+@pytest.mark.parametrize("noktalar", [
+    [(0, 0), (30, 0), (30, 70), (0, 70), (0, 0)],   # closing vertex repeated
+    [(0, 0), (30, 0), (30, 35), (30, 70), (0, 70)],  # mid-edge vertex
+])
+def test_blok_icindeki_fazla_koseli_dikdortgen_kolon_olculur(tmp_path, noktalar):
+    """The same outline is measured in modelspace; inside a block it was left
+    BELIRSIZ because only exactly four stored vertices were accepted."""
+    from pafta.kat import KatPaftasi
+
+    doc = ezdxf.new()
+    doc.layers.add("KOLON")
+    blok = doc.blocks.new("K")
+    blok.add_lwpolyline(noktalar, close=True, dxfattribs={"layer": "KOLON"})
+    for i in range(3):
+        doc.modelspace().add_blockref("K", (i * 500, 0), dxfattribs={"layer": "KOLON"})
+    src = tmp_path / "b.dxf"
+    doc.saveas(src)
+    rapor = KatPaftasi(str(src), birim_zorla="cm", kapsam_onayli=True,
+                       secimler={"KOLON": ["KOLON"]}).temizle(tmp_path / "o.dxf")
+    assert rapor.dikey_sinif_sayilari["KOLON"] == 3
+    assert {(e["kisa_kenar"], e["uzun_kenar"]) for e in rapor.dikey_elemanlar} == {(30.0, 70.0)}

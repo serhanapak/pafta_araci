@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from ezdxf.math import Matrix44
 from pafta.hata import Bulgu
-from pafta.geometri import dikdortgen_kenar_olculeri
+from pafta.geometri import dikdortgen_kenar_olculeri, dikdortgen_koselerini_normalize_et
 from pafta.katman import _siniflandir
 from pafta.baglam import rebar_circle_detail_evidence, rebar_detail_evidence_near_box
 from ortak import (
@@ -386,8 +386,11 @@ def _eski_blok_adayi(entity, matrix):
         elevation = entity.dxf.get("elevation", 0)
         local_center = ocs.to_wcs((mx, my, elevation))
         shape = None
-        if dikdortgen_kenar_olculeri(entity) is not None and len(pts) == 4:
-            vertices = [matrix.transform(ocs.to_wcs((x, y, elevation))) for x, y in pts]
+        # Normalised corners: a stored closing vertex or a mid-edge vertex
+        # is measured in modelspace and must be measured inside a block too.
+        corners = dikdortgen_koselerini_normalize_et(entity)
+        if corners is not None:
+            vertices = [matrix.transform(ocs.to_wcs((x, y, elevation))) for x, y in corners]
             if all(math.isfinite(c) for p in vertices for c in p):
                 shape = ("rect", tuple((p.x, p.y, p.z) for p in vertices))
     elif tur == "POLYLINE" and entity.is_2d_polyline and entity.is_closed:
