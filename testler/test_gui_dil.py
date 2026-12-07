@@ -109,3 +109,34 @@ def test_son_acilanlar_ve_bos_ekran_ipucu(tmp_path, monkeypatch):
     assert [x.text() for x in w.recent_menu.actions()] == ["a.dxf"]
     w.close()
     assert app is not None
+
+
+def test_sonuc_arama_ve_pencere_duzeni(tmp_path, monkeypatch):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
+    from PySide6.QtWidgets import QApplication, QTableWidgetItem
+    from gui.app import MainWindow
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(None)
+    for values in (("Kolon adayı", "S12"), ("Kiriş adayı", "K101"), ("Kolon adayı", "S15")):
+        row = w.results_table.rowCount()
+        w.results_table.insertRow(row)
+        for column, value in enumerate(values):
+            w.results_table.setItem(row, column, QTableWidgetItem(value))
+    w.results_filter.setText("s1")
+    assert [w.results_table.isRowHidden(r) for r in range(3)] == [False, True, False]
+    w.results_filter.setText("KİRİŞ")
+    assert [w.results_table.isRowHidden(r) for r in range(3)] == [True, False, True]
+    w.results_filter.clear()
+    assert not any(w.results_table.isRowHidden(r) for r in range(3))
+    w.show()
+    w.resize(720, 520)
+    app.processEvents()
+    w._save_window_state()
+    w.close()
+    again = MainWindow(None)
+    again.show()
+    app.processEvents()
+    assert (again.size().width(), again.size().height()) == (720, 520)
+    again.close()
+    assert app is not None

@@ -2038,6 +2038,12 @@ class MainWindow(QMainWindow):
         self.view.calibration_cancel_callback = self._calibration_pick_cancelled
         self.view.calibration_hover_callback = self._calibration_snap_hover
         self.scene.selectionChanged.connect(self._analysis_graphic_selected)
+        self._busy_text = ""
+        self._busy_started = 0.0
+        self._busy_timer = QTimer(self)
+        self._busy_timer.setInterval(1000)
+        self._busy_timer.timeout.connect(self._busy_tick)
+        self._restore_window_state()
         if initial_file:
             self.open_dxf(initial_file)
 
@@ -2166,6 +2172,11 @@ class MainWindow(QMainWindow):
             self._analysis_controls[key] = checkbox
         controls.addStretch(1)
         results_layout.addLayout(controls)
+        self.results_filter = QLineEdit(results_panel)
+        self.results_filter.setPlaceholderText(_t("Search results: label, class, handle… (Ctrl+F)"))
+        self.results_filter.setClearButtonEnabled(True)
+        self.results_filter.textChanged.connect(self._filter_results)
+        results_layout.addWidget(self.results_filter)
         results_layout.addWidget(self.results_table)
         self.results_dock.setWidget(results_panel)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.results_dock)
@@ -2358,6 +2369,19 @@ class MainWindow(QMainWindow):
         self._plan_combo_action.setVisible(False)
         self._plan_regions: list = []
         self.addToolBar(analysis_toolbar)
+
+        find_action = QAction(_t("Search results"), self)
+        find_action.setShortcut("Ctrl+F")
+        find_action.triggered.connect(self._focus_results_filter)
+        self.addAction(find_action)
+        help_menu = self.menuBar().addMenu(_t("Help"))
+        quick_action = QAction(_t("Quick start…"), self)
+        quick_action.setShortcut("F1")
+        quick_action.triggered.connect(self._show_quick_start)
+        help_menu.addAction(quick_action)
+        keys_action = QAction(_t("Keyboard and mouse…"), self)
+        keys_action.triggered.connect(self._show_shortcuts)
+        help_menu.addAction(keys_action)
 
     def _build_statusbar(self):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
@@ -2749,6 +2773,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(_t("A CAD drawing is already loading"), 5000)
             return
         self.statusBar().showMessage(_t("Reading CAD drawing…"))
+        self._busy_start(_t("Reading CAD drawing…"))
         self._load_worker = DrawingLoadWorker(file_path, self)
         self._load_worker.completed.connect(self._drawing_loaded)
         self._load_worker.failed.connect(self._drawing_load_failed)
@@ -2760,6 +2785,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(_t("CAD load failed"), 8000)
 
     def _drawing_load_finished(self):
+        self._busy_stop()
         worker, self._load_worker = self._load_worker, None
         if worker is not None:
             worker.deleteLater()
@@ -3065,6 +3091,7 @@ class MainWindow(QMainWindow):
         self.cancel_analysis_action.setEnabled(True)
         self._analysis_worker.start()
         self.statusBar().showMessage(_t("Analysis running in background…"))
+        self._busy_start(_t("Analysis running in background…"))
 
     def _clear_analysis_output(self):
         if self._analysis_output_owner is not None:
@@ -3149,6 +3176,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(_t("Analysis cancelled; partial output discarded"), 7000)
 
     def _analysis_finished(self):
+        self._busy_stop()
         self.analyze_action.setEnabled(True)
         self.analyze_whole_action.setEnabled(True)
         self.cancel_analysis_action.setEnabled(False)
@@ -3525,6 +3553,7 @@ class MainWindow(QMainWindow):
             self._fit_view_to_bounds(self._region_overlay.sceneBoundingRect(), padding_ratio=0.04)
         else:
             self.fit_drawing()
+        self._filter_results(self.results_filter.text())
         self.statusBar().showMessage(_t("Analysis complete · candidate semantics and unit warnings are shown below"), 8000)
 
     def _append_result_row(self, category, result, status, source, details, *,
@@ -4039,6 +4068,77 @@ class MainWindow(QMainWindow):
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
         self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or 'unavailable'))
 
+    # ------------------------------------------------------------- comfort
+    def _busy_start(self, text: str) -> None:
+        """Show elapsed seconds so a long read or analysis never looks frozen."""
+        self._busy_text = text
+        self._busy_started = time.monotonic()
+        self._busy_timer.start()
+
+    def _busy_stop(self) -> None:
+        self._busy_timer.stop()
+        self._busy_text = ""
+
+    def _busy_tick(self) -> None:
+        if not self._busy_text:
+            self._busy_timer.stop()
+            return
+        elapsed = int(time.monotonic() - self._busy_started)
+        self.statusBar().showMessage(_tf("{0} {1} s", self._busy_text, elapsed))
+
+    def _filter_results(self, text: str) -> None:
+        needle = (text or "").strip().replace("İ", "i").casefold()
+        table = self.results_table
+        for row in range(table.rowCount()):
+            if not needle:
+                table.setRowHidden(row, False)
+                continue
+            cells = (table.item(row, column) for column in range(table.columnCount()))
+            hay = " ".join(item.text() for item in cells if item is not None).replace("İ", "i").casefold()
+            table.setRowHidden(row, needle not in hay)
+
+    def _focus_results_filter(self) -> None:
+        self.results_dock.show()
+        self.results_filter.setFocus()
+        self.results_filter.selectAll()
+
+    def _show_quick_start(self) -> None:
+        QMessageBox.information(self, _t("Quick start"), _t(
+            "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n"
+            "2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region "
+            "and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n"
+            "3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program "
+            "offers the scale it reads from the column labels; accept it only if it matches the title block.\n"
+            "4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n"
+            "5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\n"
+            "Every class is a candidate found from geometry and labels; an engineer checks it before use."))
+
+    def _show_shortcuts(self) -> None:
+        QMessageBox.information(self, _t("Keyboard and mouse"), _t(
+            "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\n"
+            "Middle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\n"
+            "Double-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit"))
+
+    def _restore_window_state(self) -> None:
+        try:
+            settings = arayuz_dili.ayarlar()
+            geometry = settings.value("arayuz/pencere_geometrisi")
+            state = settings.value("arayuz/pencere_durumu")
+            if geometry is not None:
+                self.restoreGeometry(geometry)
+            if state is not None:
+                self.restoreState(state)
+        except Exception:  # noqa: BLE001 - a layout preference must never stop start-up
+            return
+
+    def _save_window_state(self) -> None:
+        try:
+            settings = arayuz_dili.ayarlar()
+            settings.setValue("arayuz/pencere_geometrisi", self.saveGeometry())
+            settings.setValue("arayuz/pencere_durumu", self.saveState())
+        except Exception:  # noqa: BLE001
+            return
+
     def closeEvent(self, event):
         if self._calibration_dialog is not None:
             self._calibration_dialog.reject()
@@ -4067,6 +4167,7 @@ class MainWindow(QMainWindow):
         if self._reader_tempdir is not None:
             self._reader_tempdir.cleanup()
             self._reader_tempdir = None
+        self._save_window_state()
         event.accept()
 
 
