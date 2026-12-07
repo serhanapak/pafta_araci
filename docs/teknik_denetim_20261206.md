@@ -1179,3 +1179,24 @@ aynı (test).
 Risk: döngüleri kanıta katmak E07/E09'daki 100×100 sembol kareleri mm kabul edip 10 cm kolon
 raporlatabilir. Ayrıca `SEC_DIM_PILAR` (kesit ölçü katmanı) otomatik KOLON seçiliyor
 (`_katman_baglam` SEC kısaltmasını bilmiyor). Uygulama planı `docs/yol_haritasi.md` P0.
+
+## §34 Birim kapısı: yalnız çizgi dikdörtgeni olan kolon katmanları (2026-12-07; §33'ün çözümü)
+
+**Deneme 1 (geri alındı):** LINE dikdörtgenlerini her zaman birim kanıtına katmak. 135 paftada 28 fark:
+E07'nin 100×100 kareleri cm kabul edildi (1 m kolon raporu riski); G15 doğru "cm" kararını kaybetti;
+P036/P073/P105/P106/G07/G12/G16'da kolon katmanındaki çizgi dikdörtgenleri (etiket kutuları, detay
+parçaları) ölçümü kirletip geometrik adayı sildi.
+
+**Deneme 2 (uygulandı):** `birim._cizgi_dongusu_sonucu` yalnız kolon katmanlarında başka hiçbir kanıt
+(polyline/daire/blok taraması) yoksa çalışır; birim SEÇMEZ ve aday VERMEZ; `BIRIM_YALNIZ_CIZGI_KOLON`
+koduyla durur ve ölçülen kısa kenarı üç yorumla söyler ("mm ise 10 cm, cm ise 100 cm, m ise 10000 cm";
+"kolonlar sembol de olabilir"). "Hepsi aynı ölçüde" sembol kanıtı sayılmadı: E05'te 44 özdeş kare
+gerçek 0,3 m kolon, E07/E09'da 100'lük kareler sembol; geometri ikisini ayıramaz.
+Ölçüm: 135 paftada 6 fark — G05 (3 döngü, yine durur), E04–E07, E09: yalnız durma nedeni değişti;
+**hiçbir paftada birim kararı değişmedi**. Kolon katmanı bilinmiyorsa çizgiler taranmaz.
+
+**Kesit katmanları:** `_katman_baglam` SEC/SECC/SECT'i görünüş sayar (`SEC_DIM_PILAR`, `SEC_DIM_VIGA`
+artık otomatik kolon/kiriş katmanı değil); 128 paftanın 7205 katmanında 0 değişiklik.
+
+**İspanya sonuçları (`--birim m`, EN1998-1):** E04 22 kolon + 4 belirsiz (önce `SEC_CONTORNOS`'tan 41
+sahte), E05 44 + 8, E06 13. GT yok. Testler 1348; `-m gercek` 4/4 (313 s); kaynak SHA-256 aynı.

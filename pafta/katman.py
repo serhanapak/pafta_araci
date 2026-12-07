@@ -175,7 +175,9 @@ def _katman_baglam(ad, kategoriler):
     """Return contextual reason when a name is annotation/view-only or ambiguous."""
     tokens = set(re.findall(r"[A-Z0-9]+", normalize(ad)))
     structural = set(kategoriler) & {"KOLON", "KIRIS", "PERDE"}
-    view_tokens = tokens & GORUNUS_EKLERI
+    # SEC/SECC/SECT: CYPECAD section layers (SEC_DIM_PILAR holds section
+    # dimension geometry, not plan columns). 0 layers changed on 128 sheets.
+    view_tokens = tokens & (GORUNUS_EKLERI | {"SEC", "SECC", "SECT"})
     view_tokens.update(token for token in tokens
                        if token.startswith(("DET", "DETAIL", "SECCION", "SECTION", "ELEVACION", "ELEVATION", "CORTE")))
     if structural and view_tokens:

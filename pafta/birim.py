@@ -366,7 +366,50 @@ def birim_tahmin(doc, katmanlar=None):
             kod="BIRIM_BASLIK_DESTEKLENMIYOR", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
             geometrik_birim_adayi=geometri.birim,
         )
+    if not kanitlar and katmanlar:
+        cizgi = _cizgi_dongusu_sonucu(doc.modelspace(), katmanlar, baslik)
+        if cizgi is not None:
+            return cizgi
     return _kanitlardan_tahmin(baslik, kanitlar)
+
+
+def _cizgi_dongusu_kanitlari(msp, katmanlar):
+    from pafta.kolon import _dikdortgen_line_donguleri
+    kanitlar = []
+    for points, sides, _area, _handles, _entities in _dikdortgen_line_donguleri(msp, katmanlar):
+        pts = tuple((float(x), float(y)) for x, y in points)
+        if sides and sides[0] > 0 and all(math.isfinite(c) for p in pts for c in p):
+            kanitlar.append(_BirimKaniti(sides[0], "rect", pts, "model"))
+    return kanitlar
+
+
+def _cizgi_dongusu_sonucu(msp, katmanlar, baslik):
+    """Explain a stop when the column layers hold only four-LINE rectangles.
+
+    CYPECAD and similar tools draw every column as four separate LINEs, so a
+    sheet has no polyline/circle/hatch evidence at all. Such rectangles never
+    select a unit and give no unit candidate: on the 128-sheet benchmark the
+    LINE rectangles on column layers were mostly label boxes and detail parts
+    wherever real polyline columns existed, and identical squares can be true
+    columns (E05: 0.3 m) or symbols (E07/E09: 100 x 100 units, real sections in
+    a table) with nothing in the geometry to tell them apart. The message
+    states the measured size in each unit so the user can choose (docs §34).
+    Returns None when there are no such rectangles.
+    """
+    dongu = _cizgi_dongusu_kanitlari(msp, katmanlar)
+    if not dongu:
+        return None
+    medyan = statistics.median(k.olcu for k in dongu)
+    ayni = len({round(k.olcu, 9) for k in dongu}) == 1
+    mesaj = _mf("kolon katmanlarında yalnız dört ayrı çizgiden oluşan {0} dikdörtgen var (polyline, daire veya tarama yok); kısa kenar medyanı {1:g} çizim birimi: mm ise {2:g} cm, cm ise {3:g} cm, m ise {4:g} cm. Çizgi dikdörtgenleri birimi tek başına belirlemez; kolonlar sembol olarak çizilmiş de olabilir",
+                len(dongu), medyan, medyan * CM_KARSILIGI["mm"], medyan * CM_KARSILIGI["cm"], medyan * CM_KARSILIGI["m"])
+    if ayni and len(dongu) >= MIN_ORNEK:
+        mesaj += _m(" (hepsi aynı ölçüde)")
+    fiziksel, bagimsiz = _kanit_sayilari(dongu)
+    return _belirsiz_sonuc(
+        baslik, statistics.median(k.olcu for k in dongu), len(dongu), [], mesaj,
+        kod="BIRIM_YALNIZ_CIZGI_KOLON", fiziksel=fiziksel, bagimsiz=bagimsiz,
+    )
 
 
 def _kanitlardan_tahmin(baslik, kanitlar):

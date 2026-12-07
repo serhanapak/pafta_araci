@@ -93,3 +93,9 @@ def test_etiket_olcegi_kesit_detay_katmanini_kanit_saymaz():
 def test_pafta_basligi_avrupa_dilleri(baslik, tur):
     from pafta.plan_bolge import baslik_turu
     assert baslik_turu(baslik) == tur
+
+
+@pytest.mark.parametrize("ad", ["SEC_DIM_PILAR", "SEC_DIM_VIGA"])
+def test_cype_kesit_katmanlari_otomatik_secilmez(ad):
+    baglam = _katman_baglam(ad, _siniflandir(ad))
+    assert baglam is not None and baglam[0] == "GORUNUS"

@@ -847,4 +847,8 @@ EN = {
         "The relation of the nested INSERT to the analysis region could not be computed; the geometry was excluded.",
     "… {0} ek okuyucu bildirimi":
         "… {0} further reader notices",
+    "kolon katmanlarında yalnız dört ayrı çizgiden oluşan {0} dikdörtgen var (polyline, daire veya tarama yok); kısa kenar medyanı {1:g} çizim birimi: mm ise {2:g} cm, cm ise {3:g} cm, m ise {4:g} cm. Çizgi dikdörtgenleri birimi tek başına belirlemez; kolonlar sembol olarak çizilmiş de olabilir":
+        "the column layers hold only {0} rectangles made of four separate lines (no polyline, circle or hatch); median short side {1:g} drawing units: {2:g} cm if mm, {3:g} cm if cm, {4:g} cm if m. Line rectangles alone do not determine the unit; the columns may also be drawn as symbols",
+    " (hepsi aynı ölçüde)":
+        " (all of the same size)",
 }
