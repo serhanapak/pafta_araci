@@ -14,13 +14,13 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 | TR kolon/perde | GT'li 2 paftada hatasız (H01 38/38, P047 25/25) | §25, §27–§28 |
 | TR kiriş | yardımcı düzey; H01 ham 53 doğru / 24 yanlış / 1 kaçan | §25 (yanlılık notu) |
 | 128 pafta | 84 analiz, 44 doğru durma (kat planı değil), 0 kaynak değişimi | §24, §29 |
-| AB paftaları | İspanya 7 paftanın 3'ü koşuyor, 4'ü doğru nedenle duruyor; GT yok | §30 |
+| AB paftaları | İspanya 4 kat planında betonarme kolon 67/67, yanlış 0 (yazar etiketleriyle; birim kullanıcıdan); artık saf holdout değil | §30–§35 |
 | EN 1998-1 profili | maddeler resmî metinden; Avrupa GT'si yok → deneysel | `pafta/yonetmelik.py` |
 | Arayüz | TR/EN/DE, dil anında değişir; canlı çökme taraması temiz | §29, commit b051743 |
 | Dağıtım | yok (kaynaktan çalışıyor) | — |
 
 ## P0: doğruluk ve ölçüm (bunlar olmadan iddia yok)
-- [ ] **E04–E10 GT'si.** Her pafta için kat planındaki kolon sayısı ve ölçüleri. Bağımsız kaynaklar:
+- [~] (2026-12-07, §35: kolonlar yazar etiketleriyle ölçüldü; kiriş ve yeni AB holdout kaldı) **E04–E10 GT'si.** Her pafta için kat planındaki kolon sayısı ve ölçüleri. Bağımsız kaynaklar:
   plandaki `PILAR_REF` etiketleri (P1…Pn), aynı projenin kolon tablosu (E08/E10, "CUADRO DE
   PILARES"). Kullanıcıya şüpheli yeri kelimeyle tarif et (LISP yok). Kabul: GT dosyası
   `dogrulama/eurocode_aday_20261207/gt_*.json`, sonuç tablosu §'de.
@@ -47,6 +47,9 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **Yeni bağımsız TR holdout** (başka ofis). Kullanıcı sağlar; ayarsız ölç, sonra GT.
 - [ ] **Kiriş doğruluğu:** H01'deki ilk 24 yanlış alarmın ortak özelliği ölçülsün (GT'den,
   H01'e göre ayar YAPMADAN yeni holdout'ta doğrula).
+
+- [ ] **Çok profilli çelik kolon** (E04 P14/P25: iki UPN 80) tek BELIRSIZ eleman olarak raporlansın.
+- [ ] **Kolon detay paftası** (E05: "Pilares que terminan en", plan etiketi yok) kat planı sanılmasın.
 
 ## P1: ürün (CV'de "çalışan program" göstermek için)
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak

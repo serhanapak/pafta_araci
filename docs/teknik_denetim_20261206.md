@@ -1200,3 +1200,29 @@ artık otomatik kolon/kiriş katmanı değil); 128 paftanın 7205 katmanında 0 
 
 **İspanya sonuçları (`--birim m`, EN1998-1):** E04 22 kolon + 4 belirsiz (önce `SEC_CONTORNOS`'tan 41
 sahte), E05 44 + 8, E06 13. GT yok. Testler 1348; `-m gercek` 4/4 (313 s); kaynak SHA-256 aynı.
+
+## §35 İspanya paftalarında kolon ölçümü: yazarın kolon etiketleriyle (2026-12-07)
+
+Referans: çizen mühendisin plandaki kolon etiketleri (`PILAR_REF` katmanı, P1…Pn); motordan bağımsız.
+Eşleştirme: her etiket en yakın motor dikey elemanına (≤ 6 × medyan kolon boyu), bire bir.
+`REF_REFERENCIA` etiketleri kiriş açılımlarındaki çapraz referanslar olduğu için dışarıda.
+Birim kullanıcı seçimi (E04/E06 m; E07/E09 cm, kolonlar sembol kare — yalnız konum ölçüldü).
+
+| Pafta | Etiket | Motor KOLON | Eşleşen | Kaçan | Etiketsiz fazla |
+|---|---|---|---|---|---|
+| E04 | 24 | 22 | 22 KOLON + 2 BELIRSIZ | 0 | 2 BELIRSIZ |
+| E06 | 13 | 13 | 13 | 0 | 0 |
+| E07 | 16 | 16 | 16 | 0 | 0 |
+| E09 | 16 | 16 | 16 | 0 | 0 |
+
+E04'teki P14/P25 betonarme değil çelik kolon: her biri iki 80×45 profil (UPN 80; paftada "Acero en
+perfiles: A42"). Motor ikisini de "kesit ölçüsü doğrulanamadı" ile BELIRSIZ bırakıyor (doğru), ama
+her profili ayrı eleman sayıyor (4 BELIRSIZ = 2 çelik kolon). E05 kolon detay paftası (plan etiketi
+yok; P3/P14 başlıkları ve "Pilares que terminan en"), 52 aday kat planı değil; başlıkları ipucu
+sözlüğüne takılmıyor.
+
+**Dürüstlük notu:** E04–E10 §30–§34'teki genel düzeltmelerde gözlem kaynağıydı (her değişiklik
+128 paftada ölçüldü, bu paftalara özel eşik yok), ama artık saf holdout değiller. Betonarme kolon
+tespiti bu 4 planda 67/67, yanlış kolon 0; doğruluk iddiası için yeni bir AB paftası gerekir.
+Açık: (1) çok profilli çelik kolonun tek eleman sayılması, (2) E05 gibi kolon detay paftasının
+tanınması, (3) kiriş ölçümü (VIGAS katmanı, kiriş etiketleri).
