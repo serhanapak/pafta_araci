@@ -2113,7 +2113,11 @@ class MainWindow(QMainWindow):
         self.layer_tree.setColumnWidth(1, 23)
         self.layer_tree.setColumnWidth(2, 180)
         self.layer_tree.setUniformRowHeights(True)
+        self.layer_tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self.layer_tree.itemChanged.connect(self._layer_changed)
+        # AutoCAD users isolate layers with LAYISO; right-click offers the same.
+        self.layer_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.layer_tree.customContextMenuRequested.connect(self._layer_context_menu)
         layer_layout.addWidget(self.layer_tree)
         self.layer_dock.setWidget(layer_panel)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.layer_dock)
@@ -3920,6 +3924,33 @@ class MainWindow(QMainWindow):
             layer = item.text(2)
             layer_visible = item.checkState(0) == Qt.CheckState.Checked
             self._set_layer_source_visibility(layer, layer_visible)
+
+    def _isolate_layers(self, layers) -> None:
+        """Show only the given layers (others hidden), like AutoCAD's LAYISO."""
+        keep = {str(layer) for layer in layers}
+        self.layer_tree.blockSignals(True)
+        try:
+            for index in range(self.layer_tree.topLevelItemCount()):
+                item = self.layer_tree.topLevelItem(index)
+                item.setCheckState(0, Qt.CheckState.Checked if item.text(2) in keep else Qt.CheckState.Unchecked)
+        finally:
+            self.layer_tree.blockSignals(False)
+        self._set_source_drawing_visible(self.show_source_checkbox.isChecked())
+
+    def _layer_context_menu(self, position) -> None:
+        from PySide6.QtWidgets import QMenu
+        clicked = self.layer_tree.itemAt(position)
+        selected = [item.text(2) for item in self.layer_tree.selectedItems()]
+        if clicked is not None and clicked.text(2) not in selected:
+            selected = [clicked.text(2)]
+        menu = QMenu(self.layer_tree)
+        isolate = menu.addAction(_t("Show only this layer") if len(selected) <= 1
+                                 else _tf("Show only these {0} layers", len(selected)))
+        isolate.setEnabled(bool(selected))
+        isolate.triggered.connect(lambda: self._isolate_layers(selected))
+        show_all = menu.addAction(_t("Show All"))
+        show_all.triggered.connect(lambda: self._set_all_layers_visible(True))
+        menu.exec(self.layer_tree.viewport().mapToGlobal(position))
 
     def _set_all_layers_visible(self, visible: bool):
         state = Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked

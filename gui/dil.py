@@ -1150,4 +1150,8 @@ TR = {
         "1. Bir DXF ya da DWG açın (Ctrl+O, Son açılanlar ya da pencereye sürükleyin). Kaynak dosya hiç değiştirilmez.\n2. Paftada birden çok kat planı varsa Plan listesinden birini seçin; yoksa 1 · Bölge seç ile bir kat planının çevresine dikdörtgen çizin. Tek planlı dosyada Tüm çizim = tek plan kullanılabilir.\n3. 2 · Bölgeyi analiz et'e basın. Birim belirsizse (ör. kağıt metresinde çizilmiş 1/50 pafta) program kolon yazılarından okuduğu ölçeği önerir; yalnız antetteki ölçekle uyuyorsa kabul edin.\n4. Önce Özet satırını okuyun. Bir sonuç satırına çift tıklayınca o elemana yakınlaşır; Ctrl+F sonuçlarda arar.\n5. Dosya → Eleman listesini dışa aktar (CSV) tablo verir; Analiz DXF'ini dışa aktar işaretli çizimi verir.\n\nHer sınıf geometri ve etiketlerden bulunmuş bir adaydır; kullanmadan önce mühendis kontrol eder.",
     "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
         "Ctrl+O  çizim aç\nF  çizimi sığdır\n+ / −  yakınlaştır / uzaklaştır\nFare tekerleği  imleçte yakınlaştır\nOrta tuşla sürükle  kaydır\nEsc  geçerli etkileşimi iptal et\nCtrl+F  sonuçlarda ara\nSonuca çift tıkla  elemana yakınlaş\nF1  hızlı başlangıç\nCtrl+Q  çık",
+    "Show only this layer":
+        "Yalnız bu katmanı göster",
+    "Show only these {0} layers":
+        "Yalnız bu {0} katmanı göster",
 }

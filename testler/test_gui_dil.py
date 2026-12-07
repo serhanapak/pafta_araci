@@ -140,3 +140,24 @@ def test_sonuc_arama_ve_pencere_duzeni(tmp_path, monkeypatch):
     assert (again.size().width(), again.size().height()) == (720, 520)
     again.close()
     assert app is not None
+
+
+def test_katman_yalitma(tmp_path):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QTreeWidgetItem
+    from gui.app import MainWindow
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(None)
+    for name in ("KOLON", "KIRIS", "YAZI"):
+        item = QTreeWidgetItem(["", "", name, "1"])
+        item.setCheckState(0, Qt.CheckState.Checked)
+        w.layer_tree.addTopLevelItem(item)
+    w._isolate_layers(["KOLON", "KIRIS"])
+    durum = {w.layer_tree.topLevelItem(i).text(2): w.layer_tree.topLevelItem(i).checkState(0)
+             for i in range(3)}
+    assert durum == {"KOLON": Qt.CheckState.Checked, "KIRIS": Qt.CheckState.Checked,
+                     "YAZI": Qt.CheckState.Unchecked}
+    assert w._layer_checked == {"KOLON": True, "KIRIS": True, "YAZI": False}
+    w.close()
+    assert app is not None
