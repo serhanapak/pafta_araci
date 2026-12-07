@@ -192,7 +192,7 @@ EN 1998-1 has not been validated on a European sheet yet.
 The desktop interface (`pafta-gui`) is available in Turkish, English and German
 (`de`; terms in [docs/terim_sozlugu.md](docs/terim_sozlugu.md), not yet reviewed
 by a native-speaking engineer). It follows the system language; change it under
-`View → Language / Dil` (applies on restart) or per run with `pafta-gui --dil en`
+`View → Language / Dil` (applies at once; the open drawing, view and region are kept, analysis results must be re-run) or per run with `pafta-gui --dil en`
 or `SCA_DIL=de`. Engine messages (reasons, findings) follow the interface: Turkish
 or technical English (German interface: English engine messages for now). The
 command line and JSON reports stay Turkish unless `SCA_MOTOR_DILI=en` is set.

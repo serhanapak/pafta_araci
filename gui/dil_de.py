@@ -1005,8 +1005,8 @@ DE = {
         "{0}: widersprüchliche oder unzureichende Referenzen. Die Analyse wird nicht ausgeführt.",
     "Language / Dil":
         "Sprache / Language",
-    "The interface language was saved and applies the next time the application starts.":
-        "Die Sprache der Oberfläche wurde gespeichert und gilt ab dem nächsten Programmstart.",
+    "Wait for the current reading or analysis to finish before changing the language.":
+        "Warten Sie, bis das laufende Lesen oder die Analyse beendet ist, bevor Sie die Sprache ändern.",
     "Interface language for this run (tr, en or de); read at start-up":
         "Sprache der Oberfläche für diesen Lauf (tr, en oder de); wird beim Start gelesen",
     "Use":
@@ -1085,4 +1085,20 @@ DE = {
         "Wanddefinition und Schwellenwerte der Mindest-Stützenvorprüfung; gilt ab der nächsten Analyse",
     "Design code: {0}. It applies to the next analysis.":
         "Bemessungsnorm: {0}. Sie gilt ab der nächsten Analyse.",
+    "({0:.12g}, {1:.12g}) WCS · manual":
+        "({0:.12g}, {1:.12g}) WCS · manuell",
+    "{0} snap · {1} · {2}":
+        "{0}fang · {1} · {2}",
+    "Endpoint":
+        "End",
+    "Midpoint":
+        "Mittelpunkt",
+    "label {0}: {1} #{2}":
+        "Beschriftung {0}: {1} #{2}",
+    ", {0} uncertain":
+        ", {0} unklar",
+    "uncertain {0}":
+        "unklar {0}",
+    "DIMENSION {0}; layer {1}; unresolved DIMLFAC":
+        "DIMENSION {0}; Layer {1}; DIMLFAC nicht aufgelöst",
 }

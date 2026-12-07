@@ -47,7 +47,7 @@ class DimensionSuggestion:
     @property
     def source(self) -> str:
         if self.dimlfac is None:
-            return f"DIMENSION {self.handle}; layer {self.layer}; unresolved DIMLFAC"
+            return _tf("DIMENSION {0}; layer {1}; unresolved DIMLFAC", self.handle, self.layer)
         override = _tf("; text override {0!r}", self.override_text) if self.override_text else ""
         factor = (_tf("DIMLFAC={0:g} (effective modelspace factor {1:g})", self.dimlfac, self.dimlfac_effective)
                   if self.dimlfac_effective is not None and self.dimlfac_effective != self.dimlfac

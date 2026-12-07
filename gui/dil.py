@@ -8,8 +8,8 @@ translated sentence may order its values freely.
 The language is chosen once at start-up, in this order: ``--dil tr|en|de`` on the
 command line, the ``SCA_DIL`` environment variable, the saved preference
 (View → Language), then the system language (Turkish if it starts with ``tr``).
-Changing it in the menu is saved and applies after a restart, because many
-labels are created once.
+Changing it in the menu is saved and applies at once: the main window is
+rebuilt in the new language with the open drawing, view and region.
 """
 from __future__ import annotations
 
@@ -70,10 +70,23 @@ def dili_kaydet(dil):
 
 
 DIL = dil_sec()
+# An engine language fixed from outside (tests, scripts) is never overridden.
+_MOTOR_DILI_DISARIDAN = "SCA_MOTOR_DILI" in os.environ
 # The engine speaks the interface language. Set before ``pafta`` is imported,
 # because a few engine messages are module-level constants; an explicit
 # SCA_MOTOR_DILI (e.g. the test suite's) wins.
 os.environ.setdefault("SCA_MOTOR_DILI", DIL)
+
+
+def dil_degistir(dil):
+    """Switch the interface language now (and the engine's, unless fixed)."""
+    global DIL
+    if dil not in DILLER:
+        raise ValueError(f"unsupported language: {dil}")
+    DIL = dil
+    if not _MOTOR_DILI_DISARIDAN:
+        from pafta import dil as motor_dili
+        motor_dili.dil_ayarla(dil)
 
 
 def _t(text, dil=None):
@@ -1093,8 +1106,8 @@ TR = {
         "{0}: çelişen ya da yetersiz referanslar. Analiz çalışmayacak.",
     "Language / Dil":
         "Dil / Language",
-    "The interface language was saved and applies the next time the application starts.":
-        "Arayüz dili kaydedildi; uygulama bir sonraki açılışta bu dille başlar.",
+    "Wait for the current reading or analysis to finish before changing the language.":
+        "Dili değiştirmeden önce süren okuma ya da analizin bitmesini bekleyin.",
     "Interface language for this run (tr, en or de); read at start-up":
         "Bu çalıştırmanın arayüz dili (tr, en ya da de); açılışta okunur",
     "Use":
@@ -1173,4 +1186,20 @@ TR = {
         "Perde tanımı ve minimum kolon ön tarama eşikleri; bir sonraki analizde uygulanır",
     "Design code: {0}. It applies to the next analysis.":
         "Yönetmelik: {0}. Bir sonraki analizde uygulanır.",
+    "({0:.12g}, {1:.12g}) WCS · manual":
+        "({0:.12g}, {1:.12g}) WCS · elle girildi",
+    "{0} snap · {1} · {2}":
+        "{0} yakalama · {1} · {2}",
+    "Endpoint":
+        "Uç nokta",
+    "Midpoint":
+        "Orta nokta",
+    "label {0}: {1} #{2}":
+        "etiket {0}: {1} #{2}",
+    ", {0} uncertain":
+        ", {0} belirsiz",
+    "uncertain {0}":
+        "belirsiz {0}",
+    "DIMENSION {0}; layer {1}; unresolved DIMLFAC":
+        "DIMENSION {0}; katman {1}; DIMLFAC çözülemedi",
 }

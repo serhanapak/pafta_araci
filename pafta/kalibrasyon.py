@@ -61,7 +61,9 @@ class KalibrasyonSonucu:
         )
 
 
-_SAYISAL_TOLERANS_GEREKCESI = (
+def _sayisal_tolerans_gerekcesi():
+    """Reason text, translated at the call (the engine language may change)."""
+    return (
     _m("Yalnız kayan nokta yuvarlaması: 8 koordinat ULP'si belirsizlik aralığının "
     "alt fiziksel mesafesine bölünür ve 8 katsayı ULP'si eklenir; çizim veya "
     "mühendislik toleransı değildir.")
@@ -266,7 +268,7 @@ def _sonuc(durum, birim, refs, coefficients, independent, duplicates, tolerance,
         tekrar_adedi=duplicates,
         katsayilar_ham_birim_per_birim=tuple(coefficients),
         tutarlilik_toleransi=tolerance,
-        tolerans_gerekcesi=_SAYISAL_TOLERANS_GEREKCESI,
+        tolerans_gerekcesi=_sayisal_tolerans_gerekcesi(),
         fiziksel_dogrulama_beyanli=physical_claim,
         fiziksel_referans_adedi=physical_count,
     )

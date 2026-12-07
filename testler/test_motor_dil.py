@@ -105,7 +105,7 @@ def test_switching_language_translates_and_fills_templates():
 
 
 def test_environment_selects_english_before_import():
-    kod = ("from pafta.perde import TAM_ALTI_GEREKCESI; print(TAM_ALTI_GEREKCESI)")
+    kod = ("from pafta.perde import tam_alti_gerekcesi; print(tam_alti_gerekcesi())")
     env = dict(os.environ, SCA_MOTOR_DILI="en", PYTHONDONTWRITEBYTECODE="1")
     cikti = subprocess.run([sys.executable, "-c", kod], cwd=KOK, env=env,
                            capture_output=True, text=True, check=True).stdout

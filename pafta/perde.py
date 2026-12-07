@@ -30,9 +30,9 @@ PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 # köşe yuvarlaması ≤2e-4 ile) tam 6 sayılır ve perde adayıdır (kullanıcı
 # kararı 2026-12-07; önceden SINIRDA_BELIRSIZ olarak insana bırakılıyordu).
 PERDE_ORAN_BELIRSIZLIK_BANDI = 0.001
-TAM_ALTI_GEREKCESI = (
-    _m("ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")")
-)
+def tam_alti_gerekcesi():
+    """Reason text for the exact-6 band, in the engine language of the call."""
+    return _m("ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")")
 
 
 def perde_orani_tam_alti(kisa, uzun):
@@ -439,7 +439,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                             existing["kaynak_iliskileri"].append(rel)
                         return
                 reason = (
-                    _mf("Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi", TAM_ALTI_GEREKCESI)
+                    _mf("Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi", tam_alti_gerekcesi())
                     if perde_orani_tam_alti(short, long) else
                     _mf("Kapalı dikdörtgenin doğrulanmış ham geometri oranı {0}; fiziksel eleman türü belirlenmedi", perde_oran_ifadesi())
                 )
@@ -784,7 +784,7 @@ def _bilgi_uret(entity, layer, insert_context=None):
         ratio = long / short
         classification = perde_orani_sinifla(short, long)
         if classification == "PERDE_ADAYI" and perde_orani_tam_alti(short, long):
-            reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır; {0}; yalnız geometrik aday", TAM_ALTI_GEREKCESI)
+            reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır; {0}; yalnız geometrik aday", tam_alti_gerekcesi())
         elif classification == "PERDE_ADAYI":
             reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı {0}; yalnız geometrik aday", perde_oran_ifadesi())
         else:

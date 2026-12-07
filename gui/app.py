@@ -465,7 +465,7 @@ class ScaleCalibrationDialog(QDialog):
         self._point_chosen[slot] = all(self._manual_axes_edited[slot])
         values = tuple(spin.value() for spin in self.point_spins[slot])
         if self._point_chosen[slot]:
-            self.point_labels[slot].setText(f"({values[0]:.12g}, {values[1]:.12g}) WCS · manual")
+            self.point_labels[slot].setText(_tf("({0:.12g}, {1:.12g}) WCS · manual", values[0], values[1]))
         elif any(self._manual_axes_edited[slot]):
             self.point_labels[slot].setText(_t("Enter both X and Y coordinates"))
         else:
@@ -845,6 +845,13 @@ def _technical_icon(kind: str, color: QColor) -> QIcon:
 
 _LABEL_FONT: QFont | None = None
 
+
+
+# Calibration snap kinds as shown to the user (translated at display time).
+_SNAP_NAMES = {"endpoint": lambda: _t("Endpoint"), "midpoint": lambda: _t("Midpoint")}
+
+# Main windows kept alive after a language change replaced the first one.
+_OPEN_WINDOWS: list = []
 
 
 def _message_box(icon, parent, title, text, buttons=None, default=None):
@@ -1959,7 +1966,7 @@ def _plain_summary(report) -> tuple[str, str, str, str]:
         parts.append(_tf("{0} to review", borderline))
     labelled = int((report.kiris_kanit_ozeti or {}).get("kaynakta_eslesen_etiket_adedi", 0) or 0)
     beams = (_tf("{0} paired beams ({1} with a source label)", report.guvenilir_kiris_sayisi, labelled)
-             + (f", {report.belirsiz_kiris_sayisi} uncertain" if report.belirsiz_kiris_sayisi else ""))
+             + (_tf(", {0} uncertain", report.belirsiz_kiris_sayisi) if report.belirsiz_kiris_sayisi else ""))
     severities = Counter(finding.siddet for finding in report.bulgular)
     result = _tf("{0} vertical elements: ", vertical) + ", ".join(parts) + f" · {beams}"
     status = _tf("Pre-screen: {0}", report.fiziksel_on_kontrol_durumu or 'n/a')
@@ -2014,6 +2021,7 @@ class MainWindow(QMainWindow):
         self._analysis_source_path: str | None = None
         self._drawing_bounds = QRectF()
         self._initial_window = initial_window
+        self._pending_region = None
         self._initial_view_bounds: QRectF | None = None
         self._unsupported: Counter[str] = Counter()
         self._load_metrics: dict[str, float | int] = {}
@@ -2669,7 +2677,7 @@ class MainWindow(QMainWindow):
         nearest = self._nearest_calibration_snap(scene_point)
         if nearest is not None:
             _point, kind, handle, layer, _distance = nearest
-            self.statusBar().showMessage(f"{kind.title()} snap · {handle} · {layer}", 1000)
+            self.statusBar().showMessage(_tf("{0} snap · {1} · {2}", _SNAP_NAMES[kind](), handle, layer), 1000)
 
     def _nearest_calibration_snap(self, scene_point: QPointF):
         if self._calibration_snap_dirty:
@@ -2703,7 +2711,7 @@ class MainWindow(QMainWindow):
         snap = self._nearest_calibration_snap(scene_point)
         if snap is not None:
             picked, kind, handle, layer, _distance = snap
-            description = f"{kind} snap · {handle} · {layer}"
+            description = _tf("{0} snap · {1} · {2}", _SNAP_NAMES[kind](), handle, layer)
         else:
             picked = scene_point
             description = _t("free WCS point · no snap within 14 screen pixels")
@@ -3007,6 +3015,10 @@ class MainWindow(QMainWindow):
             _tf("Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}", self._load_metrics['total_seconds'], warnings, next_step) if warnings else
             _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step)
         )
+        # Region carried over from the previous window (language change).
+        region, self._pending_region = self._pending_region, None
+        if region is not None:
+            self._region_selected(region)
 
     def open_dxf(self, file_path: str):
         """Backward-compatible opener; DXF and DWG sources are accepted."""
@@ -3273,6 +3285,12 @@ class MainWindow(QMainWindow):
         self._pending_label_rerun = bool(getattr(self, "_last_analysis_whole_plan", False))
         self.statusBar().showMessage(
             _tf("Re-running with label scale {0}, column layer {1}…", suggestion.olcek_metni, suggestion.kolon_katmani), 8000)
+        if self._analysis_worker is None:
+            # The question is modal: while it was open, Qt already delivered the
+            # worker's finished signal and _analysis_finished found no pending
+            # rerun. Start it here, or the accepted scale was never used.
+            rerun, self._pending_label_rerun = self._pending_label_rerun, None
+            QTimer.singleShot(0, lambda: self._start_analysis(whole_plan=rerun))
 
     def _analysis_failed(self, message: str):
         self._clear_analysis_output()
@@ -3364,7 +3382,7 @@ class MainWindow(QMainWindow):
                 _tf("Vertical classes: columns {0}", report.dikey_sinif_sayilari.get('KOLON', 0)),
                 _tf("wall candidates {0}", report.dikey_sinif_sayilari.get('PERDE_ADAYI', 0)),
                 _tf("boundary review {0}", report.dikey_sinif_sayilari.get('SINIRDA_BELIRSIZ', 0)),
-                f"uncertain {report.dikey_sinif_sayilari.get('BELIRSIZ', 0)}",
+                _tf("uncertain {0}", report.dikey_sinif_sayilari.get('BELIRSIZ', 0)),
             )),
             _t("Classification categories; not verified physical member counts"), "",
             _tf("Vertical geometry paths: {0} column-path records + {1} dedicated-wall-path records; {2} unique vertical geometries. Beam pairs {3} geometric + {4} uncertain; Axis motor separately: {5} vertical / {6} horizontal ({7})", report.kolon_sayisi, report.perde_sayisi, report.tekil_dikey_geometri_adedi, report.guvenilir_kiris_sayisi, report.belirsiz_kiris_sayisi, axis_report.dusey_aks_sayisi, axis_report.yatay_aks_sayisi, getattr(axis_report, 'aks_kaynagi', 'not reported')),
@@ -3462,7 +3480,7 @@ class MainWindow(QMainWindow):
             note = candidate.get("olcu_notu_adayi") or {}
             approximate = []
             if label:
-                approximate.append(f"label {_friendly_code(label.get('guven', 'YAKINLIK_ADAYI'))}: {label.get('metin', '')} #{label.get('handle', '')}")
+                approximate.append(_tf("label {0}: {1} #{2}", _friendly_code(label.get('guven', 'YAKINLIK_ADAYI')), label.get('metin', ''), label.get('handle', '')))
             if note:
                 approximate.append(_tf("section note {0} #{1}", _friendly_code(note.get('guven', 'YAKINLIK_ADAYI')), note.get('handle', '')))
             semantic = candidate.get("kaynak_semantik_kaniti") or {}
@@ -4053,18 +4071,46 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(_tf("Design code: {0}. It applies to the next analysis.", profil_al(code).ad), 8000)
 
     def _choose_language(self, code: str) -> None:
-        """Save the interface language; labels are built once, so it applies on restart."""
-        for other, action in self.language_actions.items():
-            action.setChecked(other == code)
+        """Switch the interface (and engine) language now.
+
+        Labels are built once, so the main window is rebuilt in the new
+        language; the open drawing, the view and the selected region are
+        carried over. Analysis results are cleared, because the engine's
+        reasons were written in the old language: analyse again.
+        """
+        busy = any(worker is not None and worker.isRunning()
+                   for worker in (self._load_worker, self._analysis_worker))
+        if code == arayuz_dili.DIL or busy:
+            for other, action in self.language_actions.items():
+                action.setChecked(other == arayuz_dili.DIL)
+            if busy:
+                self.statusBar().showMessage(
+                    _t("Wait for the current reading or analysis to finish before changing the language."), 8000)
+            return
         try:
             arayuz_dili.dili_kaydet(code)
         except Exception as exc:  # noqa: BLE001 - a preference failure must not disturb analysis
-            _message_box(QMessageBox.Icon.Warning, self, _t("Language / Dil"), str(exc))
-            return
-        if code != arayuz_dili.DIL:
-            _message_box(QMessageBox.Icon.Information, 
-                self, _t("Language / Dil"),
-                _t("The interface language was saved and applies the next time the application starts.", code))
+            self.statusBar().showMessage(f"{_t('Language / Dil')}: {exc}", 8000)
+        arayuz_dili.dil_degistir(code)
+        QTimer.singleShot(0, self._rebuild_in_language)
+
+    def _rebuild_in_language(self) -> None:
+        view_rect = self.view.mapToScene(self.view.viewport().rect()).boundingRect()
+        view_window = (view_rect.left(), -view_rect.bottom(), view_rect.right(), -view_rect.top())
+        file_path, region = self._file_path, self._region_bounds
+        self._save_window_state()
+        replacement = MainWindow(None, view_window if file_path else None,
+                                 calibration_store=self._calibration_store)
+        replacement._pending_region = region
+        _OPEN_WINDOWS.append(replacement)
+        replacement.show()
+        if file_path:
+            replacement.open_drawing(file_path)
+        self.close()
+        if self in _OPEN_WINDOWS:
+            _OPEN_WINDOWS.remove(self)
+        # Free the old scene (a whole sheet can be hundreds of MB).
+        self.deleteLater()
 
     def _show_drawing_info(self):
         if not self._file_path:

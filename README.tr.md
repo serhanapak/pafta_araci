@@ -38,7 +38,7 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   kuvveti gerektiren maddeler değerlendirilmez. EN 1998-1 henüz bir Avrupa paftasıyla doğrulanmadı.
 - **Arayüz dili:** Türkçe, İngilizce ve Almanca (`de`; terimler [docs/terim_sozlugu.md](docs/terim_sozlugu.md),
   ana dili Almanca olan bir mühendis henüz okumadı). Varsayılan sistem dilidir; `Görünüm → Dil / Language`
-  ile değişir (yeniden açılışta uygulanır) ya da `pafta-gui --dil en` / `SCA_DIL=de` ile seçilir. Motor
+  ile hemen değişir (açık çizim, görünüm ve bölge korunur; analizi yeniden çalıştırın) ya da `pafta-gui --dil en` / `SCA_DIL=de` ile seçilir. Motor
   iletileri (gerekçe, bulgu) arayüzü izler: Türkçe ya da teknik İngilizce (Almanca arayüzde şimdilik
   İngilizce). Komut satırı ve JSON rapor `SCA_MOTOR_DILI=en` verilmedikçe Türkçe kalır.
 - **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu

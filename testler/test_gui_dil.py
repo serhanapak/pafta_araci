@@ -231,3 +231,42 @@ def test_mesaj_kutulari_yerel_macos_uyarisini_kullanmaz():
     assert goruldu == [True]
     assert cevap == QMessageBox.StandardButton.No
     assert app is not None
+
+
+def test_dil_hemen_degisir_cizim_ve_bolge_korunur(tmp_path, monkeypatch):
+    """The language changes at once; no restart (user request 2026-12-07)."""
+    import ezdxf
+    import time
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
+    from PySide6.QtWidgets import QApplication
+    import gui.app as ga
+    from pafta import dil as motor
+    doc = ezdxf.new(); doc.layers.add("KOLON")
+    doc.modelspace().add_lwpolyline([(0, 0), (40, 0), (40, 40), (0, 40)], close=True,
+                                    dxfattribs={"layer": "KOLON"})
+    yol = tmp_path / "p.dxf"; doc.saveas(yol)
+    app = QApplication.instance() or QApplication([])
+
+    def bekle(kosul, s=30):
+        son = time.time() + s
+        while time.time() < son and not kosul():
+            app.processEvents(); time.sleep(0.01)
+        assert kosul()
+
+    w = ga.MainWindow(None); w.show()
+    w.open_drawing(str(yol))
+    bekle(lambda: w._file_path and (w._load_worker is None or not w._load_worker.isRunning()))
+    w._region_selected((0, 0, 20, 20))
+    try:
+        w.language_actions["de"].trigger()
+        bekle(lambda: ga._OPEN_WINDOWS and ga._OPEN_WINDOWS[-1]._region_bounds == (0, 0, 20, 20))
+        yeni = ga._OPEN_WINDOWS[-1]
+        assert [a.text() for a in yeni.menuBar().actions()][:3] == ["Datei", "Ansicht", "Analyse"]
+        assert yeni._file_path == str(yol)
+        assert yeni.language_actions["de"].isChecked()
+        assert motor.MOTOR_DILI == "tr"     # fixed by conftest: never overridden
+        yeni.close()
+    finally:
+        dil.dil_degistir("en")
+        ga._OPEN_WINDOWS.clear()
