@@ -1,0 +1,92 @@
+"""The desktop interface is available in Turkish and English."""
+import ast
+import os
+import string
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from gui import dil
+
+KOK = Path(__file__).resolve().parents[1]
+
+
+def _sarili_metinler():
+    for path in (KOK / "gui" / "app.py", KOK / "gui" / "calibration.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id in ("_t", "_tf") and node.args
+                    and isinstance(node.args[0], ast.Constant)):
+                yield path.name, node.lineno, node.args[0].value
+
+
+def _yer_tutucular(text):
+    return sorted((name, conv, spec) for _, name, spec, conv in string.Formatter().parse(text)
+                  if name is not None)
+
+
+def test_her_arayuz_metninin_turkcesi_var():
+    eksik = [(f, n, s) for f, n, s in _sarili_metinler() if s not in dil.TR]
+    assert not eksik, eksik[:10]
+
+
+def test_ceviri_yer_tutuculari_ayni():
+    farkli = [en for en, tr in dil.TR.items() if _yer_tutucular(tr) != _yer_tutucular(en)]
+    assert not farkli, farkli[:10]
+
+
+def test_sablon_iki_dilde_doldurulur():
+    assert dil._tf("{0} plans found — choose…", 3, dil="tr") == "3 plan bulundu — seçin…"
+    assert dil._tf("{0} plans found — choose…", 3, dil="en") == "3 plans found — choose…"
+    assert dil._t("text with no entry", dil="tr") == "text with no entry"
+
+
+@pytest.mark.parametrize(("argv", "env", "beklenen"), [
+    (["x", "--dil", "en"], "tr", "en"),
+    (["x", "--dil=tr"], "en", "tr"),
+    (["x"], "en", "en"),
+    (["x"], "TR", "tr"),
+])
+def test_dil_secim_sirasi(monkeypatch, argv, env, beklenen):
+    monkeypatch.setenv("SCA_DIL", env)
+    assert dil.dil_sec(argv) == beklenen
+
+
+@pytest.mark.parametrize(("kod", "menuler"), [
+    ("tr", ["Dosya", "Görünüm", "Analiz"]),
+    ("en", ["File", "View", "Analysis"]),
+])
+def test_ana_pencere_secilen_dilde_acilir(kod, menuler):
+    betik = (
+        "from PySide6.QtWidgets import QApplication\n"
+        "app = QApplication([])\n"
+        "from gui.app import MainWindow\n"
+        "w = MainWindow(None)\n"
+        "print('|'.join(a.text() for a in w.menuBar().actions()))\n"
+    )
+    env = dict(os.environ, SCA_DIL=kod, QT_QPA_PLATFORM="offscreen", PYTHONDONTWRITEBYTECODE="1")
+    sonuc = subprocess.run([sys.executable, "-c", betik], cwd=KOK, env=env,
+                           capture_output=True, text=True, timeout=120)
+    assert sonuc.returncode == 0, sonuc.stderr[-2000:]
+    assert sonuc.stdout.strip().splitlines()[-1].split("|")[:3] == menuler
+
+
+@pytest.mark.parametrize(("metin", "uyari"), [
+    ("BİRİM BELİRSİZ · otomatik birim seçimi durdu", True),
+    ("BİRİM: cm · Kullanıcının seçtiği birim başlıkla çelişiyor · x", True),
+    ("BİRİM: cm · Otomatik geometri seçimi; başlık tanındı · DXF; (Ölçek çelişkisi saptanmadı)", False),
+    ("UNIT AMBIGUOUS · automatic unit selection stopped", True),
+    ("UNIT: cm · Automatic geometry choice; header recognized · DXF", False),
+])
+def test_birim_uyarisi_iki_dilde_renklenir(metin, uyari):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from gui.app import MainWindow
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(None)
+    w._set_unit_status(metin)
+    assert ("#ffd8b5" in w.unit_warning_label.styleSheet()) is uyari
+    w.close()
+    assert app is not None

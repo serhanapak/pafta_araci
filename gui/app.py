@@ -30,6 +30,8 @@ except ImportError:  # Windows does not provide the Unix resource module.
 import ezdxf
 from ezdxf import colors
 from ezdxf.path import make_path
+from gui import dil as arayuz_dili
+from gui.dil import _t, _tf
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
@@ -144,7 +146,7 @@ class ScaleCalibrationDialog(QDialog):
         self.references = []
         self._point_chosen = [False, False]
         self._manual_axes_edited = [[False, False], [False, False]]
-        self.setWindowTitle("Calibrate drawing scale")
+        self.setWindowTitle(_t("Calibrate drawing scale"))
         self.resize(900, 850)
         layout = QVBoxLayout(self)
 
@@ -155,18 +157,18 @@ class ScaleCalibrationDialog(QDialog):
             row = QWidget(self)
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
-            pick_button = QPushButton(f"Pick point {name} on drawing…", row)
+            pick_button = QPushButton(_tf("Pick point {0} on drawing…", name), row)
             pick_button.clicked.connect(lambda _checked=False, slot=index: self._pick_point(slot))
-            coord_label = QLabel("Not selected", row)
+            coord_label = QLabel(_t("Not selected"), row)
             coord_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             row_layout.addWidget(pick_button)
             row_layout.addWidget(coord_label, 1)
             self.pick_buttons.append(pick_button)
             self.point_labels.append(coord_label)
-            pick_form.addRow(f"WCS point {name}", row)
+            pick_form.addRow(_tf("WCS point {0}", name), row)
         layout.addLayout(pick_form)
 
-        self.advanced_group = QGroupBox("Advanced: enter WCS coordinates manually")
+        self.advanced_group = QGroupBox(_t("Advanced: enter WCS coordinates manually"))
         self.advanced_group.setCheckable(True)
         self.advanced_group.setChecked(False)
         advanced_layout = QVBoxLayout(self.advanced_group)
@@ -184,7 +186,7 @@ class ScaleCalibrationDialog(QDialog):
                 spin.setRange(-1e15, 1e15)
                 spin.setKeyboardTracking(False)
                 spin.setPrefix(f"{axis} ")
-                spin.setToolTip("Raw world coordinate in the source drawing")
+                spin.setToolTip(_t("Raw world coordinate in the source drawing"))
                 spin.valueChanged.connect(
                     lambda value, slot=index, coordinate=axis_index:
                     self._manual_point_changed(slot, coordinate, value)
@@ -197,7 +199,7 @@ class ScaleCalibrationDialog(QDialog):
                 row_layout.addWidget(spin)
                 spins.append(spin)
             self.point_spins.append(spins)
-            coordinate_layout.addRow(f"Point {title}", row)
+            coordinate_layout.addRow(_tf("Point {0}", title), row)
         advanced_layout.addWidget(self.coordinate_panel)
         self.coordinate_panel.hide()
         self.advanced_group.toggled.connect(self.coordinate_panel.setVisible)
@@ -225,43 +227,41 @@ class ScaleCalibrationDialog(QDialog):
         distance_layout.setContentsMargins(0, 0, 0, 0)
         distance_layout.addWidget(self.distance_spin)
         distance_layout.addWidget(self.distance_unit)
-        form.addRow("Known physical distance", distance_row)
+        form.addRow(_t("Known physical distance"), distance_row)
 
         self.uncertainty_spin = QDoubleSpinBox(self)
         self.uncertainty_spin.setDecimals(9)
         self.uncertainty_spin.setRange(0, 1e12)
-        self.uncertainty_spin.setSpecialValueText("Not stated")
+        self.uncertainty_spin.setSpecialValueText(_t("Not stated"))
         self.uncertainty_spin.setKeyboardTracking(False)
         self.uncertainty_spin.valueChanged.connect(self._invalidate)
-        form.addRow("Absolute uncertainty (same unit)", self.uncertainty_spin)
+        form.addRow(_t("Absolute uncertainty (same unit)"), self.uncertainty_spin)
         self.source_edit = QLineEdit(self)
-        self.source_edit.setPlaceholderText("Source of the known physical distance")
+        self.source_edit.setPlaceholderText(_t("Source of the known physical distance"))
         self.source_edit.textChanged.connect(self._invalidate)
-        form.addRow("Reference source", self.source_edit)
+        form.addRow(_t("Reference source"), self.source_edit)
         self.physical_verification_check = QCheckBox(
-            "I independently verified this distance from an external physical reference", self
+            _t("I independently verified this distance from an external physical reference"), self
         )
         self.physical_verification_check.setToolTip(
-            "Explicit user attestation only. Drawing dimensions and DIMLFAC proposals cannot qualify."
+            _t("Explicit user attestation only. Drawing dimensions and DIMLFAC proposals cannot qualify.")
         )
         self.physical_verification_check.toggled.connect(self._invalidate)
-        form.addRow("Evidence level", self.physical_verification_check)
+        form.addRow(_t("Evidence level"), self.physical_verification_check)
         layout.addLayout(form)
         layout.addWidget(QLabel(
-            "Endpoint and segment-midpoint snaps are available near visible geometry. "
-            "Dimension proposals are drawing-derived hypotheses, not independent physical proof. "
-            f"{header_context}"
+            _tf("Endpoint and segment-midpoint snaps are available near visible geometry. Dimension proposals are drawing-derived hypotheses, not independent physical proof. {0}", header_context)
         ))
         if self.analysis_region is not None:
             layout.addWidget(QLabel(
-                "Calibration scope: selected WCS analysis region. Dimensions outside this region remain visible "
-                "for context and are excluded from bulk proposal actions."
+                _t("Calibration scope: selected WCS analysis region. Dimensions outside this region remain visible "
+                "for context and are excluded from bulk proposal actions.")
             ))
 
         if self.dimension_rows:
-            layout.addWidget(QLabel("Dimension-based scale proposals · inspect every group and conflict"))
+            layout.addWidget(QLabel(_t("Dimension-based scale proposals · inspect every group and conflict")))
             self.dimension_table = QTableWidget(len(self.dimension_rows), 6, self)
-            self.dimension_table.setHorizontalHeaderLabels(["Use", "Handle / layer", "Raw → candidate", "Scale group", "Region", "Status"])
+            self.dimension_table.setHorizontalHeaderLabels([_t("Use"), _t("Handle / layer"), _t("Raw → candidate"), _t("Scale group"), _t("Region"), _t("Status")])
             self.dimension_table.verticalHeader().setVisible(False)
             self.dimension_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
             self.dimension_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -282,40 +282,35 @@ class ScaleCalibrationDialog(QDialog):
                              if suggestion.candidate_distance is not None else "—")
                 candidate_item = QTableWidgetItem(candidate)
                 candidate_item.setToolTip(
-                    f"Source A={suggestion.point_a}; B={suggestion.point_b}; "
-                    f"calibration A={suggestion.calibration_point_a}; B={suggestion.calibration_point_b}; "
-                    f"DIMENSION measurement={suggestion.measured_distance}; "
-                    f"DIMTYPE={suggestion.dimtype}; coordinate basis={suggestion.source_coordinates}; "
-                    f"DIMLFAC raw={suggestion.dimlfac}; effective={suggestion.dimlfac_effective}; "
-                    f"raw override={suggestion.override_text!r}"
+                    _tf("Source A={0}; B={1}; calibration A={2}; B={3}; DIMENSION measurement={4}; DIMTYPE={5}; coordinate basis={6}; DIMLFAC raw={7}; effective={8}; raw override={9!r}", suggestion.point_a, suggestion.point_b, suggestion.calibration_point_a, suggestion.calibration_point_b, suggestion.measured_distance, suggestion.dimtype, suggestion.source_coordinates, suggestion.dimlfac, suggestion.dimlfac_effective, suggestion.override_text)
                 )
                 self.dimension_table.setItem(row, 2, candidate_item)
-                display = suggestion.displayed_text or "display text unavailable"
+                display = suggestion.displayed_text or _t("display text unavailable")
                 candidate_item.setText(f"{display} · {candidate}")
-                group = (f"Group {suggestion.group} ({self._dimension_group_counts[suggestion.group]})"
-                         if suggestion.group is not None else "Unresolved")
+                group = (_tf("Group {0} ({1})", suggestion.group, self._dimension_group_counts[suggestion.group])
+                         if suggestion.group is not None else _t("Unresolved"))
                 self.dimension_table.setItem(row, 3, QTableWidgetItem(group))
                 region_item = QTableWidgetItem(suggestion.region_scope.replace("_", " "))
-                region_item.setToolTip("Scope is determined only from DIMENSION WCS definition points and the selected analysis rectangle.")
+                region_item.setToolTip(_t("Scope is determined only from DIMENSION WCS definition points and the selected analysis rectangle."))
                 self.dimension_table.setItem(row, 4, region_item)
                 self.dimension_table.setItem(row, 5, QTableWidgetItem(suggestion.status))
             self.dimension_table.itemSelectionChanged.connect(self._highlight_selected_dimension)
             proposal_buttons = QHBoxLayout()
-            self.add_selected_dimensions_button = QPushButton("Add checked proposals")
+            self.add_selected_dimensions_button = QPushButton(_t("Add checked proposals"))
             self.add_selected_dimensions_button.clicked.connect(self._add_checked_suggestions)
             self.add_consistent_group_button = QPushButton(
-                "Add largest local group" if self.analysis_region is not None else "Add largest consistent group"
+                _t("Add largest local group") if self.analysis_region is not None else _t("Add largest consistent group")
             )
             if self.analysis_region is not None:
                 self.add_consistent_group_button.setEnabled(len(self._local_proposal_groups) == 1)
             if self.analysis_region is None:
-                bulk_tooltip = "Adds every usable DIMENSION in the largest numerical-scale group; it does not apply the scale."
+                bulk_tooltip = _t("Adds every usable DIMENSION in the largest numerical-scale group; it does not apply the scale.")
             elif len(self._local_proposal_groups) > 1:
-                bulk_tooltip = "Multiple numerical scale groups lie in this region. Select a spatially coherent subregion or choose proposals individually."
+                bulk_tooltip = _t("Multiple numerical scale groups lie in this region. Select a spatially coherent subregion or choose proposals individually.")
             elif not self._local_proposal_groups:
-                bulk_tooltip = "No usable DIMENSION reference lies in this region. Use a known local WCS span instead."
+                bulk_tooltip = _t("No usable DIMENSION reference lies in this region. Use a known local WCS span instead.")
             else:
-                bulk_tooltip = "Adds only usable DIMENSION proposals whose definition points lie in the selected WCS region. This does not apply or physically verify the scale."
+                bulk_tooltip = _t("Adds only usable DIMENSION proposals whose definition points lie in the selected WCS region. This does not apply or physically verify the scale.")
             self.add_consistent_group_button.setToolTip(bulk_tooltip)
             self.add_consistent_group_button.clicked.connect(self._add_largest_group)
             proposal_buttons.addWidget(self.add_selected_dimensions_button)
@@ -330,11 +325,11 @@ class ScaleCalibrationDialog(QDialog):
         self.exploded_table = None
         if self.exploded_rows:
             layout.addWidget(QLabel(
-                "Exploded LINE/TEXT measurement candidates · review source geometry; not calibration proof"
+                _t("Exploded LINE/TEXT measurement candidates · review source geometry; not calibration proof")
             ))
             self.exploded_table = QTableWidget(len(self.exploded_rows), 6, self)
             self.exploded_table.setHorizontalHeaderLabels(
-                ["Text handle / value", "Witness + baseline handles", "Raw span", "Scale hypotheses (raw/cm)", "Scale groups", "Review status"]
+                [_t("Text handle / value"), _t("Witness + baseline handles"), _t("Raw span"), _t("Scale hypotheses (raw/cm)"), _t("Scale groups"), _t("Review status")]
             )
             self.exploded_table.verticalHeader().setVisible(False)
             self.exploded_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -364,14 +359,7 @@ class ScaleCalibrationDialog(QDialog):
                 self.exploded_table.setItem(row, 4, QTableWidgetItem(groups_text))
                 status_item = QTableWidgetItem(item.get("review_classification", "UNREVIEWED"))
                 status_item.setToolTip(
-                    f"Geometric score={item.get('geometric_match_score')}; "
-                    f"alternatives={item.get('alternative_match_count')}; "
-                    f"alternative geometry={item.get('alternative_matches')}; "
-                    f"text WCS={item.get('text_wcs')}; text bounds={item.get('text_wcs_bounds')}; "
-                    f"witness segments={item.get('witness_segments_wcs')}; "
-                    f"baseline segments={item.get('baseline_segments_wcs')}; "
-                    f"scale intervals={item.get('scale_hypothesis_intervals_raw_per_cm')}; "
-                    "Drawing-internal hypothesis only; independently verify before entering a physical reference."
+                    _tf("Geometric score={0}; alternatives={1}; alternative geometry={2}; text WCS={3}; text bounds={4}; witness segments={5}; baseline segments={6}; scale intervals={7}; Drawing-internal hypothesis only; independently verify before entering a physical reference.", item.get('geometric_match_score'), item.get('alternative_match_count'), item.get('alternative_matches'), item.get('text_wcs'), item.get('text_wcs_bounds'), item.get('witness_segments_wcs'), item.get('baseline_segments_wcs'), item.get('scale_hypothesis_intervals_raw_per_cm'))
                 )
                 self.exploded_table.setItem(row, 5, status_item)
             self.exploded_table.itemSelectionChanged.connect(self._highlight_selected_exploded)
@@ -381,59 +369,56 @@ class ScaleCalibrationDialog(QDialog):
                                    key=lambda group: (-group["independent_source_geometry_count"],
                                                       -group["candidate_count"], group["unit_assumption"]))
             group_summary = "; ".join(
-                f"{group['unit_assumption']} {tuple(round(v, 8) for v in group['common_interval_raw_per_cm'])}: "
-                f"{group['independent_source_geometry_count']} independent source geometry / "
-                f"{group['candidate_count']} labels"
+                _tf("{0} {1}: {2} independent source geometry / {3} labels", group['unit_assumption'], tuple(round(v, 8) for v in group['common_interval_raw_per_cm']), group['independent_source_geometry_count'], group['candidate_count'])
                 for group in review_groups[:5]
             )
             layout.addWidget(QLabel(
-                "These are drawing-derived hypotheses, grouped by overlapping display-rounding intervals and "
-                "distinct source handles; repeated graphics are not independent proof. "
-                + (f"{len(review_groups)} multi-geometry groups; largest: {group_summary}"
-                   if group_summary else "No multi-geometry scale group.")
+                _t("These are drawing-derived hypotheses, grouped by overlapping display-rounding intervals and "
+                "distinct source handles; repeated graphics are not independent proof. ")
+                + (_tf("{0} multi-geometry groups; largest: {1}", len(review_groups), group_summary)
+                   if group_summary else _t("No multi-geometry scale group."))
             ))
         if block_dimension_total:
             layout.addWidget(QLabel(
-                f"Scope note: {block_dimension_total} DIMENSION object(s) occur in block definitions and are not included "
-                "in modelspace scale proposals."
+                _tf("Scope note: {0} DIMENSION object(s) occur in block definitions and are not included in modelspace scale proposals.", block_dimension_total)
             ))
 
         buttons = QHBoxLayout()
-        self.add_reference_button = QPushButton("Add entered reference")
+        self.add_reference_button = QPushButton(_t("Add entered reference"))
         self.add_reference_button.clicked.connect(self._add_reference)
         buttons.addWidget(self.add_reference_button)
-        self.remove_reference_button = QPushButton("Remove selected")
+        self.remove_reference_button = QPushButton(_t("Remove selected"))
         self.remove_reference_button.clicked.connect(self._remove_reference)
         buttons.addWidget(self.remove_reference_button)
-        self.load_saved_button = QPushButton("Load saved calibration")
+        self.load_saved_button = QPushButton(_t("Load saved calibration"))
         self.load_saved_button.setEnabled(bool(saved_record))
         self.load_saved_button.clicked.connect(self._load_saved)
         buttons.addWidget(self.load_saved_button)
         layout.addLayout(buttons)
 
         self.reference_table = QTableWidget(0, 4, self)
-        self.reference_table.setHorizontalHeaderLabels(["WCS span", "Physical distance", "Source / provenance", "Uncertainty"])
+        self.reference_table.setHorizontalHeaderLabels([_t("WCS span"), _t("Physical distance"), _t("Source / provenance"), _t("Uncertainty")])
         self.reference_table.horizontalHeader().setStretchLastSection(True)
         self.reference_table.verticalHeader().setVisible(False)
         self.reference_table.setMaximumHeight(120)
         self.reference_table.itemSelectionChanged.connect(self._highlight_selected_reference)
         layout.addWidget(self.reference_table)
-        self.status_label = QLabel("No calibration references entered", self)
+        self.status_label = QLabel(_t("No calibration references entered"), self)
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
         self.target_unit.currentIndexChanged.connect(self._refresh_dimension_table)
         self.target_unit.currentIndexChanged.connect(self._refresh_result)
         self._buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel, self)
-        self.apply_button = self._buttons.addButton("Apply calibration", QDialogButtonBox.ButtonRole.AcceptRole)
+        self.apply_button = self._buttons.addButton(_t("Apply calibration"), QDialogButtonBox.ButtonRole.AcceptRole)
         self.apply_button.setEnabled(False)
         self._buttons.rejected.connect(self.reject)
         self._buttons.accepted.connect(self._accept_calibration)
         layout.addWidget(self._buttons)
         if stale_saved_record:
-            self.status_label.setText("A saved calibration exists for an earlier file hash; it was not loaded.")
+            self.status_label.setText(_t("A saved calibration exists for an earlier file hash; it was not loaded."))
         elif other_region_saved:
             self.status_label.setText(
-                "A calibration for this same file hash is saved for a different WCS region; it was not loaded."
+                _t("A calibration for this same file hash is saved for a different WCS region; it was not loaded.")
             )
 
     def _invalidate(self, *_args):
@@ -442,9 +427,9 @@ class ScaleCalibrationDialog(QDialog):
 
     def _pick_point(self, slot: int):
         if self._pick_callback is None:
-            self.status_label.setText("Drawing point selection is unavailable until a drawing is loaded.")
+            self.status_label.setText(_t("Drawing point selection is unavailable until a drawing is loaded."))
             return
-        self.status_label.setText(f"Pick WCS point {'A' if slot == 0 else 'B'} in the viewport; ESC cancels point selection.")
+        self.status_label.setText(_tf("Pick WCS point {0} in the viewport; ESC cancels point selection.", 'A' if slot == 0 else 'B'))
         self.hide()
         self._pick_callback(slot)
 
@@ -464,7 +449,7 @@ class ScaleCalibrationDialog(QDialog):
         self.activateWindow()
 
     def pick_cancelled(self):
-        self.status_label.setText("Point selection cancelled; calibration references were unchanged.")
+        self.status_label.setText(_t("Point selection cancelled; calibration references were unchanged."))
         self.show()
         self.raise_()
 
@@ -482,9 +467,9 @@ class ScaleCalibrationDialog(QDialog):
         if self._point_chosen[slot]:
             self.point_labels[slot].setText(f"({values[0]:.12g}, {values[1]:.12g}) WCS · manual")
         elif any(self._manual_axes_edited[slot]):
-            self.point_labels[slot].setText("Enter both X and Y coordinates")
+            self.point_labels[slot].setText(_t("Enter both X and Y coordinates"))
         else:
-            self.point_labels[slot].setText("Not selected")
+            self.point_labels[slot].setText(_t("Not selected"))
         if self._preview_callback:
             self._preview_callback(self)
         self._invalidate()
@@ -501,7 +486,7 @@ class ScaleCalibrationDialog(QDialog):
         try:
             self._calculate([ref], self.target_unit.currentData())
         except (ValueError, OverflowError) as exc:
-            self.status_label.setText(f"Reference not added: {exc}")
+            self.status_label.setText(_tf("Reference not added: {0}", exc))
             return False
         self.references.append(ref)
         row = self.reference_table.rowCount()
@@ -517,11 +502,11 @@ class ScaleCalibrationDialog(QDialog):
 
     def _add_reference(self):
         if not all(self._point_chosen):
-            self.status_label.setText("Select or enter both WCS points A and B before adding this reference.")
+            self.status_label.setText(_t("Select or enter both WCS points A and B before adding this reference."))
             return
         source = self.source_edit.text().strip()
         if not source:
-            self.status_label.setText("Enter the source of the independently known physical distance.")
+            self.status_label.setText(_t("Enter the source of the independently known physical distance."))
             return
         try:
             uncertainty = self.uncertainty_spin.value()
@@ -534,7 +519,7 @@ class ScaleCalibrationDialog(QDialog):
                 fiziksel_olarak_dogrulandigi_beyan_edildi=self.physical_verification_check.isChecked(),
             )
         except (ValueError, OverflowError) as exc:
-            self.status_label.setText(f"Reference not added: {exc}")
+            self.status_label.setText(_tf("Reference not added: {0}", exc))
             return
         if self._insert_reference(ref):
             self.source_edit.clear()
@@ -565,7 +550,7 @@ class ScaleCalibrationDialog(QDialog):
                 added += 1
         if added:
             self.status_label.setText(
-                f"Added {added} drawing-derived proposal(s). Check consistency; these do not establish physical truth."
+                _tf("Added {0} drawing-derived proposal(s). Check consistency; these do not establish physical truth.", added)
             )
 
     def _add_checked_suggestions(self):
@@ -579,13 +564,13 @@ class ScaleCalibrationDialog(QDialog):
         )
         if not counts:
             self.status_label.setText(
-                "No usable DIMENSION reference lies inside the selected region; use a known local WCS span instead."
-                if self.analysis_region is not None else "No usable dimension-based scale group was found."
+                _t("No usable DIMENSION reference lies inside the selected region; use a known local WCS span instead.")
+                if self.analysis_region is not None else _t("No usable dimension-based scale group was found.")
             )
             return
         if self.analysis_region is not None and len(counts) != 1:
             self.status_label.setText(
-                "Multiple DIMENSION scale groups occur inside this region; select a spatially coherent subregion or choose references individually."
+                _t("Multiple DIMENSION scale groups occur inside this region; select a spatially coherent subregion or choose references individually.")
             )
             return
         largest = max(counts, key=lambda key: (counts[key], -key))
@@ -661,16 +646,16 @@ class ScaleCalibrationDialog(QDialog):
                 )
                 self._insert_reference(ref)
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
-                self.status_label.setText(f"Saved calibration record is invalid: {exc}")
+                self.status_label.setText(_tf("Saved calibration record is invalid: {0}", exc))
                 self.references.clear()
                 self.reference_table.setRowCount(0)
                 self._refresh_result()
                 return
-        self.status_label.setText("Loaded saved references for the exact source path and content hash. Review before applying.")
+        self.status_label.setText(_t("Loaded saved references for the exact source path and content hash. Review before applying."))
         self._refresh_result()
         if self.result is not None and self.result.olcek_modeli is not None:
             self.status_label.setText(
-                f"Saved references loaded for the exact source path and hash; {self.result.durum}. Review before applying."
+                _tf("Saved references loaded for the exact source path and hash; {0}. Review before applying.", self.result.durum)
             )
 
     def _refresh_result(self, *_args):
@@ -679,9 +664,9 @@ class ScaleCalibrationDialog(QDialog):
             if hasattr(self, "status_label") and not self.saved_record:
                 valid_groups = {item.group for item in self.dimension_rows
                                 if item.group is not None and item.status == "PROPOSAL"}
-                note = (f"{len(valid_groups)} dimension-derived scale group(s) are listed; none is applied."
-                        if valid_groups else "No usable dimension-derived scale proposal was found.")
-                self.status_label.setText(f"No calibration references entered. {note}")
+                note = (_tf("{0} dimension-derived scale group(s) are listed; none is applied.", len(valid_groups))
+                        if valid_groups else _t("No usable dimension-derived scale proposal was found."))
+                self.status_label.setText(_tf("No calibration references entered. {0}", note))
             if hasattr(self, "apply_button"):
                 self.apply_button.setEnabled(False)
             return
@@ -689,29 +674,26 @@ class ScaleCalibrationDialog(QDialog):
             self.result = self._calculate(self.references, self.target_unit.currentData())
         except (ValueError, OverflowError) as exc:
             self.result = None
-            self.status_label.setText(f"Calibration invalid: {exc}")
+            self.status_label.setText(_tf("Calibration invalid: {0}", exc))
             self.apply_button.setEnabled(False)
             return
         result = self.result
         if result.olcek_modeli is None:
-            self.status_label.setText(f"{result.durum}: conflicting or insufficient references. Analysis will not run.")
+            self.status_label.setText(_tf("{0}: conflicting or insufficient references. Analysis will not run.", result.durum))
             self.apply_button.setEnabled(False)
             return
         model = result.olcek_modeli
         if result.fiziksel_dogrulama_beyanli:
-            note = (f"{result.fiziksel_referans_adedi} distinct references are user-attested as externally verified. "
-                    "The software has not independently audited those sources.")
+            note = (_tf("{0} distinct references are user-attested as externally verified. The software has not independently audited those sources.", result.fiziksel_referans_adedi))
         elif result.proje_olcusu_dogrulandi:
-            note = ("Owner-reviewed project measurements support drawing-derived section dimensions. "
-                    "Independent physical verification and physical prescreens remain separate.")
+            note = (_t("Owner-reviewed project measurements support drawing-derived section dimensions. "
+                    "Independent physical verification and physical prescreens remain separate."))
         elif result.durum == "TEK_REFERANS":
-            note = "One reference; not cross-checked and not physically verified."
+            note = _t("One reference; not cross-checked and not physically verified.")
         else:
-            note = (f"{result.bagimsiz_referans_adedi} distinct WCS spans; numerical consistency only, "
-                    "not physical verification.")
+            note = (_tf("{0} distinct WCS spans; numerical consistency only, not physical verification.", result.bagimsiz_referans_adedi))
         self.status_label.setText(
-            f"{result.durum}: 1 {model.birim} = {model.ham_birim_per_birim:.12g} raw CAD units. "
-            f"Raw WCS geometry is unchanged. {note}"
+            _tf("{0}: 1 {1} = {2:.12g} raw CAD units. Raw WCS geometry is unchanged. {3}", result.durum, model.birim, model.ham_birim_per_birim, note)
         )
         self.apply_button.setEnabled(True)
 
@@ -1533,10 +1515,10 @@ class AnalysisWorker(QThread):
 
             source_digest_before = source_sha256(self.source)
             if self.expected_sha256 and source_digest_before != self.expected_sha256:
-                raise RuntimeError("Source drawing changed after it was loaded; reload before analysis")
+                raise RuntimeError(_t("Source drawing changed after it was loaded; reload before analysis"))
             analysis_digest_before = source_sha256(self.analysis_source)
             if self.analysis_source == self.source and analysis_digest_before != source_digest_before:
-                raise RuntimeError("Analysis input does not match the verified source content")
+                raise RuntimeError(_t("Analysis input does not match the verified source content"))
             reader = "acadsharp" if Path(self.analysis_source).suffix.lower() == ".dwg" else None
             owner = tempfile.TemporaryDirectory(prefix="structural-cad-analysis-")
             output = Path(owner.name) / "structural-output.dxf"
@@ -1562,7 +1544,7 @@ class AnalysisWorker(QThread):
             if (source_digest_after != source_digest_before
                     or analysis_digest_after != analysis_digest_before
                     or (self.expected_sha256 and source_digest_after != self.expected_sha256)):
-                raise RuntimeError("Drawing content changed during analysis; the result was discarded")
+                raise RuntimeError(_t("Drawing content changed during analysis; the result was discarded"))
             self._temp_owner = owner
             self.output_dxf_path = str(axis_output)
             self.completed.emit((report, axis_report, self.output_dxf_path))
@@ -1765,7 +1747,7 @@ def _collect_display(doc, cancelled=lambda: False) -> _DisplayBuild:
                         # not source identities.
                         child_source = virtual.origin_of_copy
                         parent_handle = str(source.dxf.get("handle", "")) if source.dxf.hasattr("handle") else ""
-                        next_chain = chain + ((parent_handle or "(source INSERT handle unavailable)"),)
+                        next_chain = chain + ((parent_handle or _t("(source INSERT handle unavailable)")),)
                         visit(virtual, child_source, next_chain, place_id, depth + 1,
                               block_stack + (block_name,), insert_layer, insert_color)
             except Exception as exc:
@@ -1832,7 +1814,7 @@ class DrawingLoadWorker(QThread):
             reader_summary = None
             doc = None
             if suffix not in {".dwg", ".dxf"}:
-                raise ValueError("Only DXF and DWG drawings are supported")
+                raise ValueError(_t("Only DXF and DWG drawings are supported"))
             snapshot_owner = tempfile.TemporaryDirectory(prefix="sca-drawing-snapshot-")
             snapshot_path = Path(snapshot_owner.name) / f"source{suffix}"
             shutil.copyfile(self.file_path, snapshot_path)
@@ -1841,7 +1823,7 @@ class DrawingLoadWorker(QThread):
                 return
             source_digest = source_sha256(snapshot_path)
             if source_digest != source_digest_before or source_sha256(self.file_path) != source_digest_before:
-                raise RuntimeError("Drawing changed while a read-only working snapshot was being created")
+                raise RuntimeError(_t("Drawing changed while a read-only working snapshot was being created"))
             read_path = str(snapshot_path)
             if suffix == ".dwg":
                 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
@@ -1864,7 +1846,7 @@ class DrawingLoadWorker(QThread):
                 snapshot_owner.cleanup()
                 return
             if source_sha256(self.file_path) != source_digest or source_sha256(snapshot_path) != source_digest:
-                raise RuntimeError("Drawing changed while it was being loaded; loaded data was discarded")
+                raise RuntimeError(_t("Drawing changed while it was being loaded; loaded data was discarded"))
             plans = _find_plan_regions(doc)
             # Geometry for the view is built here, not on the GUI thread: on a
             # 200k-entity sheet it froze the window for ~3 s.
@@ -1899,19 +1881,18 @@ def _plain_summary(report) -> tuple[str, str, str, str]:
     """One plain-language row an engineer reads first: what was found, how sure."""
     classes = report.dikey_sinif_sayilari or {}
     vertical = sum(int(v or 0) for v in classes.values())
-    parts = [f"{int(classes.get('KOLON', 0) or 0)} columns",
-             f"{int(classes.get('PERDE_ADAYI', 0) or 0)} wall candidates"]
+    parts = [_tf("{0} columns", int(classes.get('KOLON', 0) or 0)),
+             _tf("{0} wall candidates", int(classes.get('PERDE_ADAYI', 0) or 0))]
     borderline = int(classes.get("SINIRDA_BELIRSIZ", 0) or 0) + int(classes.get("BELIRSIZ", 0) or 0)
     if borderline:
-        parts.append(f"{borderline} to review")
+        parts.append(_tf("{0} to review", borderline))
     labelled = int((report.kiris_kanit_ozeti or {}).get("kaynakta_eslesen_etiket_adedi", 0) or 0)
-    beams = (f"{report.guvenilir_kiris_sayisi} paired beams ({labelled} with a source label)"
+    beams = (_tf("{0} paired beams ({1} with a source label)", report.guvenilir_kiris_sayisi, labelled)
              + (f", {report.belirsiz_kiris_sayisi} uncertain" if report.belirsiz_kiris_sayisi else ""))
     severities = Counter(finding.siddet for finding in report.bulgular)
-    result = f"{vertical} vertical elements: " + ", ".join(parts) + f" · {beams}"
-    status = f"Pre-screen: {report.fiziksel_on_kontrol_durumu or 'n/a'}"
-    details = (f"{severities.get('HATA', 0)} errors, {severities.get('UYARI', 0)} warnings, "
-               f"{severities.get('BILGI', 0)} notes. Counts are geometric candidates, not verified members.")
+    result = _tf("{0} vertical elements: ", vertical) + ", ".join(parts) + f" · {beams}"
+    status = _tf("Pre-screen: {0}", report.fiziksel_on_kontrol_durumu or 'n/a')
+    details = (_tf("{0} errors, {1} warnings, {2} notes. Counts are geometric candidates, not verified members.", severities.get('HATA', 0), severities.get('UYARI', 0), severities.get('BILGI', 0)))
     return result, status, "", details
 
 
@@ -2018,7 +1999,7 @@ class MainWindow(QMainWindow):
         return CalibrationStore(Path(base) / "calibrations.json")
 
     def _build_docks(self):
-        self.layer_dock = QDockWidget("Source layers", self)
+        self.layer_dock = QDockWidget(_t("Source layers"), self)
         self.layer_dock.setObjectName("layersDock")
         self.layer_dock.setMinimumWidth(310)
         layer_panel = QWidget()
@@ -2026,20 +2007,20 @@ class MainWindow(QMainWindow):
         layer_layout.setContentsMargins(5, 5, 5, 5)
         layer_layout.setSpacing(5)
         self.layer_filter = QLineEdit()
-        self.layer_filter.setPlaceholderText("Filter layers…")
+        self.layer_filter.setPlaceholderText(_t("Filter layers…"))
         self.layer_filter.setClearButtonEnabled(True)
         self.layer_filter.setMaximumHeight(26)
         self.layer_filter.textChanged.connect(self._filter_layers)
         layer_layout.addWidget(self.layer_filter)
-        self.show_source_checkbox = QCheckBox("Show source drawing")
+        self.show_source_checkbox = QCheckBox(_t("Show source drawing"))
         self.show_source_checkbox.setChecked(True)
         self.show_source_checkbox.toggled.connect(self._set_source_drawing_visible)
         layer_layout.addWidget(self.show_source_checkbox)
         layer_actions = QHBoxLayout()
         layer_actions.setContentsMargins(0, 0, 0, 0)
         layer_actions.setSpacing(4)
-        self.show_all_layers_button = QPushButton("Show All")
-        self.hide_all_layers_button = QPushButton("Hide All")
+        self.show_all_layers_button = QPushButton(_t("Show All"))
+        self.hide_all_layers_button = QPushButton(_t("Hide All"))
         self.show_all_layers_button.setMaximumHeight(24)
         self.hide_all_layers_button.setMaximumHeight(24)
         self.show_all_layers_button.clicked.connect(lambda: self._set_all_layers_visible(True))
@@ -2048,28 +2029,27 @@ class MainWindow(QMainWindow):
         layer_actions.addWidget(self.hide_all_layers_button)
         layer_layout.addLayout(layer_actions)
         layer_layout.addSpacing(5)
-        layer_layout.addWidget(QLabel("Analysis layer inputs"))
+        layer_layout.addWidget(QLabel(_t("Analysis layer inputs")))
         self.analysis_layer_form = QFormLayout()
         self.analysis_layer_form.setContentsMargins(0, 0, 0, 0)
         self.analysis_layer_form.setSpacing(3)
-        for role, label in (("KOLON", "Columns"), ("KIRIS", "Beams"),
-                            ("PERDE", "Walls"), ("AKS", "Axes")):
+        for role, label in (("KOLON", _t("Columns")), ("KIRIS", _t("Beams")),
+                            ("PERDE", _t("Walls")), ("AKS", _t("Axes"))):
             selector = QComboBox()
             selector.setMaximumHeight(25)
-            selector.addItem("Automatic", None)
+            selector.addItem(_t("Automatic"), None)
             selector.setToolTip(
-                f"Select the source layer used by the {label.lower()} analysis. "
-                "This is independent of source-layer visibility."
+                _tf("Select the source layer used by the {0} analysis. This is independent of source-layer visibility.", label.lower())
             )
             self.analysis_layer_form.addRow(label, selector)
             self._analysis_layer_selectors[role] = selector
         layer_layout.addLayout(self.analysis_layer_form)
         self.layer_tree = LayerTree()
         self.layer_tree.setToolTip(
-            "Controls source drawing visibility only. Analysis input layers are selected above; "
-            "analysis overlays are controlled separately in the results panel."
+            _t("Controls source drawing visibility only. Analysis input layers are selected above; "
+            "analysis overlays are controlled separately in the results panel.")
         )
-        self.layer_tree.setHeaderLabels(["On", "", "Layer", "Objects"])
+        self.layer_tree.setHeaderLabels([_t("On"), "", _t("Layer"), _t("Objects")])
         self.layer_tree.setColumnWidth(0, 42)
         self.layer_tree.setColumnWidth(1, 23)
         self.layer_tree.setColumnWidth(2, 180)
@@ -2079,18 +2059,18 @@ class MainWindow(QMainWindow):
         self.layer_dock.setWidget(layer_panel)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.layer_dock)
 
-        self.props_dock = QDockWidget("Properties", self)
+        self.props_dock = QDockWidget(_t("Properties"), self)
         self.props_dock.setObjectName("propertiesDock")
         self.props_dock.setMinimumWidth(245)
         self.properties = QTableWidget(0, 2)
-        self.properties.setHorizontalHeaderLabels(["Property", "Value"])
+        self.properties.setHorizontalHeaderLabels([_t("Property"), _t("Value")])
         self.properties.horizontalHeader().setStretchLastSection(True)
         self.properties.verticalHeader().setVisible(False)
         self.properties.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.props_dock.setWidget(self.properties)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.props_dock)
 
-        self.results_dock = QDockWidget("Analysis results", self)
+        self.results_dock = QDockWidget(_t("Analysis results"), self)
         self.results_dock.setObjectName("analysisResultsDock")
         screen = QApplication.primaryScreen()
         if screen is not None:
@@ -2098,7 +2078,7 @@ class MainWindow(QMainWindow):
                 max(120, min(320, int(screen.availableGeometry().height() * 0.36)))
             )
         self.results_table = QTableWidget(0, 5)
-        self.results_table.setHorizontalHeaderLabels(["Category", "Result", "Evidence", "Source handle", "Details"])
+        self.results_table.setHorizontalHeaderLabels([_t("Category"), _t("Result"), _t("Evidence"), _t("Source handle"), _t("Details")])
         self.results_table.horizontalHeader().setStretchLastSection(True)
         self.results_table.verticalHeader().setVisible(False)
         self.results_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -2114,19 +2094,19 @@ class MainWindow(QMainWindow):
         results_layout = QVBoxLayout(results_panel)
         results_layout.setContentsMargins(5, 4, 5, 4)
         results_layout.setSpacing(3)
-        self.unit_warning_label = QLabel("Unit status: not analyzed")
+        self.unit_warning_label = QLabel(_t("Unit status: not analyzed"))
         self.unit_warning_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         results_layout.addWidget(self.unit_warning_label)
         controls = QHBoxLayout()
         controls.setContentsMargins(0, 0, 0, 0)
         controls.setSpacing(10)
-        for key, label in (("columns", "Columns"), ("beams", "Beam geometry"),
-                           ("walls", "Wall candidates"), ("source_axes", "Source axes"),
-                           ("estimated_axes", "Multi-column axis estimates"),
-                           ("low_evidence_axes", "Low-evidence references"),
-                           ("uncertain", "Uncertain")):
+        for key, label in (("columns", _t("Columns")), ("beams", _t("Beam geometry")),
+                           ("walls", _t("Wall candidates")), ("source_axes", _t("Source axes")),
+                           ("estimated_axes", _t("Multi-column axis estimates")),
+                           ("low_evidence_axes", _t("Low-evidence references")),
+                           ("uncertain", _t("Uncertain"))):
             checkbox = QCheckBox(label)
-            checkbox.setToolTip(f"Show or hide {label.lower()} analysis overlays; source drawing layers are controlled separately")
+            checkbox.setToolTip(_tf("Show or hide {0} analysis overlays; source drawing layers are controlled separately", label.lower()))
             checkbox.setChecked(key != "low_evidence_axes")
             checkbox.toggled.connect(lambda visible, category=key: self._set_analysis_category_visible(category, visible))
             controls.addWidget(checkbox)
@@ -2138,117 +2118,127 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.results_dock)
         self.results_dock.hide()
 
-        cancel_action = QAction("Cancel active interaction", self)
+        cancel_action = QAction(_t("Cancel active interaction"), self)
         cancel_action.setShortcut(Qt.Key.Key_Escape)
         cancel_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         cancel_action.triggered.connect(self._cancel_active_interaction)
         self.addAction(cancel_action)
-        self.cancel_analysis_action = QAction("Cancel analysis", self)
+        self.cancel_analysis_action = QAction(_t("Cancel analysis"), self)
         self.cancel_analysis_action.setEnabled(False)
         self.cancel_analysis_action.triggered.connect(self._cancel_analysis)
         self.addAction(self.cancel_analysis_action)
 
     def _build_actions(self):
-        file_menu = self.menuBar().addMenu("File")
-        open_action = QAction("Open DXF / DWG…", self)
+        file_menu = self.menuBar().addMenu(_t("File"))
+        open_action = QAction(_t("Open DXF / DWG…"), self)
         open_action.setShortcut("Ctrl+O")
         open_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogOpenButton))
         open_action.triggered.connect(self._open_dialog)
         file_menu.addAction(open_action)
-        self.export_result_action = QAction("Export analysis DXF…", self)
+        self.export_result_action = QAction(_t("Export analysis DXF…"), self)
         self.export_result_action.setEnabled(False)
         self.export_result_action.triggered.connect(self._export_analysis_dxf)
         file_menu.addAction(self.export_result_action)
         file_menu.addSeparator()
-        quit_action = QAction("Quit", self)
+        quit_action = QAction(_t("Quit"), self)
         quit_action.setShortcut("Ctrl+Q")
         quit_action.triggered.connect(self.close)
         file_menu.addAction(quit_action)
 
-        view_menu = self.menuBar().addMenu("View")
-        fit_action = QAction("Fit drawing", self)
+        view_menu = self.menuBar().addMenu(_t("View"))
+        fit_action = QAction(_t("Fit drawing"), self)
         fit_action.setShortcut("F")
         fit_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_TitleBarMaxButton))
         fit_action.triggered.connect(self.fit_drawing)
         view_menu.addAction(fit_action)
-        zoom_in = QAction("Zoom in", self)
+        zoom_in = QAction(_t("Zoom in"), self)
         zoom_in.setShortcut("+")
         zoom_in.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_ArrowUp))
         zoom_in.triggered.connect(lambda: self.view._zoom_by(1.2))
         view_menu.addAction(zoom_in)
-        zoom_out = QAction("Zoom out", self)
+        zoom_out = QAction(_t("Zoom out"), self)
         zoom_out.setShortcut("-")
         zoom_out.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_ArrowDown))
         zoom_out.triggered.connect(lambda: self.view._zoom_by(1 / 1.2))
         view_menu.addAction(zoom_out)
-        background_action = QAction("White work area", self)
+        background_action = QAction(_t("White work area"), self)
         background_action.setCheckable(True)
-        background_action.setToolTip("Switch between dark and white CAD work areas")
+        background_action.setToolTip(_t("Switch between dark and white CAD work areas"))
         background_action.setStatusTip(background_action.toolTip())
         background_action.toggled.connect(self._set_white_background)
         view_menu.addAction(background_action)
         view_menu.addSeparator()
-        info_action = QAction("Drawing information…", self)
+        info_action = QAction(_t("Drawing information…"), self)
         info_action.triggered.connect(self._show_drawing_info)
         view_menu.addAction(info_action)
-        self.dim_source_action = QAction("Dim source drawing behind results", self)
+        self.dim_source_action = QAction(_t("Dim source drawing behind results"), self)
         self.dim_source_action.setCheckable(True)
         self.dim_source_action.setChecked(True)
         self.dim_source_action.toggled.connect(lambda _checked: self._apply_source_dimming())
         view_menu.addAction(self.dim_source_action)
         view_menu.addSeparator()
+        language_menu = view_menu.addMenu(_t("Language / Dil"))
+        self.language_actions = {}
+        for code, name in (("tr", "Türkçe"), ("en", "English")):
+            action = QAction(name, self)
+            action.setCheckable(True)
+            action.setChecked(code == arayuz_dili.DIL)
+            action.triggered.connect(lambda _checked=False, code=code: self._choose_language(code))
+            language_menu.addAction(action)
+            self.language_actions[code] = action
+        view_menu.addSeparator()
         view_menu.addAction(self.layer_dock.toggleViewAction())
         view_menu.addAction(self.props_dock.toggleViewAction())
         view_menu.addAction(self.results_dock.toggleViewAction())
 
-        analysis_menu = self.menuBar().addMenu("Analysis")
-        self.select_region_action = QAction("Select analysis region…", self)
+        analysis_menu = self.menuBar().addMenu(_t("Analysis"))
+        self.select_region_action = QAction(_t("Select analysis region…"), self)
         self.select_region_action.setCheckable(True)
-        self.select_region_action.setToolTip("Drag a rectangle to select a region in world coordinates")
+        self.select_region_action.setToolTip(_t("Drag a rectangle to select a region in world coordinates"))
         self.select_region_action.setStatusTip(self.select_region_action.toolTip())
         self.select_region_action.toggled.connect(self.view.set_region_selection_mode)
         analysis_menu.addAction(self.select_region_action)
-        self.analyze_action = QAction("Analyze selected region", self)
-        self.analyze_action.setToolTip("Run the existing analysis engine without blocking the interface")
+        self.analyze_action = QAction(_t("Analyze selected region"), self)
+        self.analyze_action.setToolTip(_t("Run the existing analysis engine without blocking the interface"))
         self.analyze_action.setStatusTip(self.analyze_action.toolTip())
         self.analyze_action.triggered.connect(lambda _checked=False: self._start_analysis())
         analysis_menu.addAction(self.analyze_action)
-        self.analyze_whole_action = QAction("Analyze whole drawing as one floor plan", self)
+        self.analyze_whole_action = QAction(_t("Analyze whole drawing as one floor plan"), self)
         self.analyze_whole_action.setToolTip(
-            "Use when the file contains a single floor plan only (no sections or details); "
-            "no region selection needed")
+            _t("Use when the file contains a single floor plan only (no sections or details); "
+            "no region selection needed"))
         self.analyze_whole_action.setStatusTip(self.analyze_whole_action.toolTip())
         self.analyze_whole_action.triggered.connect(lambda _checked=False: self._start_analysis(whole_plan=True))
         analysis_menu.addAction(self.analyze_whole_action)
         analysis_menu.addAction(self.cancel_analysis_action)
-        self.estimated_axes_action = QAction("Write estimated axes to DXF (AKS_TAHMIN)", self)
+        self.estimated_axes_action = QAction(_t("Write estimated axes to DXF (AKS_TAHMIN)"), self)
         self.estimated_axes_action.setCheckable(True)
         self.estimated_axes_action.setChecked(False)
         self.estimated_axes_action.setToolTip(
-            "Explicitly export unverified column-center references as dashed geometry on the separate AKS_TAHMIN layer"
+            _t("Explicitly export unverified column-center references as dashed geometry on the separate AKS_TAHMIN layer")
         )
         analysis_menu.addAction(self.estimated_axes_action)
-        self.calibrate_action = QAction("Calibrate custom scale…", self)
-        self.calibrate_action.setToolTip("Enter one or more known physical distances between raw WCS points")
+        self.calibrate_action = QAction(_t("Calibrate custom scale…"), self)
+        self.calibrate_action.setToolTip(_t("Enter one or more known physical distances between raw WCS points"))
         self.calibrate_action.triggered.connect(self._open_calibration_dialog)
         analysis_menu.addAction(self.calibrate_action)
-        self.reset_calibration_action = QAction("Clear active calibration", self)
+        self.reset_calibration_action = QAction(_t("Clear active calibration"), self)
         self.reset_calibration_action.setToolTip(
-            "Clear the active scale hypothesis and stale analysis; saved calibration history is retained"
+            _t("Clear the active scale hypothesis and stale analysis; saved calibration history is retained")
         )
         self.reset_calibration_action.setEnabled(False)
         self.reset_calibration_action.triggered.connect(self._clear_active_calibration)
         analysis_menu.addAction(self.reset_calibration_action)
 
         self.unit_combo = QComboBox()
-        self.unit_combo.addItem("Auto (safe)", None)
+        self.unit_combo.addItem(_t("Auto (safe)"), None)
         for unit in ("mm", "cm", "m"):
             self.unit_combo.addItem(unit, unit)
-        self.unit_combo.setFixedWidth(108)
-        self.unit_combo.setToolTip("Automatic mode stops on unit ambiguity. Explicit units remain identified as user assumptions.")
+        self.unit_combo.setFixedWidth(150)
+        self.unit_combo.setToolTip(_t("Automatic mode stops on unit ambiguity. Explicit units remain identified as user assumptions."))
         self.unit_combo.setStatusTip(self.unit_combo.toolTip())
 
-        toolbar = QToolBar("View tools", self)
+        toolbar = QToolBar(_t("View tools"), self)
         toolbar.setObjectName("viewToolbar")
         toolbar.setMovable(True)
         toolbar.setIconSize(QSize(18, 18))
@@ -2259,9 +2249,9 @@ class MainWindow(QMainWindow):
         zoom_in.setIcon(_technical_icon("zoom_in", icon_color))
         zoom_out.setIcon(_technical_icon("zoom_out", icon_color))
         background_action.setIcon(_technical_icon("background", icon_color))
-        for action, tip in ((open_action, "Open DXF (Ctrl+O)"), (fit_action, "Fit drawing (F)"),
-                            (zoom_in, "Zoom in (+)"), (zoom_out, "Zoom out (−)"),
-                            (background_action, "Toggle dark / white work area")):
+        for action, tip in ((open_action, _t("Open DXF (Ctrl+O)")), (fit_action, _t("Fit drawing (F)")),
+                            (zoom_in, _t("Zoom in (+)")), (zoom_out, _t("Zoom out (−)")),
+                            (background_action, _t("Toggle dark / white work area"))):
             action.setToolTip(tip)
             action.setStatusTip(tip)
         toolbar.addAction(open_action)
@@ -2272,7 +2262,7 @@ class MainWindow(QMainWindow):
         toolbar.addAction(background_action)
         self.addToolBar(toolbar)
 
-        analysis_toolbar = QToolBar("Analysis", self)
+        analysis_toolbar = QToolBar(_t("Analysis"), self)
         analysis_toolbar.setObjectName("analysisToolbar")
         analysis_toolbar.setMovable(True)
         analysis_toolbar.setIconSize(QSize(18, 18))
@@ -2283,26 +2273,26 @@ class MainWindow(QMainWindow):
         self.analyze_action.setIcon(_technical_icon("analyze", icon_color))
         self.calibrate_action.setIcon(_technical_icon("scale", icon_color))
         self.reset_calibration_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogResetButton))
-        self.select_region_action.setToolTip("Select analysis region (drag rectangle)")
+        self.select_region_action.setToolTip(_t("Select analysis region (drag rectangle)"))
         self.analyze_whole_action.setIcon(_technical_icon("fit", icon_color))
-        self.select_region_action.setIconText("1 · Select region")
-        self.analyze_action.setIconText("2 · Analyze region")
-        self.analyze_whole_action.setIconText("Whole drawing = one plan")
-        self.calibrate_action.setIconText("Calibrate")
-        self.reset_calibration_action.setIconText("Clear calibration")
+        self.select_region_action.setIconText(_t("1 · Select region"))
+        self.analyze_action.setIconText(_t("2 · Analyze region"))
+        self.analyze_whole_action.setIconText(_t("Whole drawing = one plan"))
+        self.calibrate_action.setIconText(_t("Calibrate"))
+        self.reset_calibration_action.setIconText(_t("Clear calibration"))
         analysis_toolbar.addAction(self.select_region_action)
         analysis_toolbar.addAction(self.analyze_action)
         analysis_toolbar.addAction(self.analyze_whole_action)
         analysis_toolbar.addAction(self.calibrate_action)
         analysis_toolbar.addAction(self.reset_calibration_action)
         analysis_toolbar.addSeparator()
-        analysis_toolbar.addWidget(QLabel("Unit"))
+        analysis_toolbar.addWidget(QLabel(_t("Unit")))
         analysis_toolbar.addWidget(self.unit_combo)
         self.plan_combo = QComboBox()
         self.plan_combo.setMinimumWidth(220)
         self.plan_combo.setToolTip(
-            "Floor plans found by their titles (… KALIP PLANI) and the columns above them. "
-            "Choosing one selects its region; check the frame before analysing.")
+            _t("Floor plans found by their titles (… KALIP PLANI) and the columns above them. "
+            "Choosing one selects its region; check the frame before analysing."))
         self.plan_combo.activated.connect(self._plan_chosen)
         self._plan_combo_action = analysis_toolbar.addWidget(self.plan_combo)
         self._plan_combo_action.setVisible(False)
@@ -2310,12 +2300,12 @@ class MainWindow(QMainWindow):
         self.addToolBar(analysis_toolbar)
 
     def _build_statusbar(self):
-        self.coords_label = self._label("X —   Y —   (raw drawing units)")
-        self.doc_label = self._label("No drawing")
-        self.region_label = self._label("Region: not selected")
-        self.unit_status_statusbar = self._label("UNIT: not analyzed")
+        self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
+        self.doc_label = self._label(_t("No drawing"))
+        self.region_label = self._label(_t("Region: not selected"))
+        self.unit_status_statusbar = self._label(_t("UNIT: not analyzed"))
         self.unit_status_statusbar.setMinimumWidth(260)
-        self.unit_status_statusbar.setToolTip("Unit selection and DXF header conflict remain visible here")
+        self.unit_status_statusbar.setToolTip(_t("Unit selection and DXF header conflict remain visible here"))
         self.statusBar().addPermanentWidget(self.coords_label, 1)
         self.statusBar().addPermanentWidget(self.unit_status_statusbar, 1)
         self.statusBar().addPermanentWidget(self.region_label)
@@ -2329,13 +2319,13 @@ class MainWindow(QMainWindow):
         return label
 
     def _open_dialog(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open CAD drawing", "", "CAD drawings (*.dxf *.dwg)")
+        path, _ = QFileDialog.getOpenFileName(self, _t("Open CAD drawing"), "", _t("CAD drawings (*.dxf *.dwg)"))
         if path:
             self.open_drawing(path)
 
     def _open_calibration_dialog(self):
         if not self._file_path:
-            self.statusBar().showMessage("Open a drawing before calibrating its scale", 5000)
+            self.statusBar().showMessage(_t("Open a drawing before calibrating its scale"), 5000)
             return
         if self._calibration_dialog is not None:
             dialog = self._calibration_dialog
@@ -2362,11 +2352,11 @@ class MainWindow(QMainWindow):
             ) if self._source_sha256 else False
         except (OSError, ValueError, TypeError) as exc:
             suggestions, exploded, saved, stale, block_dimensions, other_region_saved = (), {}, None, False, 0, False
-            self.statusBar().showMessage(f"Calibration history unavailable: {exc}", 8000)
+            self.statusBar().showMessage(_tf("Calibration history unavailable: {0}", exc), 8000)
         raw_insunits = self._doc_for_color.header.get("$INSUNITS")
         header_context = (
-            f"Header $INSUNITS={raw_insunits} ({_header_unit(raw_insunits)}); this does not verify the selected physical unit."
-            if raw_insunits not in (None, 0) else "Header units are unset/unspecified; calibration remains a user hypothesis."
+            _tf("Header $INSUNITS={0} ({1}); this does not verify the selected physical unit.", raw_insunits, _header_unit(raw_insunits))
+            if raw_insunits not in (None, 0) else _t("Header units are unset/unspecified; calibration remains a user hypothesis.")
         )
         dialog = ScaleCalibrationDialog(
             self, selected, pick_callback=self._request_calibration_point,
@@ -2394,7 +2384,7 @@ class MainWindow(QMainWindow):
             return
         if dialog.analysis_region != self._region_bounds:
             self.statusBar().showMessage(
-                "Calibration was not applied because the selected WCS region changed while the dialog was open.", 8000
+                _t("Calibration was not applied because the selected WCS region changed while the dialog was open."), 8000
             )
             return
         if dialog.analysis_region is not None:
@@ -2404,14 +2394,14 @@ class MainWindow(QMainWindow):
                 for reference in dialog.references for point in (reference.nokta_a, reference.nokta_b)
             ):
                 self.statusBar().showMessage(
-                    "Calibration not applied: every reference endpoint must lie inside the selected WCS region.", 8000
+                    _t("Calibration not applied: every reference endpoint must lie inside the selected WCS region."), 8000
                 )
                 return
         self._calibration_result = dialog.result
         self._calibration_region_bounds = dialog.analysis_region
         self._calibration_from_labels = False
         self.reset_calibration_action.setEnabled(True)
-        self._clear_stale_analysis("The active calibration changed; previous analysis results were cleared.")
+        self._clear_stale_analysis(_t("The active calibration changed; previous analysis results were cleared."))
         unit = dialog.result.birim
         index = self.unit_combo.findData(unit)
         if index >= 0:
@@ -2419,30 +2409,30 @@ class MainWindow(QMainWindow):
         self.unit_combo.setEnabled(False)
         model = dialog.result.olcek_modeli
         self.unit_status_statusbar.setText(
-            f"UNIT: CUSTOM {unit} · {model.ham_birim_per_birim:.8g} raw/unit"
+            _tf("UNIT: CUSTOM {0} · {1:.8g} raw/unit", unit, model.ham_birim_per_birim)
         )
         self.unit_status_statusbar.setToolTip(
-            "User-supplied calibration is an explicit scale hypothesis. WCS coordinates and geometry remain raw; "
-            "INSUNITS conflicts and physical-check restrictions remain active. Physical evidence is user-attested, not software-audited."
+            _t("User-supplied calibration is an explicit scale hypothesis. WCS coordinates and geometry remain raw; "
+            "INSUNITS conflicts and physical-check restrictions remain active. Physical evidence is user-attested, not software-audited.")
         )
         evidence_state = (
-            "user-attested external references" if dialog.result.fiziksel_dogrulama_beyanli
-            else "owner-reviewed drawing scale" if dialog.result.proje_olcusu_dogrulandi
-            else "unverified scale hypothesis"
+            _t("user-attested external references") if dialog.result.fiziksel_dogrulama_beyanli
+            else _t("owner-reviewed drawing scale") if dialog.result.proje_olcusu_dogrulandi
+            else _t("unverified scale hypothesis")
         )
         self.unit_status_statusbar.setText(
-            f"UNIT: CUSTOM {unit} · {model.ham_birim_per_birim:.8g} raw/unit · {evidence_state}"
+            _tf("UNIT: CUSTOM {0} · {1:.8g} raw/unit · {2}", unit, model.ham_birim_per_birim, evidence_state)
         )
         try:
             if self._source_sha256:
                 self._calibration_store.save(self._file_path, self._source_sha256,
                                              unit, dialog.references, region=dialog.analysis_region)
-                scope = "selected region and exact source hash" if dialog.analysis_region else "whole drawing and exact source hash"
-                message = f"Calibration applied and saved for this {scope}"
+                scope = _t("selected region and exact source hash") if dialog.analysis_region else _t("whole drawing and exact source hash")
+                message = _tf("Calibration applied and saved for this {0}", scope)
             else:
-                message = "Calibration applied; source hash unavailable, so it was not saved"
+                message = _t("Calibration applied; source hash unavailable, so it was not saved")
         except (OSError, TypeError, ValueError) as exc:
-            message = f"Calibration applied but could not be saved: {exc}"
+            message = _tf("Calibration applied but could not be saved: {0}", exc)
         self.statusBar().showMessage(message, 10000)
         self._update_calibration_overlay_from_dialog(dialog)
 
@@ -2463,7 +2453,7 @@ class MainWindow(QMainWindow):
         spans = []
         if self._calibration_result is not None:
             spans = [
-                (reference.nokta_a, reference.nokta_b, f"Reference {index + 1}")
+                (reference.nokta_a, reference.nokta_b, _tf("Reference {0}", index + 1))
                 for index, reference in enumerate(self._calibration_result.referanslar)
             ]
         self._draw_calibration_spans(spans)
@@ -2471,7 +2461,7 @@ class MainWindow(QMainWindow):
     def _clear_stale_analysis(self, message: str):
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             self._cancel_analysis()
-            self.statusBar().showMessage(message + " Cancellation requested for the running analysis.", 8000)
+            self.statusBar().showMessage(message + _t(" Cancellation requested for the running analysis."), 8000)
             return
         self._clear_analysis_output()
         self._last_report = None
@@ -2484,7 +2474,7 @@ class MainWindow(QMainWindow):
 
     def _clear_active_calibration(self):
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
-            self.statusBar().showMessage("Wait for or cancel the running analysis before clearing calibration.", 7000)
+            self.statusBar().showMessage(_t("Wait for or cancel the running analysis before clearing calibration."), 7000)
             return
         if self._calibration_dialog is not None:
             self._calibration_dialog.reject()
@@ -2496,7 +2486,7 @@ class MainWindow(QMainWindow):
         self.unit_combo.setCurrentIndex(0)
         self.reset_calibration_action.setEnabled(False)
         self._clear_calibration_overlay()
-        self._clear_stale_analysis("Active calibration cleared. Saved calibration history remains available for review.")
+        self._clear_stale_analysis(_t("Active calibration cleared. Saved calibration history remains available for review."))
 
     def _request_calibration_point(self, slot: int):
         self.select_region_action.setChecked(False)
@@ -2504,13 +2494,13 @@ class MainWindow(QMainWindow):
         self.view.set_calibration_pick_slot(slot)
         self.view.setFocus(Qt.FocusReason.OtherFocusReason)
         self.statusBar().showMessage(
-            f"Pick point {'A' if slot == 0 else 'B'}; endpoint/midpoint snaps are active. ESC cancels.", 0
+            _tf("Pick point {0}; endpoint/midpoint snaps are active. ESC cancels.", 'A' if slot == 0 else 'B'), 0
         )
 
     def _calibration_pick_cancelled(self):
         if self._calibration_dialog is not None:
             self._calibration_dialog.pick_cancelled()
-        self.statusBar().showMessage("Calibration point selection cancelled", 5000)
+        self.statusBar().showMessage(_t("Calibration point selection cancelled"), 5000)
 
     def _calibration_snap_hover(self, scene_point: QPointF):
         nearest = self._nearest_calibration_snap(scene_point)
@@ -2553,7 +2543,7 @@ class MainWindow(QMainWindow):
             description = f"{kind} snap · {handle} · {layer}"
         else:
             picked = scene_point
-            description = "free WCS point · no snap within 14 screen pixels"
+            description = _t("free WCS point · no snap within 14 screen pixels")
         wcs = (float(picked.x()), float(-picked.y()))
         self._calibration_dialog.set_picked_point(slot, wcs, description)
         self._update_calibration_overlay_from_dialog(self._calibration_dialog)
@@ -2582,7 +2572,7 @@ class MainWindow(QMainWindow):
                     closed = bool(entity.is_closed)
                 if not vertices or not all(math.isfinite(value) for point in vertices for value in point):
                     continue
-                handle = record.handle or record.analysis_handle or "(source handle unavailable)"
+                handle = record.handle or record.analysis_handle or _t("(source handle unavailable)")
                 scene_points = [(x, -y) for x, y in vertices]
                 for x, y in scene_points:
                     candidates.add((x, y, "endpoint", handle, record.layer))
@@ -2657,13 +2647,13 @@ class MainWindow(QMainWindow):
             self._calibration_dialog.reject()
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             self.statusBar().showMessage(
-                "Wait for the current analysis to finish before opening another drawing", 8000
+                _t("Wait for the current analysis to finish before opening another drawing"), 8000
             )
             return
         if self._load_worker is not None and self._load_worker.isRunning():
-            self.statusBar().showMessage("A CAD drawing is already loading", 5000)
+            self.statusBar().showMessage(_t("A CAD drawing is already loading"), 5000)
             return
-        self.statusBar().showMessage("Reading CAD drawing…")
+        self.statusBar().showMessage(_t("Reading CAD drawing…"))
         self._load_worker = DrawingLoadWorker(file_path, self)
         self._load_worker.completed.connect(self._drawing_loaded)
         self._load_worker.failed.connect(self._drawing_load_failed)
@@ -2671,8 +2661,8 @@ class MainWindow(QMainWindow):
         self._load_worker.start()
 
     def _drawing_load_failed(self, message: str):
-        QMessageBox.critical(self, "CAD drawing could not be opened", message)
-        self.statusBar().showMessage("CAD load failed", 8000)
+        QMessageBox.critical(self, _t("CAD drawing could not be opened"), message)
+        self.statusBar().showMessage(_t("CAD load failed"), 8000)
 
     def _drawing_load_finished(self):
         worker, self._load_worker = self._load_worker, None
@@ -2726,7 +2716,7 @@ class MainWindow(QMainWindow):
         self.view.set_region_selection_mode(False)
         self.select_region_action.setChecked(False)
         self._region_bounds = None
-        self.region_label.setText("Region: not selected")
+        self.region_label.setText(_t("Region: not selected"))
         self.show_source_checkbox.setChecked(True)
         self._source_drawing_visible = True
         self._region_overlay = None
@@ -2753,7 +2743,7 @@ class MainWindow(QMainWindow):
         self._source_sha256 = source_digest
         self._dxf_version = str(doc.dxfversion)
         self._unit_code = doc.header.get("$INSUNITS")
-        self._set_unit_status(f"UNIT UNVERIFIED · DXF $INSUNITS={self._unit_code} ({_header_unit(self._unit_code)}); header metadata does not verify physical units")
+        self._set_unit_status(_tf("UNIT UNVERIFIED · DXF $INSUNITS={0} ({1}); header metadata does not verify physical units", self._unit_code, _header_unit(self._unit_code)))
         model = doc.modelspace()
         display = rest[1] if len(rest) > 1 and rest[1] is not None else _collect_display(doc)
         self._unsupported.update(display.unsupported)
@@ -2829,28 +2819,26 @@ class MainWindow(QMainWindow):
             "unsupported": sum(self._unsupported.values()),
         }
         self.view.first_paint_callback = self._record_first_paint
-        unit_text = f"INSUNITS={self._unit_code}" if self._unit_code is not None else "INSUNITS unset"
+        unit_text = f"INSUNITS={self._unit_code}" if self._unit_code is not None else _t("INSUNITS unset")
         reader_text = ""
         if self._reader_summary:
             notices = sum(self._reader_summary.get("warning_counts", {}).values())
-            reader_text = f" · ACadSharp · {notices} reader notices"
-        self.doc_label.setText(f"{self._dxf_version} · {unit_text} · {len(self.records):,} displayed{reader_text}")
-        self.setWindowTitle(f"Structural CAD Analyzer — {Path(self._file_path).name}")
+            reader_text = _tf(" · ACadSharp · {0} reader notices", notices)
+        self.doc_label.setText(_tf("{0} · {1} · {2:,} displayed{3}", self._dxf_version, unit_text, len(self.records), reader_text))
+        self.setWindowTitle(_tf("Structural CAD Analyzer — {0}", Path(self._file_path).name))
         self._region_bounds = None
-        self.region_label.setText("Region: not selected")
+        self.region_label.setText(_t("Region: not selected"))
         if self._region_overlay is not None:
             self.scene.removeItem(self._region_overlay)
             self._region_overlay = None
         warnings = sum(self._unsupported.values())
-        next_step = ("Next: choose the unit, then Analysis → Select analysis region around one floor plan "
-                     "and Analyze selected region (or Analyze whole drawing if the file is a single plan)")
+        next_step = (_t("Next: choose the unit, then Analysis → Select analysis region around one floor plan "
+                     "and Analyze selected region (or Analyze whole drawing if the file is a single plan)"))
         if len(self._plan_regions) >= 2:
-            next_step = (f"This file holds {len(self._plan_regions)} floor plans: pick one in the Plan list "
-                         "of the Analysis toolbar (analysing the whole file as one plan is meaningless)")
+            next_step = (_tf("This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)", len(self._plan_regions)))
         self.statusBar().showMessage(
-            f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s · "
-            f"{warnings} unsupported/unrendered entity instances · {next_step}" if warnings else
-            f"Loaded read-only · {self._load_metrics['total_seconds']:.2f}s · {next_step}"
+            _tf("Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}", self._load_metrics['total_seconds'], warnings, next_step) if warnings else
+            _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step)
         )
 
     def open_dxf(self, file_path: str):
@@ -2864,7 +2852,7 @@ class MainWindow(QMainWindow):
             # One plan or none: the whole-drawing / manual flow is unchanged.
             self._plan_combo_action.setVisible(False)
             return
-        self.plan_combo.addItem(f"{len(self._plan_regions)} plans found — choose…", None)
+        self.plan_combo.addItem(_tf("{0} plans found — choose…", len(self._plan_regions)), None)
         for index, plan in enumerate(self._plan_regions):
             title = (plan.baslik or "untitled").strip()
             self.plan_combo.addItem(f"{title} · {plan.kolon_adedi} col.", index)
@@ -2880,21 +2868,21 @@ class MainWindow(QMainWindow):
             xmin, ymin, xmax, ymax = plan.bolge
             self._fit_view_to_bounds(QRectF(xmin, -ymax, xmax - xmin, ymax - ymin), padding_ratio=0.08)
             self.statusBar().showMessage(
-                f"Region set to '{plan.baslik}'. Check the orange frame, then Analyze selected region.", 8000)
+                _tf("Region set to '{0}'. Check the orange frame, then Analyze selected region.", plan.baslik), 8000)
 
     def _region_selected(self, region):
         if self._analysis_worker is not None:
             # A completed worker can still have its result queued in Qt.
             # Keep the submitted region until completion/cancellation is handled.
-            self.statusBar().showMessage("Wait for or cancel the current analysis before changing the region.", 7000)
+            self.statusBar().showMessage(_t("Wait for or cancel the current analysis before changing the region."), 7000)
             return
         xmin, ymin, xmax, ymax = (float(value) for value in region)
         if xmax <= xmin or ymax <= ymin:
-            self.statusBar().showMessage("Region selection is too small", 5000)
+            self.statusBar().showMessage(_t("Region selection is too small"), 5000)
             return
         new_region = (xmin, ymin, xmax, ymax)
         if new_region != self._region_bounds:
-            self._clear_stale_analysis("Analysis region changed; previous results were cleared.")
+            self._clear_stale_analysis(_t("Analysis region changed; previous results were cleared."))
         if self._calibration_result is not None and self._calibration_region_bounds != new_region:
             self._calibration_result = None
             self._calibration_region_bounds = None
@@ -2902,9 +2890,9 @@ class MainWindow(QMainWindow):
             self.unit_combo.setEnabled(True)
             self.reset_calibration_action.setEnabled(False)
             self._clear_calibration_overlay()
-            self._clear_stale_analysis("Analysis region changed; the previous region calibration was cleared.")
+            self._clear_stale_analysis(_t("Analysis region changed; the previous region calibration was cleared."))
         self._region_bounds = new_region
-        self.region_label.setText(f"WCS region: {xmin:.3f}, {ymin:.3f} — {xmax:.3f}, {ymax:.3f}")
+        self.region_label.setText(_tf("WCS region: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}", xmin, ymin, xmax, ymax))
         if self._region_overlay is not None:
             self.scene.removeItem(self._region_overlay)
         self._region_overlay = QGraphicsRectItem(QRectF(xmin, -ymax, xmax - xmin, ymax - ymin))
@@ -2915,36 +2903,36 @@ class MainWindow(QMainWindow):
         self._region_overlay.setZValue(19)
         self.scene.addItem(self._region_overlay)
         self.select_region_action.setChecked(False)
-        self.statusBar().showMessage("Analysis region selected in WCS coordinates", 5000)
+        self.statusBar().showMessage(_t("Analysis region selected in WCS coordinates"), 5000)
 
     def _start_analysis(self, whole_plan: bool = False):
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             return
         if not self._file_path:
-            self.statusBar().showMessage("Open a DXF or DWG before analysis", 5000)
+            self.statusBar().showMessage(_t("Open a DXF or DWG before analysis"), 5000)
             return
         self._last_analysis_whole_plan = whole_plan
         if whole_plan and self._calibration_result is not None and not getattr(self, "_calibration_from_labels", False):
             self.statusBar().showMessage(
-                "Calibration belongs to a selected region; clear it or analyse that region", 8000)
+                _t("Calibration belongs to a selected region; clear it or analyse that region"), 8000)
             return
         if whole_plan and self._region_overlay is not None:
             self.scene.removeItem(self._region_overlay)
             self._region_overlay = None
             self._region_bounds = None
-            self.region_label.setText("Region: whole drawing (single floor plan)")
+            self.region_label.setText(_t("Region: whole drawing (single floor plan)"))
         if self._region_bounds is None and not whole_plan:
             self.statusBar().showMessage(
-                "Select a rectangular analysis region first, or use Analysis → Analyze whole drawing "
-                "as one floor plan", 8000)
+                _t("Select a rectangular analysis region first, or use Analysis → Analyze whole drawing "
+                "as one floor plan"), 8000)
             return
         calibration = self._calibration_result
         if calibration is not None and calibration.olcek_modeli is None:
-            self.statusBar().showMessage("Calibration is inconsistent; analysis stopped", 8000)
+            self.statusBar().showMessage(_t("Calibration is inconsistent; analysis stopped"), 8000)
             return
         if (calibration is not None
                 and self._calibration_region_bounds != self._region_bounds):
-            self.statusBar().showMessage("Active calibration belongs to a different WCS region; analysis stopped", 8000)
+            self.statusBar().showMessage(_t("Active calibration belongs to a different WCS region; analysis stopped"), 8000)
             return
         unit = None if calibration is not None else self.unit_combo.currentData()
         self.analyze_action.setEnabled(False)
@@ -2954,8 +2942,8 @@ class MainWindow(QMainWindow):
         self._last_axis_report = None
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
-        self._append_result_row("Analysis", "Running existing engine…", "No result yet", "",
-                                "Source drawing remains read-only; generated DXF output is temporary")
+        self._append_result_row(_t("Analysis"), _t("Running existing engine…"), _t("No result yet"), "",
+                                _t("Source drawing remains read-only; generated DXF output is temporary"))
         self.results_dock.show()
         secimler = {
             role: [str(selector.currentData())]
@@ -2979,7 +2967,7 @@ class MainWindow(QMainWindow):
         self._analysis_worker.finished.connect(self._analysis_finished)
         self.cancel_analysis_action.setEnabled(True)
         self._analysis_worker.start()
-        self.statusBar().showMessage("Analysis running in background…")
+        self.statusBar().showMessage(_t("Analysis running in background…"))
 
     def _clear_analysis_output(self):
         if self._analysis_output_owner is not None:
@@ -2992,11 +2980,11 @@ class MainWindow(QMainWindow):
     def _export_analysis_dxf(self):
         source = self._analysis_output_path
         if not source or not Path(source).is_file() or self._last_report is None or self._last_axis_report is None:
-            self.statusBar().showMessage("No successful analysis result is available to export", 6000)
+            self.statusBar().showMessage(_t("No successful analysis result is available to export"), 6000)
             return
         default_name = Path(self._file_path or "analysis").with_suffix(".analysis.dxf").name
         target_text, _ = QFileDialog.getSaveFileName(
-            self, "Export analysis DXF", str(Path.home() / default_name), "DXF drawings (*.dxf)"
+            self, _t("Export analysis DXF"), str(Path.home() / default_name), _t("DXF drawings (*.dxf)")
         )
         if not target_text:
             return
@@ -3004,7 +2992,7 @@ class MainWindow(QMainWindow):
         if target.suffix.lower() != ".dxf":
             target = target.with_suffix(".dxf")
         if self._file_path and target.resolve() == Path(self._file_path).resolve():
-            QMessageBox.warning(self, "Separate output required", "The source drawing cannot be used as the analysis output target.")
+            QMessageBox.warning(self, _t("Separate output required"), _t("The source drawing cannot be used as the analysis output target."))
             return
         temporary = None
         try:
@@ -3013,11 +3001,11 @@ class MainWindow(QMainWindow):
                 temporary = Path(stream.name)
             shutil.copyfile(source, temporary)
             os.replace(temporary, target)
-            self.statusBar().showMessage(f"Analysis DXF exported: {target}", 8000)
+            self.statusBar().showMessage(_tf("Analysis DXF exported: {0}", target), 8000)
         except OSError as exc:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-            QMessageBox.critical(self, "Export failed", f"{type(exc).__name__}: {exc}")
+            QMessageBox.critical(self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
 
     def _cancel_analysis(self):
         worker = self._analysis_worker
@@ -3026,7 +3014,7 @@ class MainWindow(QMainWindow):
         worker.request_cancel()
         self.cancel_analysis_action.setEnabled(False)
         self.statusBar().showMessage(
-            "Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded", 8000
+            _t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded"), 8000
         )
 
     def _analysis_cancelled(self):
@@ -3037,10 +3025,10 @@ class MainWindow(QMainWindow):
         self._last_axis_report = None
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
-        self._append_result_row("Analysis", "Cancelled", "No result", "",
-                                "The current engine stage completed; no partial result was accepted.")
+        self._append_result_row(_t("Analysis"), _t("Cancelled"), _t("No result"), "",
+                                _t("The current engine stage completed; no partial result was accepted."))
         self.results_dock.show()
-        self.statusBar().showMessage("Analysis cancelled; partial output discarded", 7000)
+        self.statusBar().showMessage(_t("Analysis cancelled; partial output discarded"), 7000)
 
     def _analysis_finished(self):
         self.analyze_action.setEnabled(True)
@@ -3057,7 +3045,7 @@ class MainWindow(QMainWindow):
 
     def _ask_label_scale(self, text: str) -> bool:
         answer = QMessageBox.question(
-            self, "Scale found in column labels", text,
+            self, _t("Scale found in column labels"), text,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
         return answer == QMessageBox.StandardButton.Yes
@@ -3069,25 +3057,18 @@ class MainWindow(QMainWindow):
 
         samples = ", ".join(dict.fromkeys(m.etiket for m in suggestion.eslesmeler[:6]))
         text = (
-            f"The unit could not be determined automatically, but {suggestion.eslesme_adedi} column labels "
-            f"agree with the drawn shapes at one standard scale:\n\n"
-            f"    Scale: {suggestion.olcek_metni}  ({suggestion.cm_per_birim:g} cm per drawing unit)\n"
-            f"    Column layer: {suggestion.kolon_katmani}\n"
-            f"    Labels read: {samples}\n\n"
-            "Check the title block (e.g. 1/50). If it matches, the analysis will use this scale as a "
-            "calibration. It is read from the drawing, not physically verified; the report keeps that warning.\n\n"
-            "Analyse with this scale?"
+            _tf("The unit could not be determined automatically, but {0} column labels agree with the drawn shapes at one standard scale:\n\n    Scale: {1}  ({2:g} cm per drawing unit)\n    Column layer: {3}\n    Labels read: {4}\n\nCheck the title block (e.g. 1/50). If it matches, the analysis will use this scale as a calibration. It is read from the drawing, not physically verified; the report keeps that warning.\n\nAnalyse with this scale?", suggestion.eslesme_adedi, suggestion.olcek_metni, suggestion.cm_per_birim, suggestion.kolon_katmani, samples)
         )
         if not self._ask_label_scale(text):
-            self.statusBar().showMessage("Label scale not used; choose a unit or calibrate manually", 8000)
+            self.statusBar().showMessage(_t("Label scale not used; choose a unit or calibrate manually"), 8000)
             return
         try:
             calibration = kalibrasyon_hesapla(kalibrasyon_referanslari(suggestion), "cm")
         except ValueError as exc:
-            self.statusBar().showMessage(f"Label scale could not be used: {exc}", 10000)
+            self.statusBar().showMessage(_tf("Label scale could not be used: {0}", exc), 10000)
             return
         if calibration.olcek_modeli is None:
-            self.statusBar().showMessage("Label references were inconsistent; scale not used", 10000)
+            self.statusBar().showMessage(_t("Label references were inconsistent; scale not used"), 10000)
             return
         self._calibration_result = calibration
         self._calibration_region_bounds = self._region_bounds
@@ -3100,7 +3081,7 @@ class MainWindow(QMainWindow):
                 selector.setCurrentIndex(index)
         self._pending_label_rerun = bool(getattr(self, "_last_analysis_whole_plan", False))
         self.statusBar().showMessage(
-            f"Re-running with label scale {suggestion.olcek_metni}, column layer {suggestion.kolon_katmani}…", 8000)
+            _tf("Re-running with label scale {0}, column layer {1}…", suggestion.olcek_metni, suggestion.kolon_katmani), 8000)
 
     def _analysis_failed(self, message: str):
         self._clear_analysis_output()
@@ -3108,23 +3089,23 @@ class MainWindow(QMainWindow):
         self._last_axis_report = None
         self.results_table.setRowCount(0)
         if "BirimBelirsizHatasi" in message and "Kalibrasyon" in message:
-            self._append_result_row("Calibration", "Analysis stopped", "CALIBRATION INVALID", "", message)
-            self._set_unit_status("UNIT: CALIBRATION INCONSISTENT — analysis stopped")
-            self.statusBar().showMessage("Analysis stopped: calibration references conflict or are insufficient", 10000)
+            self._append_result_row(_t("Calibration"), _t("Analysis stopped"), "CALIBRATION INVALID", "", message)
+            self._set_unit_status(_t("UNIT: CALIBRATION INCONSISTENT — analysis stopped"))
+            self.statusBar().showMessage(_t("Analysis stopped: calibration references conflict or are insufficient"), 10000)
         elif "BirimBelirsizHatasi" in message:
-            details = ("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
-                       "when appropriate; the resulting report will retain the conflict warning. " + message)
-            self._append_result_row("Unit safety", "Analysis stopped", "UNIT AMBIGUOUS", "", details)
-            self._set_unit_status("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred")
-            self.statusBar().showMessage("Analysis stopped: unit could not be selected safely", 10000)
+            details = (_t("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
+                       "when appropriate; the resulting report will retain the conflict warning. ") + message)
+            self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), "UNIT AMBIGUOUS", "", details)
+            self._set_unit_status(_t("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred"))
+            self.statusBar().showMessage(_t("Analysis stopped: unit could not be selected safely"), 10000)
             suggestion = getattr(self._analysis_worker, "label_scale_suggestion", None)
             if suggestion is not None:
                 self.results_dock.show()
                 self._offer_label_scale(suggestion)
         else:
-            self._append_result_row("Analysis error", "No analysis result", "ERROR", "", message)
-            self._set_unit_status("Unit status unavailable — analysis failed")
-            self.statusBar().showMessage("Analysis failed; details are in the results panel", 8000)
+            self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "", message)
+            self._set_unit_status(_t("Unit status unavailable — analysis failed"))
+            self.statusBar().showMessage(_t("Analysis failed; details are in the results panel"), 8000)
         self.results_dock.show()
 
     def _analysis_completed(self, results):
@@ -3141,75 +3122,67 @@ class MainWindow(QMainWindow):
         self._last_axis_report = axis_report
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
-        self._append_result_row("Summary", *_plain_summary(report))
-        unit_details = (f"DXF $INSUNITS={report.birim_insunits_kodu} ({report.birim_baslik or 'unrecognized'}); "
-                        f"geometric hypothesis: {report.birim_geometrik_adayi or 'unknown'}; "
-                        f"analysis unit: {report.birim}; geometry and coordinates remain {report.geometrik_olcu_birimi}")
+        self._append_result_row(_t("Summary"), *_plain_summary(report))
+        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, report.geometrik_olcu_birimi))
         if report.kalibrasyon_durumu:
-            unit_details += (f"; custom calibration {report.kalibrasyon_durumu}: 1 {report.birim} = "
-                             f"{report.olcek_ham_birim_per_birim:.12g} raw CAD units; "
-                             "physical scale is user-supplied, not independently verified")
-        unit_details += f"; physical prescreen: {report.fiziksel_on_kontrol_durumu}"
+            unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", report.kalibrasyon_durumu, report.birim, report.olcek_ham_birim_per_birim))
+        unit_details += _tf("; physical prescreen: {0}", report.fiziksel_on_kontrol_durumu)
         if report.fiziksel_on_kontrol_gerekcesi:
             unit_details += f" ({report.fiziksel_on_kontrol_gerekcesi})"
         if report.geometrik_tolerans_birim_uyarisi:
-            unit_details += f"; geometry matching tolerances: {report.geometrik_tolerans_birim_uyarisi}"
+            unit_details += _tf("; geometry matching tolerances: {0}", report.geometrik_tolerans_birim_uyarisi)
         unit_status = f"{_friendly_code(report.birim_secim_kaynagi)} · {_friendly_code(report.birim_durumu)}"
-        self._set_unit_status(f"UNIT: {report.birim} · {unit_status} · {unit_details}")
-        self._append_result_row("Unit", report.birim,
+        self._set_unit_status(_tf("UNIT: {0} · {1} · {2}", report.birim, unit_status, unit_details))
+        self._append_result_row(_t("Unit"), report.birim,
                                 unit_status, "",
                                 unit_details,
                                 properties={"Raw INSUNITS": report.birim_insunits_kodu,
-                                            "Header unit": report.birim_baslik,
-                                            "Selected analysis unit": report.birim,
-                                            "Selection source": report.birim_secim_kaynagi,
-                                            "Unit status code": report.birim_durumu,
-                                            "Geometric unit hypothesis": report.birim_geometrik_adayi,
-                                            "Unit confidence details": report.birim_guven_aciklamasi,
-                                            "Geometry measurement unit": report.geometrik_olcu_birimi,
-                                            "Raw units per physical unit": report.olcek_ham_birim_per_birim,
-                                            "Scale source": report.olcek_kaynagi,
-                                            "Calibration status": report.kalibrasyon_durumu,
-                                            "Calibration references": report.kalibrasyon_referanslari,
-                                            "Distinct WCS reference spans": report.kalibrasyon_bagimsiz_referans_adedi,
-                                            "Calibration consistency tolerance": report.kalibrasyon_tutarlilik_toleransi,
-                                            "Physical prescreen status": report.fiziksel_on_kontrol_durumu,
-                                            "Physical prescreen reason": report.fiziksel_on_kontrol_gerekcesi,
-                                            "Geometry matching scale warning": report.geometrik_tolerans_birim_uyarisi})
-        layer_names = {"kolon": "Columns", "kiris": "Beams", "perde": "Walls", "aks": "Axes"}
-        layer_summary = "; ".join(f"{layer_names.get(str(name).casefold(), name)}: {', '.join(layers) or 'none'}"
+                                            _t("Header unit"): report.birim_baslik,
+                                            _t("Selected analysis unit"): report.birim,
+                                            _t("Selection source"): report.birim_secim_kaynagi,
+                                            _t("Unit status code"): report.birim_durumu,
+                                            _t("Geometric unit hypothesis"): report.birim_geometrik_adayi,
+                                            _t("Unit confidence details"): report.birim_guven_aciklamasi,
+                                            _t("Geometry measurement unit"): report.geometrik_olcu_birimi,
+                                            _t("Raw units per physical unit"): report.olcek_ham_birim_per_birim,
+                                            _t("Scale source"): report.olcek_kaynagi,
+                                            _t("Calibration status"): report.kalibrasyon_durumu,
+                                            _t("Calibration references"): report.kalibrasyon_referanslari,
+                                            _t("Distinct WCS reference spans"): report.kalibrasyon_bagimsiz_referans_adedi,
+                                            _t("Calibration consistency tolerance"): report.kalibrasyon_tutarlilik_toleransi,
+                                            _t("Physical prescreen status"): report.fiziksel_on_kontrol_durumu,
+                                            _t("Physical prescreen reason"): report.fiziksel_on_kontrol_gerekcesi,
+                                            _t("Geometry matching scale warning"): report.geometrik_tolerans_birim_uyarisi})
+        layer_names = {"kolon": _t("Columns"), "kiris": _t("Beams"), "perde": _t("Walls"), "aks": _t("Axes")}
+        layer_summary = "; ".join(f"{layer_names.get(str(name).casefold(), name)}: {', '.join(layers) or _t('none')}"
                                    for name, layers in report.katmanlar.items())
         selection_summary = "; ".join(
             f"{name}: {', '.join(layers)}" for name, layers in self._analysis_layer_selection.items()
-        ) or "Automatic layer detection"
+        ) or _t("Automatic layer detection")
         self._append_result_row(
-            "Layers", selection_summary, "Analysis input; independent of visibility", "", layer_summary,
-            properties={"Explicit analysis layer mapping": self._analysis_layer_selection,
-                        "Engine layer mapping": report.katmanlar,
-                        "Source layer visibility is independent": True},
+            _t("Layers"), selection_summary, _t("Analysis input; independent of visibility"), "", layer_summary,
+            properties={_t("Explicit analysis layer mapping"): self._analysis_layer_selection,
+                        _t("Engine layer mapping"): report.katmanlar,
+                        _t("Source layer visibility is independent"): True},
         )
         self._append_result_row(
-            "Counters",
+            _t("Counters"),
             " · ".join((
-                f"Vertical classes: columns {report.dikey_sinif_sayilari.get('KOLON', 0)}",
-                f"wall candidates {report.dikey_sinif_sayilari.get('PERDE_ADAYI', 0)}",
-                f"boundary review {report.dikey_sinif_sayilari.get('SINIRDA_BELIRSIZ', 0)}",
+                _tf("Vertical classes: columns {0}", report.dikey_sinif_sayilari.get('KOLON', 0)),
+                _tf("wall candidates {0}", report.dikey_sinif_sayilari.get('PERDE_ADAYI', 0)),
+                _tf("boundary review {0}", report.dikey_sinif_sayilari.get('SINIRDA_BELIRSIZ', 0)),
                 f"uncertain {report.dikey_sinif_sayilari.get('BELIRSIZ', 0)}",
             )),
-            "Classification categories; not verified physical member counts", "",
-            f"Vertical geometry paths: {report.kolon_sayisi} column-path records + {report.perde_sayisi} dedicated-wall-path records; "
-            f"{report.tekil_dikey_geometri_adedi} unique vertical geometries. "
-            f"Beam pairs {report.guvenilir_kiris_sayisi} geometric + {report.belirsiz_kiris_sayisi} uncertain; "
-            f"Axis motor separately: {axis_report.dusey_aks_sayisi} vertical / {axis_report.yatay_aks_sayisi} horizontal "
-            f"({getattr(axis_report, 'aks_kaynagi', 'not reported')})",
+            _t("Classification categories; not verified physical member counts"), "",
+            _tf("Vertical geometry paths: {0} column-path records + {1} dedicated-wall-path records; {2} unique vertical geometries. Beam pairs {3} geometric + {4} uncertain; Axis motor separately: {5} vertical / {6} horizontal ({7})", report.kolon_sayisi, report.perde_sayisi, report.tekil_dikey_geometri_adedi, report.guvenilir_kiris_sayisi, report.belirsiz_kiris_sayisi, axis_report.dusey_aks_sayisi, axis_report.yatay_aks_sayisi, getattr(axis_report, 'aks_kaynagi', 'not reported')),
         )
         if report.analiz_bolgesi is not None:
             region = report.analiz_bolgesi
             region_display = ", ".join(_format_number(value) for value in region)
-            self._append_result_row("Region", region_display, _friendly_code(report.bolge_politikasi or ""), "",
-                                    "WCS coordinates; raw drawing units",
-                                    properties={"Original WCS region": region,
-                                                "Technical region policy": report.bolge_politikasi})
+            self._append_result_row(_t("Region"), region_display, _friendly_code(report.bolge_politikasi or ""), "",
+                                    _t("WCS coordinates; raw drawing units"),
+                                    properties={_t("Original WCS region"): region,
+                                                _t("Technical region policy"): report.bolge_politikasi})
         source_records = self._source_records_by_handle()
         for candidate_index, candidate in enumerate(report.kiris_adaylari, 1):
             evidence = candidate.get("kanitlar", {})
@@ -3230,37 +3203,36 @@ class MainWindow(QMainWindow):
                     "confidence": report.fiziksel_olcu_guveni,
                 }
             properties = {
-                "Technical geometry status": status,
-                "Technical source-label status": label.get("durum", "BELIRSIZ"),
-                "Physical beam verified": candidate.get("fiziksel_kiris_dogrulandi", False),
-                "Source handles": candidate.get("kaynak_handle", []),
-                "Analysis handles": candidate.get("analiz_handle", []),
-                "Raw WCS axis endpoints": geometry,
-                "Raw section dimensions": raw_section,
-                "Physical section dimensions (scale hypothesis)": physical_section,
-                "Physical scale confidence": report.fiziksel_olcu_guveni,
-                "Drawing-derived section dimensions": candidate.get("cizim_ici_olculer"),
-                "Scale evidence level": report.olcu_kanit_duzeyi,
-                "Source label text": label.get("metin", ""),
-                "Source label handle": label.get("kaynak_handle", ""),
-                "Source label layer": label.get("katman", ""),
-                "Label rejection diagnostics": label.get("ret_nedenleri", []),
-                "Section note evidence": evidence.get("kesit_notu", {}),
-                "End support evidence": evidence.get("uc_destegi", {}),
-                "Source entity INSERT contexts": _source_contexts(candidate.get("kaynak_handle", []), source_records),
-                "Source closed-cycle topology": candidate.get("kaynak_topoloji_kaniti", {}),
-                "Source topology review": candidate.get("siniflandirma_belirsizlik_gerekcesi", ""),
+                _t("Technical geometry status"): status,
+                _t("Technical source-label status"): label.get("durum", "BELIRSIZ"),
+                _t("Physical beam verified"): candidate.get("fiziksel_kiris_dogrulandi", False),
+                _t("Source handles"): candidate.get("kaynak_handle", []),
+                _t("Analysis handles"): candidate.get("analiz_handle", []),
+                _t("Raw WCS axis endpoints"): geometry,
+                _t("Raw section dimensions"): raw_section,
+                _t("Physical section dimensions (scale hypothesis)"): physical_section,
+                _t("Physical scale confidence"): report.fiziksel_olcu_guveni,
+                _t("Drawing-derived section dimensions"): candidate.get("cizim_ici_olculer"),
+                _t("Scale evidence level"): report.olcu_kanit_duzeyi,
+                _t("Source label text"): label.get("metin", ""),
+                _t("Source label handle"): label.get("kaynak_handle", ""),
+                _t("Source label layer"): label.get("katman", ""),
+                _t("Label rejection diagnostics"): label.get("ret_nedenleri", []),
+                _t("Section note evidence"): evidence.get("kesit_notu", {}),
+                _t("End support evidence"): evidence.get("uc_destegi", {}),
+                _t("Source entity INSERT contexts"): _source_contexts(candidate.get("kaynak_handle", []), source_records),
+                _t("Source closed-cycle topology"): candidate.get("kaynak_topoloji_kaniti", {}),
+                _t("Source topology review"): candidate.get("siniflandirma_belirsizlik_gerekcesi", ""),
             }
             self._append_result_row(
-                "Axis symbol" if is_axis_symbol else "Beam candidate",
-                (f"Closed axis-bubble cycle {candidate_index:03d}" if is_axis_symbol
-                 else f"Beam geometry {candidate_index:03d}"),
-                ("Source symbol topology · excluded from beam results" if is_axis_symbol else
-                 f"{_friendly_code(status)} · source label {_friendly_code(label.get('durum', 'BELIRSIZ'))} · physical member unverified"),
+                _t("Axis symbol") if is_axis_symbol else _t("Beam candidate"),
+                (_tf("Closed axis-bubble cycle {0:03d}", candidate_index) if is_axis_symbol
+                 else _tf("Beam geometry {0:03d}", candidate_index)),
+                (_t("Source symbol topology · excluded from beam results") if is_axis_symbol else
+                 _tf("{0} · source label {1} · physical member unverified", _friendly_code(status), _friendly_code(label.get('durum', 'BELIRSIZ')))),
                 ", ".join(map(str, candidate.get("kaynak_handle", []))),
-                (f"Closed source WCS outline; grid label {candidate.get('kaynak_topoloji_kaniti', {}).get('aks_etiketi', '')} "
-                 f"#{candidate.get('kaynak_topoloji_kaniti', {}).get('aks_etiketi_handle', '')}" if is_axis_symbol else
-                 f"Axis {_format_line(geometry) if path is not None else 'unavailable'}; source label: {label.get('etiket') or 'unresolved'}"),
+                (_tf("Closed source WCS outline; grid label {0} #{1}", candidate.get('kaynak_topoloji_kaniti', {}).get('aks_etiketi', ''), candidate.get('kaynak_topoloji_kaniti', {}).get('aks_etiketi_handle', '')) if is_axis_symbol else
+                 _tf("Axis {0}; source label: {1}", _format_line(geometry) if path is not None else _t('unavailable'), label.get('etiket') or _t('unresolved'))),
                 overlay_path=path, overlay_category="uncertain" if is_axis_symbol or status != "GEOMETRIK_CIFT" else "beams",
                 properties=properties,
             )
@@ -3273,23 +3245,22 @@ class MainWindow(QMainWindow):
             label_text = topology.get("aks_etiketi", "")
             label_handle = topology.get("aks_etiketi_handle", "")
             self._append_result_row(
-                "Axis symbol",
-                f"Closed axis-bubble cycle {symbol_index:03d} · {label_text}",
-                "Source topology · excluded from beam candidates",
+                _t("Axis symbol"),
+                _tf("Closed axis-bubble cycle {0:03d} · {1}", symbol_index, label_text),
+                _t("Source topology · excluded from beam candidates"),
                 ", ".join(map(str, cycle_handles)),
-                f"WCS closed outline; paired source LINEs {', '.join(map(str, pair_handles))}; "
-                f"grid-label TEXT #{label_handle}; not classified as a beam",
+                _tf("WCS closed outline; paired source LINEs {0}; grid-label TEXT #{1}; not classified as a beam", ', '.join(map(str, pair_handles)), label_handle),
                 overlay_path=path,
                 overlay_category="uncertain",
                 properties={
-                    "Source cycle handles": cycle_handles,
-                    "Paired source LINE handles": pair_handles,
-                    "Grid label": label_text,
-                    "Grid label handle": label_handle,
-                    "Grid label layer": topology.get("aks_etiketi_katmani", ""),
-                    "Grid label WCS": topology.get("aks_etiketi_wcs"),
-                    "Topology evidence": topology,
-                    "Physical beam verified": False,
+                    _t("Source cycle handles"): cycle_handles,
+                    _t("Paired source LINE handles"): pair_handles,
+                    _t("Grid label"): label_text,
+                    _t("Grid label handle"): label_handle,
+                    _t("Grid label layer"): topology.get("aks_etiketi_katmani", ""),
+                    _t("Grid label WCS"): topology.get("aks_etiketi_wcs"),
+                    _t("Topology evidence"): topology,
+                    _t("Physical beam verified"): False,
                 },
             )
         for candidate_index, candidate in enumerate(report.dikey_elemanlar, 1):
@@ -3300,12 +3271,12 @@ class MainWindow(QMainWindow):
             if label:
                 approximate.append(f"label {_friendly_code(label.get('guven', 'YAKINLIK_ADAYI'))}: {label.get('metin', '')} #{label.get('handle', '')}")
             if note:
-                approximate.append(f"section note {_friendly_code(note.get('guven', 'YAKINLIK_ADAYI'))} #{note.get('handle', '')}")
+                approximate.append(_tf("section note {0} #{1}", _friendly_code(note.get('guven', 'YAKINLIK_ADAYI')), note.get('handle', '')))
             semantic = candidate.get("kaynak_semantik_kaniti") or {}
             if semantic.get("etiket_handle"):
                 refs = ", ".join(f"{item.get('metin', '')} #{item.get('handle', '')}"
-                                  for item in semantic.get("detay_basliklari", [])) or "no detail heading"
-                approximate.append(f"source tag {semantic.get('etiket', '')} #{semantic['etiket_handle']} · detail {refs}")
+                                  for item in semantic.get("detay_basliklari", [])) or _t("no detail heading")
+                approximate.append(_tf("source tag {0} #{1} · detail {2}", semantic.get('etiket', ''), semantic['etiket_handle'], refs))
             source_handle = str(candidate.get("kaynak_handle") or "")
             source_handles = candidate.get("kaynak_handleleri") or ([source_handle] if source_handle else [])
             is_line_loop = candidate.get("geometri_turu") == "LINE_LOOP"
@@ -3323,43 +3294,40 @@ class MainWindow(QMainWindow):
                                 "walls" if classification == "PERDE_ADAYI" else
                                 "walls_uncertain" if classification == "SINIRDA_BELIRSIZ" else "uncertain")
             properties = {
-                "Technical class": classification,
-                "Geometric shape": candidate.get("geometrik_sekil", "BELIRSIZ"),
-                "Geometric shape confidence": candidate.get("geometrik_sekil_guveni", "BELIRSIZ"),
-                "Measurement confidence": candidate.get("olcu_guveni", "BELIRSIZ"),
-                "Class confidence": candidate.get("sinif_guveni", "BELIRSIZ"),
-                "Reason code / text": candidate.get("gerekce", ""),
-                "Source handle": source_handle,
-                "Source handles": source_handles,
-                "Source geometry type": candidate.get("geometri_turu", ""),
-                "Source WCS outline vertices": candidate.get("geometri_noktalari", []),
-                "Analysis handle": candidate.get("analiz_handle", ""),
-                "Parent INSERT handle": candidate.get("kaynak_insert_handle", ""),
-                "INSERT chain": candidate.get("insert_zinciri", []),
-                "Placement ID": candidate.get("yerlesim_kimligi", ""),
-                "Placement row": candidate.get("yerlesim_satir"),
-                "Placement column": candidate.get("yerlesim_sutun"),
-                "Layer": candidate.get("katman", ""),
-                "Raw dimensions": dimensions,
-                "Physical dimensions": candidate.get("fiziksel_olculer"),
-                "Drawing-derived section dimensions": candidate.get("cizim_ici_olculer"),
-                "Scale evidence level": report.olcu_kanit_duzeyi,
-                "Measurement unit basis": candidate.get("olcu_birimi", "HAM_CAD_BIRIMI"),
-                "Unit": candidate.get("birim", ""),
-                "Unit confidence": candidate.get("birim_guveni", ""),
-                "Source relations": candidate.get("kaynak_iliskileri", []),
-                "Approximate label evidence": label,
-                "Approximate section-note evidence": note,
-                "Source semantic evidence": semantic,
-                "Regulatory status": candidate.get("yonetmelik_uygunlugu", "DEGERLENDIRILMEDI"),
+                _t("Technical class"): classification,
+                _t("Geometric shape"): candidate.get("geometrik_sekil", "BELIRSIZ"),
+                _t("Geometric shape confidence"): candidate.get("geometrik_sekil_guveni", "BELIRSIZ"),
+                _t("Measurement confidence"): candidate.get("olcu_guveni", "BELIRSIZ"),
+                _t("Class confidence"): candidate.get("sinif_guveni", "BELIRSIZ"),
+                _t("Reason code / text"): candidate.get("gerekce", ""),
+                _t("Source handle"): source_handle,
+                _t("Source handles"): source_handles,
+                _t("Source geometry type"): candidate.get("geometri_turu", ""),
+                _t("Source WCS outline vertices"): candidate.get("geometri_noktalari", []),
+                _t("Analysis handle"): candidate.get("analiz_handle", ""),
+                _t("Parent INSERT handle"): candidate.get("kaynak_insert_handle", ""),
+                _t("INSERT chain"): candidate.get("insert_zinciri", []),
+                _t("Placement ID"): candidate.get("yerlesim_kimligi", ""),
+                _t("Placement row"): candidate.get("yerlesim_satir"),
+                _t("Placement column"): candidate.get("yerlesim_sutun"),
+                _t("Layer"): candidate.get("katman", ""),
+                _t("Raw dimensions"): dimensions,
+                _t("Physical dimensions"): candidate.get("fiziksel_olculer"),
+                _t("Drawing-derived section dimensions"): candidate.get("cizim_ici_olculer"),
+                _t("Scale evidence level"): report.olcu_kanit_duzeyi,
+                _t("Measurement unit basis"): candidate.get("olcu_birimi", "HAM_CAD_BIRIMI"),
+                _t("Unit"): candidate.get("birim", ""),
+                _t("Unit confidence"): candidate.get("birim_guveni", ""),
+                _t("Source relations"): candidate.get("kaynak_iliskileri", []),
+                _t("Approximate label evidence"): label,
+                _t("Approximate section-note evidence"): note,
+                _t("Source semantic evidence"): semantic,
+                _t("Regulatory status"): candidate.get("yonetmelik_uygunlugu", "DEGERLENDIRILMEDI"),
             }
-            details = (f"Source geometry {'shown' if path is not None else 'not resolved in viewport'}"
-                       f"{' · four source LINEs; closed WCS contour' if is_line_loop else ''}; "
-                       f"dimensions {_format_dimensions(dimensions)} raw drawing units; "
-                       f"{' · '.join(approximate) or 'no approximate label or note'}")
-            self._append_result_row("Vertical geometry", f"Vertical candidate {candidate_index:03d} · {_friendly_code(classification)}",
+            details = (_tf("Source geometry {0}{1}; dimensions {2} raw drawing units; {3}", 'shown' if path is not None else 'not resolved in viewport', ' · four source LINEs; closed WCS contour' if is_line_loop else '', _format_dimensions(dimensions), ' · '.join(approximate) or 'no approximate label or note'))
+            self._append_result_row(_t("Vertical geometry"), _tf("Vertical candidate {0:03d} · {1}", candidate_index, _friendly_code(classification)),
                                     f"{_friendly_code(candidate.get('olcu_guveni', 'BELIRSIZ'))} · {_friendly_code(classification)}",
-                                    ", ".join(map(str, source_handles)) or candidate.get("handle", "unresolved"), details,
+                                    ", ".join(map(str, source_handles)) or candidate.get("handle", _t("unresolved")), details,
                                     overlay_path=path, overlay_category=overlay_category, properties=properties)
         vertical_handles = {str(item.get("kaynak_handle") or "") for item in report.dikey_elemanlar}
         for candidate_index, candidate in enumerate(report.geometrik_perde_adaylari, 1):
@@ -3370,77 +3338,75 @@ class MainWindow(QMainWindow):
                 handles = [candidate["kaynak_handle"]]
             duplicate_vertical = bool(set(map(str, handles)) & vertical_handles)
             self._append_result_row(
-                "Wall-shape candidate", f"Wall shape {candidate_index:03d} · {_friendly_code(candidate.get('sekil', 'shape candidate'))}",
-                "Geometric shape only · physical wall type unverified",
+                _t("Wall-shape candidate"), _tf("Wall shape {0:03d} · {1}", candidate_index, _friendly_code(candidate.get('sekil', 'shape candidate'))),
+                _t("Geometric shape only · physical wall type unverified"),
                 ", ".join(map(str, handles)),
-                "Closed source contour; geometric shape candidate only · raw CAD units",
+                _t("Closed source contour; geometric shape candidate only · raw CAD units"),
                 overlay_path=None if duplicate_vertical else path, overlay_category="walls",
-                properties={"Technical shape code": candidate.get("sekil", ""),
-                            "Technical class": candidate.get("sinif", ""),
-                            "Physical type": candidate.get("fiziksel_tur", "BELIRSIZ"),
-                            "Source entity type": candidate.get("entity_turu", ""),
-                            "Source handle": candidate.get("kaynak_handle", ""),
-                            "Analysis handle": candidate.get("analiz_handle", ""),
-                            "Layer": candidate.get("katman", ""),
-                            "Source relations": candidate.get("kaynak_iliskileri", []),
-                            "Raw corners WCS": points,
-                            "Raw dimensions": candidate.get("yerel_boyutlar"),
-                            "Aspect ratio": candidate.get("en_boy_orani"),
-                            "Measurement confidence": candidate.get("olcu_guveni", ""),
-                            "Unit": candidate.get("olcu_birimi", "HAM_CAD_BIRIMI"),
-                            "Reason": candidate.get("gerekce", "")},
+                properties={_t("Technical shape code"): candidate.get("sekil", ""),
+                            _t("Technical class"): candidate.get("sinif", ""),
+                            _t("Physical type"): candidate.get("fiziksel_tur", "BELIRSIZ"),
+                            _t("Source entity type"): candidate.get("entity_turu", ""),
+                            _t("Source handle"): candidate.get("kaynak_handle", ""),
+                            _t("Analysis handle"): candidate.get("analiz_handle", ""),
+                            _t("Layer"): candidate.get("katman", ""),
+                            _t("Source relations"): candidate.get("kaynak_iliskileri", []),
+                            _t("Raw corners WCS"): points,
+                            _t("Raw dimensions"): candidate.get("yerel_boyutlar"),
+                            _t("Aspect ratio"): candidate.get("en_boy_orani"),
+                            _t("Measurement confidence"): candidate.get("olcu_guveni", ""),
+                            _t("Unit"): candidate.get("olcu_birimi", "HAM_CAD_BIRIMI"),
+                            _t("Reason"): candidate.get("gerekce", "")},
             )
         for axis_index, axis in enumerate(getattr(axis_report, "kaynak_akslar", []), 1):
             source_handles = axis.get("kaynak_handlelar", [axis.get("kaynak_handle", axis.get("handle", ""))])
-            self._append_result_row("Source axis", f"Source axis {axis_index:03d} · {axis.get('etiket') or 'Unlabeled'}", _friendly_code(axis.get("yon", "")),
+            self._append_result_row(_t("Source axis"), _tf("Source axis {0:03d} · {1}", axis_index, axis.get('etiket') or 'Unlabeled'), _friendly_code(axis.get("yon", "")),
                                     ", ".join(map(str, source_handles)),
-                                    f"WCS coordinate {_format_number(axis.get('koordinat'))}; source geometry",
+                                    _tf("WCS coordinate {0}; source geometry", _format_number(axis.get('koordinat'))),
                                     overlay_path=_axis_path(axis), overlay_category="source_axes",
-                                    properties={"Technical axis record": axis, "Axis origin": "SOURCE CAD geometry"})
+                                    properties={_t("Technical axis record"): axis, _t("Axis origin"): _t("SOURCE CAD geometry")})
         for axis_index, axis in enumerate(getattr(axis_report, "tahmini_akslar", []), 1):
             low_evidence = not axis.get("varsayilan_tam_boy_gorunur", False)
             category = "low_evidence_axes" if low_evidence else "estimated_axes"
             alignment = axis.get("geometrik_hizalanma", {})
-            self._append_result_row("Column-center reference", f"Coordinate reference {axis_index:03d} · provisional label {axis.get('etiket_tahmini', 'Unlabeled')}",
-                                    "Low evidence · not a source axis" if low_evidence else
-                                    f"Estimate · {axis.get('destekleyen_kolon_sayisi', 0)} column centers",
-                                    ", ".join(axis.get("kaynak_handlelar", [])) or "Source handles unavailable",
-                                    f"WCS coordinate {_format_number(axis.get('koordinat'))}; "
-                                    f"supporting columns {axis.get('destekleyen_kolon_sayisi', 0)}; "
-                                    f"support spread {_format_number(alignment.get('eksen_boyu_destek_araligi_ham'))}",
+            self._append_result_row(_t("Column-center reference"), _tf("Coordinate reference {0:03d} · provisional label {1}", axis_index, axis.get('etiket_tahmini', 'Unlabeled')),
+                                    _t("Low evidence · not a source axis") if low_evidence else
+                                    _tf("Estimate · {0} column centers", axis.get('destekleyen_kolon_sayisi', 0)),
+                                    ", ".join(axis.get("kaynak_handlelar", [])) or _t("Source handles unavailable"),
+                                    _tf("WCS coordinate {0}; supporting columns {1}; support spread {2}", _format_number(axis.get('koordinat')), axis.get('destekleyen_kolon_sayisi', 0), _format_number(alignment.get('eksen_boyu_destek_araligi_ham'))),
                                     overlay_path=_axis_path(axis, getattr(report, "analiz_bolgesi", None)), overlay_category=category,
-                                    properties={"Technical axis record": axis,
-                                                "Axis origin": "ESTIMATE · not source CAD",
-                                                "Evidence class": axis.get("kanit_sinifi"),
-                                                "Supporting source handles": axis.get("kaynak_handlelar", []),
-                                                "Beam-axis diagnostics": axis.get("kiris_ekseni_kanitlari", []),
-                                                "Dimension diagnostics": axis.get("olculendirme_kanitlari", []),
-                                                "Source-axis geometry diagnostics": axis.get("kaynak_aks_geometrisi_kanitlari", []),
-                                                "Displayed extent": report.analiz_bolgesi,
-                                                "Extent meaning": "Analysis-region clipping for display only; the motor supplied a coordinate, not source line endpoints"})
+                                    properties={_t("Technical axis record"): axis,
+                                                _t("Axis origin"): _t("ESTIMATE · not source CAD"),
+                                                _t("Evidence class"): axis.get("kanit_sinifi"),
+                                                _t("Supporting source handles"): axis.get("kaynak_handlelar", []),
+                                                _t("Beam-axis diagnostics"): axis.get("kiris_ekseni_kanitlari", []),
+                                                _t("Dimension diagnostics"): axis.get("olculendirme_kanitlari", []),
+                                                _t("Source-axis geometry diagnostics"): axis.get("kaynak_aks_geometrisi_kanitlari", []),
+                                                _t("Displayed extent"): report.analiz_bolgesi,
+                                                _t("Extent meaning"): _t("Analysis-region clipping for display only; the motor supplied a coordinate, not source line endpoints")})
         for candidate in getattr(axis_report, "kaynak_aks_adaylari", []):
-            self._append_result_row("Unclassified source-axis geometry", candidate.get("tur", "candidate"),
+            self._append_result_row(_t("Unclassified source-axis geometry"), candidate.get("tur", "candidate"),
                                     _friendly_code(candidate.get("durum", "BELIRSIZ")),
                                     ", ".join(map(str, candidate.get("kaynak_handlelar", [])))
                                     or candidate.get("kaynak_handle", ""),
                                     candidate.get("gerekce", "Source geometry has not been classified as an axis"),
                                     overlay_path=_candidate_axis_path(candidate), overlay_category="uncertain",
-                                    properties={"Technical axis candidate": candidate})
+                                    properties={_t("Technical axis candidate"): candidate})
         for finding in report.bulgular:
-            self._append_result_row("Finding", _friendly_code(finding.kod), _friendly_code(finding.siddet), finding.handle or "", _friendly_finding(finding),
-                                    properties={"Technical finding code": finding.kod, "Severity": finding.siddet,
-                                                "Original message": finding.mesaj, "Details": finding.detay})
+            self._append_result_row(_t("Finding"), _friendly_code(finding.kod), _friendly_code(finding.siddet), finding.handle or "", _friendly_finding(finding),
+                                    properties={_t("Technical finding code"): finding.kod, _t("Severity"): finding.siddet,
+                                                _t("Original message"): finding.mesaj, _t("Details"): finding.detay})
         for finding in axis_report.bulgular:
-            self._append_result_row("Axis finding", _friendly_code(finding.kod), _friendly_code(finding.siddet), finding.handle or "", _friendly_finding(finding),
-                                    properties={"Technical finding code": finding.kod, "Severity": finding.siddet,
-                                                "Original message": finding.mesaj, "Details": finding.detay})
+            self._append_result_row(_t("Axis finding"), _friendly_code(finding.kod), _friendly_code(finding.siddet), finding.handle or "", _friendly_finding(finding),
+                                    properties={_t("Technical finding code"): finding.kod, _t("Severity"): finding.siddet,
+                                                _t("Original message"): finding.mesaj, _t("Details"): finding.detay})
         self.results_dock.show()
         self._apply_source_dimming()
         if self._region_overlay is not None:
             self._fit_view_to_bounds(self._region_overlay.sceneBoundingRect(), padding_ratio=0.04)
         else:
             self.fit_drawing()
-        self.statusBar().showMessage("Analysis complete · candidate semantics and unit warnings are shown below", 8000)
+        self.statusBar().showMessage(_t("Analysis complete · candidate semantics and unit warnings are shown below"), 8000)
 
     def _append_result_row(self, category, result, status, source, details, *,
                            overlay_path: QPainterPath | None = None, overlay_category: str | None = None,
@@ -3577,11 +3543,11 @@ class MainWindow(QMainWindow):
         if item is None:
             return
         properties = dict(item.data(Qt.ItemDataRole.UserRole) or {})
-        properties.setdefault("Displayed category", item.text())
-        properties.setdefault("Displayed result", self.results_table.item(row, 1).text())
-        properties.setdefault("Displayed evidence", self.results_table.item(row, 2).text())
-        properties.setdefault("Source handle(s)", self.results_table.item(row, 3).text())
-        properties.setdefault("Display details", self.results_table.item(row, 4).text())
+        properties.setdefault(_t("Displayed category"), item.text())
+        properties.setdefault(_t("Displayed result"), self.results_table.item(row, 1).text())
+        properties.setdefault(_t("Displayed evidence"), self.results_table.item(row, 2).text())
+        properties.setdefault(_t("Source handle(s)"), self.results_table.item(row, 3).text())
+        properties.setdefault(_t("Display details"), self.results_table.item(row, 4).text())
         self.properties.setRowCount(0)
         for key, value in properties.items():
             property_row = self.properties.rowCount()
@@ -3592,18 +3558,22 @@ class MainWindow(QMainWindow):
 
     def _set_unit_status(self, text: str):
         self.unit_warning_label.setText(text)
-        lower = text.casefold()
-        if "conflict" in lower or "celiskili" in lower:
+        # Turkish capitals: "İ".casefold() is "i" + combining dot, so fold it first.
+        lower = text.replace("İ", "i").casefold()
+        if any(token in lower for token in ("conflict", "celiskili", "çelişiyor", "uyuşmuyor")):
             compact = text.split(" · DXF ")[0]
-        elif "ambiguous" in lower:
-            compact = "UNIT AMBIGUOUS · automatic unit selection stopped"
-        elif "not analyzed" in lower or "unverified" in lower:
+        elif "ambiguous" in lower or "birim belirsiz" in lower:
+            compact = _t("UNIT AMBIGUOUS · automatic unit selection stopped")
+        elif any(token in lower for token in ("not analyzed", "unverified", "analiz edilmedi", "birim doğrulanmadı")):
             compact = text.split("; ")[0]
         else:
             compact = text.split(" · DXF ")[0]
         self.unit_status_statusbar.setText(compact)
         self.unit_status_statusbar.setToolTip(text)
-        warning = any(token in lower for token in ("conflict", "ambiguous", "celiskili", "unverified", "unresolved"))
+        warning = any(token in lower for token in ("conflict", "ambiguous", "celiskili", "unverified", "unresolved",
+                                                   # Turkish forms of the same triggers (gui/dil.py).
+                                                   "çelişiyor", "uyuşmuyor", "birim belirsiz", "birim doğrulanmadı",
+                                                   "çözülmedi"))
         style = ("QLabel { color: #7a1f00; background: #ffd8b5; padding: 3px; }" if warning else
                  "QLabel { color: palette(text); padding: 3px; }")
         self.unit_warning_label.setStyleSheet(style)
@@ -3687,7 +3657,7 @@ class MainWindow(QMainWindow):
             item.setPos(spec.x, -spec.y)
             item.setZValue(2)
             item.setData(0, {"text": spec.text, "source_handle": spec.handle or "unavailable",
-                             "analysis_handle": spec.analysis_handle or "virtual/no handle",
+                             "analysis_handle": spec.analysis_handle or _t("virtual/no handle"),
                              "entity_type": dxf_type, "layer": layer,
                              "text_height_raw": height, "rotation_degrees": spec.rotation,
                              "alignment": alignment_name, "width_factor": width_factor,
@@ -3709,7 +3679,7 @@ class MainWindow(QMainWindow):
             prior = selector.currentData()
             selector.blockSignals(True)
             selector.clear()
-            selector.addItem("Automatic", None)
+            selector.addItem(_t("Automatic"), None)
             for layer_name in layer_names:
                 selector.addItem(layer_name, layer_name)
             selected = selector.findData(prior) if prior else 0
@@ -3723,7 +3693,7 @@ class MainWindow(QMainWindow):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(0, Qt.CheckState.Checked)
             item.setIcon(1, _layer_swatch(color))
-            item.setToolTip(0, f"Show/hide layer {layer}")
+            item.setToolTip(0, _tf("Show/hide layer {0}", layer))
             item.setForeground(2, self.layer_tree.palette().brush(self.layer_tree.palette().ColorRole.Text))
             self.layer_tree.addTopLevelItem(item)
         self.layer_tree.blockSignals(False)
@@ -3839,43 +3809,42 @@ class MainWindow(QMainWindow):
             layer = item.text(2)
             item.setIcon(1, _layer_swatch(_rgb_for_layer(self._doc_for_color, layer, self._dark_background)))
 
+    def _choose_language(self, code: str) -> None:
+        """Save the interface language; labels are built once, so it applies on restart."""
+        for other, action in self.language_actions.items():
+            action.setChecked(other == code)
+        try:
+            arayuz_dili.dili_kaydet(code)
+        except Exception as exc:  # noqa: BLE001 - a preference failure must not disturb analysis
+            QMessageBox.warning(self, _t("Language / Dil"), str(exc))
+            return
+        if code != arayuz_dili.DIL:
+            QMessageBox.information(
+                self, _t("Language / Dil"),
+                _t("The interface language was saved and applies the next time the application starts.", code))
+
     def _show_drawing_info(self):
         if not self._file_path:
             return
         type_counts = ", ".join(f"{kind} {count}" for kind, count in self._source_counts.most_common())
-        unsupported = ", ".join(f"{kind} {count}" for kind, count in self._unsupported.most_common()) or "None recorded"
+        unsupported = ", ".join(f"{kind} {count}" for kind, count in self._unsupported.most_common()) or _t("None recorded")
         metrics = self._load_metrics
         reader_details = ""
         if self._reader_summary:
             reader_details = (
-                f"\nDWG reader: ACadSharp {self._reader_summary.get('source_commit', '')}; "
-                f"status {self._reader_summary.get('status', 'unknown')}; "
-                f"notices {self._reader_summary.get('warning_counts', {})}; "
-                f"review required={self._reader_summary.get('requires_review', False)}\n"
+                _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', 'unknown'), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
             )
         text = (
-            f"File: {Path(self._file_path).name}\nDXF version: {self._dxf_version}\n"
-            f"$INSUNITS raw header code: {self._unit_code!r} (metadata only; no unit inference)\n\n"
-            f"Modelspace entities: {metrics.get('modelspace_entities', 0):,}\n"
-            f"Displayed geometry instances: {metrics.get('display_entities', 0):,}\n"
-            f"Displayed layers: {metrics.get('display_layers', 0)}\n"
-            f"Load: {metrics.get('parse_seconds', 0):.3f}s parse + {metrics.get('scene_seconds', 0):.3f}s scene build\n"
-            f"RSS increase / process peak: {_rss_mib(metrics.get('rss_delta_bytes'))} / "
-            f"{_rss_mib(metrics.get('peak_rss_bytes'))} MiB\n\n"
-            f"{reader_details}\n"
-            f"Displayed types: {type_counts}\n\nNot rendered / unsupported counts: {unsupported}\n\n"
-            "Display limitations: curve tessellation is approximate; text glyphs use local system font metrics; "
-            "entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. "
-            "This is a read-only review viewport, not a CAD editor or analysis result."
+            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, metrics.get('modelspace_entities', 0), metrics.get('display_entities', 0), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
         )
-        QMessageBox.information(self, "Drawing information", text)
+        QMessageBox.information(self, _t("Drawing information"), text)
 
     def fit_drawing(self, bounds: QRectF | None = None):
         target = bounds or self._drawing_bounds
         self._fit_view_to_bounds(target, padding_ratio=0.025)
 
     def _cursor_moved(self, pos: QPointF):
-        self.coords_label.setText(f"X {pos.x():,.3f}   Y {-pos.y():,.3f}   (raw drawing units)")
+        self.coords_label.setText(_tf("X {0:,.3f}   Y {1:,.3f}   (raw drawing units)", pos.x(), -pos.y()))
 
     def _select_at(self, point: QPointF):
         for graphic in self.scene.items(point):
@@ -3912,7 +3881,7 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key.replace("_", " ").title()))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(f"Selected source text · handle {data.get('source_handle', 'unavailable')}")
+        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', 'unavailable')))
 
     def _show_properties(self, record: EntityRecord):
         if self._selected_item is not None:
@@ -3929,13 +3898,13 @@ class MainWindow(QMainWindow):
         self.scene.addItem(self._selected_item)
         self.properties.setRowCount(0)
         values = {
-            "DXF type": record.entity_type,
-            "Source handle": record.handle or "unavailable",
-            "Analysis handle": record.analysis_handle or "virtual/no handle",
-            "Layer": record.layer,
-            "MINSERT placement": record.placement_id or "—",
-            "INSERT chain": " → ".join(record.insert_chain) if record.insert_chain else "modelspace",
-            "Coordinates": f"bbox {_format_number(record.bounds.left())}, {_format_number(-record.bounds.bottom())} — {_format_number(record.bounds.right())}, {_format_number(-record.bounds.top())} raw units",
+            _t("DXF type"): record.entity_type,
+            _t("Source handle"): record.handle or "unavailable",
+            _t("Analysis handle"): record.analysis_handle or _t("virtual/no handle"),
+            _t("Layer"): record.layer,
+            _t("MINSERT placement"): record.placement_id or "—",
+            _t("INSERT chain"): " → ".join(record.insert_chain) if record.insert_chain else "modelspace",
+            _t("Coordinates"): _tf("bbox {0}, {1} — {2}, {3} raw units", _format_number(record.bounds.left()), _format_number(-record.bounds.bottom()), _format_number(record.bounds.right()), _format_number(-record.bounds.top())),
         }
         try:
             for key, value in record.entity.dxf.all_existing_dxf_attribs().items():
@@ -3949,7 +3918,7 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(f"Selected {record.entity_type} · source handle {record.handle or 'unavailable'}")
+        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or 'unavailable'))
 
     def closeEvent(self, event):
         if self._calibration_dialog is not None:
@@ -3963,7 +3932,7 @@ class MainWindow(QMainWindow):
             if analysis_running:
                 self._analysis_worker.request_cancel()
             self.statusBar().showMessage(
-                "Closing after the current read or analysis reaches a safe cancellation checkpoint…", 0
+                _t("Closing after the current read or analysis reaches a safe cancellation checkpoint…"), 0
             )
             event.ignore()
             return
@@ -4123,8 +4092,7 @@ def _header_unit(code: Any) -> str:
 def _format_line(value: Any) -> str:
     if not _valid_line_geometry(value):
         return "unavailable"
-    return (f"({_format_number(value[0][0])}, {_format_number(value[0][1])}) → "
-            f"({_format_number(value[1][0])}, {_format_number(value[1][1])}) raw units")
+    return (_tf("({0}, {1}) → ({2}, {3}) raw units", _format_number(value[0][0]), _format_number(value[0][1]), _format_number(value[1][0]), _format_number(value[1][1])))
 
 
 def _format_dimensions(value: Any) -> str:
@@ -4154,45 +4122,45 @@ def _format_property(value: Any) -> str:
 
 
 _FRIENDLY_CODES = {
-    "KOLON": "Column candidate",
-    "PERDE_ADAYI": "Wall-type candidate",
-    "KAYNAK_PAFTA_ADAYI": "Source drawing semantic candidate",
-    "SINIRDA_BELIRSIZ": "Boundary review required",
-    "BELIRSIZ": "Uncertain",
-    "KESIN": "Exact geometry measurement",
-    "YAKLASIK": "Approximate geometry measurement",
-    "GEOMETRIK_CIFT": "Paired line geometry",
-    "KAYNAKTA_ESLESTI": "Source drawing label matched",
-    "YAZIM_HASSASIYETINDE_BELIRSIZ": "Section note within notation precision; unresolved",
-    "KONTROL_EDILEMEDI": "Not checked",
-    "DOGRULANDI": "Source relation resolved",
-    "YAKINLIK_ADAYI": "Proximity candidate only",
-    "D": "Vertical",
-    "Y": "Horizontal",
-    "BILGI": "Information",
-    "UYARI": "Warning",
-    "HATA": "Error",
-    "DIKEY_ELEMAN_SINIFI_BELIRSIZ": "Vertical-element class requires review",
-    "KAYNAK_HANDLE_BELIRSIZ": "Source handle unresolved",
-    "BIRIM_SECIM_BASLIK_CELISKISI": "Selected unit conflicts with drawing header",
-    "BIRIM_SECIM_GEO_CELISKISI": "Selected unit differs from geometric hypothesis",
-    "BIRIM_KANITI_YETERSIZ": "Insufficient geometric evidence for selected unit",
-    "BIRIM_SECIM_GEO_KANITI_CELISKILI": "Geometric unit evidence is conflicting",
-    "BIRIM_BASLIK_UYUSMUYOR": "Drawing header and geometry disagree on units",
-    "BIRIM_OLCEK_UYARISI": "Drawing scale requires unit review",
-    "BOLGE_DISLANAN": "Some geometry was excluded by region policy",
-    "KULLANICI_SECIMI": "User-selected unit",
-    "OTOMATIK_GEOMETRI": "Automatic geometry-based selection",
-    "KULLANICI_SECIMI_BASLIK_CELISKILI": "User-selected unit conflicts with header",
-    "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI": "User-selected unit conflicts with header and geometry hypothesis",
-    "KULLANICI_SECIMI_BASLIK_UYUMLU": "User-selected unit agrees with header",
-    "KULLANICI_SECIMI_BASLIK_BELIRSIZ": "User-selected unit; header unit unknown",
-    "OTOMATIK_GEOMETRI_BASLIK_UYUMLU": "Automatic geometry choice; header recognized",
-    "OTOMATIK_GEOMETRI_BASLIK_YOK": "Automatic geometry choice; header unavailable",
-    "DIKDORTGEN": "Rectangular contour",
-    "L": "L-shaped contour",
-    "U": "U-shaped contour",
-    "T": "T-shaped contour",
+    "KOLON": _t("Column candidate"),
+    "PERDE_ADAYI": _t("Wall-type candidate"),
+    "KAYNAK_PAFTA_ADAYI": _t("Source drawing semantic candidate"),
+    "SINIRDA_BELIRSIZ": _t("Boundary review required"),
+    "BELIRSIZ": _t("Uncertain"),
+    "KESIN": _t("Exact geometry measurement"),
+    "YAKLASIK": _t("Approximate geometry measurement"),
+    "GEOMETRIK_CIFT": _t("Paired line geometry"),
+    "KAYNAKTA_ESLESTI": _t("Source drawing label matched"),
+    "YAZIM_HASSASIYETINDE_BELIRSIZ": _t("Section note within notation precision; unresolved"),
+    "KONTROL_EDILEMEDI": _t("Not checked"),
+    "DOGRULANDI": _t("Source relation resolved"),
+    "YAKINLIK_ADAYI": _t("Proximity candidate only"),
+    "D": _t("Vertical"),
+    "Y": _t("Horizontal"),
+    "BILGI": _t("Information"),
+    "UYARI": _t("Warning"),
+    "HATA": _t("Error"),
+    "DIKEY_ELEMAN_SINIFI_BELIRSIZ": _t("Vertical-element class requires review"),
+    "KAYNAK_HANDLE_BELIRSIZ": _t("Source handle unresolved"),
+    "BIRIM_SECIM_BASLIK_CELISKISI": _t("Selected unit conflicts with drawing header"),
+    "BIRIM_SECIM_GEO_CELISKISI": _t("Selected unit differs from geometric hypothesis"),
+    "BIRIM_KANITI_YETERSIZ": _t("Insufficient geometric evidence for selected unit"),
+    "BIRIM_SECIM_GEO_KANITI_CELISKILI": _t("Geometric unit evidence is conflicting"),
+    "BIRIM_BASLIK_UYUSMUYOR": _t("Drawing header and geometry disagree on units"),
+    "BIRIM_OLCEK_UYARISI": _t("Drawing scale requires unit review"),
+    "BOLGE_DISLANAN": _t("Some geometry was excluded by region policy"),
+    "KULLANICI_SECIMI": _t("User-selected unit"),
+    "OTOMATIK_GEOMETRI": _t("Automatic geometry-based selection"),
+    "KULLANICI_SECIMI_BASLIK_CELISKILI": _t("User-selected unit conflicts with header"),
+    "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI": _t("User-selected unit conflicts with header and geometry hypothesis"),
+    "KULLANICI_SECIMI_BASLIK_UYUMLU": _t("User-selected unit agrees with header"),
+    "KULLANICI_SECIMI_BASLIK_BELIRSIZ": _t("User-selected unit; header unit unknown"),
+    "OTOMATIK_GEOMETRI_BASLIK_UYUMLU": _t("Automatic geometry choice; header recognized"),
+    "OTOMATIK_GEOMETRI_BASLIK_YOK": _t("Automatic geometry choice; header unavailable"),
+    "DIKDORTGEN": _t("Rectangular contour"),
+    "L": _t("L-shaped contour"),
+    "U": _t("U-shaped contour"),
+    "T": _t("T-shaped contour"),
 }
 
 
@@ -4208,15 +4176,15 @@ def _friendly_code(value: Any) -> str:
 def _friendly_finding(finding: Any) -> str:
     code = str(getattr(finding, "kod", ""))
     known = {
-        "BIRIM_SECIM_BASLIK_CELISKISI": "The selected analysis unit conflicts with the DXF header. The selected unit was retained; physical units remain unverified.",
-        "BIRIM_SECIM_GEO_CELISKISI": "The selected unit differs from the geometry-based hypothesis. No automatic unit override was applied.",
-        "BIRIM_KANITI_YETERSIZ": "There is not enough independent geometry to validate the selected unit. Physical dimensions remain unverified.",
-        "BIRIM_SECIM_GEO_KANITI_CELISKILI": "Source geometry supports conflicting standard unit hypotheses. The selected unit remains an analysis assumption, not a verified physical scale.",
-        "BIRIM_BASLIK_UYUSMUYOR": "The header and geometry-based unit hypothesis disagree. Physical units remain unresolved.",
-        "DIKEY_ELEMAN_SINIFI_BELIRSIZ": "This vertical geometry is an analysis candidate; its physical structural type is unresolved.",
-        "KAYNAK_HANDLE_BELIRSIZ": "The original source entity could not be resolved with sufficient confidence.",
+        "BIRIM_SECIM_BASLIK_CELISKISI": _t("The selected analysis unit conflicts with the DXF header. The selected unit was retained; physical units remain unverified."),
+        "BIRIM_SECIM_GEO_CELISKISI": _t("The selected unit differs from the geometry-based hypothesis. No automatic unit override was applied."),
+        "BIRIM_KANITI_YETERSIZ": _t("There is not enough independent geometry to validate the selected unit. Physical dimensions remain unverified."),
+        "BIRIM_SECIM_GEO_KANITI_CELISKILI": _t("Source geometry supports conflicting standard unit hypotheses. The selected unit remains an analysis assumption, not a verified physical scale."),
+        "BIRIM_BASLIK_UYUSMUYOR": _t("The header and geometry-based unit hypothesis disagree. Physical units remain unresolved."),
+        "DIKEY_ELEMAN_SINIFI_BELIRSIZ": _t("This vertical geometry is an analysis candidate; its physical structural type is unresolved."),
+        "KAYNAK_HANDLE_BELIRSIZ": _t("The original source entity could not be resolved with sufficient confidence."),
     }
-    return known.get(code, _friendly_code(code) + ": review the original source geometry and the technical details panel.")
+    return known.get(code, _friendly_code(code) + _t(": review the original source geometry and the technical details panel."))
 
 
 def _entity_distance(entity: Any, point: QPointF) -> float:
@@ -4239,10 +4207,12 @@ def _format_value(value: Any) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Read-only desktop DXF viewer prototype")
-    parser.add_argument("file", nargs="?", help="DXF file to open")
+    parser = argparse.ArgumentParser(description=_t("Read-only desktop DXF viewer prototype"))
+    parser.add_argument("file", nargs="?", help=_t("DXF file to open"))
     parser.add_argument("--window", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
-                        help="Initial raw-coordinate view window")
+                        help=_t("Initial raw-coordinate view window"))
+    parser.add_argument("--dil", choices=arayuz_dili.DILLER,
+                        help=_t("Interface language for this run (tr or en); read at start-up"))
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Structural CAD Analyzer")

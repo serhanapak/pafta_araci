@@ -31,6 +31,8 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
   başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
   analiz bölgesi olur.
+- **Arayüz dili:** Türkçe ve İngilizce. Varsayılan sistem dilidir; `Görünüm → Dil / Language` ile
+  değişir (yeniden açılışta uygulanır) ya da `pafta-gui --dil en` / `SCA_DIL=tr` ile seçilir.
 - **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
   taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms,
   açılışta pencerenin en uzun donması 1,4 s (önce 4,8 s).
@@ -183,7 +185,7 @@ Açık birim seçimini destekleyen kanıt yetersizse de fiziksel ölçüler ve T
 ön taraması değerlendirilmez. Ham geometri analizi seçilen ölçek varsayımıyla
 sürebilir; eşleştirme toleransları da bu varsayıma bağlıdır.
 
-GUI'de `Analysis → Calibrate custom scale…` ile A ve B noktaları çizimden
+GUI'de `Analiz → Özel ölçek kalibrasyonu…` (İngilizce: `Analysis → Calibrate custom scale…`) ile A ve B noktaları çizimden
 seçilebilir; endpoint ve düz segment midpoint yakalamaları görünür kaynak
 geometriden yapılır. Bilinen fiziksel mesafe ve birimi kullanıcı sağlar.
 DIMENSION değerleri yalnızca incelenebilir ölçek önerileridir; metin override'ları
