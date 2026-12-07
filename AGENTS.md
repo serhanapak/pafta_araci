@@ -64,7 +64,7 @@ Testler kullanıcının gerçek ayarlarına asla yazmamalı: `SCA_AYAR_DOSYASI` 
 - `pafta/katman.py`: katman adı ipuçları (Avrupa dilleri dahil).
 - `pafta/yonetmelik.py`: yönetmelik profilleri (ContextVar). Yeni yönetmelik buraya profil olarak eklenir.
 - `pafta/dil.py` + `pafta/dil_en.py`: motor iletileri (`_m`, `_mf`; Türkçe anahtar → İngilizce).
-- `gui/app.py`: ana pencere. `gui/dil.py` (TR), `gui/dil_de|fr|it|es|sv.py`; kaynak metinler İngilizce (`_t`, `_tf`). Yeni arayüz metni eklenince altı katalog da doldurulmalı (test zorlar).
+- `gui/app.py`: ana pencere. `gui/dil.py` (TR), `gui/dil_de|fr|it|es|sv.py`; kaynak metinler İngilizce (`_t`, `_tf`). Yeni arayüz metni eklenince altı katalog da doldurulmalı (test zorlar). Motor iletisi (`_m/_mf`) eklenince `pafta/dil_en|de|fr|it|es|sv.py` altısı da doldurulmalı (test zorlar). Kullanım kılavuzu `gui/kilavuz/kilavuz_<dil>.md` (15 numaralı bölüm, test zorlar); yardım pencereleri `_show_help_page` (HTML), düz QMessageBox metni değil.
   macOS 27'de yerel QMessageBox çöküyor: **her mesaj kutusu `_message_box` ile** (yerel olmayan).
 - `pafta/dwg_okuyucu.py` + `pafta/dwg_sidecar/`: DWG okuma (ACadSharp .NET yan süreci).
 

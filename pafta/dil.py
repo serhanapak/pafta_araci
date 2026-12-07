@@ -14,9 +14,8 @@ from __future__ import annotations
 import importlib
 import os
 
-# German has no engine catalogue yet; its messages fall back to English.
-DILLER = ("tr", "en", "de")
-_KATALOG_MODULU = {"en": "pafta.dil_en"}
+DILLER = ("tr", "en", "de", "fr", "it", "es", "sv")
+_KATALOG_MODULU = {kod: f"pafta.dil_{kod}" for kod in DILLER if kod != "tr"}
 
 MOTOR_DILI = os.environ.get("SCA_MOTOR_DILI", "tr").strip().lower()
 if MOTOR_DILI not in DILLER:

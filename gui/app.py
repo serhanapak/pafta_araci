@@ -11,6 +11,7 @@ import bisect
 import gc
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -2427,8 +2428,11 @@ class MainWindow(QMainWindow):
         find_action.triggered.connect(self._focus_results_filter)
         self.addAction(find_action)
         help_menu = self.menuBar().addMenu(_t("Help"))
+        guide_action = QAction(_t("User guide…"), self)
+        guide_action.setShortcut("F1")
+        guide_action.triggered.connect(self._show_user_guide)
+        help_menu.addAction(guide_action)
         quick_action = QAction(_t("Quick start…"), self)
-        quick_action.setShortcut("F1")
         quick_action.triggered.connect(self._show_quick_start)
         help_menu.addAction(quick_action)
         keys_action = QAction(_t("Keyboard and mouse…"), self)
@@ -4109,6 +4113,7 @@ class MainWindow(QMainWindow):
         view_window = (view_rect.left(), -view_rect.bottom(), view_rect.right(), -view_rect.top())
         file_path, region = self._file_path, self._region_bounds
         self._save_window_state()
+        _install_qt_translation(arayuz_dili.DIL)
         replacement = MainWindow(None, view_window if file_path else None,
                                  calibration_store=self._calibration_store)
         replacement._pending_region = region
@@ -4253,8 +4258,32 @@ class MainWindow(QMainWindow):
         self.results_filter.setFocus()
         self.results_filter.selectAll()
 
+    def _show_help_page(self, title: str, html: str) -> None:
+        """A formatted help page (rich text) with a Close button."""
+        from PySide6.QtWidgets import QDialogButtonBox, QTextBrowser
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.resize(640, 520)
+        layout = QVBoxLayout(dialog)
+        browser = QTextBrowser(dialog)
+        browser.setOpenExternalLinks(False)
+        import html as _html
+
+        browser.setHtml(f'<h2 style="margin-bottom:10px;">{_html.escape(title)}</h2>' + html)
+        layout.addWidget(browser)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dialog)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(_t("Close"))
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        self._help_dialog = dialog
+        dialog.show()
+
     def _show_quick_start(self) -> None:
-        _message_box(QMessageBox.Icon.Information, self, _t("Quick start"), _t(
+        labels = (_t("1 · Select region"), _t("2 · Analyze region"), _t("Whole drawing = one plan"),
+                  _t("Recent files"), _t("Export element list (CSV)…"), _t("Export analysis DXF…"),
+                  _t("File"), _t("Summary"))
+        self._show_help_page(_t("Quick start"), _quick_start_html(_t(
             "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n"
             "2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region "
             "and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n"
@@ -4262,13 +4291,32 @@ class MainWindow(QMainWindow):
             "offers the scale it reads from the column labels; accept it only if it matches the title block.\n"
             "4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n"
             "5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\n"
-            "Every class is a candidate found from geometry and labels; an engineer checks it before use."))
+            "Every class is a candidate found from geometry and labels; an engineer checks it before use."), labels))
+
+    def _show_user_guide(self) -> None:
+        """The full user guide in the interface language (English if missing)."""
+        from PySide6.QtWidgets import QDialogButtonBox, QTextBrowser
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(_t("User guide"))
+        dialog.resize(860, 760)
+        layout = QVBoxLayout(dialog)
+        browser = QTextBrowser(dialog)
+        browser.setOpenExternalLinks(False)
+        browser.setMarkdown(kullanim_kilavuzu(arayuz_dili.DIL))
+        layout.addWidget(browser)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dialog)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(_t("Close"))
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        self._guide_dialog = dialog
+        dialog.show()
 
     def _show_shortcuts(self) -> None:
-        _message_box(QMessageBox.Icon.Information, self, _t("Keyboard and mouse"), _t(
+        self._show_help_page(_t("Keyboard and mouse"), _shortcuts_html(_t(
             "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\n"
             "Middle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\n"
-            "Double-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit"))
+            "Double-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit")))
 
     def _restore_window_state(self) -> None:
         try:
@@ -4548,6 +4596,66 @@ _FRIENDLY_CODES = {
 }
 
 
+def _shortcuts_html(text: str) -> str:
+    """Two-column table from 'KEY  action' lines (two spaces separate them)."""
+    import html as _html
+
+    rows = []
+    for line in text.splitlines():
+        key, _sep, action = line.partition("  ")
+        key, action = key.strip(), action.strip()
+        action = action[:1].upper() + action[1:]
+        if len(key) <= 8:
+            key_html = ('<span style="font-family:Menlo,Consolas,monospace; font-weight:600; '
+                        f'background:rgba(127,127,127,0.18);">&nbsp;{_html.escape(key)}&nbsp;</span>')
+        else:
+            key_html = f"<i>{_html.escape(key)}</i>"
+        rows.append(f'<tr><td style="padding:6px 22px 6px 4px;">{key_html}</td>'
+                    f'<td style="padding:6px 4px;">{_html.escape(action)}</td></tr>')
+    return '<table cellspacing="0" cellpadding="0">' + "".join(rows) + "</table>"
+
+
+def _quick_start_html(text: str, labels: tuple[str, ...]) -> str:
+    """Numbered steps and a separate note, with interface names in bold."""
+    import html as _html
+
+    names = {label.rstrip("…").strip() for label in labels if label.strip()}
+
+    def emphasise(part: str) -> str:
+        result = _html.escape(part)
+        for name in sorted(names, key=len, reverse=True):
+            escaped = _html.escape(name)
+            pattern = r"(?<![\w>])" + re.escape(escaped) + r"(?![\w<])"
+            result = re.sub(pattern, lambda m: f"<b>{m.group(0)}</b>", result)
+        return result
+
+    steps, notes = [], []
+    for paragraph in text.split("\n"):
+        paragraph = paragraph.strip()
+        if not paragraph:
+            continue
+        match = re.match(r"\d+\.\s+(.*)", paragraph)
+        if match:
+            steps.append(f'<li style="margin-bottom:8px;">{emphasise(match.group(1))}</li>')
+        else:
+            notes.append(emphasise(paragraph))
+    page = "<ol>" + "".join(steps) + "</ol>"
+    if notes:
+        page += ('<table width="100%" cellpadding="8" style="margin-top:12px;"><tr>'
+                 '<td style="background:rgba(127,127,127,0.14);">' + "<br>".join(notes) + "</td></tr></table>")
+    return page
+
+
+def kullanim_kilavuzu(dil: str) -> str:
+    """Markdown text of the user guide for one interface language."""
+    klasor = Path(__file__).resolve().parent / "kilavuz"
+    for kod in (dil, "en"):
+        yol = klasor / f"kilavuz_{kod}.md"
+        if yol.is_file():
+            return yol.read_text(encoding="utf-8")
+    return ""
+
+
 def _friendly_code(value: Any) -> str:
     code = str(value or "")
     if code in _FRIENDLY_CODES:
@@ -4590,6 +4698,33 @@ def _format_value(value: Any) -> str:
     return str(value)
 
 
+_QT_TRANSLATOR = None
+
+
+def _install_qt_translation(language: str) -> bool:
+    """Load Qt's own strings (standard buttons, file dialogs) for a language.
+
+    Without it OK / Cancel / Yes / No / Close and the Qt file dialog stay
+    English whatever the interface language. PySide6 ships qtbase_<lang>.qm.
+    """
+    global _QT_TRANSLATOR
+    from PySide6.QtCore import QLibraryInfo, QTranslator
+
+    app = QApplication.instance()
+    if app is None:
+        return False
+    if _QT_TRANSLATOR is not None:
+        app.removeTranslator(_QT_TRANSLATOR)
+        _QT_TRANSLATOR = None
+    translator = QTranslator(app)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if not translator.load(f"qtbase_{language}", folder):
+        return False
+    app.installTranslator(translator)
+    _QT_TRANSLATOR = translator
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=_t("Read-only desktop DXF viewer prototype"))
     parser.add_argument("file", nargs="?", help=_t("DXF file to open"))
@@ -4600,6 +4735,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Structural CAD Analyzer")
+    _install_qt_translation(arayuz_dili.DIL)
     window = MainWindow(args.file, tuple(args.window) if args.window else None)
     window.show()
     return app.exec()

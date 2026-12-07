@@ -1057,6 +1057,12 @@ ES = {
         "Buscar en los resultados",
     "Help":
         "Ayuda",
+    "User guide…":
+        "Guía de uso…",
+    "User guide":
+        "Guía de uso",
+    "Close":
+        "Cerrar",
     "Quick start…":
         "Inicio rápido…",
     "Quick start":
@@ -1069,8 +1075,8 @@ ES = {
         "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Abra un DXF o DWG (Ctrl+O, Archivos recientes, o arrástrelo a la ventana). El origen nunca se modifica.\n2. Si el plano tiene varias plantas, elija una en la lista Planta; si no, use 1 · Elegir zona y trace un rectángulo alrededor de una planta. Un archivo con una sola planta puede usar Todo el dibujo = una planta.\n3. Pulse 2 · Analizar zona. Si la unidad no está clara (p. ej. un plano 1/50 dibujado en metros de papel), el programa propone la escala leída en las etiquetas de pilares; acéptela solo si coincide con el cajetín.\n4. Lea primero la fila Resumen. Doble clic en una fila de resultado para acercarse; Ctrl+F busca en los resultados.\n5. Archivo → Exportar lista de elementos (CSV) da una hoja de cálculo; Exportar DXF de análisis da el dibujo marcado.\n\nCada clase es un candidato hallado a partir de la geometría y las etiquetas; un ingeniero lo comprueba antes de usarlo.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
-        "Ctrl+O  abrir dibujo\nF  ajustar el dibujo\n+ / −  zoom\nRueda del ratón  zoom en el puntero\nArrastrar con el botón central  desplazar\nEsc  cancelar la interacción en curso\nCtrl+F  buscar en los resultados\nDoble clic en un resultado  acercarse al elemento\nF1  inicio rápido\nCtrl+Q  salir",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  abrir dibujo\nF  ajustar el dibujo\n+ / −  zoom\nRueda del ratón  zoom en el puntero\nArrastrar con el botón central  desplazar\nEsc  cancelar la interacción en curso\nCtrl+F  buscar en los resultados\nDoble clic en un resultado  acercarse al elemento\nF1  guía de uso\nCtrl+Q  salir",
     "Show only this layer":
         "Mostrar solo esta capa",
     "Show only these {0} layers":

@@ -98,6 +98,20 @@ Kaynaklar ve bulunan alıntılar:
 - **Almanca:** Institut für Stahlbetonbewehrung, Arbeitsblatt 8 (2013-04), DIN EN 1992-1-1:2011-01 + NA'ya
   göre "Balken, Platten, Stützen und Wände" (https://de.scribd.com/document/472194335/AB8EC); diğerleri
   yukarıdaki ilk tablo ve kaynakları.
+- **İsveççe (2026-12-07):** Chalmers yüksek lisans tezi (beton ve hibrit taşıyıcı sistem karşılaştırması),
+  https://odr.chalmers.se/bitstreams/f4a531f0-f42d-47f9-b2d2-5bd4f304e616/download (indirildi, aranarak doğrulandı).
+  Alıntılar: "Stommen är byggnadens skelett och består av balkar, bjälklag, pelare och bärande väggar";
+  "ett hybridsystem med pelare, balkar och bjälklag i limträ, som kompletteras med två stabiliserande
+  betongschakt". Böylece pelare (kolon), vägg (perde/duvar), balk (kiriş), bjälklag (döşeme) doğrulandı.
+  Boverket ve LTH PDF'leri otomatik indirmeyi engelledi (PDF yerine HTML döndü). "vägg" mimari duvarı da
+  adlandırır; katman sözlüğüne eklenirse MURO gibi 128 pafta ölçümüyle karar verilmeli.
+- **İtalyanca, NTC 2018 kararnamesi (2026-12-07):** D.M. 17 gennaio 2018, https://ance.it/wp-content/uploads/archive/31620-Decreto%2017%20gennaio%202018_NTC.pdf
+  (indirildi, aranarak doğrulandı). Başlıklar: "4.1.2.3.9 Indicazioni specifiche relative a pilastri e pareti";
+  "4.1.6.1 ELEMENTI MONODIMENSIONALI: TRAVI E PILASTRI"; "7.4.4.5 PARETI". Metin içinde: "membrature verticali,
+  tra i quali pilastri o setti". Motor çevirisinde perde = "parete" (NTC'nin deprem bölümü başlığı).
+- **Fransızca, EC8 perde tanımı:** yukarıdaki ULiège Bölüm 10 metninde: "les voiles ou murs ductiles, qui sont
+  des éléments de structure généralement verticaux ... avec un rapport longueur / épaisseur lw/bw supérieur à 4".
+  Motor çevirisinde perde = "voile", kiriş = "poutre", kolon = "poteau".
 - **Portekizce:** resmî metne erişilemedi; katman sözlüğündeki "pilar/viga/eixo" doğrulanmamış.
 
 Sonuç: katman sözlüğündeki (yukarıda) es/it/fr kolon, kiriş ve aks karşılıkları resmî ya da akademik

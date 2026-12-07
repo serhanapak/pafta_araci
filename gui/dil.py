@@ -81,9 +81,8 @@ _MOTOR_DILI_DISARIDAN = "SCA_MOTOR_DILI" in os.environ
 # The engine speaks the interface language. Set before ``pafta`` is imported,
 # because a few engine messages are module-level constants; an explicit
 # SCA_MOTOR_DILI (e.g. the test suite's) wins.
-# The engine has catalogues for tr and en (de falls back to en); other
-# interface languages get English engine messages.
-_MOTOR_DILLERI = ("tr", "en", "de")
+# The engine has a catalogue for every interface language (pafta/dil_*.py).
+_MOTOR_DILLERI = DILLER
 
 
 def _motor_dili(dil):
@@ -1175,6 +1174,12 @@ TR = {
         "Sonuçlarda ara",
     "Help":
         "Yardım",
+    "User guide…":
+        "Kullanım kılavuzu…",
+    "User guide":
+        "Kullanım kılavuzu",
+    "Close":
+        "Kapat",
     "Quick start…":
         "Hızlı başlangıç…",
     "Quick start":
@@ -1187,8 +1192,8 @@ TR = {
         "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Bir DXF ya da DWG açın (Ctrl+O, Son açılanlar ya da pencereye sürükleyin). Kaynak dosya hiç değiştirilmez.\n2. Paftada birden çok kat planı varsa Plan listesinden birini seçin; yoksa 1 · Bölge seç ile bir kat planının çevresine dikdörtgen çizin. Tek planlı dosyada Tüm çizim = tek plan kullanılabilir.\n3. 2 · Bölgeyi analiz et'e basın. Birim belirsizse (ör. kağıt metresinde çizilmiş 1/50 pafta) program kolon yazılarından okuduğu ölçeği önerir; yalnız antetteki ölçekle uyuyorsa kabul edin.\n4. Önce Özet satırını okuyun. Bir sonuç satırına çift tıklayınca o elemana yakınlaşır; Ctrl+F sonuçlarda arar.\n5. Dosya → Eleman listesini dışa aktar (CSV) tablo verir; Analiz DXF'ini dışa aktar işaretli çizimi verir.\n\nHer sınıf geometri ve etiketlerden bulunmuş bir adaydır; kullanmadan önce mühendis kontrol eder.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
-        "Ctrl+O  çizim aç\nF  çizimi sığdır\n+ / −  yakınlaştır / uzaklaştır\nFare tekerleği  imleçte yakınlaştır\nOrta tuşla sürükle  kaydır\nEsc  geçerli etkileşimi iptal et\nCtrl+F  sonuçlarda ara\nSonuca çift tıkla  elemana yakınlaş\nF1  hızlı başlangıç\nCtrl+Q  çık",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  çizim aç\nF  çizimi sığdır\n+ / −  yakınlaştır / uzaklaştır\nFare tekerleği  imleçte yakınlaştır\nOrta tuşla sürükle  kaydır\nEsc  geçerli etkileşimi iptal et\nCtrl+F  sonuçlarda ara\nSonuca çift tıkla  elemana yakınlaş\nF1  kullanım kılavuzu\nCtrl+Q  çık",
     "Show only this layer":
         "Yalnız bu katmanı göster",
     "Show only these {0} layers":

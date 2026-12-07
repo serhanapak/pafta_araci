@@ -66,29 +66,29 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **Kiriş gürültüsü** (P001: 236 belirsiz aday) ve eşleşmeyen kiriş etiketleri (§37 a).
 - [ ] **Aplikasyon paftası: 1/50 plan + 1/25 detay aynı katmanda** (§37 c), bölgesiz analizde çift sayım.
 - [x] (2026-12-07) **Arayüz dilleri: Fransızca, İtalyanca, İspanyolca, İsveççe.** `gui/dil_fr|it|es|sv.py`, 549/549 metin,
-  yer tutucu ve sabit terim testleri, menüden geçiş testi. Motor iletileri bu dillerde İngilizce (katalog yok).
-  Açık: ana dili konuşan mühendis incelemesi; İsveççe pelare/vägg için resmî metin (Boverket PDF'i otomatik indirmeyi engelliyor).
+  yer tutucu ve sabit terim testleri, menüden geçiş testi. Açık: ana dili konuşan mühendis incelemesi.
+- [x] (2026-12-07) **Motor iletileri yedi dilde** (`pafta/dil_de|fr|it|es|sv.py`, 425/425; GUI dili motoru da
+  çevirir). Terim kaynakları `docs/terim_sozlugu.md` (İsveççe pelare/vägg/balk Chalmers tezinden doğrulandı).
+  Qt'nin kendi düğmeleri (Tamam/İptal/Evet/Kapat, dosya penceresi) `qtbase_<dil>.qm` ile çevriliyor.
+- [x] (2026-12-07) **Kullanım kılavuzu** 7 dilde (`gui/kilavuz/kilavuz_<dil>.md`, Yardım → Kullanım kılavuzu, F1).
+  Kısayollar tablo, hızlı başlangıç numaralı adım + not kutusu (kullanıcı: "resmi dursun").
+- [ ] **İsveççe katman adları** (PELARE, BALK, VÄGG) katman sözlüğünde yok; eklemeden önce 128 pafta ölçümü.
 
-- [ ] **Hız (kullanıcı: en önemli yanlardan).** G02 profili 1082 s; süre pafta boyutuyla orantısız (etiket×kolon,
-  kolon×kiriş, kiriş×poligon döngüleri). Yama: şekil önbelleği + kutu ön elemesi (`kat.py`, `profil.py`); sonra
-  `_merdiven_baglam_kaniti`, `_parcalari_ve_ciftleri_bul`, `section_supported_fragment_continuation`. Kabul: çıktılar
-  eski/yeni bayt bayt aynı, G02 ve 128 pafta süresi raporlanmış.
+- [~] **Hız (kullanıcı: en önemli yanlardan).** 1. adım yapıldı (§38): şekil önbelleği + kutu ön elemesi (`kat.py`,
+  `profil.py`). 128 pafta 1950 s → 1299 s, G02 697 s → 376 s, sonuçlar v8 ile aynı (0 fark). Sıradaki:
+  `_merdiven_baglam_kaniti`, `_parcalari_ve_ciftleri_bul`, `section_supported_fragment_continuation`,
+  `link_hatch_and_carrier_evidence`. Kabul: çıktılar eski/yeni aynı, süre raporlanmış.
 
 ## P1: ürün (CV'de "çalışan program" göstermek için)
 - [ ] **Analiz ilerleme göstergesi:** aşama adı + yüzde (büyük paftada dakikalarca "çalışıyor").
 - [ ] **Belirsizler arasında gezinme:** sonuç panelinde "sonraki belirsiz" düğmesi/kısayolu (kullanıcı elle kontrol eder).
 - [ ] **Katman önerisi perde için:** PB/P etiketlerinden perde katmanı (PANEL_DET3 gibi) öner.
-- [ ] **Motor iletileri fr/it/es/sv** (şu an İngilizce).
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
   kullanıcı onayı ister). ACadSharp yan sürecini pakete dahil et. Kabul: temiz makinede çift tıkla açılır.
 - [ ] **Anonim demo paftası:** sentetik ama gerçekçi bir kat planı (repo içinde `gercekci_aks.dxf`
   var; kolon/perde/kirişli tam bir örnek üret). README'de ekran görüntüsü ve 1–2 dk video.
 - [ ] **Çökme günlüğü:** `faulthandler` ve `sys.excepthook` ile kullanıcı klasörüne günlük; arayüzde
   "hata raporu" klasörünü açan menü. Gerçek pafta yolu günlüğe yazılmasın (gizlilik).
-- [ ] **Almanca motor iletileri** (`pafta/dil_de.py`, 421 anahtar; şu an İngilizceye düşüyor).
-  Terimler `docs/terim_sozlugu.md`; test `testler/test_motor_dil.py` kalıbıyla.
-- [ ] **Performans:** G02 tam pafta ≈7 dk, bölgesiz cm >30 dk. Profil çıkar (cProfile), en pahalı
-  adımı düzelt; JSON çıktıları bayt bayt aynı kalmalı.
 - [ ] **Kullanıcı düzeltmelerini kaydetme:** arayüzde "bu kolon değil / bu kolon" kararları yerel
   JSON'a (özellikleriyle). Öğrenme yok, yalnız veri; ileride model için.
 

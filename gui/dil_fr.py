@@ -1057,6 +1057,12 @@ FR = {
         "Rechercher dans les résultats",
     "Help":
         "Aide",
+    "User guide…":
+        "Guide d'utilisation…",
+    "User guide":
+        "Guide d'utilisation",
+    "Close":
+        "Fermer",
     "Quick start…":
         "Démarrage rapide…",
     "Quick start":
@@ -1069,8 +1075,8 @@ FR = {
         "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Ouvrez un DXF ou un DWG (Ctrl+O, Fichiers récents, ou glissez-le sur la fenêtre). La source n'est jamais modifiée.\n2. Si la planche contient plusieurs plans d'étage, choisissez-en un dans la liste Plan ; sinon utilisez 1 · Choisir la zone et tracez un rectangle autour d'un plan. Un fichier à plan unique peut utiliser Tout le dessin = un plan.\n3. Appuyez sur 2 · Analyser la zone. Si l'unité est incertaine (p. ex. une planche 1/50 dessinée en mètres papier), le programme propose l'échelle lue dans les étiquettes de poteaux ; acceptez-la seulement si elle correspond au cartouche.\n4. Lisez d'abord la ligne Résumé. Double-cliquez sur une ligne de résultat pour y zoomer ; Ctrl+F cherche dans les résultats.\n5. Fichier → Exporter la liste des éléments (CSV) donne un tableur ; Exporter le DXF d'analyse donne le dessin annoté.\n\nChaque classe est un candidat trouvé à partir de la géométrie et des étiquettes ; un ingénieur la vérifie avant usage.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
-        "Ctrl+O  ouvrir un dessin\nF  ajuster le dessin\n+ / −  zoom\nMolette  zoom sous le pointeur\nGlisser avec le bouton du milieu  déplacer la vue\nÉchap  annuler l'interaction en cours\nCtrl+F  rechercher dans les résultats\nDouble-clic sur un résultat  zoomer sur l'élément\nF1  démarrage rapide\nCtrl+Q  quitter",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  ouvrir un dessin\nF  ajuster le dessin\n+ / −  zoom\nMolette  zoom sous le pointeur\nGlisser avec le bouton du milieu  déplacer la vue\nÉchap  annuler l'interaction en cours\nCtrl+F  rechercher dans les résultats\nDouble-clic sur un résultat  zoomer sur l'élément\nF1  guide d'utilisation\nCtrl+Q  quitter",
     "Show only this layer":
         "Afficher seulement ce calque",
     "Show only these {0} layers":

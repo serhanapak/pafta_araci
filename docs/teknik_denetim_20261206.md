@@ -1304,3 +1304,48 @@ ve eşleşmeyen 10 etiket; (b) P008'deki etiketsiz PERDE_ADAYI; (c) aplikasyon p
 katmanlarındaki perdeler açık çizgi çifti (çizgi aralığı 24 cm, etiket 30 cm), perde bulunmuyor; PANEL
 katman sözlüğüne eklenmedi. 128 pafta toplu koşu v7: 19 fark (hepsi yukarıda), kaynak değişimi 0,
 toplam süre 32,0 → 28,7 dk. Testler 1357 geçti, `-m gercek` geçti.
+
+## §38 Hız 1. adım, kiriş etiketi gövde ortası, yedi dilde motor iletileri ve kılavuz (2026-12-07)
+
+**Hız (kullanıcı: "optimizasyon programın en önemli yanlarından biri olmalı").** G02 profili (cProfile, 1082 s):
+`_dikey_siniflandir` 483 s; `_dikey_sekil_kodu` 2,97 milyon kez çağrılıyordu (her etiket × her aday), kiriş–dış
+hat mesafesi (`segment_poligon_mesafesi`) 8,9 milyon kez.
+- `kat.py`: dış hat şekil kodu aday başına bir kez hesaplanıyor (önbellek). Kiriş–dış hat bağında, dış hattın
+  sınırlayıcı kutusuna raporlama sınırı + pay kadar yaklaşmayan kiriş parçası atlanıyor (Liang–Barsky,
+  `baglam.line_intersects_box`). Kutuya uzaklık, poligona uzaklığın alt sınırı olduğu için hiçbir bağ kaybolmaz.
+- `profil.py` `_beam_polygon_links`: aynı ön eleme; ölçek ve tolerans döngü dışına alındı.
+- Doğrulama:
+  - P073 eski/yeni: 218 s → 122 s, `ozet` aynı. Çıktı DXF'in 5,3 milyon satırından yalnız 5'i farklı
+    (zaman damgası, GUID).
+  - Tam test ve `-m gercek` geçti.
+  - 128 pafta v8 → v9: **0 fark, 0 kaynak değişimi**. Toplam süre 1950 s → 1299 s.
+    G02 697 → 376 s; P105 195 → 109 s; P073 192 → 109 s; P106 184 → 94 s.
+- Sıradaki pahalı adımlar (G02): `_merdiven_baglam_kaniti` 95 s (9.599 çağrı × tüm kaynak çizgiler),
+  `_parcalari_ve_ciftleri_bul` 99 s, `section_supported_fragment_continuation` 54 s,
+  `link_hatch_and_carrier_evidence` 158 s, ezdxf okuma 43 s, kayıt 35 s.
+
+**Kiriş etiketi gövde ortası (`kiris.py`).** Hizalamasız TEXT ve alt hizalı MTEXT'te ekleme noktası yazının
+tabanındadır. Kiriş bandının içine yazılmış etiketin tabanı bandın dışına düşebiliyordu. Artık metin
+yüksekliğinin yarısı kadar yukarıdaki gövde ortası da deneniyor.
+- P001 bodrum: etiketle eşleşen kiriş 17 → 19 / 27 (KB17, KB26).
+- 128 pafta v7 → v8: 0 fark.
+
+**Diller.**
+- Motor iletileri de/fr/it/es/sv (425/425) yazıldı. Testler: kapsam, yer tutucu, sabit terim (kolon, perde,
+  kiriş, katman karşılıkları), Türkçe harf kalmaması.
+- Arayüz dili motor dilini de seçiyor.
+- "bağ kirişi" çevirisi genel kiriş sözcüğünü içerecek biçimde düzeltildi: poutre de chaînage /
+  trave di collegamento (cordolo) / viga de atado (zuncho).
+- Qt'nin kendi metinleri (standart düğmeler, dosya penceresi) `qtbase_<dil>.qm` ile çevriliyor. Önce yalnız
+  İngilizceydi.
+- Terim kaynakları `docs/terim_sozlugu.md`:
+  - İsveççe pelare/vägg/balk: Chalmers tezi;
+  - İtalyanca: NTC 2018 kararnamesi;
+  - Fransızca EC8 perde tanımı "lw/bw supérieur à 4": ULiège.
+
+**Kılavuz.**
+- Yardım → Kullanım kılavuzu (F1): yedi dilde 15 bölümlük kılavuz, `gui/kilavuz/`. Menü adları kataloglardan,
+  CLI seçenekleri `temizle.py`'den, eşikler `pafta/yonetmelik.py`'den alındı (test eşikleri profillerle
+  karşılaştırıyor).
+- Kısayol penceresi iki sütunlu tablo; hızlı başlangıç numaralı adım + not kutusu, arayüz adları kalın.
+- Açık: İsveççe katman adları (PELARE/BALK/VÄGG) katman sözlüğünde yok. Ana dili konuşan mühendis incelemesi yok.

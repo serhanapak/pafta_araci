@@ -1057,6 +1057,12 @@ SV = {
         "Sök i resultaten",
     "Help":
         "Hjälp",
+    "User guide…":
+        "Användarhandbok…",
+    "User guide":
+        "Användarhandbok",
+    "Close":
+        "Stäng",
     "Quick start…":
         "Snabbstart…",
     "Quick start":
@@ -1069,8 +1075,8 @@ SV = {
         "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Öppna en DXF eller DWG (Ctrl+O, Senaste filer, eller dra den till fönstret). Källan ändras aldrig.\n2. Om ritningsbladet har flera planritningar, välj en i listan Plan; annars använd 1 · Välj område och dra en rektangel runt en planritning. En fil med en enda plan kan använda Hela ritningen = en plan.\n3. Tryck på 2 · Analysera område. Om enheten är oklar (t.ex. ett 1/50-blad ritat i pappersmeter) föreslår programmet skalan det läser ur pelaretiketterna; godta den bara om den stämmer med namnrutan.\n4. Läs först raden Sammanfattning. Dubbelklicka på en resultatrad för att zooma dit; Ctrl+F söker i resultaten.\n5. Arkiv → Exportera elementlista (CSV) ger ett kalkylblad; Exportera analys-DXF ger den markerade ritningen.\n\nVarje klass är en kandidat hittad ur geometri och etiketter; en ingenjör kontrollerar den före användning.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
-        "Ctrl+O  öppna ritning\nF  anpassa ritningen\n+ / −  zooma\nMushjul  zooma vid pekaren\nDra med mittknappen  panorera\nEsc  avbryt pågående interaktion\nCtrl+F  sök i resultaten\nDubbelklicka på ett resultat  zooma till elementet\nF1  snabbstart\nCtrl+Q  avsluta",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  öppna ritning\nF  anpassa ritningen\n+ / −  zooma\nMushjul  zooma vid pekaren\nDra med mittknappen  panorera\nEsc  avbryt pågående interaktion\nCtrl+F  sök i resultaten\nDubbelklicka på ett resultat  zooma till elementet\nF1  användarhandbok\nCtrl+Q  avsluta",
     "Show only this layer":
         "Visa bara detta lager",
     "Show only these {0} layers":

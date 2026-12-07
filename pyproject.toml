@@ -46,6 +46,7 @@ pafta = [
     "dwg_sidecar/vendor/**/LICENSE",
     "dwg_sidecar/publish/**/*",
 ]
+gui = ["kilavuz/*.md"]
 
 [tool.pytest.ini_options]
 # Only the versioned test suite. dogrulama/ is git-ignored private validation

@@ -1057,6 +1057,12 @@ IT = {
         "Cerca nei risultati",
     "Help":
         "Aiuto",
+    "User guide…":
+        "Guida all'uso…",
+    "User guide":
+        "Guida all'uso",
+    "Close":
+        "Chiudi",
     "Quick start…":
         "Guida rapida…",
     "Quick start":
@@ -1069,8 +1075,8 @@ IT = {
         "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Aprire un DXF o DWG (Ctrl+O, File recenti, o trascinarlo sulla finestra). La sorgente non viene mai modificata.\n2. Se la tavola contiene più piante, sceglierne una nell'elenco Pianta; altrimenti usare 1 · Scegli l'area e tracciare un rettangolo attorno a una pianta. Un file con una sola pianta può usare Tutto il disegno = una pianta.\n3. Premere 2 · Analizza l'area. Se l'unità non è chiara (ad es. una tavola 1/50 disegnata in metri carta), il programma propone la scala letta dalle etichette dei pilastri; accettarla solo se corrisponde al cartiglio.\n4. Leggere prima la riga Riepilogo. Doppio clic su una riga di risultato per ingrandire l'elemento; Ctrl+F cerca nei risultati.\n5. File → Esporta l'elenco degli elementi (CSV) dà un foglio di calcolo; Esporta il DXF di analisi dà il disegno annotato.\n\nOgni classe è un candidato trovato da geometria ed etichette; un ingegnere la verifica prima dell'uso.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
-        "Ctrl+O  apri disegno\nF  adatta il disegno\n+ / −  zoom\nRotella  zoom sul puntatore\nTrascinamento col tasto centrale  sposta la vista\nEsc  annulla l'interazione in corso\nCtrl+F  cerca nei risultati\nDoppio clic su un risultato  ingrandisci l'elemento\nF1  guida rapida\nCtrl+Q  esci",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  apri disegno\nF  adatta il disegno\n+ / −  zoom\nRotella  zoom sul puntatore\nTrascinamento col tasto centrale  sposta la vista\nEsc  annulla l'interazione in corso\nCtrl+F  cerca nei risultati\nDoppio clic su un risultato  ingrandisci l'elemento\nF1  guida all'uso\nCtrl+Q  esci",
     "Show only this layer":
         "Mostra solo questo layer",
     "Show only these {0} layers":

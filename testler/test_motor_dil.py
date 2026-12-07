@@ -110,3 +110,62 @@ def test_environment_selects_english_before_import():
     cikti = subprocess.run([sys.executable, "-c", kod], cwd=KOK, env=env,
                            capture_output=True, text=True, check=True).stdout
     assert "at least six" in cikti and "TBDY 2018 7.6.1.2" in cikti
+
+
+# Other engine languages: same coverage and placeholder rules as English.
+# Core terms per language (lower-case stems; inflected forms allowed).
+DIGER_TERIMLER = {
+    "de": {r"\bkolon": ("stütze",), r"\bperde": ("wand", "wänd"),
+           r"\bkiri[şs]": ("balken",), r"\bkatman": ("layer", "ebene")},
+    "fr": {r"\bkolon": ("poteau",), r"\bperde": ("voile",),
+           r"\bkiri[şs]": ("poutre",), r"\bkatman": ("calque",)},
+    "it": {r"\bkolon": ("pilastr",), r"\bperde": ("paret",),
+           r"\bkiri[şs]": ("trav",), r"\bkatman": ("layer",)},
+    "es": {r"\bkolon": ("pilar",), r"\bperde": ("muro",),
+           r"\bkiri[şs]": ("viga",), r"\bkatman": ("capa",)},
+    "sv": {r"\bkolon": ("pelare", "pelar"), r"\bperde": ("vägg",),
+           r"\bkiri[şs]": ("balk",), r"\bkatman": ("lager", "lagr")},
+}
+
+
+@pytest.mark.parametrize("kod", sorted(DIGER_TERIMLER))
+def test_other_engine_catalogues_are_complete(kod):
+    assert kod in dil.DILLER
+    kat = dil.katalog(kod)
+    assert set(kat) == set(EN)
+    hatali = [k for k, v in kat.items()
+              if _yer_tutucular(v) != _yer_tutucular(k)
+              or v[:1].isspace() != k[:1].isspace()]
+    assert hatali == []
+
+
+@pytest.mark.parametrize("kod", sorted(DIGER_TERIMLER))
+def test_other_engine_catalogues_use_fixed_terms(kod):
+    eksik = []
+    for kaynak, ceviri in dil.katalog(kod).items():
+        temiz = kaynak
+        for ad in TANIMLAYICILAR:
+            temiz = temiz.replace(ad, "")
+        for desen, terimler in DIGER_TERIMLER[kod].items():
+            if re.search(desen, temiz, re.I) and not any(
+                    t in ceviri.lower() for t in terimler):
+                eksik.append((desen, kaynak))
+    assert eksik == []
+
+
+@pytest.mark.parametrize("kod", sorted(DIGER_TERIMLER))
+def test_other_engine_catalogues_have_no_turkish_left(kod):
+    kalan = [c for c in dil.katalog(kod).values()
+             if re.search(r"[ğıışŞĞİ]", c.replace("(hatıl)", ""))]
+    assert kalan == []
+
+
+def test_switching_to_other_languages_translates():
+    beklenen = {"de": "Balken", "fr": "poutre", "it": "trave",
+                "es": "viga", "sv": "balk"}
+    try:
+        for kod, terim in beklenen.items():
+            dil.dil_ayarla(kod)
+            assert terim in dil._mf("{0} kiriş ucu kolon merkezine bağlanmadı", 3)
+    finally:
+        dil.dil_ayarla("tr")

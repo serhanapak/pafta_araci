@@ -1057,6 +1057,12 @@ DE = {
         "Ergebnisse durchsuchen",
     "Help":
         "Hilfe",
+    "User guide…":
+        "Benutzerhandbuch…",
+    "User guide":
+        "Benutzerhandbuch",
+    "Close":
+        "Schließen",
     "Quick start…":
         "Schnellstart…",
     "Quick start":
@@ -1069,8 +1075,8 @@ DE = {
         "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Öffnen Sie eine DXF- oder DWG-Datei (Strg+O, Zuletzt geöffnet oder per Ziehen auf das Fenster). Die Quelle wird nie verändert.\n2. Enthält das Planblatt mehrere Grundrisse, wählen Sie einen in der Planliste; andernfalls mit 1 · Bereich wählen ein Rechteck um einen Grundriss ziehen. Bei einer Datei mit nur einem Grundriss kann Gesamte Zeichnung = ein Grundriss verwendet werden.\n3. Klicken Sie auf 2 · Bereich analysieren. Ist die Einheit unklar (z. B. ein 1/50-Plan in Papiermetern), bietet das Programm den aus den Stützenbeschriftungen gelesenen Maßstab an; akzeptieren Sie ihn nur, wenn er zum Schriftfeld passt.\n4. Lesen Sie zuerst die Zeile Zusammenfassung. Doppelklick auf eine Ergebniszeile zoomt dorthin; Strg+F durchsucht die Ergebnisse.\n5. Datei → Bauteilliste exportieren (CSV) liefert eine Tabelle; Analyse-DXF exportieren liefert die markierte Zeichnung.\n\nJede Klasse ist ein aus Geometrie und Beschriftungen gefundener Kandidat; vor der Verwendung prüft sie ein Ingenieur.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit":
-        "Strg+O  Zeichnung öffnen\nF  Zeichnung einpassen\n+ / −  vergrößern / verkleinern\nMausrad  am Mauszeiger zoomen\nMittlere Maustaste ziehen  verschieben\nEsc  aktuelle Interaktion abbrechen\nStrg+F  Ergebnisse durchsuchen\nDoppelklick auf ein Ergebnis  zum Bauteil zoomen\nF1  Schnellstart\nStrg+Q  beenden",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
+        "Strg+O  Zeichnung öffnen\nF  Zeichnung einpassen\n+ / −  vergrößern / verkleinern\nMausrad  am Mauszeiger zoomen\nMittlere Maustaste ziehen  verschieben\nEsc  aktuelle Interaktion abbrechen\nStrg+F  Ergebnisse durchsuchen\nDoppelklick auf ein Ergebnis  zum Bauteil zoomen\nF1  Benutzerhandbuch\nStrg+Q  beenden",
     "Show only this layer":
         "Nur diesen Layer anzeigen",
     "Show only these {0} layers":
