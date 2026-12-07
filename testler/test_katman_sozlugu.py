@@ -72,3 +72,24 @@ def test_etiket_olcegi_kesit_detay_katmanini_kanit_saymaz():
     assert (oneri.durum, oneri.kolon_katmani) == ("ONERI", "PILAR_RECT")
     # a layer named as a column keeps counting even with a detail suffix
     assert etiket_olcek_onerisi(_etiketli_pafta("COLUMN_DET3")).durum == "ONERI"
+
+
+@pytest.mark.parametrize(("baslik", "tur"), [
+    ("CUADRO DE PILARES", "DIGER"),
+    ("CUADRO DE CARACTERISTICAS E.H.E.", None),     # material table on plan sheets
+    ("PLANTA DE FORJADO", "KALIP"),
+    ("PLANTA DE CIMENTACIÓN", "KALIP"),
+    ("SECCIÓN A-A", "DIGER"),
+    ("Despiece de vigas", "DIGER"),
+    ("Pianta carpenteria piano primo", "KALIP"),
+    ("Schalplan Decke über EG", "KALIP"),
+    ("Stützentabelle", "DIGER"),
+    ("PLAN DE COFFRAGE R+1", "KALIP"),
+    ("Tableau des poteaux", "DIGER"),
+    ("1. KAT KALIP PLANI", "KALIP"),                # Turkish unchanged
+    ("A-A TEMEL KESITI", "DIGER"),
+    ("KALIP DIKMELERININ SOKULMESI", None),
+])
+def test_pafta_basligi_avrupa_dilleri(baslik, tur):
+    from pafta.plan_bolge import baslik_turu
+    assert baslik_turu(baslik) == tur

@@ -27,6 +27,7 @@ from dataclasses import dataclass
 import math
 import re
 import statistics
+import unicodedata
 
 from ezdxf import bbox as ezbbox
 
@@ -34,11 +35,22 @@ _TUR_KELIMELERI = (
     # Checked first: "A-A TEMEL KESITI" is a section, not a foundation plan.
     ("DIGER", ("DRENAJ", "MAKINE", "TESISAT", "DONATI", "TABLO", "DETAY", "DETAIL", "KESIT",
                "SECTION", "GORUNUS", "SCHEDULE", "MIMARI", "CATI", "MERDIVEN", "APLIKASYON",
-               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET", "METRAJ")),
+               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET", "METRAJ",
+               # es / it / de / fr. Tables only by their column-schedule name:
+               # "CUADRO DE CARACTERISTICAS" is a material table on plan sheets.
+               "CUADRO DE PILARES", "DESPIECE", "DETALLE", "SECCION", "ALZADO",
+               "TABELLA PILASTRI", "DETTAGLI", "SEZIONE", "ARMATURA",
+               "STUTZENTABELLE", "SCHNITT", "BEWEHRUNG",
+               "TABLEAU DES POTEAUX", "COUPE", "FERRAILLAGE")),
     ("KALIP", ("KALIP", "FORMWORK", "STRUCTURAL PLAN", "KAT PLANI", "TEMEL PLANI",
-               "FOUNDATION PLAN", "RADYE")),
+               "FOUNDATION PLAN", "RADYE",
+               "FORJADO", "ENCOFRADO", "CIMENTACION",
+               "CARPENTERIA", "FONDAZION",
+               "SCHALPLAN", "FUNDAMENTPLAN",
+               "COFFRAGE", "FONDATION")),
 )
-_PLAN_KELIMESI = re.compile(r"\bPLANI?\b")
+# A title naming a plan: TR PLAN/PLANI, es PLANTA, it PIANTA, de ...PLAN / GRUNDRISS.
+_PLAN_KELIMESI = re.compile(r"\bPLANI?\b|\bPLANTA\b|\bPIANTA\b|PLAN\b|\bGRUNDRISS")
 # Widening of a region around its columns, as a share of its size.
 _PAY = 0.12
 
@@ -60,7 +72,9 @@ class PlanBolgesi:
 
 
 def _sade(metin: str) -> str:
-    return metin.translate(str.maketrans("İIıÇçĞğÖöŞşÜü", "IIICCGGOOSSUU")).upper()
+    ust = metin.translate(str.maketrans("İIıÇçĞğÖöŞşÜü", "IIICCGGOOSSUU")).upper()
+    # Other accents (es SECCIÓN, fr DÉTAIL, de ß stays): drop combining marks.
+    return "".join(c for c in unicodedata.normalize("NFKD", ust) if not unicodedata.combining(c))
 
 
 def baslik_turu(baslik: str | None) -> str | None:

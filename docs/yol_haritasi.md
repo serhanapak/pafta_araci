@@ -31,7 +31,7 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **Sembol kolonlar (E07/E09):** kolonlar 100×100 mm kare, gerçek ölçüler kolon tablosunda.
   Motor doğru duruyor ama nedeni kullanıcıya açık söylenmeli ("kolonlar sembolik çizilmiş, ölçü
   tablosu …"). Kabul: durma iletisinde bu neden; test.
-- [ ] **Pafta türü ipucu İspanyolca başlıklarla:** "CUADRO DE PILARES", "DESPIECE", "ARMADO" gibi
+- [x] (2026-12-07, §32) **Pafta türü ipucu İspanyolca başlıklarla:** "CUADRO DE PILARES", "DESPIECE", "ARMADO" gibi
   başlıklar kat planı olmadığını göstermeli (E08/E10 şu an tablo kesitlerini kolon sayıyor). §21'deki
   mekanizmayı genişlet; it/de/fr karşılıkları ("Stützentabelle", "tableau des poteaux"…) da.
   Kabul: E08/E10 "kat planı değil" uyarısı; 128 pafta etkisi 0 ya da açıklanmış.
@@ -65,8 +65,9 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   PyQt, TBDY 2018 spektrumu), model dosyası `.mf` = JSON (birimler kN, m). Fikir: SCA'nın bulduğu aks,
   kolon, kiriş ve perde → onun modeline aktarım. **Lisans engeli:** depodaki LICENSE "All Rights
   Reserved"; değişiklik, türev çalışma ve ticari kullanım yasak (README'deki MIT rozeti LICENSE ile
-  çelişiyor). Kodundan hiçbir şey kopyalanmaz. Aktarım yazmadan önce yazarından yazılı izin ya da
-  açık lisans gerekir. Kod gerektirmeyen dersler: README'de ölçülmüş doğrulama tablosu, PyInstaller +
+  çelişiyor). Kodundan hiçbir şey kopyalanmaz. Yazar yazışmada entegrasyon fikrine olumlu baktı
+  (kullanıcı aktardı); SCA tarafı (tarafsız JSON dışa aktarımı) izinsiz yapılabilir, onun API'sini
+  çağıran çevirici repoya girmeden önce yazılı izin/LICENSE güncellemesi alınmalı. Kod gerektirmeyen dersler: README'de ölçülmüş doğrulama tablosu, PyInstaller +
   Inno Setup ile Windows kurulumu, kullanım/teori/CLI kılavuzları.
 
 ## Kullanıcı kararı bekleyenler

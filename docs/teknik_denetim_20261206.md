@@ -1149,3 +1149,21 @@ katman (`COLUMN_DET3`) atlanmaz. Arama hücresi yine bütün şekillerden hesapl
    G16 31→28: "GOR" kalem katmanları doğru ölçeği destekliyordu).
 3. Yalnız kesit/detay sözcükleri: **1 fark, E04 ONERI(SEC_CONTORNOS) → YETERSIZ**; 134 paftada
    öneri aynı. E04 artık güvenli biçimde durur (birim seçilirse analiz edilir).
+
+## §32 Pafta türü ipucu ve plan bölgeleri: Avrupa dillerindeki başlıklar (2026-12-07)
+
+`plan_bolge._TUR_KELIMELERI` es/it/de/fr başlık sözcükleriyle genişletildi. Tablolar yalnız kolon
+tablosu adıyla tanınır ("CUADRO DE PILARES", "Stützentabelle", "tableau des poteaux"…), çünkü
+"CUADRO DE CARACTERISTICAS" plan paftalarındaki malzeme tablosudur. Plan sözcüğü PLANTA/PIANTA/
+…PLAN/GRUNDRISS'i de kabul eder; `_sade` diğer aksanları atar (SECCIÓN → SECCION). Türkçe davranış
+aynı (test).
+
+**Ölçüm (128 + E04–E10, ipucu ve plan bölgeleri eski/yeni):** 5 fark.
+- E08, E10: "kat planı değil gibi (CUADRO DE PILARES)" — doğru; önceden tablo kesitleri 16 kolon diye
+  sessizce raporlanıyordu, şimdi raporda `PAFTA_TURU_KAT_PLANI_DEGIL_GIBI` uyarısı var.
+- E04: tek başlık "Despiece de vigas" (kiriş açılımı) → ipucu; doğru.
+- G10: "PLANTA DE CIMENTACION" artık plan bölgesi önerisi; iyileşme.
+- G09 (kapsam dışı): tek tanınan başlık "DETALLE DE ALIGERADO" → ipucu. Pafta karma: kiriş donatı
+  detayları + Latin Amerika başlıklı planlar ("LOSA ALIGERADO", "CIMENTACION", plan sözcüğü yok).
+  İpucu yarı doğru (bölge seçilmeden sayım detayları da içerir). G09'a göre ayar yapılmadı; yalnız
+  uyarı metni, analiz değişmedi.
