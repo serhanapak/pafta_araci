@@ -5,8 +5,9 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 
 ## Güncel durum (2026-12-07, 5. tur)
 - `main`: PR #2 2026-12-06 merge edildi. Açık iş dalı `gt/h01-olcum` (main'e push/PR yok; kullanıcı söyleyince). Push kullanıcı onayıyla.
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 812 passed (~23 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈7 dk.
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 813 passed (~23 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈7 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
+- Kullanıma hazırlık özeti: `docs/kullanima_hazirlik_20261207.md` (açık kararlar dahil: tam 6,0 oran bandı).
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§29 (§29: tam kod okuması, yuvarlama toleransı 2e-4, CLI `--etiket-olcegi`, 44 durma = kat planı olmayan paftalar).
 - Ağır gerçek pafta koşularını TEK TEK çalıştır (paralel koşu makineyi aşırı ısıttı). G02 cm bölgesiz >30 dk.
 - Arka plan koşusu sürerken `pafta/` kodunu değiştirme/stash'leme (sonuç karışır).
