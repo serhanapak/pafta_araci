@@ -1226,3 +1226,30 @@ sözlüğüne takılmıyor.
 tespiti bu 4 planda 67/67, yanlış kolon 0; doğruluk iddiası için yeni bir AB paftası gerekir.
 Açık: (1) çok profilli çelik kolonun tek eleman sayılması, (2) E05 gibi kolon detay paftasının
 tanınması, (3) kiriş ölçümü (VIGAS katmanı, kiriş etiketleri).
+
+## §36 Yeni TR holdout T01–T18: ilk ölçüm ve iki düzeltme (2026-12-07)
+Kaynak: internette eğitim amaçlı paylaşılan 18 TR statik pafta (özel, `dogrulama/tr_holdout_20261207/`,
+kodlarla). Motor 7c9d920'da donduruldu, kod değiştirilmeden önce ölçüldü. Kaynak SHA 18/18 aynı.
+
+**Bulgular (ayar yapılmadan):**
+1. **Kalem katmanlı paftalar.** 18 paftanın çoğunda katmanlar eleman adı değil kalem adı (PENC2,
+   PENC3, PENC4, OLCU, DONATI). `katman_tani` KOLON/KIRIS bulamıyor; plan bölgesi bulucu kolon
+   katmanı olmadan plan çıkaramıyor (17/18 paftada 0 plan). **Kiriş tüm TR holdout'ta 0**: kiriş
+   katmanı yok. En büyük açık budur; geometri/etiket temelli katman önerisi gerekir (P0'a eklendi).
+2. **inch başlıklı kağıt ölçeği** (INSUNITS=1): T07, T16, T17, T18 bütün pafta koşusunda durur; etiket
+   ölçeği önerisi yok (T16: kolon etiketi değil yalnız kiriş etiketi "K301 (25/50)").
+3. T09 (adlandırılmış katmanlar): yazarın S etiketleriyle ilk planda 28 etiketin 9'u eşleşti;
+   kolonların çoğu COLUMN4 katmanında dört LINE, etiket ölçeği ise PENC4'ü seçiyor. Ölçüldü, ayar yok.
+4. **Hata (düzeltildi):** T05 (mimari pafta) etiket ölçeği "70 x 90 masa", "50/50 KOMODIN"
+   yazılarını kolon etiketi sayıp `tefriş` katmanını önerdi; kabul edilince 323 "KOLON".
+   Düzeltme: ölçü dışında dört harften uzun ve yapı elemanı sözlüğünde olmayan kelime içeren yazı
+   etiket sayılmaz (`etiket_olcek._eleman_etiketi_gibi`). 128 + E04–E10 + T01–T18'de değişen 4
+   pafta: T05 ONERI→YETERSIZ; G10/T04/T07 zaten YETERSIZ, eşleşme sayısı düştü. Başka değişim 0.
+5. T01 (detay paftası) etiket ölçeği "K102 (25/60)" kiriş kesit taramalarını kolon sandı; pafta türü
+   ipucu "kat planı değil" diyor, düzeltme yapılmadı (ölçüldü, açık).
+
+**Diğer düzeltme:** CYPECAD `ARM_DENTRO_VIGA` (kiriş donatısı) E06'da KIRIS katmanı seçiliyordu;
+`ARM` görünüş/donatı bağlamına eklendi. 7205 katmanda etki 0.
+**Denenip geri alınan:** plan bulucuya etiket ölçeğinin kolon katmanını eklemek. Kalem katmanlı
+T03/T16'da plan çıkarmadı, yalnız holdout T09'da plan sayısını 1→4 yaptı → holdout'a ayar olurdu, geri alındı.
+Testler 1350 geçti, `-m gercek` geçti.

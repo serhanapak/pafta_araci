@@ -124,6 +124,22 @@ def _sekiller(msp):
             yield h.dxf.layer, "hatch", b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
 
 
+# Words a column or wall label may carry besides its code and size. Any other
+# word of four or more letters ("70 x 90 masa", "50/50 KOMODIN": furniture on
+# an architectural sheet) means the text is not a structural section label.
+_ELEMAN_KELIMELERI = {
+    "KOLON", "KOLONU", "PERDE", "PERDESI", "SUTUN", "COLUMN", "PILAR", "PILARES", "PILASTRO",
+    "PILASTRI", "STUTZE", "STUETZE", "POTEAU", "POTEAUX", "WALL", "PANTALLA", "MURO",
+}
+_KELIME = re.compile(r"[^\W\d_]{4,}")
+
+
+def _eleman_etiketi_gibi(metin, m) -> bool:
+    kalan = (metin[:m.start()] + " " + metin[m.end():]).upper()
+    kalan = kalan.translate(str.maketrans("ÇĞİÖŞÜ", "CGIOSU"))
+    return all(k in _ELEMAN_KELIMELERI for k in _KELIME.findall(kalan))
+
+
 def _etiketler(msp):
     for t in msp.query("TEXT MTEXT"):
         try:
@@ -133,6 +149,8 @@ def _etiketler(msp):
             continue
         m = _BOYUT.search(metin or "")
         if not m:
+            continue
+        if not _eleman_etiketi_gibi(metin, m):
             continue
         a, b = int(m.group(1)), int(m.group(2))
         if _KESIT_CM[0] <= min(a, b) and max(a, b) <= _KESIT_CM[1]:

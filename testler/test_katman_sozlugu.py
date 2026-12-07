@@ -99,3 +99,16 @@ def test_pafta_basligi_avrupa_dilleri(baslik, tur):
 def test_cype_kesit_katmanlari_otomatik_secilmez(ad):
     baglam = _katman_baglam(ad, _siniflandir(ad))
     assert baglam is not None and baglam[0] == "GORUNUS"
+
+
+def test_cype_donati_katmani_kiris_secilmez():
+    baglam = _katman_baglam("ARM_DENTRO_VIGA", _siniflandir("ARM_DENTRO_VIGA"))
+    assert baglam is not None and baglam[0] == "GORUNUS"
+
+
+def test_mobilya_olcu_yazisi_kolon_etiketi_sayilmaz():
+    from pafta.etiket_olcek import _BOYUT, _eleman_etiketi_gibi
+    for metin in ("70 x 90 masa", "50/50 KOMODIN"):
+        assert not _eleman_etiketi_gibi(metin, _BOYUT.search(metin))
+    for metin in ("S12 (35/70)", "P1 30x30", "KOLON 40/40", "CMK 100/230+110"):
+        assert _eleman_etiketi_gibi(metin, _BOYUT.search(metin))

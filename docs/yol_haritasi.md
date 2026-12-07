@@ -44,7 +44,14 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   başlıklar kat planı olmadığını göstermeli (E08/E10 şu an tablo kesitlerini kolon sayıyor). §21'deki
   mekanizmayı genişlet; it/de/fr karşılıkları ("Stützentabelle", "tableau des poteaux"…) da.
   Kabul: E08/E10 "kat planı değil" uyarısı; 128 pafta etkisi 0 ya da açıklanmış.
-- [ ] **Yeni bağımsız TR holdout** (başka ofis). Kullanıcı sağlar; ayarsız ölç, sonra GT.
+- [~] (2026-12-07, §36) **Yeni bağımsız TR holdout** T01–T18 ölçüldü (ayarsız). GT henüz yok: yazarın
+  S/K etiketleriyle karşılaştırılacak; kullanıcıdan şüpheli yerler kelimeyle.
+- [ ] **Kalem katmanlı TR paftaları (§36, en büyük açık).** Katmanlar PENC2/PENC3/OLCU; KOLON/KIRIS
+  katmanı bulunamıyor → plan yok, kiriş 0. Yapılacak: yazarın etiketleri (S12 (35/70), K301 (25/50))
+  ve geometriden katman ÖNERİSİ (kullanıcı onaylar). Kabul: 128 pafta etkisi açıklanmış; T holdout'ta
+  önce ölçüm, sonra yazar etiketleriyle kolon ve kiriş sayımı.
+- [ ] **inch başlıklı kağıt ölçeği, kolon etiketi yok** (T07/T16/T17/T18): kiriş etiketleri
+  (K301 (25/50)) ölçek kanıtı olarak kullanılabilir mi, ölç.
 - [ ] **Kiriş doğruluğu:** H01'deki ilk 24 yanlış alarmın ortak özelliği ölçülsün (GT'den,
   H01'e göre ayar YAPMADAN yeni holdout'ta doğrula).
 

@@ -177,7 +177,9 @@ def _katman_baglam(ad, kategoriler):
     structural = set(kategoriler) & {"KOLON", "KIRIS", "PERDE"}
     # SEC/SECC/SECT: CYPECAD section layers (SEC_DIM_PILAR holds section
     # dimension geometry, not plan columns). 0 layers changed on 128 sheets.
-    view_tokens = tokens & (GORUNUS_EKLERI | {"SEC", "SECC", "SECT"})
+    # ARM: CYPECAD reinforcement layers (ARM_DENTRO_VIGA held beam rebar and
+    # was taken as a beam layer on E06). 0 layers changed on 128 sheets.
+    view_tokens = tokens & (GORUNUS_EKLERI | {"SEC", "SECC", "SECT", "ARM"})
     view_tokens.update(token for token in tokens
                        if token.startswith(("DET", "DETAIL", "SECCION", "SECTION", "ELEVACION", "ELEVATION", "CORTE")))
     if structural and view_tokens:
