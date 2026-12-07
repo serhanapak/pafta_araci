@@ -32,6 +32,7 @@ import ezdxf
 from ezdxf import colors
 from ezdxf.path import make_path
 from gui import dil as arayuz_dili
+from gui import gunluk as hata_gunlugu
 from gui import kontrol as kontrol_deposu
 from gui.dil import _t, _tf
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
@@ -2093,7 +2094,7 @@ class MainWindow(QMainWindow):
             app.setApplicationName("Structural CAD Analyzer")
         base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
         if not base:
-            base = str(Path.home() / "Library" / "Application Support" / "Structural CAD Analyzer")
+            base = str(kontrol_deposu.yedek_veri_dizini())
         return CalibrationStore(Path(base) / "calibrations.json")
 
     def _build_docks(self):
@@ -2477,6 +2478,24 @@ class MainWindow(QMainWindow):
         keys_action = QAction(_t("Keyboard and mouse…"), self)
         keys_action.triggered.connect(self._show_shortcuts)
         help_menu.addAction(keys_action)
+        help_menu.addSeparator()
+        log_action = QAction(_t("Open error log folder"), self)
+        log_action.triggered.connect(self._open_error_log_folder)
+        help_menu.addAction(log_action)
+
+    def _open_error_log_folder(self) -> None:
+        """Show the local error log folder in the file manager (created if missing)."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        folder = hata_gunlugu.gunluk_dizini()
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            self.statusBar().showMessage(_tf("The error log folder could not be created: {0}", exc), 10000)
+            return
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self.statusBar().showMessage(_tf("Error log folder: {0}", folder), 15000)
 
     def _build_statusbar(self):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
@@ -2957,6 +2976,7 @@ class MainWindow(QMainWindow):
         self.results_table.clearSelection()
         self.properties.setRowCount(0)
         self._file_path = os.path.abspath(file_path)
+        hata_gunlugu.acik_dosya_bildir(self._file_path)
         self.view.empty_hint = ""
         self._remember_recent_file(self._file_path)
         self._analysis_source_path = snapshot_path
@@ -4927,6 +4947,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Structural CAD Analyzer")
+    hata_gunlugu.kur()
     _install_qt_translation(arayuz_dili.DIL)
     window = MainWindow(args.file, tuple(args.window) if args.window else None)
     window.show()

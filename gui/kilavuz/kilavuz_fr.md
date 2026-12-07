@@ -193,3 +193,4 @@ La variable d'environnement `SCA_MOTOR_DILI` choisit la langue des messages de l
 - Les dessins ne sont **envoyés** nulle part depuis votre ordinateur. Aucune connexion Internet n'est nécessaire.
 - Le fichier source est ouvert en lecture seule. Son empreinte peut être comparée avant et après l'analyse.
 - Les réglages (langue, fichiers récents, disposition de la fenêtre) sont enregistrés sur cet ordinateur seulement.
+- En cas d'erreur inattendue ou de plantage, les détails sont écrits dans un **journal d'erreurs** local (**Aide → Ouvrir le dossier du journal d'erreurs**). Le chemin et le nom du dessin sont remplacés par `<drawing>`, le dossier utilisateur par `~` ; rien n'est envoyé. Vous pouvez joindre ce fichier à un rapport d'erreur.

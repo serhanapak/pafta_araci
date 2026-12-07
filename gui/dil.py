@@ -1246,6 +1246,12 @@ TR = {
         "Sonucu yanlış olarak işaretle",
     "Clear check mark":
         "Kontrol işaretini kaldır",
+    "Open error log folder":
+        "Hata günlüğü klasörünü aç",
+    "The error log folder could not be created: {0}":
+        "Hata günlüğü klasörü oluşturulamadı: {0}",
+    "Error log folder: {0}":
+        "Hata günlüğü klasörü: {0}",
     "Quick start…":
         "Hızlı başlangıç…",
     "Quick start":

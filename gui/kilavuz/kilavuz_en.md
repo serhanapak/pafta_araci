@@ -193,3 +193,4 @@ The `SCA_MOTOR_DILI` environment variable selects the language of the engine mes
 - Drawings are **not sent** anywhere from your computer. No internet connection is needed.
 - The source file is opened read-only. Its fingerprint can be compared before and after the analysis.
 - Settings (language, recent files, window layout) are stored on this computer only.
+- If an unexpected error or crash happens, its details go to a local **error log** (**Help → Open error log folder**). The drawing's path and name are replaced with `<drawing>` and the user folder with `~`; nothing is sent anywhere. You can attach this file to a bug report.

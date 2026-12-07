@@ -193,3 +193,4 @@ Die Umgebungsvariable `SCA_MOTOR_DILI` wählt die Sprache der Meldungen der Anal
 - Zeichnungen werden **nicht** von Ihrem Rechner gesendet. Eine Internetverbindung ist nicht nötig.
 - Die Quelldatei wird nur gelesen. Ihr Fingerabdruck kann vor und nach der Analyse verglichen werden.
 - Einstellungen (Sprache, zuletzt geöffnete Dateien, Fensteraufbau) werden nur auf diesem Rechner gespeichert.
+- Bei einem unerwarteten Fehler oder Absturz werden die Einzelheiten in ein lokales **Fehlerprotokoll** geschrieben (**Hilfe → Fehlerprotokoll-Ordner öffnen**). Pfad und Name der Zeichnung werden durch `<drawing>`, der Benutzerordner durch `~` ersetzt; nichts wird versendet. Diese Datei kann einer Fehlermeldung beigefügt werden.

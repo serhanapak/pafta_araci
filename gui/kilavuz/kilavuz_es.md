@@ -195,3 +195,4 @@ La variable de entorno `SCA_MOTOR_DILI` elige el idioma de los mensajes del aná
 - Los dibujos **no se envían** fuera de su ordenador. No hace falta conexión a Internet.
 - El archivo de origen se abre en modo de solo lectura. Su huella puede compararse antes y después del análisis.
 - La configuración (idioma, archivos recientes, disposición de la ventana) se guarda solo en este ordenador.
+- Si se produce un error inesperado o un cierre, los detalles se escriben en un **registro de errores** local (**Ayuda → Abrir la carpeta del registro de errores**). La ruta y el nombre del dibujo se sustituyen por `<drawing>` y la carpeta de usuario por `~`; no se envía nada. Puede adjuntar este archivo a un informe de error.

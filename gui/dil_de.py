@@ -1129,6 +1129,12 @@ DE = {
         "Ergebnis als falsch markieren",
     "Clear check mark":
         "Prüfmarke entfernen",
+    "Open error log folder":
+        "Fehlerprotokoll-Ordner öffnen",
+    "The error log folder could not be created: {0}":
+        "Der Ordner für das Fehlerprotokoll konnte nicht angelegt werden: {0}",
+    "Error log folder: {0}":
+        "Ordner des Fehlerprotokolls: {0}",
     "Quick start…":
         "Schnellstart…",
     "Quick start":

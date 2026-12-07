@@ -1129,6 +1129,12 @@ SV = {
         "Markera resultatet som fel",
     "Clear check mark":
         "Ta bort kontrollmarkering",
+    "Open error log folder":
+        "Öppna mappen med fellogg",
+    "The error log folder could not be created: {0}":
+        "Mappen för felloggen kunde inte skapas: {0}",
+    "Error log folder: {0}":
+        "Mapp för felloggen: {0}",
     "Quick start…":
         "Snabbstart…",
     "Quick start":

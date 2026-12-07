@@ -1129,6 +1129,12 @@ IT = {
         "Segna il risultato come errato",
     "Clear check mark":
         "Togli il segno di controllo",
+    "Open error log folder":
+        "Apri la cartella del registro errori",
+    "The error log folder could not be created: {0}":
+        "Impossibile creare la cartella del registro errori: {0}",
+    "Error log folder: {0}":
+        "Cartella del registro errori: {0}",
     "Quick start…":
         "Guida rapida…",
     "Quick start":

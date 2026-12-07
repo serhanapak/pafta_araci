@@ -184,3 +184,15 @@ def test_check_store_ignores_a_damaged_file(tmp_path):
     assert depo.isaretler("x") == {}
     depo.isaretle("x", "beams", "AB", kontrol.DOGRU)
     assert kontrol.KontrolDeposu(yol).isaretler("x") == {"beams|AB": kontrol.DOGRU}
+
+
+def test_fallback_data_folder_follows_the_platform(monkeypatch, tmp_path):
+    import sys
+    from gui import kontrol
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+    assert kontrol.yedek_veri_dizini() == tmp_path / "Roaming" / "Structural CAD Analyzer"
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    assert kontrol.yedek_veri_dizini() == tmp_path / "xdg" / "Structural CAD Analyzer"

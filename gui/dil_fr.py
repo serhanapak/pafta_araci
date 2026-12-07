@@ -1129,6 +1129,12 @@ FR = {
         "Marquer le résultat comme faux",
     "Clear check mark":
         "Effacer la marque de contrôle",
+    "Open error log folder":
+        "Ouvrir le dossier du journal d'erreurs",
+    "The error log folder could not be created: {0}":
+        "Le dossier du journal d'erreurs n'a pas pu être créé : {0}",
+    "Error log folder: {0}":
+        "Dossier du journal d'erreurs : {0}",
     "Quick start…":
         "Démarrage rapide…",
     "Quick start":

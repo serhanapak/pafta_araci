@@ -193,3 +193,4 @@ La variabile d'ambiente `SCA_MOTOR_DILI` sceglie la lingua dei messaggi dell'ana
 - I disegni **non vengono inviati** fuori dal vostro computer. Non serve una connessione a Internet.
 - Il file sorgente è aperto in sola lettura. La sua impronta può essere confrontata prima e dopo l'analisi.
 - Le impostazioni (lingua, file recenti, disposizione della finestra) sono salvate solo su questo computer.
+- In caso di errore imprevisto o arresto anomalo, i dettagli vengono scritti in un **registro errori** locale (**Aiuto → Apri la cartella del registro errori**). Il percorso e il nome del disegno sono sostituiti da `<drawing>`, la cartella utente da `~`; nulla viene inviato. Potete allegare questo file a una segnalazione.

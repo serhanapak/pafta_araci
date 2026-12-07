@@ -193,3 +193,4 @@ pafta-temizle plan.dxf sonuc.dxf --tek-plan --etiket-olcegi
 - Çizimler bilgisayarınızdan dışarı **gönderilmez**. İnternet bağlantısı gerekmez.
 - Kaynak dosya salt okunur açılır. Analizden önce ve sonra dosyanın parmak izi karşılaştırılabilir.
 - Ayarlar (dil, son dosyalar, pencere düzeni) yalnız bu bilgisayarda saklanır.
+- Beklenmedik bir hata ya da çökme olursa ayrıntısı yerel bir **hata günlüğüne** yazılır (**Yardım → Hata günlüğü klasörünü aç**). Günlükte çizimin yolu ve adı `<drawing>` ile, kullanıcı klasörü `~` ile değiştirilir; hiçbir yere gönderilmez. Hata bildirirken bu dosyayı ekleyebilirsiniz.

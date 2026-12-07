@@ -1129,6 +1129,12 @@ ES = {
         "Marcar el resultado como erróneo",
     "Clear check mark":
         "Quitar la marca de revisión",
+    "Open error log folder":
+        "Abrir la carpeta del registro de errores",
+    "The error log folder could not be created: {0}":
+        "No se pudo crear la carpeta del registro de errores: {0}",
+    "Error log folder: {0}":
+        "Carpeta del registro de errores: {0}",
     "Quick start…":
         "Inicio rápido…",
     "Quick start":

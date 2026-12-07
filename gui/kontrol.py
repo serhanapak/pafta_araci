@@ -19,6 +19,19 @@ DURUMLAR = (DOGRU, YANLIS)
 _SURUM = 1
 
 
+def yedek_veri_dizini() -> Path:
+    """Per-user data folder when Qt reports none (Windows, macOS, Linux/XDG)."""
+    import sys
+
+    ad = "Structural CAD Analyzer"
+    if sys.platform == "win32":
+        kok = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+        return Path(kok) / ad
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / ad
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / ad
+
+
 def varsayilan_yol() -> Path:
     """Next to the settings file when it is redirected (tests), else app data."""
     ayar = os.environ.get("SCA_AYAR_DOSYASI")
@@ -28,7 +41,7 @@ def varsayilan_yol() -> Path:
 
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
     if not base:
-        base = str(Path.home() / "Library" / "Application Support" / "Structural CAD Analyzer")
+        base = str(yedek_veri_dizini())
     return Path(base) / "kontroller.json"
 
 

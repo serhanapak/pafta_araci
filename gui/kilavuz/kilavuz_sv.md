@@ -193,3 +193,4 @@ Miljövariabeln `SCA_MOTOR_DILI` väljer språk för analysens meddelanden: tr, 
 - Ritningar **skickas inte** från din dator. Ingen internetanslutning behövs.
 - Källfilen öppnas skrivskyddad. Dess fingeravtryck kan jämföras före och efter analysen.
 - Inställningar (språk, senaste filer, fönsterlayout) sparas bara på den här datorn.
+- Vid ett oväntat fel eller en krasch skrivs detaljerna till en lokal **fellogg** (**Hjälp → Öppna mappen med fellogg**). Ritningens sökväg och namn ersätts med `<drawing>` och användarmappen med `~`; ingenting skickas. Du kan bifoga filen till en felrapport.
