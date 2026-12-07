@@ -268,6 +268,8 @@ SV = {
         "Beteckningens ankare ligger utanför källkonturlinjernas gemensamma längdintervall.",
     "Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.":
         "Det vinkelräta avståndet från beteckningens ankare till balkaxeln överstiger halva bredden av det geometriska bandet.",
+    'Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; bu aday yalnız uç yakınlığıyla ilişkiliydi.':
+        'Etiketten ligger inom bara en kandidats remsa och är skriven längs den; denna kandidat var kopplad endast genom närhet till änden.',
     "Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.":
         "Flera kandidatkonturer konkurrerade från beteckningens position; ett av de skrivna sektionsmåtten stämde, inom skrivprecisionen, med avståndet hos endast en kandidat. Denna relation inom ritningen är ingen fysisk balkverifiering.",
     "Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve fiziksel ölçü doğrulanmış sayılmaz.":

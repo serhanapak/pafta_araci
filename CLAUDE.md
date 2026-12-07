@@ -9,13 +9,11 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   CI maili/paketleme ikincil. Kullanıcı AutoCAD'de bakıp yazıyla cevaplar: şüpheli elemanı kelimeyle tarif et (LISP yok).
 - Araçlar (özel, git dışı): `dogrulama/araclar/OKU.md`. 128 pafta: `surucu.py sonuclar_vN.jsonl`, sonra
   `dogrulama/araclar/v_kars.py sonuclar_v(N-1).jsonl sonuclar_vN.jsonl`. Her farkı açıkla; açıklanamayanı geri al.
-- Son ölçüm: v14 = v12 + P050/P054/P056 perde adayı 0→20 (perde katmanı etiketten), başka fark yok; commit f76730f.
+- Önceki ölçüm: v14 = v12 + P050/P054/P056 perde adayı 0→20 (perde katmanı etiketten), başka fark yok; commit f76730f.
   Sonraki koşu v15 olacak; `v_kars.py sonuclar_v14.jsonl sonuclar_v15.jsonl`.
-- YARIM İŞ (commit edilmedi, çalışma ağacında): `pafta/kiris.py` `_shared_rail_pairs` (eşsiz yüz, ortak uzun
-  rayın boş kısmıyla eşleşir; tek etiket şartı) + etiket sahipliğinde `aligned_edges` (şerit içi ve aynı yönde
-  yazılmış etiket, uç yakınlığıyla bağlanan dik adayı geri çeker) + 6 katalog iletisi. P001: KB10, KB12 doğru
-  kirişe bağlandı (doğru eşleşme 19→21). v15 koşusu bunu ölçüyor: `v_kars.py sonuclar_v14.jsonl sonuclar_v15.jsonl`;
-  açıklanamayan fark varsa `git checkout pafta/kiris.py pafta/dil_*.py`.
+- v15 = ortak ray + etiket sahipliği (§40), commit edildi. Sonraki koşu v16; `v_kars.py sonuclar_v15.jsonl sonuclar_v16.jsonl`.
+  P001 kalan: KB11 (iki yüz kesikli, parçalar atlamalı birleşiyor: nervür boşluğu 10 cm = kiris_en_min sınırında),
+  KB04, KB13–15 eğik, KB34 eğik (gerçek kiriş), KB23 (ölçü ayrı satırda), KB22/25. Cevaplar kontrol dosyasında.
 - Her anlamlı adımdan sonra commit + push (limit her an dolabilir); yarım iş varsa bu bölüme 1 satır yaz.
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı

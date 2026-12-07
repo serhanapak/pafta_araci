@@ -1249,12 +1249,148 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
         paired.update((i,j))
+    # A boundary shared by two beams in line (ribbed slab, P001 KB10/KB11) is
+    # one long rail with a partner per beam, but each group takes a single
+    # partner above. An unpaired group may still pair with the free part of
+    # such a rail when exactly one section label of the gap width sits in the
+    # strip between them and the rail's existing partners do not overlap it.
+    if kaynak_kiris_etiketleri and cizgi_katmanlari:
+        _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
+                           analysis_sources, relation, ayar, tol, cizgi_katmanlari,
+                           kaynak_kiris_etiketleri, witness_groups_near)
     remaining=[g for i,g in enumerate(groups) if i not in paired]
     if _olcum is not None:
         _olcum["kirs_eslestirme_s"] = time.perf_counter() - pair_started
         _olcum["geometrik_cift_adedi"] = len(axes)
         _olcum["birlesmis_parca_grubu"] = len(groups)
     return axes, sources, remaining, sum(len(groups[i][2]) for i in paired), analysis_sources
+
+
+def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
+                       analysis_sources, relation, ayar, tol, layers, labels, near):
+    """Pair an unpaired boundary with the free span of a shared rail (docs §40).
+
+    Narrow on purpose: same layer, parallel at a legal beam width, the group
+    lies on the rail for at least 80 % of its own length, the rail's existing
+    partners do not overlap that span, and exactly one section label whose
+    width matches sits in the strip between them. Exactly one such rail.
+    """
+    def layer_of(index):
+        k = groups[index][2][0]
+        return layers[k].casefold() if k < len(layers) and layers[k] else ""
+
+    def stations_on(rail, other):
+        rel = relation(groups[rail], groups[other], allow_fragment_direction_tolerance=True)
+        if rel is None:
+            return None
+        u, la, lb, d, lo, hi = rel
+        return rel, min(lo, hi), max(lo, hi)
+
+    # Existing partners per group, from the pairs already made.
+    partner_spans = {}
+    handle_group = {}
+    for index, group in enumerate(groups):
+        for k in group[2]:
+            for h in handles[k] if isinstance(handles[k], (list, tuple)) else (handles[k],):
+                handle_group[h] = index
+    for pair_sources in sources:
+        members = sorted({handle_group[h] for h in pair_sources if h in handle_group})
+        if len(members) == 2:
+            a, b = members
+            partner_spans.setdefault(a, []).append(b)
+            partner_spans.setdefault(b, []).append(a)
+
+    label_rows = []
+    for label in labels:
+        try:
+            anchors = [tuple(float(v) for v in label.get("wcs", ()))]
+            if label.get("wcs_orta") is not None:
+                anchors.append(tuple(float(v) for v in label["wcs_orta"]))
+            widths = [float(v) for v in (label.get("section_dimensions_ham")
+                                         or (label.get("section_width_ham", 0.0),)) if v]
+            height = max(0.0, float(label.get("height", 0.0) or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if widths:
+            label_rows.append((str(label.get("layer", "")).casefold(), anchors, widths, height,
+                               str(label.get("label_identity") or label.get("identity")
+                                   or label.get("handle") or "").casefold()))
+    if not label_rows:
+        return
+
+    unpaired = [i for i in range(len(groups)) if i not in paired]
+    new_pairs = []
+    for g in unpaired:
+        layer = layer_of(g)
+        if not layer:
+            continue
+        found = []
+        a, b, _ = groups[g]
+        middle = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        # A rail covering 80 % of the group covers its middle, so it passes
+        # within one beam width of that point: only those groups are tried.
+        for r in near(middle, ayar.kiris_en_max + 3 * tol):
+            if r == g or layer_of(r) != layer:
+                continue
+            got = stations_on(r, g)
+            if got is None:
+                continue
+            rel, g_lo, g_hi = got
+            u, la, lb, d, lo, hi = rel
+            if not ayar.kiris_en_min <= abs(d) <= ayar.kiris_en_max:
+                continue
+            start, end = max(0.0, g_lo), min(la, g_hi)
+            if end - start < 0.8 * lb:
+                continue
+            blocked = False
+            for other in partner_spans.get(r, ()):
+                other_got = stations_on(r, other)
+                if other_got is None:
+                    continue
+                _, o_lo, o_hi = other_got
+                if min(end, o_hi) - max(start, o_lo) > tol:
+                    blocked = True
+                    break
+            if blocked:
+                continue
+            p = groups[r][0]
+            normal = (-u[1], u[0])
+            ids = set()
+            for lab_layer, anchors, widths, height, ident in label_rows:
+                if lab_layer != layer or min(abs(w - abs(d)) for w in widths) > tol:
+                    continue
+                for point in anchors:
+                    if len(point) < 2:
+                        continue
+                    dx, dy = point[0] - p[0], point[1] - p[1]
+                    station = dx * u[0] + dy * u[1]
+                    lateral = dx * normal[0] + dy * normal[1]
+                    if (start <= station <= end
+                            and abs(lateral - d / 2.0) <= max(height / 2.0, tol) + tol):
+                        ids.add(ident)
+                        break
+            if len(ids) == 1:
+                found.append((r, rel, start, end))
+        if len(found) != 1:
+            continue
+        new_pairs.append((g, *found[0]))
+    used = set()
+    rail_spans = {}
+    for g, r, rel, start, end in new_pairs:
+        # Two new partners never share one stretch of the same rail.
+        if g in used or any(min(end, b) - max(start, a) > tol for a, b in rail_spans.get(r, ())):
+            continue
+        used.add(g)
+        rail_spans.setdefault(r, []).append((start, end))
+        u, la, lb, d, lo, hi = rel
+        p = groups[r][0]
+        n = (-u[1], u[0])
+        axes.append(((p[0] + u[0] * start + n[0] * d / 2, p[1] + u[1] * start + n[1] * d / 2),
+                     (p[0] + u[0] * end + n[0] * d / 2, p[1] + u[1] * end + n[1] * d / 2)))
+        sources.append([h for k in groups[r][2] + groups[g][2] for h in handles[k]])
+        analysis_sources.append([h for k in groups[r][2] + groups[g][2] for h in analysis_handles[k]])
+        paired.add(g)
+        paired.add(r)
 
 
 def cizgi_acisi(p1, p2):
@@ -2298,6 +2434,9 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             })
 
     edges = {}
+    # (candidate, label) edges whose anchor lies inside the strip and whose
+    # text runs along the member: the strongest positional relation.
+    aligned_edges = set()
     candidate_widths = {}
     ret_reasons = {}
     candidate_frames = {}
@@ -2538,6 +2677,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             )
             if strict_anchor and angle_diff <= 1.0:
                 edges.setdefault(ci, set()).add(li)
+                aligned_edges.add((ci, li))
                 continue
             # A section label can sit just beyond a clipped/fragmented end.
             # Permit only a half-section-width endpoint neighborhood, and
@@ -2755,6 +2895,28 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 gerekce=(_m("Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından "
                          "biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. "
                          "Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.")),
+            ))
+    # A tag written along one member, with its anchor inside that member's
+    # strip, owns that member rather than a perpendicular pair whose end it
+    # merely touches (P001 KB10: two rib-pocket walls 50 cm apart end at the
+    # beam face beside the tag). Only applied when exactly one owner is
+    # aligned; the others joined through end proximity or body overlap.
+    for li, owners in tuple(label_edges.items()):
+        if len(owners) < 2:
+            continue
+        aligned = [ci for ci in owners if (ci, li) in aligned_edges]
+        if len(aligned) != 1:
+            continue
+        chosen = aligned[0]
+        label = labels[li]
+        label_edges[li] = {chosen}
+        for ci in owners - {chosen}:
+            edges[ci].discard(li)
+            ret_reasons[ci].append(ret_record(
+                "ETIKET_YONU_VE_SERIDI_RAKIBI_AYIRDI", candidates[ci], label,
+                secilen_aday_handlelari=list(candidates[chosen].get("kaynak_handle", ())),
+                gerekce=_m("Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; "
+                           "bu aday yalnız uç yakınlığıyla ilişkiliydi."),
             ))
     strict_label_owners = {}
     for ci, lis in edges.items():

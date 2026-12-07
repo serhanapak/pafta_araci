@@ -268,6 +268,8 @@ IT = {
         "L'ancoraggio dell'etichetta è fuori dall'intervallo di lunghezza comune delle linee di contorno sorgente.",
     "Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.":
         "La distanza perpendicolare dell'ancoraggio dell'etichetta dall'asse della trave supera la semilarghezza della fascia geometrica.",
+    'Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; bu aday yalnız uç yakınlığıyla ilişkiliydi.':
+        "L'etichetta si trova nella fascia di un solo candidato ed è scritta nella sua direzione; questo candidato era collegato solo per vicinanza all'estremità.",
     "Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.":
         "Dalla posizione dell'etichetta concorrevano più contorni candidati; una delle dimensioni di sezione scritte concordava, entro la precisione di scrittura, con la spaziatura geometrica di un solo candidato. Questa relazione interna al disegno non è una verifica fisica della trave.",
     "Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve fiziksel ölçü doğrulanmış sayılmaz.":

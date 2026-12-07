@@ -1418,3 +1418,41 @@ ve kullanıcı seçmediğinde çalışır.
   PANEL_DET3 etiketlerden). Kaynak değişimi 0. P054'te 21 PB'nin 20'si perde adayı, PB43 (30/150) oran 5.
 - İsveççe katman adları: PELARE → kolon, BALK/BALKAR → kiriş (BALKONG eşleşmez). "Vägg" her duvar için
   kullanıldığından perde katmanı sözlüğüne eklenmedi (İspanyolca MURO gibi).
+
+## §40 Nervürlü döşeme gizli kirişleri: ortak ray ve etiket sahipliği (2026-12-07)
+
+Kaynak: kullanıcının P001 için gönderdiği dört AutoCAD ekran resmi (elle kontrol listesinin cevabı).
+- KB etiketleri x/32: yükseklik dişli döşemeyle aynı, yani döşeme içi gizli kirişler. NB (10/32) nervürdür.
+- Kirişin bir yüzü sürekli çizgi, öbür yüzü cep dikdörtgenlerinin uçlarından oluşan kesikli hat (araları
+  10 cm nervür). Aynı doğrultudaki iki kiriş (KB10/KB11) tek uzun ortak rayı paylaşıyor.
+
+**Ortak ray (`_shared_rail_pairs`).** Eşleştirmede her yüz grubu tek eş alıyordu; KB10+KB11'in ortak üst
+rayı KB11'in alt parçalarıyla eşleşince KB10'un alt zinciri eşsiz kalıyordu. Eşsiz kalan grup, aynı katmanda
+paralel bir rayın boş kısmıyla eşleşebilir. Şartlar:
+- Aralık 10–80 cm (kiriş genişliği sınırları).
+- Grup kendi boyunun en az %80'inde rayın üstünde.
+- Rayın mevcut eşleri bu aralıkla örtüşmüyor.
+- Aradaki şeritte, aralığa uyan kesit genişliğiyle tam bir etiket kimliği var.
+- Bu şartları sağlayan tam bir ray var. Arama mekânsal ızgarayla yapılır (tüm gruplar taranmaz).
+
+**Etiket sahipliği (`aligned_edges`).** KB10 etiketi eskiden iki cep duvarına (dikey, 50 cm arayla, ucu kiriş
+yüzünde) "kesit genişliği destekli uç yakınlığı" yoluyla bağlanıyordu: yanlış eşleşme. Bir etiket şeridi içinde
+olduğu ve doğrultusunda yazıldığı tek bir adaya da bağlıysa, yalnız uç yakınlığı veya gövde örtüşmesiyle
+bağlanan rakipler geri çekilir (`ETIKET_YONU_VE_SERIDI_RAKIBI_AYIRDI`).
+
+P001 (BODRUM KAT KALIP PLANI): geometrik aday 26 → 28; etikete doğru bağlanan aday 19 → 21 (KB10, KB12).
+Açık: KB11 (iki yüzü de kesikli; parçalar atlamalı birleşiyor), KB04, KB13–KB15 (eğik), KB22/23/25/34.
+
+128 pafta v14 → v15 (kaynak değişimi 0; dikey sınıflar değişmedi). Yalnız kiriş sayıları değişti:
+
+| Pafta | Geometrik | Belirsiz | Açıklama |
+|---|---|---|---|
+| P095 | 85 → 87 | 3 → 0 | KB08 / KB09 (30/60) aynı hizada, arada kolon; üst yüzler tek ray, alt yüzler ayrı → iki çift |
+| G06 | 702 → 708 | 9 → 0 | Aynı KB08 / KB09 deseni, üç katta |
+| G02 | 1310 → 1314 | 9029 → 9023 | 2 ortak ray, 4 çift |
+| P073, P106 | 1317 → 1339 | 2826 → 2782 | Her katta (KZ/K1/K2) KZ08, KZ29/KZ35, KZ32/KZ38, KB41; genişlik etiketle tutuyor |
+| P105 | 1318 → 1340 | 2875 → 2831 | P073 ile aynı proje |
+
+Her yeni çift iki eşsiz grubu (ya da ortak rayla üç grubu) bire indirir. Örnekler elle
+incelendi (P095 koordinatları, P073 etiket/boy listesi); hepsi etiketin kendi şeridinde, aynı hizadaki kirişler.
+Sonradan eklenen kural: aynı rayın aynı kısmı iki yeni eşe verilmez (sayıları değiştirmedi).

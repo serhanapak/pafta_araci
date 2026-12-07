@@ -267,6 +267,8 @@ EN = {
         "The label anchor lies outside the common length range of the source boundary lines.",
     "Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.":
         "The perpendicular distance of the label anchor from the beam axis exceeds the half-width of the geometric strip.",
+    'Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; bu aday yalnız uç yakınlığıyla ilişkiliydi.':
+        'The label lies inside the strip of only one candidate and is written along it; this candidate was related only by end proximity.',
     "Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.":
         "Several boundary candidates competed from the label position; one of the written section dimensions agreed, within notation precision, with the geometric spacing of only one candidate. This drawing-internal relation is not a physical beam verification.",
     "Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve fiziksel ölçü doğrulanmış sayılmaz.":

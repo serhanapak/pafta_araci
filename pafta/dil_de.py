@@ -268,6 +268,8 @@ DE = {
         "Der Beschriftungsanker liegt außerhalb des gemeinsamen Längenbereichs der Quellbegrenzungslinien.",
     "Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.":
         "Der senkrechte Abstand des Beschriftungsankers von der Balkenachse überschreitet die halbe Breite des geometrischen Streifens.",
+    'Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; bu aday yalnız uç yakınlığıyla ilişkiliydi.':
+        'Die Beschriftung liegt nur im Streifen eines Kandidaten und ist in dessen Richtung geschrieben; dieser Kandidat war nur über die Endnähe verbunden.',
     "Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.":
         "Von der Beschriftungsposition aus konkurrierten mehrere Begrenzungskandidaten; eines der angegebenen Querschnittsmaße stimmte innerhalb der Angabegenauigkeit nur mit dem geometrischen Abstand eines Kandidaten überein. Diese zeichnungsinterne Beziehung ist keine physische Balkenprüfung.",
     "Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve fiziksel ölçü doğrulanmış sayılmaz.":

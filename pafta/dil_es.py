@@ -268,6 +268,8 @@ ES = {
         "El ancla de la etiqueta está fuera del rango de longitud común de las líneas de contorno de origen.",
     "Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.":
         "La distancia perpendicular del ancla de la etiqueta al eje de la viga supera la mitad del ancho de la franja geométrica.",
+    'Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; bu aday yalnız uç yakınlığıyla ilişkiliydi.':
+        'La etiqueta está dentro de la franja de un solo candidato y escrita en su dirección; este candidato solo estaba relacionado por cercanía al extremo.',
     "Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.":
         "Varios contornos candidatos competían desde la posición de la etiqueta; una de las dimensiones de sección escritas coincidía, dentro de la precisión de escritura, con la separación geométrica de un solo candidato. Esta relación interna del dibujo no es una verificación física de viga.",
     "Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve fiziksel ölçü doğrulanmış sayılmaz.":

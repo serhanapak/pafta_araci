@@ -268,6 +268,8 @@ FR = {
         "L'ancre de l'étiquette est hors de la plage de longueur commune des lignes de contour source.",
     "Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.":
         "La distance perpendiculaire de l'ancre de l'étiquette à l'axe de la poutre dépasse la demi-largeur de la bande géométrique.",
+    'Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; bu aday yalnız uç yakınlığıyla ilişkiliydi.':
+        "L'étiquette se trouve dans la bande d'un seul candidat et est écrite dans sa direction ; ce candidat n'était lié que par la proximité d'une extrémité.",
     "Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.":
         "Plusieurs contours candidats étaient en concurrence depuis la position de l'étiquette ; une des dimensions de section écrites ne concordait, dans la précision de notation, qu'avec l'espacement géométrique d'un seul candidat. Cette relation interne au dessin n'est pas une vérification physique de poutre.",
     "Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve fiziksel ölçü doğrulanmış sayılmaz.":
