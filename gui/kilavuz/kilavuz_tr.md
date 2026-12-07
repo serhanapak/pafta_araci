@@ -132,6 +132,7 @@ Kolon boyutu ön kontrolleri *uygunsuzluk kararı değildir*. Elemanın fiziksel
 
 - **Analiz DXF'ini dışa aktar…:** kaynak çizim ve onun üstünde ayrı katmanlarda işaretlenmiş sonuçlar. Kaynak dosyanın üzerine yazılmaz.
 - **Eleman listesini dışa aktar (CSV)…:** her eleman bir satır. Sütun başlıkları arayüz dilindedir. Excel, LibreOffice veya Numbers ile açılır.
+- **Kontrol işaretlerini dışa aktar (JSON)…:** bu çizimde işaretlediğiniz doğru/yanlış sonuçlar, satır bilgileriyle birlikte. Dosya adı yazılmaz; çizim parmak iziyle (SHA-256) tanınır. Programın doğruluğunu ölçmek için kullanılır.
 - **Tahmini aksları DXF'e yaz (AKS_TAHMIN):** kaynakta aks yoksa kolon merkezlerinden tahmin edilen aksları ayrı bir katmana ekler.
 
 ## 12. Klavye ve fare

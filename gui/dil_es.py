@@ -1135,6 +1135,16 @@ ES = {
         "No se pudo crear la carpeta del registro de errores: {0}",
     "Error log folder: {0}":
         "Carpeta del registro de errores: {0}",
+    "Export check marks (JSON)…":
+        "Exportar las marcas de revisión (JSON)…",
+    "Your correct/wrong marks for this drawing, without file names, as ground truth":
+        "Sus marcas correcto/erróneo para este dibujo, sin nombres de archivo, como referencia (ground truth)",
+    "No check marks for this drawing yet":
+        "Todavía no hay marcas de revisión en este dibujo",
+    "JSON files (*.json)":
+        "Archivos JSON (*.json)",
+    "{0} check marks written to {1}":
+        "{0} marcas de revisión escritas en {1}",
     "Quick start…":
         "Inicio rápido…",
     "Quick start":

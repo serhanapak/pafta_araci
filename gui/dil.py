@@ -1252,6 +1252,16 @@ TR = {
         "Hata günlüğü klasörü oluşturulamadı: {0}",
     "Error log folder: {0}":
         "Hata günlüğü klasörü: {0}",
+    "Export check marks (JSON)…":
+        "Kontrol işaretlerini dışa aktar (JSON)…",
+    "Your correct/wrong marks for this drawing, without file names, as ground truth":
+        "Bu çizim için doğru/yanlış işaretleriniz, dosya adı olmadan, doğruluk ölçümü (ground truth) için",
+    "No check marks for this drawing yet":
+        "Bu çizimde henüz kontrol işareti yok",
+    "JSON files (*.json)":
+        "JSON dosyaları (*.json)",
+    "{0} check marks written to {1}":
+        "{0} kontrol işareti yazıldı: {1}",
     "Quick start…":
         "Hızlı başlangıç…",
     "Quick start":

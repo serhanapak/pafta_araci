@@ -132,6 +132,7 @@ Förgranskningarna av pelarmått är *inga iakttagelser om bristande överensst�
 
 - **Exportera analys-DXF…:** källritningen med resultaten markerade på separata lager ovanpå. Källfilen skrivs inte över.
 - **Exportera elementlista (CSV)…:** en rad per element. Kolumnrubrikerna är på gränssnittets språk. Öppnas i Excel, LibreOffice eller Numbers.
+- **Exportera kontrollmarkeringar (JSON)…:** resultaten du markerat som rätt eller fel i ritningen, med radernas uppgifter. Inget filnamn skrivs; ritningen känns igen på sitt fingeravtryck (SHA-256). Används för att mäta programmets träffsäkerhet.
 - **Skriv uppskattade axlar till DXF (AKS_TAHMIN):** saknar källan axlar läggs de axlar som uppskattats från pelarnas centrum till på ett separat lager.
 
 ## 12. Tangentbord och mus

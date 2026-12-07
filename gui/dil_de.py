@@ -1135,6 +1135,16 @@ DE = {
         "Der Ordner für das Fehlerprotokoll konnte nicht angelegt werden: {0}",
     "Error log folder: {0}":
         "Ordner des Fehlerprotokolls: {0}",
+    "Export check marks (JSON)…":
+        "Prüfmarken exportieren (JSON)…",
+    "Your correct/wrong marks for this drawing, without file names, as ground truth":
+        "Ihre Richtig/Falsch-Marken für diese Zeichnung, ohne Dateinamen, als Referenzdaten (Ground Truth)",
+    "No check marks for this drawing yet":
+        "Für diese Zeichnung gibt es noch keine Prüfmarken",
+    "JSON files (*.json)":
+        "JSON-Dateien (*.json)",
+    "{0} check marks written to {1}":
+        "{0} Prüfmarken geschrieben nach {1}",
     "Quick start…":
         "Schnellstart…",
     "Quick start":

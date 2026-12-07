@@ -132,6 +132,7 @@ Column size prescreens are *not non-compliance findings*. The member's physical 
 
 - **Export analysis DXF…:** the source drawing with the results marked on separate layers on top. The source file is not overwritten.
 - **Export element list (CSV)…:** one row per member. Column headers are in the interface language. Opens in Excel, LibreOffice or Numbers.
+- **Export check marks (JSON)…:** the results you marked correct or wrong in this drawing, with their row details. No file name is written; the drawing is identified by its fingerprint (SHA-256). Used to measure the program's accuracy.
 - **Write estimated axes to DXF (AKS_TAHMIN):** if the source has no grid, adds the axes estimated from column centres on a separate layer.
 
 ## 12. Keyboard and mouse

@@ -1135,6 +1135,16 @@ FR = {
         "Le dossier du journal d'erreurs n'a pas pu être créé : {0}",
     "Error log folder: {0}":
         "Dossier du journal d'erreurs : {0}",
+    "Export check marks (JSON)…":
+        "Exporter les marques de contrôle (JSON)…",
+    "Your correct/wrong marks for this drawing, without file names, as ground truth":
+        "Vos marques correct/faux pour ce dessin, sans nom de fichier, comme vérité terrain",
+    "No check marks for this drawing yet":
+        "Aucune marque de contrôle pour ce dessin",
+    "JSON files (*.json)":
+        "Fichiers JSON (*.json)",
+    "{0} check marks written to {1}":
+        "{0} marques de contrôle écrites dans {1}",
     "Quick start…":
         "Démarrage rapide…",
     "Quick start":

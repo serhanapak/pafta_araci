@@ -1135,6 +1135,16 @@ SV = {
         "Mappen för felloggen kunde inte skapas: {0}",
     "Error log folder: {0}":
         "Mapp för felloggen: {0}",
+    "Export check marks (JSON)…":
+        "Exportera kontrollmarkeringar (JSON)…",
+    "Your correct/wrong marks for this drawing, without file names, as ground truth":
+        "Dina rätt/fel-markeringar för ritningen, utan filnamn, som facit (ground truth)",
+    "No check marks for this drawing yet":
+        "Inga kontrollmarkeringar för ritningen än",
+    "JSON files (*.json)":
+        "JSON-filer (*.json)",
+    "{0} check marks written to {1}":
+        "{0} kontrollmarkeringar skrivna till {1}",
     "Quick start…":
         "Snabbstart…",
     "Quick start":

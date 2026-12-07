@@ -132,6 +132,7 @@ Le preselezioni delle dimensioni dei pilastri *non sono rilievi di non conformit
 
 - **Esporta il DXF di analisi…:** il disegno sorgente con i risultati marcati su layer separati sovrapposti. Il file sorgente non viene sovrascritto.
 - **Esporta l'elenco degli elementi (CSV)…:** una riga per elemento. Le intestazioni delle colonne sono nella lingua dell'interfaccia. Si apre con Excel, LibreOffice o Numbers.
+- **Esporta i segni di controllo (JSON)…:** i risultati segnati come corretti o errati in questo disegno, con i dettagli della riga. Nessun nome di file viene scritto; il disegno è riconosciuto dalla sua impronta (SHA-256). Serve a misurare l'accuratezza del programma.
 - **Scrivi gli assi stimati nel DXF (AKS_TAHMIN):** se la sorgente non ha assi, aggiunge su un layer separato gli assi stimati dai centri dei pilastri.
 
 ## 12. Tastiera e mouse

@@ -7,6 +7,7 @@ are metadata and are not by themselves proof of physical scale.
 from __future__ import annotations
 
 import argparse
+import json
 import bisect
 import gc
 import math
@@ -2270,6 +2271,10 @@ class MainWindow(QMainWindow):
         self.export_table_action.setEnabled(False)
         self.export_table_action.triggered.connect(self._export_element_list)
         file_menu.addAction(self.export_table_action)
+        export_checks = QAction(_t("Export check marks (JSON)…"), self)
+        export_checks.setToolTip(_t("Your correct/wrong marks for this drawing, without file names, as ground truth"))
+        export_checks.triggered.connect(self._export_check_marks)
+        file_menu.addAction(export_checks)
         file_menu.addSeparator()
         quit_action = QAction(_t("Quit"), self)
         quit_action.setShortcut("Ctrl+Q")
@@ -3274,6 +3279,44 @@ class MainWindow(QMainWindow):
             _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
             return
         self.statusBar().showMessage(_tf("{0} elements written to {1}", count, target), 8000)
+
+    def _export_check_marks(self) -> None:
+        """Write the marked result rows of this drawing to an anonymous JSON file."""
+        digest = getattr(self, "_source_sha256", None)
+        marks = self._saved_checks() if digest else {}
+        if not marks:
+            self.statusBar().showMessage(_t("No check marks for this drawing yet"), 6000)
+            return
+        rows = {}
+        for row in range(self.results_table.rowCount()):
+            check = self.results_table.item(row, 5)
+            if check is None:
+                continue
+            key = kontrol_deposu.anahtar(str(check.data(Qt.ItemDataRole.UserRole) or ""),
+                                         self.results_table.item(row, 3).text().strip())
+            if key in marks and key not in rows:
+                rows[key] = {column: self.results_table.item(row, index).text()
+                             for index, column in enumerate(("kategori", "sonuc", "kanit", "handle", "ayrinti"))}
+        records = []
+        for key, state in sorted(marks.items()):
+            category, _, handle = key.partition("|")
+            records.append({"anahtar": key, "katman_kategorisi": category, "handle": handle,
+                            "durum": state, "satir": rows.get(key)})
+        target_text, _ = QFileDialog.getSaveFileName(
+            self, _t("Export check marks (JSON)…"), str(Path.home() / f"kontrol_{digest[:12]}.json"),
+            _t("JSON files (*.json)"))
+        if not target_text:
+            return
+        target = Path(target_text).expanduser()
+        if target.suffix.lower() != ".json":
+            target = target.with_suffix(".json")
+        data = {"surum": 1, "cizim_sha256": digest, "kayitlar": records}
+        try:
+            target.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError as exc:
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            return
+        self.statusBar().showMessage(_tf("{0} check marks written to {1}", len(records), target), 8000)
 
     def _cancel_analysis(self):
         worker = self._analysis_worker

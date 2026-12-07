@@ -1135,6 +1135,16 @@ IT = {
         "Impossibile creare la cartella del registro errori: {0}",
     "Error log folder: {0}":
         "Cartella del registro errori: {0}",
+    "Export check marks (JSON)…":
+        "Esporta i segni di controllo (JSON)…",
+    "Your correct/wrong marks for this drawing, without file names, as ground truth":
+        "I vostri segni corretto/errato per questo disegno, senza nomi di file, come riferimento (ground truth)",
+    "No check marks for this drawing yet":
+        "Nessun segno di controllo per questo disegno",
+    "JSON files (*.json)":
+        "File JSON (*.json)",
+    "{0} check marks written to {1}":
+        "{0} segni di controllo scritti in {1}",
     "Quick start…":
         "Guida rapida…",
     "Quick start":

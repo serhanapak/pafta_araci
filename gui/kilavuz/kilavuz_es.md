@@ -134,6 +134,7 @@ Las preselecciones de dimensiones de pilares *no son hallazgos de incumplimiento
 
 - **Exportar DXF de análisis…:** el dibujo de origen con los resultados marcados en capas aparte encima. El archivo de origen no se sobrescribe.
 - **Exportar lista de elementos (CSV)…:** una fila por elemento. Las cabeceras de columna están en el idioma de la interfaz. Se abre en Excel, LibreOffice o Numbers.
+- **Exportar las marcas de revisión (JSON)…:** los resultados marcados como correctos o erróneos en este dibujo, con los datos de su fila. No se escribe el nombre del archivo; el dibujo se identifica por su huella (SHA-256). Sirve para medir la precisión del programa.
 - **Escribir los ejes estimados en el DXF (AKS_TAHMIN):** si el origen no tiene ejes, añade en una capa aparte los ejes estimados a partir de los centros de los pilares.
 
 ## 12. Teclado y ratón

@@ -132,6 +132,7 @@ Die Vorprüfungen der Stützenmaße sind *keine Feststellung einer Nichteinhaltu
 
 - **Analyse-DXF exportieren…:** die Quellzeichnung mit den Ergebnissen auf eigenen Layern darüber. Die Quelldatei wird nicht überschrieben.
 - **Bauteilliste exportieren (CSV)…:** eine Zeile je Bauteil. Die Spaltenköpfe sind in der Sprache der Oberfläche. Öffnet sich in Excel, LibreOffice oder Numbers.
+- **Prüfmarken exportieren (JSON)…:** die in dieser Zeichnung als richtig oder falsch markierten Ergebnisse mit ihren Zeilenangaben. Kein Dateiname wird geschrieben; die Zeichnung wird über ihren Fingerabdruck (SHA-256) erkannt. Dient zur Messung der Genauigkeit.
 - **Geschätzte Achsen in DXF schreiben (AKS_TAHMIN):** Hat die Quelle keine Achsen, werden die aus Stützenmitten geschätzten Achsen auf einem eigenen Layer ergänzt.
 
 ## 12. Tastatur und Maus

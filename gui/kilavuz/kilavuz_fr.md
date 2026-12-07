@@ -132,6 +132,7 @@ Les présélections des dimensions de poteaux *ne sont pas des constats de non-c
 
 - **Exporter le DXF d'analyse… :** le dessin source avec les résultats marqués sur des calques séparés au-dessus. Le fichier source n'est pas écrasé.
 - **Exporter la liste des éléments (CSV)… :** une ligne par élément. Les en-têtes de colonnes sont dans la langue de l'interface. S'ouvre dans Excel, LibreOffice ou Numbers.
+- **Exporter les marques de contrôle (JSON)… :** les résultats marqués corrects ou faux dans ce dessin, avec les détails de leur ligne. Aucun nom de fichier n'est écrit ; le dessin est identifié par son empreinte (SHA-256). Sert à mesurer la précision du programme.
 - **Écrire les axes estimés dans le DXF (AKS_TAHMIN) :** si la source n'a pas d'axes, ajoute sur un calque séparé les axes estimés à partir des centres des poteaux.
 
 ## 12. Clavier et souris

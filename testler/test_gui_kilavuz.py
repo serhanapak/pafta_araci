@@ -196,3 +196,27 @@ def test_fallback_data_folder_follows_the_platform(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert kontrol.yedek_veri_dizini() == tmp_path / "xdg" / "Structural CAD Analyzer"
+
+
+def test_check_marks_export_without_file_names(qapp, tmp_path, monkeypatch):
+    import json
+    from gui import kontrol
+    from gui import app as app_modul
+
+    window = MainWindow()
+    try:
+        window._kontrol_deposu = kontrol.KontrolDeposu(tmp_path / "k.json")
+        window._source_sha256 = "d" * 64
+        window._file_path = str(tmp_path / "GIZLI MUSTERI.dwg")
+        window._append_result_row("Kolon", "S1 30/60", "kanıt", "1F2", "ayrıntı", overlay_category="columns")
+        window.results_table.setCurrentCell(0, 0)
+        window._mark_current_result(kontrol.DOGRU)
+        hedef = tmp_path / "cikti.json"
+        monkeypatch.setattr(app_modul.QFileDialog, "getSaveFileName", lambda *a, **k: (str(hedef), ""))
+        window._export_check_marks()
+        veri = json.loads(hedef.read_text(encoding="utf-8"))
+        assert veri["cizim_sha256"] == "d" * 64
+        assert veri["kayitlar"][0]["durum"] == "dogru" and veri["kayitlar"][0]["satir"]["sonuc"] == "S1 30/60"
+        assert "GIZLI" not in hedef.read_text(encoding="utf-8")
+    finally:
+        window.close()
