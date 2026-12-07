@@ -11,6 +11,11 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   `dogrulama/araclar/v_kars.py sonuclar_v(N-1).jsonl sonuclar_vN.jsonl`. Her farkı açıkla; açıklanamayanı geri al.
 - Son ölçüm: v14 = v12 + P050/P054/P056 perde adayı 0→20 (perde katmanı etiketten), başka fark yok; commit f76730f.
   Sonraki koşu v15 olacak; `v_kars.py sonuclar_v14.jsonl sonuclar_v15.jsonl`.
+- YARIM İŞ (commit edilmedi, çalışma ağacında): `pafta/kiris.py` `_shared_rail_pairs` (eşsiz yüz, ortak uzun
+  rayın boş kısmıyla eşleşir; tek etiket şartı) + etiket sahipliğinde `aligned_edges` (şerit içi ve aynı yönde
+  yazılmış etiket, uç yakınlığıyla bağlanan dik adayı geri çeker) + 6 katalog iletisi. P001: KB10, KB12 doğru
+  kirişe bağlandı (doğru eşleşme 19→21). v15 koşusu bunu ölçüyor: `v_kars.py sonuclar_v14.jsonl sonuclar_v15.jsonl`;
+  açıklanamayan fark varsa `git checkout pafta/kiris.py pafta/dil_*.py`.
 - Her anlamlı adımdan sonra commit + push (limit her an dolabilir); yarım iş varsa bu bölüme 1 satır yaz.
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
