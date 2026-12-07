@@ -61,6 +61,14 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] Öğrenen öneri modeli: ancak 5+ ofisten binlerce onaylı örnek birikince; kural motorunu ezmez,
   holdout'ta kazanırsa "öneri" olarak açılır.
 
+- [ ] **Open//Structures (OpenCivil-Project/Open-Structures) ile bağlantı.** 3B FEM çözücü (Python,
+  PyQt, TBDY 2018 spektrumu), model dosyası `.mf` = JSON (birimler kN, m). Fikir: SCA'nın bulduğu aks,
+  kolon, kiriş ve perde → onun modeline aktarım. **Lisans engeli:** depodaki LICENSE "All Rights
+  Reserved"; değişiklik, türev çalışma ve ticari kullanım yasak (README'deki MIT rozeti LICENSE ile
+  çelişiyor). Kodundan hiçbir şey kopyalanmaz. Aktarım yazmadan önce yazarından yazılı izin ya da
+  açık lisans gerekir. Kod gerektirmeyen dersler: README'de ölçülmüş doğrulama tablosu, PyInstaller +
+  Inno Setup ile Windows kurulumu, kullanım/teori/CLI kılavuzları.
+
 ## Kullanıcı kararı bekleyenler
 - `temizle` uç yakalama/silme varsayılan mı, opt-in mi?
 - Ölü `isleyici.py` silinsin mi?
