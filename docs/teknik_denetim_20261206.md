@@ -1385,3 +1385,16 @@ yanındaki boşluğu kabul ediyordu (etiket, birleştirilen iki parçanın aral�
   Kazanç 0, geometrik aday 26 → 24; geri alındı.
 - Kalan neden: karşı kenar birden çok kirişi geçen uzun ray (705 cm), cep zinciri 365 cm; oran 0,5 ve
   eşleme kısmi örtüşmeyi reddediyor. Gereken: uzun rayı etiket/kolon sınırlarında bölmek (açık iş).
+
+**Perde: açık çizgi çifti (`perde.py`, P054 PANEL_DET3).** Perde katmanı seçildiğinde 42 tek çizginin hepsi
+BELIRSIZ çıkıyordu (perde yüzleri uç kapağı olmadan iki LINE). Yeni kural (`_acik_cizgi_ciftleri`):
+- aynı perde katmanında, model uzayında, paralel (≤ 0,25°), iki ucu ± uç toleransında hizalı, aralığı
+  10–80 cm, her çizginin tek eşi var ve arada başka paralel çizgi yok;
+- **ve** yanında ya da arasında iki ölçüsü de eşleşen eleman etiketi (kalınlık = aralık, boy = çizgi boyu,
+  ±%3; yanal pencere yüzlerden 3 kalınlık). Etiketsiz çift eskisi gibi iki tek çizgi kalır (eski güvenlik
+  testi `test_tek_ve_cift_perde_sinir_line_kaydi_fiziksel_perde_sayilmaz` değişmedi).
+- Bulunan iki hata: (1) neredeyse dikey çizgide x bileşeninin işareti bir yüzü ters çeviriyordu (yön artık
+  baskın bileşene göre); (2) kolon etiket okuyucusu 300 cm'den uzun ölçüyü atıyordu, perde için ayrı okuyucu
+  (`_perde_etiketleri`, boy ≤ 20 m).
+- P054 (tüm pafta, PERDE = PANEL_DET3): perde adayı 0 → 17, tek çizgi 42 → 6; 21 PB etiketinden 18'i çift.
+  PB43 (30/150, oran 5) perde dışı sınıflandı (TBDY 7.6.1.2 oranı 6). Kalan 3: L köşede yüz boyu farkı 2–28 cm.

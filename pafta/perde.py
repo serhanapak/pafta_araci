@@ -1,4 +1,5 @@
 import math
+import re
 from dataclasses import dataclass, field
 
 from ezdxf.math import Matrix44
@@ -850,6 +851,120 @@ def _bilgi_uret(entity, layer, insert_context=None):
     return None
 
 
+def _perde_etiketleri(msp):
+    """Element labels with a section size, e.g. "PB35 (30/310)": (x, y, long_cm, short_cm, text).
+
+    Same size pattern and element-word test as the column label reader, but
+    with wall proportions: the long side may reach 20 m (the column reader
+    stops at 3 m, so "30/310" was dropped).
+    """
+    from pafta.etiket_olcek import _BOYUT, _eleman_etiketi_gibi
+    from pafta.geometri import metin_wcs_noktasi
+
+    for text_entity in msp.query("TEXT MTEXT"):
+        try:
+            text = (text_entity.plain_text() if text_entity.dxftype() == "MTEXT"
+                    else text_entity.dxf.text) or ""
+            match = re.search(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,4})(?![\d.,])", text)
+            if not match or not _eleman_etiketi_gibi(text, match):
+                continue
+            point = metin_wcs_noktasi(text_entity)
+        except Exception:  # noqa: BLE001 - a broken text is simply not a label
+            continue
+        a, b = int(match.group(1)), int(match.group(2))
+        short, long = min(a, b), max(a, b)
+        if 10 <= short <= 100 and long <= 2000:
+            yield float(point.x), float(point.y), long, short, text.strip()[:40]
+
+
+def _acik_cizgi_ciftleri(items, ayar):
+    """Pair open LINE faces of one wall into a rectangle (P054 PANEL_DET3).
+
+    ``items`` are single-LINE records on the selected wall layers (model space,
+    not from blocks). Two lines pair only when they are parallel (0.25 deg),
+    their ends line up within the endpoint tolerance at both ends, their
+    spacing lies in the admissible member width range, each has exactly one
+    such partner and no other selected-layer line runs between them. Returns
+    ``[(first, second, points, thickness, length)]``.
+    """
+    import bisect
+
+    tol = ayar.tol_uc
+    lo_w, hi_w = ayar.kiris_en_min, ayar.kiris_en_max
+    sin_lim = math.sin(math.radians(0.25))
+    lines = []
+    for item in items:
+        (ax, ay), (bx, by) = item.eksen
+        length = math.hypot(bx - ax, by - ay)
+        if not (length > hi_w):  # shorter than any wall: leave it alone
+            continue
+        ux, uy = (bx - ax) / length, (by - ay) / length
+        # Orient by the dominant component: a near-vertical face may carry a
+        # tiny x of either sign, which must not flip one face of a pair.
+        if (ux < 0) if abs(ux) >= abs(uy) else (uy < 0):
+            ux, uy, ax, ay, bx, by = -ux, -uy, bx, by, ax, ay
+        lines.append((item, (ax, ay), (bx, by), (ux, uy), length))
+    # Bucket by direction (0.5 deg bins, neighbours searched), then by offset.
+    by_bin = {}
+    for index, (_item, a, _b, (ux, uy), _length) in enumerate(lines):
+        angle = math.degrees(math.atan2(uy, ux)) % 180.0
+        by_bin.setdefault(int(angle // 0.5), []).append(index)
+    partners = {index: [] for index in range(len(lines))}
+    for bin_key, members in by_bin.items():
+        pool = []
+        for key in (bin_key - 1, bin_key, bin_key + 1, (bin_key + 1) % 360, (bin_key - 1) % 360):
+            pool.extend(by_bin.get(key, ()))
+        pool = sorted(set(pool))
+        for i in members:
+            item_i, a_i, b_i, u_i, len_i = lines[i]
+            n_i = (-u_i[1], u_i[0])
+            for j in pool:
+                if j <= i:
+                    continue
+                item_j, a_j, b_j, u_j, len_j = lines[j]
+                if abs(u_i[0] * u_j[1] - u_i[1] * u_j[0]) > sin_lim:
+                    continue
+                if abs(len_i - len_j) > 2 * tol:
+                    continue
+                offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
+                if not lo_w <= abs(offset) <= hi_w:
+                    continue
+                s_a = (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1]
+                s_b = (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1]
+                if abs(s_a) > tol or abs(s_b - len_i) > tol:
+                    continue
+                partners[i].append((j, offset))
+                partners[j].append((i, -offset))
+    result = []
+    for i, found in partners.items():
+        if len(found) != 1:
+            continue
+        j, offset = found[0]
+        if j < i or len(partners[j]) != 1:
+            continue
+        item_i, a_i, b_i, u_i, len_i = lines[i]
+        n_i = (-u_i[1], u_i[0])
+        # No other selected line strictly between the two faces.
+        between = False
+        for k, (_item_k, a_k, b_k, u_k, _len_k) in enumerate(lines):
+            if k in (i, j) or abs(u_i[0] * u_k[1] - u_i[1] * u_k[0]) > sin_lim:
+                continue
+            off_k = (a_k[0] - a_i[0]) * n_i[0] + (a_k[1] - a_i[1]) * n_i[1]
+            if not (min(0.0, offset) + tol < off_k < max(0.0, offset) - tol):
+                continue
+            s1 = (a_k[0] - a_i[0]) * u_i[0] + (a_k[1] - a_i[1]) * u_i[1]
+            s2 = (b_k[0] - a_i[0]) * u_i[0] + (b_k[1] - a_i[1]) * u_i[1]
+            if min(s1, s2) < len_i - tol and max(s1, s2) > tol:
+                between = True
+                break
+        if between:
+            continue
+        shift = (n_i[0] * offset, n_i[1] * offset)
+        points = (a_i, b_i, (b_i[0] + shift[0], b_i[1] + shift[1]), (a_i[0] + shift[0], a_i[1] + shift[1]))
+        result.append((lines[i][0], lines[j][0], points, abs(offset), len_i))
+    return result
+
+
 def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                    fiziksel_on_kontrol_guvenli=True, fiziksel_on_kontrol_gerekcesi=None) -> PerdeAnalizSonucu:
     sonuc = PerdeAnalizSonucu()
@@ -991,6 +1106,60 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                     sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _mf("Seçili perde katmanındaki {0} nesnesi motor tarafından desteklenmiyor", child.dxftype()), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
                     continue
                 add_candidate(child, child_layer, insert_context)
+
+    # Open LINE pairs on the wall layer: two faces, no end caps (P054).
+    single_lines = [item for item, _entity in geometries
+                    if item.tur == "LINE" and not item.geometri_dogrulandi
+                    and item.eksen is not None and not item.insert_zinciri]
+    # Two open faces alone do not verify a wall (they may be any parallel
+    # edges): a pair is accepted only when an element label whose section
+    # sizes equal the face spacing and length lies beside or between them.
+    paired = set()
+    pairs = _acik_cizgi_ciftleri(single_lines, ayar) if single_lines else []
+    labels = []
+    if pairs:
+        scale = getattr(ayar, "olcek_modeli", None)
+        per_cm = scale.ham_birim_per_cm if scale is not None else None
+        if per_cm:
+            labels = [(x, y, short * per_cm, long * per_cm, text) for x, y, long, short, text in _perde_etiketleri(msp)]
+    for first, second, points, thickness, length in pairs:
+        (ax, ay), (bx, by), _c, (dx, dy) = points
+        ux, uy = (bx - ax) / length, (by - ay) / length
+        nx, ny = (dx - ax) / thickness, (dy - ay) / thickness
+        supporting = []
+        # Both label sizes must agree (thickness = spacing, length = face
+        # length): wall tags are written beside the wall, so the lateral
+        # window reaches three thicknesses past either face (P054).
+        for x, y, label_width, label_length, text in labels:
+            along = (x - ax) * ux + (y - ay) * uy
+            across = (x - ax) * nx + (y - ay) * ny
+            if (abs(label_width - thickness) <= max(ayar.tol_uc, 0.03 * thickness)
+                    and abs(label_length - length) <= max(ayar.tol_uc, 0.03 * length)
+                    and -thickness <= along <= length + thickness
+                    and -3 * thickness <= across <= 4 * thickness):
+                supporting.append(text)
+        if not supporting:
+            continue
+        classification = perde_orani_sinifla(thickness, length)
+        if classification == "PERDE_ADAYI":
+            reason = _mf("Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday", supporting[0], perde_oran_ifadesi())
+        else:
+            reason = _mf("Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}", supporting[0], perde_oran_alti_ifadesi())
+        xs, ys = [pt[0] for pt in points], [pt[1] for pt in points]
+        mid = lambda u, v: ((u[0] + v[0]) / 2, (u[1] + v[1]) / 2)
+        pair = PerdeBilgi(
+            merkez=(sum(xs) / 4, sum(ys) / 4), uzunluk=length, kalinlik=thickness,
+            oran=length / thickness, eksen=(mid(points[0], points[3]), mid(points[1], points[2])),
+            tur="LINE_PAIR", handle=first.handle, katman=first.katman,
+            kaynak_handle=first.kaynak_handle, geometri_dogrulandi=True,
+            geometri_noktalari=tuple(points), kutu=(min(xs), min(ys), max(xs), max(ys)),
+            alan=thickness * length, sinif=classification or "BELIRSIZ", sinif_gerekcesi=reason,
+            kaynak_iliskileri=tuple(first.kaynak_iliskileri) + tuple(second.kaynak_iliskileri),
+        )
+        paired.update((id(first), id(second)))
+        geometries.append((pair, None))
+    if paired:
+        geometries = [(item, entity) for item, entity in geometries if id(item) not in paired]
 
     for item, _entity in geometries:
         sonuc.perdeler.append(item)

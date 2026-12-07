@@ -856,4 +856,8 @@ IT = {
         "{0} cerchi più piccoli di un quarto della mediana del lato corto dei pilastri rettangolari sullo stesso layer non sono stati contati come pilastri (disegnati come punti di riferimento o barre); gli oggetti sorgente sono stati mantenuti.",
     " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
         " L'area scelta ha troppo poche etichette di pilastri; la scala è stata letta dalle etichette dei pilastri dell'intera tavola e i pilastri dell'area la confermano.",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday":
+        "Coppia di linee parallele aperte di uguale lunghezza sul layer delle pareti; sigla di elemento ({0}) con interasse corrispondente nella fascia; rapporto {1}; solo candidato geometrico",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
+        "Coppia di linee parallele aperte di uguale lunghezza sul layer delle pareti; sigla di elemento ({0}) con interasse corrispondente nella fascia; rapporto per un candidato parete geometrico {1}",
 }

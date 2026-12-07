@@ -856,4 +856,8 @@ DE = {
         "{0} Kreise, die kleiner als ein Viertel des Medians der kurzen Seite der Rechteckstützen auf demselben Layer sind, wurden nicht als Stützen gezählt (wie Markierungspunkte oder Stäbe gezeichnet); die Quellobjekte wurden beibehalten.",
     " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
         " Im gewählten Bereich gibt es zu wenige Stützenbeschriftungen; der Maßstab wurde aus den Stützenbeschriftungen des ganzen Blatts gelesen, und die Stützen im Bereich bestätigen ihn.",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday":
+        "Gleich langes, offenes paralleles Linienpaar auf der Wand-Ebene; Bauteilbezeichnung ({0}) mit passendem Abstand im Streifen; Seitenverhältnis {1}; nur geometrischer Kandidat",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
+        "Gleich langes, offenes paralleles Linienpaar auf der Wand-Ebene; Bauteilbezeichnung ({0}) mit passendem Abstand im Streifen; Verhältnis für einen geometrischen Wandkandidaten {1}",
 }

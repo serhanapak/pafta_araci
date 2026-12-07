@@ -855,4 +855,8 @@ EN = {
         "{0} circles smaller than a quarter of the median short side of the rectangular columns on the same layer were not counted as columns (drawn like marker dots or bars); the source objects were kept.",
     " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
         " The selected region has too few column labels; the scale was read from the column labels of the whole sheet and the columns in the region confirm it.",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday":
+        "Equal-length open parallel line pair on the wall layer; an element label ({0}) with matching spacing in the strip; aspect ratio {1}; geometric candidate only",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
+        "Equal-length open parallel line pair on the wall layer; an element label ({0}) with matching spacing in the strip; ratio for a geometric wall candidate {1}",
 }
