@@ -851,4 +851,8 @@ EN = {
         "the column layers hold only {0} rectangles made of four separate lines (no polyline, circle or hatch); median short side {1:g} drawing units: {2:g} cm if mm, {3:g} cm if cm, {4:g} cm if m. Line rectangles alone do not determine the unit; the columns may also be drawn as symbols",
     " (hepsi aynı ölçüde)":
         " (all of the same size)",
+    "Aynı katmandaki dikdörtgen kolonların kısa kenar medyanının dörtte birinden küçük {0} daire kolon sayılmadı (işaret noktası veya donatı çizimi gibi); kaynak nesneler korundu.":
+        "{0} circles smaller than a quarter of the median short side of the rectangular columns on the same layer were not counted as columns (drawn like marker dots or bars); the source objects were kept.",
+    " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
+        " The selected region has too few column labels; the scale was read from the column labels of the whole sheet and the columns in the region confirm it.",
 }

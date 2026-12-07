@@ -1565,6 +1565,7 @@ class AnalysisWorker(QThread):
         self.calibration = calibration
         self.secimler = {key: list(value) for key, value in (secimler or {}).items()}
         self.label_scale_suggestion = None
+        self.beam_layer_suggestion = None
         self.tahmini_aks_uret = bool(tahmini_aks_uret)
         self._cancel_requested = threading.Event()
         self._temp_owner = None
@@ -1634,6 +1635,7 @@ class AnalysisWorker(QThread):
                 self.cancelled.emit()
                 return
             self.label_scale_suggestion = getattr(exc, "etiket_olcek_onerisi", None)
+            self.beam_layer_suggestion = getattr(exc, "kiris_katmani_onerisi", None)
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
     def release_output(self):
@@ -3253,7 +3255,7 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No)
         return answer == QMessageBox.StandardButton.Yes
 
-    def _offer_label_scale(self, suggestion) -> None:
+    def _offer_label_scale(self, suggestion, beam=None) -> None:
         """Ask before using a scale read from the drawing's own column labels."""
         from pafta.etiket_olcek import kalibrasyon_referanslari
         from pafta.kalibrasyon import kalibrasyon_hesapla
@@ -3262,6 +3264,8 @@ class MainWindow(QMainWindow):
         text = (
             _tf("The unit could not be determined automatically, but {0} column labels agree with the drawn shapes at one standard scale:\n\n    Scale: {1}  ({2:g} cm per drawing unit)\n    Column layer: {3}\n    Labels read: {4}\n\nCheck the title block (e.g. 1/50). If it matches, the analysis will use this scale as a calibration. It is read from the drawing, not physically verified; the report keeps that warning.\n\nAnalyse with this scale?", suggestion.eslesme_adedi, suggestion.olcek_metni, suggestion.cm_per_birim, suggestion.kolon_katmani, samples)
         )
+        if beam is not None:
+            text += "\n\n" + _tf("Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.", beam.katman, beam.oy, beam.etiket_adedi)
         if not self._ask_label_scale(text):
             self.statusBar().showMessage(_t("Label scale not used; choose a unit or calibrate manually"), 8000)
             return
@@ -3282,6 +3286,11 @@ class MainWindow(QMainWindow):
             index = selector.findData(suggestion.kolon_katmani)
             if index >= 0:
                 selector.setCurrentIndex(index)
+        beam_selector = self._analysis_layer_selectors.get("KIRIS")
+        if beam is not None and beam_selector is not None:
+            index = beam_selector.findData(beam.katman)
+            if index >= 0:
+                beam_selector.setCurrentIndex(index)
         self._pending_label_rerun = bool(getattr(self, "_last_analysis_whole_plan", False))
         self.statusBar().showMessage(
             _tf("Re-running with label scale {0}, column layer {1}…", suggestion.olcek_metni, suggestion.kolon_katmani), 8000)
@@ -3310,7 +3319,8 @@ class MainWindow(QMainWindow):
             suggestion = getattr(self._analysis_worker, "label_scale_suggestion", None)
             if suggestion is not None:
                 self.results_dock.show()
-                self._offer_label_scale(suggestion)
+                beam = getattr(self._analysis_worker, "beam_layer_suggestion", None)
+                self._offer_label_scale(suggestion, beam if beam is not None and beam.durum == "ONERI" else None)
         else:
             self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "", message)
             self._set_unit_status(_t("Unit status unavailable — analysis failed"))

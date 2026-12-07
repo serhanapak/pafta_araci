@@ -46,7 +46,7 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   Kabul: E08/E10 "kat planı değil" uyarısı; 128 pafta etkisi 0 ya da açıklanmış.
 - [~] (2026-12-07, §36) **Yeni bağımsız TR holdout** T01–T18 ölçüldü (ayarsız). GT henüz yok: yazarın
   S/K etiketleriyle karşılaştırılacak; kullanıcıdan şüpheli yerler kelimeyle.
-- [ ] **Kalem katmanlı TR paftaları (§36, en büyük açık).** Katmanlar PENC2/PENC3/OLCU; KOLON/KIRIS
+- [~] (2026-12-07, §37: kolon 62/62, kiriş etiket eşleşmesi 44/60; açıklar §37 sonunda) **Kalem katmanlı TR paftaları (§36).** Katmanlar PENC2/PENC3/OLCU; KOLON/KIRIS
   katmanı bulunamıyor → plan yok, kiriş 0. Yapılacak: yazarın etiketleri (S12 (35/70), K301 (25/50))
   ve geometriden katman ÖNERİSİ (kullanıcı onaylar). Kabul: 128 pafta etkisi açıklanmış; T holdout'ta
   önce ölçüm, sonra yazar etiketleriyle kolon ve kiriş sayımı.
@@ -57,6 +57,12 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 
 - [ ] **Çok profilli çelik kolon** (E04 P14/P25: iki UPN 80) tek BELIRSIZ eleman olarak raporlansın.
 - [ ] **Kolon detay paftası** (E05: "Pilares que terminan en", plan etiketi yok) kat planı sanılmasın.
+
+- [ ] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d). Önce çizgi aralığı/etiket farkını anla.
+- [ ] **Kiriş gürültüsü** (P001: 236 belirsiz aday) ve eşleşmeyen kiriş etiketleri (§37 a).
+- [ ] **Aplikasyon paftası: 1/50 plan + 1/25 detay aynı katmanda** (§37 c), bölgesiz analizde çift sayım.
+- [ ] **Arayüz dilleri: Fransızca, İtalyanca, İspanyolca, İsveççe** (kullanıcı isteği 2026-12-07). Terimler
+  `docs/terim_sozlugu.md` doğrulanmış tablodan; İsveççe için resmî kaynak (SS-EN / Boverket) bulunmalı.
 
 ## P1: ürün (CV'de "çalışan program" göstermek için)
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak

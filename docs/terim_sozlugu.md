@@ -62,3 +62,45 @@ yaygın kullanımdır; resmî norm metninden ayrıca doğrulanmadı. "pilar" İs
 adıdır (CYPECAD katmanı `PILAR_RECT`, E04–E10 paftalarında görüldü); "columna" Latin Amerika
 kullanımıdır. "muro" (es) ve "Wand" (de) her türlü duvarı adlandırır; 128 pafta karşılaştırmasında
 `MUROS`/`AR-MUROS` mimari duvardı, bu yüzden sözlükte yoklar (eski `WALL` davranışı değişmedi).
+
+## Çok dilli yapı terimleri: resmî metinden doğrulandı (2026-12-07)
+
+Her terim aşağıdaki kaynağın metninde aranıp bulundu (sözcük tam metinde geçiyor; ezberden değil).
+"—" = o kaynakta aranıp bulunamadı. "(d)" = bu turda metinden doğrulanmadı (yaygın kullanım).
+
+| Türkçe (TBDY 2018) | İngilizce (EN 1998-1) | Almanca (DIN EN 1992-1-1) | İspanyolca (Código Estructural) | İtalyanca (NTC 2018 Circolare) | Fransızca (EC8 ders, ULiège) |
+|---|---|---|---|---|---|
+| kolon | column | Stütze | pilar | pilastro | poteau |
+| kiriş | beam | Balken | viga | trave | poutre |
+| perde (betonarme yapı duvarı) | (ductile) wall | Wand | muro (portante) | parete | voile (mur ductile) |
+| döşeme | slab | Platte | forjado / losa | solaio | dalle / plancher |
+| etriye | hoop / stirrup | Bügel | cerco / estribo | staffa | cadre / étrier |
+| donatı | reinforcement | Bewehrung | armadura | armatura | armature |
+| kalıp | formwork (d) | Schalung (d) | encofrado | — | — |
+| yatay yük taşıyıcı sistem | lateral load resisting system (d) | Aussteifung (d) | — | — | contreventement |
+
+Kaynaklar ve bulunan alıntılar:
+- **İspanyolca:** Real Decreto 470/2021, Código Estructural, BOE-A-2021-13681, https://www.boe.es/eli/es/rd/2021/06/29/470/dof/spa
+  (tam metin indirildi, aranarak doğrulandı). Alıntılar: "para pilares, forjados y vigas se utilizará un
+  hormigón de consistencia fluida"; "Pilares y muros portantes de edificación"; "armadura (incluyendo cercos
+  y estribos)"; "Losa superior de los forjados"; "65.4 Control de los encofrados y moldes". Not: bu
+  metinde "soporte" kolon anlamında geçmiyor (kayıt ortamı anlamında).
+- **İtalyanca:** Circolare n. 7/2019 (NTC 2018 uygulama genelgesi), Bölüm 4, https://www.studiopetrillo.com/files/ntc2018/circolare-ntc2018-cap4.pdf
+  Alıntılar: "la ridistribuzione dei momenti nei pilastri e nei nodi consentendola nelle travi continue";
+  "le frecce di travi e solai"; "utilizzando staffe chiuse". "pareti" bu bölümde bölme duvarı için de
+  geçiyor ("pareti divisorie in muratura"): katman adı ipucu olarak tek başına perde demek değildir.
+  "setti" yığma yapı bağlamında geçiyor. Kalıp (cassaforma) bu bölümde bulunamadı.
+- **Fransızca:** A. Plumier, *Chapitre 10 Bâtiments en béton armé* (EC8), Université de Liège,
+  https://orbi.uliege.be/bitstream/2268/61649/7/Chapitre%2010%20B%c3%a2timents%20en%20b%c3%a9ton%20arm%c3%a9-2010.pdf
+  Alıntılar: "cisaillement alterné de poutres ou poteaux"; "les voiles ou murs ductiles"; "en cadres fermés";
+  "par des étriers trop espacés"; "Planchers dalles"; "structure de contreventement en béton armé".
+  Kalıp (coffrage) bu metinde bulunamadı.
+- **Almanca:** Institut für Stahlbetonbewehrung, Arbeitsblatt 8 (2013-04), DIN EN 1992-1-1:2011-01 + NA'ya
+  göre "Balken, Platten, Stützen und Wände" (https://de.scribd.com/document/472194335/AB8EC); diğerleri
+  yukarıdaki ilk tablo ve kaynakları.
+- **Portekizce:** resmî metne erişilemedi; katman sözlüğündeki "pilar/viga/eixo" doğrulanmamış.
+
+Sonuç: katman sözlüğündeki (yukarıda) es/it/fr kolon, kiriş ve aks karşılıkları resmî ya da akademik
+metinle uyuşuyor. "pantalla" (es) bu metinde perde anlamında geçmiyor (koruyucu perde anlamında); CYPE
+katman adı olarak tutuldu, ama ipucu değeri düşük. "MURO"/"PARETE" katman sözlüğüne bilerek eklenmedi:
+iki dilde de mimari duvarı da adlandırıyor.

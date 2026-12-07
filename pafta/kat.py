@@ -1311,16 +1311,46 @@ class KatPaftasi:
                 # caller asks the user, then reruns with a calibration.
                 hata.etiket_olcek_onerisi = None
                 hata.pafta_turu_ipucu = None
+                kaynak_geneli = False
                 try:
                     from pafta.etiket_olcek import etiket_olcek_onerisi
                     oneri = etiket_olcek_onerisi(self.doc)
+                    # A small plan (P007: 4 columns) has too few labels on its
+                    # own; the same sheet's other drawings state the scale.
+                    # Same column layer, whole-sheet labels; said in the message.
+                    kaynak = getattr(self.kaynak_doc, "_doc", self.kaynak_doc)
+                    if oneri.durum != "ONERI" and self.analiz_bolgesi is not None and kaynak is not self.doc:
+                        genel = etiket_olcek_onerisi(kaynak)
+                        if genel.durum == "ONERI":
+                            # Calibration references must lie in the region
+                            # (another drawing's scale is never applied): keep
+                            # the region's own label matches at that scale.
+                            import dataclasses
+                            bx0, by0, bx1, by1 = self.analiz_bolgesi
+                            icerde = tuple(
+                                e for e in genel.eslesmeler
+                                if bx0 <= (e.xmin + e.xmax) / 2 <= bx1 and by0 <= (e.ymin + e.ymax) / 2 <= by1)
+                            if len(icerde) >= 2:
+                                oneri = dataclasses.replace(genel, eslesmeler=icerde)
+                                kaynak_geneli = True
                 except Exception:  # noqa: BLE001 - a hint must never hide the stop
                     oneri = None
+                hata.kiris_katmani_onerisi = None
                 if oneri is not None and oneri.durum == "ONERI":
                     hata.etiket_olcek_onerisi = oneri
+                    # Pen-layer sheets have no beam-named layer; at the
+                    # suggested scale the beam labels may name one (docs §37).
+                    if not self.katman_sonucu.katmanlar.get("KIRIS") and "KIRIS" not in self.secimler:
+                        try:
+                            from pafta.kiris_etiket import kiris_katmani_onerisi
+                            hata.kiris_katmani_onerisi = kiris_katmani_onerisi(self.doc, oneri.cm_per_birim)
+                        except Exception:  # noqa: BLE001 - a hint must never hide the stop
+                            hata.kiris_katmani_onerisi = None
                     hata.args = (hata.args[0] + (
                         _mf(" Kolon etiketleri ölçeği gösteriyor: {0}, kolon katmanı '{1}' ({2} kolon, ör. {3}). Onaylarsanız bu ölçek kalibrasyon olarak kullanılır.", oneri.olcek_metni, oneri.kolon_katmani, oneri.eslesme_adedi, oneri.eslesmeler[0].etiket)
                     ),)
+                    if kaynak_geneli:
+                        hata.args = (hata.args[0] + _m(" Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor."),)
                 else:
                     ipucu = self._pafta_turu_ipucu()
                     hata.pafta_turu_ipucu = ipucu

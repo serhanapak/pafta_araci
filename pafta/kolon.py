@@ -1118,4 +1118,41 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
             if sides:
                 sonuc.kisa_kenarlar.append(sides[0])
 
+    _kucuk_daireleri_ayir(sonuc)
     return sonuc
+
+
+# A circle smaller than this fraction of the median short side of the
+# rectangular columns on its own layer is a dot or a bar, not a column: Sta4CAD
+# column layout plans put 0.6 mm marker dots (3 cm at 1/50) and bars on the
+# column layer. Real circular columns are the size of the rectangular ones.
+# Unit-free; needs at least _KUCUK_DAIRE_MIN_ORNEK rectangles (docs §37).
+_KUCUK_DAIRE_ORANI = 0.25
+_KUCUK_DAIRE_MIN_ORNEK = 3
+
+
+def _kucuk_daireleri_ayir(sonuc):
+    import statistics
+    kisa = {}
+    for k in sonuc.kolonlar:
+        if k.tur != "CIRCLE" and k.kisa_kenar > 0:
+            kisa.setdefault(k.katman.casefold(), []).append(k.kisa_kenar)
+    ayrilan = []
+    for d in [k for k in sonuc.kolonlar if k.tur == "CIRCLE"]:
+        ornek = kisa.get(d.katman.casefold(), [])
+        if len(ornek) >= _KUCUK_DAIRE_MIN_ORNEK and d.kisa_kenar < _KUCUK_DAIRE_ORANI * statistics.median(ornek):
+            ayrilan.append(d)
+    for d in ayrilan:
+        sonuc.kolonlar.remove(d)
+        if d.merkez in sonuc.merkezler:
+            sonuc.merkezler.remove(d.merkez)
+        if d.kisa_kenar in sonuc.kisa_kenarlar:
+            sonuc.kisa_kenarlar.remove(d.kisa_kenar)
+    if ayrilan:
+        sonuc.bulgular.append(Bulgu(
+            "KOLON_KUCUK_DAIRE", "BILGI",
+            _mf("Aynı katmandaki dikdörtgen kolonların kısa kenar medyanının dörtte birinden küçük {0} daire "
+                "kolon sayılmadı (işaret noktası veya donatı çizimi gibi); kaynak nesneler korundu.", len(ayrilan)),
+            konum=ayrilan[0].merkez, handle=ayrilan[0].handle,
+            detay={"daire_handleleri": [d.handle for d in ayrilan][:50]},
+        ))

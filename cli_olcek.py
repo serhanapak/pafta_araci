@@ -37,12 +37,20 @@ def pafta_ile(islem, giris, *, etiket_olcegi=False, secimler=None, **kwargs):
     try:
         return islem(KatPaftasi(giris, secimler=secimler, **kwargs))
     except BirimBelirsizHatasi as exc:
+        kiris_hata = exc
         oneri = getattr(exc, "etiket_olcek_onerisi", None)
         if not etiket_olcegi or oneri is None or oneri.durum != "ONERI":
             raise
     kalibrasyon = kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")
     secimler = dict(secimler or {})
     secimler.setdefault("KOLON", [oneri.kolon_katmani])
+    # Pen-layer sheets: the beam labels name the beam layer at this scale
+    # (docs §37). Only offered when no beam layer was chosen or named.
+    kiris = getattr(kiris_hata, "kiris_katmani_onerisi", None)
+    if kiris is not None and kiris.durum == "ONERI" and "KIRIS" not in secimler:
+        secimler["KIRIS"] = [kiris.katman]
+        print(f"kiriş katmanı kiriş etiketlerinden: {kiris.katman} ({kiris.oy}/{kiris.etiket_adedi} etiket)",
+              file=sys.stderr)
     print(f"etiket ölçeği kabul edildi: {oneri.olcek_metni}, kolon katmanı {oneri.kolon_katmani}, "
           f"{oneri.eslesme_adedi} eşleşme; kalibrasyon {kalibrasyon.durum} "
           f"(kullanıcı kabulü, fiziksel doğrulama değil)", file=sys.stderr)

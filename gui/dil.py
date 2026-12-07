@@ -1202,4 +1202,6 @@ TR = {
         "belirsiz {0}",
     "DIMENSION {0}; layer {1}; unresolved DIMLFAC":
         "DIMENSION {0}; katman {1}; DIMLFAC çözülemedi",
+    "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
+        "Kiriş etiketlerinden kiriş katmanı: {0} ({2} kiriş etiketinin {1} tanesi bu katmanda kendi genişliği kadar aralıklı iki paralel çizginin yanında). Ölçekle birlikte seçilir.",
 }

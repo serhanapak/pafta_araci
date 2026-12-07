@@ -1253,3 +1253,54 @@ kodlarla). Motor 7c9d920'da donduruldu, kod değiştirilmeden önce ölçüldü.
 **Denenip geri alınan:** plan bulucuya etiket ölçeğinin kolon katmanını eklemek. Kalem katmanlı
 T03/T16'da plan çıkarmadı, yalnız holdout T09'da plan sayısını 1→4 yaptı → holdout'a ayar olurdu, geri alındı.
 Testler 1350 geçti, `-m gercek` geçti.
+
+## §37 Kalem katmanlı Sta4CAD paftaları: LINE kolonları, işaret noktaları, kiriş katmanı (2026-12-07)
+**Önemli düzeltme (§36'ya):** T01, T02, T03, T16, T17 ve T18, 128'lik setteki P013, P014, P015, P008, P006
+ve P001 ile bayt bayt aynı (SHA-256). Bağımsız TR holdout yalnız **T04–T15** (12 dosya; T11–T14 tek
+proje). Bu bölümdeki geliştirmeler 128'lik setteki paftalarla yapıldı; T04–T15'e göre ayar yok.
+
+**Sorun.** 128 paftanın 54'ünde kolon ya da kiriş adlı katman yok. Bunların çoğu Sta4CAD kalem katmanlı
+çıktı (PENC2/PENC3/PENC4, OLCU, DONATI). Kolonlar dört ayrı LINE (kalıp planında PENC4, aplikasyonda
+PENC3/COLUMN_DET3); kirişler PENC3'te iki paralel çizgi; kağıt ölçeğinde metre + inch başlık. Etiket
+ölçeği yalnız polyline/tarama okuduğu için öneri yoktu → analiz hiç yapılmıyordu.
+
+**Değişiklikler.**
+1. `etiket_olcek`: dört LINE dikdörtgeni şekil sayılır, **yalnız** polyline/tarama öneri vermezse
+   (ilk denemede her zaman eklemek 11 paftada geçerli öneriyi 1/20–1/25 detaylarla CELISKILI yaptı;
+   geri alındı). 153 dosyada: 21 YETERSIZ→ONERI, başka değişim 0.
+2. `kolon._kucuk_daireleri_ayir`: aynı katmandaki dikdörtgen kolonların kısa kenar medyanının dörtte
+   birinden küçük daire kolon sayılmaz (BILGI `KOLON_KUCUK_DAIRE`; kaynak nesne korunur). Neden:
+   aplikasyon planlarında kolon katmanında 0,6 mm işaret noktaları (1/50'de 3 cm) "KOLON" raporlanıyordu
+   (P050: 33 nokta + 16 gerçek kolon). Birimden bağımsız; en az 3 dikdörtgen örnek ister.
+3. `kiris_etiket.kiris_katmani_onerisi` (yeni): kabul edilen ölçekte "K301 (25/50)" etiketinin yanında,
+   etikete paralel ve etiket genişliği kadar aralıklı iki çizgi taşıyan katmana oy; ≥5 oy ve ≥%60 pay →
+   öneri. Yalnız kiriş adlı katman yoksa ve kullanıcı seçmediyse; ölçekle birlikte kullanıcıya gösterilir
+   (GUI sorusu, CLI `--etiket-olcegi`). P008: 30 etiketten 28'i PENC3.
+4. `plan_bolge`: plan bulucu dört LINE dikdörtgenini kolon sayar; kolon adlı katmanda hiç şekil yoksa
+   etiket ölçeğinin kolon katmanını kullanır (adlı katmanın yerine asla geçmez). 153 dosyada 63 fark:
+   kalem katmanlı P001/P007/P008/T16/T18 ilk kez plan buldu; adlı katmanlı paftalarda plan sayısı aynı,
+   plan başına kolon biraz arttı (LINE ile çizilmiş kolonlar; motor bunları zaten sayıyordu; ör. P063
+   44→48); G12'de bir kalıp planı daha bulundu; GT paftaları (H01, P047) değişmedi.
+5. `plan_bolge`: "*", "NOT", "NOTA", "NOTE", "HINWEIS" ile başlayan metin başlık değildir. Etki: E06'da
+   "* El forjado lleva los negativos…" notu plan sanılıyordu (kalktı); diğer 8 farkı yalnız DIGER bölge sayısı.
+6. `kat`: bölgede kolon etiketi 5'ten azsa ölçek paftanın tamamındaki etiketlerden alınır, kalibrasyon
+   referansı yalnız bölge içindeki (en az 2) aynı ölçekli kolonlardır; başka çizimin ölçeği bölgeye
+   uygulanmaz (mevcut güvenlik kuralı korunur). P007'nin 4 kolonlu planı artık analiz ediliyor.
+
+**Ölçüm (yazarın etiketleriyle; plan bölgesi seçili, ölçek etiketten kabul):**
+
+| Pafta / plan | S etiketi → eşleşen kolon | Etiketsiz fazla | K etiketi → etiketle eşleşen kiriş | Belirsiz kiriş |
+|---|---|---|---|---|
+| P001 bodrum | 22 → 22 | 0 | 27 → 17 | 236 |
+| P007 1. kat (a) | 12 → 12 | 0 | 3 (katman önerisi için az) | 0 |
+| P007 1. kat (b) | 4 → 4 | 0 | 0 | 0 |
+| P008 3. normal | 12 → 12 | 0 | 18 → 15 | 8 |
+| P008 1. normal | 12 → 12 | 1 PERDE_ADAYI | 12 → 12 | 14 |
+
+Kolon: bu 5 planda 62/62, yanlış kolon 0 (bu paftalar geliştirmede kullanıldı; holdout değil).
+Kiriş: etiket eşleşmesi 44/60; P001'deki 236 belirsiz aday gürültü. **Açık:** (a) P001 kiriş gürültüsü
+ve eşleşmeyen 10 etiket; (b) P008'deki etiketsiz PERDE_ADAYI; (c) aplikasyon paftalarında (P003, P050…)
+1/50 plan ile 1/25 detay aynı katmanda, bölgesiz analizde kolonlar iki kez sayılıyor; (d) PANEL_DET
+katmanlarındaki perdeler açık çizgi çifti (çizgi aralığı 24 cm, etiket 30 cm), perde bulunmuyor; PANEL
+katman sözlüğüne eklenmedi. 128 pafta toplu koşu v7: 19 fark (hepsi yukarıda), kaynak değişimi 0,
+toplam süre 32,0 → 28,7 dk. Testler 1357 geçti, `-m gercek` geçti.

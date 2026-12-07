@@ -33,6 +33,7 @@ from ezdxf import bbox
 
 from pafta.kalibrasyon import KalibrasyonReferansi
 from pafta.katman import _siniflandir, kesit_detay_katmani_mi
+from pafta.kolon import _dikdortgen_line_donguleri
 from pafta.dil import _m, _mf
 
 _BOYUT = re.compile(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,3})(?![\d.,])")
@@ -52,7 +53,7 @@ _EN_BOY_SINIRI = 12.0
 @dataclass(frozen=True)
 class EtiketEslesmesi:
     katman: str
-    tur: str  # "pline" or "hatch"
+    tur: str  # "pline", "hatch" or "line" (four-LINE rectangle)
     xmin: float
     ymin: float
     xmax: float
@@ -124,6 +125,25 @@ def _sekiller(msp):
             yield h.dxf.layer, "hatch", b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
 
 
+def _cizgi_sekilleri(msp):
+    """Four separate LINEs closing a rectangle (docs §37).
+
+    Sta4CAD pen-layer sheets (PENC3/PENC4) draw every column this way and have
+    no polyline at all. Used only when polylines and hatches give no
+    suggestion: on sheets with both, the LINE rectangles are mostly enlarged
+    1/20-1/25 details and would turn a clear plan scale into a conflict.
+    """
+    katmanlar = {e.dxf.layer for e in msp.query("LINE")}
+    try:
+        donguler = _dikdortgen_line_donguleri(msp, katmanlar)
+    except Exception:  # noqa: BLE001 - loop search is optional evidence
+        donguler = ()
+    for pts, _kenarlar, _alan, _handles, ents in donguler:
+        xs = [float(p[0]) for p in pts]
+        ys = [float(p[1]) for p in pts]
+        yield ents[0].dxf.layer, "line", min(xs), min(ys), max(xs), max(ys)
+
+
 # Words a column or wall label may carry besides its code and size. Any other
 # word of four or more letters ("70 x 90 masa", "50/50 KOMODIN": furniture on
 # an architectural sheet) means the text is not a structural section label.
@@ -160,8 +180,16 @@ def _etiketler(msp):
 def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     """Return the best-supported (scale, column layer) or why there is none."""
     msp = doc.modelspace()
+    oneri = _oneri(msp, _sekiller(msp))
+    if oneri.durum == "ONERI":
+        return oneri
+    cizgi = _oneri(msp, _cizgi_sekilleri(msp))
+    return cizgi if cizgi.durum == "ONERI" else oneri
+
+
+def _oneri(msp, kaynak) -> EtiketOlcekOnerisi:
     sekiller = []
-    for katman, tur, x0, y0, x1, y1 in _sekiller(msp):
+    for katman, tur, x0, y0, x1, y1 in kaynak:
         w, h = x1 - x0, y1 - y0
         if min(w, h) > 0 and all(map(math.isfinite, (x0, y0, x1, y1))) and max(w, h) / min(w, h) <= _EN_BOY_SINIRI:
             sekiller.append((katman, tur, x0, y0, x1, y1))

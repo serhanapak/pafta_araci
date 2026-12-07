@@ -1101,4 +1101,6 @@ DE = {
         "unklar {0}",
     "DIMENSION {0}; layer {1}; unresolved DIMLFAC":
         "DIMENSION {0}; Layer {1}; DIMLFAC nicht aufgelöst",
+    "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
+        "Balken-Layer aus den Balkenbeschriftungen: {0} ({1} von {2} Beschriftungen liegen auf diesem Layer neben zwei parallelen Linien im Abstand ihrer Breite). Er wird zusammen mit dem Maßstab gewählt.",
 }
