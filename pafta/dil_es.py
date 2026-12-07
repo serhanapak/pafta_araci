@@ -860,4 +860,6 @@ ES = {
         "Par de líneas paralelas abiertas de igual longitud en la capa de muros; etiqueta de elemento ({0}) con separación coincidente en la franja; relación {1}; solo candidato geométrico",
     "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
         "Par de líneas paralelas abiertas de igual longitud en la capa de muros; etiqueta de elemento ({0}) con separación coincidente en la franja; relación para un candidato a muro geométrico {1}",
+    "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
+        "Capa de muros elegida a partir de las etiquetas de muros: {0} ({1}/{2} etiquetas; las dos dimensiones de la etiqueta coinciden con un par de líneas)",
 }

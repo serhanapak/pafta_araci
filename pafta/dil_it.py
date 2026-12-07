@@ -860,4 +860,6 @@ IT = {
         "Coppia di linee parallele aperte di uguale lunghezza sul layer delle pareti; sigla di elemento ({0}) con interasse corrispondente nella fascia; rapporto {1}; solo candidato geometrico",
     "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
         "Coppia di linee parallele aperte di uguale lunghezza sul layer delle pareti; sigla di elemento ({0}) con interasse corrispondente nella fascia; rapporto per un candidato parete geometrico {1}",
+    "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
+        "Layer delle pareti scelto dalle sigle delle pareti: {0} ({1}/{2} sigle; entrambe le dimensioni della sigla corrispondono a una coppia di linee)",
 }

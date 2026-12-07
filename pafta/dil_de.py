@@ -860,4 +860,6 @@ DE = {
         "Gleich langes, offenes paralleles Linienpaar auf der Wand-Ebene; Bauteilbezeichnung ({0}) mit passendem Abstand im Streifen; Seitenverhältnis {1}; nur geometrischer Kandidat",
     "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
         "Gleich langes, offenes paralleles Linienpaar auf der Wand-Ebene; Bauteilbezeichnung ({0}) mit passendem Abstand im Streifen; Verhältnis für einen geometrischen Wandkandidaten {1}",
+    "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
+        "Wandebene aus den Wandbezeichnungen gewählt: {0} ({1}/{2} Bezeichnungen; beide Maße der Bezeichnung passten zu einem Linienpaar)",
 }

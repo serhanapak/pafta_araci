@@ -885,7 +885,8 @@ def _acik_cizgi_ciftleri(items, ayar):
     their ends line up within the endpoint tolerance at both ends, their
     spacing lies in the admissible member width range, each has exactly one
     such partner and no other selected-layer line runs between them. Returns
-    ``[(first, second, points, thickness, length)]``.
+    ``[(first, second, points, thickness, length, (face_i, face_j))]``;
+    the rectangle spans the overlap of the two faces.
     """
     import bisect
 
@@ -924,14 +925,21 @@ def _acik_cizgi_ciftleri(items, ayar):
                 item_j, a_j, b_j, u_j, len_j = lines[j]
                 if abs(u_i[0] * u_j[1] - u_i[1] * u_j[0]) > sin_lim:
                     continue
-                if abs(len_i - len_j) > 2 * tol:
-                    continue
                 offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
                 if not lo_w <= abs(offset) <= hi_w:
                     continue
+                if abs(len_i - len_j) > abs(offset) + tol:
+                    continue
                 s_a = (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1]
                 s_b = (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1]
-                if abs(s_a) > tol or abs(s_b - len_i) > tol:
+                # Both ends aligned, or one aligned and the other face longer by
+                # at most one thickness: the outer face of an L corner runs on
+                # to the meeting wall (P054 PB46: 322 / 350 cm at 30 cm).
+                start_ok, end_ok = abs(s_a) <= tol, abs(s_b - len_i) <= tol
+                corner = abs(offset) + tol
+                if not ((start_ok and end_ok)
+                        or (start_ok and abs(s_b - len_i) <= corner)
+                        or (end_ok and abs(s_a) <= corner)):
                     continue
                 partners[i].append((j, offset))
                 partners[j].append((i, -offset))
@@ -959,9 +967,16 @@ def _acik_cizgi_ciftleri(items, ayar):
                 break
         if between:
             continue
+        _item_j, a_j, b_j, _u_j, len_j = lines[j]
+        s_lo = max(0.0, (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1])
+        s_hi = min(len_i, (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1])
+        if s_hi - s_lo <= tol:
+            continue
+        p0 = (a_i[0] + u_i[0] * s_lo, a_i[1] + u_i[1] * s_lo)
+        p1 = (a_i[0] + u_i[0] * s_hi, a_i[1] + u_i[1] * s_hi)
         shift = (n_i[0] * offset, n_i[1] * offset)
-        points = (a_i, b_i, (b_i[0] + shift[0], b_i[1] + shift[1]), (a_i[0] + shift[0], a_i[1] + shift[1]))
-        result.append((lines[i][0], lines[j][0], points, abs(offset), len_i))
+        points = (p0, p1, (p1[0] + shift[0], p1[1] + shift[1]), (p0[0] + shift[0], p0[1] + shift[1]))
+        result.append((lines[i][0], lines[j][0], points, abs(offset), s_hi - s_lo, (len_i, len_j)))
     return result
 
 
@@ -1122,7 +1137,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         per_cm = scale.ham_birim_per_cm if scale is not None else None
         if per_cm:
             labels = [(x, y, short * per_cm, long * per_cm, text) for x, y, long, short, text in _perde_etiketleri(msp)]
-    for first, second, points, thickness, length in pairs:
+    for first, second, points, thickness, length, face_lengths in pairs:
         (ax, ay), (bx, by), _c, (dx, dy) = points
         ux, uy = (bx - ax) / length, (by - ay) / length
         nx, ny = (dx - ax) / thickness, (dy - ay) / thickness
@@ -1134,7 +1149,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             along = (x - ax) * ux + (y - ay) * uy
             across = (x - ax) * nx + (y - ay) * ny
             if (abs(label_width - thickness) <= max(ayar.tol_uc, 0.03 * thickness)
-                    and abs(label_length - length) <= max(ayar.tol_uc, 0.03 * length)
+                    and any(abs(label_length - value) <= max(ayar.tol_uc, 0.03 * value)
+                            for value in (length, *face_lengths))
                     and -thickness <= along <= length + thickness
                     and -3 * thickness <= across <= 4 * thickness):
                 supporting.append(text)

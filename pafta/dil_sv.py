@@ -860,4 +860,6 @@ SV = {
         "Lika långa öppna parallella linjer i väggens lager; elementbeteckning ({0}) med matchande avstånd i remsan; förhållande {1}; endast geometrisk kandidat",
     "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
         "Lika långa öppna parallella linjer i väggens lager; elementbeteckning ({0}) med matchande avstånd i remsan; förhållande för en geometrisk väggkandidat {1}",
+    "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
+        "Väggens lager valt utifrån väggbeteckningarna: {0} ({1}/{2} beteckningar; båda måtten i beteckningen stämde med ett linjepar)",
 }

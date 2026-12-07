@@ -27,13 +27,15 @@ ESLESMELER = {
               "PILASTRO", "PILASTRI",           # it
               "STUTZE", "STUTZEN",              # de (Stütze)
               "POTEAU", "POTEAUX",              # fr
-              "STUP"),                          # hr/sr
+              "STUP",                           # hr/sr
+              "PELARE", "PELARNA"),             # sv (pelare)
     "KIRIS": ("KIRIS", "BEAM", "BEAMS", "KIRISLER",
               "VIGA", "VIGAS",                  # es, pt
               "TRAVE", "TRAVI",                 # it
               "BALKEN", "UNTERZUG", "UNTERZUGE",  # de (Balken, Unterzug)
               "POUTRE", "POUTRES",              # fr
-              "GREDA", "GREDE"),                # hr/sr
+              "GREDA", "GREDE",                 # hr/sr
+              "BALK", "BALKAR"),                # sv (balk), also nl
     "AKS": ("AKS", "AXIS", "GRID", "GRIDS", "AXE", "AXES", "EJE", "EJES",
             "ACHSE", "ACHSEN",                  # de
             "ASSE", "ASSI",                     # it
@@ -43,6 +45,7 @@ ESLESMELER = {
               "SETTO", "SETTI",                 # it
               "VOILE", "VOILES",                # fr
               "ZID"),                           # hr/sr
+    # sv "vägg" is any wall (like es "muro"): not used for the wall layer.
 }
 
 TAM_ESLESME = {

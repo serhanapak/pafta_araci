@@ -860,4 +860,6 @@ FR = {
         "Paire de lignes parallèles ouvertes de même longueur sur le calque des voiles ; repère d'élément ({0}) d'écartement correspondant dans la bande ; rapport {1} ; candidat géométrique seulement",
     "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
         "Paire de lignes parallèles ouvertes de même longueur sur le calque des voiles ; repère d'élément ({0}) d'écartement correspondant dans la bande ; rapport pour un candidat voile géométrique {1}",
+    "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
+        "Calque des voiles choisi d'après les repères de voiles : {0} ({1}/{2} repères ; les deux dimensions du repère correspondent à une paire de lignes)",
 }

@@ -1969,6 +1969,20 @@ class KatPaftasi:
 
         # 2b. Perde duvarları işle
         self._ilerle("perde")
+        # No wall layer by name or choice: let the author's wall tags name it
+        # (PB33 (30/260) beside a 30 cm face pair 260 cm long; §39).
+        if not self.perde_katmanlari and "PERDE" not in self.secimler and getattr(self.ayar, "olcek_modeli", None):
+            from pafta.perde_etiket import perde_katmani_onerisi
+            perde_oneri = perde_katmani_onerisi(
+                self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm,
+                haric=list(self.kolon_katmanlari) + list(self.kiris_katmanlari))
+            rapor.perde_katmani_onerisi = perde_oneri.ozet()
+            if perde_oneri.durum == "ONERI":
+                self.perde_katmanlari = [perde_oneri.katman]
+                rapor.bulgular.append(Bulgu(
+                    "PERDE_KATMANI_ETIKETLERDEN", "BILGI",
+                    _mf("Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)",
+                        perde_oneri.katman, perde_oneri.oy, perde_oneri.etiket_adedi)))
         perde_sonuc = perdeleri_isle(
             self.doc, self.msp, self.perde_katmanlari, self.ayar, duzelt=True,
             ortak_katmanlar=self.kolon_katmanlari,

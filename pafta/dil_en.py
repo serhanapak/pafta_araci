@@ -859,4 +859,6 @@ EN = {
         "Equal-length open parallel line pair on the wall layer; an element label ({0}) with matching spacing in the strip; aspect ratio {1}; geometric candidate only",
     "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
         "Equal-length open parallel line pair on the wall layer; an element label ({0}) with matching spacing in the strip; ratio for a geometric wall candidate {1}",
+    "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
+        "Wall layer chosen from the wall labels: {0} ({1}/{2} labels; both label sizes matched a line pair)",
 }

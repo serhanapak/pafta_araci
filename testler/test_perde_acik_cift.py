@@ -67,3 +67,20 @@ def test_label_written_beside_the_wall_supports_the_pair():
 def test_near_vertical_faces_with_opposite_tiny_x_still_pair():
     sonuc = _isle([((0, 300), (1e-9, 0)), ((30, 0), (30 - 1e-9, 300))], ("PB1 30/300", (-40, 100)))
     assert [p.tur for p in sonuc.perdeler] == ["LINE_PAIR"]
+
+
+def test_l_corner_outer_face_longer_by_one_thickness_pairs():
+    # Outer face runs 30 cm on to the meeting wall; label states the inner length.
+    sonuc = _isle([((0, 0), (330, 0)), ((0, 30), (300, 30))], ("PB1 (30/300)", (100, -40)))
+    assert [p.tur for p in sonuc.perdeler] == ["LINE_PAIR"]
+    assert abs(sonuc.perdeler[0].uzunluk - 300) < 1e-9
+
+
+def test_faces_offset_at_both_ends_do_not_pair():
+    sonuc = _isle([((0, 0), (300, 0)), ((20, 30), (320, 30))], ("PB1 (30/300)", (100, -40)))
+    assert all(p.tur == "LINE" for p in sonuc.perdeler)
+
+
+def test_face_longer_than_one_thickness_does_not_pair():
+    sonuc = _isle([((0, 0), (380, 0)), ((0, 30), (300, 30))], ("PB1 (30/300)", (100, -40)))
+    assert all(p.tur == "LINE" for p in sonuc.perdeler)

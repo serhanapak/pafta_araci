@@ -1398,3 +1398,23 @@ BELIRSIZ çıkıyordu (perde yüzleri uç kapağı olmadan iki LINE). Yeni kural
   (`_perde_etiketleri`, boy ≤ 20 m).
 - P054 (tüm pafta, PERDE = PANEL_DET3): perde adayı 0 → 17, tek çizgi 42 → 6; 21 PB etiketinden 18'i çift.
   PB43 (30/150, oran 5) perde dışı sınıflandı (TBDY 7.6.1.2 oranı 6). Kalan 3: L köşede yüz boyu farkı 2–28 cm.
+
+**Perde katmanı etiketlerden (`pafta/perde_etiket.py`).** Adı perde demeyen katmandaki perdeler (P054
+PANEL_DET3) için kiriş katmanı önerisinin (§37) perde karşılığı. Yalnız otomatik perde katmanı bulunamadığında
+ve kullanıcı seçmediğinde çalışır.
+- Oy veren etiket: `PB|P|SW|PD|PERDE` + numara + iki ölçü; uzun/kısa ≥ 4 ("P1 30x30" İspanyolca pilar,
+  oy vermez).
+- Oy şartı: etiketin yanında (yüzden ≤ 4 kalınlık), etiket yönüne paralel aynı katmanda iki çizgi; aralığı
+  kalınlık ±%3, boyu etiketin uzun ölçüsü ±%3. Kolon ve kiriş katmanları hariç.
+- Karar: ≥ 5 oy ve oyların ≥ %60'ı; rapora `perde_katmani_onerisi` ve `PERDE_KATMANI_ETIKETLERDEN` bulgusu.
+- Katman adında "DET" olması engel değil (bu ofiste plan katmanları COLUMN_DET3 / PANEL_DET3). Başka ölçekte
+  çizilmiş detay oy alamaz, çünkü iki ölçü de plan ölçeğinde tutmalı.
+- P054, katman seçmeden: PANEL_DET3, 21/21 etiket, rakip yok; 17 perde adayı (elle seçimle aynı).
+- G06 (v13): öneri "0ZG - CAM-PER" (cam cephe) katmanını 84 perde etiketinin 6'sıyla seçti; BELIRSIZ 71 → 181.
+  Kural: kazanan katman perde etiketlerinin en az yarısını açıklamalı (`MIN_ETIKET_PAYI = 0.5`).
+- L köşe: bir uç hizalı, öbür uçta yüz en fazla bir kalınlık uzun (köşede birleşen perdeye devam eden dış
+  yüz) → çift; dikdörtgen iki yüzün örtüşen kısmı; etiket boyu yüzlerden birine eşit olabilir.
+- 128 pafta v12 → v14: 3 fark, hepsi aynı ofis: P050 / P054 / P056 perde adayı 0 → 20 (perde katmanı
+  PANEL_DET3 etiketlerden). Kaynak değişimi 0. P054'te 21 PB'nin 20'si perde adayı, PB43 (30/150) oran 5.
+- İsveççe katman adları: PELARE → kolon, BALK/BALKAR → kiriş (BALKONG eşleşmez). "Vägg" her duvar için
+  kullanıldığından perde katmanı sözlüğüne eklenmedi (İspanyolca MURO gibi).
