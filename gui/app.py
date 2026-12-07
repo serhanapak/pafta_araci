@@ -2424,6 +2424,8 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QLabel
 
         label = QLabel(text)
+        # Keep status-bar text off the window frame (left X, right file name).
+        label.setContentsMargins(8, 0, 8, 0)
         return label
 
     _RECENT_KEY = "arayuz/son_dosyalar"
