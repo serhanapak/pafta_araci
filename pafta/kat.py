@@ -505,6 +505,9 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
 
     assignments = {}
     label_owners = {}
+    # The outline code depends only on the candidate; computing it once per
+    # candidate instead of once per (label, candidate) pair (G02 profile §38).
+    shape_cache = {}
     for label in labels:
         x, y = label['konum_wcs']
         matches = []
@@ -528,7 +531,9 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
                 if distance == 0:
                     matches.append((0.0, index, relation))
                     continue
-            shape, confidence = _dikey_sekil_kodu(candidate)
+            if index not in shape_cache:
+                shape_cache[index] = _dikey_sekil_kodu(candidate)
+            shape, confidence = shape_cache[index]
             # A tag just outside a rectangular outline is common in structural
             # plans. Use the short side as the geometric scale. If the
             # measured text body is available, allow the body height beyond
@@ -620,6 +625,19 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
         outline = None
     coordinate_scale = max(1.0, *(abs(float(value)) for value in (kolon.kutu or ())[:4])) if kolon.kutu else 1.0
     tolerance = max(math.ulp(coordinate_scale) * 32, 1e-12)
+    outline_box = None
+    if outline is not None:
+        try:
+            xs = [float(point[0]) for point in outline]
+            ys = [float(point[1]) for point in outline]
+            if all(math.isfinite(value) for value in xs + ys):
+                outline_box = (min(xs), min(ys), max(xs), max(ys))
+        except (TypeError, ValueError, IndexError):
+            outline_box = None
+    # A segment farther than the reporting limit from the outline's bounding
+    # box is farther still from the outline inside it: no relation can be
+    # reported, so the exact distance is not computed (G02 profile §38).
+    box_margin = 4 * tolerance + 1e-9 * coordinate_scale
     matches = []
     for candidate in kiris_adaylari:
         geometry = candidate.get('geometri')
@@ -629,7 +647,6 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
         gap = None
         half_width = None
         if outline is not None:
-            gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
             section = candidate.get('kanitlar', {}).get('kesit_notu', {})
             raw_width = section.get('geometrik_genislik_ham')
             try:
@@ -638,6 +655,11 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
                     half_width = width / 2.0
             except (TypeError, ValueError, OverflowError):
                 pass
+            limit = (half_width or 0.0) + tolerance
+            if (outline_box is not None and math.isfinite(limit)
+                    and not line_intersects_box(geometry, outline_box, limit + box_margin)):
+                continue
+            gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
             if gap is not None and gap <= tolerance:
                 relation = 'CENTERLINE_TOUCHES_SOURCE_OUTLINE'
             elif gap is not None and half_width is not None and gap <= half_width + tolerance:

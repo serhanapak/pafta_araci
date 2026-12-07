@@ -58,14 +58,27 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **Çok profilli çelik kolon** (E04 P14/P25: iki UPN 80) tek BELIRSIZ eleman olarak raporlansın.
 - [ ] **Kolon detay paftası** (E05: "Pilares que terminan en", plan etiketi yok) kat planı sanılmasın.
 
-- [ ] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d). Önce çizgi aralığı/etiket farkını anla.
+- [~] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d). Anlaşıldı (2026-12-07): P054'te 21/21 PB
+  etiketinde PANEL_DET3'te tam 30,0 cm çift var (perde yüzleri); PANEL_DET2 = 3,2 cm paspaylı donatı çizgileri
+  (23,6 = 30 − 2·3,2). PERDE=PANEL_DET3 seçilince 42 tek çizgi BELIRSIZ çıkıyor: `perde.py` açık LINE çiftini
+  perdeye eşleştirmiyor. Yapılacak: aynı katmanda eş boylu, tekil, kalınlığı perde aralığında LINE çiftini dikdörtgen
+  perde adayı yap; perde katmanını PB etiketlerinden öner (kiris_etiket.py gibi). 128 pafta etkisi ölçülmeli.
 - [ ] **Kiriş gürültüsü** (P001: 236 belirsiz aday) ve eşleşmeyen kiriş etiketleri (§37 a).
 - [ ] **Aplikasyon paftası: 1/50 plan + 1/25 detay aynı katmanda** (§37 c), bölgesiz analizde çift sayım.
 - [x] (2026-12-07) **Arayüz dilleri: Fransızca, İtalyanca, İspanyolca, İsveççe.** `gui/dil_fr|it|es|sv.py`, 549/549 metin,
   yer tutucu ve sabit terim testleri, menüden geçiş testi. Motor iletileri bu dillerde İngilizce (katalog yok).
   Açık: ana dili konuşan mühendis incelemesi; İsveççe pelare/vägg için resmî metin (Boverket PDF'i otomatik indirmeyi engelliyor).
 
+- [ ] **Hız (kullanıcı: en önemli yanlardan).** G02 profili 1082 s; süre pafta boyutuyla orantısız (etiket×kolon,
+  kolon×kiriş, kiriş×poligon döngüleri). Yama: şekil önbelleği + kutu ön elemesi (`kat.py`, `profil.py`); sonra
+  `_merdiven_baglam_kaniti`, `_parcalari_ve_ciftleri_bul`, `section_supported_fragment_continuation`. Kabul: çıktılar
+  eski/yeni bayt bayt aynı, G02 ve 128 pafta süresi raporlanmış.
+
 ## P1: ürün (CV'de "çalışan program" göstermek için)
+- [ ] **Analiz ilerleme göstergesi:** aşama adı + yüzde (büyük paftada dakikalarca "çalışıyor").
+- [ ] **Belirsizler arasında gezinme:** sonuç panelinde "sonraki belirsiz" düğmesi/kısayolu (kullanıcı elle kontrol eder).
+- [ ] **Katman önerisi perde için:** PB/P etiketlerinden perde katmanı (PANEL_DET3 gibi) öner.
+- [ ] **Motor iletileri fr/it/es/sv** (şu an İngilizce).
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
   kullanıcı onayı ister). ACadSharp yan sürecini pakete dahil et. Kabul: temiz makinede çift tıkla açılır.
 - [ ] **Anonim demo paftası:** sentetik ama gerçekçi bir kat planı (repo içinde `gercekci_aks.dxf`

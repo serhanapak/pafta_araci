@@ -20,6 +20,16 @@ BASLIKLAR = {
            "Merkez X (ham)", "Merkez Y (ham)", "Katman", "Kaynak handle", "Gerekçe"),
     "en": ("Type", "Class", "Label", "Short side", "Long side", "Length", "Unit", "Dimension source",
            "Centre X (raw)", "Centre Y (raw)", "Layer", "Source handle", "Reason"),
+    "de": ("Typ", "Klasse", "Beschriftung", "Kurze Seite", "Lange Seite", "Länge", "Einheit", "Maßquelle",
+           "Mitte X (roh)", "Mitte Y (roh)", "Layer", "Quell-Handle", "Begründung"),
+    "fr": ("Type", "Classe", "Étiquette", "Petit côté", "Grand côté", "Longueur", "Unité", "Source de la dimension",
+           "Centre X (brut)", "Centre Y (brut)", "Calque", "Handle source", "Motif"),
+    "it": ("Tipo", "Classe", "Etichetta", "Lato corto", "Lato lungo", "Lunghezza", "Unità", "Fonte della misura",
+           "Centro X (grezzo)", "Centro Y (grezzo)", "Layer", "Handle sorgente", "Motivo"),
+    "es": ("Tipo", "Clase", "Etiqueta", "Lado corto", "Lado largo", "Longitud", "Unidad", "Fuente de la dimensión",
+           "Centro X (bruto)", "Centro Y (bruto)", "Capa", "Handle de origen", "Motivo"),
+    "sv": ("Typ", "Klass", "Etikett", "Kort sida", "Lång sida", "Längd", "Enhet", "Måttkälla",
+           "Centrum X (rå)", "Centrum Y (rå)", "Lager", "Källans handle", "Orsak"),
 }
 SUTUNLAR = ("tur", "sinif", "etiket", "kisa_kenar", "uzun_kenar", "uzunluk", "birim", "olcu_kaynagi",
             "merkez_x", "merkez_y", "katman", "kaynak_handle", "gerekce")

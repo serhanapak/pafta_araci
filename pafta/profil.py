@@ -14,6 +14,7 @@ from collections import Counter, defaultdict, deque
 from ezdxf import bbox
 
 from pafta.baglam import (
+    line_intersects_box,
     dimension_scale_contexts, normalize_source_text,
     section_direction_marker_evidence, source_text_context,
 )
@@ -1822,6 +1823,20 @@ def _beam_polygon_links(polygon, beam_candidates):
     if len(polygon) < 3:
         return []
     links = []
+    # Both depend on the polygon only; computed once per polygon instead of
+    # once per beam. A centreline farther than the reporting limit from the
+    # polygon's bounding box is farther still from the polygon, so its exact
+    # distance is not computed (G02 profile §38).
+    coordinate_scale = max(1.0, *(abs(float(value)) for point in polygon for value in point[:2]))
+    tolerance = math.ulp(coordinate_scale) * 32
+    try:
+        xs = [float(point[0]) for point in polygon]
+        ys = [float(point[1]) for point in polygon]
+        polygon_box = ((min(xs), min(ys), max(xs), max(ys))
+                       if all(math.isfinite(value) for value in xs + ys) else None)
+    except (TypeError, ValueError, IndexError):
+        polygon_box = None
+    box_margin = 4 * tolerance + 1e-9 * coordinate_scale
     for beam in beam_candidates or ():
         geometry = beam.get("geometri")
         if not isinstance(geometry, (tuple, list)) or len(geometry) != 2:
@@ -1833,17 +1848,19 @@ def _beam_polygon_links(polygon, beam_candidates):
             continue
         if not all(math.isfinite(value) for value in (*a, *b)) or a == b:
             continue
-        gap = segment_poligon_mesafesi((a, b), polygon)
-        if gap is None:
-            continue
         section = beam.get("kanitlar", {}).get("kesit_notu", {})
         try:
             width = float(section.get("geometrik_genislik_ham"))
             half_width = width / 2 if math.isfinite(width) and width > 0 else None
         except (TypeError, ValueError, OverflowError):
             half_width = None
-        coordinate_scale = max(1.0, *(abs(float(value)) for point in polygon for value in point[:2]))
-        tolerance = math.ulp(coordinate_scale) * 32
+        limit = (half_width or 0.0) + tolerance
+        if (polygon_box is not None and math.isfinite(limit)
+                and not line_intersects_box((a, b), polygon_box, limit + box_margin)):
+            continue
+        gap = segment_poligon_mesafesi((a, b), polygon)
+        if gap is None:
+            continue
         if gap <= tolerance:
             relation = "CENTERLINE_TOUCHES_VERIFIED_CONTOUR"
         elif half_width is not None and gap <= half_width + tolerance:

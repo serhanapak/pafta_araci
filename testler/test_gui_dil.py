@@ -348,3 +348,9 @@ def test_yeni_dile_menuden_gecilir(kod, menuler, tmp_path, monkeypatch):
     finally:
         dil.dil_degistir("en")
         ga._OPEN_WINDOWS.clear()
+
+
+def test_csv_basliklari_her_dilde_var():
+    from gui.tablo import BASLIKLAR, SUTUNLAR
+    assert set(BASLIKLAR) == set(dil.DILLER)
+    assert all(len(b) == len(SUTUNLAR) for b in BASLIKLAR.values())

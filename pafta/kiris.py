@@ -127,13 +127,18 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 continue
             if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
                 continue
-            dx, dy = point[0] - p[0], point[1] - p[1]
-            station = dx * u[0] + dy * u[1]
-            lateral = dx * normal[0] + dy * normal[1]
             reach = max(text_height / 2.0, tol)
-            if (run_start - reach <= station <= run_end + reach
-                    and abs(lateral - center_offset) <= reach):
-                return True
+            noktalar = [point]
+            orta = label.get("wcs_orta")
+            if orta is not None and len(orta) >= 2 and all(math.isfinite(float(v)) for v in orta[:2]):
+                noktalar.append((float(orta[0]), float(orta[1])))
+            for q in noktalar:
+                dx, dy = q[0] - p[0], q[1] - p[1]
+                station = dx * u[0] + dy * u[1]
+                lateral = dx * normal[0] + dy * normal[1]
+                if (run_start - reach <= station <= run_end + reach
+                        and abs(lateral - center_offset) <= reach):
+                    return True
         return False
     # Adjacent fragments can only merge when an endpoint of each segment is
     # nearby. Index endpoints rather than repeatedly comparing and rebuilding
@@ -1349,6 +1354,31 @@ def _etiket_konumu(entity):
                 return None
             point = entity.dxf.align_point
         return tuple(entity.ocs().to_wcs(point))[:2]
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _etiket_govde_ortasi(entity, point, height):
+    """Insertion point moved half a text height along the text's up direction.
+
+    Only for baseline-anchored TEXT (no alignment) and MTEXT with a bottom
+    attachment; otherwise None (the anchor is not the baseline).
+    """
+    try:
+        if not (math.isfinite(height) and height > 0):
+            return None
+        if entity.dxftype() == "TEXT":
+            if entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0):
+                return None
+            aci = math.radians(float(entity.dxf.get("rotation", 0.0) or 0.0))
+            if entity.dxf.get("extrusion", (0, 0, 1))[2] < 0:
+                return None
+        else:
+            if int(entity.dxf.get("attachment_point", 1)) not in (7, 8, 9):
+                return None
+            aci = math.radians(float(entity.dxf.get("rotation", 0.0) or 0.0))
+        yukari = (-math.sin(aci), math.cos(aci))
+        return (float(point[0]) + yukari[0] * height / 2.0, float(point[1]) + yukari[1] * height / 2.0)
     except (AttributeError, TypeError, ValueError):
         return None
 
@@ -5415,6 +5445,10 @@ def kirisleri_isle(
                     "handle": str(entity.dxf.get("handle", "")),
                     "layer": str(entity.dxf.get("layer", "")),
                     "wcs": (float(point[0]), float(point[1])),
+                    # Middle of the text body: the insertion point is the
+                    # baseline; a label written inside a beam strip has its
+                    # body, not its baseline, on the strip centre (§38).
+                    "wcs_orta": _etiket_govde_ortasi(entity, point, height),
                     "height": height,
                     "section_width_ham": section_width_ham,
                     "section_dimensions_ham": section_dimensions_ham,
