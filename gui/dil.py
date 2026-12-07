@@ -30,10 +30,18 @@ def _argv_dili(argv):
     return None
 
 
+def ayarlar():
+    """Application preferences; ``SCA_AYAR_DOSYASI`` redirects them (tests)."""
+    from PySide6.QtCore import QSettings
+    path = os.environ.get("SCA_AYAR_DOSYASI")
+    if path:
+        return QSettings(path, QSettings.Format.IniFormat)
+    return QSettings(_AYAR_ORG, _AYAR_UYGULAMA)
+
+
 def _kayitli_dil():
     try:
-        from PySide6.QtCore import QSettings
-        return QSettings(_AYAR_ORG, _AYAR_UYGULAMA).value(_AYAR_ANAHTAR, None)
+        return ayarlar().value(_AYAR_ANAHTAR, None)
     except Exception:  # noqa: BLE001 - a preference must never stop start-up
         return None
 
@@ -57,8 +65,7 @@ def dil_sec(argv=None):
 def dili_kaydet(dil):
     if dil not in DILLER:
         raise ValueError(f"unsupported language: {dil}")
-    from PySide6.QtCore import QSettings
-    QSettings(_AYAR_ORG, _AYAR_UYGULAMA).setValue(_AYAR_ANAHTAR, dil)
+    ayarlar().setValue(_AYAR_ANAHTAR, dil)
 
 
 DIL = dil_sec()
@@ -1111,4 +1118,8 @@ TR = {
         "Kaynak handle'ları",
     "Display details":
         "Gösterim ayrıntıları",
+    "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.":
+        "Başlamak için bir statik pafta açın\n\nDosya → DXF / DWG aç… (Ctrl+O), son açılan dosyalar ya da bir .dxf / .dwg dosyasını buraya sürükleyin.\n\nSonra bir kat planı seçin (ya da bölge seçin) ve analiz edin.",
+    "Recent files":
+        "Son açılanlar",
 }

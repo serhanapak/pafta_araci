@@ -1183,6 +1183,10 @@ class CadView(QGraphicsView):
         self.region_callback = None
         self.calibration_pick_callback = None
         self.calibration_cancel_callback = None
+        # Shown over the empty canvas until a drawing is loaded.
+        self.empty_hint = ""
+        self.file_drop_callback = None
+        self.setAcceptDrops(True)
         self.calibration_hover_callback = None
         self._calibration_pick_slot: int | None = None
         self._region_start: QPointF | None = None
@@ -1283,6 +1287,51 @@ class CadView(QGraphicsView):
             _PERF_LOG.write(f"{time.time():.3f}\tevent:{event.type().name}\t{elapsed:.2f}\n")
             _PERF_LOG.flush()
         return result
+
+    @staticmethod
+    def _dropped_cad_path(event):
+        mime = event.mimeData()
+        if mime is None or not mime.hasUrls():
+            return None
+        for url in mime.urls():
+            path = url.toLocalFile()
+            if path and Path(path).suffix.lower() in (".dxf", ".dwg"):
+                return path
+        return None
+
+    def dragEnterEvent(self, event):
+        if self.file_drop_callback is not None and self._dropped_cad_path(event):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        if self.file_drop_callback is not None and self._dropped_cad_path(event):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):
+        path = self._dropped_cad_path(event) if self.file_drop_callback is not None else None
+        if path:
+            event.acceptProposedAction()
+            self.file_drop_callback(path)
+        else:
+            super().dropEvent(event)
+
+    def drawForeground(self, painter, rect):
+        super().drawForeground(painter, rect)
+        if not self.empty_hint:
+            return
+        painter.save()
+        painter.resetTransform()
+        font = painter.font()
+        font.setPointSizeF(max(font.pointSizeF(), 10.0) * 1.35)
+        painter.setFont(font)
+        painter.setPen(QColor("#9aa7b4"))
+        painter.drawText(self.viewport().rect().adjusted(40, 40, -40, -40),
+                         int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), self.empty_hint)
+        painter.restore()
 
     def paintEvent(self, event):
         # Level of detail for text: decided once per zoom level, before Qt
@@ -1919,6 +1968,10 @@ class MainWindow(QMainWindow):
         self.scene.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.BspTreeIndex)
         self.scene.setBspTreeDepth(10)
         self.view = CadView(self.scene, self)
+        self.view.empty_hint = _t(
+            "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, "
+            "or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.")
+        self.view.file_drop_callback = self.open_drawing
         self.view.scale_changed_callback = self._update_text_lod
         self.setCentralWidget(self.view)
         self.records: list[EntityRecord] = []
@@ -2135,6 +2188,8 @@ class MainWindow(QMainWindow):
         open_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogOpenButton))
         open_action.triggered.connect(self._open_dialog)
         file_menu.addAction(open_action)
+        self.recent_menu = file_menu.addMenu(_t("Recent files"))
+        self._rebuild_recent_menu()
         self.export_result_action = QAction(_t("Export analysis DXF…"), self)
         self.export_result_action.setEnabled(False)
         self.export_result_action.triggered.connect(self._export_analysis_dxf)
@@ -2317,6 +2372,41 @@ class MainWindow(QMainWindow):
 
         label = QLabel(text)
         return label
+
+    _RECENT_KEY = "arayuz/son_dosyalar"
+    _RECENT_LIMIT = 8
+
+    def _recent_files(self) -> list[str]:
+        try:
+            value = arayuz_dili.ayarlar().value(self._RECENT_KEY, [])
+        except Exception:  # noqa: BLE001 - a preference must never disturb the viewer
+            return []
+        if isinstance(value, str):
+            value = [value]
+        return [str(path) for path in (value or []) if isinstance(path, str) and path]
+
+    def _remember_recent_file(self, file_path: str) -> None:
+        path = os.path.abspath(file_path)
+        files = [path] + [other for other in self._recent_files() if other != path]
+        try:
+            arayuz_dili.ayarlar().setValue(self._RECENT_KEY, files[:self._RECENT_LIMIT])
+        except Exception:  # noqa: BLE001
+            return
+        self._rebuild_recent_menu()
+
+    def _rebuild_recent_menu(self) -> None:
+        menu = getattr(self, "recent_menu", None)
+        if menu is None:
+            return
+        menu.clear()
+        files = [path for path in self._recent_files() if os.path.exists(path)]
+        for path in files:
+            action = QAction(Path(path).name, self)
+            action.setToolTip(path)
+            action.setStatusTip(path)
+            action.triggered.connect(lambda _checked=False, path=path: self.open_drawing(path))
+            menu.addAction(action)
+        menu.setEnabled(bool(files))
 
     def _open_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, _t("Open CAD drawing"), "", _t("CAD drawings (*.dxf *.dwg)"))
@@ -2739,6 +2829,8 @@ class MainWindow(QMainWindow):
         self.results_table.clearSelection()
         self.properties.setRowCount(0)
         self._file_path = os.path.abspath(file_path)
+        self.view.empty_hint = ""
+        self._remember_recent_file(self._file_path)
         self._analysis_source_path = snapshot_path
         self._source_sha256 = source_digest
         self._dxf_version = str(doc.dxfversion)

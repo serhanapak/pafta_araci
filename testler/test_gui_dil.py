@@ -90,3 +90,22 @@ def test_birim_uyarisi_iki_dilde_renklenir(metin, uyari):
     assert ("#ffd8b5" in w.unit_warning_label.styleSheet()) is uyari
     w.close()
     assert app is not None
+
+
+def test_son_acilanlar_ve_bos_ekran_ipucu(tmp_path, monkeypatch):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
+    from PySide6.QtWidgets import QApplication
+    from gui.app import MainWindow
+    app = QApplication.instance() or QApplication([])
+    a, b = tmp_path / "a.dxf", tmp_path / "b.dxf"
+    a.write_text(""); b.write_text("")
+    w = MainWindow(None)
+    assert w.view.empty_hint and not w.recent_menu.isEnabled()
+    w._remember_recent_file(str(a)); w._remember_recent_file(str(b)); w._remember_recent_file(str(a))
+    assert [x.text() for x in w.recent_menu.actions()] == ["a.dxf", "b.dxf"]
+    b.unlink()
+    w._rebuild_recent_menu()
+    assert [x.text() for x in w.recent_menu.actions()] == ["a.dxf"]
+    w.close()
+    assert app is not None
