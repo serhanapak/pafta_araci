@@ -65,6 +65,28 @@ GORUNUS_EKLERI = {
     "SCHNITT", "SCHNITTE", "ANSICHT", "BEWEHRUNG", "BUGEL",
     "COUPE", "COUPES", "FERRAILLAGE", "CADRES", "TEXTE",
 }
+# Section and detail views: drawn at their own scale, so shapes there are no
+# evidence of the plan scale (etiket_olcek). Narrower than GORUNUS_EKLERI on
+# purpose: Turkish pen layers such as "GOR 02" also carry plan geometry.
+# SEC/SECC/SECT: CYPECAD SEC_CONTORNOS, SEC_DIM_VIGA.
+KESIT_DETAY_ANAHTARLARI = {
+    "SEC", "SECC", "SECT", "KESIT", "KESITLER", "DETAY", "DETAYLAR",
+    "SECTION", "SECTIONS", "DETAIL", "DETAILS", "ELEVATION", "ELEVATIONS",
+    "SECCION", "SECCIONES", "CORTE", "CORTES", "DETALLE", "DETALLES", "ALZADO",
+    "SEZIONE", "SEZIONI", "DETTAGLIO", "DETTAGLI",
+    "SCHNITT", "SCHNITTE", "ANSICHT",
+    "COUPE", "COUPES",
+}
+_KESIT_DETAY_ONEKLERI = ("DET", "SECCION", "SECTION", "ELEVACION", "ELEVATION", "CORTE")
+
+
+def kesit_detay_katmani_mi(ad):
+    """True when a layer name marks a section, detail or elevation view."""
+    tokens = set(re.findall(r"[A-Z0-9]+", normalize(ad)))
+    return bool(tokens & KESIT_DETAY_ANAHTARLARI) or any(
+        t.startswith(_KESIT_DETAY_ONEKLERI) for t in tokens)
+
+
 KIRIS_GRAFIK_EKLERI = {"LLENA", "LLENO", "HATCH", "FILL", "FILLED", "TARAMA"}
 KOLON_GRAFIK_EKLERI = {"LLENA", "LLENO", "HATCH", "FILL", "FILLED", "TARAMA"}
 AKS_ANOTASYON_EKLERI = {

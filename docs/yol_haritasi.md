@@ -24,7 +24,7 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   plandaki `PILAR_REF` etiketleri (P1…Pn), aynı projenin kolon tablosu (E08/E10, "CUADRO DE
   PILARES"). Kullanıcıya şüpheli yeri kelimeyle tarif et (LISP yok). Kabul: GT dosyası
   `dogrulama/eurocode_aday_20261207/gt_*.json`, sonuç tablosu §'de.
-- [ ] **E04: etiket ölçeği kesit detayı katmanını seçiyor** (`SEC_CONTORNOS`, kesit konturları).
+- [x] (2026-12-07, §31) **E04: etiket ölçeği kesit detayı katmanını seçiyor** (`SEC_CONTORNOS`, kesit konturları).
   Kolon katmanı `PILAR_RECT` varken plan katmanı tercih edilmeli ya da öneri reddedilmeli.
   `SEC` kısaltması görünüş eki değil; eklemek 128 paftada ölçülmeli. Kabul: E04 plan kolonlarını
   `PILAR_RECT`'ten okur; 128 pafta etkisi açıklanmış.

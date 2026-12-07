@@ -1130,3 +1130,22 @@ kararları karşılaştırıldı → son sözlükle **0 değişiklik**; 128 kayn
 GT yok → doğruluk yüzdesi yazılmadı. Açık: E04–E10 için GT; E04'te etiket ölçeğinin kesit detayı
 katmanını seçmesi; tablo paftasının kat planı olmadığını söyleyen ipucunun İspanyolca başlıklarla
 (CUADRO DE PILARES, PLANTA) çalışması.
+
+## §31 Etiket ölçeği: kesit/detay katmanları kanıt sayılmaz (2026-12-07)
+
+E04'te etiket ölçeği kolon katmanı olarak `SEC_CONTORNOS`'u (CYPECAD kesit konturları) önerdi:
+kiriş kesitlerinin "30x45" yazıları kesit dikdörtgenleriyle eşleşiyordu. Detaylar planla aynı
+ölçekte çizilmek zorunda değil; bu eşleşmeler planın ölçeği için kanıt değil.
+
+**Değişiklik:** `katman.kesit_detay_katmani_mi` (SEC/KESIT/DETAY/SECTION/CORTE/SEZIONE/SCHNITT/COUPE…;
+`GORUNUS_EKLERI`'nden bilerek dar: Türk ofislerinde "GOR 02" kalem katmanları plan geometrisi
+taşıyor). `etiket_olcek_onerisi` bu katmanlardaki şekilleri eşleştirmede atlar; adı kolon diyen
+katman (`COLUMN_DET3`) atlanmaz. Arama hücresi yine bütün şekillerden hesaplanır.
+
+**Ölçüm (128 + E04–E10, eski/yeni öneri bayt bayt):** üç deneme yapıldı.
+1. Görünüş katmanlarının hepsini dışlamak: 14 fark. P051–P057'de kolon katmanı `COLUMN_DET3` → `0`
+   (kötüleşme); G03/G06/G08/G09/G15/G16/G20'de hücre boyu değiştiği için sayılar oynadı.
+2. Adı kolon diyen katman korunup hücre tüm şekillerden hesaplanınca: 3 fark (G06 416→400,
+   G16 31→28: "GOR" kalem katmanları doğru ölçeği destekliyordu).
+3. Yalnız kesit/detay sözcükleri: **1 fark, E04 ONERI(SEC_CONTORNOS) → YETERSIZ**; 134 paftada
+   öneri aynı. E04 artık güvenli biçimde durur (birim seçilirse analiz edilir).

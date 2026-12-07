@@ -16,6 +16,8 @@ choice, so every downstream warning about unverified calibration still applies.
 Measured on 128 real sheets (private, dogrulama/tum_paftalar_20261206): a
 suggestion was produced for 71 and in every one it agreed with the scale known
 independently (geometry range or the sheet's title block); no wrong scale.
+Shapes on view/section/detail layers (``katman.kesit_detay_katmani_mi``) are not
+evidence: details have their own scale (Spanish sheet E04, docs §31).
 Known limits: modelspace shapes only (labels inside blocks are not read), and
 labels must use the ``a/b`` or ``axb`` form with two- or three-digit cm values.
 """
@@ -30,6 +32,7 @@ import re
 from ezdxf import bbox
 
 from pafta.kalibrasyon import KalibrasyonReferansi
+from pafta.katman import _siniflandir, kesit_detay_katmani_mi
 from pafta.dil import _m, _mf
 
 _BOYUT = re.compile(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,3})(?![\d.,])")
@@ -154,8 +157,15 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     for etiket in etiketler:
         izgara[(math.floor(etiket[0] / hucre), math.floor(etiket[1] / hucre))].append(etiket)
 
+    # Section and detail views are drawn at their own scale and label beam
+    # sections too: a shape there is no evidence of the plan scale, unless the
+    # layer name itself says column (COLUMN_DET3 holds column outlines). The
+    # search cell above still uses every shape, so other matches are unchanged.
+    gorunus = {}
     eslesmeler = []
     for katman, tur, x0, y0, x1, y1 in sekiller:
+        if gorunus.setdefault(katman, kesit_detay_katmani_mi(katman) and "KOLON" not in _siniflandir(katman)):
+            continue
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         uzun, kisa = max(x1 - x0, y1 - y0), min(x1 - x0, y1 - y0)
         gx, gy = math.floor(cx / hucre), math.floor(cy / hucre)
