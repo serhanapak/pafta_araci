@@ -125,8 +125,9 @@ Kolumnen **motivering** på varje rad anger vilka indicier beslutet bygger på.
 
 Väljs under **Analys → Dimensioneringsregler**. Gäller nästa analys.
 
-- **TBDY 2018 (Turkiet)**, standard. Väggdefinition: långsida / tjocklek **minst 6** (7.6.1.2). Ett förhållande på exakt 6,0 är en väggtypskandidat. Förgranskning av pelare: kortsida 300 mm, diameter för cirkulära pelare 350 mm (7.3.1.1).
+- **TBDY 2018 (Turkiets jordbävningsföreskrifter för byggnader, 2018)**, standard. Väggdefinition: långsida / tjocklek **minst 6** (7.6.1.2). Ett förhållande på exakt 6,0 är en väggtypskandidat. Förgranskning av pelare: kortsida 300 mm, diameter för cirkulära pelare 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurokod 8, experimentell).** Vägg: lw/bw **större än 4** (5.1.2). Förgranskning av sektion för DCH-pelare 250 mm (5.5.1.2.2). Ännu inte validerad på europeiska ritningar.
+  Namnet *Eurokod* skiljer sig mellan språk; varje land ger ut samma standard genom sitt standardiseringsorgan: SS-EN 1998-1 (Sverige, ”Eurokod 8”), DIN EN 1998-1 (Tyskland, ”Eurocode 8”), NF EN 1998-1 (Frankrike, ”Eurocode 8”), UNI EN 1998-1 (Italien, ”Eurocodice 8”), UNE-EN 1998-1 (Spanien, ”Eurocódigo 8”), TS EN 1998-1 (Turkiet). Värden från nationella bilagor (NA) används inte av detta program.
 
 Förgranskningarna av pelarmått är *inga iakttagelser om bristande överensstämmelse*. Elementets fysiska klass och duktilitet framgår inte av ritningen.
 

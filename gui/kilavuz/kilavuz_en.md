@@ -125,8 +125,9 @@ The **reason** column of each row says which evidence the decision rests on.
 
 Choose it under **Analysis → Design code**. It applies to the next analysis.
 
-- **TBDY 2018 (Türkiye)**, the default. Wall definition: long side / thickness **at least 6** (7.6.1.2). A ratio of exactly 6.0 is a wall-type candidate. Column prescreen: short side 300 mm, circular column diameter 350 mm (7.3.1.1).
+- **TBDY 2018 (Turkish Building Earthquake Code, 2018)**, the default. Wall definition: long side / thickness **at least 6** (7.6.1.2). A ratio of exactly 6.0 is a wall-type candidate. Column prescreen: short side 300 mm, circular column diameter 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocode 8, experimental).** Wall: lw/bw **greater than 4** (5.1.2). DCH column section prescreen 250 mm (5.5.1.2.2). Not yet validated on European sheets.
+  The name *Eurocode* changes with the language; each country publishes the same standard under its national body: TS EN 1998-1 (Türkiye), DIN EN 1998-1 (Germany, "Eurocode 8"), NF EN 1998-1 (France, "Eurocode 8"), UNI EN 1998-1 (Italy, "Eurocodice 8"), UNE-EN 1998-1 (Spain, "Eurocódigo 8"), SS-EN 1998-1 (Sweden, "Eurokod 8"). National Annex (NA) values are not used by this program.
 
 Column size prescreens are *not non-compliance findings*. The member's physical class and ductility level cannot be known from the sheet.
 

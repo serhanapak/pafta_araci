@@ -5,6 +5,66 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 FR = {
+    "System check…":
+        "Vérification du système…",
+    "System check":
+        "Vérification du système",
+    "Item":
+        "Élément",
+    "Value":
+        "Valeur",
+    "unknown":
+        "inconnu",
+    "{0:.1f} GB":
+        "{0:.1f} Go",
+    "Low (8 GB class or ≤ 2 cores)":
+        "Faible (classe 8 Go ou ≤ 2 cœurs)",
+    "Medium":
+        "Moyenne",
+    "High (≥ 16 GB and ≥ 6 cores)":
+        "Élevée (≥ 16 Go et ≥ 6 cœurs)",
+    "No OpenGL graphics context (headless or driver missing)":
+        "Aucun contexte graphique OpenGL (sans écran ou pilote absent)",
+    "software renderer (drawn by the processor)":
+        "rendu logiciel (dessiné par le processeur)",
+    "Operating system":
+        "Système d'exploitation",
+    "Python / Qt":
+        "Python / Qt",
+    "Memory (total / free)":
+        "Mémoire (totale / libre)",
+    "Memory used by SCA":
+        "Mémoire utilisée par SCA",
+    "Processor cores":
+        "Cœurs du processeur",
+    "Graphics (GPU)":
+        "Graphique (GPU)",
+    "Machine class":
+        "Classe de machine",
+    "Single-core speed score":
+        "Score de vitesse mono-cœur",
+    "{0:.1f} million operations/s (compares machines only)":
+        "{0:.1f} millions d'opérations/s (sert seulement à comparer les machines)",
+    "Memory of the open drawing":
+        "Mémoire du dessin ouvert",
+    "the open drawing is released before another is read":
+        "le dessin ouvert est libéré avant d'en lire un autre",
+    "memory is returned to the system after each analysis":
+        "la mémoire est rendue au système après chaque analyse",
+    "the analysis runs at low priority so the window stays responsive":
+        "l'analyse tourne en basse priorité pour que la fenêtre reste réactive",
+    "a warning is shown when an analysis may not fit in free memory":
+        "un avertissement s'affiche si une analyse risque de ne pas tenir en mémoire libre",
+    "Adaptations in force":
+        "Adaptations actives",
+    "Graphics use":
+        "Usage graphique",
+    "The drawing is painted by Qt's raster engine on every machine; analysis results never depend on the graphics card.":
+        "Le dessin est peint par le moteur raster de Qt sur chaque machine ; les résultats d'analyse ne dépendent jamais de la carte graphique.",
+    "Low memory":
+        "Mémoire insuffisante",
+    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "L'analyse de ce dessin devrait demander environ {0:.1f} Go de mémoire en plus ; {1:.1f} Go sont libres. L'ordinateur peut fortement ralentir. Fermez d'autres programmes avant de continuer.\n\nLancer l'analyse quand même ?",
     'Theme':
         'Thème',
     'Follow the system':
@@ -1183,8 +1243,8 @@ FR = {
         "Afficher seulement ces {0} calques",
     "Design code":
         "Règlement de calcul",
-    "TBDY 2018 (Türkiye)":
-        "TBDY 2018 (Turquie)",
+    "TBDY 2018 (Turkish Building Earthquake Code)":
+        "TBDY 2018 (Règlement parasismique turc des bâtiments)",
     "EN 1998-1:2004 (Eurocode 8, experimental)":
         "EN 1998-1:2004 (Eurocode 8, expérimental)",
     "Wall definition and minimum column prescreen thresholds; applies to the next analysis":

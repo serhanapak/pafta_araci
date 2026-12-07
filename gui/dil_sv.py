@@ -5,6 +5,66 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 SV = {
+    "System check…":
+        "Systemkontroll…",
+    "System check":
+        "Systemkontroll",
+    "Item":
+        "Post",
+    "Value":
+        "Värde",
+    "unknown":
+        "okänt",
+    "{0:.1f} GB":
+        "{0:.1f} GB",
+    "Low (8 GB class or ≤ 2 cores)":
+        "Låg (8 GB-klass eller ≤ 2 kärnor)",
+    "Medium":
+        "Medel",
+    "High (≥ 16 GB and ≥ 6 cores)":
+        "Hög (≥ 16 GB och ≥ 6 kärnor)",
+    "No OpenGL graphics context (headless or driver missing)":
+        "Ingen OpenGL-grafikkontext (utan skärm eller drivrutin saknas)",
+    "software renderer (drawn by the processor)":
+        "programvarurenderare (ritas av processorn)",
+    "Operating system":
+        "Operativsystem",
+    "Python / Qt":
+        "Python / Qt",
+    "Memory (total / free)":
+        "Minne (totalt / ledigt)",
+    "Memory used by SCA":
+        "Minne som SCA använder",
+    "Processor cores":
+        "Processorkärnor",
+    "Graphics (GPU)":
+        "Grafik (GPU)",
+    "Machine class":
+        "Datorklass",
+    "Single-core speed score":
+        "Hastighetspoäng för en kärna",
+    "{0:.1f} million operations/s (compares machines only)":
+        "{0:.1f} miljoner operationer/s (jämför bara datorer)",
+    "Memory of the open drawing":
+        "Minne för den öppna ritningen",
+    "the open drawing is released before another is read":
+        "den öppna ritningen släpps innan en annan läses",
+    "memory is returned to the system after each analysis":
+        "minnet lämnas tillbaka till systemet efter varje analys",
+    "the analysis runs at low priority so the window stays responsive":
+        "analysen körs med låg prioritet så att fönstret fortsätter att svara",
+    "a warning is shown when an analysis may not fit in free memory":
+        "en varning visas när en analys kanske inte ryms i ledigt minne",
+    "Adaptations in force":
+        "Aktiva anpassningar",
+    "Graphics use":
+        "Grafikanvändning",
+    "The drawing is painted by Qt's raster engine on every machine; analysis results never depend on the graphics card.":
+        "Ritningen målas av Qts rastermotor på alla datorer; analysresultaten beror aldrig på grafikkortet.",
+    "Low memory":
+        "Lite minne",
+    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "Analysen av den här ritningen väntas behöva cirka {0:.1f} GB mer minne; {1:.1f} GB är ledigt. Datorn kan bli mycket långsam. Stäng andra program innan du fortsätter.\n\nStarta analysen ändå?",
     'Theme':
         'Tema',
     'Follow the system':
@@ -1183,8 +1243,8 @@ SV = {
         "Visa bara dessa {0} lager",
     "Design code":
         "Dimensioneringsregler",
-    "TBDY 2018 (Türkiye)":
-        "TBDY 2018 (Turkiet)",
+    "TBDY 2018 (Turkish Building Earthquake Code)":
+        "TBDY 2018 (Turkiets jordbävningsföreskrifter för byggnader)",
     "EN 1998-1:2004 (Eurocode 8, experimental)":
         "EN 1998-1:2004 (Eurokod 8, experimentell)",
     "Wall definition and minimum column prescreen thresholds; applies to the next analysis":

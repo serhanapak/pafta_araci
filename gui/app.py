@@ -36,11 +36,13 @@ from gui import dil as arayuz_dili
 from gui import gunluk as hata_gunlugu
 from gui import kontrol as kontrol_deposu
 from gui.dil import _t, _tf
+from gui import donanim
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QCheckBox,
     QDialog,
@@ -1577,6 +1579,7 @@ class AnalysisWorker(QThread):
         self._cancel_requested = threading.Event()
         self._temp_owner = None
         self.output_dxf_path: str | None = None
+        self.release_memory_after = False
         from pafta.dil import etkin_dil
         self.engine_language = etkin_dil()
 
@@ -1643,6 +1646,8 @@ class AnalysisWorker(QThread):
                 raise RuntimeError(_t("Drawing content changed during analysis; the result was discarded"))
             self._temp_owner = owner
             self.output_dxf_path = str(axis_output)
+            if self.release_memory_after:
+                donanim.bellegi_birak()
             self.completed.emit((report, axis_report, self.output_dxf_path))
         except Exception as exc:
             from pafta.hata import AnalizIptalEdildi
@@ -1916,6 +1921,8 @@ class DrawingLoadWorker(QThread):
         self.file_path = file_path
         self._reader_owner = None
         self._cancel_requested = threading.Event()
+        # Process memory added by reading this drawing (any platform).
+        self.memory_increase: int | None = None
 
     def request_cancel(self):
         self._cancel_requested.set()
@@ -1926,6 +1933,7 @@ class DrawingLoadWorker(QThread):
 
     def _run(self):
         start = time.perf_counter()
+        memory_before = donanim.surec_bellegi()
         reader_owner = None
         snapshot_owner = None
         try:
@@ -1982,6 +1990,9 @@ class DrawingLoadWorker(QThread):
             gc.collect()
             bundle = _TemporaryOwnerBundle(snapshot_owner, reader_owner)
             self._reader_owner = bundle
+            memory_after = donanim.surec_bellegi()
+            if memory_before is not None and memory_after is not None:
+                self.memory_increase = max(0, memory_after - memory_before)
             self.completed.emit((self.file_path, doc, bundle, reader_summary,
                                  start, _rss_bytes(), source_digest, str(snapshot_path), plans, display))
         except Exception as exc:
@@ -2076,6 +2087,10 @@ class MainWindow(QMainWindow):
         self._reader_tempdir = None
         self._reader_summary: dict | None = None
         self._doc_for_color = None
+        # Hardware read once; decides the low-memory behaviour below.
+        self._hardware = donanim.oku()
+        self._drawing_memory: int | None = None
+        self._released_for_load: str | None = None
         self._load_worker: DrawingLoadWorker | None = None
         self._analysis_worker: AnalysisWorker | None = None
         self._analysis_output_owner = None
@@ -2412,7 +2427,7 @@ class MainWindow(QMainWindow):
         code_menu.setToolTipsVisible(True)
         self._design_code = self._saved_design_code()
         self.design_code_actions = {}
-        for code, name in (("TBDY2018", _t("TBDY 2018 (Türkiye)")),
+        for code, name in (("TBDY2018", _t("TBDY 2018 (Turkish Building Earthquake Code)")),
                            ("EN1998-1", _t("EN 1998-1:2004 (Eurocode 8, experimental)"))):
             action = QAction(name, self)
             action.setCheckable(True)
@@ -2525,10 +2540,86 @@ class MainWindow(QMainWindow):
         keys_action = QAction(_t("Keyboard and mouse…"), self)
         keys_action.triggered.connect(self._show_shortcuts)
         help_menu.addAction(keys_action)
+        system_action = QAction(_t("System check…"), self)
+        system_action.triggered.connect(self._show_system_check)
+        help_menu.addAction(system_action)
         help_menu.addSeparator()
         log_action = QAction(_t("Open error log folder"), self)
         log_action.triggered.connect(self._open_error_log_folder)
         help_menu.addAction(log_action)
+
+    def _system_check_rows(self, measure: bool = True) -> list[tuple[str, str]]:
+        """Hardware, measured speed and the adaptations in force."""
+        import platform
+
+        from PySide6 import __version__ as pyside_version
+
+        def gib(value):
+            return _tf("{0:.1f} GB", value / donanim.GIB) if value is not None else _t("unknown")
+
+        total, free = donanim.bellek()
+        hardware = donanim.Donanim(total, free, donanim.cekirdek_sayisi(),
+                                   donanim.gpu_bilgisi() if measure else None)
+        self._hardware = donanim.Donanim(total, free, hardware.cekirdek)
+        classes = {"DUSUK": _t("Low (8 GB class or ≤ 2 cores)"), "ORTA": _t("Medium"),
+                   "YUKSEK": _t("High (≥ 16 GB and ≥ 6 cores)")}
+        gpu = hardware.gpu
+        if gpu is None:
+            gpu_text = _t("No OpenGL graphics context (headless or driver missing)")
+        else:
+            gpu_text = f"{gpu.uretici} · {gpu.aygit} · OpenGL {gpu.surum}"
+            if gpu.yazilim:
+                gpu_text += " · " + _t("software renderer (drawn by the processor)")
+        rows = [
+            (_t("Operating system"), f"{platform.system()} {platform.release()} ({platform.machine()})"),
+            (_t("Python / Qt"), f"{platform.python_version()} / PySide6 {pyside_version}"),
+            (_t("Memory (total / free)"), f"{gib(total)} / {gib(free)}"),
+            (_t("Memory used by SCA"), gib(donanim.surec_bellegi())),
+            (_t("Processor cores"), str(hardware.cekirdek)),
+            (_t("Graphics (GPU)"), gpu_text),
+            (_t("Machine class"), classes[hardware.sinif]),
+        ]
+        if measure:
+            rows.append((_t("Single-core speed score"),
+                         _tf("{0:.1f} million operations/s (compares machines only)",
+                             donanim.islemci_olcumu() / 1e6)))
+        if self._drawing_memory:
+            rows.append((_t("Memory of the open drawing"), gib(self._drawing_memory)))
+        adaptations = []
+        if hardware.sinif == "DUSUK":
+            adaptations.append(_t("the open drawing is released before another is read"))
+            adaptations.append(_t("memory is returned to the system after each analysis"))
+        if hardware.cekirdek <= 4:
+            adaptations.append(_t("the analysis runs at low priority so the window stays responsive"))
+        adaptations.append(_t("a warning is shown when an analysis may not fit in free memory"))
+        rows.append((_t("Adaptations in force"), "; ".join(adaptations)))
+        rows.append((_t("Graphics use"), _t("The drawing is painted by Qt's raster engine on every machine; "
+                                             "analysis results never depend on the graphics card.")))
+        return rows
+
+    def _show_system_check(self) -> None:
+        rows = self._system_check_rows()
+        dialog = QDialog(self)
+        dialog.setWindowTitle(_t("System check"))
+        layout = QVBoxLayout(dialog)
+        table = QTableWidget(len(rows), 2, dialog)
+        table.setHorizontalHeaderLabels([_t("Item"), _t("Value")])
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setWordWrap(True)
+        for row, (key, value) in enumerate(rows):
+            table.setItem(row, 0, QTableWidgetItem(key))
+            table.setItem(row, 1, QTableWidgetItem(value))
+        table.horizontalHeader().setStretchLastSection(True)
+        table.resizeColumnToContents(0)
+        table.resizeRowsToContents()
+        layout.addWidget(table)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=dialog)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText(_t("Close"))
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.resize(760, 420)
+        dialog.exec()
 
     def _open_error_log_folder(self) -> None:
         """Show the local error log folder in the file manager (created if missing)."""
@@ -2935,6 +3026,10 @@ class MainWindow(QMainWindow):
         if self._load_worker is not None and self._load_worker.isRunning():
             self.statusBar().showMessage(_t("A CAD drawing is already loading"), 5000)
             return
+        self._released_for_load = None
+        if self._file_path and self._doc_for_color is not None and self._memory_is_tight():
+            self._released_for_load = self._file_path
+            self._release_drawing_memory()
         self.statusBar().showMessage(_t("Reading CAD drawing…"))
         self._busy_start(_t("Reading CAD drawing…"))
         self._load_worker = DrawingLoadWorker(file_path, self)
@@ -2952,7 +3047,46 @@ class MainWindow(QMainWindow):
         worker, self._load_worker = self._load_worker, None
         if worker is not None:
             worker.deleteLater()
+        previous, self._released_for_load = self._released_for_load, None
+        if previous and not self._close_pending:
+            # The previous drawing was let go to make room and the new one did
+            # not open (failure or cancel): open the previous one again.
+            QTimer.singleShot(0, lambda: self.open_drawing(previous))
+            return
         self._deferred_close_if_ready()
+
+    def _memory_is_tight(self) -> bool:
+        """Low-memory machine, or less free memory than this program now holds."""
+        if self._hardware.sinif == "DUSUK":
+            return True
+        _total, free = donanim.bellek()
+        held = donanim.surec_bellegi()
+        return free is not None and held is not None and free < held
+
+    def _release_drawing_memory(self) -> None:
+        """Drop the open drawing's view and document before reading another.
+
+        Keeps the file name (it is opened again if the new file fails); the
+        new drawing replaces every field below when it loads.
+        """
+        self._clear_analysis_output()
+        self._clear_analysis_graphics()
+        self._last_report = None
+        self._last_axis_report = None
+        self._region_overlay = None
+        self.scene.clear()
+        self._selected_item = None
+        self.records.clear()
+        self._layer_items.clear()
+        self._text_items_by_layer.clear()
+        self._text_lod.clear()
+        self.results_table.setRowCount(0)
+        self.properties.setRowCount(0)
+        self._clear_calibration_overlay()
+        self._doc_for_color = None
+        self.analyze_action.setEnabled(False)
+        self.analyze_whole_action.setEnabled(False)
+        donanim.bellegi_birak()
 
     def _deferred_close_if_ready(self):
         if not self._close_pending:
@@ -2972,6 +3106,8 @@ class MainWindow(QMainWindow):
         self._set_plan_choices(rest[0] if rest else [])
         if self._load_worker is not None:
             self._load_worker._reader_owner = None
+            self._drawing_memory = self._load_worker.memory_increase
+        self._released_for_load = None
         same_drawing = bool(self._file_path) and Path(self._file_path).resolve() == Path(file_path).resolve()
         if self._file_path and not same_drawing:
             for selector in self._analysis_layer_selectors.values():
@@ -3226,6 +3362,8 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(_t("Active calibration belongs to a different WCS region; analysis stopped"), 8000)
             return
         unit = None if calibration is not None else self.unit_combo.currentData()
+        if not self._confirm_memory_for_analysis():
+            return
         self.analyze_action.setEnabled(False)
         self.analyze_whole_action.setEnabled(False)
         self._clear_analysis_output()
@@ -3259,9 +3397,30 @@ class MainWindow(QMainWindow):
         self._analysis_worker.finished.connect(self._analysis_finished)
         self._analysis_worker.stage.connect(self._analysis_stage)
         self.cancel_analysis_action.setEnabled(True)
-        self._analysis_worker.start()
+        self._analysis_worker.release_memory_after = self._hardware.sinif == "DUSUK"
+        # Few cores: the analysis yields to the window so it stays responsive.
+        # Priority changes scheduling only, never the result.
+        if self._hardware.cekirdek <= 4:
+            self._analysis_worker.start(QThread.Priority.LowPriority)
+        else:
+            self._analysis_worker.start()
         self.statusBar().showMessage(_t("Analysis running in background…"))
         self._busy_start(_t("Analysis running in background…"))
+
+    def _confirm_memory_for_analysis(self) -> bool:
+        """Warn when the analysis is expected to need more memory than is free."""
+        _total, free = donanim.bellek()
+        shortage = donanim.analiz_bellek_uyarisi(self._drawing_memory, free)
+        if shortage is None:
+            return True
+        need, free = shortage
+        answer = _message_box(
+            QMessageBox.Icon.Warning, self, _t("Low memory"),
+            _tf("The analysis of this drawing is expected to need about {0:.1f} GB more memory; "
+                "{1:.1f} GB is free. The computer may slow down sharply. Close other programs "
+                "before continuing.\n\nStart the analysis anyway?", need / donanim.GIB, free / donanim.GIB),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
 
     def _clear_analysis_output(self):
         if self._analysis_output_owner is not None:
@@ -4344,7 +4503,6 @@ class MainWindow(QMainWindow):
 
     def _choose_design_code(self, code: str) -> None:
         """Select the design-code profile for the next analysis and remember it."""
-        from pafta.yonetmelik import profil_al
         self._design_code = code
         for other, action in self.design_code_actions.items():
             action.setChecked(other == code)
@@ -4352,7 +4510,8 @@ class MainWindow(QMainWindow):
             arayuz_dili.ayarlar().setValue(self._DESIGN_CODE_KEY, code)
         except Exception:  # noqa: BLE001 - a preference failure must not disturb analysis
             pass
-        self.statusBar().showMessage(_tf("Design code: {0}. It applies to the next analysis.", profil_al(code).ad), 8000)
+        self.statusBar().showMessage(_tf("Design code: {0}. It applies to the next analysis.",
+                                         self.design_code_actions[code].text()), 8000)
 
     def _choose_language(self, code: str) -> None:
         """Switch the interface (and engine) language now.

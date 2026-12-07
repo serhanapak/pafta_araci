@@ -125,8 +125,9 @@ Die Spalte **Begründung** jeder Zeile nennt, auf welchen Hinweisen die Entschei
 
 Auswahl unter **Analyse → Bemessungsnorm**. Gilt für die nächste Analyse.
 
-- **TBDY 2018 (Türkei)**, Voreinstellung. Wanddefinition: lange Seite / Dicke **mindestens 6** (7.6.1.2). Ein Verhältnis von genau 6,0 ist ein Wandtypkandidat. Stützen-Vorprüfung: kurze Seite 300 mm, Durchmesser runder Stützen 350 mm (7.3.1.1).
+- **TBDY 2018 (Türkische Erdbebenvorschrift für Gebäude, 2018)**, Voreinstellung. Wanddefinition: lange Seite / Dicke **mindestens 6** (7.6.1.2). Ein Verhältnis von genau 6,0 ist ein Wandtypkandidat. Stützen-Vorprüfung: kurze Seite 300 mm, Durchmesser runder Stützen 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocode 8, experimentell).** Wand: lw/bw **größer als 4** (5.1.2). Querschnitts-Vorprüfung für DCH-Stützen 250 mm (5.5.1.2.2). Noch nicht an europäischen Plänen validiert.
+  Der Name *Eurocode* hängt von der Sprache ab; jedes Land gibt dieselbe Norm über seine Normungsorganisation heraus: DIN EN 1998-1 (Deutschland, „Eurocode 8“), NF EN 1998-1 (Frankreich), UNI EN 1998-1 (Italien, „Eurocodice 8“), UNE-EN 1998-1 (Spanien, „Eurocódigo 8“), SS-EN 1998-1 (Schweden, „Eurokod 8“), TS EN 1998-1 (Türkei). Werte aus Nationalen Anhängen (NA) verwendet dieses Programm nicht.
 
 Die Vorprüfungen der Stützenmaße sind *keine Feststellung einer Nichteinhaltung*. Physische Bauteilklasse und Duktilität lassen sich dem Plan nicht entnehmen.
 

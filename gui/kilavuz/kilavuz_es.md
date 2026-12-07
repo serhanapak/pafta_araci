@@ -127,8 +127,9 @@ La columna **motivo** de cada fila indica en qué indicios se basa la decisión.
 
 Se elige en **Análisis → Norma de cálculo**. Se aplica al análisis siguiente.
 
-- **TBDY 2018 (Turquía)**, por defecto. Definición de muro: lado largo / espesor **al menos 6** (7.6.1.2). Una relación de exactamente 6,0 es un tipo de muro candidato. Preselección de pilares: lado corto 300 mm, diámetro de pilares circulares 350 mm (7.3.1.1).
+- **TBDY 2018 (Reglamento sísmico turco de edificación, 2018)**, por defecto. Definición de muro: lado largo / espesor **al menos 6** (7.6.1.2). Una relación de exactamente 6,0 es un tipo de muro candidato. Preselección de pilares: lado corto 300 mm, diámetro de pilares circulares 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocódigo 8, experimental).** Muro: lw/bw **mayor que 4** (5.1.2). Preselección de sección de pilares DCH 250 mm (5.5.1.2.2). Aún no validado con planos europeos.
+  El nombre *Eurocódigo* cambia según el idioma; cada país publica la misma norma por su organismo nacional: UNE-EN 1998-1 (España, «Eurocódigo 8»), DIN EN 1998-1 (Alemania, «Eurocode 8»), NF EN 1998-1 (Francia, «Eurocode 8»), UNI EN 1998-1 (Italia, «Eurocodice 8»), SS-EN 1998-1 (Suecia, «Eurokod 8»), TS EN 1998-1 (Turquía). Este programa no usa los valores de los Anejos Nacionales (AN).
 
 Las preselecciones de dimensiones de pilares *no son hallazgos de incumplimiento*. La clase física del elemento y su ductilidad no se pueden saber a partir del plano.
 

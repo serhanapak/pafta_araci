@@ -122,6 +122,66 @@ def _tf(template, *args, dil=None):
 
 
 TR = {
+    "System check…":
+        "Sistem denetimi…",
+    "System check":
+        "Sistem denetimi",
+    "Item":
+        "Öğe",
+    "Value":
+        "Değer",
+    "unknown":
+        "bilinmiyor",
+    "{0:.1f} GB":
+        "{0:.1f} GB",
+    "Low (8 GB class or ≤ 2 cores)":
+        "Düşük (8 GB sınıfı veya ≤ 2 çekirdek)",
+    "Medium":
+        "Orta",
+    "High (≥ 16 GB and ≥ 6 cores)":
+        "Yüksek (≥ 16 GB ve ≥ 6 çekirdek)",
+    "No OpenGL graphics context (headless or driver missing)":
+        "OpenGL grafik bağlamı yok (ekransız ortam veya sürücü eksik)",
+    "software renderer (drawn by the processor)":
+        "yazılım çizici (işlemci çiziyor)",
+    "Operating system":
+        "İşletim sistemi",
+    "Python / Qt":
+        "Python / Qt",
+    "Memory (total / free)":
+        "Bellek (toplam / boş)",
+    "Memory used by SCA":
+        "SCA'nın kullandığı bellek",
+    "Processor cores":
+        "İşlemci çekirdeği",
+    "Graphics (GPU)":
+        "Grafik (GPU)",
+    "Machine class":
+        "Makine sınıfı",
+    "Single-core speed score":
+        "Tek çekirdek hız puanı",
+    "{0:.1f} million operations/s (compares machines only)":
+        "{0:.1f} milyon işlem/s (yalnız makineleri karşılaştırır)",
+    "Memory of the open drawing":
+        "Açık çizimin belleği",
+    "the open drawing is released before another is read":
+        "başka çizim okunmadan önce açık çizim bırakılır",
+    "memory is returned to the system after each analysis":
+        "her analizden sonra bellek sisteme geri verilir",
+    "the analysis runs at low priority so the window stays responsive":
+        "pencere donmasın diye analiz düşük öncelikte çalışır",
+    "a warning is shown when an analysis may not fit in free memory":
+        "analiz boş belleğe sığmayabilecekse uyarı gösterilir",
+    "Adaptations in force":
+        "Etkin uyarlamalar",
+    "Graphics use":
+        "Grafik kullanımı",
+    "The drawing is painted by Qt's raster engine on every machine; analysis results never depend on the graphics card.":
+        "Çizim her makinede Qt'nin raster motoruyla boyanır; analiz sonuçları ekran kartına hiçbir zaman bağlı değildir.",
+    "Low memory":
+        "Bellek az",
+    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "Bu çizimin analizi yaklaşık {0:.1f} GB ek bellek gerektirebilir; {1:.1f} GB boş. Bilgisayar ciddi biçimde yavaşlayabilir. Devam etmeden önce diğer programları kapatın.\n\nAnaliz yine de başlatılsın mı?",
     'Theme':
         'Tema',
     'Follow the system':
@@ -1300,8 +1360,8 @@ TR = {
         "Yalnız bu {0} katmanı göster",
     "Design code":
         "Yönetmelik",
-    "TBDY 2018 (Türkiye)":
-        "TBDY 2018 (Türkiye)",
+    "TBDY 2018 (Turkish Building Earthquake Code)":
+        "TBDY 2018 (Türkiye Bina Deprem Yönetmeliği)",
     "EN 1998-1:2004 (Eurocode 8, experimental)":
         "EN 1998-1:2004 (Eurocode 8, deneysel)",
     "Wall definition and minimum column prescreen thresholds; applies to the next analysis":
