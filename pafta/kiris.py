@@ -753,6 +753,50 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                      or section_supported_fragment_continuation(i, j))):
             union(i, j)
 
+    # A gap bridged above may hold another collinear piece of the same
+    # boundary: at a ribbed slab the T-joint rule joins every second pocket
+    # end across the rib walls, leaving the ones between as a second,
+    # interleaved chain (P001 KB11). A same-layer piece on the bridged line
+    # and inside its span is part of that boundary (docs §40).
+    bridged = {}
+    for index in range(len(groups)):
+        bridged.setdefault(find(index), []).append(index)
+    midpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    for members in [m for m in bridged.values() if len(m) > 1]:
+        first = groups[members[0]]
+        u, _ = geometry(first[0], first[1])
+        if u is None or not cizgi_katmanlari:
+            continue
+        layer = cizgi_katmanlari[first[2][0]]
+        if not layer:
+            continue
+        p = first[0]
+        stations = [(point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
+                    for index in members for point in groups[index][:2]]
+        low, high = min(stations), max(stations)
+        root = find(members[0])
+        steps = max(1, int((high - low) / midpoint_cell) + 1)
+        seen = set()
+        for step in range(steps + 1):
+            station = low + (high - low) * step / steps
+            point = (p[0] + u[0] * station, p[1] + u[1] * station)
+            cx = math.floor((point[0] - origin_x) / midpoint_cell)
+            cy = math.floor((point[1] - origin_y) / midpoint_cell)
+            for gx in range(cx - 1, cx + 2):
+                for gy in range(cy - 1, cy + 2):
+                    for other in peer_midpoint_grid.get((gx, gy), ()):
+                        if other in seen or find(other) == root:
+                            continue
+                        seen.add(other)
+                        if cizgi_katmanlari[groups[other][2][0]].casefold() != layer.casefold():
+                            continue
+                        rel = relation(first, groups[other])
+                        if rel is None or abs(rel[3]) > tol:
+                            continue
+                        if rel[4] >= low - tol and rel[5] <= high + tol:
+                            union(members[0], other)
+                            root = find(members[0])
+
     # Overlapping rails are found through the beam-width endpoint grid too:
     # at a T joint the rail opposite the crossing member is often drawn as
     # two LINEs that overlap by the crossing width, so their endpoints are a
@@ -1365,7 +1409,10 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
                     dx, dy = point[0] - p[0], point[1] - p[1]
                     station = dx * u[0] + dy * u[1]
                     lateral = dx * normal[0] + dy * normal[1]
-                    if (start <= station <= end
+                    # One beam width of slack along the member, as for the
+                    # fragment witness above: a tag starting just before the
+                    # first pocket end still writes its body over the strip.
+                    if (start - abs(d) <= station <= end + abs(d)
                             and abs(lateral - d / 2.0) <= max(height / 2.0, tol) + tol):
                         ids.add(ident)
                         break
