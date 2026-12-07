@@ -1,4 +1,4 @@
-"""Interface language for the desktop application (Turkish / English / German).
+"""Interface language for the desktop application (tr / en / de / fr / it / es / sv).
 
 English is the source text in ``gui/app.py``; ``_t`` returns its Turkish
 translation when Turkish is active and falls back to the English text for any
@@ -6,7 +6,7 @@ string without an entry. Templates use ``str.format`` placeholders so that the
 translated sentence may order its values freely.
 
 The language is chosen once at start-up, in this order: ``--dil tr|en|de`` on the
-command line, the ``SCA_DIL`` environment variable, the saved preference
+command line (also fr, it, es, sv), the ``SCA_DIL`` environment variable, the saved preference
 (View → Language), then the system language (Turkish if it starts with ``tr``).
 Changing it in the menu is saved and applies at once: the main window is
 rebuilt in the new language with the open drawing, view and region.
@@ -17,7 +17,13 @@ import locale
 import os
 import sys
 
-DILLER = ("tr", "en", "de")
+DILLER = ("tr", "en", "de", "fr", "it", "es", "sv")
+# Each language except Turkish and English has its own catalogue module
+# gui/dil_<code>.py with a dict named after the upper-case code.
+_KATALOGLAR = {"de": "DE", "fr": "FR", "it": "IT", "es": "ES", "sv": "SV"}
+# Names in the language menu, each in its own language.
+DIL_ADLARI = (("tr", "Türkçe"), ("en", "English"), ("de", "Deutsch"), ("fr", "Français"),
+              ("it", "Italiano"), ("es", "Español"), ("sv", "Svenska"))
 _AYAR_ORG, _AYAR_UYGULAMA, _AYAR_ANAHTAR = "SCA", "Structural CAD Analyzer", "arayuz/dil"
 
 
@@ -53,7 +59,7 @@ def _sistem_dili():
     except Exception:  # noqa: BLE001
         name = locale.getlocale()[0] or os.environ.get("LANG", "")
     name = str(name).lower()
-    return next((kod for kod in ("tr", "de") if name.startswith(kod)), "en")
+    return next((kod for kod in DILLER if kod != "en" and name.startswith(kod)), "en")
 
 
 def dil_sec(argv=None):
@@ -75,7 +81,16 @@ _MOTOR_DILI_DISARIDAN = "SCA_MOTOR_DILI" in os.environ
 # The engine speaks the interface language. Set before ``pafta`` is imported,
 # because a few engine messages are module-level constants; an explicit
 # SCA_MOTOR_DILI (e.g. the test suite's) wins.
-os.environ.setdefault("SCA_MOTOR_DILI", DIL)
+# The engine has catalogues for tr and en (de falls back to en); other
+# interface languages get English engine messages.
+_MOTOR_DILLERI = ("tr", "en", "de")
+
+
+def _motor_dili(dil):
+    return dil if dil in _MOTOR_DILLERI else "en"
+
+
+os.environ.setdefault("SCA_MOTOR_DILI", _motor_dili(DIL))
 
 
 def dil_degistir(dil):
@@ -86,7 +101,7 @@ def dil_degistir(dil):
     DIL = dil
     if not _MOTOR_DILI_DISARIDAN:
         from pafta import dil as motor_dili
-        motor_dili.dil_ayarla(dil)
+        motor_dili.dil_ayarla(_motor_dili(dil))
 
 
 def _t(text, dil=None):
@@ -94,9 +109,11 @@ def _t(text, dil=None):
     dil = dil or DIL
     if dil == "tr":
         return TR.get(text, text)
-    if dil == "de":
-        from gui.dil_de import DE
-        return DE.get(text, text)
+    ad = _KATALOGLAR.get(dil)
+    if ad is not None:
+        import importlib
+        katalog = getattr(importlib.import_module(f"gui.dil_{dil}"), ad)
+        return katalog.get(text, text)
     return text
 
 
@@ -1108,8 +1125,8 @@ TR = {
         "Dil / Language",
     "Wait for the current reading or analysis to finish before changing the language.":
         "Dili değiştirmeden önce süren okuma ya da analizin bitmesini bekleyin.",
-    "Interface language for this run (tr, en or de); read at start-up":
-        "Bu çalıştırmanın arayüz dili (tr, en ya da de); açılışta okunur",
+    "Interface language for this run (tr, en, de, fr, it, es or sv); read at start-up":
+        "Bu çalıştırmanın arayüz dili (tr, en, de, fr, it, es ya da sv); açılışta okunur",
     "Use":
         "Kullan",
     "On":

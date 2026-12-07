@@ -2286,7 +2286,7 @@ class MainWindow(QMainWindow):
         view_menu.addSeparator()
         language_menu = view_menu.addMenu(_t("Language / Dil"))
         self.language_actions = {}
-        for code, name in (("tr", "Türkçe"), ("en", "English"), ("de", "Deutsch")):
+        for code, name in arayuz_dili.DIL_ADLARI:
             action = QAction(name, self)
             action.setCheckable(True)
             action.setChecked(code == arayuz_dili.DIL)
@@ -4596,7 +4596,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--window", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
                         help=_t("Initial raw-coordinate view window"))
     parser.add_argument("--dil", choices=arayuz_dili.DILLER,
-                        help=_t("Interface language for this run (tr, en or de); read at start-up"))
+                        help=_t("Interface language for this run (tr, en, de, fr, it, es or sv); read at start-up"))
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Structural CAD Analyzer")

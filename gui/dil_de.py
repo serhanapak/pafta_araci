@@ -1007,8 +1007,8 @@ DE = {
         "Sprache / Language",
     "Wait for the current reading or analysis to finish before changing the language.":
         "Warten Sie, bis das laufende Lesen oder die Analyse beendet ist, bevor Sie die Sprache ändern.",
-    "Interface language for this run (tr, en or de); read at start-up":
-        "Sprache der Oberfläche für diesen Lauf (tr, en oder de); wird beim Start gelesen",
+    "Interface language for this run (tr, en, de, fr, it, es or sv); read at start-up":
+        "Sprache der Oberfläche für diesen Lauf (tr, en, de, fr, it, es oder sv); wird beim Start gelesen",
     "Use":
         "Verwenden",
     "On":

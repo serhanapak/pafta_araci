@@ -39,7 +39,21 @@ def test_her_arayuz_metninin_almancasi_var():
     assert set(DE) == set(dil.TR), "German and Turkish catalogues cover the same texts"
 
 
-@pytest.mark.parametrize("katalog", [dil.TR, DE], ids=["tr", "de"])
+from gui.dil_es import ES  # noqa: E402
+from gui.dil_fr import FR  # noqa: E402
+from gui.dil_it import IT  # noqa: E402
+from gui.dil_sv import SV  # noqa: E402
+
+YENI_DILLER = {"fr": FR, "it": IT, "es": ES, "sv": SV}
+
+
+@pytest.mark.parametrize("kod", sorted(YENI_DILLER))
+def test_yeni_dillerde_her_arayuz_metni_var(kod):
+    assert set(YENI_DILLER[kod]) == set(dil.TR)
+    assert all(v.strip() for v in YENI_DILLER[kod].values())
+
+
+@pytest.mark.parametrize("katalog", [dil.TR, DE, FR, IT, ES, SV], ids=["tr", "de", "fr", "it", "es", "sv"])
 def test_ceviri_yer_tutuculari_ayni(katalog):
     farkli = [en for en, ceviri in katalog.items() if _yer_tutucular(ceviri) != _yer_tutucular(en)]
     assert not farkli, farkli[:10]
@@ -69,6 +83,41 @@ def test_almanca_sabit_terimler():
             if re.search(desen, kaynak, re.I) and not any(t.lower() in de.lower() for t in terimler):
                 eksik.append((desen, en))
     assert not eksik, eksik[:10]
+
+
+# Structural terms per language from the verified table in docs/terim_sozlugu.md
+# (fr: ULiège EC8 chapter; it: Circolare NTC 2018; es: Código Estructural;
+# sv: Chalmers thesis / Boverket, manufacturer literature for pelare/vägg).
+# CAD words follow the localized AutoCAD: calque (fr), capa (es), lager (sv),
+# layer (it).
+YENI_TERIMLER = {
+    "fr": {r"(?<!placement )\bcolumns?\b": ("poteau",), r"\bwalls?\b": ("voile",), r"\bbeams?\b": ("poutre",),
+           r"\blayers?\b": ("calque",), r"\bscale\b": ("échelle",), r"\bcalibrat": ("étalonn",), r"\bunits?\b": ("unité",)},
+    "it": {r"(?<!placement )\bcolumns?\b": ("pilastr",), r"\bwalls?\b": ("paret",), r"\bbeams?\b": ("trav",),
+           r"\blayers?\b": ("layer",), r"\bscale\b": ("scala",), r"\bcalibrat": ("calibr",), r"\bunits?\b": ("unità",)},
+    "es": {r"(?<!placement )\bcolumns?\b": ("pilar",), r"\bwalls?\b": ("muro",), r"\bbeams?\b": ("viga",),
+           r"\blayers?\b": ("capa",), r"\bscale\b": ("escala",), r"\bcalibrat": ("calibr",), r"\bunits?\b": ("unidad",)},
+    "sv": {r"(?<!placement )\bcolumns?\b": ("pelar",), r"\bwalls?\b": ("vägg",), r"\bbeams?\b": ("balk",),
+           r"\blayers?\b": ("lager", "lagr"), r"\bscale\b": ("skal",), r"\bcalibrat": ("kalibr",), r"\bunits?\b": ("enhet",)},
+}
+
+
+@pytest.mark.parametrize("kod", sorted(YENI_TERIMLER))
+def test_yeni_dillerde_sabit_terimler(kod):
+    import re
+    eksik = []
+    for en, ceviri in YENI_DILLER[kod].items():
+        kaynak = re.sub(r"raw (CAD |drawing )?units|raw/unit", "", en)
+        for desen, terimler in YENI_TERIMLER[kod].items():
+            if re.search(desen, kaynak, re.I) and not any(t.lower() in ceviri.lower() for t in terimler):
+                eksik.append((desen, en, ceviri))
+    assert not eksik, eksik[:10]
+
+
+@pytest.mark.parametrize("kod,beklenen", [("fr", "Poteaux"), ("it", "Pilastri"), ("es", "Pilares"), ("sv", "Pelare")])
+def test_yeni_diller_ceviriyi_dondurur(kod, beklenen):
+    assert dil._t("Columns", dil=kod) == beklenen
+    assert dil._t("text with no entry", dil=kod) == "text with no entry"
 
 
 def test_sablon_iki_dilde_doldurulur():
@@ -266,6 +315,35 @@ def test_dil_hemen_degisir_cizim_ve_bolge_korunur(tmp_path, monkeypatch):
         assert yeni._file_path == str(yol)
         assert yeni.language_actions["de"].isChecked()
         assert motor.MOTOR_DILI == "tr"     # fixed by conftest: never overridden
+        yeni.close()
+    finally:
+        dil.dil_degistir("en")
+        ga._OPEN_WINDOWS.clear()
+
+
+@pytest.mark.parametrize("kod,menuler", [
+    ("fr", ["Fichier", "Affichage", "Analyse"]),
+    ("it", ["File", "Vista", "Analisi"]),
+    ("es", ["Archivo", "Ver", "Análisis"]),
+    ("sv", ["Arkiv", "Visa", "Analys"]),
+])
+def test_yeni_dile_menuden_gecilir(kod, menuler, tmp_path, monkeypatch):
+    """User report 2026-12-07: fr/it/es/sv showed English; the window must change."""
+    import time
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
+    from PySide6.QtWidgets import QApplication
+    import gui.app as ga
+    app = QApplication.instance() or QApplication([])
+    w = ga.MainWindow(None); w.show()
+    try:
+        w.language_actions[kod].trigger()
+        son = time.time() + 30
+        while time.time() < son and not (ga._OPEN_WINDOWS and ga._OPEN_WINDOWS[-1] is not w):
+            app.processEvents(); time.sleep(0.01)
+        yeni = ga._OPEN_WINDOWS[-1]
+        assert [a.text() for a in yeni.menuBar().actions()][:3] == menuler
+        assert yeni.language_actions[kod].isChecked()
         yeni.close()
     finally:
         dil.dil_degistir("en")

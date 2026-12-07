@@ -6,7 +6,7 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 
 ## Güncel durum (2026-12-07, 5. tur; §30 Avrupa katman sözlüğü + İspanya paftaları E04–E10)
 - `main`: PR #2 2026-12-06 merge edildi. Açık iş dalı `gt/h01-olcum` (main'e push/PR yok; kullanıcı söyleyince). Push kullanıcı onayıyla.
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1357 passed (~27 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈7 dk.
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1377 passed (~27 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈7 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
 - Kullanıma hazırlık özeti: `docs/kullanima_hazirlik_20261207.md` (açık kararlar dahil: tam 6,0 oran bandı).
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§29 (§29: tam kod okuması, yuvarlama toleransı 2e-4, CLI `--etiket-olcegi`, 44 durma = kat planı olmayan paftalar).
@@ -15,7 +15,7 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 - GT (H01, §25): dikey 38/38, sınıf 38/38 (TBDY 2018 7.6.1.2); kiriş ham 53/24/1; kullanıcı 24 FP’yi gerçek kiriş/konsol onayladı → 77/0/1 (yanlılık notu §25).
 - G09 (§26, KAPSAM DIŞI: başka ülke; hedef Türkiye+Avrupa): dikey 25/25, sınıf 8/25, kiriş 46/0/17; buna göre ayar yok. Sıradaki holdout: başka ofisten TR/AB paftası.
 - P047 (§27–§28, farklı TR ofisi, inceleme modu): düzeltmelerde kullanıldı → ARTIK HOLDOUT DEĞİL. Düzeltilmiş GT: dikey 25/25, sınıf 25/25, kiriş 38/0/0.
-  Açık kararlar (kullanıcı): `temizle` uç yakalama/silme opt-in; ölü `isleyici.py` silinsin mi. GUI üç dilli (gui/dil.py TR, gui/dil_de.py DE; testler SCA_DIL=en). Motor iletileri pafta/dil.py `_m/_mf` + pafta/dil_en.py (varsayılan tr; SCA_MOTOR_DILI; GUI kendi dilini verir; de→en düşer). Terimler docs/terim_sozlugu.md. Yönetmelik profili pafta/yonetmelik.py: TBDY2018 varsayılan, EN1998-1 deneysel (maddeler BS EN 1998-1:2004 metninden okundu; EN 1992-1-1 metnine ulaşılamadı; Avrupa GT yok). Tam 6,0 oran = PERDE_ADAYI (kullanıcı kararı).
+  Açık kararlar (kullanıcı): `temizle` uç yakalama/silme opt-in; ölü `isleyici.py` silinsin mi. GUI yedi dilli (gui/dil.py TR, gui/dil_de|fr|it|es|sv.py; testler SCA_DIL=en; fr/it/es/sv'de motor iletileri İngilizce). Motor iletileri pafta/dil.py `_m/_mf` + pafta/dil_en.py (varsayılan tr; SCA_MOTOR_DILI; GUI kendi dilini verir; de→en düşer). Terimler docs/terim_sozlugu.md. Yönetmelik profili pafta/yonetmelik.py: TBDY2018 varsayılan, EN1998-1 deneysel (maddeler BS EN 1998-1:2004 metninden okundu; EN 1992-1-1 metnine ulaşılamadı; Avrupa GT yok). Tam 6,0 oran = PERDE_ADAYI (kullanıcı kararı).
 - 128 pafta toplu koşu: `$CLAUDE_JOB_DIR` betikleri geçici; sonuçlar `dogrulama/tum_paftalar_20261206/sonuclar_v*.jsonl`.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
 

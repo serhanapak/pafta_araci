@@ -16,7 +16,7 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 | 128 pafta | 84 analiz, 44 doğru durma (kat planı değil), 0 kaynak değişimi | §24, §29 |
 | AB paftaları | İspanya 4 kat planında betonarme kolon 67/67, yanlış 0 (yazar etiketleriyle; birim kullanıcıdan); artık saf holdout değil | §30–§35 |
 | EN 1998-1 profili | maddeler resmî metinden; Avrupa GT'si yok → deneysel | `pafta/yonetmelik.py` |
-| Arayüz | TR/EN/DE, dil anında değişir; canlı çökme taraması temiz | §29, commit b051743 |
+| Arayüz | TR/EN/DE/FR/IT/ES/SV, dil anında değişir; canlı çökme taraması temiz | §29, commit b051743 |
 | Dağıtım | yok (kaynaktan çalışıyor) | — |
 
 ## P0: doğruluk ve ölçüm (bunlar olmadan iddia yok)
@@ -61,8 +61,9 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d). Önce çizgi aralığı/etiket farkını anla.
 - [ ] **Kiriş gürültüsü** (P001: 236 belirsiz aday) ve eşleşmeyen kiriş etiketleri (§37 a).
 - [ ] **Aplikasyon paftası: 1/50 plan + 1/25 detay aynı katmanda** (§37 c), bölgesiz analizde çift sayım.
-- [ ] **Arayüz dilleri: Fransızca, İtalyanca, İspanyolca, İsveççe** (kullanıcı isteği 2026-12-07). Terimler
-  `docs/terim_sozlugu.md` doğrulanmış tablodan; İsveççe için resmî kaynak (SS-EN / Boverket) bulunmalı.
+- [x] (2026-12-07) **Arayüz dilleri: Fransızca, İtalyanca, İspanyolca, İsveççe.** `gui/dil_fr|it|es|sv.py`, 549/549 metin,
+  yer tutucu ve sabit terim testleri, menüden geçiş testi. Motor iletileri bu dillerde İngilizce (katalog yok).
+  Açık: ana dili konuşan mühendis incelemesi; İsveççe pelare/vägg için resmî metin (Boverket PDF'i otomatik indirmeyi engelliyor).
 
 ## P1: ürün (CV'de "çalışan program" göstermek için)
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
@@ -82,7 +83,6 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] EN 1998-1 profili için Avrupa GT'si (E04–E10 EHE; saf Eurocode paftası hâlâ aranıyor:
   "Schalplan dwg", "plan de coffrage dwg", "pianta carpenteria dwg").
 - [ ] EN 1992-1-1 maddeleri (metne erişilemedi; resmî metinden doğrulanmadan ekleme).
-- [ ] Yeni dil (İspanyolca/İtalyanca/Fransızca arayüz) — yalnız kaynaklı terimlerle.
 - [ ] Öğrenen öneri modeli: ancak 5+ ofisten binlerce onaylı örnek birikince; kural motorunu ezmez,
   holdout'ta kazanırsa "öneri" olarak açılır.
 
