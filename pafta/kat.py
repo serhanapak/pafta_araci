@@ -21,7 +21,7 @@ from pafta.blok import blok_tani
 from pafta.kolon import KolonOlcuDurumu, kolonlari_isle
 from pafta.kiris import kirisleri_isle
 from pafta.aks import akslari_isle, kaynak_akslari_oku
-from pafta.perde import perdeleri_isle, perde_orani_sinifla, _geometri_ayni
+from pafta.perde import perdeleri_isle, perde_orani_sinifla, perde_orani_tam_alti, TAM_ALTI_GEREKCESI, _geometri_ayni
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
@@ -723,8 +723,8 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         oran = k.uzun_kenar/k.kisa_kenar if exact else None
         if not exact:
             sinif, neden = 'BELIRSIZ', 'Kesit ölçüsü doğrulanamadı'
-        elif perde_orani_sinifla(k.kisa_kenar, k.uzun_kenar) == 'SINIRDA_BELIRSIZ':
-            sinif, neden = 'SINIRDA_BELIRSIZ', 'Ölçülen oran 6.0 ±0.001 manuel geometrik inceleme bandında; perde adayı otomatik kesinleştirilmedi'
+        elif perde_orani_tam_alti(k.kisa_kenar, k.uzun_kenar):
+            sinif, neden = 'PERDE_ADAYI', f'Doğrulanmış kesit; {TAM_ALTI_GEREKCESI}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı'
         elif _perde_orani_adayi(k.kisa_kenar, k.uzun_kenar):
             sinif, neden = 'PERDE_ADAYI', 'Doğrulanmış kesit oranı en az 6; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı'
         elif oran >= 3:

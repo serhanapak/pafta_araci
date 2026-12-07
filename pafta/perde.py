@@ -23,29 +23,37 @@ from pafta.geometri import (
 from ortak import katmandakiler, merkez
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
-# Eşik çevresindeki bu bant yalnız manuel geometrik inceleme içindir; CAD
-# koordinat hassasiyeti, ölçüm belirsizliği veya yönetmelik toleransı değildir.
+# TBDY 2018 7.6.1.2: perde, uzun kenarının kalınlığa oranı "en az altı" olan
+# düşey elemandır. 6.0 ±0.001 bandındaki ölçülen oran (ör. 25/150 çizimi, DWG
+# köşe yuvarlaması ≤2e-4 ile) tam 6 sayılır ve perde adayıdır (kullanıcı
+# kararı 2026-12-07; önceden SINIRDA_BELIRSIZ olarak insana bırakılıyordu).
 PERDE_ORAN_BELIRSIZLIK_BANDI = 0.001
+TAM_ALTI_GEREKCESI = (
+    "ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")"
+)
+
+
+def perde_orani_tam_alti(kisa, uzun):
+    """True when the measured ratio is within the band around exactly 6."""
+    if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
+        return False
+    ratio = uzun / kisa
+    # Compare against the same computed endpoints used by callers/tests so
+    # decimal endpoint values are included consistently despite binary floats.
+    return (6.0 - PERDE_ORAN_BELIRSIZLIK_BANDI) <= ratio <= (6.0 + PERDE_ORAN_BELIRSIZLIK_BANDI)
 
 
 def perde_orani_sinifla(kisa, uzun):
-    """Return a geometric candidate outside the inclusive manual-review band.
+    """Geometric wall candidate when the ratio is at least 6 (band: exactly 6).
 
-    The band is a review policy, not a claim about coordinate or measurement
-    accuracy and not a regulatory tolerance.
+    Returns ``"PERDE_ADAYI"`` or ``None``; never a regulatory verdict.
     """
     if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
         return None
     ratio = uzun / kisa
     if not math.isfinite(ratio):
         return None
-    alt_sinir = 6.0 - PERDE_ORAN_BELIRSIZLIK_BANDI
-    ust_sinir = 6.0 + PERDE_ORAN_BELIRSIZLIK_BANDI
-    # Compare against the same computed endpoints used by callers/tests so
-    # decimal endpoint values are included consistently despite binary floats.
-    if alt_sinir <= ratio <= ust_sinir:
-        return "SINIRDA_BELIRSIZ"
-    return "PERDE_ADAYI" if ratio > ust_sinir else None
+    return "PERDE_ADAYI" if ratio >= 6.0 - PERDE_ORAN_BELIRSIZLIK_BANDI else None
 
 
 @dataclass
@@ -400,9 +408,9 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                             existing["kaynak_iliskileri"].append(rel)
                         return
                 reason = (
-                    "Kapalı dikdörtgenin doğrulanmış ham geometri oranı 6 eşiğini aşıyor; fiziksel eleman türü belirlenmedi"
-                    if rectangle_class == "PERDE_ADAYI" else
-                    f"Kapalı dikdörtgenin oranı 6.0 ±{PERDE_ORAN_BELIRSIZLIK_BANDI:g} manuel geometrik inceleme bandında"
+                    f"Kapalı dikdörtgenin {TAM_ALTI_GEREKCESI}; fiziksel eleman türü belirlenmedi"
+                    if perde_orani_tam_alti(short, long) else
+                    "Kapalı dikdörtgenin doğrulanmış ham geometri oranı en az 6; fiziksel eleman türü belirlenmedi"
                 )
                 record = {key: value for key, value in shape.items() if key != "koseler"}
                 record.update({
@@ -744,10 +752,10 @@ def _bilgi_uret(entity, layer, insert_context=None):
         center = (sum(p[0] for p in points) / 4, sum(p[1] for p in points) / 4)
         ratio = long / short
         classification = perde_orani_sinifla(short, long)
-        if classification == "PERDE_ADAYI":
+        if classification == "PERDE_ADAYI" and perde_orani_tam_alti(short, long):
+            reason = f"Dünya düzleminde doğrulanmış dikdörtgen sınır; {TAM_ALTI_GEREKCESI}; yalnız geometrik aday"
+        elif classification == "PERDE_ADAYI":
             reason = "Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı en az 6; yalnız geometrik aday"
-        elif classification == "SINIRDA_BELIRSIZ":
-            reason = f"Oran 6.0 ±{PERDE_ORAN_BELIRSIZLIK_BANDI:g} manuel geometrik inceleme bandında; otomatik perde adayı olarak kesinleştirilmedi"
         else:
             reason = "Doğrulanmış sınırın oranı geometrik perde adaylığı için 6'nın altında"
         axis = _dikdortgen_uzun_eksen(points, short, long)
