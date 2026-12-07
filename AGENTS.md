@@ -1,5 +1,7 @@
 # AGENTS.md — SCA (Structural CAD Analyzer) için ajan rehberi
 
+> Devir: önce `CLAUDE.md` içindeki "KALDIĞIMIZ YER" bölümünü oku; kullanıcıyla Türkçe konuş.
+
 Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse
 `CLAUDE.md` geçerlidir. Kullanıcıyla Türkçe konuş; övgü yok, açık ve dürüst eleştiri istenir.
 

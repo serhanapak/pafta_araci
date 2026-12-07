@@ -4,9 +4,26 @@ Yeni oturumda önce bunu, sonra `docs/yol_haritasi.md` (sıradaki işler), `docs
 Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 `TASKS.md` (158 KB) tarihsel günlüktür; bütünüyle okuma, yalnız ilgili başlığı `grep` ile bul.
 
+## KALDIĞIMIZ YER (devir notu, 2026-12-07 gece; yeni hesap/Codex buradan başlasın)
+- Kullanıcıyla HEP TÜRKÇE konuş. Öncelik MOTOR doğruluğu (kolon/perde/kiriş), hedef TÜM paftalarda doğru sonuç;
+  CI maili/paketleme ikincil. Kullanıcı AutoCAD'de bakıp yazıyla cevaplar: şüpheli elemanı kelimeyle tarif et (LISP yok).
+- Araçlar (özel, git dışı): `dogrulama/araclar/OKU.md`. 128 pafta: `surucu.py sonuclar_vN.jsonl`, sonra
+  `dogrulama/araclar/v_kars.py sonuclar_v(N-1).jsonl sonuclar_vN.jsonl`. Her farkı açıkla; açıklanamayanı geri al.
+- Son ölçüm: v14 (perde çifti + perde katmanı etiketten + L köşe). v13'te G06 yanlış katman seçiyordu
+  (6/84 oy) → `MIN_ETIKET_PAYI = 0.5` eklendi; v14 sonucunu v12 ile karşılaştır, `docs/teknik_denetim` §39'a yaz.
+- Açık motor işleri (öncelik sırası):
+  1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
+     etiket/kolon sınırlarında bölmek gerek. Kullanıcı cevabı bekleniyor: `dogrulama/manuel_kontrol_20261207/`.
+  2. P008 etiketsiz PERDE_ADAYI; aplikasyon paftasında 1/50 plan + 1/25 detay çift sayımı (§37 c).
+  3. İsveççe katman adları: PELARE (kolon), BALK/BALKAR (kiriş) eklenecek; VÄGG eklenmeyecek (her duvar, MURO gibi).
+  4. Hız: `link_hatch_and_carrier_evidence`, `_tekrarlanan_dar_cizgi_alani_kaniti`, ezdxf okuma/kayıt.
+  5. TR holdout T04–T15 ile bağımsız ölçüm (bunlara göre ayar YAPMA).
+- Paketleme: `paketleme/sca.spec` (PyInstaller venv'de kurulu), macOS .app çalışıyor. `paketleme/paket.yml`
+  Windows/Linux CI; GitHub token'ında `workflow` izni yok, açılırsa `.github/workflows/`'a taşı.
+
 ## Güncel durum (2026-12-07, 5. tur; §30 Avrupa katman sözlüğü + İspanya paftaları E04–E10)
 - `main`: PR #2 2026-12-06 merge edildi. Açık iş dalı `gt/h01-olcum` (main'e push/PR yok; kullanıcı söyleyince). Push kullanıcı onayıyla.
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1416 passed (~27 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈4 dk (§39 sonrası 238 s); 128 pafta ≈19 dk.
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1436 passed (~25 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈4 dk (§39 sonrası 238 s); 128 pafta ≈19 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
 - Kullanıma hazırlık özeti: `docs/kullanima_hazirlik_20261207.md` (açık kararlar dahil: tam 6,0 oran bandı).
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§29 (§29: tam kod okuması, yuvarlama toleransı 2e-4, CLI `--etiket-olcegi`, 44 durma = kat planı olmayan paftalar).
