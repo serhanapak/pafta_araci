@@ -1,0 +1,42 @@
+{
+  "TR": {
+    "dosya": "demo_TR.dxf",
+    "birim": "cm",
+    "kolon": 18,
+    "perde": 2,
+    "kiris": 31,
+    "kolon_katmani": "KOLON",
+    "kiris_katmani": "KIRIS",
+    "perde_katmani": "PERDE"
+  },
+  "IT": {
+    "dosya": "demo_IT.dxf",
+    "birim": "cm",
+    "kolon": 18,
+    "perde": 2,
+    "kiris": 31,
+    "kolon_katmani": "PILASTRI",
+    "kiris_katmani": "TRAVI",
+    "perde_katmani": "SETTI"
+  },
+  "ES": {
+    "dosya": "demo_ES.dxf",
+    "birim": "m",
+    "kolon": 18,
+    "perde": 2,
+    "kiris": 31,
+    "kolon_katmani": "PILARES",
+    "kiris_katmani": "VIGAS",
+    "perde_katmani": "MUROS-HA"
+  },
+  "SV": {
+    "dosya": "demo_SV.dxf",
+    "birim": "mm",
+    "kolon": 18,
+    "perde": 2,
+    "kiris": 31,
+    "kolon_katmani": "PELARE",
+    "kiris_katmani": "BALK",
+    "perde_katmani": "K-BETONGVAGG"
+  }
+}

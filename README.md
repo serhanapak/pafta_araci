@@ -197,6 +197,17 @@ or `SCA_DIL=de`. Engine messages (reasons, findings) follow the interface: Turki
 or technical English (German interface: English engine messages for now). The
 command line and JSON reports stay Turkish unless `SCA_MOTOR_DILI=en` is set.
 
+### Demo plans (no private data)
+
+```bash
+python ornek_pafta/demo/uret.py   # four formwork plans: TR, IT, ES, SV drafting conventions
+python ornek_pafta/demo/kos.py    # runs the engine and prints the result next to the known answer
+```
+
+The plans are generated, so the answer is known (18 columns, 2 walls, 31 beams each). They show
+behaviour on clean drafting, not accuracy on real sheets. Current result: TR and IT complete; ES and SV
+find all columns and beams but no walls (their wall layers and tags are not recognised yet).
+
 ## Design
 
 ```

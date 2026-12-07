@@ -17,7 +17,7 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
 
 - `$INSUNITS` ve çizim geometrisini birlikte değerlendirerek desteklenen (`mm`, `cm`, `m`) birimi seçmeye çalışır; kanıt yetersiz veya çelişkiliyse otomatik analizi durdurur. Kullanıcı tarafından verilen özel ölçek kalibrasyonu ayrı bir varsayımdır; fiziksel doğrulama sayılmaz. Eski R12 (`AC1009`) veya eksik tablolu DXF dosyalarını `AC1015` sürümüne kurtarabilir.
 - Farklı ofis standartlarındaki katman adlarını (`KOLON`, `COLUMN`, `z9-COL`, `STUP`, `KIRIS`, `BEAM`, `GREDA`, `PERDE`, `WALL`, `AKS`, `GRID` vb.) eşleştirir.
-- Açık kalmış kolon poligonlarını kapatır, üst üste binmiş mükerrer çizgileri eler, `CIRCLE` ve `INSERT` blok kolonlarını okur.
+- Uçları tolerans içinde birleşen açık kolon poligonlarını kapatır (uçları uzak olanlar açık kalır ve uyarı verilir), üst üste binmiş mükerrer çizgileri eler, `CIRCLE` ve `INSERT` blok kolonlarını okur.
 - Paralel çift kiriş çizgilerinden ve kapalı poligon kesitlerden kiriş merkez ekseni (`KIRIS_EKSEN`), perde poligonlarından perde ekseni (`PERDE_EKSEN`) üretir.
 - Kaynak çizimdeki desteklenen aks geometrilerini okur. Kaynak aks yoksa kolon merkezlerinden türetilen referansları ayrı ve doğrulanmamış olarak raporlar; bunları kaynak aks sayısına veya doğrulanmış açıklık hesabına katmaz.
 - **Ölçeği çizimin kendisinden okur.** Birçok pafta kağıt ölçeğinde çizilir (metre
@@ -144,6 +144,17 @@ Belirli bir çizim standardında aks, balon ve etiket katmanları farklıysa,
 Python API'sindeki `aks_etiket_katman_profili={"GRID_MAIN": ("GRID_SYMBOL", "GRID_LABEL")}`
 seçeneğiyle bu katman ilişkisi açıkça verilebilir. Varsayılan motor bu tür
 katman adı eşleşmelerini tahmin etmez.
+
+### Demo paftalar (özel veri yok)
+
+```bash
+python ornek_pafta/demo/uret.py   # dört kalıp planı: TR, IT, ES, SV çizim alışkanlıkları
+python ornek_pafta/demo/kos.py    # motoru çalıştırır, sonucu bilinen cevabın yanına yazar
+```
+
+Paftalar üretildiği için cevap bilinir (her birinde 18 kolon, 2 perde, 31 kiriş). Temiz çizimde davranışı
+gösterir, gerçek paftalardaki doğruluğu değil. Şu anki sonuç: TR ve IT tam; ES ve SV'de kolon ve kirişlerin
+hepsi bulunuyor, perdeler bulunmuyor (perde katmanı ve etiketi henüz tanınmıyor).
 
 ## Test
 
