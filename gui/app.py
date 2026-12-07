@@ -846,6 +846,24 @@ def _technical_icon(kind: str, color: QColor) -> QIcon:
 _LABEL_FONT: QFont | None = None
 
 
+
+def _message_box(icon, parent, title, text, buttons=None, default=None):
+    """QMessageBox drawn by Qt instead of the native macOS NSAlert.
+
+    On macOS 27 with Qt 6.12 every native NSAlert raised an AppKit exception
+    during layout and terminated the process (crash reports 2026-12-07:
+    _crashOnException <- NSAlert runModal <- QMessageBox.information), e.g.
+    on changing the language or opening Help. Same arguments as the static
+    QMessageBox functions; returns the clicked standard button.
+    """
+    if buttons is None:
+        buttons = QMessageBox.StandardButton.Ok
+    box = QMessageBox(icon, title, text, buttons, parent)
+    box.setOption(QMessageBox.Option.DontUseNativeDialog, True)
+    if default is not None:
+        box.setDefaultButton(default)
+    return QMessageBox.StandardButton(box.exec())
+
 def _label_font() -> QFont:
     global _LABEL_FONT
     if _LABEL_FONT is None:
@@ -2807,7 +2825,7 @@ class MainWindow(QMainWindow):
         self._load_worker.start()
 
     def _drawing_load_failed(self, message: str):
-        QMessageBox.critical(self, _t("CAD drawing could not be opened"), message)
+        _message_box(QMessageBox.Icon.Critical, self, _t("CAD drawing could not be opened"), message)
         self.statusBar().showMessage(_t("CAD load failed"), 8000)
 
     def _drawing_load_finished(self):
@@ -3144,7 +3162,7 @@ class MainWindow(QMainWindow):
         if target.suffix.lower() != ".dxf":
             target = target.with_suffix(".dxf")
         if self._file_path and target.resolve() == Path(self._file_path).resolve():
-            QMessageBox.warning(self, _t("Separate output required"), _t("The source drawing cannot be used as the analysis output target."))
+            _message_box(QMessageBox.Icon.Warning, self, _t("Separate output required"), _t("The source drawing cannot be used as the analysis output target."))
             return
         temporary = None
         try:
@@ -3157,7 +3175,7 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-            QMessageBox.critical(self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
 
     def _export_element_list(self):
         if self._last_report is None:
@@ -3175,7 +3193,7 @@ class MainWindow(QMainWindow):
         try:
             count = eleman_listesi_yaz(self._last_report, target)
         except OSError as exc:
-            QMessageBox.critical(self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
             return
         self.statusBar().showMessage(_tf("{0} elements written to {1}", count, target), 8000)
 
@@ -3217,7 +3235,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, lambda: self._start_analysis(whole_plan=rerun))
 
     def _ask_label_scale(self, text: str) -> bool:
-        answer = QMessageBox.question(
+        answer = _message_box(QMessageBox.Icon.Question, 
             self, _t("Scale found in column labels"), text,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
@@ -4041,10 +4059,10 @@ class MainWindow(QMainWindow):
         try:
             arayuz_dili.dili_kaydet(code)
         except Exception as exc:  # noqa: BLE001 - a preference failure must not disturb analysis
-            QMessageBox.warning(self, _t("Language / Dil"), str(exc))
+            _message_box(QMessageBox.Icon.Warning, self, _t("Language / Dil"), str(exc))
             return
         if code != arayuz_dili.DIL:
-            QMessageBox.information(
+            _message_box(QMessageBox.Icon.Information, 
                 self, _t("Language / Dil"),
                 _t("The interface language was saved and applies the next time the application starts.", code))
 
@@ -4062,7 +4080,7 @@ class MainWindow(QMainWindow):
         text = (
             _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, metrics.get('modelspace_entities', 0), metrics.get('display_entities', 0), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
         )
-        QMessageBox.information(self, _t("Drawing information"), text)
+        _message_box(QMessageBox.Icon.Information, self, _t("Drawing information"), text)
 
     def fit_drawing(self, bounds: QRectF | None = None):
         target = bounds or self._drawing_bounds
@@ -4180,7 +4198,7 @@ class MainWindow(QMainWindow):
         self.results_filter.selectAll()
 
     def _show_quick_start(self) -> None:
-        QMessageBox.information(self, _t("Quick start"), _t(
+        _message_box(QMessageBox.Icon.Information, self, _t("Quick start"), _t(
             "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n"
             "2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region "
             "and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n"
@@ -4191,7 +4209,7 @@ class MainWindow(QMainWindow):
             "Every class is a candidate found from geometry and labels; an engineer checks it before use."))
 
     def _show_shortcuts(self) -> None:
-        QMessageBox.information(self, _t("Keyboard and mouse"), _t(
+        _message_box(QMessageBox.Icon.Information, self, _t("Keyboard and mouse"), _t(
             "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\n"
             "Middle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\n"
             "Double-click a result  zoom to the element\nF1  quick start\nCtrl+Q  quit"))

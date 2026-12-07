@@ -204,3 +204,30 @@ def test_katman_yalitma(tmp_path):
     assert w._layer_checked == {"KOLON": True, "KIRIS": True, "YAZI": False}
     w.close()
     assert app is not None
+
+
+def test_mesaj_kutulari_yerel_macos_uyarisini_kullanmaz():
+    """Native NSAlert crashed the app on macOS 27 (language change, Help)."""
+    import re
+    kaynak = (KOK / "gui" / "app.py").read_text(encoding="utf-8")
+    kod = re.sub(r'""".*?"""', "", kaynak, flags=re.S)
+    assert not re.search(r"QMessageBox\.(information|warning|critical|question|about)\(", kod)
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from gui.app import _message_box
+    app = QApplication.instance() or QApplication([])
+    goruldu = []
+
+    def kapat():
+        kutu = QApplication.activeModalWidget()
+        goruldu.append(kutu.testOption(QMessageBox.Option.DontUseNativeDialog))
+        kutu.done(QMessageBox.StandardButton.No)
+
+    QTimer.singleShot(0, kapat)
+    cevap = _message_box(QMessageBox.Icon.Question, None, "t", "m",
+                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                         QMessageBox.StandardButton.No)
+    assert goruldu == [True]
+    assert cevap == QMessageBox.StandardButton.No
+    assert app is not None
