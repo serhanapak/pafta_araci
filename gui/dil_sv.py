@@ -5,6 +5,26 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 SV = {
+    'Theme':
+        'Tema',
+    'Follow the system':
+        'Följ systemet',
+    'Light':
+        'Ljust',
+    'Dark':
+        'Mörkt',
+    'The file was not found. It may have been moved, renamed or deleted.':
+        'Filen hittades inte. Den kan ha flyttats, bytt namn eller tagits bort.',
+    'The file cannot be read: no permission. Copy it to a folder you own and open the copy.':
+        'Filen kan inte läsas: behörighet saknas. Kopiera den till en egen mapp och öppna kopian.',
+    'Not enough memory to read this drawing. Close other programs, or save only the needed plan to a new file.':
+        'Det finns inte tillräckligt med minne för ritningen. Stäng andra program eller spara bara den plan som behövs i en ny fil.',
+    'The DWG file could not be read. Save it as DXF in your CAD program (or run AUDIT / RECOVER first) and open the DXF.':
+        'DWG-filen kunde inte läsas. Spara den som DXF i ditt CAD-program (kör vid behov först AUDIT / RECOVER) och öppna DXF-filen.',
+    'The file is damaged or is not a DXF drawing. Run AUDIT / RECOVER in your CAD program, save it again and retry.':
+        'Filen är skadad eller inte en DXF-ritning. Kör AUDIT / RECOVER i ditt CAD-program, spara om och försök igen.',
+    'Technical detail:':
+        'Teknisk detalj:',
     "\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n":
         "\nDWG-läsare: ACadSharp {0}; status {1}; meddelanden {2}; granskning krävs={3}\n",
     " Cancellation requested for the running analysis.":

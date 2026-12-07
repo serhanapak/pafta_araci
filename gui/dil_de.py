@@ -5,6 +5,26 @@ Maßstab, Kalibrierung). Not yet reviewed by a native-speaking engineer.
 """
 
 DE = {
+    'Theme':
+        'Design',
+    'Follow the system':
+        'System folgen',
+    'Light':
+        'Hell',
+    'Dark':
+        'Dunkel',
+    'The file was not found. It may have been moved, renamed or deleted.':
+        'Die Datei wurde nicht gefunden. Sie wurde möglicherweise verschoben, umbenannt oder gelöscht.',
+    'The file cannot be read: no permission. Copy it to a folder you own and open the copy.':
+        'Die Datei kann nicht gelesen werden: keine Berechtigung. Kopieren Sie sie in einen eigenen Ordner und öffnen Sie die Kopie.',
+    'Not enough memory to read this drawing. Close other programs, or save only the needed plan to a new file.':
+        'Nicht genug Arbeitsspeicher für diese Zeichnung. Schließen Sie andere Programme oder speichern Sie nur den benötigten Plan in eine neue Datei.',
+    'The DWG file could not be read. Save it as DXF in your CAD program (or run AUDIT / RECOVER first) and open the DXF.':
+        'Die DWG-Datei konnte nicht gelesen werden. Speichern Sie sie in Ihrem CAD-Programm als DXF (ggf. zuerst PRÜFUNG / WIEDERHERST) und öffnen Sie die DXF.',
+    'The file is damaged or is not a DXF drawing. Run AUDIT / RECOVER in your CAD program, save it again and retry.':
+        'Die Datei ist beschädigt oder keine DXF-Zeichnung. Führen Sie in Ihrem CAD-Programm PRÜFUNG / WIEDERHERST aus, speichern Sie neu und versuchen Sie es erneut.',
+    'Technical detail:':
+        'Technisches Detail:',
     "\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n":
         "\nDWG-Leser: ACadSharp {0}; Status {1}; Hinweise {2}; Prüfung erforderlich={3}\n",
     " Cancellation requested for the running analysis.":

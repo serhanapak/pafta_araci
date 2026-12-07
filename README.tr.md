@@ -148,7 +148,7 @@ katman adı eşleşmelerini tahmin etmez.
 ## Test
 
 ```bash
-pytest              # 768 birim ve sentetik regresyon testi (~22 s)
+pytest              # birim ve sentetik regresyon testleri (yaklaşık 1.450, ~30 s)
 pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri yoksa atlanır)
 ```
 

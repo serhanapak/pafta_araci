@@ -55,6 +55,8 @@ I risultati sono **candidati**. Non usateli per il progetto, i computi o decisio
 - **A destra: Proprietà:** dettagli dell'oggetto o del risultato selezionato.
 - **In basso: Risultati dell'analisi:** riepilogo, elenco degli elementi, rilievi. Ctrl+F cerca nei risultati.
 - **Barra di stato:** coordinate del puntatore (unità grezze del disegno), stato dell'unità, area scelta, file aperto.
+- **Vista → Tema:** colori della finestra *Segui il sistema*, *Chiaro* o *Scuro*; la scelta viene salvata. Lo sfondo scuro/bianco dell'area di disegno è un'opzione separata.
+- **Primo avvio:** al primo avvio la *Guida rapida* viene mostrata una volta; in seguito si trova nel menu *Aiuto*.
 
 ## 4. Aprire un disegno
 

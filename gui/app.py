@@ -39,7 +39,7 @@ from gui.dil import _t, _tf
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
-from PySide6.QtGui import QAction, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
+from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -1577,6 +1577,8 @@ class AnalysisWorker(QThread):
         self._cancel_requested = threading.Event()
         self._temp_owner = None
         self.output_dxf_path: str | None = None
+        from pafta.dil import etkin_dil
+        self.engine_language = etkin_dil()
 
     def request_cancel(self):
         """Request cancellation at a safe engine-stage boundary."""
@@ -1593,6 +1595,13 @@ class AnalysisWorker(QThread):
         return True
 
     def run(self):
+        # The engine writes its reasons in the language of the analysis's
+        # start, whatever happens to the process-wide default meanwhile.
+        from pafta.dil import dil_baglami
+        with dil_baglami(self.engine_language):
+            self._run()
+
+    def _run(self):
         owner = None
         try:
             from pafta.kat import KatPaftasi
@@ -1875,6 +1884,29 @@ def _collect_display(doc, cancelled=lambda: False) -> _DisplayBuild:
     return _DisplayBuild(records, per_layer_paths, texts, unsupported, layer_counts, source_counts)
 
 
+def _load_error_text(exc: BaseException) -> str:
+    """What went wrong and what to do, in the interface language; then the detail.
+
+    The technical line is kept so a bug report still names the exception.
+    """
+    detail = f"{type(exc).__name__}: {exc}"
+    text = str(exc)
+    name = type(exc).__name__
+    if isinstance(exc, FileNotFoundError):
+        advice = _t("The file was not found. It may have been moved, renamed or deleted.")
+    elif isinstance(exc, PermissionError):
+        advice = _t("The file cannot be read: no permission. Copy it to a folder you own and open the copy.")
+    elif isinstance(exc, MemoryError):
+        advice = _t("Not enough memory to read this drawing. Close other programs, or save only the needed plan to a new file.")
+    elif name == "DwgDonusumHatasi":
+        advice = _t("The DWG file could not be read. Save it as DXF in your CAD program (or run AUDIT / RECOVER first) and open the DXF.")
+    elif name == "DXFStructureError" or "is not a DXF file" in text:
+        advice = _t("The file is damaged or is not a DXF drawing. Run AUDIT / RECOVER in your CAD program, save it again and retry.")
+    else:
+        return detail
+    return f"{advice}\n\n{_t('Technical detail:')} {detail}"
+
+
 class DrawingLoadWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
@@ -1957,7 +1989,7 @@ class DrawingLoadWorker(QThread):
                 reader_owner.cleanup()
             if snapshot_owner is not None:
                 snapshot_owner.cleanup()
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            self.failed.emit(_load_error_text(exc))
 
     def release_output(self):
         if self._reader_owner is not None:
@@ -2303,6 +2335,16 @@ class MainWindow(QMainWindow):
         background_action.setStatusTip(background_action.toolTip())
         background_action.toggled.connect(self._set_white_background)
         view_menu.addAction(background_action)
+        theme_menu = view_menu.addMenu(_t("Theme"))
+        theme_group = QActionGroup(self)
+        current_theme = _saved_theme()
+        for code, label in (("system", _t("Follow the system")), ("light", _t("Light")), ("dark", _t("Dark"))):
+            action = QAction(label, self)
+            action.setCheckable(True)
+            action.setChecked(code == current_theme)
+            action.triggered.connect(lambda _checked=False, code=code: _choose_theme(code))
+            theme_group.addAction(action)
+            theme_menu.addAction(action)
         view_menu.addSeparator()
         info_action = QAction(_t("Drawing information…"), self)
         info_action.triggered.connect(self._show_drawing_info)
@@ -2988,7 +3030,7 @@ class MainWindow(QMainWindow):
         self._source_sha256 = source_digest
         self._dxf_version = str(doc.dxfversion)
         self._unit_code = doc.header.get("$INSUNITS")
-        self._set_unit_status(_tf("UNIT UNVERIFIED · DXF $INSUNITS={0} ({1}); header metadata does not verify physical units", self._unit_code, _header_unit(self._unit_code)))
+        self._set_unit_status(_tf("UNIT UNVERIFIED · DXF $INSUNITS={0} ({1}); header metadata does not verify physical units", self._unit_code, _header_unit(self._unit_code)), warning=True)
         model = doc.modelspace()
         display = rest[1] if len(rest) > 1 and rest[1] is not None else _collect_display(doc)
         self._unsupported.update(display.unsupported)
@@ -3415,13 +3457,13 @@ class MainWindow(QMainWindow):
         self.results_table.setRowCount(0)
         if "BirimBelirsizHatasi" in message and "Kalibrasyon" in message:
             self._append_result_row(_t("Calibration"), _t("Analysis stopped"), "CALIBRATION INVALID", "", message)
-            self._set_unit_status(_t("UNIT: CALIBRATION INCONSISTENT — analysis stopped"))
+            self._set_unit_status(_t("UNIT: CALIBRATION INCONSISTENT — analysis stopped"), warning=True)
             self.statusBar().showMessage(_t("Analysis stopped: calibration references conflict or are insufficient"), 10000)
         elif "BirimBelirsizHatasi" in message:
             details = (_t("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
                        "when appropriate; the resulting report will retain the conflict warning. ") + message)
             self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), "UNIT AMBIGUOUS", "", details)
-            self._set_unit_status(_t("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred"))
+            self._set_unit_status(_t("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred"), warning=True)
             self.statusBar().showMessage(_t("Analysis stopped: unit could not be selected safely"), 10000)
             suggestion = getattr(self._analysis_worker, "label_scale_suggestion", None)
             if suggestion is not None:
@@ -3430,7 +3472,7 @@ class MainWindow(QMainWindow):
                 self._offer_label_scale(suggestion, beam if beam is not None and beam.durum == "ONERI" else None)
         else:
             self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "", message)
-            self._set_unit_status(_t("Unit status unavailable — analysis failed"))
+            self._set_unit_status(_t("Unit status unavailable — analysis failed"), warning=True)
             self.statusBar().showMessage(_t("Analysis failed; details are in the results panel"), 8000)
         self.results_dock.show()
 
@@ -3459,7 +3501,11 @@ class MainWindow(QMainWindow):
         if report.geometrik_tolerans_birim_uyarisi:
             unit_details += _tf("; geometry matching tolerances: {0}", report.geometrik_tolerans_birim_uyarisi)
         unit_status = f"{_friendly_code(report.birim_secim_kaynagi)} · {_friendly_code(report.birim_durumu)}"
-        self._set_unit_status(_tf("UNIT: {0} · {1} · {2}", report.birim, unit_status, unit_details))
+        status_text = _tf("UNIT: {0} · {1} · {2}", report.birim, unit_status, unit_details)
+        folded = status_text.replace("İ", "i").casefold()
+        unit_warning = (bool({report.birim_secim_kaynagi, report.birim_durumu} & _UNIT_WARNING_CODES)
+                        or any(token in folded for token in _UNIT_WARNING_TOKENS))
+        self._set_unit_status(status_text, warning=unit_warning)
         self._append_result_row(_t("Unit"), report.birim,
                                 unit_status, "",
                                 unit_details,
@@ -3999,7 +4045,13 @@ class MainWindow(QMainWindow):
             self.properties.setItem(property_row, 1, QTableWidgetItem(_format_property(value)))
         self.props_dock.show()
 
-    def _set_unit_status(self, text: str):
+    def _set_unit_status(self, text: str, warning: bool | None = None):
+        """Show the unit status; ``warning`` comes from the caller's state.
+
+        Detecting a warning from words of the translated text missed it in
+        French, Italian, Spanish and Swedish (no tokens) and for an
+        inconsistent calibration. The word test is kept only as a fallback.
+        """
         self.unit_warning_label.setText(text)
         # Turkish capitals: "İ".casefold() is "i" + combining dot, so fold it first.
         lower = text.replace("İ", "i").casefold()
@@ -4016,7 +4068,8 @@ class MainWindow(QMainWindow):
             compact = text.split(" · DXF ")[0]
         self.unit_status_statusbar.setText(compact)
         self.unit_status_statusbar.setToolTip(text)
-        warning = any(token in lower for token in _UNIT_WARNING_TOKENS)
+        if warning is None:
+            warning = any(token in lower for token in _UNIT_WARNING_TOKENS)
         style = ("QLabel { color: #7a1f00; background: #ffd8b5; padding: 3px; }" if warning else
                  "QLabel { color: palette(text); padding: 3px; }")
         self.unit_warning_label.setStyleSheet(style)
@@ -4784,47 +4837,62 @@ _UNIT_WARNING_TOKENS = ("conflict", "ambiguous", "celiskili", "unverified", "unr
                         "widerspr", "einheit unklar", "ungeprüft", "ungeklärt")
 
 
-_FRIENDLY_CODES = {
-    "KOLON": _t("Column candidate"),
-    "PERDE_ADAYI": _t("Wall-type candidate"),
-    "KAYNAK_PAFTA_ADAYI": _t("Source drawing semantic candidate"),
-    "SINIRDA_BELIRSIZ": _t("Boundary review required"),
-    "BELIRSIZ": _t("Uncertain"),
-    "KESIN": _t("Exact geometry measurement"),
-    "YAKLASIK": _t("Approximate geometry measurement"),
-    "GEOMETRIK_CIFT": _t("Paired line geometry"),
-    "KAYNAKTA_ESLESTI": _t("Source drawing label matched"),
-    "YAZIM_HASSASIYETINDE_BELIRSIZ": _t("Section note within notation precision; unresolved"),
-    "KONTROL_EDILEMEDI": _t("Not checked"),
-    "DOGRULANDI": _t("Source relation resolved"),
-    "YAKINLIK_ADAYI": _t("Proximity candidate only"),
-    "D": _t("Vertical"),
-    "Y": _t("Horizontal"),
-    "BILGI": _t("Information"),
-    "UYARI": _t("Warning"),
-    "HATA": _t("Error"),
-    "DIKEY_ELEMAN_SINIFI_BELIRSIZ": _t("Vertical-element class requires review"),
-    "KAYNAK_HANDLE_BELIRSIZ": _t("Source handle unresolved"),
-    "BIRIM_SECIM_BASLIK_CELISKISI": _t("Selected unit conflicts with drawing header"),
-    "BIRIM_SECIM_GEO_CELISKISI": _t("Selected unit differs from geometric hypothesis"),
-    "BIRIM_KANITI_YETERSIZ": _t("Insufficient geometric evidence for selected unit"),
-    "BIRIM_SECIM_GEO_KANITI_CELISKILI": _t("Geometric unit evidence is conflicting"),
-    "BIRIM_BASLIK_UYUSMUYOR": _t("Drawing header and geometry disagree on units"),
-    "BIRIM_OLCEK_UYARISI": _t("Drawing scale requires unit review"),
-    "BOLGE_DISLANAN": _t("Some geometry was excluded by region policy"),
-    "KULLANICI_SECIMI": _t("User-selected unit"),
-    "OTOMATIK_GEOMETRI": _t("Automatic geometry-based selection"),
-    "KULLANICI_SECIMI_BASLIK_CELISKILI": _t("User-selected unit conflicts with header"),
-    "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI": _t("User-selected unit conflicts with header and geometry hypothesis"),
-    "KULLANICI_SECIMI_BASLIK_UYUMLU": _t("User-selected unit agrees with header"),
-    "KULLANICI_SECIMI_BASLIK_BELIRSIZ": _t("User-selected unit; header unit unknown"),
-    "OTOMATIK_GEOMETRI_BASLIK_UYUMLU": _t("Automatic geometry choice; header recognized"),
-    "OTOMATIK_GEOMETRI_BASLIK_YOK": _t("Automatic geometry choice; header unavailable"),
-    "DIKDORTGEN": _t("Rectangular contour"),
-    "L": _t("L-shaped contour"),
-    "U": _t("U-shaped contour"),
-    "T": _t("T-shaped contour"),
-}
+# Unit-status codes shown as a warning, in any interface language (the
+# codes are language-independent; these are the ones the English wording
+# already marked).
+_UNIT_WARNING_CODES = frozenset({
+    "BIRIM_SECIM_BASLIK_CELISKISI", "BIRIM_SECIM_GEO_KANITI_CELISKILI",
+    "KULLANICI_SECIMI_BASLIK_CELISKILI", "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI",
+})
+
+
+# Built per interface language: a module-level dict would keep the language
+# that was active at import after the user switches language.
+_FRIENDLY_CACHE: dict[str, dict[str, str]] = {}
+
+
+def _friendly_codes():
+    return {
+        "KOLON": _t("Column candidate"),
+        "PERDE_ADAYI": _t("Wall-type candidate"),
+        "KAYNAK_PAFTA_ADAYI": _t("Source drawing semantic candidate"),
+        "SINIRDA_BELIRSIZ": _t("Boundary review required"),
+        "BELIRSIZ": _t("Uncertain"),
+        "KESIN": _t("Exact geometry measurement"),
+        "YAKLASIK": _t("Approximate geometry measurement"),
+        "GEOMETRIK_CIFT": _t("Paired line geometry"),
+        "KAYNAKTA_ESLESTI": _t("Source drawing label matched"),
+        "YAZIM_HASSASIYETINDE_BELIRSIZ": _t("Section note within notation precision; unresolved"),
+        "KONTROL_EDILEMEDI": _t("Not checked"),
+        "DOGRULANDI": _t("Source relation resolved"),
+        "YAKINLIK_ADAYI": _t("Proximity candidate only"),
+        "D": _t("Vertical"),
+        "Y": _t("Horizontal"),
+        "BILGI": _t("Information"),
+        "UYARI": _t("Warning"),
+        "HATA": _t("Error"),
+        "DIKEY_ELEMAN_SINIFI_BELIRSIZ": _t("Vertical-element class requires review"),
+        "KAYNAK_HANDLE_BELIRSIZ": _t("Source handle unresolved"),
+        "BIRIM_SECIM_BASLIK_CELISKISI": _t("Selected unit conflicts with drawing header"),
+        "BIRIM_SECIM_GEO_CELISKISI": _t("Selected unit differs from geometric hypothesis"),
+        "BIRIM_KANITI_YETERSIZ": _t("Insufficient geometric evidence for selected unit"),
+        "BIRIM_SECIM_GEO_KANITI_CELISKILI": _t("Geometric unit evidence is conflicting"),
+        "BIRIM_BASLIK_UYUSMUYOR": _t("Drawing header and geometry disagree on units"),
+        "BIRIM_OLCEK_UYARISI": _t("Drawing scale requires unit review"),
+        "BOLGE_DISLANAN": _t("Some geometry was excluded by region policy"),
+        "KULLANICI_SECIMI": _t("User-selected unit"),
+        "OTOMATIK_GEOMETRI": _t("Automatic geometry-based selection"),
+        "KULLANICI_SECIMI_BASLIK_CELISKILI": _t("User-selected unit conflicts with header"),
+        "KULLANICI_SECIMI_BASLIK_VE_GEOMETRI_CELISKILI": _t("User-selected unit conflicts with header and geometry hypothesis"),
+        "KULLANICI_SECIMI_BASLIK_UYUMLU": _t("User-selected unit agrees with header"),
+        "KULLANICI_SECIMI_BASLIK_BELIRSIZ": _t("User-selected unit; header unit unknown"),
+        "OTOMATIK_GEOMETRI_BASLIK_UYUMLU": _t("Automatic geometry choice; header recognized"),
+        "OTOMATIK_GEOMETRI_BASLIK_YOK": _t("Automatic geometry choice; header unavailable"),
+        "DIKDORTGEN": _t("Rectangular contour"),
+        "L": _t("L-shaped contour"),
+        "U": _t("U-shaped contour"),
+        "T": _t("T-shaped contour"),
+    }
 
 
 # A keyboard key as printed in the shortcut list: optional modifiers, then a
@@ -4913,8 +4981,11 @@ def kullanim_kilavuzu(dil: str) -> str:
 
 def _friendly_code(value: Any) -> str:
     code = str(value or "")
-    if code in _FRIENDLY_CODES:
-        return _FRIENDLY_CODES[code]
+    friendly = _FRIENDLY_CACHE.get(arayuz_dili.DIL)
+    if friendly is None:
+        friendly = _FRIENDLY_CACHE[arayuz_dili.DIL] = _friendly_codes()
+    if code in friendly:
+        return friendly[code]
     if code.isupper() and "_" in code:
         return code.replace("_", " ").capitalize()
     return code
@@ -4980,6 +5051,51 @@ def _install_qt_translation(language: str) -> bool:
     return True
 
 
+_THEME_KEY = "arayuz/tema"
+_FIRST_RUN_KEY = "arayuz/ilk_kullanim_gosterildi"
+
+
+def _saved_theme() -> str:
+    try:
+        value = str(arayuz_dili.ayarlar().value(_THEME_KEY, "system") or "system")
+    except Exception:  # noqa: BLE001 - a preference failure must not stop the window
+        return "system"
+    return value if value in ("system", "light", "dark") else "system"
+
+
+def _apply_theme(code: str) -> bool:
+    """Window colour scheme: follow the system, light or dark (Qt 6.8+)."""
+    app = QApplication.instance()
+    if app is None:
+        return False
+    scheme = {"system": Qt.ColorScheme.Unknown, "light": Qt.ColorScheme.Light,
+              "dark": Qt.ColorScheme.Dark}.get(code, Qt.ColorScheme.Unknown)
+    try:
+        app.styleHints().setColorScheme(scheme)
+    except AttributeError:  # older Qt: the system scheme stays
+        return False
+    return True
+
+
+def _choose_theme(code: str) -> None:
+    try:
+        arayuz_dili.ayarlar().setValue(_THEME_KEY, code)
+    except Exception:  # noqa: BLE001
+        pass
+    _apply_theme(code)
+
+
+def _first_run_pending() -> bool:
+    try:
+        settings = arayuz_dili.ayarlar()
+        if str(settings.value(_FIRST_RUN_KEY, "")) == "1":
+            return False
+        settings.setValue(_FIRST_RUN_KEY, "1")
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=_t("Read-only desktop DXF viewer prototype"))
     parser.add_argument("file", nargs="?", help=_t("DXF file to open"))
@@ -4992,8 +5108,12 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("Structural CAD Analyzer")
     hata_gunlugu.kur()
     _install_qt_translation(arayuz_dili.DIL)
+    _apply_theme(_saved_theme())
     window = MainWindow(args.file, tuple(args.window) if args.window else None)
     window.show()
+    # First start: show the quick start once (Help menu keeps it afterwards).
+    if not args.file and _first_run_pending():
+        QTimer.singleShot(400, window._show_quick_start)
     return app.exec()
 
 

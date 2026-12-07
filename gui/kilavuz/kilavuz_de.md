@@ -55,6 +55,8 @@ Die Ergebnisse sind **Kandidaten**. Verwenden Sie sie erst für Bemessung, Menge
 - **Rechts: Eigenschaften:** Details zum gewählten Objekt oder Ergebnis.
 - **Unten: Analyseergebnisse:** Zusammenfassung, Bauteilliste, Befunde. Ctrl+F durchsucht die Ergebnisse.
 - **Statusleiste:** Zeigerkoordinaten (rohe Zeichnungseinheiten), Einheitenstatus, gewählter Bereich, offene Datei.
+- **Ansicht → Design:** Fensterfarben *System folgen*, *Hell* oder *Dunkel*; die Wahl wird gespeichert. Der dunkle/weiße Zeichenbereich ist eine eigene Option.
+- **Erster Start:** Beim ersten Öffnen wird der *Schnellstart* einmal gezeigt; danach steht er im Menü *Hilfe*.
 
 ## 4. Zeichnung öffnen
 

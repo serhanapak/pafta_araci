@@ -55,6 +55,8 @@ Les résultats sont des **candidats**. Ne les utilisez pas pour le calcul, les m
 - **À droite : Propriétés :** détails de l'objet ou du résultat sélectionné.
 - **En bas : Résultats de l'analyse :** résumé, liste des éléments, constats. Ctrl+F cherche dans les résultats.
 - **Barre d'état :** coordonnées du pointeur (unités brutes du dessin), état de l'unité, zone choisie, fichier ouvert.
+- **Affichage → Thème :** couleurs de la fenêtre *Suivre le système*, *Clair* ou *Sombre* ; le choix est enregistré. Le fond sombre/blanc de la zone de dessin est une option distincte.
+- **Premier démarrage :** le *Démarrage rapide* s'affiche une fois au premier lancement ; ensuite il se trouve dans le menu *Aide*.
 
 ## 4. Ouvrir un dessin
 

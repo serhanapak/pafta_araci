@@ -6,6 +6,13 @@ from pafta.dil import _m, _mf
 from pafta.yonetmelik import profil_al
 
 
+# JSON report schema version (``sema_surumu`` in ``to_dict``). MAJOR.MINOR:
+# MINOR grows when fields are added (old readers keep working); MAJOR grows
+# only when a field is removed, renamed or changes meaning. Reports written
+# before this field existed have no ``sema_surumu``: treat them as "1.0".
+RAPOR_SEMA_SURUMU = "1.0"
+
+
 @dataclass
 class AnalizRaporu:
     # Eski çağıranlar için alan adlarını, sırasını ve varsayılanları koru.
@@ -59,13 +66,16 @@ class AnalizRaporu:
     guvenilir_kiris_sayisi: int = 0
     belirsiz_kiris_sayisi: int = 0
     kiris_adaylari: list = field(default_factory=list)
-    kiris_sayisi_anlami: str = _m("geometrik ve belirsiz aday toplamı")
+    # Messages are produced per report (default_factory), so they follow the
+    # language active for that analysis, not the one active at import.
+    kiris_sayisi_anlami: str = field(default_factory=lambda: _m("geometrik ve belirsiz aday toplamı"))
     dikey_elemanlar: list = field(default_factory=list)
     dikey_sinif_sayilari: dict = field(default_factory=dict)
     # None means the vertical-element analysis was not run (e.g. aks-only API).
     tekil_dikey_geometri_adedi: int | None = None
-    kolon_perde_sayilari_anlami: str = (_m('Kolon ve perde sayıları geometri adaylarıdır, fiziksel eleman adedi değildir; '
-                                        'tekil LINE perde sınırı kayıtları perde_sayisi alanına katılmaz'))
+    kolon_perde_sayilari_anlami: str = field(default_factory=lambda: _m(
+        'Kolon ve perde sayıları geometri adaylarıdır, fiziksel eleman adedi değildir; '
+        'tekil LINE perde sınırı kayıtları perde_sayisi alanına katılmaz'))
     kiris_kanit_ozeti: dict = field(default_factory=dict)
     birim_insunits_kodu: int | None = None
     birim_secim_kaynagi: str | None = None
@@ -142,7 +152,8 @@ class AnalizRaporu:
 
     def to_dict(self) -> dict:
         # Include dataclass fields and attributes dynamically added by KatPaftasi.
-        sonuc = {ad: _json_deger(deger) for ad, deger in vars(self).items()}
+        sonuc = {"sema_surumu": RAPOR_SEMA_SURUMU}
+        sonuc.update({ad: _json_deger(deger) for ad, deger in vars(self).items()})
         sonuc["bulgu_ozeti"] = self.bulgu_ozeti()
         sonuc["kategori_ozeti"] = self.kategori_ozeti()
         return sonuc

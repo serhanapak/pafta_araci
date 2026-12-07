@@ -55,6 +55,8 @@ Los resultados son **candidatos**. No los use para el cálculo, las mediciones n
 - **Derecha: Propiedades:** detalles del objeto o resultado seleccionado.
 - **Abajo: Resultados del análisis:** resumen, lista de elementos, hallazgos. Ctrl+F busca en los resultados.
 - **Barra de estado:** coordenadas del puntero (unidades brutas del dibujo), estado de la unidad, zona elegida, archivo abierto.
+- **Ver → Tema:** colores de la ventana *Seguir el sistema*, *Claro* u *Oscuro*; la elección se guarda. El fondo oscuro/blanco del área de dibujo es una opción aparte.
+- **Primer inicio:** el *Inicio rápido* se muestra una vez la primera vez que se abre el programa; después está en el menú *Ayuda*.
 
 ## 4. Abrir un dibujo
 

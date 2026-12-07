@@ -14,11 +14,13 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 - v15 = ortak ray + etiket sahipliği (§40), commit edildi. Sonraki koşu v16; `v_kars.py sonuclar_v15.jsonl sonuclar_v16.jsonl`.
   P001 kalan: KB11 (iki yüz kesikli, parçalar atlamalı birleşiyor: nervür boşluğu 10 cm = kiris_en_min sınırında),
   KB04, KB13–15 eğik, KB34 eğik (gerçek kiriş), KB23 (ölçü ayrı satırda), KB22/25. Cevaplar kontrol dosyasında.
-- YARIM İŞ (commit edilmedi): `pafta/kiris.py` (1) köprülenmiş boşluk içindeki eş doğrultulu parçaları zincire
-  katma (nervür zinciri atlamalı birleşiyordu, KB11), (2) ortak rayda etiket istasyonuna bir genişlik pay.
-  P001: etiketli aday 21→23 (KB11 tam). v16 koşusu ölçüyor: `v_kars.py sonuclar_v15.jsonl sonuclar_v16.jsonl`.
-  Açıklanamayan fark → `git checkout pafta/kiris.py`.
-- Her anlamlı adımdan sonra commit + push (limit her an dolabilir); yarım iş varsa bu bölüme 1 satır yaz.
+- KURAL (2026-12-08, kullanıcı): ONAYSIZ COMMIT/PUSH YOK; geometri/birim/tolerans değişikliğinden önce onay.
+- 2026-12-08: kullanıcı nervür zinciri (geometri) değişikliğini ve aşağıdakilerin commit/push'unu onayladı:
+  nervür zinciri + ortak ray etiket payı (v16 = v15, P001 etiketli 21→23); rapor `sema_surumu`; motor dili
+  `dil_baglami`; GUI dil/birim uyarısı/bozuk dosya/tema/ilk açılış; docs/standart_kapsami.md,
+  docs/lisans_ve_bagimliliklar.md (lisans SEÇİLMEDİ). Sonraki koşu v17: `v_kars.py sonuclar_v16.jsonl sonuclar_v17.jsonl`.
+  Açık: bellek (G02 2,7 GB), pip-audit/.NET taraması (onay), LGPL metinleri pakete, P001 eğik kirişler/KB23.
+- Yarım iş varsa bu bölüme yaz (commit/push yalnız onayla).
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
      etiket/kolon sınırlarında bölmek gerek. CEVAP GELDİ (ekran resimleri, dosyanın sonu
@@ -36,7 +38,7 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 
 ## Güncel durum (2026-12-07, 5. tur; §30 Avrupa katman sözlüğü + İspanya paftaları E04–E10)
 - `main`: PR #2 2026-12-06 merge edildi. Açık iş dalı `gt/h01-olcum` (main'e push/PR yok; kullanıcı söyleyince). Push kullanıcı onayıyla.
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1436 passed (~25 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈4 dk (§39 sonrası 238 s); 128 pafta ≈19 dk.
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1457 passed (~27 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈4 dk (§39 sonrası 238 s); 128 pafta ≈19 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
 - Kullanıma hazırlık özeti: `docs/kullanima_hazirlik_20261207.md` (açık kararlar dahil: tam 6,0 oran bandı).
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§29 (§29: tam kod okuması, yuvarlama toleransı 2e-4, CLI `--etiket-olcegi`, 44 durma = kat planı olmayan paftalar).

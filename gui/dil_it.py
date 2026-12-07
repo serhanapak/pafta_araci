@@ -5,6 +5,26 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 IT = {
+    'Theme':
+        'Tema',
+    'Follow the system':
+        'Segui il sistema',
+    'Light':
+        'Chiaro',
+    'Dark':
+        'Scuro',
+    'The file was not found. It may have been moved, renamed or deleted.':
+        'File non trovato. Potrebbe essere stato spostato, rinominato o eliminato.',
+    'The file cannot be read: no permission. Copy it to a folder you own and open the copy.':
+        'Impossibile leggere il file: permesso negato. Copiatelo in una cartella vostra e aprite la copia.',
+    'Not enough memory to read this drawing. Close other programs, or save only the needed plan to a new file.':
+        'Memoria insufficiente per leggere il disegno. Chiudete altri programmi o salvate solo la pianta necessaria in un nuovo file.',
+    'The DWG file could not be read. Save it as DXF in your CAD program (or run AUDIT / RECOVER first) and open the DXF.':
+        'Impossibile leggere il file DWG. Salvatelo come DXF nel programma CAD (eventualmente dopo AUDIT / RECOVER) e aprite il DXF.',
+    'The file is damaged or is not a DXF drawing. Run AUDIT / RECOVER in your CAD program, save it again and retry.':
+        'Il file è danneggiato o non è un disegno DXF. Eseguite AUDIT / RECOVER nel programma CAD, salvate di nuovo e riprovate.',
+    'Technical detail:':
+        'Dettaglio tecnico:',
     "\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n":
         "\nLettore DWG: ACadSharp {0}; stato {1}; avvisi {2}; verifica richiesta={3}\n",
     " Cancellation requested for the running analysis.":

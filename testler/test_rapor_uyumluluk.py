@@ -208,3 +208,15 @@ def test_bulgu_eski_konumsal_parametre_sirasi_korunur():
     assert (bulgu.kod, bulgu.siddet, bulgu.mesaj, bulgu.konum, bulgu.handle, bulgu.kat) == (
         "TEST", "HATA", "mesaj", (1, 2), "AB12", "KOLON",
     )
+
+
+def test_report_carries_schema_version_without_changing_old_fields():
+    from pafta.rapor import RAPOR_SEMA_SURUMU, AnalizRaporu
+
+    sonuc = AnalizRaporu().to_dict()
+    assert sonuc["sema_surumu"] == RAPOR_SEMA_SURUMU
+    major, minor = (int(x) for x in RAPOR_SEMA_SURUMU.split("."))
+    assert major >= 1 and minor >= 0
+    # Every dataclass field is still present under its old name.
+    from dataclasses import fields
+    assert all(f.name in sonuc for f in fields(AnalizRaporu))

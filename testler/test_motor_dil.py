@@ -169,3 +169,39 @@ def test_switching_to_other_languages_translates():
             assert terim in dil._mf("{0} kiriş ucu kolon merkezine bağlanmadı", 3)
     finally:
         dil.dil_ayarla("tr")
+
+
+def test_language_context_is_per_thread_and_restored():
+    import threading
+
+    from pafta.dil import _m, dil_baglami, etkin_dil
+
+    kaynak = "Dosya işlenirken kritik hata oluştu."
+    sonuc = {}
+
+    def calis(dil):
+        with dil_baglami(dil):
+            sonuc[dil] = _m(kaynak)
+
+    onceki = etkin_dil()
+    isler = [threading.Thread(target=calis, args=(d,)) for d in ("en", "sv", "tr")]
+    for i in isler:
+        i.start()
+    for i in isler:
+        i.join()
+    assert sonuc["tr"] == kaynak
+    assert sonuc["en"] == EN[kaynak]
+    assert sonuc["sv"] not in (kaynak, "") and sonuc["sv"] != sonuc["en"]
+    assert etkin_dil() == onceki
+
+
+def test_error_code_messages_follow_the_active_language():
+    from pafta.dil import dil_baglami
+    from pafta.hata import HataKodu
+
+    with dil_baglami("en"):
+        ingilizce = HataKodu.DOSYA_BASARISIZ[2]
+    with dil_baglami("tr"):
+        turkce = HataKodu.DOSYA_BASARISIZ[2]
+    assert turkce == "Dosya işlenirken kritik hata oluştu."
+    assert ingilizce == EN[turkce]

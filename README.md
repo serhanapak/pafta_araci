@@ -253,7 +253,7 @@ physical checks run only when the unit and the drawing scope are established.
 ## Tests
 
 ```bash
-pytest              # 768 unit and synthetic regression tests (~22 s)
+pytest              # unit and synthetic regression tests (about 1,450, ~30 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~5 min)
 ```
 

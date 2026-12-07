@@ -55,6 +55,8 @@ The results are **candidates**. Do not use them for design, quantities or code d
 - **Right: Properties:** details of the selected object or result.
 - **Bottom: Analysis results:** summary, element list, findings. Ctrl+F searches the results.
 - **Status bar:** pointer coordinates (raw drawing units), unit status, selected region, open file.
+- **View → Theme:** window colours *Follow the system*, *Light* or *Dark*; the choice is saved. The dark/white drawing area is a separate option.
+- **First start:** the *Quick start* is shown once when the program first opens; afterwards it is in the *Help* menu.
 
 ## 4. Opening a drawing
 

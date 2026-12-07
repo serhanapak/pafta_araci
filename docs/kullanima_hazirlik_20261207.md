@@ -72,6 +72,6 @@ INSERT'in sınır kutusu ve 40 bin TEXT'in ölçüsünden geliyor.
 ## Doğrulama komutları
 - Birim/entegrasyon:
   `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q`
-  → 813 passed (~23 s).
+  → 1445 passed (~28 s; 2026-12-08). Eski sayılar `docs/teknik_denetim` içinde o günün kaydıdır.
 - Gerçek pafta metamorfik: `-m gercek` → 4 passed (~5 dk).
 - CI: Linux/Windows/macOS yeşil (son push).

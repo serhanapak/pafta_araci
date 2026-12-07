@@ -5,6 +5,26 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 FR = {
+    'Theme':
+        'Thème',
+    'Follow the system':
+        'Suivre le système',
+    'Light':
+        'Clair',
+    'Dark':
+        'Sombre',
+    'The file was not found. It may have been moved, renamed or deleted.':
+        'Le fichier est introuvable. Il a peut-être été déplacé, renommé ou supprimé.',
+    'The file cannot be read: no permission. Copy it to a folder you own and open the copy.':
+        'Impossible de lire le fichier : autorisation refusée. Copiez-le dans un dossier personnel et ouvrez la copie.',
+    'Not enough memory to read this drawing. Close other programs, or save only the needed plan to a new file.':
+        "Mémoire insuffisante pour lire ce dessin. Fermez d'autres programmes ou enregistrez uniquement le plan nécessaire dans un nouveau fichier.",
+    'The DWG file could not be read. Save it as DXF in your CAD program (or run AUDIT / RECOVER first) and open the DXF.':
+        "Le fichier DWG n'a pas pu être lu. Enregistrez-le en DXF dans votre logiciel de CAO (après AUDIT / RECOVER si besoin) et ouvrez le DXF.",
+    'The file is damaged or is not a DXF drawing. Run AUDIT / RECOVER in your CAD program, save it again and retry.':
+        "Le fichier est endommagé ou n'est pas un dessin DXF. Lancez AUDIT / RECOVER dans votre logiciel de CAO, enregistrez de nouveau et réessayez.",
+    'Technical detail:':
+        'Détail technique :',
     "\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n":
         "\nLecteur DWG : ACadSharp {0} ; état {1} ; avis {2} ; vérification requise={3}\n",
     " Cancellation requested for the running analysis.":

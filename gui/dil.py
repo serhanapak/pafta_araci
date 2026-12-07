@@ -122,6 +122,26 @@ def _tf(template, *args, dil=None):
 
 
 TR = {
+    'Theme':
+        'Tema',
+    'Follow the system':
+        'Sistemi izle',
+    'Light':
+        'Açık',
+    'Dark':
+        'Koyu',
+    'The file was not found. It may have been moved, renamed or deleted.':
+        'Dosya bulunamadı. Taşınmış, adı değişmiş ya da silinmiş olabilir.',
+    'The file cannot be read: no permission. Copy it to a folder you own and open the copy.':
+        'Dosya okunamıyor: izin yok. Kendi klasörünüze kopyalayıp kopyayı açın.',
+    'Not enough memory to read this drawing. Close other programs, or save only the needed plan to a new file.':
+        'Bu çizimi okumak için bellek yetmiyor. Diğer programları kapatın ya da yalnız gereken planı yeni bir dosyaya kaydedin.',
+    'The DWG file could not be read. Save it as DXF in your CAD program (or run AUDIT / RECOVER first) and open the DXF.':
+        "DWG dosyası okunamadı. CAD programınızda DXF olarak kaydedin (önce AUDIT / RECOVER çalıştırabilirsiniz) ve DXF'i açın.",
+    'The file is damaged or is not a DXF drawing. Run AUDIT / RECOVER in your CAD program, save it again and retry.':
+        'Dosya bozuk ya da bir DXF çizimi değil. CAD programınızda AUDIT / RECOVER çalıştırın, yeniden kaydedin ve tekrar deneyin.',
+    'Technical detail:':
+        'Teknik ayrıntı:',
     "\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n":
         "\nDWG okuyucu: ACadSharp {0}; durum {1}; bildirim {2}; inceleme gerekli={3}\n",
     " Cancellation requested for the running analysis.":

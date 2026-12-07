@@ -22,40 +22,50 @@ class AnalizIptalEdildi(Exception):
     """Cooperative cancellation requested at a safe analysis-loop boundary."""
 
 
+class _Kod:
+    """(code, category, message): the message is translated when read.
+
+    A module-level ``_m(...)`` would fix the language active at import; a
+    later ``dil_ayarla`` or per-analysis language would not reach it.
+    """
+
+    def __init__(self, kod, kategori, metin):
+        # ``metin`` is ``lambda: _m("...")``: the literal stays visible to the
+        # catalogue check, the translation happens on each read.
+        self._deger = (kod, kategori, metin)
+
+    def __get__(self, nesne, sahip=None):
+        kod, kategori, metin = self._deger
+        return (kod, kategori, metin())
+
+
 class HataKodu:
-    DOSYA_OKUNDU = ("DOSYA_OKUNDU", Kategori.ISLEMSEL, _m("Dosya başarıyla okundu ve ayrıştırıldı."))
-    DWG_DONUSTURULDU = (
-        "DWG_DONUSTURULDU", Kategori.ISLEMSEL,
-        _m("DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü."),
+    DOSYA_OKUNDU = _Kod("DOSYA_OKUNDU", Kategori.ISLEMSEL, lambda: _m("Dosya başarıyla okundu ve ayrıştırıldı."))
+    DWG_DONUSTURULDU = _Kod("DWG_DONUSTURULDU", Kategori.ISLEMSEL,
+        lambda: _m("DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü."),
     )
-    DWG_OKUYUCU_UYARISI = (
-        "DWG_OKUYUCU_UYARISI", Kategori.ISLEMSEL,
-        _m("DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir."),
+    DWG_OKUYUCU_UYARISI = _Kod("DWG_OKUYUCU_UYARISI", Kategori.ISLEMSEL,
+        lambda: _m("DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir."),
     )
-    DOSYA_BASARISIZ = ("DOSYA_BASARISIZ", Kategori.ISLEMSEL, _m("Dosya işlenirken kritik hata oluştu."))
-    KIRIS_CAKISIK_SILINEN = (
-        "KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
-        _m("Mükerrer/silinen çizgi geometrik çakışması tespit edildi."),
+    DOSYA_BASARISIZ = _Kod("DOSYA_BASARISIZ", Kategori.ISLEMSEL, lambda: _m("Dosya işlenirken kritik hata oluştu."))
+    KIRIS_CAKISIK_SILINEN = _Kod("KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
+        lambda: _m("Mükerrer/silinen çizgi geometrik çakışması tespit edildi."),
     )
-    KIRIS_CAKISIK_GERCEK = (
-        "KIRIS_CAKISIK_GERCEK", Kategori.GEOMETRIK,
-        _m("Gerçek geometrik çakışma tespit edildi."),
+    KIRIS_CAKISIK_GERCEK = _Kod("KIRIS_CAKISIK_GERCEK", Kategori.GEOMETRIK,
+        lambda: _m("Gerçek geometrik çakışma tespit edildi."),
     )
-    MUKERRER_BULGU = (
-        "MUKERRER_BULGU", Kategori.GEOMETRIK,
-        _m("Aynı konumda mükerrer bulgu raporlandı."),
+    MUKERRER_BULGU = _Kod("MUKERRER_BULGU", Kategori.GEOMETRIK,
+        lambda: _m("Aynı konumda mükerrer bulgu raporlandı."),
     )
     # Deprecated, never emitted. TBDY 2018 contains no CAD layer rules, so the
     # old description invented a regulatory relation. The code is kept only
     # so that previously saved reports still deserialize.
-    TBDY_UYUMSUZ_KATMAN = (
-        "TBDY_UYUMSUZ_KATMAN", Kategori.BELIRSIZ,
-        _m("Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
+    TBDY_UYUMSUZ_KATMAN = _Kod("TBDY_UYUMSUZ_KATMAN", Kategori.BELIRSIZ,
+        lambda: _m("Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
         "eski raporların okunabilmesi için tutulur."),
     )
-    KOLON_KESIT_OLCUSU_DOGRULANAMADI = (
-        "KOLON_KESIT_OLCUSU_DOGRULANAMADI", Kategori.BELIRSIZ,
-        _m("Kolon ölçüsü güvenilir biçimde doğrulanamadı; minimum kesit kontrolü yapılamadı."),
+    KOLON_KESIT_OLCUSU_DOGRULANAMADI = _Kod("KOLON_KESIT_OLCUSU_DOGRULANAMADI", Kategori.BELIRSIZ,
+        lambda: _m("Kolon ölçüsü güvenilir biçimde doğrulanamadı; minimum kesit kontrolü yapılamadı."),
     )
 
 
@@ -161,7 +171,8 @@ _GEOMETRIK_KODLAR = {
 
 
 def _kod_kategorisi(kod):
-    for deger in vars(HataKodu).values():
+    for ad in vars(HataKodu):
+        deger = getattr(HataKodu, ad)
         if isinstance(deger, tuple) and len(deger) >= 2 and deger[0] == kod:
             return deger[1]
     if kod in _ISLEMSEL_KODLAR:
