@@ -205,3 +205,19 @@ def test_error_code_messages_follow_the_active_language():
         turkce = HataKodu.DOSYA_BASARISIZ[2]
     assert turkce == "Dosya işlenirken kritik hata oluştu."
     assert ingilizce == EN[turkce]
+
+
+@pytest.mark.parametrize("dil,tbdy,eurocode", [
+    ("tr", "TBDY", "EN 1998-1"),
+    ("en", "Turkish Building Earthquake Code", "Eurocode 8"),
+    ("sv", "Turkiets jordbävningsföreskrifter", "Eurokod 8"),
+    ("it", "Normativa sismica turca", "Eurocodice 8"),
+    ("es", "Reglamento sísmico turco", "Eurocódigo 8"),
+])
+def test_code_names_are_explained_in_each_language(dil, tbdy, eurocode):
+    from pafta.dil import dil_baglami
+    from pafta.yonetmelik import EN_1998_1, TBDY_2018
+
+    with dil_baglami(dil):
+        assert tbdy in TBDY_2018.gorunen_ad()
+        assert eurocode in EN_1998_1.gorunen_ad()

@@ -1729,7 +1729,7 @@ class KatPaftasi:
                 _mf("Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu "
                 "beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı "
                 "bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi "
-                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.", self.yonetmelik.kisa_ad)
+                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.", self.yonetmelik.gorunen_ad())
             )
             rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
             rapor.fiziksel_on_kontrol_gerekcesi = reason

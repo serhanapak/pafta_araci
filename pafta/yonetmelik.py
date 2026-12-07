@@ -43,6 +43,16 @@ class YonetmelikProfili:
     kolon_referansi: str
     deneysel: bool
 
+    def gorunen_ad(self) -> str:
+        """Short name for messages, explained in the active language.
+
+        Turkish keeps the bare abbreviation; other languages say what TBDY is
+        and use their own name for the Eurocode ("Eurokod 8", "Eurocodice 8").
+        """
+        if self.kod == "TBDY2018":
+            return _m("TBDY")
+        return _m("EN 1998-1")
+
 
 TBDY_2018 = YonetmelikProfili(
     kod="TBDY2018",

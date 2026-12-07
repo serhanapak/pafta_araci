@@ -827,17 +827,17 @@ FR = {
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Présélection : le diamètre du contour circulaire vérifié ({0:.1f} {1}) est inférieur à la valeur {2:.1f} {3} donnée par EN 1998-1:2004 5.5.1.2.2 pour les poteaux sismiques primaires de classe de ductilité DCH. La classe physique de l'élément, la classe de ductilité et l'applicabilité de la clause n'ont pas pu être déterminées à partir de cette planche ; ce n'est pas un constat de non-conformité.",
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Présélection : le diamètre du contour circulaire vérifié ({0:.1f} {1}) est inférieur à la valeur {2:.1f} {3} donnée par TBDY 2018 7.3.1.1 pour les poteaux de haut niveau de ductilité. La classe physique de l'élément, le niveau de ductilité et l'applicabilité de la clause n'ont pas pu être déterminés à partir de cette planche ; ce n'est pas un constat de non-conformité.",
+        "Présélection : le diamètre du contour circulaire vérifié ({0:.1f} {1}) est inférieur à la valeur {2:.1f} {3} donnée par TBDY 2018 7.3.1.1 (Règlement parasismique turc des bâtiments) pour les poteaux de haut niveau de ductilité. La classe physique de l'élément, le niveau de ductilité et l'applicabilité de la clause n'ont pas pu être déterminés à partir de cette planche ; ce n'est pas un constat de non-conformité.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Présélection : le petit côté du contour rectangulaire vérifié ({0:.1f} {1}) est inférieur à la valeur {2:.1f} {3} donnée par EN 1998-1:2004 5.5.1.2.2 pour les poteaux sismiques primaires de classe de ductilité DCH. La classe physique de l'élément, la classe de ductilité et l'applicabilité de la clause n'ont pas pu être déterminées à partir de cette planche ; ce n'est pas un constat de non-conformité.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Présélection : le petit côté du contour rectangulaire vérifié ({0:.1f} {1}) est inférieur à la valeur {2:.1f} {3} donnée par TBDY 2018 7.3.1.1 pour les poteaux de haut niveau de ductilité. La classe physique de l'élément, le niveau de ductilité et l'applicabilité de la clause n'ont pas pu être déterminés à partir de cette planche ; ce n'est pas un constat de non-conformité.",
+        "Présélection : le petit côté du contour rectangulaire vérifié ({0:.1f} {1}) est inférieur à la valeur {2:.1f} {3} donnée par TBDY 2018 7.3.1.1 (Règlement parasismique turc des bâtiments) pour les poteaux de haut niveau de ductilité. La classe physique de l'élément, le niveau de ductilité et l'applicabilité de la clause n'ont pas pu être déterminés à partir de cette planche ; ce n'est pas un constat de non-conformité.",
     "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.":
         "L'échelle personnalisée repose sur une seule référence physique ; il n'y a pas de contrôle de cohérence avec une deuxième référence indépendante.",
     "çıkış : {0}":
         "sortie : {0}",
     "ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")":
-        "rapport mesuré 6.0 ±0.001 : pris comme exactement 6 (TBDY 2018 7.6.1.2 « au moins six »)",
+        "rapport mesuré 6.0 ±0.001 : pris comme exactement 6 (TBDY 2018 7.6.1.2, Règlement parasismique turc des bâtiments: « au moins six »)",
     "özel ölçek: 1 {0} = {1:.12g} ham CAD birimi | durum: {2} | referans: {3} (farklı WCS aralığı: {4}; kaynakların bağımsızlığı doğrulanmadı)":
         "échelle personnalisée : 1 {0} = {1:.12g} unités CAO brutes | état : {2} | références : {3} (portées SCG distinctes : {4} ; indépendance des sources non vérifiée)",
     "İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı.":
@@ -864,4 +864,8 @@ FR = {
         "Paire de lignes parallèles ouvertes de même longueur sur le calque des voiles ; repère d'élément ({0}) d'écartement correspondant dans la bande ; rapport pour un candidat voile géométrique {1}",
     "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
         "Calque des voiles choisi d'après les repères de voiles : {0} ({1}/{2} repères ; les deux dimensions du repère correspondent à une paire de lignes)",
+    "TBDY":
+        "TBDY (Règlement parasismique turc des bâtiments)",
+    "EN 1998-1":
+        "EN 1998-1 (Eurocode 8)",
 }

@@ -827,17 +827,17 @@ DE = {
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Vorprüfung: Der Durchmesser der bestätigten Kreisbegrenzung ({0:.1f} {1}) liegt unter dem Wert {2:.1f} {3}, den EN 1998-1:2004 5.5.1.2.2 für primäre seismische Stützen der Duktilitätsklasse DCH angibt. Physische Bauteilklasse, Duktilitätsklasse und Anwendbarkeit der Klausel ließen sich aus diesem Blatt nicht bestimmen; dies ist keine Feststellung eines Normverstoßes.",
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Vorprüfung: Der Durchmesser der bestätigten Kreisbegrenzung ({0:.1f} {1}) liegt unter dem Wert {2:.1f} {3}, den TBDY 2018 7.3.1.1 für Stützen hoher Duktilität angibt. Physische Bauteilklasse, Duktilitätsniveau und Anwendbarkeit der Klausel ließen sich aus diesem Blatt nicht bestimmen; dies ist keine Feststellung eines Normverstoßes.",
+        "Vorprüfung: Der Durchmesser der bestätigten Kreisbegrenzung ({0:.1f} {1}) liegt unter dem Wert {2:.1f} {3}, den TBDY 2018 7.3.1.1 (Türkische Erdbebenvorschrift für Gebäude) für Stützen hoher Duktilität angibt. Physische Bauteilklasse, Duktilitätsniveau und Anwendbarkeit der Klausel ließen sich aus diesem Blatt nicht bestimmen; dies ist keine Feststellung eines Normverstoßes.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Vorprüfung: Die kurze Seite der bestätigten Rechteckbegrenzung ({0:.1f} {1}) liegt unter dem Wert {2:.1f} {3}, den EN 1998-1:2004 5.5.1.2.2 für primäre seismische Stützen der Duktilitätsklasse DCH angibt. Physische Bauteilklasse, Duktilitätsklasse und Anwendbarkeit der Klausel ließen sich aus diesem Blatt nicht bestimmen; dies ist keine Feststellung eines Normverstoßes.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Vorprüfung: Die kurze Seite der bestätigten Rechteckbegrenzung ({0:.1f} {1}) liegt unter dem Wert {2:.1f} {3}, den TBDY 2018 7.3.1.1 für Stützen hoher Duktilität angibt. Physische Bauteilklasse, Duktilitätsniveau und Anwendbarkeit der Klausel ließen sich aus diesem Blatt nicht bestimmen; dies ist keine Feststellung eines Normverstoßes.",
+        "Vorprüfung: Die kurze Seite der bestätigten Rechteckbegrenzung ({0:.1f} {1}) liegt unter dem Wert {2:.1f} {3}, den TBDY 2018 7.3.1.1 (Türkische Erdbebenvorschrift für Gebäude) für Stützen hoher Duktilität angibt. Physische Bauteilklasse, Duktilitätsniveau und Anwendbarkeit der Klausel ließen sich aus diesem Blatt nicht bestimmen; dies ist keine Feststellung eines Normverstoßes.",
     "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.":
         "Der benutzerdefinierte Maßstab beruht auf einer einzigen physischen Referenz; es gibt keine Konsistenzprüfung mit einer unabhängigen zweiten Referenz.",
     "çıkış : {0}":
         "Ausgabe : {0}",
     "ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")":
-        "gemessenes Verhältnis 6.0 ±0.001: als genau 6 angenommen (TBDY 2018 7.6.1.2 \"mindestens sechs\")",
+        "gemessenes Verhältnis 6.0 ±0.001: als genau 6 angenommen (TBDY 2018 7.6.1.2, Türkische Erdbebenvorschrift für Gebäude: \"mindestens sechs\")",
     "özel ölçek: 1 {0} = {1:.12g} ham CAD birimi | durum: {2} | referans: {3} (farklı WCS aralığı: {4}; kaynakların bağımsızlığı doğrulanmadı)":
         "benutzerdefinierter Maßstab: 1 {0} = {1:.12g} CAD-Rohwerte | Status: {2} | Referenzen: {3} (unterschiedliche WCS-Spannen: {4}; Unabhängigkeit der Quellen nicht bestätigt)",
     "İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı.":
@@ -864,4 +864,8 @@ DE = {
         "Gleich langes, offenes paralleles Linienpaar auf der Wand-Ebene; Bauteilbezeichnung ({0}) mit passendem Abstand im Streifen; Verhältnis für einen geometrischen Wandkandidaten {1}",
     "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
         "Wandebene aus den Wandbezeichnungen gewählt: {0} ({1}/{2} Bezeichnungen; beide Maße der Bezeichnung passten zu einem Linienpaar)",
+    "TBDY":
+        "TBDY (Türkische Erdbebenvorschrift für Gebäude)",
+    "EN 1998-1":
+        "EN 1998-1 (Eurocode 8)",
 }

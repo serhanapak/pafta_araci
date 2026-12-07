@@ -827,17 +827,17 @@ IT = {
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Preselezione: il diametro del contorno circolare verificato ({0:.1f} {1}) è inferiore al valore {2:.1f} {3} indicato da EN 1998-1:2004 5.5.1.2.2 per i pilastri sismici primari di classe di duttilità DCH. Classe fisica dell'elemento, classe di duttilità e applicabilità della clausola non sono determinabili da questa tavola; non è un rilievo di non conformità.",
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Preselezione: il diametro del contorno circolare verificato ({0:.1f} {1}) è inferiore al valore {2:.1f} {3} indicato da TBDY 2018 7.3.1.1 per i pilastri ad alta duttilità. Classe fisica dell'elemento, livello di duttilità e applicabilità della clausola non sono determinabili da questa tavola; non è un rilievo di non conformità.",
+        "Preselezione: il diametro del contorno circolare verificato ({0:.1f} {1}) è inferiore al valore {2:.1f} {3} indicato da TBDY 2018 7.3.1.1 (Normativa sismica turca per gli edifici) per i pilastri ad alta duttilità. Classe fisica dell'elemento, livello di duttilità e applicabilità della clausola non sono determinabili da questa tavola; non è un rilievo di non conformità.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Preselezione: il lato corto del contorno rettangolare verificato ({0:.1f} {1}) è inferiore al valore {2:.1f} {3} indicato da EN 1998-1:2004 5.5.1.2.2 per i pilastri sismici primari di classe di duttilità DCH. Classe fisica dell'elemento, classe di duttilità e applicabilità della clausola non sono determinabili da questa tavola; non è un rilievo di non conformità.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Preselezione: il lato corto del contorno rettangolare verificato ({0:.1f} {1}) è inferiore al valore {2:.1f} {3} indicato da TBDY 2018 7.3.1.1 per i pilastri ad alta duttilità. Classe fisica dell'elemento, livello di duttilità e applicabilità della clausola non sono determinabili da questa tavola; non è un rilievo di non conformità.",
+        "Preselezione: il lato corto del contorno rettangolare verificato ({0:.1f} {1}) è inferiore al valore {2:.1f} {3} indicato da TBDY 2018 7.3.1.1 (Normativa sismica turca per gli edifici) per i pilastri ad alta duttilità. Classe fisica dell'elemento, livello di duttilità e applicabilità della clausola non sono determinabili da questa tavola; non è un rilievo di non conformità.",
     "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.":
         "La scala personalizzata si basa su un solo riferimento fisico; non c'è un controllo di coerenza con un secondo riferimento indipendente.",
     "çıkış : {0}":
         "uscita : {0}",
     "ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")":
-        "rapporto misurato 6.0 ±0.001: considerato esattamente 6 (TBDY 2018 7.6.1.2 \"almeno sei\")",
+        "rapporto misurato 6.0 ±0.001: considerato esattamente 6 (TBDY 2018 7.6.1.2, Normativa sismica turca per gli edifici: \"almeno sei\")",
     "özel ölçek: 1 {0} = {1:.12g} ham CAD birimi | durum: {2} | referans: {3} (farklı WCS aralığı: {4}; kaynakların bağımsızlığı doğrulanmadı)":
         "scala personalizzata: 1 {0} = {1:.12g} unità CAD grezze | stato: {2} | riferimenti: {3} (luci WCS distinte: {4}; indipendenza delle fonti non verificata)",
     "İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı.":
@@ -864,4 +864,8 @@ IT = {
         "Coppia di linee parallele aperte di uguale lunghezza sul layer delle pareti; sigla di elemento ({0}) con interasse corrispondente nella fascia; rapporto per un candidato parete geometrico {1}",
     "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
         "Layer delle pareti scelto dalle sigle delle pareti: {0} ({1}/{2} sigle; entrambe le dimensioni della sigla corrispondono a una coppia di linee)",
+    "TBDY":
+        "TBDY (Normativa sismica turca per gli edifici)",
+    "EN 1998-1":
+        "EN 1998-1 (Eurocodice 8)",
 }

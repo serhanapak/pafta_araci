@@ -207,7 +207,7 @@ class AnalizRaporu:
         if self.cizim_ici_olcu_guveni != "DEGERLENDIRILEMEDI":
             lines.append(
                 _mf("Çizim içi kesit ölçüleri: kullanıcı doğrulamalı proje ölçeği; "
-                "bağımsız fiziksel doğrulama ve {0} uygunluk sonucu değildir.", profil_al(self.yonetmelik_profili).kisa_ad)
+                "bağımsız fiziksel doğrulama ve {0} uygunluk sonucu değildir.", profil_al(self.yonetmelik_profili).gorunen_ad())
             )
         if self.kalibrasyon_durumu:
             lines.append(

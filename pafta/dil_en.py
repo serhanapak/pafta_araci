@@ -826,17 +826,17 @@ EN = {
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Prescreen: the verified circular boundary diameter ({0:.1f} {1}) is below the value {2:.1f} {3} given in EN 1998-1:2004 5.5.1.2.2 for primary seismic columns of ductility class DCH. The physical member class, the ductility class and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Prescreen: the verified circular boundary diameter ({0:.1f} {1}) is below the value {2:.1f} {3} given in TBDY 2018 7.3.1.1 for columns of high ductility level. The physical member class, the ductility level and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
+        "Prescreen: the verified circular boundary diameter ({0:.1f} {1}) is below the value {2:.1f} {3} given in TBDY 2018 7.3.1.1 (Turkish Building Earthquake Code) for columns of high ductility level. The physical member class, the ductility level and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Prescreen: the short side of the verified rectangular boundary ({0:.1f} {1}) is below the value {2:.1f} {3} given in EN 1998-1:2004 5.5.1.2.2 for primary seismic columns of ductility class DCH. The physical member class, the ductility class and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Prescreen: the short side of the verified rectangular boundary ({0:.1f} {1}) is below the value {2:.1f} {3} given in TBDY 2018 7.3.1.1 for columns of high ductility level. The physical member class, the ductility level and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
+        "Prescreen: the short side of the verified rectangular boundary ({0:.1f} {1}) is below the value {2:.1f} {3} given in TBDY 2018 7.3.1.1 (Turkish Building Earthquake Code) for columns of high ductility level. The physical member class, the ductility level and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.":
         "The custom scale relies on a single physical reference; there is no consistency check with an independent second reference.",
     "çıkış : {0}":
         "output : {0}",
     "ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")":
-        "measured ratio 6.0 ±0.001: taken as exactly 6 (TBDY 2018 7.6.1.2 \"at least six\")",
+        "measured ratio 6.0 ±0.001: taken as exactly 6 (TBDY 2018 7.6.1.2, Turkish Building Earthquake Code: \"at least six\")",
     "özel ölçek: 1 {0} = {1:.12g} ham CAD birimi | durum: {2} | referans: {3} (farklı WCS aralığı: {4}; kaynakların bağımsızlığı doğrulanmadı)":
         "custom scale: 1 {0} = {1:.12g} raw CAD units | status: {2} | references: {3} (distinct WCS spans: {4}; source independence not verified)",
     "İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı.":
@@ -863,4 +863,8 @@ EN = {
         "Equal-length open parallel line pair on the wall layer; an element label ({0}) with matching spacing in the strip; ratio for a geometric wall candidate {1}",
     "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
         "Wall layer chosen from the wall labels: {0} ({1}/{2} labels; both label sizes matched a line pair)",
+    "TBDY":
+        "TBDY (Turkish Building Earthquake Code)",
+    "EN 1998-1":
+        "EN 1998-1 (Eurocode 8)",
 }

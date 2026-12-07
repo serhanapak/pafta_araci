@@ -827,17 +827,17 @@ SV = {
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Förgranskning: den verifierade cirkulära konturens diameter ({0:.1f} {1}) är mindre än värdet {2:.1f} {3} som EN 1998-1:2004 5.5.1.2.2 anger för primära seismiska pelare i duktilitetsklass DCH. Elementets fysiska klass, duktilitetsklass och avsnittets tillämplighet kan inte avgöras från denna ritning; detta är ingen iakttagelse om bristande överensstämmelse.",
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Förgranskning: den verifierade cirkulära konturens diameter ({0:.1f} {1}) är mindre än värdet {2:.1f} {3} som TBDY 2018 7.3.1.1 anger för pelare med hög duktilitetsnivå. Elementets fysiska klass, duktilitetsnivå och avsnittets tillämplighet kan inte avgöras från denna ritning; detta är ingen iakttagelse om bristande överensstämmelse.",
+        "Förgranskning: den verifierade cirkulära konturens diameter ({0:.1f} {1}) är mindre än värdet {2:.1f} {3} som TBDY 2018 7.3.1.1 (Turkiets jordbävningsföreskrifter för byggnader) anger för pelare med hög duktilitetsnivå. Elementets fysiska klass, duktilitetsnivå och avsnittets tillämplighet kan inte avgöras från denna ritning; detta är ingen iakttagelse om bristande överensstämmelse.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Förgranskning: den verifierade rektangulära konturens kortsida ({0:.1f} {1}) är mindre än värdet {2:.1f} {3} som EN 1998-1:2004 5.5.1.2.2 anger för primära seismiska pelare i duktilitetsklass DCH. Elementets fysiska klass, duktilitetsklass och avsnittets tillämplighet kan inte avgöras från denna ritning; detta är ingen iakttagelse om bristande överensstämmelse.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
-        "Förgranskning: den verifierade rektangulära konturens kortsida ({0:.1f} {1}) är mindre än värdet {2:.1f} {3} som TBDY 2018 7.3.1.1 anger för pelare med hög duktilitetsnivå. Elementets fysiska klass, duktilitetsnivå och avsnittets tillämplighet kan inte avgöras från denna ritning; detta är ingen iakttagelse om bristande överensstämmelse.",
+        "Förgranskning: den verifierade rektangulära konturens kortsida ({0:.1f} {1}) är mindre än värdet {2:.1f} {3} som TBDY 2018 7.3.1.1 (Turkiets jordbävningsföreskrifter för byggnader) anger för pelare med hög duktilitetsnivå. Elementets fysiska klass, duktilitetsnivå och avsnittets tillämplighet kan inte avgöras från denna ritning; detta är ingen iakttagelse om bristande överensstämmelse.",
     "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.":
         "Den anpassade skalan bygger på en enda fysisk referens; det finns ingen konsekvenskontroll mot en andra oberoende referens.",
     "çıkış : {0}":
         "utdata : {0}",
     "ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")":
-        "uppmätt förhållande 6.0 ±0.001: tolkat som exakt 6 (TBDY 2018 7.6.1.2 ”minst sex”)",
+        "uppmätt förhållande 6.0 ±0.001: tolkat som exakt 6 (TBDY 2018 7.6.1.2, Turkiets jordbävningsföreskrifter för byggnader: ”minst sex”)",
     "özel ölçek: 1 {0} = {1:.12g} ham CAD birimi | durum: {2} | referans: {3} (farklı WCS aralığı: {4}; kaynakların bağımsızlığı doğrulanmadı)":
         "anpassad skala: 1 {0} = {1:.12g} råa CAD-enheter | status: {2} | referenser: {3} (olika WCS-spann: {4}; källoberoende inte verifierat)",
     "İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı.":
@@ -864,4 +864,8 @@ SV = {
         "Lika långa öppna parallella linjer i väggens lager; elementbeteckning ({0}) med matchande avstånd i remsan; förhållande för en geometrisk väggkandidat {1}",
     "Perde katmanı perde etiketlerinden seçildi: {0} ({1}/{2} etiket, etiketin iki ölçüsü çizgi çiftiyle eşleşti)":
         "Väggens lager valt utifrån väggbeteckningarna: {0} ({1}/{2} beteckningar; båda måtten i beteckningen stämde med ett linjepar)",
+    "TBDY":
+        "TBDY (Turkiets jordbävningsföreskrifter för byggnader)",
+    "EN 1998-1":
+        "EN 1998-1 (Eurokod 8)",
 }
