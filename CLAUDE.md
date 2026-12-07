@@ -9,11 +9,17 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   CI maili/paketleme ikincil. Kullanıcı AutoCAD'de bakıp yazıyla cevaplar: şüpheli elemanı kelimeyle tarif et (LISP yok).
 - Araçlar (özel, git dışı): `dogrulama/araclar/OKU.md`. 128 pafta: `surucu.py sonuclar_vN.jsonl`, sonra
   `dogrulama/araclar/v_kars.py sonuclar_v(N-1).jsonl sonuclar_vN.jsonl`. Her farkı açıkla; açıklanamayanı geri al.
-- Son ölçüm: v14 (perde çifti + perde katmanı etiketten + L köşe). v13'te G06 yanlış katman seçiyordu
-  (6/84 oy) → `MIN_ETIKET_PAYI = 0.5` eklendi; v14 sonucunu v12 ile karşılaştır, `docs/teknik_denetim` §39'a yaz.
+- Son ölçüm: v14 = v12 + P050/P054/P056 perde adayı 0→20 (perde katmanı etiketten), başka fark yok; commit f76730f.
+  Sonraki koşu v15 olacak; `v_kars.py sonuclar_v14.jsonl sonuclar_v15.jsonl`.
+- Her anlamlı adımdan sonra commit + push (limit her an dolabilir); yarım iş varsa bu bölüme 1 satır yaz.
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
-     etiket/kolon sınırlarında bölmek gerek. Kullanıcı cevabı bekleniyor: `dogrulama/manuel_kontrol_20261207/`.
+     etiket/kolon sınırlarında bölmek gerek. CEVAP GELDİ (ekran resimleri, dosyanın sonu
+     `dogrulama/manuel_kontrol_20261207/P001_nervurlu_kirisler.md`): KB x/32 = döşeme içi gizli kiriş; bir yüz
+     sürekli çizgi, öbür yüz cep (dikdörtgen) uçlarının kesikli hattı; NB = nervür, kiriş değil.
+  1b. HIZ (kullanıcı sert istedi): 128 pafta ≈1190 s, yarısı G02/P073/P105/G04×2. G02 profil: kiriş ~100 s,
+     ezdxf okuma ~43 s, bölge belgesi ~44 s, kayıt ~36 s. Her hız adımında `dogrulama/araclar/esdeger.sh` ile
+     eski/yeni bayt eşitliği.
   2. P008 etiketsiz PERDE_ADAYI; aplikasyon paftasında 1/50 plan + 1/25 detay çift sayımı (§37 c).
   3. İsveççe katman adları: PELARE (kolon), BALK/BALKAR (kiriş) eklenecek; VÄGG eklenmeyecek (her duvar, MURO gibi).
   4. Hız: `link_hatch_and_carrier_evidence`, `_tekrarlanan_dar_cizgi_alani_kaniti`, ezdxf okuma/kayıt.

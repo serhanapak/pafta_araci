@@ -1,6 +1,9 @@
 # AGENTS.md — SCA (Structural CAD Analyzer) için ajan rehberi
 
-> Devir: önce `CLAUDE.md` içindeki "KALDIĞIMIZ YER" bölümünü oku; kullanıcıyla Türkçe konuş.
+> Devir (Codex/yeni Claude): önce `CLAUDE.md` içindeki "KALDIĞIMIZ YER" bölümünü oku; orası tek güncel
+> durum kaynağı. Kullanıcıyla HEP Türkçe konuş, övgüsüz ve dürüst. Öncelik motor doğruluğu, sonra hız.
+> Her anlamlı adımdan sonra commit + `git push origin gt/h01-olcum` (main'e değil). Özel veri `dogrulama/`,
+> `test_verileri/` git dışı; public dosyaya gerçek ad yazma. Araçlar: `dogrulama/araclar/OKU.md`.
 
 Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse
 `CLAUDE.md` geçerlidir. Kullanıcıyla Türkçe konuş; övgü yok, açık ve dürüst eleştiri istenir.
