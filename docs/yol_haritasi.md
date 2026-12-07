@@ -28,6 +28,15 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   Kolon katmanı `PILAR_RECT` varken plan katmanı tercih edilmeli ya da öneri reddedilmeli.
   `SEC` kısaltması görünüş eki değil; eklemek 128 paftada ölçülmeli. Kabul: E04 plan kolonlarını
   `PILAR_RECT`'ten okur; 128 pafta etkisi açıklanmış.
+- [ ] **Birim kapısı LINE döngüsü kolonları saymıyor (§33).** CYPECAD (İspanya) paftalarında bütün kolonlar
+  dört LINE; kanıt 0 → hep durur. Yapılacak: `_birim_kanitlari`'na `_dikdortgen_line_donguleri`
+  dikdörtgenlerini kaynak türü ayrı ("line_loop") olarak ekle; aynı geometrinin polyline'ı varsa çift
+  sayma (`_ayni_fiziksel_geometri`). Önce eski/yeni `birim_tahmin` sonucunu 128 + E04–E10'da
+  karşılaştır (bkz. `$CLAUDE_JOB_DIR` betik kalıbı: her pafta bir kez okunur, iki modül çağrılır).
+  Kabul: TR paftalarında birim kararı değişmez ya da her değişiklik açıklanır; E07/E09 (100 mm sembol
+  kare) hâlâ durur ya da "kolonlar sembol gibi" der, 10 cm kolon RAPORLAMAZ; E04/E06 birimi doğru.
+  Aynı işte: `SEC_DIM_PILAR` gibi kesit ölçü katmanları otomatik KOLON seçilmesin (SEC'i
+  `_katman_baglam`'a eklemenin 128 pafta etkisini ölç).
 - [ ] **Sembol kolonlar (E07/E09):** kolonlar 100×100 mm kare, gerçek ölçüler kolon tablosunda.
   Motor doğru duruyor ama nedeni kullanıcıya açık söylenmeli ("kolonlar sembolik çizilmiş, ölçü
   tablosu …"). Kabul: durma iletisinde bu neden; test.

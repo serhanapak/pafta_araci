@@ -1167,3 +1167,15 @@ aynı (test).
   detayları + Latin Amerika başlıklı planlar ("LOSA ALIGERADO", "CIMENTACION", plan sözcüğü yok).
   İpucu yarı doğru (bölge seçilmeden sayım detayları da içerir). G09'a göre ayar yapılmadı; yalnız
   uyarı metni, analiz değişmedi.
+
+## §33 Bulgu: birim kapısı LINE döngüsü kolonları kanıt saymıyor (2026-12-07, düzeltilmedi)
+
+`birim._birim_kanitlari` yalnız LWPOLYLINE dikdörtgen, CIRCLE ve blok HATCH'ini sayar; kolon tespiti
+(`kolon._dikdortgen_line_donguleri`) ise dört LINE'lık dikdörtgenleri de kolon adayı yapar.
+Ölçüm (128 + E04–E10, otomatik KOLON katmanlarında; kanıt / LINE döngüsü):
+- TR: 23 paftada LINE döngüsü var, hepsinde polyline kanıtı da var (1–15 döngü; 6–696 kanıt);
+  istisna G05: kanıt 0, döngü 3.
+- İspanya CYPECAD: E04 0/22, E05 0/44, E06 0/13, E07 0/16, E09 0/16 → birim kapısı her zaman durur.
+Risk: döngüleri kanıta katmak E07/E09'daki 100×100 sembol kareleri mm kabul edip 10 cm kolon
+raporlatabilir. Ayrıca `SEC_DIM_PILAR` (kesit ölçü katmanı) otomatik KOLON seçiliyor
+(`_katman_baglam` SEC kısaltmasını bilmiyor). Uygulama planı `docs/yol_haritasi.md` P0.
