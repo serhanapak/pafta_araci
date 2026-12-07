@@ -1456,3 +1456,86 @@ Açık: KB11 (iki yüzü de kesikli; parçalar atlamalı birleşiyor), KB04, KB1
 Her yeni çift iki eşsiz grubu (ya da ortak rayla üç grubu) bire indirir. Örnekler elle
 incelendi (P095 koordinatları, P073 etiket/boy listesi); hepsi etiketin kendi şeridinde, aynı hizadaki kirişler.
 Sonradan eklenen kural: aynı rayın aynı kısmı iki yeni eşe verilmez (sayıları değiştirmedi).
+
+## §41 Donanıma göre bellek, yönetmelik adları, KB23 (2026-12-08)
+
+**Bellek ölçümü (G04, 25,6 MB DWG, aşama aşama süreç belleği):** okuma sonrası 1206 MB; kolon/kiriş/perde/
+dikey aşamaları +220 MB; çıktı DXF kaydı +360 MB; tepe 1747 MB. Bellek motorun hesaplarında değil, ezdxf
+belgesinin kendisinde. DWG boyutu belleği öngörmüyor (G02 8 MB → 2,7 GB; G04 25 MB → 1,75 GB), bu yüzden
+açmadan önce tahmin yapılmaz. Belgeyi daha az bellekle tutmak motorun okuma yapısını değiştirir (onay gerekir).
+
+**Donanım uyarlaması (`gui/donanim.py`, motor değişmez, sonuç değişmez):**
+- Bellek/çekirdek/GPU okuma: Linux `/proc`, macOS `sysctl`/`vm_stat`, Windows `GlobalMemoryStatusEx` /
+  `GetProcessMemoryInfo` (Windows'ta önceden bellek ölçümü hiç yoktu: `resource` modülü yok).
+- Sınıf: DÜŞÜK (< 8,5 GiB veya ≤ 2 çekirdek), ORTA, YÜKSEK (≥ 15,5 GiB ve ≥ 6 çekirdek).
+- Bellek darsa (DÜŞÜK sınıf veya boş bellek < programın belleği) yeni çizim okunmadan önce eskisi bırakılır;
+  okuma başarısız/iptal olursa eskisi yeniden açılır (iki çizim aynı anda bellekte durmaz).
+- Analizden önce: beklenen ek bellek = okumanın eklediği × 0,5 (G04 ölçümü); boş bellek yetmezse uyarı.
+- ≤ 4 çekirdekte analiz iş parçacığı düşük öncelikte (yalnız zamanlama; sonuç aynı).
+- DÜŞÜK sınıfta analiz sonunda `gc` + Linux `malloc_trim` / macOS `malloc_zone_pressure_relief`.
+  macOS ölçümü: 40 MB DXF belgesi silinince `gc` zaten 153 MB'ı geri verdi; ek kazanç ölçülmedi.
+- Yardım → Sistem denetimi: işletim sistemi, bellek, çekirdek, tek çekirdek hız puanı, GPU (OpenGL), sınıf,
+  etkin uyarlamalar. GPU çizimde kullanılmıyor (Qt raster); analiz sonucu ekran kartına bağlı değil.
+
+**Yönetmelik adları:** arayüz ve motor iletileri TBDY'yi her dilde açıklıyor ("TBDY 2018 7.3.1.1 (Turkiets
+jordbävningsföreskrifter för byggnader)"); Eurocode yerel adıyla (Eurocodice 8, Eurocódigo 8, Eurokod 8).
+Türkçe metin değişmedi (P095/P054 eski/yeni özet aynı). Kılavuza ulusal yayın adları (SS-EN, DIN EN, …).
+
+**KB23 (P001):** ad ve ölçü iki ayrı dikey TEXT ("KB23" ve "(50/32)", okuma yönünde aynı başlangıç, 16 cm
+alt satır). Ama etiketin yakınında hiç çift çizgili aday yok (yalnız tek çizgiler 150/350 cm) → sorun
+geometri; etiket birleştirmek tek başına bir şey kazandırmaz. Geometri değişikliği onay bekliyor.
+
+**Avrupa paftası araması:** IT/DE/FR/PT aramalarında ücretsiz gerçek kalıp planı DWG bulunamadı (sonuçlar PDF
+veya tek detay bloğu). Kullanıcıdan üyelikli sitelerden veya ofislerden 2–3 gerçek pafta istendi.
+
+**Hız (§41 devamı):** `_tekrarlanan_dar_cizgi_alani_kaniti` her aday için bütün kaynak çizgileri tarıyordu
+(G02: 9 597 aday, 19,4 s). Katman başına numpy ön eleme (`_paralel_cizgi_on_elemesi`), 1e-6 göreli pay ile
+kesin başarısız çizgileri ayıklar; geçenler eski Python koşullarıyla aynen denetlenir. G02: 130,8 → 105,2 s,
+özet aynı; çıktı DXF'indeki 10 farklı satırın hepsi kayıt zamanı / GUID / ezdxf yazım damgası.
+
+**Yazı tipi yokken çökme:** TrueType yazı tipi olmayan makinede (yalın Wine şişesi, en küçük Linux sunucusu)
+ezdxf `FontNotFoundError` fırlatıyor, `Exception`'dan türediği için yakalanmıyor ve tüm analiz duruyordu.
+Artık o yazının zarfı "ölçülemedi" sayılır (yazı tipi varken davranış aynı).
+
+**Windows (CrossOver, ayrı `SCA-Test` şişesi, Windows Python 3.12.10, VC++ 2015–2022 çalışma zamanı):**
+Qt dışı 1378 test geçti (Windows bellek okuması dahil; ilk denemede 64 bit HANDLE ctypes'ta 32 bite
+kırpılıyordu, `restype`/`argtypes` eklendi). PySide6 6.12 Qt DLL'leri Wine içinde yüklenmiyor; Qt testleri
+gerçek Windows'ta GitHub CI'da koşar.
+
+**Demo paftalar (`ornek_pafta/demo/`):** TR/IT/ES/SV ofis alışkanlıklarıyla üretilmiş 4 kat planı, bilinen
+cevap (18 kolon, 2 perde, 31 kiriş). TR ve IT tam; ES ve SV'de kolon/kiriş tam, perde 0/2 (MUROS-HA,
+K-BETONGVAGG katmanı ve M/V etiketleri tanınmıyor; MURO bilerek sözlükte yok). Üretilmiş veri olduğu için
+doğruluk ölçüsü değildir; testte bilinen eksik `xfail(strict)` olarak duruyor.
+
+## §42 Stres testi (2026-12-08)
+
+Makine: M3 Pro. Her durum ayrı süreçte; kaynak dosyanın SHA-256 değeri önce ve sonra karşılaştırıldı (hepsinde aynı).
+
+| Durum | Sonuç | Süre | Tepe bellek |
+|---|---|---|---|
+| Boş çizim | TAMAM, 0 eleman | 0,5 s | 66 MB |
+| UTM benzeri koordinat (4,5e7) | TAMAM, 100/100 kolon | 0,5 s | 67 MB |
+| Çöp bayt / yarıda kesik DXF / sahte DWG | Kontrollü durma (OSError, DXFStructureError, DwgDonusumHatasi); çökme yok | <0,5 s | 65 MB |
+| 60 seviye iç içe blok | TAMAM; 16 seviye sınırı bilinçli (`AZAMI_INSERT_DERINLIGI`, döngü/derinlik gerekçesiyle atlanır) | 0,3 s | 66 MB |
+| 20 000 kez yerleştirilmiş blok | TAMAM, 20 000/20 000 kolon | 149 s | 491 MB |
+| 200 000 karakterlik yazı | TAMAM | 0,5 s | 167 MB |
+| 5 000 kiriş etiketi | TAMAM | 4,3 s | 700 MB süreç tepesi; tracemalloc: glif yolu önbelleği 61 MB + font tabloları ~90 MB |
+| 20 000 sıfır boy + 40 000 mükerrer çizgi | TAMAM; patolojik yoğunluk | 528 s | 1,9 GB |
+| Sentetik 10k / 50k / 100k nesne | TAMAM | 36 → 11 s / 387 s / 960 s | 0,2 / 1,1 / 2,4 GB |
+| Demo planın 20×20 kopyası (400 plan, 60 800 nesne) | Bilinen cevapla birebir: 7200 kolon, 800 perde, 12 400 kiriş | 581 s (yük altında) | 2,0 GB |
+| 8 eşzamanlı analiz süreci | Hepsi aynı sonuç | ~1 s | — |
+| Aynı süreçte 4 iş parçacığı, 4 motor dili | Sayılar aynı, her biri kendi dilinde metin | — | — |
+| Arayüz: 100k pafta 5 kez aç/kapat | Hepsi açıldı, 4–5 s; bellek 492 → 693 MB'de dengelendi | — | — |
+
+Bulunan ve düzeltilen: 10k paftada süre T-birleşimi devam kontrolündeydi (`t_birlesiminde_sinir_devami`: 56 milyon tekrar çağrı).
+İkinci kola bağlı değerler bir kez hesaplanıyor, ucuz testler önce koşuyor, kesit genişliği önbellekte: 36 s → 11 s.
+Tüm testler mantıksal VE (yan etkisiz) olduğundan sıra sonucu değiştirmez; G02/P001/P073/P047'de eski/yeni bayt eşitliğiyle ölçüldü.
+Ayrıca `bolge.add` LINE sınırları uç noktalardan (ezdxf ile 20 000 rastgele çizgide 0 fark) ve
+`t_birlesim_kapagi_destekli` numpy ön elemesi: G02 123,6 → 106,7 s, P073 83 → 79 s; G02/P054/P095/P050/P073 bayt eşit.
+Büyük pafta (100 plan) profilinde karesel döngüler bulundu ve indekslendi (sonuç aynı, yalnız aday kümesi küçülür):
+- kiriş çifti tanıklığı `connected_caps` (16,7 milyon çağrı): uç kapaklarının ızgara dizini (hücre = tol; sonlu olmayanlar her zaman aday);
+- kolon–kiriş ilişkisi `_dikey_kiris_baglantilari` (1 800 × 3 400): numpy kutu ön elemesi, ardından aynı kesin testler.
+100 plan: 23,4 s (bilinen cevapla birebir: 1 800 kolon, 200 perde, 3 100 kiriş). Kalan karesel yerler: `_kaynak_etiket_eslesmeleri`,
+`_ayrik_kesit_notu_adaylarini_bagla`, `section_labels_for_support`, `_ayni_fiziksel_geometri` (kolon × kolon).
+Açık: glif yolu önbelleği girdi sayısıyla (50 000) sınırlı, bayt ile değil; en kötü durumda ~600 MB.
+Regresyon: `testler/test_stres_uc_durumlar.py` (boş, UTM koordinatı, çok INSERT, uzun yazı, bozuk/kesik dosya; kaynak SHA-256 sabit).

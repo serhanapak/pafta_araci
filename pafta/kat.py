@@ -609,6 +609,53 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
     return result
 
 
+_KIRIS_KUTU_ONBELLEGI: dict = {}
+
+
+def _kiris_kutu_on_elemesi(kiris_adaylari, box, pad):
+    """Indices (ascending) of candidates whose end-point box, grown by the
+    candidate's measured half width plus ``pad``, may touch ``box``.
+
+    Speed only: line_intersects_box(points, box, m) can be true only when the
+    segment's bounding box overlaps ``box`` grown by m. Rows that cannot be
+    read as two finite 2D end points are always kept; the caller repeats
+    every exact test (1 800 columns x 3 400 beams: 6 million calls).
+    """
+    import numpy as np
+
+    key = id(kiris_adaylari)
+    cached = _KIRIS_KUTU_ONBELLEGI.get(key)
+    if cached is None or cached[0] is not kiris_adaylari:
+        rows, keep_always = [], []
+        for candidate in kiris_adaylari:
+            row = (math.nan,) * 5
+            try:
+                geometry = candidate.get('geometri')
+                (x0, y0), (x1, y1) = geometry[0], geometry[-1]
+                x0, y0, x1, y1 = map(float, (x0, y0, x1, y1))
+                width = candidate.get('kanitlar', {}).get('kesit_notu', {}).get('geometrik_genislik_ham')
+                try:
+                    width = float(width)
+                    half = width / 2.0 if math.isfinite(width) and width > 0 else 0.0
+                except (TypeError, ValueError, OverflowError):
+                    half = 0.0
+                row = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), half)
+            except (TypeError, ValueError, IndexError, AttributeError, KeyError):
+                pass
+            rows.append(row)
+            keep_always.append(not all(math.isfinite(v) for v in row))
+        cached = (kiris_adaylari, np.array(rows, dtype=float).reshape(-1, 5), np.array(keep_always, dtype=bool))
+        _KIRIS_KUTU_ONBELLEGI.clear()
+        _KIRIS_KUTU_ONBELLEGI[key] = cached
+    _same, data, keep = cached
+    bx0, by0, bx1, by1 = box
+    grow = data[:, 4] + pad
+    with np.errstate(invalid="ignore", over="ignore"):
+        hit = ((data[:, 2] + grow >= bx0) & (data[:, 0] - grow <= bx1)
+               & (data[:, 3] + grow >= by0) & (data[:, 1] - grow <= by1))
+    return np.flatnonzero(hit | keep).tolist()
+
+
 def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     """Report geometric beam/outline proximity without asserting support.
 
@@ -639,7 +686,18 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     # reported, so the exact distance is not computed (G02 profile §38).
     box_margin = 4 * tolerance + 1e-9 * coordinate_scale
     matches = []
-    for candidate in kiris_adaylari:
+    prefilter_box = outline_box if outline is not None else (kolon.kutu[:4] if kolon.kutu else None)
+    candidates = kiris_adaylari
+    try:
+        if prefilter_box is not None:
+            fbox = tuple(float(v) for v in prefilter_box)
+            if len(fbox) == 4 and all(math.isfinite(v) for v in fbox):
+                span = max(1.0, *(abs(v) for v in fbox))
+                pad = (tolerance + box_margin) * (1 + 1e-6) + 1e-6 * span
+                candidates = [kiris_adaylari[i] for i in _kiris_kutu_on_elemesi(kiris_adaylari, fbox, pad)]
+    except (TypeError, ValueError, OverflowError):
+        candidates = kiris_adaylari
+    for candidate in candidates:
         geometry = candidate.get('geometri')
         if not isinstance(geometry, (tuple, list)) or len(geometry) < 2:
             continue

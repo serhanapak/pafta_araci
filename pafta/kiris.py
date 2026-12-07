@@ -9,6 +9,10 @@ from decimal import Decimal, InvalidOperation
 from ezdxf import bbox as ezdxf_bbox
 from ezdxf.addons import text2path
 from ezdxf.fonts import fonts as ezdxf_fonts
+# A machine without any TrueType font (bare Wine bottle, minimal Linux server)
+# cannot measure glyphs: the label envelope is then unknown, as for any other
+# unmeasurable text, instead of the whole analysis stopping.
+from ezdxf.fonts.font_manager import FontNotFoundError
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
 from pafta.geometri import metin_wcs_noktasi, ortogonal_poligon_ozellikleri
@@ -205,6 +209,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
 
     support_label_cache = {}
+    # A pure function of two rail handles (rails and labels do not change
+    # during pairing); 56 million repeated calls on a dense 10k-entity sheet.
+    crossing_width_cache = {}
 
     def section_labels_for_support(handle):
         """Cache section labels whose text corridor touches one source rail."""
@@ -301,6 +308,12 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         # with both crossing rails. The label remains contextual evidence; it
         # does not confirm a physical beam or change the unit-safety status.
         def shared_crossing_section_width(first_handle, second_handle):
+            key = (first_handle, second_handle)
+            if key not in crossing_width_cache:
+                crossing_width_cache[key] = _shared_crossing_section_width(first_handle, second_handle)
+            return crossing_width_cache[key]
+
+        def _shared_crossing_section_width(first_handle, second_handle):
             first_line = support_lines_by_handle.get(str(first_handle))
             second_line = support_lines_by_handle.get(str(second_handle))
             if first_line is None or second_line is None:
@@ -335,6 +348,23 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             for handle in handles[source_index] if handle
         }
         witnesses = set()
+        parallel_cos = math.cos(math.radians(0.25))
+        # Per second arm, the values that do not depend on the first arm
+        # (same expressions as before, computed once instead of per pair).
+        second_data = []
+        for second_anchor, second_free, second_handle in second_arms:
+            if second_handle in candidate_handles:
+                continue
+            second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
+            second_length = math.hypot(*second_vector)
+            if second_length <= tol:
+                continue
+            second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
+            if abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit:
+                continue
+            depth_b = ((second_free[0] - gap_end[0]) * normal[0]
+                       + (second_free[1] - gap_end[1]) * normal[1])
+            second_data.append((second_anchor, second_free, second_handle, second_length, second_unit, depth_b))
         for first_anchor, first_free, first_handle in first_arms:
             if first_handle in candidate_handles:
                 continue
@@ -345,8 +375,18 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             first_unit = (first_vector[0] / first_length, first_vector[1] / first_length)
             if abs(first_unit[0] * u[0] + first_unit[1] * u[1]) > angle_limit:
                 continue
-            for second_anchor, second_free, second_handle in second_arms:
-                if second_handle == first_handle or second_handle in candidate_handles:
+            depth_a = ((first_free[0] - gap_start[0]) * normal[0]
+                       + (first_free[1] - gap_start[1]) * normal[1])
+            for second_anchor, second_free, second_handle, second_length, second_unit, depth_b in second_data:
+                if second_handle == first_handle:
+                    continue
+                # The tests that do not depend on the allowance run first; all
+                # tests are side-effect free conjunctions, so the order does
+                # not change the outcome (only the cost on dense sheets).
+                if (abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
+                        < parallel_cos):
+                    continue
+                if depth_a * depth_b <= 0:
                     continue
                 connector_width = shared_crossing_section_width(first_handle, second_handle)
                 endpoint_allowance = tol
@@ -358,19 +398,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 if (math.dist(first_anchor, gap_start) > endpoint_allowance
                         or math.dist(second_anchor, gap_end) > endpoint_allowance):
                     continue
-                second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
-                second_length = math.hypot(*second_vector)
-                if second_length <= tol:
-                    continue
-                second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
-                if (abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit
-                        or abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
-                        < math.cos(math.radians(0.25))):
-                    continue
-                depth_a = ((first_free[0] - gap_start[0]) * normal[0]
-                           + (first_free[1] - gap_start[1]) * normal[1])
-                depth_b = ((second_free[0] - gap_end[0]) * normal[0]
-                           + (second_free[1] - gap_end[1]) * normal[1])
                 station_a = ((first_free[0] - gap_start[0]) * u[0]
                              + (first_free[1] - gap_start[1]) * u[1])
                 station_b = ((second_free[0] - gap_start[0]) * u[0]
@@ -913,7 +940,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     return True
             return False
 
-        nearby = [index for index, (a, b, _, _) in enumerate(lines) if near_cap(a, b)]
+        nearby = [index for index in _kapak_yakini_on_elemesi(lines, cap, margin)
+                  if near_cap(lines[index][0], lines[index][1])]
         for position, first_index in enumerate(nearby):
             first = lines[first_index]
             a, b, first_handle, first_layer = first
@@ -1221,20 +1249,47 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
     # connection between two endpoint caps independently supported by columns.
     witnesses={key:set() for key in pair_edges}
+    # Spatial index of every edge's endpoint caps. connected_caps needs a
+    # point of the other cap within tol of far_cap[0], so only caps with a
+    # point in the 3x3 cells around it can connect (cell = tol). Caps with
+    # non-finite coordinates are always candidates, and a non-finite query
+    # scans every edge, as before. witnesses is a set: order is irrelevant.
+    all_caps={edge:endpoint_caps(edge[0],edge[1],rel) for edge,(rel,_) in pair_edges.items()}
+    cap_cell=tol if tol>0 and math.isfinite(tol) else None
+    cap_grid={}; cap_always=set()
+    for edge,edge_caps in all_caps.items():
+        for edge_cap in edge_caps:
+            for point in edge_cap:
+                if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+                    cap_always.add(edge); continue
+                cap_grid.setdefault((math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)),set()).add(edge)
+    edge_order={edge:index for index,edge in enumerate(pair_edges)}
+
+    def cap_candidates(point):
+        if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+            return pair_edges
+        cx,cy=math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)
+        found=set(cap_always)
+        for gx in (cx-1,cx,cx+1):
+            for gy in (cy-1,cy,cy+1):
+                found|=cap_grid.get((gx,gy),set())
+        return sorted(found,key=edge_order.__getitem__)
+
     for edge_index, (edge, (rel, _)) in enumerate(pair_edges.items()):
         if edge_index % 64 == 0:
             check_cancel()
-        i,j=edge; caps=endpoint_caps(i,j,rel); u=rel[0]
+        i,j=edge; caps=all_caps[edge]; u=rel[0]
         for cap_index,cap in enumerate(caps):
             near_center=supported_center(cap)
             if near_center is None: continue
             far_cap=caps[1-cap_index]
-            for other,(other_rel,_) in pair_edges.items():
+            for other in cap_candidates(far_cap[0]):
+                other_rel=pair_edges[other][0]
                 if other==edge or set(edge)&set(other): continue
                 k,l=other; v=other_rel[0]
                 if abs(u[0]*v[0]+u[1]*v[1])>math.sin(math.radians(.25)): continue
                 if abs(abs(rel[3])-abs(other_rel[3]))>tol: continue
-                other_caps=endpoint_caps(k,l,other_rel)
+                other_caps=all_caps[other]
                 for other_cap_index,other_cap in enumerate(other_caps):
                     if not connected_caps(far_cap,other_cap): continue
                     far_center=supported_center(other_caps[1-other_cap_index])
@@ -1926,7 +1981,7 @@ def _text_kontrol_zarfi_wcs(entity):
             "cozumlenen_font_adi": str(resolved_font),
         }
     except (AttributeError, TypeError, ValueError, ZeroDivisionError, ArithmeticError,
-            KeyError, IndexError, OSError, AssertionError):
+            KeyError, IndexError, OSError, AssertionError, FontNotFoundError):
         return None
 
 
@@ -4689,6 +4744,92 @@ def _kiris_kirise_baglanti_kanitlari(candidates, msp, tolerance):
     return result
 
 
+_KAPAK_DIZI_ONBELLEGI: dict = {}
+
+
+def _kapak_yakini_on_elemesi(lines, cap, margin):
+    """Indices of lines that may lie within ``margin`` of a cap point, ascending.
+
+    Speed only (1 058 calls x every support line on G02): numpy distance
+    with a 1e-6 relative slack; the caller repeats the exact test.
+    """
+    import numpy as np
+
+    if not lines:
+        return []
+    key = id(lines)
+    cached = _KAPAK_DIZI_ONBELLEGI.get(key)
+    if cached is None or cached[0] is not lines:
+        coords = np.array([(a[0], a[1], b[0], b[1]) for a, b, _h, _l in lines], dtype=float).reshape(-1, 4)
+        cached = (lines, coords, ~np.isfinite(coords).all(axis=1))
+        _KAPAK_DIZI_ONBELLEGI.clear()
+        _KAPAK_DIZI_ONBELLEGI[key] = cached
+    _lines, coords, nonfinite = cached
+    ax, ay, bx, by = coords[:, 0], coords[:, 1], coords[:, 2], coords[:, 3]
+    vx, vy = bx - ax, by - ay
+    length2 = vx * vx + vy * vy
+    keep = nonfinite.copy()
+    scale = 1.0 + max(abs(c) for point in cap for c in point)
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        for point in cap:
+            px, py = point[0] - ax, point[1] - ay
+            t = np.where(length2 <= 0, 0.0, np.clip((px * vx + py * vy) / np.where(length2 <= 0, 1.0, length2), 0.0, 1.0))
+            keep |= np.hypot(px - t * vx, py - t * vy) <= margin * (1 + 1e-6) + 1e-6 * scale
+    return np.flatnonzero(keep).tolist()
+
+
+def _paralel_cizgi_on_elemesi(source_index, layer, p, u, normal, midpoint, length, radius, tolerance):
+    """Source lines that may pass the repeated-texture tests, in source order.
+
+    Speed only: the old loop tested every source line for every candidate
+    (9 599 candidates on G02). This numpy pass drops lines that certainly
+    fail the layer, parallelism, overlap or lateral-distance test, with a
+    relative margin of 1e-6; the caller still applies the exact tests to
+    every line returned, so the result is identical.
+    """
+    import numpy as np
+
+    records = source_index.get("lines", ())
+    cache = source_index.get("_paralel_cizgi_dizisi")
+    if cache is None or cache[0] is not records:
+        coords = np.array([(a[0], a[1], b[0], b[1]) for _e, a, b, _l in records],
+                          dtype=float).reshape(-1, 4)
+        by_layer = {}
+        for position, (entity, *_rest) in enumerate(records):
+            by_layer.setdefault(str(entity.dxf.get("layer", "")).casefold(), []).append(position)
+        by_layer = {key: np.array(value, dtype=np.int64) for key, value in by_layer.items()}
+        finite = np.isfinite(coords).all(axis=1)
+        cache = (records, coords, by_layer, finite)
+        source_index["_paralel_cizgi_dizisi"] = cache
+    _records, coords, by_layer, finite = cache
+    if layer:
+        index = by_layer.get(layer.casefold())
+        if index is None:
+            return []
+    else:
+        index = np.arange(len(records), dtype=np.int64)
+    if not len(index):
+        return []
+    ax, ay, bx, by = (coords[index, k] for k in range(4))
+    vx, vy = bx - ax, by - ay
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        other = np.hypot(vx, vy)
+        scale = 1.0 + abs(p[0]) + abs(p[1]) + length + radius
+        slack = 1e-6 * scale
+        keep = other > tolerance - slack
+        cross = np.abs(u[0] * vy - u[1] * vx) / other
+        keep &= cross <= math.sin(math.radians(0.25)) * (1 + 1e-6) + 1e-12
+        sa = (ax - p[0]) * u[0] + (ay - p[1]) * u[1]
+        sb = (bx - p[0]) * u[0] + (by - p[1]) * u[1]
+        overlap = np.minimum(length, np.maximum(sa, sb)) - np.maximum(0.0, np.minimum(sa, sb))
+        keep &= overlap >= 0.85 * length - slack
+        lateral = ((ax + bx) / 2.0 - midpoint[0]) * normal[0] + ((ay + by) / 2.0 - midpoint[1]) * normal[1]
+        keep &= np.abs(lateral) <= radius + slack
+    # Non-finite coordinates are left to the exact tests, as before.
+    keep |= ~finite[index]
+    return [records[i] for i in index[keep].tolist()]
+
+
 def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance):
     """Recognize a repeated parallel-line texture without calling it a beam.
 
@@ -4738,9 +4879,8 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
     radius = max(pair_width * 16.0, tolerance * 8.0)
     midpoint = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
     positions = []
-    for entity, a, b, raw_length in source_index.get("lines", ()):
-        if layer and str(entity.dxf.get("layer", "")).casefold() != layer.casefold():
-            continue
+    for entity, a, b, raw_length in _paralel_cizgi_on_elemesi(
+            source_index, layer, p, (ux, uy), normal, midpoint, length, radius, tolerance):
         vx, vy = b[0] - a[0], b[1] - a[1]
         other_length = math.hypot(vx, vy)
         if other_length <= tolerance:

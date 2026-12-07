@@ -20,6 +20,13 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   `dil_baglami`; GUI dil/birim uyarısı/bozuk dosya/tema/ilk açılış; docs/standart_kapsami.md,
   docs/lisans_ve_bagimliliklar.md (lisans SEÇİLMEDİ). Sonraki koşu v17: `v_kars.py sonuclar_v16.jsonl sonuclar_v17.jsonl`.
   Açık: bellek (G02 2,7 GB), pip-audit/.NET taraması (onay), LGPL metinleri pakete, P001 eğik kirişler/KB23.
+- 2026-12-08 gece: §41 (donanım uyarlaması `gui/donanim.py`, yönetmelik adları her dilde, demo paftalar
+  `ornek_pafta/demo/`) ve §42 (stres testi + hız: kapak ızgarası, kolon–kiriş ön elemesi, T-birleşimi, LINE sınırı)
+  commit+push edildi (onaylı). v17 = v16 (127 pafta, 0 fark). Hız yamaları 11 paftada eski/yeni bayt eşit.
+  CrossOver: ayrı şişe `SCA-Test` (Windows Python 3.12.10, depo kopyası C:\sca); Steam-2 şişesine dokunma.
+  Onay bekleyen: KB23 geometri; ES/SV perde sözlüğü (MUROS-HA, K-BETONGVAGG, M/V etiket); LICENSE seçimi;
+  kök `aks/ortak/temizle` modüllerini pafta/ altına taşıma; gui/app.py bölme. Avrupa gerçek paftası kullanıcıdan istendi.
+  Kalan karesel yerler (§42): `_kaynak_etiket_eslesmeleri`, `_ayrik_kesit_notu_adaylarini_bagla`, `section_labels_for_support`.
 - Yarım iş varsa bu bölüme yaz (commit/push yalnız onayla).
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
