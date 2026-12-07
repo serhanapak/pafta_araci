@@ -658,7 +658,7 @@ ES = {
     "Select or enter both WCS points A and B before adding this reference.":
         "Elija o introduzca los dos puntos SCU A y B antes de añadir esta referencia.",
     "Select the source layer used by the {0} analysis. This is independent of source-layer visibility.":
-        "Elija la capa de origen que usa el análisis de {0}. Es independiente de la visibilidad de las capas de origen.",
+        "Elija la capa de origen que usa el análisis «{0}». Es independiente de la visibilidad de las capas de origen.",
     "Selected analysis unit":
         "Unidad de análisis elegida",
     "Selected source text · handle {0}":
@@ -678,7 +678,7 @@ ES = {
     "Show All":
         "Mostrar todo",
     "Show or hide {0} analysis overlays; source drawing layers are controlled separately":
-        "Mostrar u ocultar las superposiciones de análisis de {0}; las capas del dibujo de origen se controlan aparte",
+        "Mostrar u ocultar las superposiciones de análisis «{0}»; las capas del dibujo de origen se controlan aparte",
     "Show source drawing":
         "Mostrar el dibujo de origen",
     "Show/hide layer {0}":

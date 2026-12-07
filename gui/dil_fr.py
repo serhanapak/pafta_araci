@@ -658,7 +658,7 @@ FR = {
     "Select or enter both WCS points A and B before adding this reference.":
         "Choisissez ou saisissez les deux points SCG A et B avant d'ajouter cette référence.",
     "Select the source layer used by the {0} analysis. This is independent of source-layer visibility.":
-        "Choisissez le calque source utilisé par l'analyse {0}. Indépendant de la visibilité des calques source.",
+        "Choisissez le calque source utilisé par l'analyse « {0} ». Indépendant de la visibilité des calques source.",
     "Selected analysis unit":
         "Unité d'analyse choisie",
     "Selected source text · handle {0}":
@@ -678,7 +678,7 @@ FR = {
     "Show All":
         "Tout afficher",
     "Show or hide {0} analysis overlays; source drawing layers are controlled separately":
-        "Afficher ou masquer les surcouches d'analyse {0} ; les calques du dessin source se règlent séparément",
+        "Afficher ou masquer les surcouches d'analyse « {0} » ; les calques du dessin source se règlent séparément",
     "Show source drawing":
         "Afficher le dessin source",
     "Show/hide layer {0}":

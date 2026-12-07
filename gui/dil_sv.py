@@ -658,7 +658,7 @@ SV = {
     "Select or enter both WCS points A and B before adding this reference.":
         "Välj eller ange båda WCS-punkterna A och B innan du lägger till referensen.",
     "Select the source layer used by the {0} analysis. This is independent of source-layer visibility.":
-        "Välj källagret som {0}-analysen använder. Det är oberoende av källagrens synlighet.",
+        "Välj källagret som analysen ”{0}” använder. Det är oberoende av källagrens synlighet.",
     "Selected analysis unit":
         "Vald analysenhet",
     "Selected source text · handle {0}":
@@ -678,7 +678,7 @@ SV = {
     "Show All":
         "Visa alla",
     "Show or hide {0} analysis overlays; source drawing layers are controlled separately":
-        "Visa eller dölj analysöverlägg för {0}; källritningens lager styrs separat",
+        "Visa eller dölj analysöverlägg ”{0}”; källritningens lager styrs separat",
     "Show source drawing":
         "Visa källritningen",
     "Show/hide layer {0}":

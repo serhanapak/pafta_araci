@@ -658,7 +658,7 @@ IT = {
     "Select or enter both WCS points A and B before adding this reference.":
         "Scegliere o inserire entrambi i punti WCS A e B prima di aggiungere questo riferimento.",
     "Select the source layer used by the {0} analysis. This is independent of source-layer visibility.":
-        "Scegliere il layer sorgente usato dall'analisi {0}. È indipendente dalla visibilità dei layer sorgente.",
+        "Scegliere il layer sorgente usato dall'analisi «{0}». È indipendente dalla visibilità dei layer sorgente.",
     "Selected analysis unit":
         "Unità di analisi scelta",
     "Selected source text · handle {0}":
@@ -678,7 +678,7 @@ IT = {
     "Show All":
         "Mostra tutto",
     "Show or hide {0} analysis overlays; source drawing layers are controlled separately":
-        "Mostra o nascondi le sovrapposizioni di analisi {0}; i layer del disegno sorgente si regolano separatamente",
+        "Mostra o nascondi le sovrapposizioni di analisi «{0}»; i layer del disegno sorgente si regolano separatamente",
     "Show source drawing":
         "Mostra il disegno sorgente",
     "Show/hide layer {0}":
