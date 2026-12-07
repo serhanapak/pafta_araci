@@ -43,6 +43,7 @@ from pafta.baglam import (
 from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+from pafta.dil import _m, _mf
 
 
 # TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6.
@@ -444,9 +445,9 @@ def _geometrik_perde_semantik_bagla(source_doc, candidates, region):
             "kaynak_tur_adayi": source_class,
             "physical_type_verified": False,
             "gerekce": (
-                "Yerel plan etiketi, aynı kodu taşıyan perde detay başlığıyla eşleşti; bu pafta içi sınıflandırma kanıtıdır, fiziksel doğrulama veya yönetmelik sonucu değildir."
+                _m("Yerel plan etiketi, aynı kodu taşıyan perde detay başlığıyla eşleşti; bu pafta içi sınıflandırma kanıtıdır, fiziksel doğrulama veya yönetmelik sonucu değildir.")
                 if source_class == "PERDE_ADAYI" else
-                "Yerel plan etiketi geometriyle ilişkilendirildi; kaynak detay başlığı kesin yapı türü vermiyor."
+                _m("Yerel plan etiketi geometriyle ilişkilendirildi; kaynak detay başlığı kesin yapı türü vermiyor.")
             ),
         }
 
@@ -722,15 +723,15 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             exact = exact and all(math.isfinite(v) for v in normal) and abs(normal[0]) < 1e-10 and abs(normal[1]) < 1e-10 and abs(abs(normal[2])-1) < 1e-10
         oran = k.uzun_kenar/k.kisa_kenar if exact else None
         if not exact:
-            sinif, neden = 'BELIRSIZ', 'Kesit ölçüsü doğrulanamadı'
+            sinif, neden = 'BELIRSIZ', _m('Kesit ölçüsü doğrulanamadı')
         elif perde_orani_tam_alti(k.kisa_kenar, k.uzun_kenar):
-            sinif, neden = 'PERDE_ADAYI', f'Doğrulanmış kesit; {TAM_ALTI_GEREKCESI}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı'
+            sinif, neden = 'PERDE_ADAYI', _mf("Doğrulanmış kesit; {0}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı", TAM_ALTI_GEREKCESI)
         elif _perde_orani_adayi(k.kisa_kenar, k.uzun_kenar):
-            sinif, neden = 'PERDE_ADAYI', 'Doğrulanmış kesit oranı en az 6; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı'
+            sinif, neden = 'PERDE_ADAYI', _m('Doğrulanmış kesit oranı en az 6; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı')
         elif oran >= 3:
-            sinif, neden = 'BELIRSIZ', 'Uzun kesit: kolon/perde türü için ek kanıt gerekli'
+            sinif, neden = 'BELIRSIZ', _m('Uzun kesit: kolon/perde türü için ek kanıt gerekli')
         else:
-            sinif, neden = 'KOLON', 'Seçili kolon katmanında doğrulanmış kesit; yapı türü adaydır'
+            sinif, neden = 'KOLON', _m('Seçili kolon katmanında doğrulanmış kesit; yapı türü adaydır')
         near=sorted((math.dist(k.merkez,p),v,h,ah) for v,p,h,ah in labels)
         label=None
         if near and exact and near[0][0] <= 1.5*k.uzun_kenar and (len(near)==1 or near[1][0] > 1.5*near[0][0]):
@@ -752,7 +753,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                              'kaynak_handle_guveni':'DOGRULANDI' if nearby[0][2] else 'BELIRSIZ',
                              'olculer':dims,'geometriyle_uyumlu':match,'guven':'YAKINLIK_ADAYI'}
                 if not match:
-                    sinif, neden = 'BELIRSIZ', 'Yakın ölçü notu ile doğrulanmış geometri çelişiyor; ilişki doğrulanmadı'
+                    sinif, neden = 'BELIRSIZ', _m('Yakın ölçü notu ile doğrulanmış geometri çelişiyor; ilişki doğrulanmadı')
         shape_code, shape_confidence = _dikey_sekil_kodu(k)
         semantic_label = semantic_labels.get(candidate_index)
         beam_connections = _dikey_kiris_baglantilari(k, kiris_adaylari)
@@ -778,13 +779,13 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                 semantic_class = next(iter(heading_classes))
                 geometry_class = sinif if sinif in ('KOLON', 'PERDE_ADAYI') else None
                 if geometry_class and geometry_class != semantic_class:
-                    sinif, neden = 'BELIRSIZ', 'Geometrik sınıf adayı ile aynı kodlu kaynak detay başlığı çelişiyor'
+                    sinif, neden = 'BELIRSIZ', _m('Geometrik sınıf adayı ile aynı kodlu kaynak detay başlığı çelişiyor')
                     semantic_evidence['durum'] = 'GEOMETRI_VE_KAYNAK_CELISKISI'
                 else:
                     sinif = semantic_class
-                    neden = 'Bölge içindeki tekil eleman etiketi, aynı kodlu kolon/perde detay başlığıyla eşleşiyor; sınıf pafta içi adaydır'
+                    neden = _m('Bölge içindeki tekil eleman etiketi, aynı kodlu kolon/perde detay başlığıyla eşleşiyor; sınıf pafta içi adaydır')
             elif heading_classes:
-                sinif, neden = 'BELIRSIZ', 'Aynı eleman kodu için kaynak detay başlıkları çelişkili'
+                sinif, neden = 'BELIRSIZ', _m('Aynı eleman kodu için kaynak detay başlıkları çelişkili')
             elif exact and shape_code == 'DIKDORTGEN':
                 # Relate a plan section to an explicit drawing-local detail
                 # section family. This is a source drafting-class hint only;
@@ -800,9 +801,9 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                 )
                 if template:
                     sinif = template['sinif']
-                    neden = ('Plan kesit geometrisi, aynı çizimde birden fazla açık kolon/perde detay başlığında '
+                    neden = (_m('Plan kesit geometrisi, aynı çizimde birden fazla açık kolon/perde detay başlığında '
                              'tekrarlanan tekil kesit sınıfıyla uyuşuyor; bu pafta içi sınıf kanıtıdır, '
-                             'fiziksel birim veya yönetmelik değerlendirmesi değildir')
+                             'fiziksel birim veya yönetmelik değerlendirmesi değildir'))
                     semantic_evidence.update({
                         'durum': 'YAZILI_KESIT_OLCUSU_DETAY_AILESIYLE_ESLESTI',
                         'kesit_detay_sinif_profili': {
@@ -825,7 +826,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                 # plus a beam-axis intersection is independent plan-context
                 # evidence for a column candidate. It is not physical approval.
                 sinif = 'KOLON'
-                neden = 'Dikdörtgen kesit, tekil kaynak eleman etiketi ve kiriş ekseni bağlantısı birlikte kolon adayını destekliyor; fiziksel tür ve uygunluk ayrı doğrulanmalıdır'
+                neden = _m('Dikdörtgen kesit, tekil kaynak eleman etiketi ve kiriş ekseni bağlantısı birlikte kolon adayını destekliyor; fiziksel tür ve uygunluk ayrı doğrulanmalıdır')
                 semantic_evidence['durum'] = 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI'
                 semantic_evidence['tasiyici_baglanti_adaylari'] = beam_connections
         else:
@@ -845,9 +846,9 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                 )
                 if template:
                     sinif = template['sinif']
-                    neden = ('Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan '
+                    neden = (_m('Etiket okunamadı; seçili plan rolündeki kapalı kesit, aynı çizimde tekrarlanan '
                              'çelişkisiz kolon/perde detay kesit ailesiyle uyuşuyor. Eleman kimliği ve '
-                             'fiziksel ölçü doğrulanmış sayılmaz.')
+                             'fiziksel ölçü doğrulanmış sayılmaz.'))
                     semantic_evidence = {
                         'etiket': None,
                         'etiket_handle': None,
@@ -870,8 +871,8 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             if (len(template_classes) == 1 and next(iter(template_classes)) == 'PERDE_ADAYI'
                     and template_labels):
                 sinif = 'PERDE_ADAYI'
-                neden = ('Kapalı L kesit, tekil plan etiketi ve aynı bölgedeki açık perde detay başlığıyla '
-                         'eşleşen yön/ayna bağımsız kesit ailesiyle uyuşuyor; fiziksel uygunluk ayrı değerlendirilir')
+                neden = (_m('Kapalı L kesit, tekil plan etiketi ve aynı bölgedeki açık perde detay başlığıyla '
+                         'eşleşen yön/ayna bağımsız kesit ailesiyle uyuşuyor; fiziksel uygunluk ayrı değerlendirilir'))
                 semantic_evidence.update({
                     'durum': 'L_KONTUR_ESLESMELI_DETAY_AILESI',
                     'kesit_detay_sinif_profili': {
@@ -888,7 +889,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         if (semantic_evidence is None and exact and shape_code == 'DIKDORTGEN'
                 and oran is not None and 3.0 <= oran < 6.0
                 and len(beam_connections) >= 1):
-            sinif, neden = 'BELIRSIZ', 'Uzun dikdörtgen ve kiriş bağlantısı var; tekil kaynak eleman etiketi bulunmadığından kolon/perde türü açık kaldı'
+            sinif, neden = 'BELIRSIZ', _m('Uzun dikdörtgen ve kiriş bağlantısı var; tekil kaynak eleman etiketi bulunmadığından kolon/perde türü açık kaldı')
         # If a unique plan tag exists but this drawing contains no matching
         # detail heading, a failed detail-family lookup must not mask the
         # independent plan evidence above. Keep the fallback limited to the
@@ -905,7 +906,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                     'YAKLASIK_METIN_GOVDESI',
                 )):
             sinif = 'KOLON'
-            neden = 'Dikdörtgen kesit, tekil yerel eleman etiketi ve geometrik kiriş teması kolon adayını destekliyor; kaynak detay sınıfı bulunmadığından fiziksel tür ve uygunluk ayrı doğrulanmalıdır'
+            neden = _m('Dikdörtgen kesit, tekil yerel eleman etiketi ve geometrik kiriş teması kolon adayını destekliyor; kaynak detay sınıfı bulunmadığından fiziksel tür ve uygunluk ayrı doğrulanmalıdır')
             semantic_evidence['durum'] = 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI'
             semantic_evidence['tasiyici_baglanti_adaylari'] = beam_connections
         analysis_handle = k.handle or ''
@@ -1006,7 +1007,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             if ortak_katman_kullanici_celiskisi:
                 item=by_entity[p.handle]
                 item.update(sinif='BELIRSIZ',sinif_guveni='BELIRSIZ',
-                            gerekce='Aynı kaynak nesne kullanıcı tarafından hem kolon hem perde rolünde seçilmiş')
+                            gerekce=_m('Aynı kaynak nesne kullanıcı tarafından hem kolon hem perde rolünde seçilmiş'))
             continue
         # A single physical rectangular boundary may be visible to both the
         # column and wall paths (including an INSERT HATCH + modelspace copy).
@@ -1060,7 +1061,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        'olcu_guveni':'KESIN' if sides else 'BELIRSIZ','birim':birim,
                        'birim_guveni':'KULLANICI_SECIMI' if zorla else 'OTOMATIK','sinif':'PERDE_ADAYI' if candidate else 'SINIRDA_BELIRSIZ' if boundary_unknown else 'BELIRSIZ',
                        'yonetmelik_uygunlugu':'DEGERLENDIRILMEDI',
-                       'sinif_guveni':'ADAY' if candidate else 'SINIRDA_BELIRSIZ' if boundary_unknown else 'BELIRSIZ','gerekce':p.sinif_gerekcesi if p.geometri_dogrulandi else p.sinif_gerekcesi or 'Sınır doğrulanmadı; perde türü belirlenmedi',
+                       'sinif_guveni':'ADAY' if candidate else 'SINIRDA_BELIRSIZ' if boundary_unknown else 'BELIRSIZ','gerekce':p.sinif_gerekcesi if p.geometri_dogrulandi else p.sinif_gerekcesi or _m('Sınır doğrulanmadı; perde türü belirlenmedi'),
                        'etiket_adayi':None,'olcu_notu_guveni':'DOGRULANMADI','insert_zinciri':list(source_chain),
                        'kaynak_handle':source_child_handle,
                        'kaynak_handle_guveni':'DOGRULANDI' if identity_ok else 'BELIRSIZ',
@@ -1122,13 +1123,12 @@ class KatPaftasi:
         self.olcek_modeli: OlcekModeli | None = None
         if kalibrasyon_sonucu is not None:
             if birim_zorla is not None:
-                raise ValueError("Açık birim seçimi ile kalibrasyon aynı anda kullanılamaz")
+                raise ValueError(_m("Açık birim seçimi ile kalibrasyon aynı anda kullanılamaz"))
             if not isinstance(kalibrasyon_sonucu, KalibrasyonSonucu):
-                raise ValueError("kalibrasyon_sonucu KalibrasyonSonucu olmalıdır")
+                raise ValueError(_m("kalibrasyon_sonucu KalibrasyonSonucu olmalıdır"))
             if kalibrasyon_sonucu.durum not in {"TEK_REFERANS", "COKLU_REFERANS_TUTARLI"} or not isinstance(kalibrasyon_sonucu.olcek_modeli, OlcekModeli):
                 raise BirimBelirsizHatasi(
-                    f"Kalibrasyon geçersiz veya çelişkili ({kalibrasyon_sonucu.durum}); analiz yapılmadı. "
-                    "Referansları gözden geçirip kalibrasyonu yeniden hesaplayın."
+                    _mf("Kalibrasyon geçersiz veya çelişkili ({0}); analiz yapılmadı. Referansları gözden geçirip kalibrasyonu yeniden hesaplayın.", kalibrasyon_sonucu.durum)
                 )
             # Derive evidence and scale from the actual references, not a caller's
             # mutable summary of their verification status.
@@ -1139,13 +1139,13 @@ class KatPaftasi:
                 if (validated.olcek_modeli is None
                         or validated.olcek_modeli != kalibrasyon_sonucu.olcek_modeli):
                     raise BirimBelirsizHatasi(
-                        "Kalibrasyon özeti kaynak referanslarıyla uyuşmuyor; yeniden hesaplayın."
+                        _m("Kalibrasyon özeti kaynak referanslarıyla uyuşmuyor; yeniden hesaplayın.")
                     )
                 kalibrasyon_sonucu = validated
                 self.kalibrasyon_sonucu = validated
             elif kalibrasyon_sonucu.fiziksel_dogrulama_beyanli:
                 raise BirimBelirsizHatasi(
-                    "Fiziksel doğrulama beyanı için kaynak kalibrasyon referansları gereklidir."
+                    _m("Fiziksel doğrulama beyanı için kaynak kalibrasyon referansları gereklidir.")
                 )
             if self.analiz_bolgesi is not None:
                 xmin, ymin, xmax, ymax = self.analiz_bolgesi
@@ -1156,8 +1156,8 @@ class KatPaftasi:
                 ]
                 if outside:
                     raise BirimBelirsizHatasi(
-                        "Kalibrasyon referanslarının WCS noktaları seçili analiz bölgesinin dışında; "
-                        "başka plan/detay ölçeği bu bölgeye uygulanmadı. Bölge içinden yeniden kalibre edin."
+                        _m("Kalibrasyon referanslarının WCS noktaları seçili analiz bölgesinin dışında; "
+                        "başka plan/detay ölçeği bu bölgeye uygulanmadı. Bölge içinden yeniden kalibre edin.")
                     )
             self.olcek_modeli = kalibrasyon_sonucu.olcek_modeli
         self.dwg_okuyucu = None
@@ -1174,7 +1174,7 @@ class KatPaftasi:
             # path is allowed: it analyses an isolated copy and never writes
             # to the source document, which the caller keeps using.
             if self.analiz_bolgesi is None and not kapsam_onayli:
-                raise ValueError("kaynak_belge yalnızca analiz bölgesi veya tek plan beyanıyla kullanılabilir")
+                raise ValueError(_m("kaynak_belge yalnızca analiz bölgesi veya tek plan beyanıyla kullanılabilir"))
             if self.dosya_yolu.suffix.lower() == ".dwg":
                 self.dwg_okuyucu = "acadsharp"
                 self.dwg_okuyucu_ozeti = kaynak_belge_ozeti
@@ -1183,13 +1183,13 @@ class KatPaftasi:
         elif self.dosya_yolu.suffix.lower() == ".dwg":
             if dwg_okuyucu != "acadsharp":
                 raise ValueError(
-                    "DWG girdisi için okuyucuyu açıkça seçin: dwg_okuyucu='acadsharp'. "
-                    "LibreDWG ile önceden DXF'e dönüştürülen dosyalar mevcut DXF akışında açılabilir."
+                    _m("DWG girdisi için okuyucuyu açıkça seçin: dwg_okuyucu='acadsharp'. "
+                    "LibreDWG ile önceden DXF'e dönüştürülen dosyalar mevcut DXF akışında açılabilir.")
                 )
             self.dwg_okuyucu = dwg_okuyucu
             self._dwg_tempdir, okuma_yolu, self.dwg_okuyucu_ozeti, ham_doc = acadsharp_belge_hazirla(self.dosya_yolu)
         elif dwg_okuyucu is not None:
-            raise ValueError("dwg_okuyucu yalnızca .dwg girdisi için kullanılabilir")
+            raise ValueError(_m("dwg_okuyucu yalnızca .dwg girdisi için kullanılabilir"))
 
         if kaynak_belge is None and self.dwg_okuyucu is None:
             # Unreachable block definitions are not parsed (pafta.dxf_onfiltre);
@@ -1241,7 +1241,7 @@ class KatPaftasi:
                 self.bolge_kaynagi = "TEK_PLAN_BEYANI_TUM_CIZIM"
         if kaynak_belge is not None and self.analiz_bolgesi is None:
             # Without a region the engine would write into this document.
-            raise ValueError("Paylaşılan belgede çizim kapsamı belirlenemedi; analiz durduruldu")
+            raise ValueError(_m("Paylaşılan belgede çizim kapsamı belirlenemedi; analiz durduruldu"))
         katmanlar = (
             katman_tani(self.doc, self.secimler).katmanlar if self.analiz_bolgesi is None else None
         )
@@ -1290,16 +1290,13 @@ class KatPaftasi:
                 )
                 neden = (
                     hata_bulgusu.mesaj if hata_bulgusu
-                    else "Birim için yeterli ve tutarlı kanıt bulunamadı"
+                    else _m("Birim için yeterli ve tutarlı kanıt bulunamadı")
                 )
                 kod = f" [{hata_bulgusu.kod}]" if hata_bulgusu else ""
                 aday = getattr(self.birim_sonucu, "geometrik_birim_adayi", None)
-                ipucu = (f" Ölçülen geometri '{aday}' birimini gösteriyor; çizimi tanıyorsanız "
-                         f"bu birimi seçebilirsiniz." if aday else "")
+                ipucu = (_mf(" Ölçülen geometri '{0}' birimini gösteriyor; çizimi tanıyorsanız bu birimi seçebilirsiniz.", aday) if aday else "")
                 hata = BirimBelirsizHatasi(
-                    f"Çizim birimi güvenilir biçimde belirlenemedi: {neden.rstrip('.')}{kod}. Analiz yapılmadı. "
-                    "DXF $INSUNITS başlığını doğrulayın veya birimi açıkça seçin "
-                    "(Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m)." + ipucu
+                    _mf("Çizim birimi güvenilir biçimde belirlenemedi: {0}{1}. Analiz yapılmadı. DXF $INSUNITS başlığını doğrulayın veya birimi açıkça seçin (Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m).", neden.rstrip('.'), kod) + ipucu
                 )
                 # Callers (CLI, GUI) can show the evidence instead of parsing again.
                 hata.birim_sonucu = self.birim_sonucu
@@ -1316,18 +1313,14 @@ class KatPaftasi:
                 if oneri is not None and oneri.durum == "ONERI":
                     hata.etiket_olcek_onerisi = oneri
                     hata.args = (hata.args[0] + (
-                        f" Kolon etiketleri ölçeği gösteriyor: {oneri.olcek_metni}, "
-                        f"kolon katmanı '{oneri.kolon_katmani}' ({oneri.eslesme_adedi} kolon, "
-                        f"ör. {oneri.eslesmeler[0].etiket}). Onaylarsanız bu ölçek kalibrasyon olarak kullanılır."
+                        _mf(" Kolon etiketleri ölçeği gösteriyor: {0}, kolon katmanı '{1}' ({2} kolon, ör. {3}). Onaylarsanız bu ölçek kalibrasyon olarak kullanılır.", oneri.olcek_metni, oneri.kolon_katmani, oneri.eslesme_adedi, oneri.eslesmeler[0].etiket)
                     ),)
                 else:
                     ipucu = self._pafta_turu_ipucu()
                     hata.pafta_turu_ipucu = ipucu
                     if ipucu is not None:
                         hata.args = (hata.args[0] + (
-                            f" Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/"
-                            f"aplikasyon paftası olduğunu gösteriyor (ör. '{ipucu['ornek_basliklar'][0]}'); "
-                            "SCA kat kalıp planlarını analiz eder."
+                            _mf(" Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.", ipucu['ornek_basliklar'][0])
                         ),)
                 raise hata
             self.ayar = Ayar.olustur(secilen_birim)
@@ -1347,7 +1340,7 @@ class KatPaftasi:
 
     def _iptal_kontrol_et(self):
         if self.iptal_kontrol is not None and self.iptal_kontrol():
-            raise AnalizIptalEdildi("Analiz kullanıcı tarafından iptal edildi")
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
 
     def __enter__(self):
         return self
@@ -1361,16 +1354,16 @@ class KatPaftasi:
     def _cikis_yolu(self, cikis_yolu):
         if cikis_yolu is None:
             if self.dwg_okuyucu:
-                raise ValueError("DWG analizi için kaynak DWG'den ayrı bir DXF çıkış yolu belirtin")
+                raise ValueError(_m("DWG analizi için kaynak DWG'den ayrı bir DXF çıkış yolu belirtin"))
             raise ValueError(
-                "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. "
-                "Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir."
+                _m("Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. "
+                "Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.")
             )
         cikis = Path(cikis_yolu)
         if self.dwg_okuyucu and cikis.suffix.lower() != ".dxf":
-            raise ValueError("DWG analiz çıktısı .dxf olmalıdır; kaynak DWG üzerine yazılmaz")
+            raise ValueError(_m("DWG analiz çıktısı .dxf olmalıdır; kaynak DWG üzerine yazılmaz"))
         if self.dwg_okuyucu and cikis.resolve() == self.dosya_yolu.resolve():
-            raise ValueError("DWG analiz çıktısı kaynak DWG ile aynı dosyaya çözümlenemez")
+            raise ValueError(_m("DWG analiz çıktısı kaynak DWG ile aynı dosyaya çözümlenemez"))
         return cikis
 
     def _dwg_rapora_ekle(self, rapor):
@@ -1381,13 +1374,13 @@ class KatPaftasi:
             return
         rapor.bulgular.append(Bulgu(
             "DWG_DONUSTURULDU", "BILGI",
-            "DWG, isteğe bağlı ACadSharp yan süreciyle geçici DXF'e dönüştürüldü; birim başlığı ve analiz güvenliği ayrıca değerlendirilir.",
+            _m("DWG, isteğe bağlı ACadSharp yan süreciyle geçici DXF'e dönüştürüldü; birim başlığı ve analiz güvenliği ayrıca değerlendirilir."),
             detay=self.dwg_okuyucu_ozeti,
         ))
         for tur, adet in sorted(self.dwg_okuyucu_ozeti.get("warning_counts", {}).items()):
             rapor.bulgular.append(Bulgu(
                 "DWG_OKUYUCU_UYARISI", "UYARI",
-                f"ACadSharp {tur} türünde {adet} bildirim üretti; örnek: {self.dwg_okuyucu_ozeti.get('warning_samples', {}).get(tur, '')}",
+                _mf("ACadSharp {0} türünde {1} bildirim üretti; örnek: {2}", tur, adet, self.dwg_okuyucu_ozeti.get('warning_samples', {}).get(tur, '')),
                 detay={"okuyucu": "ACadSharp", "bildirim_turu": tur, "adet": adet},
             ))
 
@@ -1399,9 +1392,7 @@ class KatPaftasi:
             if ipucu is not None:
                 rapor.bulgular.append(Bulgu(
                     "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI", "UYARI",
-                    "Paftanın başlıkları bir kat kalıp planı değil, detay/tablo/aplikasyon paftası "
-                    f"olduğunu gösteriyor (ör. '{ipucu['ornek_basliklar'][0]}'). Bölge seçilmeden "
-                    "bulunan eleman sayıları detay ve tablo çizimlerini de içerebilir.",
+                    _mf("Paftanın başlıkları bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'). Bölge seçilmeden bulunan eleman sayıları detay ve tablo çizimlerini de içerebilir.", ipucu['ornek_basliklar'][0]),
                     detay=ipucu,
                 ))
         if self.tasiyici_duzlestirildi:
@@ -1410,24 +1401,24 @@ class KatPaftasi:
             rapor.bolge_nesneleri = bilgi
             rapor.bulgular.append(Bulgu(
                 "TASIYICI_BLOK_DUZLESTIRILDI", "BILGI",
-                "Plan geometrisi bir taşıyıcı blok (INSERT) içinde; tüm pafta bölge analizindeki "
+                _m("Plan geometrisi bir taşıyıcı blok (INSERT) içinde; tüm pafta bölge analizindeki "
                 "kuralla düzleştirilerek analiz edildi. Ölçü (DIMENSION) gibi desteklenmeyen türler "
-                "eleman motorlarına aktarılmadı, aks ve etiket okuması kaynak paftadan yapıldı.",
+                "eleman motorlarına aktarılmadı, aks ve etiket okuması kaynak paftadan yapıldı."),
                 detay={"alinan_turler": bilgi["alinan_turler"],
                        "dislanan_turler": bilgi["dislanan_turler"],
                        "dislanma_nedenleri": bilgi["dislanma_nedenleri"],
                        "motor_uyarilari": bilgi["motor_uyarilari"]},
             ))
             if bilgi["motor_uyarilari"].get("kolon_kiris_perde_katmani_cakisiyor"):
-                rapor.bulgular.append(Bulgu("BOLGE_KATMAN_CAKISMASI", "UYARI", "Kolon ile kiriş veya perde katmanları çakışıyor; blok içindeki bazı adaylar kiriş/perde motoruna aktarılmadı.", detay=bilgi["motor_uyarilari"]))
+                rapor.bulgular.append(Bulgu("BOLGE_KATMAN_CAKISMASI", "UYARI", _m("Kolon ile kiriş veya perde katmanları çakışıyor; blok içindeki bazı adaylar kiriş/perde motoruna aktarılmadı."), detay=bilgi["motor_uyarilari"]))
         if self.analiz_bolgesi is not None:
             rapor.analiz_bolgesi = self.analiz_bolgesi
             rapor.bolge_politikasi = "tam_icerme"
             if self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
                 rapor.bulgular.append(Bulgu(
                     "TEK_PLAN_TUM_CIZIM_BOLGESI", "BILGI",
-                    "Bölge seçilmedi; kullanıcı dosyanın tek bir kat planı olduğunu beyan etti. "
-                    "Analiz bölgesi tüm çizimin sınırları (%1 pay) olarak alındı.",
+                    _m("Bölge seçilmedi; kullanıcı dosyanın tek bir kat planı olduğunu beyan etti. "
+                    "Analiz bölgesi tüm çizimin sınırları (%1 pay) olarak alındı."),
                     detay={"analiz_bolgesi": list(self.analiz_bolgesi)},
                 ))
             rapor.bolge_nesneleri = self.bolge_bilgisi
@@ -1450,14 +1441,14 @@ class KatPaftasi:
             if len(distinct_factors) > 1:
                 rapor.bulgular.append(Bulgu(
                     "BOLGE_DIMENSION_OLCEK_CELISKISI", "UYARI",
-                    "Seçili WCS bölgesinde farklı DIMLFAC bağlamları var. Bu değerler fiziksel ölçeği kanıtlamaz; çizim planı ve detay bölgeleri ayrılmadan fiziksel ön kontrol güvenli sayılamaz.",
+                    _m("Seçili WCS bölgesinde farklı DIMLFAC bağlamları var. Bu değerler fiziksel ölçeği kanıtlamaz; çizim planı ve detay bölgeleri ayrılmadan fiziksel ön kontrol güvenli sayılamaz."),
                     detay={"dimlfac_baglamlari": rapor.bolgesel_olcek_baglamlari,
                            "otomatik_kalibrasyon_yapildi": False},
                 ))
             if self.bolge_bilgisi["dislanan_turler"]:
-                rapor.bulgular.append(Bulgu("BOLGE_DISLANAN", "UYARI", "Bölge dışında, sınırı kesen veya güvenle aktarılamayan nesneler analiz edilmedi.", detay=self.bolge_bilgisi))
+                rapor.bulgular.append(Bulgu("BOLGE_DISLANAN", "UYARI", _m("Bölge dışında, sınırı kesen veya güvenle aktarılamayan nesneler analiz edilmedi."), detay=self.bolge_bilgisi))
             if self.bolge_bilgisi["motor_uyarilari"]:
-                rapor.bulgular.append(Bulgu("BOLGE_KATMAN_CAKISMASI", "UYARI", "Kolon ile kiriş veya perde katmanları çakışıyor; blok içindeki bazı adaylar kiriş/perde motoruna aktarılmadı.", detay=self.bolge_bilgisi["motor_uyarilari"]))
+                rapor.bulgular.append(Bulgu("BOLGE_KATMAN_CAKISMASI", "UYARI", _m("Kolon ile kiriş veya perde katmanları çakışıyor; blok içindeki bazı adaylar kiriş/perde motoruna aktarılmadı."), detay=self.bolge_bilgisi["motor_uyarilari"]))
 
     def _birim_rapora_ekle(self, rapor):
         """Attach the same unit provenance and warnings to every analysis report."""
@@ -1529,14 +1520,11 @@ class KatPaftasi:
             )
             rapor.birim_durumu = "KALIBRASYON_TEK_REFERANS" if calibration.durum == "TEK_REFERANS" else "KALIBRASYON_COKLU_REFERANS_TUTARLI"
             rapor.birim_guven_aciklamasi = (
-                f"Kullanıcı kalibrasyonu: 1 {self.ayar.birim} = "
-                f"{self.ayar.olcek_modeli.ham_birim_per_birim:.12g} ham CAD birimi. "
-                f"{calibration.bagimsiz_referans_adedi} farklı WCS referans aralığı; "
-                "aralıkların kaynakça bağımsızlığı ayrıca doğrulanmadı. Koordinatlar ve motor geometrileri ham WCS biriminde kalır."
+                _mf("Kullanıcı kalibrasyonu: 1 {0} = {1:.12g} ham CAD birimi. {2} farklı WCS referans aralığı; aralıkların kaynakça bağımsızlığı ayrıca doğrulanmadı. Koordinatlar ve motor geometrileri ham WCS biriminde kalır.", self.ayar.birim, self.ayar.olcek_modeli.ham_birim_per_birim, calibration.bagimsiz_referans_adedi)
             )
             rapor.bulgular.append(Bulgu(
                 "BIRIM_KULLANICI_KALIBRASYONU", "UYARI",
-                "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.",
+                _m("Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir."),
                 detay={"durum": calibration.durum, "ham_birim_per_birim": self.ayar.olcek_modeli.ham_birim_per_birim,
                        "referans_adedi": len(calibration.referanslar),
                        "farkli_wcs_referans_araligi_adedi": calibration.bagimsiz_referans_adedi},
@@ -1544,21 +1532,19 @@ class KatPaftasi:
             if calibration.durum == "TEK_REFERANS":
                 rapor.bulgular.append(Bulgu(
                     "BIRIM_TEK_REFERANS", "UYARI",
-                    "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.",
+                    _m("Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok."),
                 ))
             if header_conflict or geometry_conflict:
                 rapor.birim_durumu += "_BASLIK_VEYA_GEOMETRI_FARKLI"
                 rapor.bulgular.append(Bulgu(
                     "BIRIM_KALIBRASYON_METADATA_CELISKISI", "UYARI",
-                    f"Kalibrasyon ölçeği 1 {self.ayar.birim} = {self.ayar.olcek_modeli.ham_birim_per_birim:.12g} ham birim; "
-                    f"başlık birimi {baslik or 'tanınmıyor'}, geometrik hipotez {rapor.birim_geometrik_adayi or 'belirsiz'}. "
-                    "Kullanıcı kalibrasyonu açıkça seçildi; başlık birim/ölçek çelişkisi gizlenmedi.",
+                    _mf("Kalibrasyon ölçeği 1 {0} = {1:.12g} ham birim; başlık birimi {2}, geometrik hipotez {3}. Kullanıcı kalibrasyonu açıkça seçildi; başlık birim/ölçek çelişkisi gizlenmedi.", self.ayar.birim, self.ayar.olcek_modeli.ham_birim_per_birim, baslik or 'tanınmıyor', rapor.birim_geometrik_adayi or 'belirsiz'),
                 ))
             if unsupported_header:
                 rapor.birim_durumu += "_BASLIK_DESTEKLENMIYOR"
                 rapor.bulgular.append(Bulgu(
                     "BIRIM_BASLIK_DESTEKLENMIYOR", "UYARI",
-                    f"DXF $INSUNITS={kod} uygulamanın fiziksel birim kapsamı dışında; kalibrasyon geometrik ölçek varsayımı olarak kullanılabilir ancak fiziksel ön kontrolü açmaz.",
+                    _mf("DXF $INSUNITS={0} uygulamanın fiziksel birim kapsamı dışında; kalibrasyon geometrik ölçek varsayımı olarak kullanılabilir ancak fiziksel ön kontrolü açmaz.", kod),
                 ))
             return
 
@@ -1579,7 +1565,7 @@ class KatPaftasi:
                 if geometri_celiskili:
                     rapor.bulgular.append(Bulgu(
                         "BIRIM_SECIM_GEO_CELISKISI", "UYARI",
-                        f"Açık birim seçimi {self.ayar.birim}, {sonuc.bagimsiz_kaynak_adedi} bağımsız geometri örneğine dayanan {geometrik_aday} hipoteziyle çelişiyor. Analiz seçilen birim varsayımıyla sürdürüldü; fiziksel birim doğrulanmış sayılmaz.",
+                        _mf("Açık birim seçimi {0}, {1} bağımsız geometri örneğine dayanan {2} hipoteziyle çelişiyor. Analiz seçilen birim varsayımıyla sürdürüldü; fiziksel birim doğrulanmış sayılmaz.", self.ayar.birim, sonuc.bagimsiz_kaynak_adedi, geometrik_aday),
                     ))
                 elif geometrik_aday is None:
                     geo_conflict = any(
@@ -1590,7 +1576,7 @@ class KatPaftasi:
                         rapor.birim_durumu += "_GEO_KANITI_CELISKILI"
                         rapor.bulgular.append(Bulgu(
                             "BIRIM_SECIM_GEO_KANITI_CELISKILI", "UYARI",
-                            "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.",
+                            _m("Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı."),
                             detay={"bagimsiz_kaynak_adedi": sonuc.bagimsiz_kaynak_adedi,
                                    "olcum_adedi": sonuc.adet},
                         ))
@@ -1598,7 +1584,7 @@ class KatPaftasi:
                         rapor.birim_durumu += "_GEO_KANITI_YETERSIZ"
                         rapor.bulgular.append(Bulgu(
                             "BIRIM_KANITI_YETERSIZ", "UYARI",
-                            "Açık kullanıcı birimi için yeterli bağımsız geometrik kanıt yok. Analiz bu birimi yalnızca kullanıcı varsayımı olarak kullanır; fiziksel ölçüler doğrulanmış değildir.",
+                            _m("Açık kullanıcı birimi için yeterli bağımsız geometrik kanıt yok. Analiz bu birimi yalnızca kullanıcı varsayımı olarak kullanır; fiziksel ölçüler doğrulanmış değildir."),
                             detay={"bagimsiz_kaynak_adedi": sonuc.bagimsiz_kaynak_adedi,
                                    "gerekli_bagimsiz_kaynak_adedi": MIN_ORNEK,
                                    "olcum_adedi": sonuc.adet},
@@ -1606,12 +1592,12 @@ class KatPaftasi:
             if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
                 rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_DESTEKLENMIYOR"
                 rapor.birim_guven_aciklamasi = (
-                    "Analiz birimi kullanıcı tarafından seçildi; sıfır olmayan DXF birim başlığı desteklenmediği için "
-                    "başlıkla fiziksel uyum doğrulanamadı."
+                    _m("Analiz birimi kullanıcı tarafından seçildi; sıfır olmayan DXF birim başlığı desteklenmediği için "
+                    "başlıkla fiziksel uyum doğrulanamadı.")
                 )
                 rapor.bulgular.append(Bulgu(
                     "BIRIM_BASLIK_DESTEKLENMIYOR", "UYARI",
-                    f"DXF $INSUNITS={kod} desteklenmiyor; açık kullanıcı birimi {self.ayar.birim} ile analiz sürdürüldü, fiziksel birim doğrulanmadı.",
+                    _mf("DXF $INSUNITS={0} desteklenmiyor; açık kullanıcı birimi {1} ile analiz sürdürüldü, fiziksel birim doğrulanmadı.", kod, self.ayar.birim),
                 ))
                 geometri_bulgulari()
             else:
@@ -1626,13 +1612,12 @@ class KatPaftasi:
                 else:
                     rapor.birim_durumu = "KULLANICI_SECIMI_BASLIK_BELIRSIZ"
                 rapor.birim_guven_aciklamasi = (
-                    f"Analiz birimi kullanıcı tarafından seçildi; geometrik aday {geometrik_aday or 'belirsiz'}, "
-                    f"DXF başlık birimi {baslik or 'tanınmıyor'}. Bu kanıtlar fiziksel birimi bağımsız doğrulamaz."
+                    _mf("Analiz birimi kullanıcı tarafından seçildi; geometrik aday {0}, DXF başlık birimi {1}. Bu kanıtlar fiziksel birimi bağımsız doğrulamaz.", geometrik_aday or 'belirsiz', baslik or 'tanınmıyor')
                 )
                 if baslik_celiskili:
                     rapor.bulgular.append(Bulgu(
                         "BIRIM_SECIM_BASLIK_CELISKISI", "UYARI",
-                        f"Açık birim seçimi {self.ayar.birim}, DXF başlığı {baslik}; fiziksel birim doğrulanmadı.",
+                        _mf("Açık birim seçimi {0}, DXF başlığı {1}; fiziksel birim doğrulanmadı.", self.ayar.birim, baslik),
                     ))
                 geometri_bulgulari()
             if kod in (None, 0, *DESTEKLENEN_INSUNITS) and baslik and geometrik_aday and baslik != geometrik_aday:
@@ -1640,7 +1625,7 @@ class KatPaftasi:
                 # selected run; the automatic path still blocks this conflict.
                 rapor.bulgular.append(Bulgu(
                     "BIRIM_BASLIK_UYUSMUYOR", "UYARI",
-                    f"DXF başlığı {baslik}, geometrik aday {geometrik_aday}; kullanıcı seçimi bu çelişkiyi otomatik çözmez.",
+                    _mf("DXF başlığı {0}, geometrik aday {1}; kullanıcı seçimi bu çelişkiyi otomatik çözmez.", baslik, geometrik_aday),
                 ))
             return
 
@@ -1656,8 +1641,8 @@ class KatPaftasi:
             else "OTOMATIK_GEOMETRI_BASLIK_YOK"
         )
         rapor.birim_guven_aciklamasi = (
-            "Birim, doğrulanmış kesit geometrilerinin boyut aralığı sezgisiyle seçildi; "
-            "fiziksel birim bağımsız ölçüyle doğrulanmış değildir."
+            _m("Birim, doğrulanmış kesit geometrilerinin boyut aralığı sezgisiyle seçildi; "
+            "fiziksel birim bağımsız ölçüyle doğrulanmış değildir.")
         )
         rapor.bulgular.extend(sonuc.bulgular)
 
@@ -1665,10 +1650,10 @@ class KatPaftasi:
         """Keep geometry analysis available while gating physical prescreens on unit evidence."""
         if self.analiz_bolgesi is None and not self.kapsam_onayli:
             reason = (
-                "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu "
+                _m("Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu "
                 "beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı "
                 "bilinmediğinden fiziksel ölçüler ve TBDY ön taraması üretilmedi. Bir analiz bölgesi "
-                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın."
+                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.")
             )
             rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
             rapor.fiziksel_on_kontrol_gerekcesi = reason
@@ -1677,7 +1662,7 @@ class KatPaftasi:
             rapor.bulgular.append(Bulgu(
                 "KAPSAM_DOGRULANMADI", "UYARI", reason,
                 detay={"fiziksel_on_kontrol": "DEGERLENDIRILEMEDI", "geometrik_analiz": "SURDURULDU",
-                       "eleman_sayilari_anlami": "Tüm dosyadaki geometrik adaylar; kat/plan ayrımı yapılmadı"},
+                       "eleman_sayilari_anlami": _m("Tüm dosyadaki geometrik adaylar; kat/plan ayrımı yapılmadı")},
             ))
             return False
         codes = {finding.kod for finding in rapor.bulgular}
@@ -1711,10 +1696,7 @@ class KatPaftasi:
             conflict = False
             rapor.bulgular.append(Bulgu(
                 "BIRIM_BASLIK_SECIM_VE_GEOMETRIYLE_ASILDI", "UYARI",
-                f"DXF başlığı {INSUNITS_ADLARI.get(_insunits_kodu(self.doc))}, ancak açık kullanıcı seçimi ve "
-                f"en az {self.birim_sonucu.bagimsiz_kaynak_adedi} bağımsız geometri örneği {self.ayar.birim} "
-                "biriminde uyuşuyor. Fiziksel ön kontrol koşullu ön tarama olarak yapıldı; başlık çelişkisi "
-                "çözülmüş değil, gözden geçirilmeli.",
+                _mf("DXF başlığı {0}, ancak açık kullanıcı seçimi ve en az {1} bağımsız geometri örneği {2} biriminde uyuşuyor. Fiziksel ön kontrol koşullu ön tarama olarak yapıldı; başlık çelişkisi çözülmüş değil, gözden geçirilmeli.", INSUNITS_ADLARI.get(_insunits_kodu(self.doc)), self.birim_sonucu.bagimsiz_kaynak_adedi, self.ayar.birim),
                 detay={"baslik_birimi": INSUNITS_ADLARI.get(_insunits_kodu(self.doc)),
                        "kullanici_birimi": self.ayar.birim,
                        "geometrik_birim_adayi": self.birim_sonucu.geometrik_birim_adayi,
@@ -1726,21 +1708,21 @@ class KatPaftasi:
         )
         if conflict or calibration_unverified or evidence_insufficient:
             reason = (
-                "Birim veya kalibrasyon kanıtı seçilen fiziksel ölçekle çelişiyor. "
-                "Ham geometri analizi sürdü; fiziksel eşikler ve ölçeğe bağlı eşleştirme toleransları doğrulanmış kabul edilemez."
+                _m("Birim veya kalibrasyon kanıtı seçilen fiziksel ölçekle çelişiyor. "
+                "Ham geometri analizi sürdü; fiziksel eşikler ve ölçeğe bağlı eşleştirme toleransları doğrulanmış kabul edilemez.")
                 if conflict else
-                "Açık kullanıcı birimini destekleyen yeterli ölçek kanıtı yok. "
-                "Geometrik analiz kullanıcı varsayımıyla sürdü; fiziksel ölçü ve ön kontrol değerlendirilmedi."
+                _m("Açık kullanıcı birimini destekleyen yeterli ölçek kanıtı yok. "
+                "Geometrik analiz kullanıcı varsayımıyla sürdü; fiziksel ölçü ve ön kontrol değerlendirilmedi.")
                 if evidence_insufficient else
-                "Kalibrasyon sayısal olarak tutarlı olsa bile referansların tümü birden fazla bağımsız fiziksel kaynakla kullanıcı tarafından doğrulanmış olarak işaretlenmedi; fiziksel ön kontrol yapılmadı."
+                _m("Kalibrasyon sayısal olarak tutarlı olsa bile referansların tümü birden fazla bağımsız fiziksel kaynakla kullanıcı tarafından doğrulanmış olarak işaretlenmedi; fiziksel ön kontrol yapılmadı.")
             )
             rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
             rapor.fiziksel_on_kontrol_gerekcesi = reason
             rapor.fiziksel_olcu_guveni = "DEGERLENDIRILEMEDI"
             rapor.fiziksel_olcu_guveni_gerekcesi = reason
             rapor.geometrik_tolerans_birim_uyarisi = (
-                "Geometrik eşleştirme toleransları seçilen ölçek varsayımından türetilmiştir; "
-                "birim çelişkisinde ham koordinatlardaki toleranslar fiziksel olarak güvenilir değildir."
+                _m("Geometrik eşleştirme toleransları seçilen ölçek varsayımından türetilmiştir; "
+                "birim çelişkisinde ham koordinatlardaki toleranslar fiziksel olarak güvenilir değildir.")
             )
             rapor.bulgular.append(Bulgu(
                 "FIZIKSEL_OLCEK_DOGRULANAMADI", "UYARI", reason,
@@ -1754,12 +1736,12 @@ class KatPaftasi:
             return False
         rapor.fiziksel_on_kontrol_durumu = "KOSULLU_ON_TARAMA"
         rapor.fiziksel_on_kontrol_gerekcesi = (
-            "Ölçek çelişkisi saptanmadı; boyut bulguları koşullu ön taramadır, "
-            "fiziksel eleman sınıfı veya yönetmelik uygunluğu doğrulamaz."
+            _m("Ölçek çelişkisi saptanmadı; boyut bulguları koşullu ön taramadır, "
+            "fiziksel eleman sınıfı veya yönetmelik uygunluğu doğrulamaz.")
         )
         rapor.fiziksel_olcu_guveni = "KOSULLU_OLCEK_HIPOTEZI"
         rapor.fiziksel_olcu_guveni_gerekcesi = (
-            "Fiziksel değerler seçili ölçek varsayımına çevrilmiştir; bu analiz tek başına bağımsız birim doğrulaması değildir."
+            _m("Fiziksel değerler seçili ölçek varsayımına çevrilmiştir; bu analiz tek başına bağımsız birim doğrulaması değildir.")
         )
         return True
 
@@ -1798,11 +1780,11 @@ class KatPaftasi:
 
     def _bolge_cikis_kontrol(self, cikis):
         if self.analiz_bolgesi is not None and Path(cikis).resolve() == self.dosya_yolu.resolve():
-            raise ValueError("Bölge analizi için kaynak dosyadan farklı bir çıktı yolu gerekli")
+            raise ValueError(_m("Bölge analizi için kaynak dosyadan farklı bir çıktı yolu gerekli"))
         if self.tasiyici_duzlestirildi and Path(cikis).resolve() == self.dosya_yolu.resolve():
             raise ValueError(
-                "Taşıyıcı blok düzleştirilerek analiz edildi; çıktı kaynak dosyanın blok yapısını "
-                "korumaz. Kaynak dosyadan farklı bir çıktı yolu verin."
+                _m("Taşıyıcı blok düzleştirilerek analiz edildi; çıktı kaynak dosyanın blok yapısını "
+                "korumaz. Kaynak dosyadan farklı bir çıktı yolu verin.")
             )
 
     @property
@@ -1892,7 +1874,7 @@ class KatPaftasi:
             "etiket_belirsiz_adedi": sum(a.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") != "KAYNAKTA_ESLESTI" for a in rapor.kiris_adaylari),
             "uc_destegi_belirsiz_adedi": sum(a.get("kanitlar", {}).get("uc_destegi", {}).get("durum") == "BELIRSIZ" for a in rapor.kiris_adaylari),
             "fiziksel_kiris_dogrulanan_adedi": 0,
-            "aciklama": "Geometri eşleşmesi aday kanıtıdır; KZ etiketi kaynak pafta ilişkisi, uç desteği ise fiziksel mesnet doğrulaması değildir.",
+            "aciklama": _m("Geometri eşleşmesi aday kanıtıdır; KZ etiketi kaynak pafta ilişkisi, uç desteği ise fiziksel mesnet doğrulaması değildir."),
         }
         rapor.cift_cizgi_eksen_sayisi = len(kiris_sonuc.eksenler)
         rapor.tek_cizgi_sayisi = len(kiris_sonuc.tek_cizgiler)
@@ -1944,7 +1926,7 @@ class KatPaftasi:
             if e.get('kaynak_handle_guveni') != 'DOGRULANDI':
                 rapor.bulgular.append(Bulgu(
                     'KAYNAK_HANDLE_BELIRSIZ', 'UYARI',
-                    'Dikey elemanın özgün kaynak handle ilişkisi doğrulanamadı; analiz handle kaynak kimliği olarak kullanılmadı.',
+                    _m('Dikey elemanın özgün kaynak handle ilişkisi doğrulanamadı; analiz handle kaynak kimliği olarak kullanılmadı.'),
                     konum=e['merkez'], handle=e.get('handle', ''),
                     detay={'analiz_handle':e.get('analiz_handle', ''), 'sinif':e['sinif']},
                 ))
@@ -1953,7 +1935,7 @@ class KatPaftasi:
                 if label and label.get('kaynak_handle_guveni') != 'DOGRULANDI':
                     rapor.bulgular.append(Bulgu(
                         'KAYNAK_HANDLE_BELIRSIZ', 'UYARI',
-                        'Yakın etiket/ölçü notunun özgün kaynak handle ilişkisi doğrulanamadı.',
+                        _m('Yakın etiket/ölçü notunun özgün kaynak handle ilişkisi doğrulanamadı.'),
                         konum=e['merkez'], handle='',
                         detay={'analiz_handle':label.get('analiz_handle', ''), 'alan':label_key},
                     ))
@@ -1986,7 +1968,7 @@ class KatPaftasi:
                         Bulgu(
                             "BIRIM_OLCEK_UYARISI",
                             "UYARI",
-                            f"Kolon kısa kenar medyanı {med:.1f}, çizim cm değil (m/mm) olabilir.",
+                            _mf("Kolon kısa kenar medyanı {0:.1f}, çizim cm değil (m/mm) olabilir.", med),
                         )
                     )
 
@@ -2086,7 +2068,7 @@ class KatPaftasi:
                     "etiket_aday_handlelari": list(axis.get("etiket_aday_handlelar", [])),
                     "etiket_kaynak_iliskileri": list(axis.get("etiket_kaynak_iliskileri", [])),
                     "balon_kaynak_iliskileri": list(axis.get("balon_kaynak_iliskileri", [])),
-                    "gerekce": "Aynı kaynak katmanı başka bir analiz rolüne de verildi; çizgi grubu bu nedenle kaynak aks olarak sayılmadı ve inceleme adayı olarak korundu.",
+                    "gerekce": _m("Aynı kaynak katmanı başka bir analiz rolüne de verildi; çizgi grubu bu nedenle kaynak aks olarak sayılmadı ve inceleme adayı olarak korundu."),
                 })
             if demoted:
                 kaynak_aks_sonuc.kaynak_akslar = kept
@@ -2098,7 +2080,7 @@ class KatPaftasi:
                 kaynak_aks_sonuc.aciklik_y = [round(b-a, 1) for a, b in zip(kaynak_aks_sonuc.ys, kaynak_aks_sonuc.ys[1:])]
                 kaynak_aks_sonuc.bulgular.append(Bulgu(
                     "AKS_KATMANI_ROL_CAKISMASI", "UYARI",
-                    "Aks için seçilen kaynak katmanı kolon, kiriş veya perde analizinde de kullanılıyor; bu katmandaki çizgi grupları kaynak aks sayılmadı.",
+                    _m("Aks için seçilen kaynak katmanı kolon, kiriş veya perde analizinde de kullanılıyor; bu katmandaki çizgi grupları kaynak aks sayılmadı."),
                     detay={"katmanlar": ortak_rol_katmanlari,
                            "inceleme_adayina_donusturulen_aks_grubu": len(demoted)},
                 ))
@@ -2109,7 +2091,7 @@ class KatPaftasi:
                 if kaynak_aks_sonuc is not None:
                     rapor.bulgular.extend(kaynak_aks_sonuc.bulgular)
                 rapor.bulgular.append(
-                    Bulgu("KOLON_BULUNAMADI", "HATA", "Kaynak aks ve aks tahmini için kolon bulunamadı")
+                    Bulgu("KOLON_BULUNAMADI", "HATA", _m("Kaynak aks ve aks tahmini için kolon bulunamadı"))
                 )
                 bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
                 self.son_rapor = rapor
@@ -2123,7 +2105,7 @@ class KatPaftasi:
                 boyut_nesneleri=_bolge_boyut_nesneleri(aks_doc, self.analiz_bolgesi),
                 iptal_kontrol=self.iptal_kontrol,
             )
-            aks_sonuc.bulgular.append(Bulgu("AKS_TAHMIN", "BILGI", "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi."))
+            aks_sonuc.bulgular.append(Bulgu("AKS_TAHMIN", "BILGI", _m("Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.")))
             if kaynak_aks_sonuc is not None:
                 aks_sonuc.kaynak_aks_adaylari = kaynak_aks_sonuc.kaynak_aks_adaylari
                 aks_sonuc.bulgular.extend(kaynak_aks_sonuc.bulgular)
@@ -2161,7 +2143,7 @@ class KatPaftasi:
             rapor.bos_aks_kesisimi = 0
             rapor.bulgular.append(Bulgu(
                 "AKS_DUZENI_BELIRLENEMEDI", "UYARI",
-                "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.",
+                _m("Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı."),
                 detay={"dusuk_kanitli_referans_adedi": sum(
                     item.get("kanit_sinifi") == "DUSUK_KANITLI_REFERANS" for item in rapor.tahmini_akslar
                 ), "tahmini_akslar_dxfye_yazildi": bool(tahmini_aks_uret)},

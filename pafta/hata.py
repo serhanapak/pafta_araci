@@ -2,6 +2,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 import math
+from pafta.dil import _m, _mf
 
 
 class Kategori(str, Enum):
@@ -22,39 +23,39 @@ class AnalizIptalEdildi(Exception):
 
 
 class HataKodu:
-    DOSYA_OKUNDU = ("DOSYA_OKUNDU", Kategori.ISLEMSEL, "Dosya başarıyla okundu ve ayrıştırıldı.")
+    DOSYA_OKUNDU = ("DOSYA_OKUNDU", Kategori.ISLEMSEL, _m("Dosya başarıyla okundu ve ayrıştırıldı."))
     DWG_DONUSTURULDU = (
         "DWG_DONUSTURULDU", Kategori.ISLEMSEL,
-        "DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü.",
+        _m("DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü."),
     )
     DWG_OKUYUCU_UYARISI = (
         "DWG_OKUYUCU_UYARISI", Kategori.ISLEMSEL,
-        "DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir.",
+        _m("DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir."),
     )
-    DOSYA_BASARISIZ = ("DOSYA_BASARISIZ", Kategori.ISLEMSEL, "Dosya işlenirken kritik hata oluştu.")
+    DOSYA_BASARISIZ = ("DOSYA_BASARISIZ", Kategori.ISLEMSEL, _m("Dosya işlenirken kritik hata oluştu."))
     KIRIS_CAKISIK_SILINEN = (
         "KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
-        "Mükerrer/silinen çizgi geometrik çakışması tespit edildi.",
+        _m("Mükerrer/silinen çizgi geometrik çakışması tespit edildi."),
     )
     KIRIS_CAKISIK_GERCEK = (
         "KIRIS_CAKISIK_GERCEK", Kategori.GEOMETRIK,
-        "Gerçek geometrik çakışma tespit edildi.",
+        _m("Gerçek geometrik çakışma tespit edildi."),
     )
     MUKERRER_BULGU = (
         "MUKERRER_BULGU", Kategori.GEOMETRIK,
-        "Aynı konumda mükerrer bulgu raporlandı.",
+        _m("Aynı konumda mükerrer bulgu raporlandı."),
     )
     # Deprecated, never emitted. TBDY 2018 contains no CAD layer rules, so the
     # old description invented a regulatory relation. The code is kept only
     # so that previously saved reports still deserialize.
     TBDY_UYUMSUZ_KATMAN = (
         "TBDY_UYUMSUZ_KATMAN", Kategori.BELIRSIZ,
-        "Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
-        "eski raporların okunabilmesi için tutulur.",
+        _m("Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
+        "eski raporların okunabilmesi için tutulur."),
     )
     KOLON_KESIT_OLCUSU_DOGRULANAMADI = (
         "KOLON_KESIT_OLCUSU_DOGRULANAMADI", Kategori.BELIRSIZ,
-        "Kolon ölçüsü güvenilir biçimde doğrulanamadı; minimum kesit kontrolü yapılamadı.",
+        _m("Kolon ölçüsü güvenilir biçimde doğrulanamadı; minimum kesit kontrolü yapılamadı."),
     )
 
 
@@ -75,7 +76,7 @@ def _json_deger(deger, gorulen=None):
         gorulen = set()
     kimlik = id(deger)
     if kimlik in gorulen:
-        raise ValueError("JSON raporunda döngüsel veri yapısı desteklenmiyor")
+        raise ValueError(_m("JSON raporunda döngüsel veri yapısı desteklenmiyor"))
 
     # NumPy scalar/array ve rapor nesnelerini dönüştürürken de döngü denetle.
     for method_name in ("item", "tolist", "to_dict"):
@@ -113,7 +114,7 @@ def _json_deger(deger, gorulen=None):
         finally:
             gorulen.remove(kimlik)
         return sonuc
-    raise TypeError(f"JSON raporunda desteklenmeyen değer türü: {type(deger).__name__}")
+    raise TypeError(_mf("JSON raporunda desteklenmeyen değer türü: {0}", type(deger).__name__))
 
 
 _ISLEMSEL_KODLAR = {
@@ -190,7 +191,7 @@ class Bulgu:
 
     def __setattr__(self, ad, deger):
         if ad == "siddet" and deger not in SIDDET:
-            raise ValueError(f"Geçersiz şiddet: {deger}")
+            raise ValueError(_mf("Geçersiz şiddet: {0}", deger))
         super().__setattr__(ad, deger)
 
     def __post_init__(self):

@@ -69,6 +69,10 @@ def dili_kaydet(dil):
 
 
 DIL = dil_sec()
+# The engine speaks the interface language. Set before ``pafta`` is imported,
+# because a few engine messages are module-level constants; an explicit
+# SCA_MOTOR_DILI (e.g. the test suite's) wins.
+os.environ.setdefault("SCA_MOTOR_DILI", DIL)
 
 
 def _t(text, dil=None):

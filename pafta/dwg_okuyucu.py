@@ -14,6 +14,7 @@ import tempfile
 import ezdxf
 
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+from pafta.dil import _m, _mf
 
 
 class DwgDonusumHatasi(RuntimeError):
@@ -47,17 +48,17 @@ def _acadsharp_command() -> list[str]:
             if candidate.suffix.lower() == ".dll":
                 dotnet = shutil.which("dotnet")
                 if not dotnet:
-                    raise DwgDonusumHatasi("ACadSharp yan süreci DLL olarak bulundu ancak .NET 10 runtime bulunamadı")
+                    raise DwgDonusumHatasi(_m("ACadSharp yan süreci DLL olarak bulundu ancak .NET 10 runtime bulunamadı"))
                 return [dotnet, str(candidate)]
             if os.access(candidate, os.X_OK):
                 return [str(candidate)]
-            raise DwgDonusumHatasi(f"ACadSharp yan süreci çalıştırılabilir değil: {candidate}")
+            raise DwgDonusumHatasi(_mf("ACadSharp yan süreci çalıştırılabilir değil: {0}", candidate))
 
     if configured:
-        raise DwgDonusumHatasi(f"PAFTA_ACADSHARP_READER dosyası bulunamadı: {configured}")
+        raise DwgDonusumHatasi(_mf("PAFTA_ACADSHARP_READER dosyası bulunamadı: {0}", configured))
     raise DwgDonusumHatasi(
-        "İsteğe bağlı ACadSharp yan süreci bulunamadı. Araç paketini derleyin veya "
-        "PAFTA_ACADSHARP_READER ile çalıştırılabilir dosya/DLL yolunu belirtin."
+        _m("İsteğe bağlı ACadSharp yan süreci bulunamadı. Araç paketini derleyin veya "
+        "PAFTA_ACADSHARP_READER ile çalıştırılabilir dosya/DLL yolunu belirtin.")
     )
 
 
@@ -76,7 +77,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     """
     source = Path(kaynak).expanduser().resolve()
     if not source.is_file():
-        raise FileNotFoundError(f"DWG dosyası bulunamadı: {source}")
+        raise FileNotFoundError(_mf("DWG dosyası bulunamadı: {0}", source))
     owner = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
     output = Path(owner.name) / "converted.dxf"
     command = [*_acadsharp_command(), "convert", str(source), str(output)]
@@ -84,25 +85,25 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         owner.cleanup()
-        raise DwgDonusumHatasi(f"ACadSharp yan süreci çalıştırılamadı: {exc}") from exc
+        raise DwgDonusumHatasi(_mf("ACadSharp yan süreci çalıştırılamadı: {0}", exc)) from exc
 
     try:
         result = json.loads(process.stdout)
     except (json.JSONDecodeError, TypeError) as exc:
         owner.cleanup()
-        detail = process.stderr.strip() or process.stdout.strip() or "yan süreç rapor üretmedi"
-        raise DwgDonusumHatasi(f"ACadSharp yan süreç sonucu okunamadı: {detail}") from exc
+        detail = process.stderr.strip() or process.stdout.strip() or _m("yan süreç rapor üretmedi")
+        raise DwgDonusumHatasi(_mf("ACadSharp yan süreç sonucu okunamadı: {0}", detail)) from exc
 
     notices = result.get("notices") or []
     blocking = [n for n in notices if str(n.get("type", "")).lower() == "error"]
     if process.returncode != 0 or result.get("status") != "converted" or blocking:
         owner.cleanup()
-        lines = [f"ACadSharp DWG dönüştürmesi güvenli biçimde tamamlanmadı (exit={process.returncode})."]
+        lines = [_mf("ACadSharp DWG dönüştürmesi güvenli biçimde tamamlanmadı (exit={0}).", process.returncode)]
         if result.get("error"):
             lines.append(str(result["error"]))
         lines.extend(f"{n.get('type', 'Notice')}: {n.get('message', '')}" for n in notices[:30])
         if len(notices) > 30:
-            lines.append(f"… {len(notices) - 30} ek okuyucu bildirimi")
+            lines.append(_mf("… {0} ek okuyucu bildirimi", len(notices) - 30))
         if process.stderr.strip():
             lines.append(process.stderr.strip()[:4000])
         raise DwgDonusumHatasi("\n".join(lines))
@@ -117,34 +118,34 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     source_count = result.get("entityCount")
     inventory_error = None
     if protocol != 1:
-        inventory_error = f"reader protocolVersion={protocol!r}; required version is 1"
+        inventory_error = _mf("reader protocolVersion={0!r}; required version is 1", protocol)
     elif not isinstance(source_types_raw, dict) or not isinstance(source_block_types_raw, dict):
-        inventory_error = "source modelspace/block entity type inventories are missing"
+        inventory_error = _m("source modelspace/block entity type inventories are missing")
     elif not isinstance(block_definition_count, int) or block_definition_count < 0:
-        inventory_error = "blockDefinitionCount is missing or invalid"
+        inventory_error = _m("blockDefinitionCount is missing or invalid")
     elif not isinstance(source_count, int) or source_count < 0:
-        inventory_error = "entityCount is missing or invalid"
+        inventory_error = _m("entityCount is missing or invalid")
     else:
         for inventory_name, inventory in (("modelspaceTypeCounts", source_types_raw),
                                           ("blockEntityTypeCounts", source_block_types_raw)):
             if any(not isinstance(key, str) or not key.strip()
                    or not isinstance(value, int) or value < 0
                    for key, value in inventory.items()):
-                inventory_error = f"{inventory_name} contains invalid entity counts"
+                inventory_error = _mf("{0} contains invalid entity counts", inventory_name)
                 break
         if inventory_error is None and sum(source_types_raw.values()) != source_count:
-            inventory_error = "modelspaceTypeCounts does not reconcile with entityCount"
+            inventory_error = _m("modelspaceTypeCounts does not reconcile with entityCount")
     if inventory_error:
         owner.cleanup()
         raise DwgDonusumHatasi(
-            "ACadSharp yan süreci eski veya tutarsız envanter protokolü üretti; "
-            "tür bazlı kaynak/çıktı karşılaştırması yapılamadığı için dönüşüm reddedildi: "
+            _m("ACadSharp yan süreci eski veya tutarsız envanter protokolü üretti; "
+            "tür bazlı kaynak/çıktı karşılaştırması yapılamadığı için dönüşüm reddedildi: ")
             + inventory_error
         )
 
     if not output.is_file() or output.stat().st_size == 0:
         owner.cleanup()
-        raise DwgDonusumHatasi("ACadSharp dönüşüm raporu başarılı olsa da geçerli çıktı dosyası yok")
+        raise DwgDonusumHatasi(_m("ACadSharp dönüşüm raporu başarılı olsa da geçerli çıktı dosyası yok"))
     try:
         # Validate independently with the same DXF parser used by analysis.
         # Unreachable block definitions are dropped before parsing; their
@@ -152,7 +153,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         parsed, prefilter = dxf_oku_ayiklayarak(output, owner.name)
     except Exception as exc:
         owner.cleanup()
-        raise DwgDonusumHatasi(f"ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {exc}") from exc
+        raise DwgDonusumHatasi(_mf("ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {0}", exc)) from exc
 
     source_types = {str(key).upper(): value for key, value in source_types_raw.items()}
     output_types = Counter(entity.dxftype().upper() for entity in parsed.modelspace())
@@ -210,8 +211,8 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     if critical_losses:
         owner.cleanup()
         raise DwgDonusumHatasi(
-            "ACadSharp dönüşümünde modelspace geometrik nesne türü sayısı azaldı veya blok geometrik envanteri azaldı; "
-            "çıktı analiz için reddedildi. Modelspace/blok tür-adet eşleşmesi tam geometrik eşdeğerlik kanıtlamaz. "
+            _m("ACadSharp dönüşümünde modelspace geometrik nesne türü sayısı azaldı veya blok geometrik envanteri azaldı; "
+            "çıktı analiz için reddedildi. Modelspace/blok tür-adet eşleşmesi tam geometrik eşdeğerlik kanıtlamaz. ")
             + json.dumps(critical_losses, ensure_ascii=False, sort_keys=True)
         )
 
@@ -220,8 +221,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     if source_insunits is not None and int(converted_insunits) != int(source_insunits):
         owner.cleanup()
         raise DwgDonusumHatasi(
-            f"ACadSharp birim başlığı tutarsız: DWG INSUNITS={source_insunits}, "
-            f"üretilen DXF INSUNITS={converted_insunits}; analiz yapılmadı."
+            _mf("ACadSharp birim başlığı tutarsız: DWG INSUNITS={0}, üretilen DXF INSUNITS={1}; analiz yapılmadı.", source_insunits, converted_insunits)
         )
 
     warning_counts: dict[str, int] = {}
@@ -238,8 +238,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     if source_measurement is not None and converted_measurement is not None and int(source_measurement) != int(converted_measurement):
         key = "HeaderMetadata"
         message = (
-            f"MEASUREMENT başlığı farklı: DWG={source_measurement}, "
-            f"üretilen DXF={converted_measurement}; fiziksel birim kararı değildir."
+            _mf("MEASUREMENT başlığı farklı: DWG={0}, üretilen DXF={1}; fiziksel birim kararı değildir.", source_measurement, converted_measurement)
         )
         warning_counts[key] = warning_counts.get(key, 0) + 1
         warning_samples.setdefault(key, message)
@@ -270,9 +269,9 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         "critical_modelspace_geometry_losses": critical_losses,
         "geometry_equivalence": "PARTIAL_COUNTS_ONLY",
         "entity_count_scope_note": (
-            "Per-type modelspace and aggregate block-definition inventories are compared. A lower count for "
+            _m("Per-type modelspace and aggregate block-definition inventories are compared. A lower count for "
             "recognized geometric types blocks conversion. Aggregate counts do not prove per-block identity, "
-            "coordinate, topology, INSERT-transform, or full DWG/DXF equivalence."
+            "coordinate, topology, INSERT-transform, or full DWG/DXF equivalence.")
         ),
         "dxf_header_insunits": parsed.header.get("$INSUNITS", 0),
         "warning_counts": warning_counts,

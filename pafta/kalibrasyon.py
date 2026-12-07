@@ -9,6 +9,7 @@ import math
 from typing import Iterable
 
 from pafta.birim import CM_KARSILIGI, OlcekModeli
+from pafta.dil import _m, _mf
 
 
 @dataclass(frozen=True)
@@ -61,9 +62,9 @@ class KalibrasyonSonucu:
 
 
 _SAYISAL_TOLERANS_GEREKCESI = (
-    "Yalnız kayan nokta yuvarlaması: 8 koordinat ULP'si belirsizlik aralığının "
+    _m("Yalnız kayan nokta yuvarlaması: 8 koordinat ULP'si belirsizlik aralığının "
     "alt fiziksel mesafesine bölünür ve 8 katsayı ULP'si eklenir; çizim veya "
-    "mühendislik toleransı değildir."
+    "mühendislik toleransı değildir.")
 )
 
 
@@ -92,10 +93,10 @@ def kalibrasyon_hesapla(
     """
 
     if hedef_birim not in CM_KARSILIGI:
-        raise ValueError(f"Desteklenmeyen hedef birim: {hedef_birim}")
+        raise ValueError(_mf("Desteklenmeyen hedef birim: {0}", hedef_birim))
     refs = tuple(referanslar)
     if any(not isinstance(ref, KalibrasyonReferansi) for ref in refs):
-        raise ValueError("Tüm kayıtlar KalibrasyonReferansi olmalıdır")
+        raise ValueError(_m("Tüm kayıtlar KalibrasyonReferansi olmalıdır"))
     if not refs:
         return _sonuc("YETERSIZ_KANIT", hedef_birim, (), (), 0, 0, None)
 
@@ -184,53 +185,53 @@ def kalibrasyon_hesapla(
 
 def _olc(ref: KalibrasyonReferansi, hedef_birim: str) -> _OlculmusReferans:
     if ref.birim not in CM_KARSILIGI:
-        raise ValueError(f"Desteklenmeyen referans birimi: {ref.birim}")
+        raise ValueError(_mf("Desteklenmeyen referans birimi: {0}", ref.birim))
     if not isinstance(ref.kaynak, str) or not ref.kaynak.strip():
-        raise ValueError("Referans kaynağı boş olamaz")
+        raise ValueError(_m("Referans kaynağı boş olamaz"))
     if ref.kaynak_turu not in {"KULLANICI_GIRISI", "CIZIM_ICI_DIMENSION", "BAGIMSIZ_FIZIKSEL",
                               "KULLANICI_DOGRULAMALI_PROJE_OLCUSU"}:
-        raise ValueError("Desteklenmeyen yapılandırılmış kalibrasyon kaynak türü")
+        raise ValueError(_m("Desteklenmeyen yapılandırılmış kalibrasyon kaynak türü"))
     if not isinstance(ref.fiziksel_olarak_dogrulandigi_beyan_edildi, bool):
-        raise ValueError("Fiziksel doğrulama beyanı boolean olmalıdır")
+        raise ValueError(_m("Fiziksel doğrulama beyanı boolean olmalıdır"))
     if ref.kaynak_turu != "BAGIMSIZ_FIZIKSEL" and ref.fiziksel_olarak_dogrulandigi_beyan_edildi:
-        raise ValueError("Bağımsız fiziksel doğrulama beyanı kaynak türüyle uyumlu değil")
+        raise ValueError(_m("Bağımsız fiziksel doğrulama beyanı kaynak türüyle uyumlu değil"))
     a = _nokta(ref.nokta_a)
     b = _nokta(ref.nokta_b)
     if len(a) != len(b):
-        raise ValueError("WCS noktaları aynı boyutta olmalıdır")
+        raise ValueError(_m("WCS noktaları aynı boyutta olmalıdır"))
     try:
         raw_distance = math.dist(a, b)
     except (OverflowError, ValueError) as exc:
-        raise ValueError("Ham WCS mesafesi hesaplanamadı") from exc
+        raise ValueError(_m("Ham WCS mesafesi hesaplanamadı")) from exc
     if not math.isfinite(raw_distance) or raw_distance <= 0:
-        raise ValueError("Ham WCS mesafesi sonlu ve sıfırdan büyük olmalıdır")
+        raise ValueError(_m("Ham WCS mesafesi sonlu ve sıfırdan büyük olmalıdır"))
 
-    physical = _sonlu(ref.fiziksel_mesafe, "Fiziksel mesafe")
+    physical = _sonlu(ref.fiziksel_mesafe, _m("Fiziksel mesafe"))
     if physical <= 0:
-        raise ValueError("Fiziksel mesafe sıfırdan büyük olmalıdır")
+        raise ValueError(_m("Fiziksel mesafe sıfırdan büyük olmalıdır"))
     uncertainty = 0.0 if ref.belirsizlik is None else _sonlu(ref.belirsizlik, "Belirsizlik")
     if uncertainty < 0 or uncertainty >= physical:
-        raise ValueError("Belirsizlik negatif olamaz ve fiziksel mesafeden küçük olmalıdır")
+        raise ValueError(_m("Belirsizlik negatif olamaz ve fiziksel mesafeden küçük olmalıdır"))
 
     conversion = CM_KARSILIGI[ref.birim] / CM_KARSILIGI[hedef_birim]
     physical_target = physical * conversion
     uncertainty_target = uncertainty * conversion
     if not math.isfinite(physical_target) or physical_target <= 0:
-        raise ValueError("Fiziksel mesafe hedef birimde temsil edilemiyor")
+        raise ValueError(_m("Fiziksel mesafe hedef birimde temsil edilemiyor"))
     coefficient = raw_distance / physical_target
     if not math.isfinite(coefficient) or coefficient <= 0:
-        raise ValueError("Kalibrasyon katsayısı sonlu ve pozitif olmalıdır")
+        raise ValueError(_m("Kalibrasyon katsayısı sonlu ve pozitif olmalıdır"))
 
     low_distance = physical_target - uncertainty_target
     high_distance = physical_target + uncertainty_target
     if low_distance <= 0 or not math.isfinite(high_distance):
-        raise ValueError("Belirsizlik aralığı geçersiz")
+        raise ValueError(_m("Belirsizlik aralığı geçersiz"))
     lower = raw_distance / high_distance
     upper = raw_distance / low_distance
     coordinate_ulp = max(math.ulp(value) for value in (*a, *b))
     numerical_tolerance = 8.0 * coordinate_ulp / low_distance + 8.0 * math.ulp(coefficient)
     if not all(math.isfinite(value) for value in (lower, upper, numerical_tolerance)):
-        raise ValueError("Kalibrasyon aralığı sonlu değil")
+        raise ValueError(_m("Kalibrasyon aralığı sonlu değil"))
 
     endpoint_key = tuple(sorted((a, b)))
     identity = ref.referans_kimligi.strip() if isinstance(ref.referans_kimligi, str) else ""
@@ -239,8 +240,8 @@ def _olc(ref: KalibrasyonReferansi, hedef_birim: str) -> _OlculmusReferans:
 
 def _nokta(value) -> tuple[float, ...]:
     if not isinstance(value, (tuple, list)) or len(value) not in (2, 3):
-        raise ValueError("WCS noktası 2 veya 3 koordinat içermelidir")
-    point = tuple(_sonlu(component, "WCS koordinatı") for component in value)
+        raise ValueError(_m("WCS noktası 2 veya 3 koordinat içermelidir"))
+    point = tuple(_sonlu(component, _m("WCS koordinatı")) for component in value)
     return point
 
 
@@ -248,9 +249,9 @@ def _sonlu(value, name: str) -> float:
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} sonlu sayı olmalıdır") from exc
+        raise ValueError(_mf("{0} sonlu sayı olmalıdır", name)) from exc
     if not math.isfinite(number):
-        raise ValueError(f"{name} sonlu sayı olmalıdır")
+        raise ValueError(_mf("{0} sonlu sayı olmalıdır", name))
     return number
 
 

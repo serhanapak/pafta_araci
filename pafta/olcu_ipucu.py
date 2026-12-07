@@ -15,6 +15,7 @@ import math
 import re
 
 from ezdxf import bbox
+from pafta.dil import _m, _mf
 
 
 _NUMBER = re.compile(
@@ -283,8 +284,8 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
         "evidence": [asdict(item) for item in evidence],
         "scale_hypothesis_groups": scale_groups,
         "scale_grouping_note": (
-            "Groups use overlapping text-rounding intervals and distinct source geometry. "
-            "No mean is calculated; grouping is review support only, not calibration."
+            _m("Groups use overlapping text-rounding intervals and distinct source geometry. "
+            "No mean is calculated; grouping is review support only, not calibration.")
         ),
         "physical_scale_inferred": False,
         "physical_scale_verified": False,
@@ -295,8 +296,8 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
         "insunits_interpretation": _insunits_interpretation(doc, evidence),
         "dimlfac_metadata": _dimlfac_metadata(doc),
         "interpretation": (
-            "Exploded line/text geometry creates drawing-internal scale hypotheses only. "
-            "Independent physical references and region verification are still required."
+            _m("Exploded line/text geometry creates drawing-internal scale hypotheses only. "
+            "Independent physical references and region verification are still required.")
         ),
     }
 
@@ -665,7 +666,7 @@ def _empty(status):
         "unit_selection": None, "dimlfac_used_as_scale": False,
         "title_scale_used_as_scale": False,
         "insunits_code": None, "insunits_interpretation": "NOT_EVALUATED",
-        "interpretation": "No physical scale is inferred from this observation.",
+        "interpretation": _m("No physical scale is inferred from this observation."),
     }
 
 
@@ -729,8 +730,8 @@ def _insunits_interpretation(doc, evidence):
         "expected_raw_per_cm": expected,
         "candidate_comparisons": comparisons,
         "interpretation": (
-            "INSUNITS is a metadata hypothesis. Candidate comparisons can expose local agreement or conflict, "
-            "but cannot establish whether the header or the exploded annotation is physically correct."
+            _m("INSUNITS is a metadata hypothesis. Candidate comparisons can expose local agreement or conflict, "
+            "but cannot establish whether the header or the exploded annotation is physically correct.")
         ),
         "physical_scale_inferred": False,
     }

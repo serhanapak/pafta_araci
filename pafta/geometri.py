@@ -1,6 +1,7 @@
 """Paylaşılan, dar kapsamlı geometri ölçüm yardımcıları."""
 
 import math
+from pafta.dil import _m, _mf
 
 
 def basit_poligon_ozellikleri(noktalar):
@@ -500,7 +501,7 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
         "kol_kalinliklari": arm_thicknesses,
         "kol_kalinlik_guveni": arm_thickness_confidence,
         "olcu_guveni": "GEOMETRI_KESIN",
-        "geometri_aciklamasi": "Kapalı, düz kenarlı, basit ortogonal sınır; değerler ham çizim birimindedir",
+        "geometri_aciklamasi": _m("Kapalı, düz kenarlı, basit ortogonal sınır; değerler ham çizim birimindedir"),
     }
 
 

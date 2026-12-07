@@ -13,6 +13,7 @@ from collections import deque
 from collections import defaultdict
 
 from ezdxf import bbox
+from pafta.dil import _m, _mf
 
 
 def normalize_source_text(value: object) -> str:
@@ -215,7 +216,7 @@ def dimension_scale_contexts(doc, region):
     if mixed:
         for item in result:
             item["status"] = "BOLGEDE_FARKLI_DIMLFAC_BAGLAMLARI"
-            item["warning"] = "DIMLFAC farkı tek başına fiziksel ölçeği kanıtlamaz; seçili bölgede ayrı ölçü bağlamları bulunabilir."
+            item["warning"] = _m("DIMLFAC farkı tek başına fiziksel ölçeği kanıtlamaz; seçili bölgede ayrı ölçü bağlamları bulunabilir.")
     return result
 
 
@@ -728,9 +729,9 @@ def rebar_circle_detail_evidence(doc, center, radius, layer, cache=None):
         "detail_heading_evidence": headings,
         "regular_grid": grid,
         "gerekce": (
-            "Daireler düzenli çok-satırlı bir kafes oluşturuyor, kapalı sınırlarla çevrili "
+            _m("Daireler düzenli çok-satırlı bir kafes oluşturuyor, kapalı sınırlarla çevrili "
             "ve yakındaki kaynak yazı donatı/etriye/çiroz detay bağlamını belirtiyor. "
-            "Aday kolon sayımından çıkarıldı; kaynak nesneler silinmedi."
+            "Aday kolon sayımından çıkarıldı; kaynak nesneler silinmedi.")
         ),
     }
     if cache is not None:

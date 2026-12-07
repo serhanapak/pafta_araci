@@ -12,6 +12,7 @@ from ortak import (
     kose_listesi_wcs,
     merkez,
 )
+from pafta.dil import _m, _mf
 
 
 class KolonOlcuDurumu(str, Enum):
@@ -519,7 +520,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         reported_rebar_contexts.add(group_key)
         sonuc.bulgular.append(Bulgu(
             "KOLON_DONATI_DETAYI_BELIRSIZ", "UYARI",
-            "Düzenli donatı kesiti/etriye geometrisi kolon adayı sayılmadı; kaynak çizim nesneleri korunup bağlam kanıtı kaydedildi.",
+            _m("Düzenli donatı kesiti/etriye geometrisi kolon adayı sayılmadı; kaynak çizim nesneleri korunup bağlam kanıtı kaydedildi."),
             konum=point,
             handle=(group_key[0] if group_key else fallback_handle),
             detay=evidence,
@@ -537,7 +538,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
             sonuc.gecersiz_sayisi += 1
             sonuc.bulgular.append(Bulgu(
                 "KOLON_GECERSIZ", "UYARI",
-                "Sonlu olmayan koordinat içeren polyline kolon analizi dışında bırakıldı.",
+                _m("Sonlu olmayan koordinat içeren polyline kolon analizi dışında bırakıldı."),
                 handle=handle,
             ))
             continue
@@ -548,7 +549,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 Bulgu(
                     "KOLON_GECERSIZ",
                     "UYARI",
-                    f"3 köşeden az polyline analiz dışında bırakıldı ({len(pts)} köşe)",
+                    _mf("3 köşeden az polyline analiz dışında bırakıldı ({0} köşe)", len(pts)),
                     konum=pts[0] if pts else None,
                     handle=handle,
                 )
@@ -566,7 +567,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                     Bulgu(
                         "KOLON_ACIK_KAPATILDI",
                         "BILGI",
-                        f"Uçları yakın ({d_uc:.2f} <= {tol_uc}) açık kolon polyline'ı kapatıldı",
+                        _mf("Uçları yakın ({0:.2f} <= {1}) açık kolon polyline'ı kapatıldı", d_uc, tol_uc),
                         konum=pts[0],
                         handle=handle,
                     )
@@ -576,7 +577,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                     Bulgu(
                         "KOLON_ACIK_KAPATILAMADI",
                         "UYARI",
-                        f"Uçları uzak ({d_uc:.2f} > {tol_uc}) açık kolon polyline'ı kapatılmadı",
+                        _mf("Uçları uzak ({0:.2f} > {1}) açık kolon polyline'ı kapatılmadı", d_uc, tol_uc),
                         konum=pts[0],
                         handle=handle,
                     )
@@ -641,7 +642,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 Bulgu(
                     "KOLON_CAKISIK",
                     "BILGI",
-                    "Çakışık kolon polyline'ı elendi",
+                    _m("Çakışık kolon polyline'ı elendi"),
                     konum=m,
                     handle=handle,
                 )
@@ -677,7 +678,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 Bulgu(
                     "KOLON_DUZLEM_DESTEKLENMIYOR",
                     "UYARI",
-                    "Düz XY düzleminde olmayan veya WCS merkezi hesaplanamayan CIRCLE kolon geometrisi dışlandı.",
+                    _m("Düz XY düzleminde olmayan veya WCS merkezi hesaplanamayan CIRCLE kolon geometrisi dışlandı."),
                     konum=m,
                     handle=handle,
                     detay={"extrusion": normal or None},
@@ -688,7 +689,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
             sonuc.gecersiz_sayisi += 1
             sonuc.bulgular.append(Bulgu(
                 "KOLON_GECERSIZ", "UYARI",
-                "Sonlu olmayan yarıçaplı dairesel kolon geometrisi analiz dışında bırakıldı.",
+                _m("Sonlu olmayan yarıçaplı dairesel kolon geometrisi analiz dışında bırakıldı."),
                 konum=m, handle=handle,
             ))
             continue
@@ -700,7 +701,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 Bulgu(
                     "KOLON_GECERSIZ",
                     "UYARI",
-                    f"Sıfır/negatif yarıçaplı dairesel kolon elendi (r={r})",
+                    _mf("Sıfır/negatif yarıçaplı dairesel kolon elendi (r={0})", r),
                     konum=m,
                     handle=handle,
                 )
@@ -744,7 +745,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 Bulgu(
                     "KOLON_CAKISIK",
                     "BILGI",
-                    "Çakışık dairesel kolon elendi",
+                    _m("Çakışık dairesel kolon elendi"),
                     konum=m,
                     handle=handle,
                 )
@@ -861,7 +862,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         if outline is None:
             sonuc.bulgular.append(Bulgu(
                 "KOLON_HATCH_SINIRI_DESTEKLENMIYOR", "UYARI",
-                "Seçili katmandaki HATCH tek, kapalı, düzlemsel ve doğrulanmış dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi.",
+                _m("Seçili katmandaki HATCH tek, kapalı, düzlemsel ve doğrulanmış dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi."),
                 handle=str(hatch.dxf.get("handle", "")),
             ))
             continue
@@ -874,7 +875,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         if outline is None:
             sonuc.bulgular.append(Bulgu(
                 "KOLON_ESKI_POLYLINE_DESTEKLENMIYOR", "UYARI",
-                "Seçili katmandaki eski POLYLINE kapalı, düz kenarlı ve doğrulanmış dikdörtgen 2D kesit olarak çözülemedi.",
+                _m("Seçili katmandaki eski POLYLINE kapalı, düz kenarlı ve doğrulanmış dikdörtgen 2D kesit olarak çözülemedi."),
                 handle=str(polyline.dxf.get("handle", "")),
                 detay={"kapali": bool(getattr(polyline, "is_closed", False)),
                        "iki_boyutlu": bool(getattr(polyline, "is_2d_polyline", False))},
@@ -939,7 +940,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
             nested_entity, nested_layer = nested_geometry
             sonuc.bulgular.append(Bulgu(
                 "KOLON_IC_ICE_INSERT_DESTEKLENMIYOR", "UYARI",
-                "Seçili kolon katmanında iç içe INSERT geometrisi bulundu; dönüşüm zinciri bu analiz yolunda çözümlenmedi.",
+                _m("Seçili kolon katmanında iç içe INSERT geometrisi bulundu; dönüşüm zinciri bu analiz yolunda çözümlenmedi."),
                 handle=str(getattr(getattr(nested_entity, "dxf", None), "get", lambda *_: "")("handle", "") or handle),
                 detay={"ebeveyn_insert_handle": handle, "katman": nested_layer,
                        "blok_adi": ins.dxf.name},
@@ -953,7 +954,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 Bulgu(
                     "BLOK_SIFIR_OLCEK",
                     "HATA",
-                    f"{ad} bloğunda sıfır ölçek bulundu, hayalet kolon oluşturulmadı",
+                    _mf("{0} bloğunda sıfır ölçek bulundu, hayalet kolon oluşturulmadı", ad),
                     handle=handle,
                 )
             )
@@ -964,7 +965,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
             if _hatch_kolon_olculeri(hatch, Matrix44()) is None:
                 sonuc.bulgular.append(Bulgu(
                     "KOLON_HATCH_SINIRI_DESTEKLENMIYOR", "UYARI",
-                    "INSERT içindeki seçili HATCH tek, kapalı ve düzlemsel dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi.",
+                    _m("INSERT içindeki seçili HATCH tek, kapalı ve düzlemsel dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi."),
                     handle=str(hatch.dxf.get("handle", "") or handle),
                     detay={"ebeveyn_insert_handle": handle,
                            "cocuk_handle": str(hatch.dxf.get("handle", "")),
@@ -987,7 +988,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                     if entity.dxftype() != "LWPOLYLINE" or entity.dxf.handle not in plan_kanitlari.get(ins.dxf.name, set()):
                         sonuc.bulgular.append(Bulgu(
                             "KOLON_ADAYI_BELIRSIZ", "UYARI",
-                            "Genel katmandaki nesne kolon için yeterli aks ve tarama kanıtı taşımıyor; değerlendirme dışında bırakıldı.",
+                            _m("Genel katmandaki nesne kolon için yeterli aks ve tarama kanıtı taşımıyor; değerlendirme dışında bırakıldı."),
                             handle=handle,
                         ))
                         continue
@@ -1020,7 +1021,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                     if sides is None:
                         sonuc.bulgular.append(Bulgu(
                             "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
-                            "INSERT içindeki seçili geometrinin fiziksel kesit ölçüsü doğrulanamadı; kaynak nesne kolon ölçüsü olarak kullanılmadı.",
+                            _m("INSERT içindeki seçili geometrinin fiziksel kesit ölçüsü doğrulanamadı; kaynak nesne kolon ölçüsü olarak kullanılmadı."),
                             handle=str(entity.dxf.get("handle", "") or handle),
                             detay={"ebeveyn_insert_handle": handle,
                                    "cocuk_handle": str(entity.dxf.get("handle", "")),
@@ -1030,7 +1031,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 else:
                     sonuc.bulgular.append(Bulgu(
                         "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
-                        "INSERT içindeki seçili geometrik nesne desteklenen doğrulanmış kolon sınırına çevrilemedi.",
+                        _m("INSERT içindeki seçili geometrik nesne desteklenen doğrulanmış kolon sınırına çevrilemedi."),
                         handle=str(entity.dxf.get("handle", "") or handle),
                         detay={"ebeveyn_insert_handle": handle,
                                "cocuk_handle": str(entity.dxf.get("handle", "")),
@@ -1045,7 +1046,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 if child_layer.upper() in secili_katmanlar and child.dxftype() in ("LINE", "HATCH", "LWPOLYLINE", "POLYLINE", "CIRCLE"):
                     sonuc.bulgular.append(Bulgu(
                         "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
-                        "INSERT içindeki seçili katman geometrisi bu analiz yolunda bağımsız kolon sınırı olarak çözümlenmedi.",
+                        _m("INSERT içindeki seçili katman geometrisi bu analiz yolunda bağımsız kolon sınırı olarak çözümlenmedi."),
                         handle=str(child.dxf.get("handle", "") or handle),
                         detay={"ebeveyn_insert_handle": handle,
                                "cocuk_handle": str(child.dxf.get("handle", "")),
@@ -1081,7 +1082,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
                 sonuc.bulgular.append(
                     Bulgu(
                         "BLOK_CAKISIK", "BILGI",
-                        f"{ad} bloğunda çakışık geometri tespit edildi",
+                        _mf("{0} bloğunda çakışık geometri tespit edildi", ad),
                         konum=bm, handle=handle,
                     )
                 )

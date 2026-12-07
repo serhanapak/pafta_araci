@@ -10,6 +10,7 @@ from pafta.isaret import (
     ISARET_PERDE_EKSEN,
     ISARET_HATA,
 )
+from pafta.dil import _m, _mf
 
 
 KATEGORILER = ("KOLON", "KIRIS", "AKS", "PERDE")
@@ -208,12 +209,12 @@ def katman_tani(doc, secimler=None):
     for kategori, adlar in secimler.items():
         kategori = kategori.upper()
         if kategori not in KATEGORILER:
-            raise ValueError(f"Bilinmeyen kategori: {kategori}")
+            raise ValueError(_mf("Bilinmeyen kategori: {0}", kategori))
         if isinstance(adlar, str):
             adlar = [adlar]
         for ad in adlar:
             if ad not in mevcut:
-                raise ValueError(f"DXF içinde katman bulunamadı: {ad}")
+                raise ValueError(_mf("DXF içinde katman bulunamadı: {0}", ad))
             secilmis.setdefault(ad, []).append(kategori)
 
     for ad in mevcut:
@@ -237,7 +238,7 @@ def katman_tani(doc, secimler=None):
             sonuc.tanimsiz.append(ad)
             sonuc.bulgular.append(Bulgu(
                 "KATMAN_BAGLAMI_BELIRSIZ", "UYARI",
-                f"{ad} adı {kind.lower()} bağlamına işaret ediyor; otomatik geometri katmanı seçilmedi.",
+                _mf("{0} adı {1} bağlamına işaret ediyor; otomatik geometri katmanı seçilmedi.", ad, kind.lower()),
                 detay={"katman": ad, "ad_kategorileri": kategoriler, "baglam": kind,
                        "baglam_anahtarlari": tokens},
             ))
@@ -248,10 +249,10 @@ def katman_tani(doc, secimler=None):
             sonuc.tanimsiz.append(ad)
             sonuc.bulgular.append(Bulgu(
                 "KATMAN_YALNIZ_ANOTASYON", "UYARI",
-                f"{ad} katmanında yalnız metin/ölçülendirme nesneleri var; otomatik geometri katmanı seçilmedi.",
+                _mf("{0} katmanında yalnız metin/ölçülendirme nesneleri var; otomatik geometri katmanı seçilmedi.", ad),
                 detay={"katman": ad, "ad_kategorileri": kategoriler,
                        "kaynak_turler": sorted(turler[ad]),
-                       "neden": "katman adı geometri nesnesi varlığını kanıtlamaz"},
+                       "neden": _m("katman adı geometri nesnesi varlığını kanıtlamaz")},
             ))
             continue
 
@@ -259,9 +260,9 @@ def katman_tani(doc, secimler=None):
             sonuc.tanimsiz.append(ad)
             sonuc.bulgular.append(Bulgu(
                 "KATMAN_ADAYI_BELIRSIZ", "UYARI",
-                f"{ad} kirişle ilişkili olabilir; katman adı tek başına otomatik seçim için yeterli değil.",
+                _mf("{0} kirişle ilişkili olabilir; katman adı tek başına otomatik seçim için yeterli değil.", ad),
                 detay={"katman": ad, "kategori_adayi": "KIRIS",
-                       "neden": "CADENA/CADENAS katmanının bağ kirişi, zincir veya başka çizim semantiği olduğu ayırt edilemedi"},
+                       "neden": _m("CADENA/CADENAS katmanının bağ kirişi, zincir veya başka çizim semantiği olduğu ayırt edilemedi")},
             ))
             continue
 
@@ -272,7 +273,7 @@ def katman_tani(doc, secimler=None):
                 Bulgu(
                     "KATMAN_BELIRSIZ",
                     "UYARI",
-                    f"{ad} birden fazla kategoriyle eşleşiyor: {', '.join(kategoriler)}",
+                    _mf("{0} birden fazla kategoriyle eşleşiyor: {1}", ad, ', '.join(kategoriler)),
                 )
             )
             sonuc.tanimsiz.append(ad)
@@ -285,7 +286,7 @@ def katman_tani(doc, secimler=None):
             Bulgu(
                 "KATMAN_TANIMSIZ",
                 "BILGI",
-                f"{len(sonuc.tanimsiz)} katman otomatik tanınamadı.",
+                _mf("{0} katman otomatik tanınamadı.", len(sonuc.tanimsiz)),
             )
         )
 
@@ -295,7 +296,7 @@ def katman_tani(doc, secimler=None):
                 Bulgu(
                     f"{kategori}_KATMANI_BULUNAMADI",
                     "UYARI",
-                    f"{kategori} kategorisinde tanınan katman yok.",
+                    _mf("{0} kategorisinde tanınan katman yok.", kategori),
                 )
             )
 

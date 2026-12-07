@@ -19,6 +19,7 @@ from pafta.baglam import (
 )
 from pafta.geometri import metin_wcs_noktasi, segment_poligon_mesafesi
 from pafta.hata import Bulgu
+from pafta.dil import _m, _mf
 
 
 _GEOMETRY_TYPES = {
@@ -947,13 +948,13 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                     "INSUFFICIENT_CONTEXT_EVIDENCE"
                 ),
                 "classification_reason": (
-                    "Plan başlığı/taşıyıcı etiket aileleri ile kesit/detay başlığı aynı mekânsal bileşende; otomatik üyelik güvenli değil"
+                    _m("Plan başlığı/taşıyıcı etiket aileleri ile kesit/detay başlığı aynı mekânsal bileşende; otomatik üyelik güvenli değil")
                     if plan_evidence and detail_evidence else
-                    "Plan başlığı veya iki yapısal etiket ailesi yalnız öneri düzeyinde plan kanıtı sağlıyor"
+                    _m("Plan başlığı veya iki yapısal etiket ailesi yalnız öneri düzeyinde plan kanıtı sağlıyor")
                     if plan_evidence else
-                    "Kesit/detay bağlam yazısı var; plan üyeliği ve eleman tekrar ilişkisi doğrulanmadı"
+                    _m("Kesit/detay bağlam yazısı var; plan üyeliği ve eleman tekrar ilişkisi doğrulanmadı")
                     if detail_evidence else
-                    "Bölge türü için yeterli bağımsız bağlam kanıtı yok"
+                    _m("Bölge türü için yeterli bağımsız bağlam kanıtı yok")
                 ),
                 "membership_verified": False,
                 "physical_scale_inferred": False,
@@ -1075,7 +1076,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
         "algorithmic_membership_does_not_change_analysis": True,
         "analysis_membership_changed": False,
         "physical_scale_inferred": False,
-        "limitation": "Mekânsal bileşenler yalnız öneridir; kesişen/uzun geometri, yakın başlıksız çizimler ve blok içi üyelik insan veya açık bölge seçimi gerektirebilir.",
+        "limitation": _m("Mekânsal bileşenler yalnız öneridir; kesişen/uzun geometri, yakın başlıksız çizimler ve blok içi üyelik insan veya açık bölge seçimi gerektirebilir."),
     }
 
 
@@ -1618,7 +1619,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         "gui_source_input_entity_occurrences": renderable_geometry_count,
         "geometry_intersecting_or_inside_region": in_region_geometry_count,
         "gui_visibility_and_analysis_role_selection_are_separate": True,
-        "gui_visibility_note": "GUI kaynak görünürlüğü katman görünürlüğü ayarından; analiz girdisi ayrı rol seçimi ve WCS bölge politikasından belirlenir.",
+        "gui_visibility_note": _m("GUI kaynak görünürlüğü katman görünürlüğü ayarından; analiz girdisi ayrı rol seçimi ve WCS bölge politikasından belirlenir."),
         "insert_container_count": renderer_unresolved_insert_count,
         "role_coverage": role_summary,
         "out_of_region_role_entity_type_counts": {
@@ -1649,8 +1650,8 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         "automatic_plan_detail_partition_applied": False,
         "automatic_drawing_region_proposals": region_proposals,
         "mixed_context_policy": (
-            "Bağlam başlıkları bölgesel profil ve mekânsal bölge önerilerinde kanıt olarak raporlanır."
-            " Yakınlık tek başına üyelik veya eleman türü değildir; motor bölgeyi otomatik daraltmaz."
+            _m("Bağlam başlıkları bölgesel profil ve mekânsal bölge önerilerinde kanıt olarak raporlanır."
+            " Yakınlık tek başına üyelik veya eleman türü değildir; motor bölgeyi otomatik daraltmaz.")
         ),
         "source_label_and_section_note_patterns": dict(text_patterns),
         "vertical_geometry_representation_counts": dict(Counter(item.get("geometri_turu", "COMPOUND_CANDIDATE") for item in verticals + compound)),
@@ -1667,9 +1668,9 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
     if secondary_context_present:
         report.bulgular.append(Bulgu(
             "BOLGE_KARISIK_CIZIM_BAGLAMI", "UYARI",
-            "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. "
+            _m("Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. "
             "Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; "
-            "başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.",
+            "başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin."),
             detay={
                 "region_wcs_raw": list(region) if region is not None else None,
                 "context_types": context_types,
@@ -1691,7 +1692,7 @@ def _selection_command(handles):
     expression = '(ssadd (handent "{}"))'.format(values[0])
     for handle in values[1:]:
         expression = '(ssadd (handent "{}") {})'.format(handle, expression)
-    return f"(sssetfirst nil {expression})"
+    return _mf("(sssetfirst nil {0})", expression)
 
 
 def build_manual_review_queue(report, *, limit=2000):
@@ -1752,7 +1753,7 @@ def build_manual_review_queue(report, *, limit=2000):
     for item in report.bolgesel_cizim_profili.get("boundary_crossing_role_review_queue", ()) if report.bolgesel_cizim_profili else ():
         add(item.get("role", "KAYNAK_GEOMETRI"), [item.get("source_handle")],
             item.get("source_geometry_raw") or item.get("wcs_extent_raw"),
-            item.get("stage"), "Nesne analiz penceresini kesiyor; tam içerme politikası nedeniyle kaynak geometrisi analize kopyalanmadı.",
+            item.get("stage"), _m("Nesne analiz penceresini kesiyor; tam içerme politikası nedeniyle kaynak geometrisi analize kopyalanmadı."),
             "NORMAL")
     return {
         "schema": "sca.manual_reference_dataset.v1",
@@ -1761,7 +1762,7 @@ def build_manual_review_queue(report, *, limit=2000):
         "records": records,
         "human_reference_records": 0,
         "automatic_predictions_marked_verified": False,
-        "note": "Boş insan doğrulama alanları yalnız proje sahibinin incelemesinden sonra doldurulabilir.",
+        "note": _m("Boş insan doğrulama alanları yalnız proje sahibinin incelemesinden sonra doldurulabilir."),
         "truncated": len(records) >= limit,
     }
 
@@ -2016,7 +2017,7 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
             "puan": points,
             "bagimsiz_kanit_kategorisi_sayisi": independent,
             "kanit_kategorileri": evidence_categories,
-            "yorum": "Bu alan düşey taşıyıcı olma olasılığını kaynak pafta içi kanıtlarla ifade eder; kolon/perde türünü, fiziksel doğrulamayı veya yönetmelik uygunluğunu belirlemez.",
+            "yorum": _m("Bu alan düşey taşıyıcı olma olasılığını kaynak pafta içi kanıtlarla ifade eder; kolon/perde türünü, fiziksel doğrulamayı veya yönetmelik uygunluğunu belirlemez."),
             "algorithm_prediction_is_ground_truth": False,
             "user_verified": False,
         }

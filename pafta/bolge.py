@@ -6,6 +6,7 @@ from contextlib import contextmanager
 import ezdxf
 from ezdxf import bbox
 from ezdxf.addons import Importer
+from pafta.dil import _m, _mf
 
 
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
@@ -174,11 +175,11 @@ def bolge_dogrula(bolge):
     try:
         values = tuple(float(x) for x in bolge)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Analiz bölgesi dört sonlu koordinat içermeli") from exc
+        raise ValueError(_m("Analiz bölgesi dört sonlu koordinat içermeli")) from exc
     if len(values) != 4 or not all(math.isfinite(x) for x in values):
-        raise ValueError("Analiz bölgesi dört sonlu koordinat içermeli")
+        raise ValueError(_m("Analiz bölgesi dört sonlu koordinat içermeli"))
     if values[0] >= values[2] or values[1] >= values[3]:
-        raise ValueError("Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı")
+        raise ValueError(_m("Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı"))
     return values
 
 
@@ -354,10 +355,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
         try:
             bounds = bbox.extents([entity], fast=True)
             if not bounds.has_data:
-                raise ValueError("sınır yok")
+                raise ValueError(_m("sınır yok"))
             lo, hi = bounds.extmin, bounds.extmax
             if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
-                raise ValueError("sınır sonlu değil")
+                raise ValueError(_m("sınır sonlu değil"))
         except Exception:
             discard(entity, "sinir_hesaplanamadi", parent)
             return
@@ -557,9 +558,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                     "kopyalanan_dimstyle_bloklari": sorted(imported_dimstyle_blocks),
                     "kopyalanan_header_degiskenleri": [name for name in copied_headers if name in doc.header],
                     "aktarilmayan_bilgiler": [
-                        "XDATA ve özel nesne dictionary ilişkilerinin tamamı garanti edilmez",
-                        "XCLIP içeren INSERT bölgede çözülmez; iç içe INSERT en fazla 16 seviye açılır",
-                        "Modelspace dışındaki layout ve çizim yöneticisi metadata'sı kopyalanmaz",
+                        _m("XDATA ve özel nesne dictionary ilişkilerinin tamamı garanti edilmez"),
+                        _m("XCLIP içeren INSERT bölgede çözülmez; iç içe INSERT en fazla 16 seviye açılır"),
+                        _m("Modelspace dışındaki layout ve çizim yöneticisi metadata'sı kopyalanmaz"),
                     ]}
 
 

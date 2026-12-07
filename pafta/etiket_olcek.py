@@ -30,6 +30,7 @@ import re
 from ezdxf import bbox
 
 from pafta.kalibrasyon import KalibrasyonReferansi
+from pafta.dil import _m, _mf
 
 _BOYUT = re.compile(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,3})(?![\d.,])")
 # Physical section sizes a column label plausibly states, in cm.
@@ -77,7 +78,7 @@ class EtiketOlcekOnerisi:
             sayfa = self.cm_per_birim / cm
             if abs(sayfa - round(sayfa)) < 1e-9 and round(sayfa) in _SAYFA_OLCEKLERI:
                 sayfa = round(sayfa)
-                return f"1:1 {birim}" if sayfa == 1 else f"1/{sayfa} (çizim birimi {birim})"
+                return f"1:1 {birim}" if sayfa == 1 else _mf("1/{0} (çizim birimi {1})", sayfa, birim)
         return f"{self.cm_per_birim:g} cm/birim"
 
     def ozet(self) -> dict:
@@ -216,7 +217,7 @@ def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonRefer
     user accepted the reading; nothing was physically verified.
     """
     if oneri.durum != "ONERI":
-        raise ValueError("Yalnız ONERI durumundaki etiket ölçeği kalibrasyona çevrilebilir")
+        raise ValueError(_m("Yalnız ONERI durumundaki etiket ölçeği kalibrasyona çevrilebilir"))
     refs = []
     for i, e in enumerate(oneri.eslesmeler):
         w, h = e.xmax - e.xmin, e.ymax - e.ymin
@@ -230,9 +231,9 @@ def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonRefer
         a, b = (((e.xmin, cy), (e.xmax, cy)) if w >= h else ((cx, e.ymin), (cx, e.ymax)))
         refs.append(KalibrasyonReferansi(
             a, b, float(e.uzun_cm), "cm",
-            f"Kolon etiketi '{e.etiket}' ({oneri.kolon_katmani}), kullanıcı onaylı etiket ölçeği",
+            _mf("Kolon etiketi '{0}' ({1}), kullanıcı onaylı etiket ölçeği", e.etiket, oneri.kolon_katmani),
             belirsizlik=0.5, referans_kimligi=f"etiket-{i}",
         ))
     if len(refs) < 2:
-        raise ValueError("Etiketle yarım santim içinde örtüşen en az iki kolon gerekli")
+        raise ValueError(_m("Etiketle yarım santim içinde örtüşen en az iki kolon gerekli"))
     return refs
