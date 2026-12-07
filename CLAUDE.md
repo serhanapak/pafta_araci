@@ -14,6 +14,10 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 - v15 = ortak ray + etiket sahipliği (§40), commit edildi. Sonraki koşu v16; `v_kars.py sonuclar_v15.jsonl sonuclar_v16.jsonl`.
   P001 kalan: KB11 (iki yüz kesikli, parçalar atlamalı birleşiyor: nervür boşluğu 10 cm = kiris_en_min sınırında),
   KB04, KB13–15 eğik, KB34 eğik (gerçek kiriş), KB23 (ölçü ayrı satırda), KB22/25. Cevaplar kontrol dosyasında.
+- YARIM İŞ (commit edilmedi): `pafta/kiris.py` (1) köprülenmiş boşluk içindeki eş doğrultulu parçaları zincire
+  katma (nervür zinciri atlamalı birleşiyordu, KB11), (2) ortak rayda etiket istasyonuna bir genişlik pay.
+  P001: etiketli aday 21→23 (KB11 tam). v16 koşusu ölçüyor: `v_kars.py sonuclar_v15.jsonl sonuclar_v16.jsonl`.
+  Açıklanamayan fark → `git checkout pafta/kiris.py`.
 - Her anlamlı adımdan sonra commit + push (limit her an dolabilir); yarım iş varsa bu bölüme 1 satır yaz.
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
