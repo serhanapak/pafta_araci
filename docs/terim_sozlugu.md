@@ -44,3 +44,21 @@ Kaynaklar (erişim 2026-12-07):
 - mb AEC, *mb-news 1|2025 Erdbeben* (DCL/DCM/DCH, Stützen/Wände): https://www.mbaec.de/fileadmin/documents/mb-news/2025/mb-news_01-25_Erdbeben.pdf
 - DIN 1045-1 (Bügel, Haken): https://umwelt-online.de/recht/bau/din/1045_1k.htm
 - Schalplan/Bewehrungsplan: https://greenox-group.de/bewehrungsplan/
+
+## Katman adı sözlüğü (`pafta/katman.py` ESLESMELER)
+
+Katman adı yalnız ipucudur; elemanın kolon/kiriş/perde olduğuna geometri kontrolleri karar verir.
+Ad, aksanları atılmış ve büyük harfe çevrilmiş bütün bir parça olarak eşleşir (`PILAR_RECT` → PILAR).
+
+| Rol | es | pt | it | de | fr |
+|---|---|---|---|---|---|
+| kolon | pilar, columna | pilar | pilastro | Stütze | poteau |
+| kiriş | viga | viga | trave | Balken, Unterzug | poutre |
+| perde | pantalla | — | setto | — | voile |
+| aks | eje | eixo | asse | Achse | axe |
+
+Kaynak: Almanca sütun yukarıdaki DIN EN kaynaklarıyla aynı. Diğer diller yapı mühendisliğindeki
+yaygın kullanımdır; resmî norm metninden ayrıca doğrulanmadı. "pilar" İspanya'da kolonun olağan
+adıdır (CYPECAD katmanı `PILAR_RECT`, E04–E10 paftalarında görüldü); "columna" Latin Amerika
+kullanımıdır. "muro" (es) ve "Wand" (de) her türlü duvarı adlandırır; 128 pafta karşılaştırmasında
+`MUROS`/`AR-MUROS` mimari duvardı, bu yüzden sözlükte yoklar (eski `WALL` davranışı değişmedi).

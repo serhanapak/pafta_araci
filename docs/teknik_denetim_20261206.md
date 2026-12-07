@@ -1103,3 +1103,30 @@ P047 bu iki düzeltmede kullanıldığı için **artık holdout değil**. Sonuç
   - tek bloklu kalıp detayı: 6.
 - Birim kapısının bunlarda durması doğru davranış.
 - Kalıp planı olup da analiz edilemeyen pafta bulunmadı. Analiz edilen 84 paftanın 78'i etiket ölçeği kabulüyle, 4'ü aday birim seçimiyle, 2'si otomatik çalışıyor.
+
+## §30 Avrupa katman sözlüğü ve İspanya paftaları (2026-12-07)
+
+Kaynak: kamuya açık, ücretsiz İspanyol mühendislik sitesinden 7 gerçek DWG (E04–E10; eşleme
+`dogrulama/eurocode_aday_20261207/`). İspanya EHE + CYPECAD; kolon katmanı `PILAR_RECT`.
+Ayrıca E01 (Orta Doğu, döşeme donatısı), E02 (Vietnam, TCVN), E03 (ACadSharp exit=3) elendi.
+
+**Değişiklik:** `pafta/katman.py` ESLESMELER'e es/pt/it/de/fr yapı terimleri (PILAR, PILASTRO, STUTZE,
+POTEAUX; VIGA, TRAVE, BALKEN, UNTERZUG, POUTRES; PANTALLA, SETTO, VOILES; ACHSE, ASSE, EIXO) ve
+it/de/fr görünüş sözcükleri (SEZIONE, SCHNITT, COUPE, ARMATURA…). Sözlük: `docs/terim_sozlugu.md`.
+MURO (es) ve WAND (de) eklenmedi: 128 pafta karşılaştırmasında `MUROS`/`AR-MUROS` mimari duvardı.
+
+**128 pafta etkisi:** tüm paftaların katman adları çıkarıldı (7205 katman), eski/yeni sözlük
+kararları karşılaştırıldı → son sözlükle **0 değişiklik**; 128 kaynak SHA-256 aynı.
+
+**İspanya paftaları (ayar yok, `--etiket-olcegi --yonetmelik EN1998-1`):**
+
+| Kod | Önce | Sonra | Not |
+|---|---|---|---|
+| E04 | koştu (kolon katmanı SEC_CONTORNOS, yanlış) | aynı | etiket ölçeği kesit konturlarını seçiyor → açık sorun |
+| E05, E06 | BIRIM_BELIRSIZ | BIRIM_BELIRSIZ; `--birim m` ile E05: 44 kolon + 8 belirsiz, E06: 13 kolon | başlık mm, geometri m: durmak doğru |
+| E07, E09 | BIRIM_BELIRSIZ | BIRIM_BELIRSIZ | kolonlar 100×100 sembol kare, gerçek ölçü tabloda: durmak doğru |
+| E08, E10 | BIRIM_BELIRSIZ | 16 kolon | kolon tablosu (cuadro de pilares), kat planı değil |
+
+GT yok → doğruluk yüzdesi yazılmadı. Açık: E04–E10 için GT; E04'te etiket ölçeğinin kesit detayı
+katmanını seçmesi; tablo paftasının kat planı olmadığını söyleyen ipucunun İspanyolca başlıklarla
+(CUADRO DE PILARES, PLANTA) çalışması.

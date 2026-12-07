@@ -15,11 +15,34 @@ from pafta.dil import _m, _mf
 
 KATEGORILER = ("KOLON", "KIRIS", "AKS", "PERDE")
 
+# Structural-drawing vocabulary of the target languages (TR + EU). Terms are
+# whole tokens of the normalised layer name (accents removed: STÜTZE ->
+# STUTZE). Sources and verification status: docs/terim_sozlugu.md, section
+# "Katman adı sözlüğü". Words for any wall (es MURO, de WAND) are left out:
+# on the 128-sheet benchmark MUROS / AR-MUROS were architectural walls.
 ESLESMELER = {
-    "KOLON": ("KOLON", "KOLONLAR", "SUTUN", "SUTUNLAR", "COLUMN", "COLUMNS", "COLUMNA", "COLUMNAS", "STUP", "POTEAU"),
-    "KIRIS": ("KIRIS", "BEAM", "BEAMS", "KIRISLER", "VIGA", "VIGAS", "GREDA", "GREDE", "POUTRE"),
-    "AKS": ("AKS", "AXIS", "GRID", "GRIDS", "AXE", "AXES", "EJE", "EJES"),
-    "PERDE": ("PERDE", "SHEARWALL", "SHEAR_WALL", "WALL", "ZID", "VOILE"),
+    "KOLON": ("KOLON", "KOLONLAR", "SUTUN", "SUTUNLAR", "COLUMN", "COLUMNS",
+              "COLUMNA", "COLUMNAS",            # es (Latin America), es
+              "PILAR", "PILARES",               # es (Spain), pt
+              "PILASTRO", "PILASTRI",           # it
+              "STUTZE", "STUTZEN",              # de (Stütze)
+              "POTEAU", "POTEAUX",              # fr
+              "STUP"),                          # hr/sr
+    "KIRIS": ("KIRIS", "BEAM", "BEAMS", "KIRISLER",
+              "VIGA", "VIGAS",                  # es, pt
+              "TRAVE", "TRAVI",                 # it
+              "BALKEN", "UNTERZUG", "UNTERZUGE",  # de (Balken, Unterzug)
+              "POUTRE", "POUTRES",              # fr
+              "GREDA", "GREDE"),                # hr/sr
+    "AKS": ("AKS", "AXIS", "GRID", "GRIDS", "AXE", "AXES", "EJE", "EJES",
+            "ACHSE", "ACHSEN",                  # de
+            "ASSE", "ASSI",                     # it
+            "EIXO", "EIXOS"),                   # pt
+    "PERDE": ("PERDE", "SHEARWALL", "SHEAR_WALL", "WALL",
+              "PANTALLA", "PANTALLAS",          # es (muro: any wall, not used)
+              "SETTO", "SETTI",                 # it
+              "VOILE", "VOILES",                # fr
+              "ZID"),                           # hr/sr
 }
 
 TAM_ESLESME = {
@@ -37,6 +60,10 @@ GORUNUS_EKLERI = {
     "ESTRIBO", "ESTRIBOS", "STIRRUP", "STIRRUPS",
     "GOR", "GORUNUS", "DONATI", "DONATISI", "ETRIYE", "REBAR", "REINFORCEMENT",
     "TEXT", "TEXTO", "LABEL", "LABELS", "ETIKET", "ETIKETLER", "SIMBOLO", "SYMBOL",
+    # it / de / fr view and annotation words
+    "SEZIONE", "SEZIONI", "DETTAGLIO", "DETTAGLI", "ARMATURA", "ARMATURE", "STAFFE", "TESTO",
+    "SCHNITT", "SCHNITTE", "ANSICHT", "BEWEHRUNG", "BUGEL",
+    "COUPE", "COUPES", "FERRAILLAGE", "CADRES", "TEXTE",
 }
 KIRIS_GRAFIK_EKLERI = {"LLENA", "LLENO", "HATCH", "FILL", "FILLED", "TARAMA"}
 KOLON_GRAFIK_EKLERI = {"LLENA", "LLENO", "HATCH", "FILL", "FILLED", "TARAMA"}
