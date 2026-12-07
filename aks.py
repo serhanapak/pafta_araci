@@ -21,6 +21,7 @@ def aks_uret(
     kapsam_onayli: bool = False,
     tahmini_aks_uret: bool = False,
     etiket_olcegi: bool = False,
+    yonetmelik: str | None = None,
 ) -> AnalizRaporu:
     """
     DXF dosyasındaki kolon merkezlerinden düşey ve yatay aks çizgileri,
@@ -28,7 +29,7 @@ def aks_uret(
     """
     rapor = pafta_ile(lambda pafta: pafta.aks_uret(cikis, tahmini_aks_uret=tahmini_aks_uret), giris,
                       etiket_olcegi=etiket_olcegi, secimler=katman_secimleri, birim_zorla=birim,
-                      analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli)
+                      analiz_bolgesi=analiz_bolgesi, dwg_okuyucu=dwg_okuyucu, kapsam_onayli=kapsam_onayli, yonetmelik=yonetmelik)
 
     if json_cikti:
         print(rapor.to_json())
@@ -107,13 +108,14 @@ def main():
     parser.add_argument("--tek-plan", action="store_true",
                         help="Dosyanın tek bir kat planı olduğunu beyan et; tüm çizim analiz bölgesi sayılır (fiziksel ön tarama ve kiriş etiketi eşleme açılır)")
     parser.add_argument("--etiket-olcegi", action="store_true", help=ETIKET_OLCEGI_YARDIM)
+    parser.add_argument("--yonetmelik", choices=["TBDY2018", "EN1998-1"], default=None, help="Ön taramanın yönetmelik profili: TBDY2018 (varsayılan) ya da EN1998-1 (deneysel; perde tanımı uzun/kalınlık > 4, DCH kolon en az 250 mm)")
     parser.add_argument("--bolge", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"), help="Dünya koordinatlarında analiz bölgesi")
     args = parser.parse_args()
     try:
         rapor = aks_uret(args.giris, args.cikis, json_cikti=args.json, birim=args.birim,
                          analiz_bolgesi=args.bolge, dwg_okuyucu=args.dwg_okuyucu,
                          tahmini_aks_uret=args.tahmini_akslar, kapsam_onayli=args.tek_plan,
-                         etiket_olcegi=args.etiket_olcegi)
+                         etiket_olcegi=args.etiket_olcegi, yonetmelik=args.yonetmelik)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
         sys.exit(f"HATA: {e}{oneri_ipucu(e)}")
     if not (rapor.dusey_aks_sayisi or rapor.yatay_aks_sayisi or rapor.tahmini_akslar):

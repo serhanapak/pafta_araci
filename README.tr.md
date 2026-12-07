@@ -31,6 +31,11 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
   başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
   analiz bölgesi olur.
+- **Yönetmelik profili** (`--yonetmelik`, arayüzde `Analiz → Yönetmelik`): `TBDY2018` (varsayılan) ya da
+  `EN1998-1` (deneysel). Profil yalnız perde tanımını ve minimum kolon ön taramasını, maddesiyle belirler:
+  TBDY 2018 7.6.1.2 (uzun kenar en az 6 × kalınlık), 7.3.1.1 (300 mm, dairesel 350 mm); EN 1998-1:2004 5.1.2
+  (perde: uzunluk/kalınlık 4'ten büyük), 5.5.1.2.2 (DCH kolon en az 250 mm). Kat yüksekliği ya da tasarım
+  kuvveti gerektiren maddeler değerlendirilmez. EN 1998-1 henüz bir Avrupa paftasıyla doğrulanmadı.
 - **Arayüz dili:** Türkçe, İngilizce ve Almanca (`de`; terimler [docs/terim_sozlugu.md](docs/terim_sozlugu.md),
   ana dili Almanca olan bir mühendis henüz okumadı). Varsayılan sistem dilidir; `Görünüm → Dil / Language`
   ile değişir (yeniden açılışta uygulanır) ya da `pafta-gui --dil en` / `SCA_DIL=de` ile seçilir. Motor

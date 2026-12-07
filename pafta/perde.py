@@ -22,10 +22,11 @@ from pafta.geometri import (
 )
 from ortak import katmandakiler, merkez
 from pafta.dil import _m, _mf
+from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 # TBDY 2018 7.6.1.2: perde, uzun kenarının kalınlığa oranı "en az altı" olan
-# düşey elemandır. 6.0 ±0.001 bandındaki ölçülen oran (ör. 25/150 çizimi, DWG
+# düşey elemandır (EN 1998-1 profili için bkz. pafta/yonetmelik.py). 6.0 ±0.001 bandındaki ölçülen oran (ör. 25/150 çizimi, DWG
 # köşe yuvarlaması ≤2e-4 ile) tam 6 sayılır ve perde adayıdır (kullanıcı
 # kararı 2026-12-07; önceden SINIRDA_BELIRSIZ olarak insana bırakılıyordu).
 PERDE_ORAN_BELIRSIZLIK_BANDI = 0.001
@@ -35,26 +36,55 @@ TAM_ALTI_GEREKCESI = (
 
 
 def perde_orani_tam_alti(kisa, uzun):
-    """True when the measured ratio is within the band around exactly 6."""
+    """True when the ratio is within the band around an inclusive threshold.
+
+    Only a code whose wall definition includes its threshold ("en az altı",
+    TBDY 2018 7.6.1.2) has such a case; for EN 1998-1 ("greater than 4") a
+    ratio of exactly 4 is not a wall, so this is always False there.
+    """
+    profil = aktif()
+    if not profil.perde_esik_dahil:
+        return False
     if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
         return False
     ratio = uzun / kisa
+    esik = profil.perde_orani
     # Compare against the same computed endpoints used by callers/tests so
     # decimal endpoint values are included consistently despite binary floats.
-    return (6.0 - PERDE_ORAN_BELIRSIZLIK_BANDI) <= ratio <= (6.0 + PERDE_ORAN_BELIRSIZLIK_BANDI)
+    return (esik - PERDE_ORAN_BELIRSIZLIK_BANDI) <= ratio <= (esik + PERDE_ORAN_BELIRSIZLIK_BANDI)
 
 
 def perde_orani_sinifla(kisa, uzun):
-    """Geometric wall candidate when the ratio is at least 6 (band: exactly 6).
+    """Geometric wall candidate by the active code's wall definition.
 
-    Returns ``"PERDE_ADAYI"`` or ``None``; never a regulatory verdict.
+    TBDY 2018: ratio at least 6 (the band around 6 counts as exactly 6).
+    EN 1998-1: ratio greater than 4 (the band around 4 counts as exactly 4,
+    which is not a wall). Returns ``"PERDE_ADAYI"`` or ``None``; never a
+    regulatory verdict.
     """
     if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
         return None
     ratio = uzun / kisa
     if not math.isfinite(ratio):
         return None
-    return "PERDE_ADAYI" if ratio >= 6.0 - PERDE_ORAN_BELIRSIZLIK_BANDI else None
+    profil = aktif()
+    if profil.perde_esik_dahil:
+        aday = ratio >= profil.perde_orani - PERDE_ORAN_BELIRSIZLIK_BANDI
+    else:
+        aday = ratio > profil.perde_orani + PERDE_ORAN_BELIRSIZLIK_BANDI
+    return "PERDE_ADAYI" if aday else None
+
+
+def perde_orani_esik_altinda(oran):
+    """True when a measured ratio is not a wall candidate under the active code.
+
+    TBDY keeps its historical comparison ``oran < 6.0`` (the band around 6 is
+    resolved earlier by ``perde_orani_tam_alti``).
+    """
+    profil = aktif()
+    if profil.perde_esik_dahil:
+        return oran < profil.perde_orani
+    return oran <= profil.perde_orani + PERDE_ORAN_BELIRSIZLIK_BANDI
 
 
 @dataclass
@@ -411,7 +441,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                 reason = (
                     _mf("Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi", TAM_ALTI_GEREKCESI)
                     if perde_orani_tam_alti(short, long) else
-                    _m("Kapalı dikdörtgenin doğrulanmış ham geometri oranı en az 6; fiziksel eleman türü belirlenmedi")
+                    _mf("Kapalı dikdörtgenin doğrulanmış ham geometri oranı {0}; fiziksel eleman türü belirlenmedi", perde_oran_ifadesi())
                 )
                 record = {key: value for key, value in shape.items() if key != "koseler"}
                 record.update({
@@ -756,9 +786,9 @@ def _bilgi_uret(entity, layer, insert_context=None):
         if classification == "PERDE_ADAYI" and perde_orani_tam_alti(short, long):
             reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır; {0}; yalnız geometrik aday", TAM_ALTI_GEREKCESI)
         elif classification == "PERDE_ADAYI":
-            reason = _m("Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı en az 6; yalnız geometrik aday")
+            reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı {0}; yalnız geometrik aday", perde_oran_ifadesi())
         else:
-            reason = _m("Doğrulanmış sınırın oranı geometrik perde adaylığı için 6'nın altında")
+            reason = _mf("Doğrulanmış sınırın oranı geometrik perde adaylığı için {0}", perde_oran_alti_ifadesi())
         axis = _dikdortgen_uzun_eksen(points, short, long)
         return PerdeBilgi(
             merkez=center, uzunluk=long, kalinlik=short, oran=ratio,

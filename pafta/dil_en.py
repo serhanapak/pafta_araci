@@ -27,6 +27,12 @@ EN = {
         "polyline with fewer than 3 vertices excluded from the analysis ({0} vertices)",
     "3D POLYLINE kiriş sınırı bu analizde güvenle ölçülmedi; kaynak geometri korundu.":
         "A 3D POLYLINE beam boundary was not measured reliably in this analysis; the source geometry was kept.",
+    "4 veya altında (EN 1998-1:2004 5.1.2)":
+        "at most 4 (EN 1998-1:2004 5.1.2)",
+    "4'ten büyük (EN 1998-1:2004 5.1.2)":
+        "greater than 4 (EN 1998-1:2004 5.1.2)",
+    "6'nın altında":
+        "below 6",
     "ACadSharp DWG dönüştürmesi güvenli biçimde tamamlanmadı (exit={0}).":
         "The ACadSharp DWG conversion did not complete safely (exit={0}).",
     "ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {0}":
@@ -83,8 +89,8 @@ EN = {
         "The analysis region must contain four finite coordinates",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "In the analysis region the minimum coordinates must be smaller than the maximum coordinates",
-    "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve TBDY ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
-        "Analysis scope not verified: no region was selected and the file was not declared to be a single floor plan. In a mixed sheet (plan, section, detail, architectural drawing) the element context is unknown, so no physical dimensions or TBDY prescreen were produced. Select an analysis region, or if the file is a single plan use kapsam_onayli=True / CLI --tek-plan.",
+    "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
+        "Analysis scope not verified: no region was selected and the file was not declared to be a single floor plan. In a mixed sheet (plan, section, detail, architectural drawing) the element context is unknown, so no physical dimensions or {0} prescreen were produced. Select an analysis region, or if the file is a single plan use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Analysis cancelled by the user",
     "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
@@ -231,20 +237,20 @@ EN = {
         "The file was read and parsed successfully.",
     "Dosya işlenirken kritik hata oluştu.":
         "A critical error occurred while processing the file.",
-    "Doğrulanmış kesit oranı en az 6; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
-        "Verified section ratio at least 6; geometric wall candidate only, structural type/code compliance not verified",
+    "Doğrulanmış kesit oranı {0}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
+        "Verified section ratio {0}; geometric wall candidate only, structural type/code compliance not verified",
     "Doğrulanmış kesit; {0}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
         "Verified section; {0}; geometric wall candidate only, structural type/code compliance not verified",
-    "Doğrulanmış sınırın oranı geometrik perde adaylığı için 6'nın altında":
-        "The ratio of the verified boundary is below 6 for a geometric wall candidate",
+    "Doğrulanmış sınırın oranı geometrik perde adaylığı için {0}":
+        "The ratio of the verified boundary is {0} for a geometric wall candidate",
     "Döngüsel INSERT zinciri güvenli biçimde sonlandırıldı.":
         "A cyclic INSERT chain was terminated safely.",
     "Dönüştürülen değer sonlu sayı olmalıdır":
         "The converted value must be a finite number",
     "Dönüşüm sonucu sonlu sayı olmalıdır":
         "The conversion result must be a finite number",
-    "Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı en az 6; yalnız geometrik aday":
-        "Rectangular boundary verified in the world plane and aspect ratio at least 6; geometric candidate only",
+    "Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı {0}; yalnız geometrik aday":
+        "Rectangular boundary verified in the world plane and aspect ratio {0}; geometric candidate only",
     "Dünya düzleminde doğrulanmış dikdörtgen sınır; {0}; yalnız geometrik aday":
         "Rectangular boundary verified in the world plane; {0}; geometric candidate only",
     "Düz XY düzleminde olmayan veya WCS merkezi hesaplanamayan CIRCLE kolon geometrisi dışlandı.":
@@ -385,8 +391,8 @@ EN = {
         "The calibration summary does not match the source references; recompute it.",
     "Kapalı L kesit, tekil plan etiketi ve aynı bölgedeki açık perde detay başlığıyla eşleşen yön/ayna bağımsız kesit ailesiyle uyuşuyor; fiziksel uygunluk ayrı değerlendirilir":
         "The closed L section matches a direction/mirror-independent section family that matches a unique plan label and an open wall detail title in the same region; physical compliance is assessed separately",
-    "Kapalı dikdörtgenin doğrulanmış ham geometri oranı en az 6; fiziksel eleman türü belirlenmedi":
-        "The verified raw-geometry ratio of the closed rectangle is at least 6; the physical member type was not determined",
+    "Kapalı dikdörtgenin doğrulanmış ham geometri oranı {0}; fiziksel eleman türü belirlenmedi":
+        "The verified raw-geometry ratio of the closed rectangle is {0}; the physical member type was not determined",
     "Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi":
         "Closed rectangle: {0}; the physical member type was not determined",
     "Kapalı ortogonal birleşik kesit geometrisi doğrulandı; COLUMN/PERDE fiziksel türü belirlenmedi":
@@ -707,6 +713,8 @@ EN = {
         "vertical member candidates : {0} (not a definite structural type)",
     "dışlanan nesneler : {0} | nedenler: {1}":
         "excluded entities : {0} | reasons: {1}",
+    "en az 6":
+        "at least 6",
     "entityCount is missing or invalid":
         "entityCount is missing or invalid",
     "fiziksel ön kontrol: {0}":
@@ -763,6 +771,8 @@ EN = {
         "the sidecar produced no report",
     "yeterli geometri {0} birimini destekliyor; başlıkla çelişki otomatik çözülemedi":
         "sufficient geometry supports the unit {0}; the conflict with the header could not be resolved automatically",
+    "yönetmelik profili : {0} (deneysel; Avrupa paftasıyla doğrulanmadı)":
+        "design code profile : {0} (experimental; not validated on a European sheet)",
     "{0} adet kolonsuz aks kesişimi tespit edildi":
         "{0} grid intersections without a column were detected",
     "{0} adı {1} bağlamına işaret ediyor; otomatik geometri katmanı seçilmedi.":
@@ -799,8 +809,8 @@ EN = {
         "Overlapping column polyline removed",
     "Çizim birimi güvenilir biçimde belirlenemedi: {0}{1}. Analiz yapılmadı. DXF $INSUNITS başlığını doğrulayın veya birimi açıkça seçin (Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m).":
         "The drawing unit could not be determined reliably: {0}{1}. No analysis was run. Check the DXF $INSUNITS header or select the unit explicitly (Python: birim_zorla='mm'/'cm'/'m', CLI: --birim mm|cm|m).",
-    "Çizim içi kesit ölçüleri: kullanıcı doğrulamalı proje ölçeği; bağımsız fiziksel doğrulama ve TBDY uygunluk sonucu değildir.":
-        "Drawing-internal section dimensions: project scale verified by the user; not an independent physical verification or a TBDY compliance result.",
+    "Çizim içi kesit ölçüleri: kullanıcı doğrulamalı proje ölçeği; bağımsız fiziksel doğrulama ve {0} uygunluk sonucu değildir.":
+        "Drawing-internal section dimensions: project scale verified by the user; not an independent physical verification or a {0} compliance result.",
     "Ölçek dönüşümü temsil edilebilir aralığın dışında":
         "The scale conversion is outside the representable range",
     "Ölçek katsayısı analiz aralığında temsil edilebilir olmalıdır":
@@ -811,8 +821,12 @@ EN = {
         "The scale factor must be finite and positive",
     "Ölçek çelişkisi saptanmadı; boyut bulguları koşullu ön taramadır, fiziksel eleman sınıfı veya yönetmelik uygunluğu doğrulamaz.":
         "No scale conflict detected; dimension findings are a conditional prescreen and do not verify the physical member class or code compliance.",
+    "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
+        "Prescreen: the verified circular boundary diameter ({0:.1f} {1}) is below the value {2:.1f} {3} given in EN 1998-1:2004 5.5.1.2.2 for primary seismic columns of ductility class DCH. The physical member class, the ductility class and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Prescreen: the verified circular boundary diameter ({0:.1f} {1}) is below the value {2:.1f} {3} given in TBDY 2018 7.3.1.1 for columns of high ductility level. The physical member class, the ductility level and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
+    "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
+        "Prescreen: the short side of the verified rectangular boundary ({0:.1f} {1}) is below the value {2:.1f} {3} given in EN 1998-1:2004 5.5.1.2.2 for primary seismic columns of ductility class DCH. The physical member class, the ductility class and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.":
         "Prescreen: the short side of the verified rectangular boundary ({0:.1f} {1}) is below the value {2:.1f} {3} given in TBDY 2018 7.3.1.1 for columns of high ductility level. The physical member class, the ductility level and the applicability of the clause could not be determined from this sheet; this is not a finding of code non-compliance.",
     "Özel ölçek tek fiziksel referansa dayanıyor; bağımsız ikinci referansla tutarlılık kontrolü yok.":

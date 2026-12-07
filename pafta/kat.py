@@ -21,7 +21,9 @@ from pafta.blok import blok_tani
 from pafta.kolon import KolonOlcuDurumu, kolonlari_isle
 from pafta.kiris import kirisleri_isle
 from pafta.aks import akslari_isle, kaynak_akslari_oku
-from pafta.perde import perdeleri_isle, perde_orani_sinifla, perde_orani_tam_alti, TAM_ALTI_GEREKCESI, _geometri_ayni
+from pafta.perde import perdeleri_isle, perde_orani_sinifla, perde_orani_tam_alti, perde_orani_esik_altinda, TAM_ALTI_GEREKCESI, _geometri_ayni
+from pafta import yonetmelik
+from pafta.yonetmelik import profil_al as yonetmelik_profili_al
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
@@ -46,7 +48,8 @@ from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 from pafta.dil import _m, _mf
 
 
-# TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6.
+# TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6
+# (varsayılan profil; EN 1998-1 profili için pafta/yonetmelik.py).
 # Karar ham ölçülerle yapılır; eşiği geçmek için epsilon eklenmez. Bu yalnızca
 # PERDE_ADAYI üretir, yönetmelik uygunluğu veya taşıyıcı türü kararı vermez.
 PERDE_ADAY_ORANI_MIN = 6.0
@@ -727,7 +730,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         elif perde_orani_tam_alti(k.kisa_kenar, k.uzun_kenar):
             sinif, neden = 'PERDE_ADAYI', _mf("Doğrulanmış kesit; {0}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı", TAM_ALTI_GEREKCESI)
         elif _perde_orani_adayi(k.kisa_kenar, k.uzun_kenar):
-            sinif, neden = 'PERDE_ADAYI', _m('Doğrulanmış kesit oranı en az 6; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı')
+            sinif, neden = 'PERDE_ADAYI', _mf('Doğrulanmış kesit oranı {0}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı', yonetmelik.perde_oran_ifadesi())
         elif oran >= 3:
             sinif, neden = 'BELIRSIZ', _m('Uzun kesit: kolon/perde türü için ek kanıt gerekli')
         else:
@@ -815,7 +818,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                             'fiziksel_tur_dogrulandi': False,
                         },
                     })
-            elif (exact and shape_code == 'DIKDORTGEN' and oran is not None and oran < 6.0
+            elif (exact and shape_code == 'DIKDORTGEN' and oran is not None and perde_orani_esik_altinda(oran)
                   and len(beam_connections) >= 1
                   and semantic_label.get('iliski_turu') in (
                       'ANKRAJ_KESIT_ICINDE', 'YAKIN_KESIT_ETIKETI',
@@ -887,7 +890,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         # heading, or a conflict-aware repeated detail family).  This branch
         # is only the fallback for a long rectangle with no semantic evidence.
         if (semantic_evidence is None and exact and shape_code == 'DIKDORTGEN'
-                and oran is not None and 3.0 <= oran < 6.0
+                and oran is not None and 3.0 <= oran and perde_orani_esik_altinda(oran)
                 and len(beam_connections) >= 1):
             sinif, neden = 'BELIRSIZ', _m('Uzun dikdörtgen ve kiriş bağlantısı var; tekil kaynak eleman etiketi bulunmadığından kolon/perde türü açık kaldı')
         # If a unique plan tag exists but this drawing contains no matching
@@ -898,7 +901,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         if (semantic_evidence
                 and semantic_evidence.get('durum') == 'DETAY_BULUNAMADI'
                 and exact and shape_code == 'DIKDORTGEN'
-                and oran is not None and oran < 6.0
+                and oran is not None and perde_orani_esik_altinda(oran)
                 and len(beam_connections) >= 1
                 and semantic_label
                 and semantic_label.get('iliski_turu') in (
@@ -1106,8 +1109,11 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None):
         self.dosya_yolu = Path(dosya_yolu)
+        # Design-code profile of the prescreen thresholds (pafta/yonetmelik.py);
+        # None is TBDY 2018. Validated first so a typo fails before any reading.
+        self.yonetmelik = yonetmelik_profili_al(yonetmelik)
         # Physical/code prescreens need a confirmed analysis scope: a selected
         # region, or the caller's explicit statement that the whole file is a
         # single plan. Full mixed sheets (plans + sections + details, or
@@ -1274,9 +1280,9 @@ class KatPaftasi:
 
         if self.kalibrasyon_sonucu is not None:
             self.birim_sonucu = birim_tahmin(self.doc, self.kolon_katmanlari)
-            self.ayar = Ayar.olustur(self.olcek_modeli.birim, self.olcek_modeli)
+            self.ayar = Ayar.olustur(self.olcek_modeli.birim, self.olcek_modeli, self.yonetmelik)
         elif self.birim_zorla:
-            self.ayar = Ayar.olustur(self.birim_zorla)
+            self.ayar = Ayar.olustur(self.birim_zorla, yonetmelik=self.yonetmelik)
             # Keep user choice authoritative, while retaining auto-unit
             # diagnostics so a header-matching override cannot hide a
             # contradictory geometric hypothesis.
@@ -1323,7 +1329,7 @@ class KatPaftasi:
                             _mf(" Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.", ipucu['ornek_basliklar'][0])
                         ),)
                 raise hata
-            self.ayar = Ayar.olustur(secilen_birim)
+            self.ayar = Ayar.olustur(secilen_birim, yonetmelik=self.yonetmelik)
 
     def _pafta_turu_ipucu(self):
         try:
@@ -1650,10 +1656,10 @@ class KatPaftasi:
         """Keep geometry analysis available while gating physical prescreens on unit evidence."""
         if self.analiz_bolgesi is None and not self.kapsam_onayli:
             reason = (
-                _m("Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu "
+                _mf("Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu "
                 "beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı "
-                "bilinmediğinden fiziksel ölçüler ve TBDY ön taraması üretilmedi. Bir analiz bölgesi "
-                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.")
+                "bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi "
+                "seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.", self.yonetmelik.kisa_ad)
             )
             rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
             rapor.fiziksel_on_kontrol_gerekcesi = reason
@@ -1792,6 +1798,10 @@ class KatPaftasi:
         return self.son_rapor
 
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
+        with yonetmelik.etkin(self.yonetmelik):
+            return self._temizle(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata)
+
+    def _temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
@@ -1800,6 +1810,7 @@ class KatPaftasi:
             cikis_dosyasi=str(cikis),
             birim=self.ayar.birim,
             katmanlar=self.katman_sonucu.katmanlar,
+            yonetmelik_profili=self.yonetmelik.kod,
         )
 
         self._bolge_rapora_ekle(rapor)
@@ -1986,6 +1997,11 @@ class KatPaftasi:
 
     def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
+        with yonetmelik.etkin(self.yonetmelik):
+            return self._aks_uret(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata, tahmini_aks_uret=tahmini_aks_uret)
+
+    def _aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
+                 *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
@@ -1995,6 +2011,7 @@ class KatPaftasi:
             cikis_dosyasi=str(cikis),
             birim=self.ayar.birim,
             katmanlar=self.katman_sonucu.katmanlar,
+            yonetmelik_profili=self.yonetmelik.kod,
         )
         rapor.cikis_dosyasi = str(cikis)
         if yeni_rapor:
@@ -2165,6 +2182,10 @@ class KatPaftasi:
         return rapor
 
     def hatalari_isaretle(self, cikis_yolu: str | Path | None = None) -> int:
+        with yonetmelik.etkin(self.yonetmelik):
+            return self._hatalari_isaretle(cikis_yolu=cikis_yolu)
+
+    def _hatalari_isaretle(self, cikis_yolu: str | Path | None = None) -> int:
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
         if self.son_rapor is None:

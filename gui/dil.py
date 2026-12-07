@@ -1163,4 +1163,14 @@ TR = {
         "Yalnız bu katmanı göster",
     "Show only these {0} layers":
         "Yalnız bu {0} katmanı göster",
+    "Design code":
+        "Yönetmelik",
+    "TBDY 2018 (Türkiye)":
+        "TBDY 2018 (Türkiye)",
+    "EN 1998-1:2004 (Eurocode 8, experimental)":
+        "EN 1998-1:2004 (Eurocode 8, deneysel)",
+    "Wall definition and minimum column prescreen thresholds; applies to the next analysis":
+        "Perde tanımı ve minimum kolon ön tarama eşikleri; bir sonraki analizde uygulanır",
+    "Design code: {0}. It applies to the next analysis.":
+        "Yönetmelik: {0}. Bir sonraki analizde uygulanır.",
 }

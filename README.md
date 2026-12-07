@@ -181,6 +181,14 @@ Measuring accuracy on your own drawing: mark ground truth in AutoCAD with
 [`tools/gt_isaretle.lsp`](tools/gt_isaretle.lsp), then run
 `tools/benchmark.py` ([guide](docs/ground_truth_rehberi.md), Turkish).
 
+Design-code profile (`--yonetmelik`, GUI `Analysis → Design code`): `TBDY2018`
+(default) or `EN1998-1` (experimental). The profile sets only the wall definition
+and the minimum-column prescreen, citing the clause: TBDY 2018 7.6.1.2 (long side
+at least 6 × thickness) and 7.3.1.1 (300 mm, circular 350 mm); EN 1998-1:2004
+5.1.2 (wall: length/thickness greater than 4) and 5.5.1.2.2 (DCH column at least
+250 mm). Clauses that need the storey height or design forces are not evaluated.
+EN 1998-1 has not been validated on a European sheet yet.
+
 The desktop interface (`pafta-gui`) is available in Turkish, English and German
 (`de`; terms in [docs/terim_sozlugu.md](docs/terim_sozlugu.md), not yet reviewed
 by a native-speaking engineer). It follows the system language; change it under

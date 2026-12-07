@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pafta.hata import Bulgu
 from pafta.geometri import dikdortgen_kenar_olculeri
 from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
+from pafta.yonetmelik import YonetmelikProfili, profil_al
 from pafta.dil import _m, _mf
 
 CM_KARSILIGI = {"mm": 0.1, "cm": 1.0, "m": 100.0}
@@ -170,9 +171,11 @@ class Ayar:
     perde_min_kalinlik: float = 25.0
     perde_min_oran: float = 6.0
     olcek_modeli: OlcekModeli | None = None
+    # Design-code profile whose thresholds these are (None: TBDY 2018).
+    yonetmelik: YonetmelikProfili | None = None
 
     @staticmethod
-    def olustur(birim, olcek_modeli=None):
+    def olustur(birim, olcek_modeli=None, yonetmelik=None):
         if birim not in CARPAN:
             raise ValueError(_mf("Birim belirsiz: {0}", birim))
         olcek = olcek_modeli or OlcekModeli.standart(birim)
@@ -181,12 +184,14 @@ class Ayar:
         if olcek.birim != birim:
             raise ValueError(_m("Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır"))
         c = olcek.ham_birim_per_cm
+        profil = profil_al(yonetmelik)
         values = (1*c, 5*c, 10*c, 80*c, 60*c, 10*c,
-                  30.0*c, 35.0*c, 25.0*c, 6.0)
+                  profil.kolon_min_dikdortgen_cm*c, profil.kolon_min_dairesel_cm*c, 25.0*c,
+                  profil.perde_orani)
         if not all(math.isfinite(value) for value in values) or not all(value > 0 for value in values[:9]):
             raise ValueError(_m("Ölçek katsayısı analiz eşiklerinde temsil edilebilir olmalıdır"))
         return Ayar(
-            birim, *values, olcek
+            birim, *values, olcek, profil
         )
 
 

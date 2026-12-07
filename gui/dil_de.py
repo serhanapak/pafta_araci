@@ -1075,4 +1075,14 @@ DE = {
         "Nur diesen Layer anzeigen",
     "Show only these {0} layers":
         "Nur diese {0} Layer anzeigen",
+    "Design code":
+        "Bemessungsnorm",
+    "TBDY 2018 (Türkiye)":
+        "TBDY 2018 (Türkei)",
+    "EN 1998-1:2004 (Eurocode 8, experimental)":
+        "EN 1998-1:2004 (Eurocode 8, experimentell)",
+    "Wall definition and minimum column prescreen thresholds; applies to the next analysis":
+        "Wanddefinition und Schwellenwerte der Mindest-Stützenvorprüfung; gilt ab der nächsten Analyse",
+    "Design code: {0}. It applies to the next analysis.":
+        "Bemessungsnorm: {0}. Sie gilt ab der nächsten Analyse.",
 }

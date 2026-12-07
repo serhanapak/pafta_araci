@@ -7,6 +7,7 @@ from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_H
 from pafta.kolon import KolonOlcuDurumu
 from pafta.hata import HataKodu
 from pafta.dil import _m, _mf
+from pafta.yonetmelik import TBDY_2018
 
 HATA_KATMAN = "PAFTA_HATA"
 
@@ -14,6 +15,7 @@ HATA_KATMAN = "PAFTA_HATA"
 def tbdy_on_kontrol(kolon_sonuc, ayar, *, fiziksel_olcek_guvenli=True, gerekce=None) -> list[Bulgu]:
     bulgular: list[Bulgu] = []
     scale = getattr(ayar, "olcek_modeli", None)
+    profil = getattr(ayar, "yonetmelik", None) or TBDY_2018
 
     def physical(value):
         return scale.uzunluk_hamdan_fiziksele(value) if scale is not None else value
@@ -67,10 +69,14 @@ def tbdy_on_kontrol(kolon_sonuc, ayar, *, fiziksel_olcek_guvenli=True, gerekce=N
                 Bulgu(
                     "KOLON_MIN_KESIT",
                     "UYARI",
-                    _mf("Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.", physical(kb.kisa_kenar), ayar.birim, physical(ayar.kolon_min_dikdortgen), ayar.birim),
+                    (
+                        _mf("Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.", physical(kb.kisa_kenar), ayar.birim, physical(ayar.kolon_min_dikdortgen), ayar.birim)
+                        if profil is TBDY_2018 else
+                        _mf("Ön tarama: doğrulanmış dikdörtgen sınırın kısa kenarı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.", physical(kb.kisa_kenar), ayar.birim, physical(ayar.kolon_min_dikdortgen), ayar.birim)
+                    ),
                     konum=(float(kb.merkez[0]), float(kb.merkez[1])),
                     handle=kb.handle,
-                    detay={"kontrol_turu": "ON_TARAMA", "yonetmelik_referansi": "TBDY 2018 7.3.1.1",
+                    detay={"kontrol_turu": "ON_TARAMA", "yonetmelik_referansi": profil.kolon_referansi,
                            "geometrik_temsil": kb.tur, "fiziksel_eleman_sinifi": "DEGERLENDIRILMEDI",
                            "suneklilik_duzeyi": "BILINMIYOR",
                            "uygulanabilirlik": "DEGERLENDIRILMEDI", "uygunluk_sonucu": "DEGERLENDIRILMEDI"},
@@ -81,10 +87,14 @@ def tbdy_on_kontrol(kolon_sonuc, ayar, *, fiziksel_olcek_guvenli=True, gerekce=N
                 Bulgu(
                     "KOLON_MIN_KESIT",
                     "UYARI",
-                    _mf("Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.", physical(kb.kisa_kenar), ayar.birim, physical(ayar.kolon_min_dairesel), ayar.birim),
+                    (
+                        _mf("Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), TBDY 2018 7.3.1.1'de yüksek süneklik düzeyli kolonlar için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik düzeyi ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.", physical(kb.kisa_kenar), ayar.birim, physical(ayar.kolon_min_dairesel), ayar.birim)
+                        if profil is TBDY_2018 else
+                        _mf("Ön tarama: doğrulanmış dairesel sınır çapı ({0:.1f} {1}), EN 1998-1:2004 5.5.1.2.2'de DCH sınıfı birincil deprem kolonları için verilen {2:.1f} {3} değerinin altında. Fiziksel eleman sınıfı, süneklik sınıfı ve hükmün uygulanabilirliği bu paftadan belirlenemedi; bu bir yönetmelik aykırılığı sonucu değildir.", physical(kb.kisa_kenar), ayar.birim, physical(ayar.kolon_min_dairesel), ayar.birim)
+                    ),
                     konum=(float(kb.merkez[0]), float(kb.merkez[1])),
                     handle=kb.handle,
-                    detay={"kontrol_turu": "ON_TARAMA", "yonetmelik_referansi": "TBDY 2018 7.3.1.1",
+                    detay={"kontrol_turu": "ON_TARAMA", "yonetmelik_referansi": profil.kolon_referansi,
                            "geometrik_temsil": kb.tur, "fiziksel_eleman_sinifi": "DEGERLENDIRILMEDI",
                            "suneklilik_duzeyi": "BILINMIYOR",
                            "uygulanabilirlik": "DEGERLENDIRILMEDI", "uygunluk_sonucu": "DEGERLENDIRILMEDI"},

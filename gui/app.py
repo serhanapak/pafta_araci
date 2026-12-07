@@ -1521,9 +1521,12 @@ class AnalysisWorker(QThread):
     def __init__(self, source: str, region: tuple[float, float, float, float], unit: str | None,
                  parent=None, calibration=None, secimler=None, tahmini_aks_uret=False,
                  *, analysis_source: str | None = None, expected_sha256: str | None = None,
-                 parsed_document=None, reader_summary=None, whole_plan: bool = False):
+                 parsed_document=None, reader_summary=None, whole_plan: bool = False,
+                 design_code: str | None = None):
         super().__init__(parent)
         self.source, self.region, self.unit = source, region, unit
+        # Design-code profile of the prescreen (pafta/yonetmelik.py); None = TBDY 2018.
+        self.design_code = design_code
         # The display copy, parsed once at load from the verified snapshot.
         # Region analysis only reads it, so the 2nd parse (hundreds of MB on
         # sheets with many unused blocks) is skipped.
@@ -1579,7 +1582,8 @@ class AnalysisWorker(QThread):
                             iptal_kontrol=lambda: self.cancel_requested,
                             kaynak_belge=self.parsed_document,
                             kapsam_onayli=self.whole_plan,
-                            kaynak_belge_ozeti=self.reader_summary) as drawing:
+                            kaynak_belge_ozeti=self.reader_summary,
+                            yonetmelik=self.design_code) as drawing:
                 report = drawing.temizle(output)
                 if self._cancel_at_boundary():
                     owner.cleanup()
@@ -2304,6 +2308,20 @@ class MainWindow(QMainWindow):
         self.reset_calibration_action.setEnabled(False)
         self.reset_calibration_action.triggered.connect(self._clear_active_calibration)
         analysis_menu.addAction(self.reset_calibration_action)
+        analysis_menu.addSeparator()
+        code_menu = analysis_menu.addMenu(_t("Design code"))
+        code_menu.setToolTipsVisible(True)
+        self._design_code = self._saved_design_code()
+        self.design_code_actions = {}
+        for code, name in (("TBDY2018", _t("TBDY 2018 (Türkiye)")),
+                           ("EN1998-1", _t("EN 1998-1:2004 (Eurocode 8, experimental)"))):
+            action = QAction(name, self)
+            action.setCheckable(True)
+            action.setChecked(code == self._design_code)
+            action.setToolTip(_t("Wall definition and minimum column prescreen thresholds; applies to the next analysis"))
+            action.triggered.connect(lambda _checked=False, code=code: self._choose_design_code(code))
+            code_menu.addAction(action)
+            self.design_code_actions[code] = action
 
         self.unit_combo = QComboBox()
         self.unit_combo.addItem(_t("Auto (safe)"), None)
@@ -3089,6 +3107,7 @@ class MainWindow(QMainWindow):
             parsed_document=self._doc_for_color,
             reader_summary=self._reader_summary,
             whole_plan=whole_plan,
+            design_code=self._design_code,
         )
         self._analysis_worker.completed.connect(self._analysis_completed)
         self._analysis_worker.failed.connect(self._analysis_failed)
@@ -3303,6 +3322,7 @@ class MainWindow(QMainWindow):
                                             _t("Calibration references"): report.kalibrasyon_referanslari,
                                             _t("Distinct WCS reference spans"): report.kalibrasyon_bagimsiz_referans_adedi,
                                             _t("Calibration consistency tolerance"): report.kalibrasyon_tutarlilik_toleransi,
+                                            _t("Design code"): getattr(report, "yonetmelik_profili", None),
                                             _t("Physical prescreen status"): report.fiziksel_on_kontrol_durumu,
                                             _t("Physical prescreen reason"): report.fiziksel_on_kontrol_gerekcesi,
                                             _t("Geometry matching scale warning"): report.geometrik_tolerans_birim_uyarisi})
@@ -3989,6 +4009,28 @@ class MainWindow(QMainWindow):
             item = self.layer_tree.topLevelItem(index)
             layer = item.text(2)
             item.setIcon(1, _layer_swatch(_rgb_for_layer(self._doc_for_color, layer, self._dark_background)))
+
+    _DESIGN_CODE_KEY = "analiz/yonetmelik"
+
+    def _saved_design_code(self) -> str:
+        from pafta.yonetmelik import PROFILLER, VARSAYILAN
+        try:
+            value = arayuz_dili.ayarlar().value(self._DESIGN_CODE_KEY, VARSAYILAN.kod)
+        except Exception:  # noqa: BLE001 - a preference must never stop start-up
+            value = VARSAYILAN.kod
+        return value if value in PROFILLER else VARSAYILAN.kod
+
+    def _choose_design_code(self, code: str) -> None:
+        """Select the design-code profile for the next analysis and remember it."""
+        from pafta.yonetmelik import profil_al
+        self._design_code = code
+        for other, action in self.design_code_actions.items():
+            action.setChecked(other == code)
+        try:
+            arayuz_dili.ayarlar().setValue(self._DESIGN_CODE_KEY, code)
+        except Exception:  # noqa: BLE001 - a preference failure must not disturb analysis
+            pass
+        self.statusBar().showMessage(_tf("Design code: {0}. It applies to the next analysis.", profil_al(code).ad), 8000)
 
     def _choose_language(self, code: str) -> None:
         """Save the interface language; labels are built once, so it applies on restart."""

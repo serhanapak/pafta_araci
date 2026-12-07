@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from pafta.hata import Bulgu, _json_deger, kategori_ozeti, ozet
 from pafta.dil import _m, _mf
+from pafta.yonetmelik import profil_al
 
 
 @dataclass
@@ -128,6 +129,9 @@ class AnalizRaporu:
 
     olcu_kanit_duzeyi: str = "DOGRULANMAMIS_OLCEK"
     cizim_ici_olcu_guveni: str = "DEGERLENDIRILEMEDI"
+    # Design-code profile of the wall definition and prescreen thresholds
+    # (pafta/yonetmelik.py). EN1998-1 is experimental (no European GT yet).
+    yonetmelik_profili: str = "TBDY2018"
 
     def bulgu_ozeti(self) -> dict:
         """Return the legacy severity counts (BILGI/UYARI/HATA)."""
@@ -157,6 +161,8 @@ class AnalizRaporu:
             ),
             _mf("çıkış : {0}", self.cikis_dosyasi),
         ]
+        if self.yonetmelik_profili != "TBDY2018":
+            lines.append(_mf("yönetmelik profili : {0} (deneysel; Avrupa paftasıyla doğrulanmadı)", self.yonetmelik_profili))
         if self.geometrik_perde_adaylari:
             lines.append(
                 _mf("ortak katman bileşik kesit inceleme adayları: {0} (geometrik şekil kaydı; fiziksel perde türü doğrulanmadı)", len(self.geometrik_perde_adaylari))
@@ -189,8 +195,8 @@ class AnalizRaporu:
             lines.append(_mf("geometrik eşleştirme ölçek uyarısı: {0}", self.geometrik_tolerans_birim_uyarisi))
         if self.cizim_ici_olcu_guveni != "DEGERLENDIRILEMEDI":
             lines.append(
-                _m("Çizim içi kesit ölçüleri: kullanıcı doğrulamalı proje ölçeği; "
-                "bağımsız fiziksel doğrulama ve TBDY uygunluk sonucu değildir.")
+                _mf("Çizim içi kesit ölçüleri: kullanıcı doğrulamalı proje ölçeği; "
+                "bağımsız fiziksel doğrulama ve {0} uygunluk sonucu değildir.", profil_al(self.yonetmelik_profili).kisa_ad)
             )
         if self.kalibrasyon_durumu:
             lines.append(
