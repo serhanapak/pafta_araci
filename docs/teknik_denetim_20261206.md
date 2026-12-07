@@ -1349,3 +1349,39 @@ yüksekliğinin yarısı kadar yukarıdaki gövde ortası da deneniyor.
   karşılaştırıyor).
 - Kısayol penceresi iki sütunlu tablo; hızlı başlangıç numaralı adım + not kutusu, arayüz adları kalın.
 - Açık: İsveççe katman adları (PELARE/BALK/VÄGG) katman sözlüğünde yok. Ana dili konuşan mühendis incelemesi yok.
+
+## §39 Hız 2. adım, arayüz kontrol araçları, hata günlüğü, nervürlü döşeme kirişleri (2026-12-07)
+
+**Hız 2. adım (`kiris.py`).**
+- `_hatil_baglam_kaniti`: belgede "HATIL" bağlamlı yazı yoksa erken çıkış; çözülmüş handle → çizgi
+  haritası bir kez kuruluyor (her çağrıda tüm çizgiler taranıyordu).
+- `_merdiven_baglam_kaniti`: uç noktaları sıralı dizin (bisect); yalnız aday kutusuna değen çizgiler.
+- `section_supported_fragment_continuation`: tanık ray adayları ızgaradan; tanık sayısı sıradan bağımsız.
+- Doğrulama: P001, P073, G06, P105, P106, G02 eski/yeni `ozet` aynı; çıktı DXF'te yalnız 6 satır farklı
+  (zaman damgası, GUID). 128 pafta v9 → v10: **0 fark, 0 kaynak değişimi**, toplam 1299 s → 1110 s;
+  G02 376 → 238 s, P105 109 → 93 s, P106 94 → 79 s.
+
+**Arayüz.**
+- Durum çubuğu motor aşamasını gösteriyor (okuma, kolon, kiriş, perde, sınıflandırma, kayıt, aks) ve
+  süreyi dk/sn yazıyor. Motor: `KatPaftasi(ilerleme=...)`, `ILERLEME_ASAMALARI`; geri çağrı hatası
+  analizi etkilemez (test).
+- F3 / Shift+F3 ve iki düğme: görünür belirsiz satırlar arasında sırayla gezinme, sonda başa döner.
+- "Kontrol" sütunu: doğru (✓) / yanlış (✗), Ctrl+1/2/0 ve sağ tık. `gui/kontrol.py`, çizimin
+  SHA-256'sı + kategori + handle; dosya adı ve içerik yazılmaz; atomik kayıt; bozuk dosya yok sayılır.
+- Hata günlüğü `gui/gunluk.py`: yakalanmamış istisna (ana ve iş parçacıkları) `hatalar.log`, sert
+  çökme `faulthandler` ile `cokme.log`. Açık çizimin yolu/adı `<drawing>`, ev klasörü `~`.
+- Yedek veri klasörü platforma göre (APPDATA / Application Support / XDG).
+- CI: 2120f33'te Windows, Linux 3.11 ve 3.14 geçti; macOS işi GitHub kapasitesi nedeniyle hiç
+  başlamadı ("job was not acquired by Runner"), test hatası değil.
+
+**Nervürlü döşeme kirişleri (P001 bodrum, geliştirme paftası).** 27 KB etiketinden 19'u eşleşiyordu.
+Eşleşmeyenlerin çoğu (KB04, KB10–KB15) dişli döşemede 50/32 kirişler: bir kenar sürekli çizgi, öbür
+kenar cep uçlarından oluşan 40 cm parçalar + 10 cm nervür boşlukları. Parça birleştirme yalnız etiketin
+yanındaki boşluğu kabul ediyordu (etiket, birleştirilen iki parçanın aralığı ± genişlik içinde olmalıydı).
+- Değişiklik: etiket, boşluğu kapatan **tanık rayın** boyu içinde olabilir; tek kesit kimliği şartı
+  korunur (iki etiketli kirişi geçen ray birleştirmez). Yazı gövde ortası da denenir.
+  P001: etiketle eşleşen 19 → 20, geometrik aday 25 → 26.
+- Denenip geri alınan: eşleme aşamasında kısa kenarın uzun kenardan bir genişlik taşmasına izin.
+  Kazanç 0, geometrik aday 26 → 24; geri alındı.
+- Kalan neden: karşı kenar birden çok kirişi geçen uzun ray (705 cm), cep zinciri 365 cm; oran 0,5 ve
+  eşleme kısmi örtüşmeyi reddediyor. Gereken: uzun rayı etiket/kolon sınırlarında bölmek (açık iş).

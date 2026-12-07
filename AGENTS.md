@@ -76,3 +76,8 @@ Testler kullanıcının gerçek ayarlarına asla yazmamalı: `SCA_AYAR_DOSYASI` 
 4. `docs/yol_haritasi.md`'de işi işaretle; `CLAUDE.md` "Güncel durum"u güncelle.
 5. Açıklayıcı commit (İngilizce), dalı push et (kullanıcı izinli). Commit sonunda ajanın kendi
    imza satırı.
+
+## Arayüz kontrol araçları (§39)
+- `gui/kontrol.py`: kullanıcının doğru/yanlış işaretleri; anahtar çizim SHA-256 + kategori + handle. Dosya adı/yolu yazma.
+- `gui/gunluk.py`: hata günlüğü; yeni günlük satırı eklerken `gizle()` kullan, çizim yolu asla düz yazılmaz.
+- Motor aşaması: `KatPaftasi(ilerleme=)`; yeni aşama eklersen `ILERLEME_ASAMALARI`, `gui/app.py _analysis_stage_label` ve altı katalog birlikte.

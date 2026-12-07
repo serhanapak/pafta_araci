@@ -75,22 +75,33 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **İsveççe katman adları** (PELARE, BALK, VÄGG) katman sözlüğünde yok; eklemeden önce 128 pafta ölçümü.
 
 - [~] **Hız (kullanıcı: en önemli yanlardan).** 1. adım yapıldı (§38): şekil önbelleği + kutu ön elemesi (`kat.py`,
-  `profil.py`). 128 pafta 1950 s → 1299 s, G02 697 s → 376 s, sonuçlar v8 ile aynı (0 fark). Sıradaki:
-  `_merdiven_baglam_kaniti`, `_parcalari_ve_ciftleri_bul`, `section_supported_fragment_continuation`,
-  `link_hatch_and_carrier_evidence`. Kabul: çıktılar eski/yeni aynı, süre raporlanmış.
+  `profil.py`). 128 pafta 1950 s → 1299 s, G02 697 s → 376 s, sonuçlar v8 ile aynı (0 fark).
+  2. adım (§39, `kiris.py`): HATIL erken çıkışı, merdiven uç noktası dizini, parça tanığı ızgarası.
+  128 pafta 1299 s → 1110 s, G02 376 s → 238 s, v9 = v10 (0 fark). Sıradaki:
+  `link_hatch_and_carrier_evidence`, `_tekrarlanan_dar_cizgi_alani_kaniti`, `t_birlesim_kapagi_destekli`,
+  bölge belgesi kurulumu, ezdxf okuma/kayıt. Kabul: çıktılar eski/yeni aynı, süre raporlanmış.
 
 ## P1: ürün (CV'de "çalışan program" göstermek için)
 - [ ] **Analiz ilerleme göstergesi:** aşama adı + yüzde (büyük paftada dakikalarca "çalışıyor").
-- [ ] **Belirsizler arasında gezinme:** sonuç panelinde "sonraki belirsiz" düğmesi/kısayolu (kullanıcı elle kontrol eder).
+- [x] **Belirsizler arasında gezinme:** F3 / Shift+F3 ve sonuç panelindeki düğmeler (§39).
 - [ ] **Katman önerisi perde için:** PB/P etiketlerinden perde katmanı (PANEL_DET3 gibi) öner.
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
   kullanıcı onayı ister). ACadSharp yan sürecini pakete dahil et. Kabul: temiz makinede çift tıkla açılır.
 - [ ] **Anonim demo paftası:** sentetik ama gerçekçi bir kat planı (repo içinde `gercekci_aks.dxf`
   var; kolon/perde/kirişli tam bir örnek üret). README'de ekran görüntüsü ve 1–2 dk video.
-- [ ] **Çökme günlüğü:** `faulthandler` ve `sys.excepthook` ile kullanıcı klasörüne günlük; arayüzde
-  "hata raporu" klasörünü açan menü. Gerçek pafta yolu günlüğe yazılmasın (gizlilik).
-- [ ] **Kullanıcı düzeltmelerini kaydetme:** arayüzde "bu kolon değil / bu kolon" kararları yerel
-  JSON'a (özellikleriyle). Öğrenme yok, yalnız veri; ileride model için.
+- [x] **Çökme günlüğü:** `gui/gunluk.py`: `sys.excepthook`, `threading.excepthook`, `faulthandler`
+  (`cokme.log`); Yardım → Hata günlüğü klasörünü aç. Çizim yolu/adı `<drawing>`, ev klasörü `~` (§39).
+- [x] **Kullanıcı düzeltmelerini kaydetme:** "Kontrol" sütunu, doğru/yanlış (Ctrl+1/2/0, sağ tık);
+  `gui/kontrol.py`, çizimin SHA-256'sı + kategori + handle; dosya adı yazılmaz (§39). Sıradaki: bu
+  işaretlerden GT dışa aktarımı (anonim JSON).
+
+- [x] **Analiz ilerleme göstergesi:** motor `ilerleme=` geri çağrısı (ILERLEME_ASAMALARI), durum
+  çubuğunda aşama adı ve dk/sn (§39).
+- [ ] **Nervürlü (dişli) döşeme kirişleri:** P001 bodrumda KB04, KB10–KB15 gibi 50/32 kirişlerin bir
+  kenarı dişli döşeme cep uçlarından (40 cm parça + 10 cm nervür boşluğu) oluşuyor; karşı kenar
+  birden çok kirişi geçen uzun çizgi. Parça birleştirme kısmen çalışıyor (§39) ama eşleme aşaması
+  ratio < 0,8 kısmi örtüşmeyi kabul etmiyor. Denenen "bir kiriş genişliği taşma payı" kazanç vermedi,
+  geometrik aday 26→24 düştü, geri alındı. Gereken: uzun rayı etiket/kolon sınırlarında bölmek.
 
 ## P2: kapsam genişletme
 - [ ] EN 1998-1 profili için Avrupa GT'si (E04–E10 EHE; saf Eurocode paftası hâlâ aranıyor:

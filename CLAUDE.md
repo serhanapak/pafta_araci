@@ -6,7 +6,7 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 
 ## Güncel durum (2026-12-07, 5. tur; §30 Avrupa katman sözlüğü + İspanya paftaları E04–E10)
 - `main`: PR #2 2026-12-06 merge edildi. Açık iş dalı `gt/h01-olcum` (main'e push/PR yok; kullanıcı söyleyince). Push kullanıcı onayıyla.
-- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1406 passed (~25 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈6 dk (§38 sonrası 376 s); 128 pafta ≈22 dk.
+- Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 1416 passed (~27 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈4 dk (§39 sonrası 238 s); 128 pafta ≈19 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
 - Kullanıma hazırlık özeti: `docs/kullanima_hazirlik_20261207.md` (açık kararlar dahil: tam 6,0 oran bandı).
 - Yapılanlar/açıklar: `docs/teknik_denetim_20261206.md` §13–§29 (§29: tam kod okuması, yuvarlama toleransı 2e-4, CLI `--etiket-olcegi`, 44 durma = kat planı olmayan paftalar).
@@ -20,6 +20,7 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
 
 - §36: TR holdout T01–T18 (`dogrulama/tr_holdout_20261207/`) ölçüldü; çoğu kalem katmanlı (PENC*), kiriş 0 → sıradaki büyük iş. Etiket ölçeği mobilya yazısını reddeder.
+- §39: hız 2. adım (v9=v10, 1110 s); GUI: aşama göstergesi, F3 belirsiz gezinme, Kontrol sütunu (`gui/kontrol.py`), hata günlüğü (`gui/gunluk.py`). Nervürlü döşeme kirişleri (P001) açık; elle kontrol listesi `dogrulama/manuel_kontrol_20261207/`.
 - §37: Sta4CAD kalem katmanlı paftalar (LINE kolon, işaret noktası dairesi, kiriş katmanı etiketlerden, plan bulucu). T01–T03/T16–T18 = P013–P015/P008/P006/P001 (holdout değil); bağımsız TR holdout T04–T15. Terimler resmî metinden: docs/terim_sozlugu.md sonu.
 
 ## Kurallar

@@ -680,11 +680,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             # caused the CAD boundary to be broken.
             width = (abs(first_rel[3]) + abs(second_rel[3])) / 2.0
             identities = set()
+            # The label may sit anywhere along the witness rail, which spans
+            # the whole member: a ribbed slab breaks one boundary at every
+            # rib (P001), so most gaps lie far from the label. The rail must
+            # still carry exactly one section identity, so a rail running
+            # through two labelled members never bridges a gap. The text body
+            # centre is tried as well as the baseline insertion point.
+            rail_low, rail_high = min(span_low, other_low), max(span_high, other_high)
             for label in kaynak_kiris_etiketleri:
                 if str(label.get("layer", "")).casefold() != first_layer.casefold():
                     continue
                 try:
-                    point = tuple(float(value) for value in label.get("wcs", ()))
+                    anchors = [tuple(float(value) for value in label.get("wcs", ()))]
+                    if label.get("wcs_orta") is not None:
+                        anchors.append(tuple(float(value) for value in label["wcs_orta"]))
                     dimensions = label.get("section_dimensions_ham") or (
                         label.get("section_width_ham", 0.0),
                     )
@@ -692,17 +701,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     height = max(0.0, float(label.get("height", 0.0) or 0.0))
                 except (TypeError, ValueError, OverflowError):
                     continue
-                if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                        or not section_widths
+                if (not section_widths
                         or min(abs(section_width - width) for section_width in section_widths) > tol):
                     continue
-                delta = (point[0] - p[0], point[1] - p[1])
-                station = delta[0] * u[0] + delta[1] * u[1]
-                lateral = delta[0] * normal[0] + delta[1] * normal[1]
                 corridor = max(height / 2.0, tol)
-                if (span_low - width <= station <= span_high + width
-                        and abs(lateral - first_rel[3] / 2.0) <= corridor):
-                    identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+                for point in anchors:
+                    if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]):
+                        continue
+                    delta = (point[0] - p[0], point[1] - p[1])
+                    station = delta[0] * u[0] + delta[1] * u[1]
+                    lateral = delta[0] * normal[0] + delta[1] * normal[1]
+                    if (rail_low - width <= station <= rail_high + width
+                            and abs(lateral - first_rel[3] / 2.0) <= corridor):
+                        identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+                        break
             if len(identities) == 1:
                 witnesses.add(other_index)
         return len(witnesses) == 1
