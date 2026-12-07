@@ -856,4 +856,8 @@ FR = {
         "{0} cercles plus petits que le quart de la médiane du petit côté des poteaux rectangulaires du même calque n'ont pas été comptés comme poteaux (dessinés comme points de repère ou barres) ; les objets source ont été conservés.",
     " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
         " La zone choisie contient trop peu d'étiquettes de poteaux ; l'échelle a été lue dans les étiquettes de poteaux de toute la planche et les poteaux de la zone la confirment.",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday":
+        "Paire de lignes parallèles ouvertes de même longueur sur le calque des voiles ; repère d'élément ({0}) d'écartement correspondant dans la bande ; rapport {1} ; candidat géométrique seulement",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
+        "Paire de lignes parallèles ouvertes de même longueur sur le calque des voiles ; repère d'élément ({0}) d'écartement correspondant dans la bande ; rapport pour un candidat voile géométrique {1}",
 }

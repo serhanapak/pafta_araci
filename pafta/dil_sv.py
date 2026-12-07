@@ -856,4 +856,8 @@ SV = {
         "{0} cirklar mindre än en fjärdedel av medianen av kortsidan hos rektangulära pelare på samma lager räknades inte som pelare (ritade som markeringspunkter eller stänger); källobjekten behölls.",
     " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
         " Det valda området har för få pelarbeteckningar; skalan lästes från pelarbeteckningarna på hela ritningen och pelarna i området bekräftar den.",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday":
+        "Lika långa öppna parallella linjer i väggens lager; elementbeteckning ({0}) med matchande avstånd i remsan; förhållande {1}; endast geometrisk kandidat",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
+        "Lika långa öppna parallella linjer i väggens lager; elementbeteckning ({0}) med matchande avstånd i remsan; förhållande för en geometrisk väggkandidat {1}",
 }

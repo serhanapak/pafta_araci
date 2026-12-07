@@ -58,7 +58,10 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] **Çok profilli çelik kolon** (E04 P14/P25: iki UPN 80) tek BELIRSIZ eleman olarak raporlansın.
 - [ ] **Kolon detay paftası** (E05: "Pilares que terminan en", plan etiketi yok) kat planı sanılmasın.
 
-- [~] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d). Anlaşıldı (2026-12-07): P054'te 21/21 PB
+- [~] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d, §39). YAPILDI: perde katmanında eş boylu,
+  tekil, arası boş açık LINE çifti + iki ölçüsü (kalınlık = aralık, boy = çizgi boyu) eşleşen eleman etiketi →
+  `LINE_PAIR` perde adayı. P054 (PANEL_DET3): 0 → 17 perde adayı, 18/21 PB. Açık: L köşede yüz boyları farklı
+  3 perde (PB39, PB46, PB49); perde katmanını PB etiketlerinden otomatik önerme. Önceki not: Anlaşıldı (2026-12-07): P054'te 21/21 PB
   etiketinde PANEL_DET3'te tam 30,0 cm çift var (perde yüzleri); PANEL_DET2 = 3,2 cm paspaylı donatı çizgileri
   (23,6 = 30 − 2·3,2). PERDE=PANEL_DET3 seçilince 42 tek çizgi BELIRSIZ çıkıyor: `perde.py` açık LINE çiftini
   perdeye eşleştirmiyor. Yapılacak: aynı katmanda eş boylu, tekil, kalınlığı perde aralığında LINE çiftini dikdörtgen

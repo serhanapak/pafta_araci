@@ -856,4 +856,8 @@ ES = {
         "{0} círculos menores que la cuarta parte de la mediana del lado corto de los pilares rectangulares de la misma capa no se contaron como pilares (dibujados como puntos de referencia o barras); los objetos de origen se conservaron.",
     " Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor.":
         " El área elegida tiene muy pocas etiquetas de pilares; la escala se leyó de las etiquetas de pilares de todo el plano y los pilares del área la confirman.",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday":
+        "Par de líneas paralelas abiertas de igual longitud en la capa de muros; etiqueta de elemento ({0}) con separación coincidente en la franja; relación {1}; solo candidato geométrico",
+    "Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}":
+        "Par de líneas paralelas abiertas de igual longitud en la capa de muros; etiqueta de elemento ({0}) con separación coincidente en la franja; relación para un candidato a muro geométrico {1}",
 }
