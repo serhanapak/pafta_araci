@@ -1122,4 +1122,12 @@ TR = {
         "Başlamak için bir statik pafta açın\n\nDosya → DXF / DWG aç… (Ctrl+O), son açılan dosyalar ya da bir .dxf / .dwg dosyasını buraya sürükleyin.\n\nSonra bir kat planı seçin (ya da bölge seçin) ve analiz edin.",
     "Recent files":
         "Son açılanlar",
+    "Export element list (CSV)…":
+        "Eleman listesini dışa aktar (CSV)…",
+    "Columns, walls and beams with labels, sizes and classes, for a spreadsheet":
+        "Kolon, perde ve kirişler; etiket, ölçü ve sınıflarıyla, tablo programı için",
+    "CSV tables (*.csv)":
+        "CSV tabloları (*.csv)",
+    "{0} elements written to {1}":
+        "{0} eleman yazıldı: {1}",
 }

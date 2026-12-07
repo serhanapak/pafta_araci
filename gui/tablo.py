@@ -1,0 +1,106 @@
+"""Element list of an analysis as a spreadsheet-friendly CSV.
+
+One row per vertical element and per beam candidate. Dimensions are given in
+the analysis unit when the report carries a scale (user/label calibration or
+a selected unit); the ``olcu_kaynagi`` column says which, and raw CAD units
+are used otherwise. The file is UTF-8 with a BOM and ``;`` separators so that
+spreadsheet programs with a Turkish or European locale open it directly.
+Nothing here verifies a member physically: classes stay candidates.
+"""
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+
+from gui import dil
+
+BASLIKLAR = {
+    "tr": ("Tür", "Sınıf", "Etiket", "Kısa kenar", "Uzun kenar", "Uzunluk", "Birim", "Ölçü kaynağı",
+           "Merkez X (ham)", "Merkez Y (ham)", "Katman", "Kaynak handle", "Gerekçe"),
+    "en": ("Type", "Class", "Label", "Short side", "Long side", "Length", "Unit", "Dimension source",
+           "Centre X (raw)", "Centre Y (raw)", "Layer", "Source handle", "Reason"),
+}
+SUTUNLAR = ("tur", "sinif", "etiket", "kisa_kenar", "uzun_kenar", "uzunluk", "birim", "olcu_kaynagi",
+            "merkez_x", "merkez_y", "katman", "kaynak_handle", "gerekce")
+
+
+def _sayi(value):
+    return isinstance(value, (int, float)) and math.isfinite(value)
+
+
+def _yuvarla(value):
+    return round(float(value), 2) if _sayi(value) else ""
+
+
+def _olcek(report):
+    value = getattr(report, "olcek_ham_birim_per_birim", None)
+    return float(value) if _sayi(value) and value > 0 else None
+
+
+def _olculer(item, report, anahtarlar):
+    for field, kaynak in (("cizim_ici_olculer", "PROJE_OLCUSU"), ("fiziksel_olculer", "OLCEK_VARSAYIMI")):
+        data = item.get(field)
+        if isinstance(data, dict) and all(_sayi(data.get(k)) for k in anahtarlar):
+            return [data[k] for k in anahtarlar], data.get("birim") or report.birim, kaynak
+    raw = [item.get(k) for k in anahtarlar]
+    if not all(_sayi(v) for v in raw):
+        return [None] * len(anahtarlar), "", "OLCULEMEDI"
+    scale = _olcek(report)
+    if scale is not None:
+        return [v / scale for v in raw], report.birim, "OLCEK_VARSAYIMI"
+    return raw, "ham", "HAM_CAD_BIRIMI"
+
+
+def eleman_satirlari(report) -> list[dict]:
+    rows = []
+    for item in list(report.dikey_elemanlar or ()):
+        (kisa, uzun), birim, kaynak = _olculer(item, report, ("kisa_kenar", "uzun_kenar"))
+        label = item.get("etiket_adayi") or {}
+        semantic = item.get("kaynak_semantik_kaniti") or {}
+        center = item.get("merkez") or (None, None)
+        rows.append({
+            "tur": "DUSEY", "sinif": item.get("sinif", ""),
+            "etiket": label.get("metin") or semantic.get("etiket") or "",
+            "kisa_kenar": _yuvarla(kisa), "uzun_kenar": _yuvarla(uzun), "uzunluk": "",
+            "birim": birim, "olcu_kaynagi": kaynak,
+            "merkez_x": _yuvarla(center[0]), "merkez_y": _yuvarla(center[1]),
+            "katman": item.get("katman", ""), "kaynak_handle": item.get("kaynak_handle", ""),
+            "gerekce": item.get("gerekce", ""),
+        })
+    scale = _olcek(report)
+    for item in list(report.kiris_adaylari or ()):
+        geometry = item.get("geometri") or []
+        length = ""
+        center = ("", "")
+        if len(geometry) == 2 and all(len(p) >= 2 and _sayi(p[0]) and _sayi(p[1]) for p in geometry):
+            (x0, y0), (x1, y1) = geometry[0][:2], geometry[1][:2]
+            raw = math.hypot(x1 - x0, y1 - y0)
+            length = _yuvarla(raw / scale if scale else raw)
+            center = (_yuvarla((x0 + x1) / 2), _yuvarla((y0 + y1) / 2))
+        evidence = item.get("kanitlar") or {}
+        label = evidence.get("kaynak_etiket") or {}
+        width = item.get("cizim_ici_olculer") or {}
+        rows.append({
+            "tur": "KIRIS", "sinif": item.get("guven", ""),
+            "etiket": label.get("etiket") or label.get("metin") or "",
+            "kisa_kenar": _yuvarla(width.get("sinirlar_arasi_mesafe")), "uzun_kenar": "", "uzunluk": length,
+            "birim": report.birim if scale else "ham",
+            "olcu_kaynagi": "OLCEK_VARSAYIMI" if scale else "HAM_CAD_BIRIMI",
+            "merkez_x": center[0], "merkez_y": center[1],
+            "katman": "", "kaynak_handle": item.get("kaynak_handle", ""),
+            "gerekce": (evidence.get("geometri") or {}).get("gerekce", ""),
+        })
+    return rows
+
+
+def eleman_listesi_yaz(report, target) -> int:
+    """Write the CSV; returns the number of element rows."""
+    rows = eleman_satirlari(report)
+    target = Path(target)
+    with target.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream, delimiter=";")
+        writer.writerow(BASLIKLAR.get(dil.DIL, BASLIKLAR["en"]))
+        for row in rows:
+            writer.writerow([row[name] for name in SUTUNLAR])
+    return len(rows)

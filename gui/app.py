@@ -2194,6 +2194,11 @@ class MainWindow(QMainWindow):
         self.export_result_action.setEnabled(False)
         self.export_result_action.triggered.connect(self._export_analysis_dxf)
         file_menu.addAction(self.export_result_action)
+        self.export_table_action = QAction(_t("Export element list (CSV)…"), self)
+        self.export_table_action.setToolTip(_t("Columns, walls and beams with labels, sizes and classes, for a spreadsheet"))
+        self.export_table_action.setEnabled(False)
+        self.export_table_action.triggered.connect(self._export_element_list)
+        file_menu.addAction(self.export_table_action)
         file_menu.addSeparator()
         quit_action = QAction(_t("Quit"), self)
         quit_action.setShortcut("Ctrl+Q")
@@ -3068,6 +3073,7 @@ class MainWindow(QMainWindow):
         self._analysis_output_path = None
         if hasattr(self, "export_result_action"):
             self.export_result_action.setEnabled(False)
+            self.export_table_action.setEnabled(False)
 
     def _export_analysis_dxf(self):
         source = self._analysis_output_path
@@ -3098,6 +3104,26 @@ class MainWindow(QMainWindow):
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
             QMessageBox.critical(self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+
+    def _export_element_list(self):
+        if self._last_report is None:
+            self.statusBar().showMessage(_t("No successful analysis result is available to export"), 6000)
+            return
+        from gui.tablo import eleman_listesi_yaz
+        default_name = Path(self._file_path or "analysis").with_suffix(".elements.csv").name
+        target_text, _ = QFileDialog.getSaveFileName(
+            self, _t("Export element list (CSV)…"), str(Path.home() / default_name), _t("CSV tables (*.csv)"))
+        if not target_text:
+            return
+        target = Path(target_text).expanduser()
+        if target.suffix.lower() != ".csv":
+            target = target.with_suffix(".csv")
+        try:
+            count = eleman_listesi_yaz(self._last_report, target)
+        except OSError as exc:
+            QMessageBox.critical(self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            return
+        self.statusBar().showMessage(_tf("{0} elements written to {1}", count, target), 8000)
 
     def _cancel_analysis(self):
         worker = self._analysis_worker
@@ -3210,6 +3236,7 @@ class MainWindow(QMainWindow):
             self._analysis_worker._temp_owner = None
         self._analysis_output_path = output_path
         self.export_result_action.setEnabled(bool(output_path and Path(output_path).is_file()))
+        self.export_table_action.setEnabled(report is not None)
         self._last_report = report
         self._last_axis_report = axis_report
         self._clear_analysis_graphics()
