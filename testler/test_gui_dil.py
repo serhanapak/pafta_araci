@@ -1,4 +1,4 @@
-"""The desktop interface is available in Turkish and English."""
+"""The desktop interface is available in Turkish, English and German."""
 import ast
 import os
 import string
@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from gui import dil
+from gui.dil_de import DE
 
 KOK = Path(__file__).resolve().parents[1]
 
@@ -32,15 +33,50 @@ def test_her_arayuz_metninin_turkcesi_var():
     assert not eksik, eksik[:10]
 
 
-def test_ceviri_yer_tutuculari_ayni():
-    farkli = [en for en, tr in dil.TR.items() if _yer_tutucular(tr) != _yer_tutucular(en)]
+def test_her_arayuz_metninin_almancasi_var():
+    eksik = [(f, n, s) for f, n, s in _sarili_metinler() if s not in DE]
+    assert not eksik, eksik[:10]
+    assert set(DE) == set(dil.TR), "German and Turkish catalogues cover the same texts"
+
+
+@pytest.mark.parametrize("katalog", [dil.TR, DE], ids=["tr", "de"])
+def test_ceviri_yer_tutuculari_ayni(katalog):
+    farkli = [en for en, ceviri in katalog.items() if _yer_tutucular(ceviri) != _yer_tutucular(en)]
     assert not farkli, farkli[:10]
+
+
+# English interface term -> German term fixed in docs/terim_sozlugu.md.
+# "Placement column" is the column of an MINSERT array (Spalte), and raw
+# drawing units are "Rohwerte", so neither is a structural or unit term.
+ALMANCA_TERIMLER = {
+    r"(?<!placement )\bcolumns?\b": ("Stütze",),
+    r"\bwalls?\b": ("Wand", "Wände"),
+    r"\bbeams?\b": ("Balken",),
+    r"\baxis\b|\baxes\b": ("Achs",),
+    r"\blayers?\b": ("Layer",),
+    r"\bscale\b": ("Maßstab",),
+    r"\bcalibrat": ("Kalibr",),
+    r"\bunits?\b": ("Einheit",),
+}
+
+
+def test_almanca_sabit_terimler():
+    import re
+    eksik = []
+    for en, de in DE.items():
+        kaynak = re.sub(r"raw (CAD |drawing )?units|raw/unit", "", en)
+        for desen, terimler in ALMANCA_TERIMLER.items():
+            if re.search(desen, kaynak, re.I) and not any(t.lower() in de.lower() for t in terimler):
+                eksik.append((desen, en))
+    assert not eksik, eksik[:10]
 
 
 def test_sablon_iki_dilde_doldurulur():
     assert dil._tf("{0} plans found — choose…", 3, dil="tr") == "3 plan bulundu — seçin…"
     assert dil._tf("{0} plans found — choose…", 3, dil="en") == "3 plans found — choose…"
+    assert dil._tf("{0} plans found — choose…", 3, dil="de") == "3 Grundrisse gefunden — wählen…"
     assert dil._t("text with no entry", dil="tr") == "text with no entry"
+    assert dil._t("text with no entry", dil="de") == "text with no entry"
 
 
 @pytest.mark.parametrize(("argv", "env", "beklenen"), [
@@ -48,6 +84,8 @@ def test_sablon_iki_dilde_doldurulur():
     (["x", "--dil=tr"], "en", "tr"),
     (["x"], "en", "en"),
     (["x"], "TR", "tr"),
+    (["x", "--dil", "de"], "en", "de"),
+    (["x"], "de", "de"),
 ])
 def test_dil_secim_sirasi(monkeypatch, argv, env, beklenen):
     monkeypatch.setenv("SCA_DIL", env)
@@ -57,6 +95,7 @@ def test_dil_secim_sirasi(monkeypatch, argv, env, beklenen):
 @pytest.mark.parametrize(("kod", "menuler"), [
     ("tr", ["Dosya", "Görünüm", "Analiz"]),
     ("en", ["File", "View", "Analysis"]),
+    ("de", ["Datei", "Ansicht", "Analyse"]),
 ])
 def test_ana_pencere_secilen_dilde_acilir(kod, menuler):
     betik = (
@@ -79,6 +118,10 @@ def test_ana_pencere_secilen_dilde_acilir(kod, menuler):
     ("BİRİM: cm · Otomatik geometri seçimi; başlık tanındı · DXF; (Ölçek çelişkisi saptanmadı)", False),
     ("UNIT AMBIGUOUS · automatic unit selection stopped", True),
     ("UNIT: cm · Automatic geometry choice; header recognized · DXF", False),
+    ("UNIT: cm · x · DXF; physical prescreen: X (No scale conflict detected; dimension findings…)", False),
+    ("EINHEIT UNKLAR · automatische Einheitenwahl angehalten", True),
+    ("EINHEIT: cm · Die vom Benutzer gewählte Einheit widerspricht der Kopfzeile · x", True),
+    ("EINHEIT: cm · Automatische Geometriewahl; Kopfzeile erkannt · DXF", False),
 ])
 def test_birim_uyarisi_iki_dilde_renklenir(metin, uyari):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

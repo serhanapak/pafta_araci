@@ -31,8 +31,11 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
   başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
   analiz bölgesi olur.
-- **Arayüz dili:** Türkçe ve İngilizce. Varsayılan sistem dilidir; `Görünüm → Dil / Language` ile
-  değişir (yeniden açılışta uygulanır) ya da `pafta-gui --dil en` / `SCA_DIL=tr` ile seçilir.
+- **Arayüz dili:** Türkçe, İngilizce ve Almanca (`de`; terimler [docs/terim_sozlugu.md](docs/terim_sozlugu.md),
+  ana dili Almanca olan bir mühendis henüz okumadı). Varsayılan sistem dilidir; `Görünüm → Dil / Language`
+  ile değişir (yeniden açılışta uygulanır) ya da `pafta-gui --dil en` / `SCA_DIL=de` ile seçilir. Motor
+  iletileri (gerekçe, bulgu) arayüzü izler: Türkçe ya da teknik İngilizce (Almanca arayüzde şimdilik
+  İngilizce). Komut satırı ve JSON rapor `SCA_MOTOR_DILI=en` verilmedikçe Türkçe kalır.
 - **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
   taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms,
   açılışta pencerenin en uzun donması 1,4 s (önce 4,8 s).

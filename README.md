@@ -181,9 +181,13 @@ Measuring accuracy on your own drawing: mark ground truth in AutoCAD with
 [`tools/gt_isaretle.lsp`](tools/gt_isaretle.lsp), then run
 `tools/benchmark.py` ([guide](docs/ground_truth_rehberi.md), Turkish).
 
-The desktop interface (`pafta-gui`) is available in Turkish and English. It
-follows the system language; change it under `View → Language / Dil` (applies on
-restart) or per run with `pafta-gui --dil en` or `SCA_DIL=tr`.
+The desktop interface (`pafta-gui`) is available in Turkish, English and German
+(`de`; terms in [docs/terim_sozlugu.md](docs/terim_sozlugu.md), not yet reviewed
+by a native-speaking engineer). It follows the system language; change it under
+`View → Language / Dil` (applies on restart) or per run with `pafta-gui --dil en`
+or `SCA_DIL=de`. Engine messages (reasons, findings) follow the interface: Turkish
+or technical English (German interface: English engine messages for now). The
+command line and JSON reports stay Turkish unless `SCA_MOTOR_DILI=en` is set.
 
 ## Design
 

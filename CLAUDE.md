@@ -14,7 +14,7 @@ Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §1
 - GT (H01, §25): dikey 38/38, sınıf 38/38 (TBDY 2018 7.6.1.2); kiriş ham 53/24/1; kullanıcı 24 FP’yi gerçek kiriş/konsol onayladı → 77/0/1 (yanlılık notu §25).
 - G09 (§26, KAPSAM DIŞI: başka ülke; hedef Türkiye+Avrupa): dikey 25/25, sınıf 8/25, kiriş 46/0/17; buna göre ayar yok. Sıradaki holdout: başka ofisten TR/AB paftası.
 - P047 (§27–§28, farklı TR ofisi, inceleme modu): düzeltmelerde kullanıldı → ARTIK HOLDOUT DEĞİL. Düzeltilmiş GT: dikey 25/25, sınıf 25/25, kiriş 38/0/0.
-  Açık kararlar (kullanıcı): `temizle` uç yakalama/silme opt-in; ölü `isleyici.py` silinsin mi. GUI iki dilli (gui/dil.py; testler SCA_DIL=en). Tam 6,0 oran = PERDE_ADAYI (kullanıcı kararı).
+  Açık kararlar (kullanıcı): `temizle` uç yakalama/silme opt-in; ölü `isleyici.py` silinsin mi. GUI üç dilli (gui/dil.py TR, gui/dil_de.py DE; testler SCA_DIL=en). Motor iletileri pafta/dil.py `_m/_mf` + pafta/dil_en.py (varsayılan tr; SCA_MOTOR_DILI; GUI kendi dilini verir; de→en düşer). Terimler docs/terim_sozlugu.md. Tam 6,0 oran = PERDE_ADAYI (kullanıcı kararı).
 - 128 pafta toplu koşu: `$CLAUDE_JOB_DIR` betikleri geçici; sonuçlar `dogrulama/tum_paftalar_20261206/sonuclar_v*.jsonl`.
 - Yeni sezgi eklemeden önce: metamorfik testler + benchmark etkisini ölç. H01/G09'a göre ayar yapma.
 

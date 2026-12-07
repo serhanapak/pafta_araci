@@ -1,11 +1,11 @@
-"""Interface language for the desktop application (Turkish / English).
+"""Interface language for the desktop application (Turkish / English / German).
 
 English is the source text in ``gui/app.py``; ``_t`` returns its Turkish
 translation when Turkish is active and falls back to the English text for any
 string without an entry. Templates use ``str.format`` placeholders so that the
 translated sentence may order its values freely.
 
-The language is chosen once at start-up, in this order: ``--dil tr|en`` on the
+The language is chosen once at start-up, in this order: ``--dil tr|en|de`` on the
 command line, the ``SCA_DIL`` environment variable, the saved preference
 (View → Language), then the system language (Turkish if it starts with ``tr``).
 Changing it in the menu is saved and applies after a restart, because many
@@ -17,7 +17,7 @@ import locale
 import os
 import sys
 
-DILLER = ("tr", "en")
+DILLER = ("tr", "en", "de")
 _AYAR_ORG, _AYAR_UYGULAMA, _AYAR_ANAHTAR = "SCA", "Structural CAD Analyzer", "arayuz/dil"
 
 
@@ -52,7 +52,8 @@ def _sistem_dili():
         name = QLocale.system().name()
     except Exception:  # noqa: BLE001
         name = locale.getlocale()[0] or os.environ.get("LANG", "")
-    return "tr" if str(name).lower().startswith("tr") else "en"
+    name = str(name).lower()
+    return next((kod for kod in ("tr", "de") if name.startswith(kod)), "en")
 
 
 def dil_sec(argv=None):
@@ -77,8 +78,12 @@ os.environ.setdefault("SCA_MOTOR_DILI", DIL)
 
 def _t(text, dil=None):
     """Translate one fixed interface string."""
-    if (dil or DIL) == "tr":
+    dil = dil or DIL
+    if dil == "tr":
         return TR.get(text, text)
+    if dil == "de":
+        from gui.dil_de import DE
+        return DE.get(text, text)
     return text
 
 
@@ -1090,8 +1095,8 @@ TR = {
         "Dil / Language",
     "The interface language was saved and applies the next time the application starts.":
         "Arayüz dili kaydedildi; uygulama bir sonraki açılışta bu dille başlar.",
-    "Interface language for this run (tr or en); read at start-up":
-        "Bu çalıştırmanın arayüz dili (tr ya da en); açılışta okunur",
+    "Interface language for this run (tr, en or de); read at start-up":
+        "Bu çalıştırmanın arayüz dili (tr, en ya da de); açılışta okunur",
     "Use":
         "Kullan",
     "On":

@@ -2254,7 +2254,7 @@ class MainWindow(QMainWindow):
         view_menu.addSeparator()
         language_menu = view_menu.addMenu(_t("Language / Dil"))
         self.language_actions = {}
-        for code, name in (("tr", "Türkçe"), ("en", "English")):
+        for code, name in (("tr", "Türkçe"), ("en", "English"), ("de", "Deutsch")):
             action = QAction(name, self)
             action.setCheckable(True)
             action.setChecked(code == arayuz_dili.DIL)
@@ -2309,7 +2309,9 @@ class MainWindow(QMainWindow):
         self.unit_combo.addItem(_t("Auto (safe)"), None)
         for unit in ("mm", "cm", "m"):
             self.unit_combo.addItem(unit, unit)
-        self.unit_combo.setFixedWidth(150)
+        # Fit the longest entry in every interface language (German is longest).
+        self.unit_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.unit_combo.setMinimumWidth(150)
         self.unit_combo.setToolTip(_t("Automatic mode stops on unit ambiguity. Explicit units remain identified as user assumptions."))
         self.unit_combo.setStatusTip(self.unit_combo.toolTip())
 
@@ -3712,20 +3714,20 @@ class MainWindow(QMainWindow):
         self.unit_warning_label.setText(text)
         # Turkish capitals: "İ".casefold() is "i" + combining dot, so fold it first.
         lower = text.replace("İ", "i").casefold()
-        if any(token in lower for token in ("conflict", "celiskili", "çelişiyor", "uyuşmuyor")):
+        # The engine's "no scale conflict" sentence names a conflict only to deny it.
+        for negated in _NO_CONFLICT_PHRASES:
+            lower = lower.replace(negated, "")
+        if any(token in lower for token in _CONFLICT_TOKENS):
             compact = text.split(" · DXF ")[0]
-        elif "ambiguous" in lower or "birim belirsiz" in lower:
+        elif any(token in lower for token in _AMBIGUOUS_TOKENS):
             compact = _t("UNIT AMBIGUOUS · automatic unit selection stopped")
-        elif any(token in lower for token in ("not analyzed", "unverified", "analiz edilmedi", "birim doğrulanmadı")):
+        elif any(token in lower for token in _UNVERIFIED_TOKENS):
             compact = text.split("; ")[0]
         else:
             compact = text.split(" · DXF ")[0]
         self.unit_status_statusbar.setText(compact)
         self.unit_status_statusbar.setToolTip(text)
-        warning = any(token in lower for token in ("conflict", "ambiguous", "celiskili", "unverified", "unresolved",
-                                                   # Turkish forms of the same triggers (gui/dil.py).
-                                                   "çelişiyor", "uyuşmuyor", "birim belirsiz", "birim doğrulanmadı",
-                                                   "çözülmedi"))
+        warning = any(token in lower for token in _UNIT_WARNING_TOKENS)
         style = ("QLabel { color: #7a1f00; background: #ffd8b5; padding: 3px; }" if warning else
                  "QLabel { color: palette(text); padding: 3px; }")
         self.unit_warning_label.setStyleSheet(style)
@@ -4372,6 +4374,19 @@ def _format_property(value: Any) -> str:
     return str(value)
 
 
+# Unit-status words that make the unit label a warning, in every interface
+# and engine language (gui/dil.py, gui/dil_de.py, pafta/dil_en.py). Matched
+# against casefolded text.
+_NO_CONFLICT_PHRASES = ("ölçek çelişkisi saptanmadı", "no scale conflict detected")
+_CONFLICT_TOKENS = ("conflict", "celiskili", "çelişiyor", "uyuşmuyor", "widerspr")
+_AMBIGUOUS_TOKENS = ("ambiguous", "birim belirsiz", "einheit unklar")
+_UNVERIFIED_TOKENS = ("not analyzed", "unverified", "analiz edilmedi", "birim doğrulanmadı",
+                      "nicht analysiert", "einheit ungeprüft")
+_UNIT_WARNING_TOKENS = ("conflict", "ambiguous", "celiskili", "unverified", "unresolved",
+                        "çelişiyor", "uyuşmuyor", "birim belirsiz", "birim doğrulanmadı", "çözülmedi",
+                        "widerspr", "einheit unklar", "ungeprüft", "ungeklärt")
+
+
 _FRIENDLY_CODES = {
     "KOLON": _t("Column candidate"),
     "PERDE_ADAYI": _t("Wall-type candidate"),
@@ -4463,7 +4478,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--window", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
                         help=_t("Initial raw-coordinate view window"))
     parser.add_argument("--dil", choices=arayuz_dili.DILLER,
-                        help=_t("Interface language for this run (tr or en); read at start-up"))
+                        help=_t("Interface language for this run (tr, en or de); read at start-up"))
     args = parser.parse_args(argv)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Structural CAD Analyzer")

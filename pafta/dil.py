@@ -14,7 +14,8 @@ from __future__ import annotations
 import importlib
 import os
 
-DILLER = ("tr", "en")
+# German has no engine catalogue yet; its messages fall back to English.
+DILLER = ("tr", "en", "de")
 _KATALOG_MODULU = {"en": "pafta.dil_en"}
 
 MOTOR_DILI = os.environ.get("SCA_MOTOR_DILI", "tr").strip().lower()
