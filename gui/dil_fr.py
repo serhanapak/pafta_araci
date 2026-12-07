@@ -1063,6 +1063,72 @@ FR = {
         "Guide d'utilisation",
     "Close":
         "Fermer",
+    "◀ Previous uncertain":
+        "◀ Incertain précédent",
+    "Next uncertain ▶":
+        "Incertain suivant ▶",
+    "Go to the previous uncertain item (Shift+F3)":
+        "Aller à l'élément incertain précédent (Shift+F3)",
+    "Go to the next uncertain item (F3)":
+        "Aller à l'élément incertain suivant (F3)",
+    "Next uncertain item":
+        "Élément incertain suivant",
+    "Previous uncertain item":
+        "Élément incertain précédent",
+    "No uncertain items in the results":
+        "Aucun élément incertain dans les résultats",
+    "Uncertain item {0} of {1}":
+        "Élément incertain {0} sur {1}",
+    "{0} s":
+        "{0} s",
+    "{0} min {1} s":
+        "{0} min {1} s",
+    "{0} · {1} · {2}":
+        "{0} · {1} · {2}",
+    "{0} {1}":
+        "{0} {1}",
+    "reading the drawing":
+        "lecture du dessin",
+    "columns":
+        "poteaux",
+    "walls":
+        "voiles",
+    "beams":
+        "poutres",
+    "classifying columns and walls":
+        "classement des poteaux et des voiles",
+    "axes":
+        "axes",
+    "writing the result":
+        "écriture du résultat",
+    "Check":
+        "Contrôle",
+    "You marked this result as correct":
+        "Vous avez marqué ce résultat comme correct",
+    "You marked this result as wrong":
+        "Vous avez marqué ce résultat comme faux",
+    "Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong":
+        "Pas encore contrôlé : clic droit, ou Ctrl+1 correct / Ctrl+2 faux",
+    "Select a result row first":
+        "Choisissez d'abord une ligne de résultat",
+    "This row has no source handle; it cannot be marked":
+        "Cette ligne n'a pas de handle source ; elle ne peut pas être marquée",
+    "The check could not be saved: {0}":
+        "Le contrôle n'a pas pu être enregistré : {0}",
+    "Checked results in this drawing: {0} correct, {1} wrong":
+        "Résultats contrôlés dans ce dessin : {0} corrects, {1} faux",
+    "Mark as correct (Ctrl+1)":
+        "Marquer comme correct (Ctrl+1)",
+    "Mark as wrong (Ctrl+2)":
+        "Marquer comme faux (Ctrl+2)",
+    "Clear check mark (Ctrl+0)":
+        "Effacer la marque de contrôle (Ctrl+0)",
+    "Mark result as correct":
+        "Marquer le résultat comme correct",
+    "Mark result as wrong":
+        "Marquer le résultat comme faux",
+    "Clear check mark":
+        "Effacer la marque de contrôle",
     "Quick start…":
         "Démarrage rapide…",
     "Quick start":
@@ -1071,12 +1137,10 @@ FR = {
         "Clavier et souris…",
     "Keyboard and mouse":
         "Clavier et souris",
-    "{0} {1} s":
-        "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Ouvrez un DXF ou un DWG (Ctrl+O, Fichiers récents, ou glissez-le sur la fenêtre). La source n'est jamais modifiée.\n2. Si la planche contient plusieurs plans d'étage, choisissez-en un dans la liste Plan ; sinon utilisez 1 · Choisir la zone et tracez un rectangle autour d'un plan. Un fichier à plan unique peut utiliser Tout le dessin = un plan.\n3. Appuyez sur 2 · Analyser la zone. Si l'unité est incertaine (p. ex. une planche 1/50 dessinée en mètres papier), le programme propose l'échelle lue dans les étiquettes de poteaux ; acceptez-la seulement si elle correspond au cartouche.\n4. Lisez d'abord la ligne Résumé. Double-cliquez sur une ligne de résultat pour y zoomer ; Ctrl+F cherche dans les résultats.\n5. Fichier → Exporter la liste des éléments (CSV) donne un tableur ; Exporter le DXF d'analyse donne le dessin annoté.\n\nChaque classe est un candidat trouvé à partir de la géométrie et des étiquettes ; un ingénieur la vérifie avant usage.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
-        "Ctrl+O  ouvrir un dessin\nF  ajuster le dessin\n+ / −  zoom\nMolette  zoom sous le pointeur\nGlisser avec le bouton du milieu  déplacer la vue\nÉchap  annuler l'interaction en cours\nCtrl+F  rechercher dans les résultats\nDouble-clic sur un résultat  zoomer sur l'élément\nF1  guide d'utilisation\nCtrl+Q  quitter",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  ouvrir un dessin\nF  ajuster le dessin\n+ / −  zoom\nMolette  zoom sous le pointeur\nGlisser avec le bouton du milieu  déplacer la vue\nÉchap  annuler l'interaction en cours\nCtrl+F  rechercher dans les résultats\nDouble-clic sur un résultat  zoomer sur l'élément\nF3 / Shift+F3  élément incertain suivant / précédent\nCtrl+1 / Ctrl+2 / Ctrl+0  marquer le résultat correct / faux, effacer la marque\nF1  guide d'utilisation\nCtrl+Q  quitter",
     "Show only this layer":
         "Afficher seulement ce calque",
     "Show only these {0} layers":

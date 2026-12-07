@@ -99,6 +99,8 @@ Alcune tavole Sta4CAD danno ai layer il numero della penna (PENC1, PENC2…). Su
 Nel pannello dei risultati:
 - **Riepilogo:** numero di pilastri candidati, tipi di parete candidati, casi al limite, elementi incerti e travi; stato di unità e scala.
 - **Elenco degli elementi:** per ogni elemento etichetta, sezione (corto × lungo), rapporto, classe e motivazione. Un doppio clic su una riga porta all'elemento.
+- **Incerto successivo ▶ / ◀ Incerto precedente** (F3 / Shift+F3): scorre uno alla volta gli elementi incerti e i casi al limite e ingrandisce il disegno su ciascuno. Seguite quest'ordine per il controllo manuale.
+- **Colonna Controllo:** clic destro su una riga, oppure Ctrl+1 / Ctrl+2, per segnare il risultato come **corretto (✓)** o **errato (✗)**; Ctrl+0 toglie il segno. I segni sono salvati su questo computer con l'impronta del disegno (SHA-256) e ricompaiono quando lo stesso disegno viene analizzato di nuovo. Non vengono salvati né il nome del file né il contenuto del disegno.
 - **Rilievi:** avvisi come un conflitto di unità, un'etichetta non abbinata o oggetti disegnati uno sull'altro.
 - **Sovrapposizioni:** i risultati di pilastri, pareti, travi e assi si mostrano o nascondono separatamente. *Vista → Attenua il disegno sorgente dietro i risultati* mette in evidenza i risultati.
 
@@ -144,6 +146,8 @@ Le preselezioni delle dimensioni dei pilastri *non sono rilievi di non conformit
 | Esc | Annulla l'interazione in corso (scelta dell'area, calibrazione, analisi) |
 | Ctrl+F | Cerca nei risultati |
 | Doppio clic su una riga | Vai all'elemento |
+| F3 / Shift+F3 | Elemento incerto successivo / precedente |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Segna il risultato scelto corretto / errato, togli il segno |
 | F1 | Questa guida |
 | Ctrl+Q | Esci |
 

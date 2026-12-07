@@ -1063,6 +1063,72 @@ ES = {
         "Guía de uso",
     "Close":
         "Cerrar",
+    "◀ Previous uncertain":
+        "◀ Incierto anterior",
+    "Next uncertain ▶":
+        "Incierto siguiente ▶",
+    "Go to the previous uncertain item (Shift+F3)":
+        "Ir al elemento incierto anterior (Shift+F3)",
+    "Go to the next uncertain item (F3)":
+        "Ir al elemento incierto siguiente (F3)",
+    "Next uncertain item":
+        "Elemento incierto siguiente",
+    "Previous uncertain item":
+        "Elemento incierto anterior",
+    "No uncertain items in the results":
+        "No hay elementos inciertos en los resultados",
+    "Uncertain item {0} of {1}":
+        "Elemento incierto {0} de {1}",
+    "{0} s":
+        "{0} s",
+    "{0} min {1} s":
+        "{0} min {1} s",
+    "{0} · {1} · {2}":
+        "{0} · {1} · {2}",
+    "{0} {1}":
+        "{0} {1}",
+    "reading the drawing":
+        "leyendo el dibujo",
+    "columns":
+        "pilares",
+    "walls":
+        "muros",
+    "beams":
+        "vigas",
+    "classifying columns and walls":
+        "clasificando pilares y muros",
+    "axes":
+        "ejes",
+    "writing the result":
+        "escribiendo el resultado",
+    "Check":
+        "Revisión",
+    "You marked this result as correct":
+        "Marcó este resultado como correcto",
+    "You marked this result as wrong":
+        "Marcó este resultado como erróneo",
+    "Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong":
+        "Aún no revisado: clic derecho, o Ctrl+1 correcto / Ctrl+2 erróneo",
+    "Select a result row first":
+        "Elija primero una fila de resultados",
+    "This row has no source handle; it cannot be marked":
+        "Esta fila no tiene handle de origen; no se puede marcar",
+    "The check could not be saved: {0}":
+        "No se pudo guardar la revisión: {0}",
+    "Checked results in this drawing: {0} correct, {1} wrong":
+        "Resultados revisados en este dibujo: {0} correctos, {1} erróneos",
+    "Mark as correct (Ctrl+1)":
+        "Marcar como correcto (Ctrl+1)",
+    "Mark as wrong (Ctrl+2)":
+        "Marcar como erróneo (Ctrl+2)",
+    "Clear check mark (Ctrl+0)":
+        "Quitar la marca de revisión (Ctrl+0)",
+    "Mark result as correct":
+        "Marcar el resultado como correcto",
+    "Mark result as wrong":
+        "Marcar el resultado como erróneo",
+    "Clear check mark":
+        "Quitar la marca de revisión",
     "Quick start…":
         "Inicio rápido…",
     "Quick start":
@@ -1071,12 +1137,10 @@ ES = {
         "Teclado y ratón…",
     "Keyboard and mouse":
         "Teclado y ratón",
-    "{0} {1} s":
-        "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Abra un DXF o DWG (Ctrl+O, Archivos recientes, o arrástrelo a la ventana). El origen nunca se modifica.\n2. Si el plano tiene varias plantas, elija una en la lista Planta; si no, use 1 · Elegir zona y trace un rectángulo alrededor de una planta. Un archivo con una sola planta puede usar Todo el dibujo = una planta.\n3. Pulse 2 · Analizar zona. Si la unidad no está clara (p. ej. un plano 1/50 dibujado en metros de papel), el programa propone la escala leída en las etiquetas de pilares; acéptela solo si coincide con el cajetín.\n4. Lea primero la fila Resumen. Doble clic en una fila de resultado para acercarse; Ctrl+F busca en los resultados.\n5. Archivo → Exportar lista de elementos (CSV) da una hoja de cálculo; Exportar DXF de análisis da el dibujo marcado.\n\nCada clase es un candidato hallado a partir de la geometría y las etiquetas; un ingeniero lo comprueba antes de usarlo.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
-        "Ctrl+O  abrir dibujo\nF  ajustar el dibujo\n+ / −  zoom\nRueda del ratón  zoom en el puntero\nArrastrar con el botón central  desplazar\nEsc  cancelar la interacción en curso\nCtrl+F  buscar en los resultados\nDoble clic en un resultado  acercarse al elemento\nF1  guía de uso\nCtrl+Q  salir",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  abrir dibujo\nF  ajustar el dibujo\n+ / −  zoom\nRueda del ratón  zoom en el puntero\nArrastrar con el botón central  desplazar\nEsc  cancelar la interacción en curso\nCtrl+F  buscar en los resultados\nDoble clic en un resultado  acercarse al elemento\nF3 / Shift+F3  elemento incierto siguiente / anterior\nCtrl+1 / Ctrl+2 / Ctrl+0  marcar el resultado correcto / erróneo, quitar la marca\nF1  guía de uso\nCtrl+Q  salir",
     "Show only this layer":
         "Mostrar solo esta capa",
     "Show only these {0} layers":

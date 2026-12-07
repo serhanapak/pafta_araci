@@ -571,6 +571,37 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         peer_first_ids, peer_second_ids = local_ids(first_peers[0]), local_ids(second_peers[0])
         return bool(peer_first_ids and peer_second_ids and peer_first_ids.isdisjoint(peer_second_ids))
 
+    witness_grid_state = {}
+
+    def witness_groups_near(point, reach):
+        """Indices of groups whose bounding box comes within reach of point."""
+        if witness_grid_state.get("groups") is not groups:
+            witness_grid_state.clear()
+            cell = max(4.0 * ayar.kiris_en_max, 4.0 * tol, 1e-12)
+            grid, wide, boxes = {}, [], []
+            for index, (a, b, _) in enumerate(groups):
+                box = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+                boxes.append(box)
+                gx0, gy0 = math.floor(box[0] / cell), math.floor(box[1] / cell)
+                gx1, gy1 = math.floor(box[2] / cell), math.floor(box[3] / cell)
+                if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
+                    wide.append(index)
+                    continue
+                for gx in range(gx0, gx1 + 1):
+                    for gy in range(gy0, gy1 + 1):
+                        grid.setdefault((gx, gy), []).append(index)
+            witness_grid_state.update(groups=groups, cell=cell, grid=grid, wide=wide, boxes=boxes)
+        cell, grid, boxes = witness_grid_state["cell"], witness_grid_state["grid"], witness_grid_state["boxes"]
+        margin = reach + 1e-9 * max(abs(point[0]), abs(point[1]), 1.0)
+        x0, y0, x1, y1 = point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
+        found = set(witness_grid_state["wide"])
+        for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
+            for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
+                found.update(grid.get((gx, gy), ()))
+        return sorted(index for index in found
+                      if boxes[index][0] <= x1 and boxes[index][2] >= x0
+                      and boxes[index][1] <= y1 and boxes[index][3] >= y0)
+
     def section_supported_fragment_continuation(first_index, second_index):
         """Join a short collinear interruption only when a labelled rail pair proves it.
 
@@ -609,7 +640,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             return False
 
         witnesses = set()
-        for other_index, other in enumerate(groups):
+        # Every call scanned every group (G02: 64 764 calls, 55 s). A witness
+        # covers the span to within tol and both of its endpoints lie within
+        # kiris_en_max + tol / 2 of the fragment line, so it passes within
+        # kiris_en_max + 2 * tol of the span's first point. Only groups whose
+        # box reaches that neighbourhood are tested; the exact tests below
+        # are unchanged and the witness count does not depend on order.
+        start_point = (p[0] + u[0] * span_low, p[1] + u[1] * span_low)
+        for other_index in witness_groups_near(start_point, ayar.kiris_en_max + 3 * tol):
+            other = groups[other_index]
             if other_index in (first_index, second_index):
                 continue
             other_layer_index = other[2][0]
@@ -3822,12 +3861,41 @@ def _merdiven_baglam_kaniti(msp, candidate, selected_layers, tolerance, source_h
 
     boundary_handles = {entity.dxf.handle for entity, *_ in boundary_lines}
     sine_limit = math.sin(math.radians(1.0))
+
+    # Every boundary scanned every source line (G02: 9 599 candidates, 90 s).
+    # A riser needs an endpoint within 2 * tolerance of the boundary segment,
+    # so that endpoint lies in the boundary's box widened by 2 * tolerance
+    # (plus a rounding margin). Lines are taken in source order; the exact
+    # tests below are unchanged.
+    endpoint_index = source_index.get("_uc_noktasi_indeksi")
+    if endpoint_index is None:
+        by_x = sorted((point[0], point[1], position)
+                      for position, (_, a, b, _) in enumerate(all_lines) for point in (a, b))
+        by_y = sorted((point[1], point[0], position)
+                      for position, (_, a, b, _) in enumerate(all_lines) for point in (a, b))
+        endpoint_index = (by_x, [item[0] for item in by_x], by_y, [item[0] for item in by_y])
+        source_index["_uc_noktasi_indeksi"] = endpoint_index
+    by_x, keys_x, by_y, keys_y = endpoint_index
+
+    def lines_near(start, end):
+        scale = max(abs(start[0]), abs(start[1]), abs(end[0]), abs(end[1]), 1.0)
+        reach = tolerance * 2 + max(tolerance, scale) * 1e-9
+        x0, x1 = min(start[0], end[0]) - reach, max(start[0], end[0]) + reach
+        y0, y1 = min(start[1], end[1]) - reach, max(start[1], end[1]) + reach
+        if x1 - x0 <= y1 - y0:
+            hits = {position for _, other, position
+                    in by_x[bisect_left(keys_x, x0):bisect_right(keys_x, x1)] if y0 <= other <= y1}
+        else:
+            hits = {position for _, other, position
+                    in by_y[bisect_left(keys_y, y0):bisect_right(keys_y, y1)] if x0 <= other <= x1}
+        return [all_lines[position] for position in sorted(hits)]
+
     patterns = []
     for boundary, start, end, boundary_length in boundary_lines:
         ux = (end[0] - start[0]) / boundary_length
         uy = (end[1] - start[1]) / boundary_length
         attached = []
-        for rung, a, b, rung_length in all_lines:
+        for rung, a, b, rung_length in lines_near(start, end):
             if rung.dxf.handle in boundary_handles or rung.dxf.handle in analysis_handles:
                 continue
             if rung_length <= tolerance:
@@ -4132,13 +4200,33 @@ def _hatil_baglam_kaniti(candidate, source_index, olcek_modeli, source_handle):
     source_handles = {str(value) for value in candidate.get("kaynak_handle", []) if value}
     if len(source_handles) < 2:
         return None
+    # Without any HATIL note in the region no candidate can match below; the
+    # function has no side effects, so returning here changes nothing.
+    has_note = source_index.get("_hatil_notu_var")
+    if has_note is None:
+        has_note = any(context == "HATIL" for *_, context in source_index["texts"])
+        source_index["_hatil_notu_var"] = has_note
+    if not has_note:
+        return None
     def resolved_handle(entity):
         try:
             return str(source_handle(entity.dxf.get("handle", "")) or "")
         except (AttributeError, TypeError, ValueError):
             return ""
-    selected = [record for record in source_index["lines"]
-                if resolved_handle(record[0]) in source_handles]
+    # Resolving every source line's handle for every candidate cost 26 million
+    # calls on G02. The map is built once per source_handle function; records
+    # are returned in source order, as the old full scan did.
+    cached = source_index.get("_cozulmus_handle_haritasi")
+    if cached is None or cached[0] is not source_handle:
+        by_handle = {}
+        for position, record in enumerate(source_index["lines"]):
+            by_handle.setdefault(resolved_handle(record[0]), []).append((position, record))
+        cached = (source_handle, by_handle)
+        source_index["_cozulmus_handle_haritasi"] = cached
+    by_handle = cached[1]
+    selected = [record for _, record in sorted(
+        (item for handle in source_handles for item in by_handle.get(handle, ())),
+        key=lambda item: item[0])]
     if len(selected) < 2:
         return None
 

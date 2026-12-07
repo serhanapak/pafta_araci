@@ -32,6 +32,7 @@ import ezdxf
 from ezdxf import colors
 from ezdxf.path import make_path
 from gui import dil as arayuz_dili
+from gui import kontrol as kontrol_deposu
 from gui.dil import _t, _tf
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
@@ -68,6 +69,7 @@ from PySide6.QtWidgets import (
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
+    QHeaderView,
     QToolBar,
     QTreeWidget,
     QTreeWidgetItem,
@@ -1543,6 +1545,8 @@ class AnalysisWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
     cancelled = Signal()
+    # Engine stage key (pafta.kat ILERLEME_ASAMALARI), emitted from the worker thread.
+    stage = Signal(str)
 
     def __init__(self, source: str, region: tuple[float, float, float, float], unit: str | None,
                  parent=None, calibration=None, secimler=None, tahmini_aks_uret=False,
@@ -1607,6 +1611,7 @@ class AnalysisWorker(QThread):
                             dwg_okuyucu=None if self.parsed_document is not None else reader,
                             kalibrasyon_sonucu=self.calibration,
                             iptal_kontrol=lambda: self.cancel_requested,
+                            ilerleme=self.stage.emit,
                             kaynak_belge=self.parsed_document,
                             kapsam_onayli=self.whole_plan,
                             kaynak_belge_ozeti=self.reader_summary,
@@ -2072,6 +2077,7 @@ class MainWindow(QMainWindow):
         self.view.calibration_hover_callback = self._calibration_snap_hover
         self.scene.selectionChanged.connect(self._analysis_graphic_selected)
         self._busy_text = ""
+        self._busy_stage = ""
         self._busy_started = 0.0
         self._busy_timer = QTimer(self)
         self._busy_timer.setInterval(1000)
@@ -2173,9 +2179,13 @@ class MainWindow(QMainWindow):
             self.results_dock.setMaximumHeight(
                 max(120, min(320, int(screen.availableGeometry().height() * 0.36)))
             )
-        self.results_table = QTableWidget(0, 5)
-        self.results_table.setHorizontalHeaderLabels([_t("Category"), _t("Result"), _t("Evidence"), _t("Source handle"), _t("Details")])
-        self.results_table.horizontalHeader().setStretchLastSection(True)
+        self.results_table = QTableWidget(0, 6)
+        self.results_table.setHorizontalHeaderLabels([_t("Category"), _t("Result"), _t("Evidence"), _t("Source handle"), _t("Details"), _t("Check")])
+        self.results_table.horizontalHeader().setStretchLastSection(False)
+        self.results_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self.results_table.setColumnWidth(5, 70)
+        self.results_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.results_table.customContextMenuRequested.connect(self._results_context_menu)
         self.results_table.verticalHeader().setVisible(False)
         self.results_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.results_table.setAlternatingRowColors(True)
@@ -2213,7 +2223,19 @@ class MainWindow(QMainWindow):
         self.results_filter.setPlaceholderText(_t("Search results: label, class, handle… (Ctrl+F)"))
         self.results_filter.setClearButtonEnabled(True)
         self.results_filter.textChanged.connect(self._filter_results)
-        results_layout.addWidget(self.results_filter)
+        filter_row = QHBoxLayout()
+        filter_row.setContentsMargins(0, 0, 0, 0)
+        filter_row.setSpacing(4)
+        filter_row.addWidget(self.results_filter, 1)
+        self.previous_uncertain_button = QPushButton(_t("◀ Previous uncertain"), results_panel)
+        self.previous_uncertain_button.setToolTip(_t("Go to the previous uncertain item (Shift+F3)"))
+        self.previous_uncertain_button.clicked.connect(lambda: self._go_to_uncertain(-1))
+        self.next_uncertain_button = QPushButton(_t("Next uncertain ▶"), results_panel)
+        self.next_uncertain_button.setToolTip(_t("Go to the next uncertain item (F3)"))
+        self.next_uncertain_button.clicked.connect(lambda: self._go_to_uncertain(1))
+        filter_row.addWidget(self.previous_uncertain_button)
+        filter_row.addWidget(self.next_uncertain_button)
+        results_layout.addLayout(filter_row)
         results_layout.addWidget(self.results_table)
         self.results_dock.setWidget(results_panel)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.results_dock)
@@ -2351,6 +2373,23 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _checked=False, code=code: self._choose_design_code(code))
             code_menu.addAction(action)
             self.design_code_actions[code] = action
+
+        analysis_menu.addSeparator()
+        next_uncertain = QAction(_t("Next uncertain item"), self)
+        next_uncertain.setShortcut("F3")
+        next_uncertain.triggered.connect(lambda: self._go_to_uncertain(1))
+        analysis_menu.addAction(next_uncertain)
+        previous_uncertain = QAction(_t("Previous uncertain item"), self)
+        previous_uncertain.setShortcut("Shift+F3")
+        previous_uncertain.triggered.connect(lambda: self._go_to_uncertain(-1))
+        analysis_menu.addAction(previous_uncertain)
+        for text, shortcut, state in ((_t("Mark result as correct"), "Ctrl+1", kontrol_deposu.DOGRU),
+                                      (_t("Mark result as wrong"), "Ctrl+2", kontrol_deposu.YANLIS),
+                                      (_t("Clear check mark"), "Ctrl+0", None)):
+            action = QAction(text, self)
+            action.setShortcut(shortcut)
+            action.triggered.connect(lambda _checked=False, state=state: self._mark_current_result(state))
+            analysis_menu.addAction(action)
 
         self.unit_combo = QComboBox()
         self.unit_combo.addItem(_t("Auto (safe)"), None)
@@ -3151,6 +3190,7 @@ class MainWindow(QMainWindow):
         self._analysis_worker.failed.connect(self._analysis_failed)
         self._analysis_worker.cancelled.connect(self._analysis_cancelled)
         self._analysis_worker.finished.connect(self._analysis_finished)
+        self._analysis_worker.stage.connect(self._analysis_stage)
         self.cancel_analysis_action.setEnabled(True)
         self._analysis_worker.start()
         self.statusBar().showMessage(_t("Analysis running in background…"))
@@ -3645,6 +3685,12 @@ class MainWindow(QMainWindow):
             if column == 0:
                 item.setData(Qt.ItemDataRole.UserRole, properties or {})
             self.results_table.setItem(row, column, item)
+        check_item = QTableWidgetItem("")
+        check_item.setData(Qt.ItemDataRole.UserRole, overlay_category or "")
+        check_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.results_table.setItem(row, 5, check_item)
+        self._show_check_mark(row, self._saved_checks().get(
+            kontrol_deposu.anahtar(overlay_category or "", str(source))))
         if overlay_path is not None and not overlay_path.isEmpty() and overlay_category:
             key = f"analysis-row-{row}"
             graphic = AnalysisGraphic(overlay_path, key, overlay_category, _analysis_color(overlay_category))
@@ -3699,6 +3745,114 @@ class MainWindow(QMainWindow):
         self.scene.clearSelection()
         graphic.setSelected(True)
         self._fit_view_to_bounds(graphic.sceneBoundingRect(), padding_ratio=0.12)
+
+    # ------------------------------------------------------------ check marks
+    def _check_store(self) -> "kontrol_deposu.KontrolDeposu":
+        store = getattr(self, "_kontrol_deposu", None)
+        if store is None:
+            store = kontrol_deposu.KontrolDeposu()
+            self._kontrol_deposu = store
+        return store
+
+    def _saved_checks(self) -> dict[str, str]:
+        digest = getattr(self, "_source_sha256", None)
+        cache = getattr(self, "_check_cache", None)
+        if cache is None or cache[0] != digest:
+            cache = (digest, self._check_store().isaretler(digest) if digest else {})
+            self._check_cache = cache
+        return cache[1]
+
+    def _show_check_mark(self, row: int, state: str | None) -> None:
+        item = self.results_table.item(row, 5)
+        if item is None:
+            return
+        if state == kontrol_deposu.DOGRU:
+            item.setText("✓")
+            item.setForeground(QColor("#2e9d4f"))
+            item.setToolTip(_t("You marked this result as correct"))
+        elif state == kontrol_deposu.YANLIS:
+            item.setText("✗")
+            item.setForeground(QColor("#d64545"))
+            item.setToolTip(_t("You marked this result as wrong"))
+        else:
+            item.setText("")
+            item.setToolTip(_t("Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong"))
+
+    def _mark_current_result(self, state: str | None) -> None:
+        """Save the user's check of the selected result row (None clears it)."""
+        row = self.results_table.currentRow()
+        if row < 0 or self.results_table.item(row, 5) is None:
+            self.statusBar().showMessage(_t("Select a result row first"), 6000)
+            return
+        handle = (self.results_table.item(row, 3).text() or "").strip()
+        digest = getattr(self, "_source_sha256", None)
+        if not handle or not digest:
+            self.statusBar().showMessage(_t("This row has no source handle; it cannot be marked"), 8000)
+            return
+        category = str(self.results_table.item(row, 5).data(Qt.ItemDataRole.UserRole) or "")
+        try:
+            self._check_store().isaretle(digest, category, handle, state)
+        except OSError as exc:
+            self.statusBar().showMessage(_tf("The check could not be saved: {0}", exc), 10000)
+            return
+        self._check_cache = None
+        self._show_check_mark(row, state)
+        marks = self._saved_checks()
+        self.statusBar().showMessage(_tf("Checked results in this drawing: {0} correct, {1} wrong",
+                                         sum(1 for v in marks.values() if v == kontrol_deposu.DOGRU),
+                                         sum(1 for v in marks.values() if v == kontrol_deposu.YANLIS)), 8000)
+
+    def _results_context_menu(self, position) -> None:
+        row = self.results_table.rowAt(position.y())
+        if row < 0:
+            return
+        self.results_table.setCurrentCell(row, 0)
+        self.results_table.selectRow(row)
+        from PySide6.QtWidgets import QMenu
+
+        menu = QMenu(self.results_table)
+        correct = menu.addAction(_t("Mark as correct (Ctrl+1)"))
+        wrong = menu.addAction(_t("Mark as wrong (Ctrl+2)"))
+        clear = menu.addAction(_t("Clear check mark (Ctrl+0)"))
+        chosen = menu.exec(self.results_table.viewport().mapToGlobal(position))
+        if chosen is correct:
+            self._mark_current_result(kontrol_deposu.DOGRU)
+        elif chosen is wrong:
+            self._mark_current_result(kontrol_deposu.YANLIS)
+        elif chosen is clear:
+            self._mark_current_result(None)
+
+    _UNCERTAIN_CATEGORIES = frozenset({"uncertain", "walls_uncertain", "vertical_uncertain"})
+
+    def _uncertain_rows(self) -> list[int]:
+        """Visible result rows whose overlay is an uncertain category, in table order."""
+        rows = []
+        for row in range(self.results_table.rowCount()):
+            if self.results_table.isRowHidden(row):
+                continue
+            graphic = self._analysis_graphics.get(self._analysis_row_graphics.get(row, ""))
+            if graphic is not None and graphic.category in self._UNCERTAIN_CATEGORIES:
+                rows.append(row)
+        return rows
+
+    def _go_to_uncertain(self, step: int) -> None:
+        """Select and zoom to the next (step 1) or previous (step -1) uncertain row."""
+        rows = self._uncertain_rows()
+        if not rows:
+            self.statusBar().showMessage(_t("No uncertain items in the results"), 6000)
+            return
+        current = self.results_table.currentRow()
+        if step > 0:
+            target = next((row for row in rows if row > current), rows[0])
+        else:
+            target = next((row for row in reversed(rows) if row < current), rows[-1])
+        self.results_dock.show()
+        self.results_table.setCurrentCell(target, 0)
+        self.results_table.selectRow(target)
+        self.results_table.scrollToItem(self.results_table.item(target, 0))
+        self._result_row_selected(target, 0)
+        self.statusBar().showMessage(
+            _tf("Uncertain item {0} of {1}", rows.index(target) + 1, len(rows)), 8000)
 
     def _zoom_to_result_row(self, row: int, column: int):
         self._result_row_selected(row, column)
@@ -4228,19 +4382,33 @@ class MainWindow(QMainWindow):
     def _busy_start(self, text: str) -> None:
         """Show elapsed seconds so a long read or analysis never looks frozen."""
         self._busy_text = text
+        self._busy_stage = ""
         self._busy_started = time.monotonic()
         self._busy_timer.start()
 
     def _busy_stop(self) -> None:
         self._busy_timer.stop()
         self._busy_text = ""
+        self._busy_stage = ""
+
+    def _analysis_stage(self, key: str) -> None:
+        """Name the engine stage in the status bar (unknown keys are ignored)."""
+        label = _analysis_stage_label(key)
+        if label and self._busy_text:
+            self._busy_stage = label
+            self._busy_tick()
 
     def _busy_tick(self) -> None:
         if not self._busy_text:
             self._busy_timer.stop()
             return
         elapsed = int(time.monotonic() - self._busy_started)
-        self.statusBar().showMessage(_tf("{0} {1} s", self._busy_text, elapsed))
+        clock = _tf("{0} s", elapsed) if elapsed < 60 else _tf("{0} min {1} s", elapsed // 60, elapsed % 60)
+        stage = getattr(self, "_busy_stage", "")
+        if stage:
+            self.statusBar().showMessage(_tf("{0} · {1} · {2}", self._busy_text, stage, clock))
+        else:
+            self.statusBar().showMessage(_tf("{0} {1}", self._busy_text, clock))
 
     def _filter_results(self, text: str) -> None:
         needle = (text or "").strip().replace("İ", "i").casefold()
@@ -4316,7 +4484,7 @@ class MainWindow(QMainWindow):
         self._show_help_page(_t("Keyboard and mouse"), _shortcuts_html(_t(
             "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\n"
             "Middle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\n"
-            "Double-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit")))
+            "Double-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit")))
 
     def _restore_window_state(self) -> None:
         try:
@@ -4596,6 +4764,11 @@ _FRIENDLY_CODES = {
 }
 
 
+# A keyboard key as printed in the shortcut list: optional modifiers, then a
+# letter, a function key, Esc or a zoom sign. Mouse actions are not keys.
+_KEYCAP = re.compile(r"(?:(?:Ctrl|Strg|Shift|Alt|Cmd)\+)*(?:[A-Z]|F\d{1,2}|Esc|[+\-−])")
+
+
 def _shortcuts_html(text: str) -> str:
     """Two-column table from 'KEY  action' lines (two spaces separate them)."""
     import html as _html
@@ -4604,10 +4777,15 @@ def _shortcuts_html(text: str) -> str:
     for line in text.splitlines():
         key, _sep, action = line.partition("  ")
         key, action = key.strip(), action.strip()
-        action = action[:1].upper() + action[1:]
-        if len(key) <= 8:
-            key_html = ('<span style="font-family:Menlo,Consolas,monospace; font-weight:600; '
-                        f'background:rgba(127,127,127,0.18);">&nbsp;{_html.escape(key)}&nbsp;</span>')
+        # Turkish dotted i capitalises to İ, not I ("imleçte" -> "İmleçte").
+        first = "İ" if action[:1] == "i" and arayuz_dili.DIL == "tr" else action[:1].upper()
+        action = first + action[1:]
+        parts = key.split(" / ")
+        if all(_KEYCAP.fullmatch(part) for part in parts):
+            key_html = " / ".join(
+                '<span style="font-family:Menlo,Consolas,monospace; font-weight:600; '
+                f'background:rgba(127,127,127,0.18);">&nbsp;{_html.escape(part)}&nbsp;</span>'
+                for part in parts)
         else:
             key_html = f"<i>{_html.escape(key)}</i>"
         rows.append(f'<tr><td style="padding:6px 22px 6px 4px;">{key_html}</td>'
@@ -4644,6 +4822,20 @@ def _quick_start_html(text: str, labels: tuple[str, ...]) -> str:
         page += ('<table width="100%" cellpadding="8" style="margin-top:12px;"><tr>'
                  '<td style="background:rgba(127,127,127,0.14);">' + "<br>".join(notes) + "</td></tr></table>")
     return page
+
+
+def _analysis_stage_label(key: str) -> str:
+    """Interface name of an engine progress stage ('' for an unknown key)."""
+    labels = {
+        "okuma": _t("reading the drawing"),
+        "kolon": _t("columns"),
+        "perde": _t("walls"),
+        "kiris": _t("beams"),
+        "dikey": _t("classifying columns and walls"),
+        "aks": _t("axes"),
+        "kayit": _t("writing the result"),
+    }
+    return labels.get(str(key), "")
 
 
 def kullanim_kilavuzu(dil: str) -> str:

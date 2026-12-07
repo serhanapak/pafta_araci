@@ -99,6 +99,8 @@ Vissa Sta4CAD-ritningar namnger lager efter pennummer (PENC1, PENC2…). Där hi
 I resultatpanelen:
 - **Sammanfattning:** antal pelarkandidater, väggtypskandidater, gränsfall, osäkra poster och balkar; status för enhet och skala.
 - **Elementlista:** för varje element beteckning, sektion (kort × lång), förhållande, klass och motivering. Dubbelklicka på en rad för att gå till elementet.
+- **Nästa osäker ▶ / ◀ Föregående osäker** (F3 / Shift+F3): går igenom de osäkra posterna och gränsfallen i tur och ordning och zoomar till var och en. Följ den ordningen vid den manuella granskningen.
+- **Kolumnen Kontroll:** högerklicka på en rad, eller tryck Ctrl+1 / Ctrl+2, för att markera resultatet som **rätt (✓)** eller **fel (✗)**; Ctrl+0 tar bort markeringen. Markeringarna sparas på den här datorn under ritningens fingeravtryck (SHA-256) och visas igen när samma ritning analyseras på nytt. Varken filnamn eller ritningens innehåll sparas.
 - **Iakttagelser:** varningar som enhetskonflikt, omatchad beteckning eller objekt ritade ovanpå varandra.
 - **Överlägg:** resultat för pelare, väggar, balkar och axlar visas eller döljs var för sig. *Visa → Dämpa källritningen bakom resultaten* lyfter fram resultaten.
 
@@ -144,6 +146,8 @@ Förgranskningarna av pelarmått är *inga iakttagelser om bristande överensst�
 | Esc | Avbryt pågående interaktion (områdesval, kalibrering, analys) |
 | Ctrl+F | Sök i resultaten |
 | Dubbelklicka på en rad | Gå till elementet |
+| F3 / Shift+F3 | Nästa / föregående osäkra post |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Markera valt resultat som rätt / fel, ta bort markeringen |
 | F1 | Denna handbok |
 | Ctrl+Q | Avsluta |
 

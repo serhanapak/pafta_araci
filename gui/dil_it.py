@@ -1063,6 +1063,72 @@ IT = {
         "Guida all'uso",
     "Close":
         "Chiudi",
+    "◀ Previous uncertain":
+        "◀ Incerto precedente",
+    "Next uncertain ▶":
+        "Incerto successivo ▶",
+    "Go to the previous uncertain item (Shift+F3)":
+        "Vai all'elemento incerto precedente (Shift+F3)",
+    "Go to the next uncertain item (F3)":
+        "Vai all'elemento incerto successivo (F3)",
+    "Next uncertain item":
+        "Elemento incerto successivo",
+    "Previous uncertain item":
+        "Elemento incerto precedente",
+    "No uncertain items in the results":
+        "Nessun elemento incerto nei risultati",
+    "Uncertain item {0} of {1}":
+        "Elemento incerto {0} di {1}",
+    "{0} s":
+        "{0} s",
+    "{0} min {1} s":
+        "{0} min {1} s",
+    "{0} · {1} · {2}":
+        "{0} · {1} · {2}",
+    "{0} {1}":
+        "{0} {1}",
+    "reading the drawing":
+        "lettura del disegno",
+    "columns":
+        "pilastri",
+    "walls":
+        "pareti",
+    "beams":
+        "travi",
+    "classifying columns and walls":
+        "classificazione di pilastri e pareti",
+    "axes":
+        "assi",
+    "writing the result":
+        "scrittura del risultato",
+    "Check":
+        "Controllo",
+    "You marked this result as correct":
+        "Avete segnato questo risultato come corretto",
+    "You marked this result as wrong":
+        "Avete segnato questo risultato come errato",
+    "Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong":
+        "Non ancora controllato: clic destro, oppure Ctrl+1 corretto / Ctrl+2 errato",
+    "Select a result row first":
+        "Scegliete prima una riga di risultato",
+    "This row has no source handle; it cannot be marked":
+        "Questa riga non ha un handle sorgente; non può essere segnata",
+    "The check could not be saved: {0}":
+        "Impossibile salvare il controllo: {0}",
+    "Checked results in this drawing: {0} correct, {1} wrong":
+        "Risultati controllati in questo disegno: {0} corretti, {1} errati",
+    "Mark as correct (Ctrl+1)":
+        "Segna come corretto (Ctrl+1)",
+    "Mark as wrong (Ctrl+2)":
+        "Segna come errato (Ctrl+2)",
+    "Clear check mark (Ctrl+0)":
+        "Togli il segno di controllo (Ctrl+0)",
+    "Mark result as correct":
+        "Segna il risultato come corretto",
+    "Mark result as wrong":
+        "Segna il risultato come errato",
+    "Clear check mark":
+        "Togli il segno di controllo",
     "Quick start…":
         "Guida rapida…",
     "Quick start":
@@ -1071,12 +1137,10 @@ IT = {
         "Tastiera e mouse…",
     "Keyboard and mouse":
         "Tastiera e mouse",
-    "{0} {1} s":
-        "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Aprire un DXF o DWG (Ctrl+O, File recenti, o trascinarlo sulla finestra). La sorgente non viene mai modificata.\n2. Se la tavola contiene più piante, sceglierne una nell'elenco Pianta; altrimenti usare 1 · Scegli l'area e tracciare un rettangolo attorno a una pianta. Un file con una sola pianta può usare Tutto il disegno = una pianta.\n3. Premere 2 · Analizza l'area. Se l'unità non è chiara (ad es. una tavola 1/50 disegnata in metri carta), il programma propone la scala letta dalle etichette dei pilastri; accettarla solo se corrisponde al cartiglio.\n4. Leggere prima la riga Riepilogo. Doppio clic su una riga di risultato per ingrandire l'elemento; Ctrl+F cerca nei risultati.\n5. File → Esporta l'elenco degli elementi (CSV) dà un foglio di calcolo; Esporta il DXF di analisi dà il disegno annotato.\n\nOgni classe è un candidato trovato da geometria ed etichette; un ingegnere la verifica prima dell'uso.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
-        "Ctrl+O  apri disegno\nF  adatta il disegno\n+ / −  zoom\nRotella  zoom sul puntatore\nTrascinamento col tasto centrale  sposta la vista\nEsc  annulla l'interazione in corso\nCtrl+F  cerca nei risultati\nDoppio clic su un risultato  ingrandisci l'elemento\nF1  guida all'uso\nCtrl+Q  esci",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  apri disegno\nF  adatta il disegno\n+ / −  zoom\nRotella  zoom sul puntatore\nTrascinamento col tasto centrale  sposta la vista\nEsc  annulla l'interazione in corso\nCtrl+F  cerca nei risultati\nDoppio clic su un risultato  ingrandisci l'elemento\nF3 / Shift+F3  elemento incerto successivo / precedente\nCtrl+1 / Ctrl+2 / Ctrl+0  segna il risultato corretto / errato, togli il segno\nF1  guida all'uso\nCtrl+Q  esci",
     "Show only this layer":
         "Mostra solo questo layer",
     "Show only these {0} layers":

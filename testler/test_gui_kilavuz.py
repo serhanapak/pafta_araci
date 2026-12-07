@@ -95,3 +95,92 @@ def test_qt_standard_buttons_follow_the_interface_language(qapp, kod, iptal):
         assert kutu.button(QDialogButtonBox.StandardButton.Cancel).text() == iptal
     finally:
         _install_qt_translation("en")
+
+
+def test_shortcut_keys_and_mouse_actions_are_told_apart():
+    from gui.app import _shortcuts_html
+
+    sayfa = _shortcuts_html("F3 / Shift+F3  next\nMausrad  zoom\n+ / −  zoom")
+    satirlar = sayfa.split("<tr>")[1:]
+    assert "<i>" not in satirlar[0] and satirlar[0].count("<span") == 2
+    assert "<i>Mausrad</i>" in satirlar[1]
+    assert "<i>" not in satirlar[2]
+
+
+def test_next_uncertain_walks_uncertain_rows_and_wraps(qapp):
+    from PySide6.QtGui import QPainterPath
+
+    window = MainWindow()
+    try:
+        yol = QPainterPath()
+        yol.addRect(0, 0, 10, 10)
+        for kategori in ("columns", "uncertain", "beams", "walls_uncertain", "uncertain"):
+            window._append_result_row("k", "r", "s", "h", "d", overlay_path=yol, overlay_category=kategori)
+        gidilen = []
+        for _ in range(4):
+            window._go_to_uncertain(1)
+            gidilen.append(window.results_table.currentRow())
+        assert gidilen == [1, 3, 4, 1]
+        window._go_to_uncertain(-1)
+        assert window.results_table.currentRow() == 4
+        window.results_table.setRowHidden(3, True)
+        window.results_table.setCurrentCell(1, 0)
+        window._go_to_uncertain(1)
+        assert window.results_table.currentRow() == 4
+    finally:
+        window.close()
+
+
+def test_status_bar_names_the_engine_stage(qapp):
+    window = MainWindow()
+    try:
+        window._busy_start("Analysis running in background…")
+        window._busy_started -= 75
+        window._analysis_stage("kiris")
+        mesaj = window.statusBar().currentMessage()
+        assert "beams" in mesaj and "1 min 15 s" in mesaj
+        window._analysis_stage("bilinmeyen")
+        assert "beams" in window.statusBar().currentMessage()
+        window._busy_stop()
+    finally:
+        window.close()
+
+
+def test_check_marks_are_saved_per_drawing_and_restored(qapp, tmp_path):
+    from gui import kontrol
+
+    window = MainWindow()
+    try:
+        window._kontrol_deposu = kontrol.KontrolDeposu(tmp_path / "k.json")
+        window._source_sha256 = "a" * 64
+        window._append_result_row("k", "r", "s", "1F2", "d", overlay_category="columns")
+        window._append_result_row("k", "r", "s", "", "d", overlay_category="columns")
+        window.results_table.setCurrentCell(0, 0)
+        window._mark_current_result(kontrol.YANLIS)
+        assert window.results_table.item(0, 5).text() == "✗"
+        window.results_table.setCurrentCell(1, 0)
+        window._mark_current_result(kontrol.DOGRU)  # no handle: not saved
+        assert window.results_table.item(1, 5).text() == ""
+        yeniden = kontrol.KontrolDeposu(tmp_path / "k.json")
+        assert yeniden.isaretler("a" * 64) == {"columns|1F2": kontrol.YANLIS}
+        assert yeniden.isaretler("b" * 64) == {}
+        window.results_table.setRowCount(0)
+        window._check_cache = None
+        window._append_result_row("k", "r", "s", "1F2", "d", overlay_category="columns")
+        assert window.results_table.item(0, 5).text() == "✗"
+        window.results_table.setCurrentCell(0, 0)
+        window._mark_current_result(None)
+        assert kontrol.KontrolDeposu(tmp_path / "k.json").isaretler("a" * 64) == {}
+    finally:
+        window.close()
+
+
+def test_check_store_ignores_a_damaged_file(tmp_path):
+    from gui import kontrol
+
+    yol = tmp_path / "k.json"
+    yol.write_text("{bozuk", encoding="utf-8")
+    depo = kontrol.KontrolDeposu(yol)
+    assert depo.isaretler("x") == {}
+    depo.isaretle("x", "beams", "AB", kontrol.DOGRU)
+    assert kontrol.KontrolDeposu(yol).isaretler("x") == {"beams|AB": kontrol.DOGRU}

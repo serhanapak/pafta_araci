@@ -1180,6 +1180,72 @@ TR = {
         "Kullanım kılavuzu",
     "Close":
         "Kapat",
+    "◀ Previous uncertain":
+        "◀ Önceki belirsiz",
+    "Next uncertain ▶":
+        "Sonraki belirsiz ▶",
+    "Go to the previous uncertain item (Shift+F3)":
+        "Önceki belirsiz kayda git (Shift+F3)",
+    "Go to the next uncertain item (F3)":
+        "Sonraki belirsiz kayda git (F3)",
+    "Next uncertain item":
+        "Sonraki belirsiz kayıt",
+    "Previous uncertain item":
+        "Önceki belirsiz kayıt",
+    "No uncertain items in the results":
+        "Sonuçlarda belirsiz kayıt yok",
+    "Uncertain item {0} of {1}":
+        "Belirsiz kayıt {0} / {1}",
+    "{0} s":
+        "{0} sn",
+    "{0} min {1} s":
+        "{0} dk {1} sn",
+    "{0} · {1} · {2}":
+        "{0} · {1} · {2}",
+    "{0} {1}":
+        "{0} {1}",
+    "reading the drawing":
+        "çizim okunuyor",
+    "columns":
+        "kolonlar",
+    "walls":
+        "perdeler",
+    "beams":
+        "kirişler",
+    "classifying columns and walls":
+        "kolon ve perdeler sınıflandırılıyor",
+    "axes":
+        "akslar",
+    "writing the result":
+        "sonuç yazılıyor",
+    "Check":
+        "Kontrol",
+    "You marked this result as correct":
+        "Bu sonucu doğru olarak işaretlediniz",
+    "You marked this result as wrong":
+        "Bu sonucu yanlış olarak işaretlediniz",
+    "Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong":
+        "Henüz kontrol edilmedi: sağ tıklayın ya da Ctrl+1 doğru / Ctrl+2 yanlış",
+    "Select a result row first":
+        "Önce bir sonuç satırı seçin",
+    "This row has no source handle; it cannot be marked":
+        "Bu satırın kaynak handle'ı yok; işaretlenemez",
+    "The check could not be saved: {0}":
+        "Kontrol kaydedilemedi: {0}",
+    "Checked results in this drawing: {0} correct, {1} wrong":
+        "Bu çizimde kontrol edilen sonuçlar: {0} doğru, {1} yanlış",
+    "Mark as correct (Ctrl+1)":
+        "Doğru olarak işaretle (Ctrl+1)",
+    "Mark as wrong (Ctrl+2)":
+        "Yanlış olarak işaretle (Ctrl+2)",
+    "Clear check mark (Ctrl+0)":
+        "Kontrol işaretini kaldır (Ctrl+0)",
+    "Mark result as correct":
+        "Sonucu doğru olarak işaretle",
+    "Mark result as wrong":
+        "Sonucu yanlış olarak işaretle",
+    "Clear check mark":
+        "Kontrol işaretini kaldır",
     "Quick start…":
         "Hızlı başlangıç…",
     "Quick start":
@@ -1188,12 +1254,10 @@ TR = {
         "Klavye ve fare…",
     "Keyboard and mouse":
         "Klavye ve fare",
-    "{0} {1} s":
-        "{0} {1} s",
     "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
         "1. Bir DXF ya da DWG açın (Ctrl+O, Son açılanlar ya da pencereye sürükleyin). Kaynak dosya hiç değiştirilmez.\n2. Paftada birden çok kat planı varsa Plan listesinden birini seçin; yoksa 1 · Bölge seç ile bir kat planının çevresine dikdörtgen çizin. Tek planlı dosyada Tüm çizim = tek plan kullanılabilir.\n3. 2 · Bölgeyi analiz et'e basın. Birim belirsizse (ör. kağıt metresinde çizilmiş 1/50 pafta) program kolon yazılarından okuduğu ölçeği önerir; yalnız antetteki ölçekle uyuyorsa kabul edin.\n4. Önce Özet satırını okuyun. Bir sonuç satırına çift tıklayınca o elemana yakınlaşır; Ctrl+F sonuçlarda arar.\n5. Dosya → Eleman listesini dışa aktar (CSV) tablo verir; Analiz DXF'ini dışa aktar işaretli çizimi verir.\n\nHer sınıf geometri ve etiketlerden bulunmuş bir adaydır; kullanmadan önce mühendis kontrol eder.",
-    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF1  user guide\nCtrl+Q  quit":
-        "Ctrl+O  çizim aç\nF  çizimi sığdır\n+ / −  yakınlaştır / uzaklaştır\nFare tekerleği  imleçte yakınlaştır\nOrta tuşla sürükle  kaydır\nEsc  geçerli etkileşimi iptal et\nCtrl+F  sonuçlarda ara\nSonuca çift tıkla  elemana yakınlaş\nF1  kullanım kılavuzu\nCtrl+Q  çık",
+    "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
+        "Ctrl+O  çizim aç\nF  çizimi sığdır\n+ / −  yakınlaştır / uzaklaştır\nFare tekerleği  imleçte yakınlaştır\nOrta tuşla sürükle  kaydır\nEsc  geçerli etkileşimi iptal et\nCtrl+F  sonuçlarda ara\nSonuca çift tıkla  elemana yakınlaş\nF3 / Shift+F3  sonraki / önceki belirsiz kayıt\nCtrl+1 / Ctrl+2 / Ctrl+0  sonucu doğru / yanlış işaretle, işareti kaldır\nF1  kullanım kılavuzu\nCtrl+Q  çık",
     "Show only this layer":
         "Yalnız bu katmanı göster",
     "Show only these {0} layers":

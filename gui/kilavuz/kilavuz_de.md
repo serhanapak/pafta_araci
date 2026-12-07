@@ -99,6 +99,8 @@ Manche Sta4CAD-Pläne benennen Layer nach Stiftnummer (PENC1, PENC2…). Dort fi
 Im Ergebnisbereich:
 - **Zusammenfassung:** Zahl der Stützenkandidaten, Wandtypkandidaten, Grenzfälle, unklaren Einträge und Balken; Status von Einheit und Maßstab.
 - **Bauteilliste:** je Bauteil Beschriftung, Querschnitt (kurz × lang), Verhältnis, Klasse und Begründung. Doppelklick auf eine Zeile springt zum Bauteil.
+- **Nächster unklarer ▶ / ◀ Vorheriger unklarer** (F3 / Shift+F3): geht der Reihe nach durch die unklaren Einträge und Grenzfälle und zoomt jeweils dorthin. Für die Prüfung von Hand dieser Reihenfolge folgen.
+- **Spalte Prüfung:** Rechtsklick auf eine Zeile oder Ctrl+1 / Ctrl+2 markiert das Ergebnis als **richtig (✓)** oder **falsch (✗)**; Ctrl+0 entfernt die Marke. Die Marken werden auf diesem Rechner unter dem Fingerabdruck der Zeichnung (SHA-256) gespeichert und erscheinen wieder, wenn dieselbe Zeichnung erneut analysiert wird. Dateiname und Zeichnungsinhalt werden nicht gespeichert.
 - **Befunde:** Warnungen wie Einheitenkonflikt, nicht zugeordnete Beschriftung oder übereinander gezeichnete Objekte.
 - **Überlagerungen:** Ergebnisse für Stützen, Wände, Balken und Achsen lassen sich einzeln ein- und ausblenden. *Ansicht → Quellzeichnung hinter den Ergebnissen abblenden* hebt die Ergebnisse hervor.
 
@@ -144,6 +146,8 @@ Die Vorprüfungen der Stützenmaße sind *keine Feststellung einer Nichteinhaltu
 | Esc | Aktuelle Interaktion abbrechen (Bereichswahl, Kalibrierung, Analyse) |
 | Ctrl+F | Ergebnisse durchsuchen |
 | Doppelklick auf eine Zeile | Zum Bauteil zoomen |
+| F3 / Shift+F3 | Nächster / vorheriger unklarer Eintrag |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Gewähltes Ergebnis richtig / falsch markieren, Marke entfernen |
 | F1 | Dieses Handbuch |
 | Ctrl+Q | Beenden |
 

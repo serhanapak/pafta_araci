@@ -1125,13 +1125,17 @@ def _aciklik_fiziksel(koordinatlar, ayar):
     return [round(float(donustur(b - a)), 1) for a, b in zip(koordinatlar, koordinatlar[1:])]
 
 
+# Progress stage keys reported through KatPaftasi(ilerleme=...), in order.
+ILERLEME_ASAMALARI = ("okuma", "kolon", "kiris", "perde", "dikey", "kayit", "aks")
+
+
 class KatPaftasi:
     """
     Statik kat planı DXF çizimini temsil eden ve analiz, temizleme ve
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None):
         self.dosya_yolu = Path(dosya_yolu)
         # Design-code profile of the prescreen thresholds (pafta/yonetmelik.py);
         # None is TBDY 2018. Validated first so a typo fails before any reading.
@@ -1147,6 +1151,10 @@ class KatPaftasi:
         self.kalibrasyon_sonucu = kalibrasyon_sonucu
         self.analiz_bolgesi = bolge_dogrula(analiz_bolgesi) if analiz_bolgesi is not None else None
         self.iptal_kontrol = iptal_kontrol
+        # Optional progress callback: called with a stage key from
+        # ILERLEME_ASAMALARI. It only reports; its errors never stop analysis.
+        self.ilerleme = ilerleme
+        self._ilerle("okuma")
         self.aks_etiket_katman_profili = dict(aks_etiket_katman_profili or {})
         self.olcek_modeli: OlcekModeli | None = None
         if kalibrasyon_sonucu is not None:
@@ -1395,6 +1403,16 @@ class KatPaftasi:
         if getattr(self, "_dwg_tempdir", None) is not None:
             self._dwg_tempdir.cleanup()
             self._dwg_tempdir = None
+
+    def _ilerle(self, asama: str) -> None:
+        """Report a progress stage to the caller; never affects the analysis."""
+        bildir = getattr(self, "ilerleme", None)
+        if bildir is None:
+            return
+        try:
+            bildir(asama)
+        except Exception:  # noqa: BLE001 - a progress display must not stop analysis
+            pass
 
     def _iptal_kontrol_et(self):
         if self.iptal_kontrol is not None and self.iptal_kontrol():
@@ -1878,6 +1896,7 @@ class KatPaftasi:
                 rapor.bulgular.append(b)
 
         # 1. Kolonları işle
+        self._ilerle("kolon")
         kolon_sonuc = kolonlari_isle(
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True,
             kaynak_doc=self.kaynak_doc,
@@ -1895,6 +1914,7 @@ class KatPaftasi:
         self._iptal_kontrol_et()
 
         # 2. Kirişleri işle
+        self._ilerle("kiris")
         kiris_sonuc = kirisleri_isle(
             self.doc,
             self.msp,
@@ -1948,6 +1968,7 @@ class KatPaftasi:
         rapor.bulgular.extend(kiris_sonuc.bulgular)
 
         # 2b. Perde duvarları işle
+        self._ilerle("perde")
         perde_sonuc = perdeleri_isle(
             self.doc, self.msp, self.perde_katmanlari, self.ayar, duzelt=True,
             ortak_katmanlar=self.kolon_katmanlari,
@@ -1967,6 +1988,7 @@ class KatPaftasi:
         rapor.bulgular.extend(perde_sonuc.bulgular)
         self._iptal_kontrol_et()
 
+        self._ilerle("dikey")
         rapor.dikey_elemanlar = _dikey_siniflandir(self.doc, kolon_sonuc.kolonlar, perde_sonuc.perdeler, self.ayar.birim, bool(self.birim_zorla), self.kolon_katmanlari,
                                                    source_doc=self.kaynak_doc, analiz_bolgesi=self.analiz_bolgesi,
                                                    olcek_modeli=self.ayar.olcek_modeli,
@@ -2042,6 +2064,7 @@ class KatPaftasi:
         )
 
         self._cizim_ici_olculeri_ekle(rapor)
+        self._ilerle("kayit")
         guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
         bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
@@ -2055,6 +2078,7 @@ class KatPaftasi:
     def _aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
+        self._ilerle("aks")
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
         yeni_rapor = self.son_rapor is None

@@ -99,6 +99,8 @@ Certaines planches Sta4CAD nomment les calques d'après le numéro de plume (PEN
 Dans le panneau des résultats :
 - **Résumé :** nombres de poteaux candidats, de types de voile candidats, de cas limites, d'éléments incertains et de poutres ; état de l'unité et de l'échelle.
 - **Liste des éléments :** pour chaque élément l'étiquette, la section (petit × grand), le rapport, la classe et le motif. Un double-clic sur une ligne mène à l'élément.
+- **Incertain suivant ▶ / ◀ Incertain précédent** (F3 / Shift+F3) : parcourt un à un les éléments incertains et les cas limites et zoome sur chacun. Suivez cet ordre pour la vérification manuelle.
+- **Colonne Contrôle :** clic droit sur une ligne, ou Ctrl+1 / Ctrl+2, pour marquer le résultat **correct (✓)** ou **faux (✗)** ; Ctrl+0 efface la marque. Les marques sont enregistrées sur cet ordinateur sous l'empreinte du dessin (SHA-256) et réapparaissent quand le même dessin est analysé à nouveau. Ni le nom du fichier ni le contenu du dessin ne sont enregistrés.
 - **Constats :** avertissements comme un conflit d'unité, une étiquette non associée ou des objets dessinés l'un sur l'autre.
 - **Superpositions :** les résultats des poteaux, voiles, poutres et axes s'affichent ou se masquent séparément. *Affichage → Atténuer le dessin source derrière les résultats* met les résultats en avant.
 
@@ -144,6 +146,8 @@ Les présélections des dimensions de poteaux *ne sont pas des constats de non-c
 | Échap | Annuler l'interaction en cours (choix de zone, étalonnage, analyse) |
 | Ctrl+F | Chercher dans les résultats |
 | Double-clic sur une ligne | Zoomer sur l'élément |
+| F3 / Shift+F3 | Élément incertain suivant / précédent |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Marquer le résultat choisi correct / faux, effacer la marque |
 | F1 | Ce guide |
 | Ctrl+Q | Quitter |
 

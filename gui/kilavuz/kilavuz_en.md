@@ -99,6 +99,8 @@ Some Sta4CAD sheets name layers by pen number (PENC1, PENC2…). On those sheets
 In the results panel:
 - **Summary:** numbers of column candidates, wall-type candidates, boundary reviews, uncertain items and beams; unit and scale status.
 - **Element list:** for each member the label, section (short × long), ratio, class and reason. Double-click a row to go to that member.
+- **Next uncertain ▶ / ◀ Previous uncertain** (F3 / Shift+F3): steps through the uncertain and boundary-review items in turn and zooms the drawing to each. Use this order for the manual check.
+- **Check column:** right-click a row, or press Ctrl+1 / Ctrl+2, to mark the result **correct (✓)** or **wrong (✗)**; Ctrl+0 clears the mark. Marks are stored on this computer under the drawing's fingerprint (SHA-256) and come back when the same drawing is analysed again. No file name or drawing content is stored.
 - **Findings:** warnings such as a unit conflict, an unmatched label or objects drawn on top of each other.
 - **Overlays:** column, wall, beam and axis results can be shown or hidden separately. *View → Dim source drawing behind results* brings the results forward.
 
@@ -144,6 +146,8 @@ Column size prescreens are *not non-compliance findings*. The member's physical 
 | Esc | Cancel the current interaction (region selection, calibration, analysis) |
 | Ctrl+F | Search results |
 | Double-click a row | Zoom to the member |
+| F3 / Shift+F3 | Next / previous uncertain item |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Mark the selected result correct / wrong, clear the mark |
 | F1 | This guide |
 | Ctrl+Q | Quit |
 

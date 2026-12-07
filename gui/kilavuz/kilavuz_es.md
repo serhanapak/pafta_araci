@@ -101,6 +101,8 @@ Algunos planos de Sta4CAD nombran las capas por número de pluma (PENC1, PENC2�
 En el panel de resultados:
 - **Resumen:** número de pilares candidatos, tipos de muro candidatos, casos límite, elementos inciertos y vigas; estado de la unidad y la escala.
 - **Lista de elementos:** para cada elemento la etiqueta, la sección (corto × largo), la relación, la clase y el motivo. Un doble clic en una fila lleva al elemento.
+- **Incierto siguiente ▶ / ◀ Incierto anterior** (F3 / Shift+F3): recorre uno a uno los elementos inciertos y los casos límite y acerca el dibujo a cada uno. Siga este orden para la revisión manual.
+- **Columna Revisión:** clic derecho en una fila, o Ctrl+1 / Ctrl+2, para marcar el resultado como **correcto (✓)** o **erróneo (✗)**; Ctrl+0 quita la marca. Las marcas se guardan en este ordenador con la huella del dibujo (SHA-256) y vuelven a aparecer cuando se analiza de nuevo el mismo dibujo. No se guardan ni el nombre del archivo ni el contenido del dibujo.
 - **Hallazgos:** avisos como un conflicto de unidad, una etiqueta sin asociar u objetos dibujados uno encima de otro.
 - **Superposiciones:** los resultados de pilares, muros, vigas y ejes se muestran u ocultan por separado. *Ver → Atenuar el dibujo de origen detrás de los resultados* destaca los resultados.
 
@@ -146,6 +148,8 @@ Las preselecciones de dimensiones de pilares *no son hallazgos de incumplimiento
 | Esc | Cancelar la interacción en curso (elección de zona, calibración, análisis) |
 | Ctrl+F | Buscar en los resultados |
 | Doble clic en una fila | Ir al elemento |
+| F3 / Shift+F3 | Elemento incierto siguiente / anterior |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Marcar el resultado elegido correcto / erróneo, quitar la marca |
 | F1 | Esta guía |
 | Ctrl+Q | Salir |
 

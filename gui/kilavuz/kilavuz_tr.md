@@ -99,6 +99,8 @@ Bazı Sta4CAD paftalarında katmanlar kalem numarasına göre adlandırılır (P
 Sonuç panelinde:
 - **Özet:** kolon adayı, perde adayı, sınırda inceleme, belirsiz ve kiriş sayıları; birim ve ölçek durumu.
 - **Eleman listesi:** her eleman için etiket, kesit (kısa × uzun), oran, sınıf ve gerekçe. Satıra çift tıklayınca çizim o elemana gider.
+- **Sonraki belirsiz ▶ / ◀ Önceki belirsiz** (F3 / Shift+F3): belirsiz ve sınır incelemesi gereken kayıtlar arasında sırayla gezer, çizimi o kayda yakınlaştırır. Elle kontrol için bu sırayı izleyin.
+- **Kontrol sütunu:** satıra sağ tıklayıp ya da Ctrl+1 / Ctrl+2 ile sonucu **doğru (✓)** veya **yanlış (✗)** işaretleyin; Ctrl+0 işareti kaldırır. İşaretler bu bilgisayarda, çizimin parmak iziyle (SHA-256) saklanır; aynı çizim yeniden analiz edildiğinde geri gelir. Dosya adı ya da çizim içeriği kaydedilmez.
 - **Bulgular:** birim çelişkisi, eşleşmeyen etiket, aynı yere çizilmiş nesneler gibi uyarılar.
 - **Katman kaplamaları:** kolon, perde, kiriş ve aks sonuçlarının görünürlüğü ayrı ayrı açılıp kapanır. *Görünüm → Sonuçların arkasında kaynak çizimi soluklaştır* sonuçları öne çıkarır.
 
@@ -144,6 +146,8 @@ Kolon boyutu ön kontrolleri *uygunsuzluk kararı değildir*. Elemanın fiziksel
 | Esc | Etkin işlemi (bölge seçimi, kalibrasyon, analiz) iptal et |
 | Ctrl+F | Sonuçlarda ara |
 | Satıra çift tıklama | Elemana yakınlaş |
+| F3 / Shift+F3 | Sonraki / önceki belirsiz kayıt |
+| Ctrl+1 / Ctrl+2 / Ctrl+0 | Seçili sonucu doğru / yanlış işaretle, işareti kaldır |
 | F1 | Bu kılavuz |
 | Ctrl+Q | Çık |
 
