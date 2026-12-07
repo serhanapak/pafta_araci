@@ -1,0 +1,66 @@
+# SCA yol haritası — "vaat ettiği yerde kusursuz" hedefi
+
+Son güncelleme: 2026-12-07 (dal `gt/h01-olcum`, son commit'e bak). Paftalar yalnız kodla anılır.
+Her işi bitirince burada `[x]` yap, tarih ve § numarası ekle. Kurallar: `AGENTS.md`.
+
+**Hedef tanımı.** Program iddia ettiği her şeyi ölçülmüş olarak yapar: GT'li paftalarda dikey
+eleman ve sınıf hatasız; emin olmadığı yerde durur ve nedenini söyler; kaynak dosyaya dokunmaz;
+TR ve AB paftalarında, üç dilde, kurulumu tek tıkla çalışır. "Yüzde 100" bir sayı değil, bu
+listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
+
+## Durum özeti (2026-12-07)
+| Alan | Durum | Kanıt |
+|---|---|---|
+| TR kolon/perde | GT'li 2 paftada hatasız (H01 38/38, P047 25/25) | §25, §27–§28 |
+| TR kiriş | yardımcı düzey; H01 ham 53 doğru / 24 yanlış / 1 kaçan | §25 (yanlılık notu) |
+| 128 pafta | 84 analiz, 44 doğru durma (kat planı değil), 0 kaynak değişimi | §24, §29 |
+| AB paftaları | İspanya 7 paftanın 3'ü koşuyor, 4'ü doğru nedenle duruyor; GT yok | §30 |
+| EN 1998-1 profili | maddeler resmî metinden; Avrupa GT'si yok → deneysel | `pafta/yonetmelik.py` |
+| Arayüz | TR/EN/DE, dil anında değişir; canlı çökme taraması temiz | §29, commit b051743 |
+| Dağıtım | yok (kaynaktan çalışıyor) | — |
+
+## P0: doğruluk ve ölçüm (bunlar olmadan iddia yok)
+- [ ] **E04–E10 GT'si.** Her pafta için kat planındaki kolon sayısı ve ölçüleri. Bağımsız kaynaklar:
+  plandaki `PILAR_REF` etiketleri (P1…Pn), aynı projenin kolon tablosu (E08/E10, "CUADRO DE
+  PILARES"). Kullanıcıya şüpheli yeri kelimeyle tarif et (LISP yok). Kabul: GT dosyası
+  `dogrulama/eurocode_aday_20261207/gt_*.json`, sonuç tablosu §'de.
+- [ ] **E04: etiket ölçeği kesit detayı katmanını seçiyor** (`SEC_CONTORNOS`, kesit konturları).
+  Kolon katmanı `PILAR_RECT` varken plan katmanı tercih edilmeli ya da öneri reddedilmeli.
+  `SEC` kısaltması görünüş eki değil; eklemek 128 paftada ölçülmeli. Kabul: E04 plan kolonlarını
+  `PILAR_RECT`'ten okur; 128 pafta etkisi açıklanmış.
+- [ ] **Sembol kolonlar (E07/E09):** kolonlar 100×100 mm kare, gerçek ölçüler kolon tablosunda.
+  Motor doğru duruyor ama nedeni kullanıcıya açık söylenmeli ("kolonlar sembolik çizilmiş, ölçü
+  tablosu …"). Kabul: durma iletisinde bu neden; test.
+- [ ] **Pafta türü ipucu İspanyolca başlıklarla:** "CUADRO DE PILARES", "DESPIECE", "ARMADO" gibi
+  başlıklar kat planı olmadığını göstermeli (E08/E10 şu an tablo kesitlerini kolon sayıyor). §21'deki
+  mekanizmayı genişlet; it/de/fr karşılıkları ("Stützentabelle", "tableau des poteaux"…) da.
+  Kabul: E08/E10 "kat planı değil" uyarısı; 128 pafta etkisi 0 ya da açıklanmış.
+- [ ] **Yeni bağımsız TR holdout** (başka ofis). Kullanıcı sağlar; ayarsız ölç, sonra GT.
+- [ ] **Kiriş doğruluğu:** H01'deki ilk 24 yanlış alarmın ortak özelliği ölçülsün (GT'den,
+  H01'e göre ayar YAPMADAN yeni holdout'ta doğrula).
+
+## P1: ürün (CV'de "çalışan program" göstermek için)
+- [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
+  kullanıcı onayı ister). ACadSharp yan sürecini pakete dahil et. Kabul: temiz makinede çift tıkla açılır.
+- [ ] **Anonim demo paftası:** sentetik ama gerçekçi bir kat planı (repo içinde `gercekci_aks.dxf`
+  var; kolon/perde/kirişli tam bir örnek üret). README'de ekran görüntüsü ve 1–2 dk video.
+- [ ] **Çökme günlüğü:** `faulthandler` ve `sys.excepthook` ile kullanıcı klasörüne günlük; arayüzde
+  "hata raporu" klasörünü açan menü. Gerçek pafta yolu günlüğe yazılmasın (gizlilik).
+- [ ] **Almanca motor iletileri** (`pafta/dil_de.py`, 421 anahtar; şu an İngilizceye düşüyor).
+  Terimler `docs/terim_sozlugu.md`; test `testler/test_motor_dil.py` kalıbıyla.
+- [ ] **Performans:** G02 tam pafta ≈7 dk, bölgesiz cm >30 dk. Profil çıkar (cProfile), en pahalı
+  adımı düzelt; JSON çıktıları bayt bayt aynı kalmalı.
+- [ ] **Kullanıcı düzeltmelerini kaydetme:** arayüzde "bu kolon değil / bu kolon" kararları yerel
+  JSON'a (özellikleriyle). Öğrenme yok, yalnız veri; ileride model için.
+
+## P2: kapsam genişletme
+- [ ] EN 1998-1 profili için Avrupa GT'si (E04–E10 EHE; saf Eurocode paftası hâlâ aranıyor:
+  "Schalplan dwg", "plan de coffrage dwg", "pianta carpenteria dwg").
+- [ ] EN 1992-1-1 maddeleri (metne erişilemedi; resmî metinden doğrulanmadan ekleme).
+- [ ] Yeni dil (İspanyolca/İtalyanca/Fransızca arayüz) — yalnız kaynaklı terimlerle.
+- [ ] Öğrenen öneri modeli: ancak 5+ ofisten binlerce onaylı örnek birikince; kural motorunu ezmez,
+  holdout'ta kazanırsa "öneri" olarak açılır.
+
+## Kullanıcı kararı bekleyenler
+- `temizle` uç yakalama/silme varsayılan mı, opt-in mi?
+- Ölü `isleyici.py` silinsin mi?

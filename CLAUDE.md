@@ -1,9 +1,10 @@
 # SCA (Structural CAD Analyzer) — oturum rehberi
 
-Yeni oturumda önce bunu, sonra `docs/teknik_denetim_20261206.md` §0, §10, §11'i oku.
+Yeni oturumda önce bunu, sonra `docs/yol_haritasi.md` (sıradaki işler), `docs/teknik_denetim_20261206.md` §0, §10, §11 ve §25–§30'u oku.
+Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
 `TASKS.md` (158 KB) tarihsel günlüktür; bütünüyle okuma, yalnız ilgili başlığı `grep` ile bul.
 
-## Güncel durum (2026-12-07, 5. tur)
+## Güncel durum (2026-12-07, 5. tur; §30 Avrupa katman sözlüğü + İspanya paftaları E04–E10)
 - `main`: PR #2 2026-12-06 merge edildi. Açık iş dalı `gt/h01-olcum` (main'e push/PR yok; kullanıcı söyleyince). Push kullanıcı onayıyla.
 - Test: `PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → 813 passed (~23 s); CI: Linux/Windows/macOS her push. G02 tam pafta ≈7 dk.
   Gerçek pafta metamorfik regresyonu: `... -m gercek` (≈5,5 dk, 9 varyant, merkez+etiket dahil).
