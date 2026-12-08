@@ -32,8 +32,8 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   `ortak/cli_olcek/temizle/aks` → `pafta/`; `gui/app.py` 4 modüle bölündü; hız (G02 93,8→76,9 s); fuzz bulgusu
   takılma + `int(inf)` çökmeleri düzeltildi (600 fuzz koşusu temiz); CSV ondalık virgül; CLI hata metinleri Türkçe.
   `esdeger.sh` TAM RAPOR JSON'unu karşılaştırır; `ESKI_REF=<commit>` ile eski sürüm seçilir. Holdout T04–T15 ölçüldü
-  (ayar yok, §43). v21 koşusu başlatıldı: `v_kars.py sonuclar_v20.jsonl sonuclar_v21.jsonl` (log $CLAUDE_JOB_DIR/tmp/v21.log;
-  oturum biterse yeniden koş). Onay bekleyen: aynalı plan birim kapısı (`birim.py:246`), KB23, LICENSE, L-terfi,
+  (ayar yok, §43). v21 = v20 (127 pafta 0 fark; G02/P073/G04/P105/P106 tam rapor eşit). Sonraki koşu v22:
+  `v_kars.py sonuclar_v21.jsonl sonuclar_v22.jsonl`. Onay bekleyen: aynalı plan birim kapısı (`birim.py:246`), KB23, LICENSE, L-terfi,
   MTEXT kesit notu, tolerans merkezileştirme, G02 bellek önerisi (§43, seçenek 1), T05 mimari pafta uyarısı.
 - Yarım iş varsa bu bölüme yaz (commit/push yalnız onayla).
 - Açık motor işleri (öncelik sırası):
