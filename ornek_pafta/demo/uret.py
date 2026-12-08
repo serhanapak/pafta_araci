@@ -112,6 +112,8 @@ def pafta(kod: str, klasor: Path = KLASOR) -> dict:
                 destek[(i, j)] = (hx, hy)
 
     # Beams on every axis between neighbouring supports, cut at the faces.
+    # Beam labels sit on the beam layer, as on the real sheets the engine
+    # was measured on (a label on a text layer is not read as a beam tag).
     kiris_sayisi = 0
     e = KIRIS_EN / 2
     a, b = _boyut(stil, KIRIS_EN), _boyut(stil, KIRIS_YUKSEKLIK)
@@ -123,7 +125,7 @@ def pafta(kod: str, klasor: Path = KLASOR) -> dict:
                 msp.add_line((x0 * k, (y + dy) * k), (x1 * k, (y + dy) * k), dxfattribs={"layer": stil["kiris"]})
             kiris_sayisi += 1
             _yazi(msp, stil["kiris_etiket"].format(n=100 + kiris_sayisi, a=a, b=b),
-                  (x0 + x1) / 2 - 40, y + e + 4, k, stil["yazi"], yukseklik=10)
+                  (x0 + x1) / 2 - 40, y + e + 4, k, stil["kiris"], yukseklik=10)
     for i, x in enumerate(AKS_X):
         for j in range(len(AKS_Y) - 1):
             y0 = AKS_Y[j] + destek[(i, j)][1]
@@ -132,7 +134,7 @@ def pafta(kod: str, klasor: Path = KLASOR) -> dict:
                 msp.add_line(((x + dx) * k, y0 * k), ((x + dx) * k, y1 * k), dxfattribs={"layer": stil["kiris"]})
             kiris_sayisi += 1
             _yazi(msp, stil["kiris_etiket"].format(n=100 + kiris_sayisi, a=a, b=b),
-                  x - e - 4, (y0 + y1) / 2 - 40, k, stil["yazi"], aci=90, yukseklik=10)
+                  x - e - 4, (y0 + y1) / 2 - 40, k, stil["kiris"], aci=90, yukseklik=10)
 
     _yazi(msp, stil["baslik"], AKS_X[0], AKS_Y[-1] + 260, k, stil["yazi"], yukseklik=30)
     yol = Path(klasor) / f"demo_{kod}.dxf"
