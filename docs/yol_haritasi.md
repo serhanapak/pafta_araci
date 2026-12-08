@@ -155,3 +155,13 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 
 - (2026-12-08) G02 tracemalloc ölçümü başlatıldı (betik `$CLAUDE_JOB_DIR/tmp/bellek.py`, G02, birim cm, acadsharp); 20+ dk sürdü, RSS 3,1 GB. Sonuç gelmezse yeniden koş; tracemalloc analizi ~10 kat yavaşlatır, `tracemalloc.start(1)` ve dosya bazlı istatistik yeterli.
 - (2026-12-08) Sonuç: tracemalloc ile G02 tam analizi 57 dk sonunda bitmedi (normal 75 s), durduruldu. Yeni yöntem: tracemalloc YOK; her aşamadan sonra `resource.getrusage(RUSAGE_SELF).ru_maxrss` + `psutil`siz RSS örneği (ör. ayrı iş parçacığında 0,5 s aralıkla `ps -o rss`). Aşamalar: DWG okuma, bölge kopyası (`bolge_belgesi_olustur`), kolon, kiriş, kayıt. Hangi aşamada RSS sıçrıyorsa yalnız onu tracemalloc ile, küçük bir paftada (P001) incele.
+- (2026-12-08) **G02 RSS aşama ölçümü** (bölgesiz tam pafta, birim cm, 249 s; toplu koşu bölgeli ~75 s):
+  | aşama sonu | süre | RSS | tepe |
+  |---|---|---|---|
+  | DWG okuma (açılış) | 31 s | 1,22 GB | 1,25 GB |
+  | açılış → kolon (bölge/hazırlık + kolon) | +145 s | 1,64 GB | 1,71 GB |
+  | kiriş | +43 s | 1,98 GB | **2,34 GB** |
+  | perde/dikey/kayıt | +28 s | 2,15 GB | 2,34 GB |
+  Sonuç: ham belge ~1,2 GB (yarısı). Tepenin oluştuğu yer KİRİŞ aşaması (+0,63 GB geçici). Ham belgeyi bırakmak (seçenek 1)
+  en çok ~1 GB kazandırır ama 14 okuyucuyu değiştirir. Daha ucuz ilk adım: kiriş aşamasındaki geçici yapıları ölçmek
+  (P001 gibi küçük paftada tracemalloc ile yalnız `kiris` modülü). Kolon öncesi 145 s bölgesiz koşuya özgü (bölge seçilince yok).
