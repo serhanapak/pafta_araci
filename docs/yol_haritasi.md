@@ -173,3 +173,4 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   `dogrulama/gt_6584/sorular.md` (özel). Bu paftalara göre AYAR YAPILMAZ, yalnız ölçülür.
 - KB23: kullanıcı AutoCAD'de bakacak (sonra).
 - Gerçek Avrupa / yeni ofis paftası: kullanıcı bulamadı; mevcut 128 paftadan GT çıkarılacak.
+- [x] (2026-12-08) LICENSE (MIT) + `lisanslar/` (LGPL/GPL, MIT bildirimleri, THIRD_PARTY_NOTICES) wheel ve pakete giriyor.
