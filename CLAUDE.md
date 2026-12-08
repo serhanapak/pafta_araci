@@ -36,6 +36,9 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   §44: aynalı plan birim kapısı + T05 pafta türü satırı YAPILDI (T05 artık holdout değil). Gerekçeyle YAPILMADI:
   KB23, G02 bellek seçenek 1 (önce tracemalloc profili), MTEXT kesit notu, L-terfi, tolerans merkezileştirme,
   LICENSE (kullanıcı seçecek). Ayrıntı: docs/teknik_denetim_20261206.md §44.
+- 2026-12-08 akşam: gece turu main'e SQUASH ile gitti (`7da529d`); çalışma dalı artık `gt/devam`. Lisans MIT.
+  Tam durum: `docs/durum_raporu_20261208.md`. Uzak `gt/h01-olcum` silinmedi (izin); parsel no içeriyor, kullanıcı silecek.
+  KURAL: GitHub'da hiçbir yerde gerçek pafta/ad/parsel yok; push öncesi `git grep` taraması.
 - Yarım iş varsa bu bölüme yaz (commit/push yalnız onayla).
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı
