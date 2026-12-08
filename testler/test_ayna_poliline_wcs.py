@@ -6,7 +6,7 @@ import ezdxf
 import pytest
 from ezdxf.math import Matrix44
 
-from ortak import kose_listesi_wcs
+from pafta.ortak import kose_listesi_wcs
 from pafta.kat import KatPaftasi
 
 

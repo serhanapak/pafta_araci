@@ -3,7 +3,7 @@ import json
 import ezdxf
 import pytest
 
-from aks import main as aks_main
+from pafta.cli_aks import main as aks_main
 from pafta.birim import BirimBelirsizHatasi, birim_tahmin
 from pafta.kat import KatPaftasi
 

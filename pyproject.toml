@@ -22,13 +22,12 @@ gui = [
 ]
 
 [project.scripts]
-pafta-temizle = "temizle:main"
-pafta-aks = "aks:main"
+pafta-temizle = "pafta.cli_temizle:main"
+pafta-aks = "pafta.cli_aks:main"
 pafta-gui = "gui.app:main"
 
 [tool.setuptools]
 packages = ["pafta", "gui"]
-py-modules = ["aks", "temizle", "ortak", "cli_olcek"]
 
 [tool.setuptools.package-data]
 pafta = [

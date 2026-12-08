@@ -21,7 +21,7 @@ Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` ile aynı kural
 ## Ne bu program
 Kat kalıp planı DWG/DXF paftasında kolon, perde, kiriş ve aksları geometriden bulan, birimi
 doğrulayan ve yönetmelik (TBDY 2018 varsayılan, EN 1998-1 deneysel) ön kontrolleri yapan bir motor
-(`pafta/`), CLI (`temizle.py`, `aks.py`) ve PySide6 masaüstü arayüzü (`gui/`).
+(`pafta/`), CLI (`pafta/cli_temizle.py`, `pafta/cli_aks.py`; kökteki `temizle.py`/`aks.py` yalnız depo içinden çalıştırma kısayolu) ve PySide6 masaüstü arayüzü (`gui/`).
 **Temel ilke:** emin olmadığında tahmin etme; dur ve nedenini yaz. Doğrulanmamış sayıyı "kesin"
 diye sunma.
 

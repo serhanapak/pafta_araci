@@ -11,7 +11,7 @@ from ezdxf.enums import TextEntityAlignment
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.baglam import section_direction_marker_evidence, source_text_context
 from pafta.isaret import appid_tanimla, isaretle, isaretli_mi, uretilenleri_temizle, ISARET_AKS
-from ortak import (
+from pafta.ortak import (
     grupla,
     harf,
     AKS_KATMAN,

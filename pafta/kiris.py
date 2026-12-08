@@ -17,7 +17,7 @@ from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
 from pafta.geometri import metin_wcs_noktasi, ortogonal_poligon_ozellikleri
 from pafta.baglam import source_text_context
-from ortak import (
+from pafta.ortak import (
     katmandakiler,
     kose_listesi,
     kose_listesi_wcs,

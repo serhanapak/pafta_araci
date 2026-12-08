@@ -6,7 +6,7 @@ from pafta.hata import Bulgu
 from pafta.geometri import dikdortgen_kenar_olculeri, dikdortgen_koselerini_normalize_et
 from pafta.katman import _siniflandir
 from pafta.baglam import rebar_circle_detail_evidence, rebar_detail_evidence_near_box
-from ortak import (
+from pafta.ortak import (
     katmandakiler,
     kose_listesi,
     kose_listesi_wcs,

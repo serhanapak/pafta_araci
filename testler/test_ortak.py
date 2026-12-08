@@ -1,7 +1,7 @@
 import pytest
 import ezdxf
 
-from ortak import blok_merkezleri
+from pafta.ortak import blok_merkezleri
 
 
 def test_blok_merkezi_taban_noktasi_olcek_ve_donus():

@@ -21,7 +21,7 @@ from pafta.geometri import (
     ortogonal_poligon_ozellikleri,
     DIKDORTGEN_BAGIL_TOLERANSI,
 )
-from ortak import katmandakiler, merkez
+from pafta.ortak import katmandakiler, merkez
 from pafta.dil import _m, _mf
 from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
 
