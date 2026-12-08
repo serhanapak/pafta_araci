@@ -135,3 +135,20 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [ ] (§44, gerekçeyle yapılmadı) KB23, G02 bellek seçenek 1 (önce profil), MTEXT kesit notu, L-terfi,
   tolerans merkezileştirme, LICENSE (kullanıcı seçecek; öneri MIT/Apache-2.0).
 - [ ] `MainWindow` (~2800 satır) bölünmedi; demo kolon etiketi "S1 40/40" dikey semantik etikete bağlanmıyor (tam eşleşme ister).
+
+## İleride yapılacaklar (2026-12-08 öğlen, öncelik sırasıyla; her adımda 128 pafta + tam rapor eşitliği)
+1. **P001 nervürlü / eğik kirişler (KB04, KB10–KB15, KB13–15, KB34).** Uzun rayı etiket ve kolon sınırlarında böl.
+   Kabul: P001 kontrol dosyasındaki cevaplarla birebir; başka paftada açıklanamayan fark 0. Geometri → onay alındı (§44 kapsamı dışında, yeniden sor).
+2. **P008: etiketsiz PERDE_ADAYI ve aplikasyon paftasında 1/50 plan + 1/25 detay çift sayımı.** Detay ölçeğindeki
+   kopyayı plan bölgesinden ayır. Kabul: P008'de plan sayıları elle sayımla aynı.
+3. **G02 tepe bellek.** Önce `tracemalloc` ile hangi nesnenin tuttuğunu ölç (yalnız ölçüm). Sonra en küçük değişikliği
+   seç (ör. bölge kopyasında gereksiz HATCH desen çizgileri). Kabul: tepe bellek düşer, tam rapor eşit.
+4. **Gerçek Avrupa paftası.** Kullanıcıdan 2–3 gerçek IT/ES/SE kalıp planı; EN profili ilk kez gerçek veride ölçülür.
+   Sözlüğe yalnız gerçek paftada görülen ad eklenir.
+5. **Bağımsız TR holdout.** T04–T15'ten T05 düştü (§44). Başka ofisten yeni 5+ pafta, elle GT; ayar yapılmadan ölç.
+6. **Lisans + paket.** Kullanıcı lisansı seçince LICENSE ekle; LGPL/GPL metinleri ve Qt bildirimlerini pakete koy;
+   `paket.yml`'i token `workflow` izni açılınca `.github/workflows/`'a taşı.
+7. **Kalan karesel yerler (hız):** `_kaynak_etiket_eslesmeleri`, `_ayrik_kesit_notu_adaylarini_bagla`,
+   `section_labels_for_support`. Her biri bayt eşitliğiyle.
+8. **GT ile ölçülebilir hâle gelince:** MTEXT kesit notları, L-terfi kuralı, KB23 (etiket ayrı satırda).
+9. **Kod sağlığı (düşük öncelik):** `MainWindow` (~2800 satır) bölünmesi; tolerans sabitlerini tek yerde belgelemek (değiştirmeden).
