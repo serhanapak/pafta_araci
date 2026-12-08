@@ -152,3 +152,5 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
    `section_labels_for_support`. Her biri bayt eşitliğiyle.
 8. **GT ile ölçülebilir hâle gelince:** MTEXT kesit notları, L-terfi kuralı, KB23 (etiket ayrı satırda).
 9. **Kod sağlığı (düşük öncelik):** `MainWindow` (~2800 satır) bölünmesi; tolerans sabitlerini tek yerde belgelemek (değiştirmeden).
+
+- (2026-12-08) G02 tracemalloc ölçümü başlatıldı (betik `$CLAUDE_JOB_DIR/tmp/bellek.py`, G02, birim cm, acadsharp); 20+ dk sürdü, RSS 3,1 GB. Sonuç gelmezse yeniden koş; tracemalloc analizi ~10 kat yavaşlatır, `tracemalloc.start(1)` ve dosya bazlı istatistik yeterli.
