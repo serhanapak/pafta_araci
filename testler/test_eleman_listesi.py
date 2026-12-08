@@ -34,10 +34,10 @@ def test_eleman_listesi_csv_turkce_excel_uyumlu(tmp_path, monkeypatch):
     assert adet == len(rows) == 5
     dusey = [r for r in rows if r["Tür"] == "DUSEY"]
     assert {(r["Etiket"], r["Kısa kenar"], r["Uzun kenar"], r["Sınıf"]) for r in dusey} >= {
-        ("S1", "30.0", "60.0", "KOLON")}
-    assert any(r["Sınıf"] == "PERDE_ADAYI" and r["Uzun kenar"] == "150.0" for r in dusey)  # 25/150 = 6
+        ("S1", "30,0", "60,0", "KOLON")}  # decimal comma: Turkish Excel reads a number
+    assert any(r["Sınıf"] == "PERDE_ADAYI" and r["Uzun kenar"] == "150,0" for r in dusey)  # 25/150 = 6
     kiris = [r for r in rows if r["Tür"] == "KIRIS"]
-    assert len(kiris) == 1 and float(kiris[0]["Uzunluk"]) == 500.0 and kiris[0]["Birim"] == "cm"
+    assert len(kiris) == 1 and float(kiris[0]["Uzunluk"].replace(",", ".")) == 500.0 and kiris[0]["Birim"] == "cm"
 
 
 def test_eleman_listesi_ingilizce_basliklar(tmp_path, monkeypatch):
@@ -45,4 +45,6 @@ def test_eleman_listesi_ingilizce_basliklar(tmp_path, monkeypatch):
     monkeypatch.setattr(dil, "DIL", "en")
     hedef = tmp_path / "list.csv"
     tablo.eleman_listesi_yaz(_rapor(tmp_path), hedef)
-    assert hedef.read_text(encoding="utf-8-sig").splitlines()[0].startswith("Type;Class;Label;")
+    lines = hedef.read_text(encoding="utf-8-sig").splitlines()
+    assert lines[0].startswith("Type;Class;Label;")
+    assert "30.0" in lines[1] or "30.0" in "".join(lines)  # English keeps the decimal point

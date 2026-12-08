@@ -3,8 +3,9 @@
 One row per vertical element and per beam candidate. Dimensions are given in
 the analysis unit when the report carries a scale (user/label calibration or
 a selected unit); the ``olcu_kaynagi`` column says which, and raw CAD units
-are used otherwise. The file is UTF-8 with a BOM and ``;`` separators so that
-spreadsheet programs with a Turkish or European locale open it directly.
+are used otherwise. The file is UTF-8 with a BOM and ``;`` separators, and
+numbers use a decimal comma except in English, so that spreadsheet programs
+with a Turkish or European locale open it directly.
 Nothing here verifies a member physically: classes stay candidates.
 """
 from __future__ import annotations
@@ -104,13 +105,23 @@ def eleman_satirlari(report) -> list[dict]:
     return rows
 
 
+def _hucre(value, decimal_comma):
+    """Numbers as the spreadsheet locale reads them: with ``;`` separators a
+    Turkish or European Excel expects a decimal comma ("40,0"); "40.0" would
+    not be read as a number there. English keeps the decimal point."""
+    if isinstance(value, float) and decimal_comma:
+        return repr(value).replace(".", ",")
+    return value
+
+
 def eleman_listesi_yaz(report, target) -> int:
     """Write the CSV; returns the number of element rows."""
     rows = eleman_satirlari(report)
     target = Path(target)
+    decimal_comma = dil.DIL != "en"
     with target.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream, delimiter=";")
         writer.writerow(BASLIKLAR.get(dil.DIL, BASLIKLAR["en"]))
         for row in rows:
-            writer.writerow([row[name] for name in SUTUNLAR])
+            writer.writerow([_hucre(row[name], decimal_comma) for name in SUTUNLAR])
     return len(rows)

@@ -1609,3 +1609,15 @@ kendi sürecinde, 120 s sınırla, birim otomatik ve `cm`. Kabul: TAMAM ya da ko
 Regresyon: `test_huge_coordinate_does_not_hang` (HEAD'de 120 s zaman aşımı, yamayla 1,3 s), `test_non_finite_grid_keys_have_no_neighbours`.
 Sonlu girdide sonuç aynı: P001/P047/P050/P054/P095/P008/P013/G01 tam rapor eşit. Not: G01 çıktı DXF'inde LAYOUT ile
 PLACEHOLDER nesnelerinin sırası hash tohumuna bağlı (eski kodda da; rapor aynı) — açık, zararsız.
+
+**G02 bellek: öneri (uygulanmadı; 12. madde yalnız öneri).** Ölçüm: G02 tepe ~2,7 GB (§41). Profil (bu tur):
+`bolge_belgesi_olustur` her analizde ~246 bin varlığın tamamını `Importer` ile derin kopyalıyor (G02 toplu koşusunda iki
+analiz, 1,25 milyon `DXFEntity.copy`, ~46 s profil altında). Bellekte aynı anda üç büyük nesne var: ham ezdxf belgesi,
+bölge kopyası, `kaynak_doc` olarak tutulan ham belge. Seçenekler, etki sırasıyla:
+1. **Bölge kopyasından sonra ham belgeyi bırakmak.** `kaynak_doc` yalnız TEXT/MTEXT, katman tablosu ve handle haritası için
+   kullanılıyor; bunlar küçük bir özet nesnesine çıkarılıp ham belge serbest bırakılırsa tepe bellek tahminen ~%30–40 düşer.
+   Risk: `kaynak_doc`'tan varlık okuyan her yerin (kiris/kat/profil) taranması gerekir; rapor eşitliğiyle ölçülür.
+2. **Tüm-pafta (TUM_PAFTA) bölgesinde kopya yerine görünüm.** Kırpma yokken her varlık zaten "içeride"; kopya yalnız
+   motorun belgeye yazması (çıktı) için. Yazma işi çıktı belgesine taşınırsa kopya gerekmez. Büyük yapısal değişiklik.
+3. **Gereksiz varlık türlerini kopyalamamak** (HATCH desen çizgileri, mimari katmanlar): sonuç değişebilir → onay gerekir.
+Öneri: önce 1 (davranış değişmez, ölçülebilir). Hız etkisi ayrıca: kopya ~40 s / analiz (profil altında).
