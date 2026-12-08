@@ -27,13 +27,14 @@ Codex/diğer ajanlar için aynı kurallar `AGENTS.md`'de.
   Onay bekleyen: KB23 geometri; ES/SV perde sözlüğü (MUROS-HA, K-BETONGVAGG, M/V etiket); LICENSE seçimi;
   kök `aks/ortak/temizle` modüllerini pafta/ altına taşıma; gui/app.py bölme. Avrupa gerçek paftası kullanıcıdan istendi.
   Kalan karesel yerler (§42): `_kaynak_etiket_eslesmeleri`, `_ayrik_kesit_notu_adaylarini_bagla`, `section_labels_for_support`.
-- 2026-12-08 sabaha karşı (gece planı, onaylı): v19 = v18 (127 pafta 0 fark). Commit+push: AB kiriş etiketleri
-  (EN profiline bağlı), demo metamorfik + rapor şeması testleri, README ekran görüntüsü, `ortak/cli_olcek/temizle/aks`
-  → `pafta/` (kökte ince kısayol). Hız (§43): profil.py bölge gözlemi ters dizin, kiriş–poligon numpy ön eleme,
-  kesit bağlamı yön önbelleği, dikey semantik etiket ön eleme: G02 92,7 → ~75 s. `esdeger.sh` artık TAM RAPOR
-  JSON'unu da karşılaştırır (`rapor_sha`; DWG `output_bytes` normalize). Sonraki koşu v20:
-  `v_kars.py sonuclar_v19.jsonl sonuclar_v20.jsonl`. Onay bekleyen: aynalı plan birim kapısı (`birim.py:246`),
-  KB23, LICENSE, L-terfi, MTEXT kesit notu, tolerans merkezileştirme.
+- 2026-12-08 sabaha karşı (gece planı, onaylı; hepsi commit+push, dal gt/h01-olcum): v19=v18, v20=v19 (127 pafta 0 fark).
+  AB kiriş etiketleri ve AB perde katmanları (`BETONGVAGG`, `MURO`+`HA`) YALNIZ EN profilinde; İsveççe aks adları;
+  `ortak/cli_olcek/temizle/aks` → `pafta/`; `gui/app.py` 4 modüle bölündü; hız (G02 93,8→76,9 s); fuzz bulgusu
+  takılma + `int(inf)` çökmeleri düzeltildi (600 fuzz koşusu temiz); CSV ondalık virgül; CLI hata metinleri Türkçe.
+  `esdeger.sh` TAM RAPOR JSON'unu karşılaştırır; `ESKI_REF=<commit>` ile eski sürüm seçilir. Holdout T04–T15 ölçüldü
+  (ayar yok, §43). v21 koşusu başlatıldı: `v_kars.py sonuclar_v20.jsonl sonuclar_v21.jsonl` (log $CLAUDE_JOB_DIR/tmp/v21.log;
+  oturum biterse yeniden koş). Onay bekleyen: aynalı plan birim kapısı (`birim.py:246`), KB23, LICENSE, L-terfi,
+  MTEXT kesit notu, tolerans merkezileştirme, G02 bellek önerisi (§43, seçenek 1), T05 mimari pafta uyarısı.
 - Yarım iş varsa bu bölüme yaz (commit/push yalnız onayla).
 - Açık motor işleri (öncelik sırası):
   1. P001 nervürlü döşeme kirişleri (KB04, KB10–KB15): karşı kenar birden çok kirişi geçen uzun ray; rayı

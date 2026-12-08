@@ -1,6 +1,6 @@
 # SCA yol haritası — "vaat ettiği yerde kusursuz" hedefi
 
-Son güncelleme: 2026-12-07 (dal `gt/h01-olcum`, son commit'e bak). Paftalar yalnız kodla anılır.
+Son güncelleme: 2026-12-08 (dal `gt/h01-olcum`, son commit'e bak). Paftalar yalnız kodla anılır.
 Her işi bitirince burada `[x]` yap, tarih ve § numarası ekle. Kurallar: `AGENTS.md`.
 
 **Hedef tanımı.** Program iddia ettiği her şeyi ölçülmüş olarak yapar: GT'li paftalarda dikey
@@ -75,7 +75,8 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   Qt'nin kendi düğmeleri (Tamam/İptal/Evet/Kapat, dosya penceresi) `qtbase_<dil>.qm` ile çevriliyor.
 - [x] (2026-12-07) **Kullanım kılavuzu** 7 dilde (`gui/kilavuz/kilavuz_<dil>.md`, Yardım → Kullanım kılavuzu, F1).
   Kısayollar tablo, hızlı başlangıç numaralı adım + not kutusu (kullanıcı: "resmi dursun").
-- [ ] **İsveççe katman adları** (PELARE, BALK, VÄGG) katman sözlüğünde yok; eklemeden önce 128 pafta ölçümü.
+- [x] (2026-12-08, §43) **İsveççe katman adları:** PELARE, BALK/BALKAR, AXEL/AXLAR; BETONGVAGG yalnız EN profilinde;
+  VÄGG eklenmedi (her duvar). 7205 katman adında etki 0. Gerçek İsveç paftasında doğrulanmadı.
 
 - [~] **Hız (kullanıcı: en önemli yanlardan).** 1. adım yapıldı (§38): şekil önbelleği + kutu ön elemesi (`kat.py`,
   `profil.py`). 128 pafta 1950 s → 1299 s, G02 697 s → 376 s, sonuçlar v8 ile aynı (0 fark).
@@ -85,13 +86,13 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   bölge belgesi kurulumu, ezdxf okuma/kayıt. Kabul: çıktılar eski/yeni aynı, süre raporlanmış.
 
 ## P1: ürün (CV'de "çalışan program" göstermek için)
-- [ ] **Analiz ilerleme göstergesi:** aşama adı + yüzde (büyük paftada dakikalarca "çalışıyor").
+- [x] (§39) **Analiz ilerleme göstergesi:** aşama adı (yüzde yok).
 - [x] **Belirsizler arasında gezinme:** F3 / Shift+F3 ve sonuç panelindeki düğmeler (§39).
 - [ ] **Katman önerisi perde için:** PB/P etiketlerinden perde katmanı (PANEL_DET3 gibi) öner.
 - [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
   kullanıcı onayı ister). ACadSharp yan sürecini pakete dahil et. Kabul: temiz makinede çift tıkla açılır.
-- [ ] **Anonim demo paftası:** sentetik ama gerçekçi bir kat planı (repo içinde `gercekci_aks.dxf`
-  var; kolon/perde/kirişli tam bir örnek üret). README'de ekran görüntüsü ve 1–2 dk video.
+- [x] (2026-12-08) **Anonim demo paftası:** `ornek_pafta/demo/` dört dil (TR/IT/ES/SV), bilinen cevap; metamorfik
+  testler; README'de ekran görüntüsü (`docs/gorseller/`). Video yok.
 - [x] **Çökme günlüğü:** `gui/gunluk.py`: `sys.excepthook`, `threading.excepthook`, `faulthandler`
   (`cokme.log`); Yardım → Hata günlüğü klasörünü aç. Çizim yolu/adı `<drawing>`, ev klasörü `~` (§39).
 - [x] **Kullanıcı düzeltmelerini kaydetme:** "Kontrol" sütunu, doğru/yanlış (Ctrl+1/2/0, sağ tık);
@@ -125,3 +126,11 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 ## Kullanıcı kararı bekleyenler
 - `temizle` uç yakalama/silme varsayılan mı, opt-in mi?
 - Ölü `isleyici.py` silinsin mi?
+
+## Gece turu 2026-12-08 (§43) — yapılan / açık
+- [x] AB kiriş etiket aileleri T/V/B ve mm kesit notu (EN profiline bağlı); AB perde katmanları (EN'e bağlı).
+- [x] Hız: G02 93,8 → 76,9 s (tam rapor eşit); `esdeger.sh` tam rapor JSON'u karşılaştırır.
+- [x] Fuzz: takılma ve `int(inf)` çökmeleri düzeltildi; 600 koşu temiz. `gui/app.py` bölündü. Paket düzeni.
+- [ ] Onay bekleyen: aynalı plan birim kapısı (`birim.py:246`, demo metamorfik xfail), G02 bellek seçeneği 1,
+  T05 mimari paftada birim seçimi uyarısı, KB23, LICENSE, L-terfi, MTEXT kesit notu, tolerans merkezileştirme.
+- [ ] `MainWindow` (~2800 satır) bölünmedi; demo kolon etiketi "S1 40/40" dikey semantik etikete bağlanmıyor (tam eşleşme ister).
