@@ -79,6 +79,12 @@ FR = {
         'Feuille entière ; blocs porteurs décomposés',
     'not reported':
         'non indiqué',
+    'Conditional pre-screen':
+        'Pré-contrôle conditionnel',
+    'Not assessed':
+        'Non évalué',
+    'raw CAD units':
+        'unités CAO brutes',
     'Theme':
         'Thème',
     'Follow the system':

@@ -79,6 +79,12 @@ SV = {
         'Hela ritningen; bärande block upplösta',
     'not reported':
         'ej angivet',
+    'Conditional pre-screen':
+        'Villkorad förgranskning',
+    'Not assessed':
+        'Ej bedömd',
+    'raw CAD units':
+        'råa CAD-enheter',
     'Theme':
         'Tema',
     'Follow the system':

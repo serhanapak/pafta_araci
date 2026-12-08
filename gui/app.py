@@ -333,7 +333,7 @@ def _plain_summary(report) -> tuple[str, str, str, str]:
              + (_tf(", {0} uncertain", report.belirsiz_kiris_sayisi) if report.belirsiz_kiris_sayisi else ""))
     severities = Counter(finding.siddet for finding in report.bulgular)
     result = _tf("{0} vertical elements: ", vertical) + ", ".join(parts) + f" · {beams}"
-    status = _tf("Pre-screen: {0}", report.fiziksel_on_kontrol_durumu or 'n/a')
+    status = _tf("Pre-screen: {0}", _friendly_code(report.fiziksel_on_kontrol_durumu) or 'n/a')
     details = (_tf("{0} errors, {1} warnings, {2} notes. Counts are geometric candidates, not verified members.", severities.get('HATA', 0), severities.get('UYARI', 0), severities.get('BILGI', 0)))
     return result, status, "", details
 
@@ -1976,10 +1976,10 @@ class MainWindow(QMainWindow):
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
         self._append_result_row(_t("Summary"), *_plain_summary(report))
-        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, report.geometrik_olcu_birimi))
+        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, _friendly_code(report.geometrik_olcu_birimi)))
         if report.kalibrasyon_durumu:
             unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", report.kalibrasyon_durumu, report.birim, report.olcek_ham_birim_per_birim))
-        unit_details += _tf("; physical prescreen: {0}", report.fiziksel_on_kontrol_durumu)
+        unit_details += _tf("; physical prescreen: {0}", _friendly_code(report.fiziksel_on_kontrol_durumu))
         if report.fiziksel_on_kontrol_gerekcesi:
             unit_details += f" ({report.fiziksel_on_kontrol_gerekcesi})"
         if report.geometrik_tolerans_birim_uyarisi:

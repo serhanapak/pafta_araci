@@ -79,6 +79,12 @@ ES = {
         'Plano completo; bloques portadores descompuestos',
     'not reported':
         'no indicado',
+    'Conditional pre-screen':
+        'Comprobación previa condicional',
+    'Not assessed':
+        'No evaluado',
+    'raw CAD units':
+        'unidades CAD sin escalar',
     'Theme':
         'Tema',
     'Follow the system':

@@ -79,6 +79,12 @@ DE = {
         'Ganzes Blatt; Trägerblöcke aufgelöst',
     'not reported':
         'nicht angegeben',
+    'Conditional pre-screen':
+        'Bedingte Vorprüfung',
+    'Not assessed':
+        'Nicht bewertet',
+    'raw CAD units':
+        'rohe CAD-Einheiten',
     'Theme':
         'Design',
     'Follow the system':

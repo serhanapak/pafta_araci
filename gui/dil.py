@@ -196,6 +196,12 @@ TR = {
         'Tüm pafta; taşıyıcı bloklar açıldı',
     'not reported':
         'bildirilmedi',
+    'Conditional pre-screen':
+        'Koşullu ön tarama',
+    'Not assessed':
+        'Değerlendirilemedi',
+    'raw CAD units':
+        'ham CAD birimleri',
     'Theme':
         'Tema',
     'Follow the system':

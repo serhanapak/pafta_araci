@@ -79,6 +79,12 @@ IT = {
         'Tavola intera; blocchi portanti esplosi',
     'not reported':
         'non indicato',
+    'Conditional pre-screen':
+        'Controllo preliminare condizionato',
+    'Not assessed':
+        'Non valutato',
+    'raw CAD units':
+        'unità CAD grezze',
     'Theme':
         'Tema',
     'Follow the system':
