@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import ezdxf
 import pytest
 
-from ortak import EKSEN_KATMAN, katmandakiler, kolon_merkezleri
+from pafta.ortak import EKSEN_KATMAN, katmandakiler, kolon_merkezleri
 
 
 @pytest.fixture(scope="module")

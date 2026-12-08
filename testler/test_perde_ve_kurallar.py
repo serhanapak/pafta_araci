@@ -238,7 +238,7 @@ def test_insert_perde_adayi_ayni_kolon_geometrisini_iki_dikey_kayit_yapmaz(tmp_p
     assert report.kolon_sayisi == 1
     assert report.perde_sayisi == 1
     assert len(report.dikey_elemanlar) == 1
-    assert report.dikey_elemanlar[0]["sinif"] == "SINIRDA_BELIRSIZ"
+    assert report.dikey_elemanlar[0]["sinif"] == "PERDE_ADAYI"  # 30/180: tam 6
     assert report.tekil_dikey_geometri_adedi == 1
     data = report.to_dict()
     assert data["kolon_sayisi"] == 1 and data["perde_sayisi"] == 1

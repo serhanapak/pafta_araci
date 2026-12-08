@@ -15,6 +15,8 @@ from pathlib import Path
 import tempfile
 from typing import Any, Iterable
 
+from gui.dil import _t, _tf
+
 
 @dataclass(frozen=True)
 class DimensionSuggestion:
@@ -45,13 +47,12 @@ class DimensionSuggestion:
     @property
     def source(self) -> str:
         if self.dimlfac is None:
-            return f"DIMENSION {self.handle}; layer {self.layer}; unresolved DIMLFAC"
-        override = f"; text override {self.override_text!r}" if self.override_text else ""
-        factor = (f"DIMLFAC={self.dimlfac:g} (effective modelspace factor {self.dimlfac_effective:g})"
+            return _tf("DIMENSION {0}; layer {1}; unresolved DIMLFAC", self.handle, self.layer)
+        override = _tf("; text override {0!r}", self.override_text) if self.override_text else ""
+        factor = (_tf("DIMLFAC={0:g} (effective modelspace factor {1:g})", self.dimlfac, self.dimlfac_effective)
                   if self.dimlfac_effective is not None and self.dimlfac_effective != self.dimlfac
                   else f"DIMLFAC={self.dimlfac:g}")
-        return (f"DIMENSION {self.handle}; layer {self.layer}; style {self.style}; "
-                f"{factor}{override}; drawing-derived proposal only")
+        return (_tf("DIMENSION {0}; layer {1}; style {2}; {3}{4}; drawing-derived proposal only", self.handle, self.layer, self.style, factor, override))
 
 
 def source_sha256(path: str | Path) -> str:
@@ -74,7 +75,7 @@ def dimension_suggestions(doc: Any, region=None) -> tuple[DimensionSuggestion, .
     except Exception:
         return ()
     for dim in dimensions:
-        handle = str(dim.dxf.get("handle", "")) or "(handle unavailable)"
+        handle = str(dim.dxf.get("handle", "")) or _t("(handle unavailable)")
         layer = str(dim.dxf.get("layer", "0"))
         style_name = str(dim.dxf.get("dimstyle", ""))
         override = dim.dxf.get("text")
@@ -91,7 +92,7 @@ def dimension_suggestions(doc: Any, region=None) -> tuple[DimensionSuggestion, .
             source_a = (float(a.x), float(a.y), float(a.z))
             source_b = (float(b.x), float(b.y), float(b.z))
             if not all(math.isfinite(v) for v in (*source_a, *source_b)):
-                raise ValueError("non-finite WCS definition point")
+                raise ValueError(_t("non-finite WCS definition point"))
 
             # DIMENSION defpoint2/3 are WCS coordinates. For rotated/linear
             # dimensions the angle defines a direction in the dimension OCS;
@@ -103,7 +104,7 @@ def dimension_suggestions(doc: Any, region=None) -> tuple[DimensionSuggestion, .
                     handle, layer, style_name, None, source_a, source_b,
                     None, None, None, None, None, None, override,
                     f"UNSUPPORTED_DIMENSION_TYPE_{dimtype}", dimtype=dimtype,
-                    source_coordinates="DXF definition points; type unsupported",
+                    source_coordinates=_t("DXF definition points; type unsupported"),
                     region_scope=region_scope,
                 ))
                 continue
@@ -129,16 +130,16 @@ def dimension_suggestions(doc: Any, region=None) -> tuple[DimensionSuggestion, .
                 point_b = tuple(float(v) for v in wcs_b)
                 calibration_a = tuple(float(v) for v in projected_a)
                 calibration_b = tuple(float(v) for v in projected_b)
-                coordinate_basis = "WCS witness points projected along OCS dimension direction"
+                coordinate_basis = _t("WCS witness points projected along OCS dimension direction")
             else:
                 point_a, point_b = source_a, source_b
                 raw = math.dist(point_a, point_b)
                 calibration_a, calibration_b = point_a, point_b
-                coordinate_basis = "WCS aligned definition points"
+                coordinate_basis = _t("WCS aligned definition points")
 
             if not all(math.isfinite(v) for v in (*point_a, *point_b, *calibration_a,
                                                    *calibration_b, raw, measurement)):
-                raise ValueError("non-finite dimension measurement or projected point")
+                raise ValueError(_t("non-finite dimension measurement or projected point"))
             region_scope = _dimension_region_scope(
                 dim, region, calibration_points=(calibration_a, calibration_b)
             )
@@ -153,21 +154,21 @@ def dimension_suggestions(doc: Any, region=None) -> tuple[DimensionSuggestion, .
             override_style = dim.override()
             factor = float(override_style.get("dimlfac", 1.0))
             if not all(math.isfinite(v) for v in (raw, measurement, factor)) or raw <= 0 or measurement <= 0:
-                raise ValueError("non-positive or non-finite dimension data")
+                raise ValueError(_t("non-positive or non-finite dimension data"))
             if factor < 0:
                 # Autodesk DIMLFAC negative values are paper-space-only; for
                 # modelspace dimensions the effective factor is 1.0.
                 effective_factor = 1.0
                 dimlfac_status = "NEGATIVE_DIMLFAC_MODELSPACE_USES_1"
             elif factor == 0:
-                raise ValueError("zero DIMLFAC cannot produce a usable length proposal")
+                raise ValueError(_t("zero DIMLFAC cannot produce a usable length proposal"))
             else:
                 effective_factor = factor
                 dimlfac_status = None
             candidate = measurement * effective_factor
             scale = raw / candidate
             if not math.isfinite(candidate) or candidate <= 0 or not math.isfinite(scale) or scale <= 0:
-                raise ValueError("unrepresentable dimension scale proposal")
+                raise ValueError(_t("unrepresentable dimension scale proposal"))
             status = "OVERRIDE_REVIEW" if override else "PROPOSAL"
             geometry_match = math.isclose(raw, measurement, rel_tol=1e-8, abs_tol=1e-12)
             if not geometry_match and override:
@@ -191,7 +192,7 @@ def dimension_suggestions(doc: Any, region=None) -> tuple[DimensionSuggestion, .
                 handle, layer, style_name, factor, source_a, source_b,
                 None, None, None, None, None, None, override,
                 f"UNRESOLVED: {type(exc).__name__}: {exc}", dimtype=dimtype,
-                source_coordinates="original definition points retained",
+                source_coordinates=_t("original definition points retained"),
                 region_scope=region_scope,
             ))
     return _group_scales(suggestions)
@@ -298,51 +299,51 @@ class CalibrationStore:
         with self.path.open("r", encoding="utf-8") as stream:
             data = json.load(stream)
         if not isinstance(data, dict) or data.get("version") != self.VERSION or not isinstance(data.get("records"), list):
-            raise ValueError("Calibration store has an unsupported or invalid format")
+            raise ValueError(_t("Calibration store has an unsupported or invalid format"))
         for record in data["records"]:
             if not isinstance(record, dict):
-                raise ValueError("Calibration store contains a non-object record")
+                raise ValueError(_t("Calibration store contains a non-object record"))
             digest = record.get("sha256")
             if (not isinstance(record.get("source_path"), str) or not record["source_path"]
                     or not isinstance(digest, str) or len(digest) != 64
                     or any(char not in "0123456789abcdef" for char in digest.lower())
                     or record.get("unit") not in {"mm", "cm", "m"}
                     or not isinstance(record.get("references"), list)):
-                raise ValueError("Calibration store contains an invalid source record")
+                raise ValueError(_t("Calibration store contains an invalid source record"))
             if "analysis_region" in record:
                 self._region_value(record["analysis_region"])
             for reference in record["references"]:
                 if not isinstance(reference, dict):
-                    raise ValueError("Calibration store contains a non-object reference")
+                    raise ValueError(_t("Calibration store contains a non-object reference"))
                 if not {"point_a", "point_b", "physical_distance", "unit", "source"}.issubset(reference):
-                    raise ValueError("Calibration store reference is missing required fields")
+                    raise ValueError(_t("Calibration store reference is missing required fields"))
                 if reference.get("source_type", "KULLANICI_GIRISI") not in {
                     "KULLANICI_GIRISI", "CIZIM_ICI_DIMENSION", "BAGIMSIZ_FIZIKSEL",
                     "KULLANICI_DOGRULAMALI_PROJE_OLCUSU"
                 }:
-                    raise ValueError("Calibration store reference has an unsupported source type")
+                    raise ValueError(_t("Calibration store reference has an unsupported source type"))
                 if reference.get("unit") not in {"mm", "cm", "m"} or not isinstance(reference.get("source"), str) or not reference["source"].strip():
-                    raise ValueError("Calibration store reference has invalid unit or source provenance")
+                    raise ValueError(_t("Calibration store reference has invalid unit or source provenance"))
                 for point_name in ("point_a", "point_b"):
                     point = reference.get(point_name)
                     if (not isinstance(point, list) or len(point) not in (2, 3)
                             or any(not isinstance(value, (int, float)) or not math.isfinite(value)
                                    for value in point)):
-                        raise ValueError("Calibration store reference has invalid WCS coordinates")
+                        raise ValueError(_t("Calibration store reference has invalid WCS coordinates"))
                 physical = reference.get("physical_distance")
                 uncertainty = reference.get("uncertainty")
                 if not isinstance(physical, (int, float)) or not math.isfinite(physical) or physical <= 0:
-                    raise ValueError("Calibration store reference has invalid physical distance")
+                    raise ValueError(_t("Calibration store reference has invalid physical distance"))
                 if uncertainty is not None and (
                     not isinstance(uncertainty, (int, float)) or not math.isfinite(uncertainty)
                     or uncertainty < 0 or uncertainty >= physical
                 ):
-                    raise ValueError("Calibration store reference has invalid uncertainty")
+                    raise ValueError(_t("Calibration store reference has invalid uncertainty"))
                 attested = reference.get("physical_verification_attested", False)
                 if not isinstance(attested, bool):
-                    raise ValueError("Calibration store physical-verification flag is invalid")
+                    raise ValueError(_t("Calibration store physical-verification flag is invalid"))
                 if attested and reference.get("source_type", "KULLANICI_GIRISI") != "BAGIMSIZ_FIZIKSEL":
-                    raise ValueError("Calibration store physical-evidence metadata conflicts")
+                    raise ValueError(_t("Calibration store physical-evidence metadata conflicts"))
                 self._validate_reference_record(reference, record["unit"])
         return data
 
@@ -360,7 +361,7 @@ class CalibrationStore:
             )
             kalibrasyon_hesapla((item,), target_unit)
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(f"Calibration store contains an invalid reference: {exc}") from exc
+            raise ValueError(_tf("Calibration store contains an invalid reference: {0}", exc)) from exc
 
     @staticmethod
     def _region_value(region):
@@ -369,7 +370,7 @@ class CalibrationStore:
         values = [float(value) for value in region]
         if (len(values) != 4 or not all(math.isfinite(value) for value in values)
                 or values[2] <= values[0] or values[3] <= values[1]):
-            raise ValueError("Calibration analysis region must be finite WCS bounds")
+            raise ValueError(_t("Calibration analysis region must be finite WCS bounds"))
         return values
 
     def matching(self, source_path: str | Path, digest: str, region=None) -> dict | None:
@@ -414,7 +415,7 @@ class CalibrationStore:
     def save(self, source_path: str | Path, digest: str, unit: str,
              references: Iterable[Any], region=None) -> None:
         if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest.lower()):
-            raise ValueError("A valid SHA-256 digest is required")
+            raise ValueError(_t("A valid SHA-256 digest is required"))
         identity = str(Path(source_path).expanduser().resolve())
         region_value = self._region_value(region)
         refs = []
@@ -430,7 +431,7 @@ class CalibrationStore:
                 "physical_verification_attested": ref.fiziksel_olarak_dogrulandigi_beyan_edildi,
             })
         if not self._references_in_region(refs, region_value):
-            raise ValueError("Calibration reference endpoints must lie inside the selected WCS region")
+            raise ValueError(_t("Calibration reference endpoints must lie inside the selected WCS region"))
         record = {"source_path": identity, "sha256": digest, "unit": unit,
                   "references": refs}
         if region_value is not None:

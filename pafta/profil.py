@@ -14,11 +14,13 @@ from collections import Counter, defaultdict, deque
 from ezdxf import bbox
 
 from pafta.baglam import (
+    line_intersects_box,
     dimension_scale_contexts, normalize_source_text,
     section_direction_marker_evidence, source_text_context,
 )
 from pafta.geometri import metin_wcs_noktasi, segment_poligon_mesafesi
 from pafta.hata import Bulgu
+from pafta.dil import _m, _mf
 
 
 _GEOMETRY_TYPES = {
@@ -947,13 +949,13 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                     "INSUFFICIENT_CONTEXT_EVIDENCE"
                 ),
                 "classification_reason": (
-                    "Plan başlığı/taşıyıcı etiket aileleri ile kesit/detay başlığı aynı mekânsal bileşende; otomatik üyelik güvenli değil"
+                    _m("Plan başlığı/taşıyıcı etiket aileleri ile kesit/detay başlığı aynı mekânsal bileşende; otomatik üyelik güvenli değil")
                     if plan_evidence and detail_evidence else
-                    "Plan başlığı veya iki yapısal etiket ailesi yalnız öneri düzeyinde plan kanıtı sağlıyor"
+                    _m("Plan başlığı veya iki yapısal etiket ailesi yalnız öneri düzeyinde plan kanıtı sağlıyor")
                     if plan_evidence else
-                    "Kesit/detay bağlam yazısı var; plan üyeliği ve eleman tekrar ilişkisi doğrulanmadı"
+                    _m("Kesit/detay bağlam yazısı var; plan üyeliği ve eleman tekrar ilişkisi doğrulanmadı")
                     if detail_evidence else
-                    "Bölge türü için yeterli bağımsız bağlam kanıtı yok"
+                    _m("Bölge türü için yeterli bağımsız bağlam kanıtı yok")
                 ),
                 "membership_verified": False,
                 "physical_scale_inferred": False,
@@ -1075,13 +1077,19 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
         "algorithmic_membership_does_not_change_analysis": True,
         "analysis_membership_changed": False,
         "physical_scale_inferred": False,
-        "limitation": "Mekânsal bileşenler yalnız öneridir; kesişen/uzun geometri, yakın başlıksız çizimler ve blok içi üyelik insan veya açık bölge seçimi gerektirebilir.",
+        "limitation": _m("Mekânsal bileşenler yalnız öneridir; kesişen/uzun geometri, yakın başlıksız çizimler ve blok içi üyelik insan veya açık bölge seçimi gerektirebilir."),
     }
 
 
 def _attach_region_proposal_observations(records, proposal_report):
     """Associate source objects with groups; envelopes alone never assert membership."""
     proposals = (proposal_report or {}).get("proposals", ())
+    # handle -> indices of proposals listing it; replaces records x proposals
+    # set intersections (G02: 267 324 calls, 21 s). Proposal order is kept.
+    proposals_by_handle = {}
+    for index, proposal in enumerate(proposals):
+        for handle in proposal.get("source_handles", ()):
+            proposals_by_handle.setdefault(handle, []).append(index)
     for record in records or ():
         if not isinstance(record, dict):
             continue
@@ -1089,8 +1097,10 @@ def _attach_region_proposal_observations(records, proposal_report):
         matches = []
         handles = _source_handles([record])
         if handles:
-            matches = [proposal for proposal in proposals
-                       if handles.intersection(proposal.get("source_handles", ()))]
+            indices = set()
+            for handle in handles:
+                indices.update(proposals_by_handle.get(handle, ()))
+            matches = [proposals[index] for index in sorted(indices)]
         if not matches and not handles and point is not None:
             for proposal in proposals:
                 x0, y0, x1, y1 = proposal["wcs_extent_raw"]
@@ -1296,6 +1306,38 @@ def _assign_structural_plan_memberships(proposal_report, report, role_summary,
         str(proposal.get("algorithmic_membership", {}).get("status", "")).startswith("ALGORITHMIC_")
         for proposal in proposal_report.get("proposals", ())
     )
+
+
+_BOLGE_ONERI_ONBELLEGI = {}
+
+
+def _onbellekli_bolge_onerileri(doc):
+    """``_drawing_region_proposals`` once per unchanged source document.
+
+    The proposals describe the whole modelspace and do not depend on the
+    analysed region or report, yet the GUI's clean and axis passes each
+    rebuilt them (G02 plan: about half of the axis pass). The key holds the
+    document identity and its entity counts, so an added or deleted entity
+    recomputes; callers get a deep copy and cannot alter the cached value.
+    """
+    import copy
+    import weakref
+
+    try:
+        key = (id(doc), len(doc.entitydb), len(doc.modelspace()))
+    except (AttributeError, TypeError):
+        return _drawing_region_proposals(doc)
+    cached = _BOLGE_ONERI_ONBELLEGI
+    ref = cached.get("ref")
+    if cached.get("key") == key and ref is not None and ref() is doc:
+        return copy.deepcopy(cached["value"])
+    value = _drawing_region_proposals(doc)
+    cached.clear()
+    try:
+        cached.update(key=key, ref=weakref.ref(doc), value=value)
+    except TypeError:
+        return value
+    return copy.deepcopy(value)
 
 
 def build_region_profile(doc, region, report, selected_roles=None, *, record_limit=3000):
@@ -1566,7 +1608,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
     } & set(context_types)
     mixed_context = bool(plan_contexts and secondary_contexts)
     secondary_context_present = bool(secondary_contexts)
-    region_proposals = _drawing_region_proposals(doc)
+    region_proposals = _onbellekli_bolge_onerileri(doc)
     _assign_structural_plan_memberships(
         region_proposals, report, role_summary, selected_roles, region
     )
@@ -1586,7 +1628,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         "gui_source_input_entity_occurrences": renderable_geometry_count,
         "geometry_intersecting_or_inside_region": in_region_geometry_count,
         "gui_visibility_and_analysis_role_selection_are_separate": True,
-        "gui_visibility_note": "GUI kaynak görünürlüğü katman görünürlüğü ayarından; analiz girdisi ayrı rol seçimi ve WCS bölge politikasından belirlenir.",
+        "gui_visibility_note": _m("GUI kaynak görünürlüğü katman görünürlüğü ayarından; analiz girdisi ayrı rol seçimi ve WCS bölge politikasından belirlenir."),
         "insert_container_count": renderer_unresolved_insert_count,
         "role_coverage": role_summary,
         "out_of_region_role_entity_type_counts": {
@@ -1617,8 +1659,8 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         "automatic_plan_detail_partition_applied": False,
         "automatic_drawing_region_proposals": region_proposals,
         "mixed_context_policy": (
-            "Bağlam başlıkları bölgesel profil ve mekânsal bölge önerilerinde kanıt olarak raporlanır."
-            " Yakınlık tek başına üyelik veya eleman türü değildir; motor bölgeyi otomatik daraltmaz."
+            _m("Bağlam başlıkları bölgesel profil ve mekânsal bölge önerilerinde kanıt olarak raporlanır."
+            " Yakınlık tek başına üyelik veya eleman türü değildir; motor bölgeyi otomatik daraltmaz.")
         ),
         "source_label_and_section_note_patterns": dict(text_patterns),
         "vertical_geometry_representation_counts": dict(Counter(item.get("geometri_turu", "COMPOUND_CANDIDATE") for item in verticals + compound)),
@@ -1635,9 +1677,9 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
     if secondary_context_present:
         report.bulgular.append(Bulgu(
             "BOLGE_KARISIK_CIZIM_BAGLAMI", "UYARI",
-            "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. "
+            _m("Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. "
             "Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; "
-            "başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.",
+            "başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin."),
             detay={
                 "region_wcs_raw": list(region) if region is not None else None,
                 "context_types": context_types,
@@ -1659,7 +1701,7 @@ def _selection_command(handles):
     expression = '(ssadd (handent "{}"))'.format(values[0])
     for handle in values[1:]:
         expression = '(ssadd (handent "{}") {})'.format(handle, expression)
-    return f"(sssetfirst nil {expression})"
+    return _mf("(sssetfirst nil {0})", expression)
 
 
 def build_manual_review_queue(report, *, limit=2000):
@@ -1720,7 +1762,7 @@ def build_manual_review_queue(report, *, limit=2000):
     for item in report.bolgesel_cizim_profili.get("boundary_crossing_role_review_queue", ()) if report.bolgesel_cizim_profili else ():
         add(item.get("role", "KAYNAK_GEOMETRI"), [item.get("source_handle")],
             item.get("source_geometry_raw") or item.get("wcs_extent_raw"),
-            item.get("stage"), "Nesne analiz penceresini kesiyor; tam içerme politikası nedeniyle kaynak geometrisi analize kopyalanmadı.",
+            item.get("stage"), _m("Nesne analiz penceresini kesiyor; tam içerme politikası nedeniyle kaynak geometrisi analize kopyalanmadı."),
             "NORMAL")
     return {
         "schema": "sca.manual_reference_dataset.v1",
@@ -1729,7 +1771,7 @@ def build_manual_review_queue(report, *, limit=2000):
         "records": records,
         "human_reference_records": 0,
         "automatic_predictions_marked_verified": False,
-        "note": "Boş insan doğrulama alanları yalnız proje sahibinin incelemesinden sonra doldurulabilir.",
+        "note": _m("Boş insan doğrulama alanları yalnız proje sahibinin incelemesinden sonra doldurulabilir."),
         "truncated": len(records) >= limit,
     }
 
@@ -1785,11 +1827,70 @@ def _segments_intersect(a, b, c, d, eps):
              and min(c[1], d[1])-eps <= b[1] <= max(c[1], d[1])+eps))
 
 
+_KIRIS_KUTU_ONBELLEGI = [None, None]
+
+
+def _kiris_kutulari(beam_candidates):
+    """Centreline boxes of all beams, built once per candidate list.
+
+    Used only to skip beams that cannot pass the exact box test below; a
+    beam that is not a valid finite segment gets an infinite box and is
+    left to the exact code path, which skips it as before.
+    """
+    if _KIRIS_KUTU_ONBELLEGI[0] is beam_candidates:
+        return _KIRIS_KUTU_ONBELLEGI[1]
+    import numpy as np
+    beams = list(beam_candidates or ())
+    boxes = np.empty((len(beams), 5))
+    for index, beam in enumerate(beams):
+        try:
+            geometry = beam.get("geometri")
+            (x0, y0), (x1, y1) = ((float(geometry[0][0]), float(geometry[0][1])),
+                                  (float(geometry[1][0]), float(geometry[1][1])))
+            width = beam.get("kanitlar", {}).get("kesit_notu", {}).get("geometrik_genislik_ham")
+            try:
+                half = float(width) / 2
+                half = half if math.isfinite(half) and half > 0 else 0.0
+            except (TypeError, ValueError, OverflowError):
+                half = 0.0
+            row = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), half)
+            boxes[index] = row if all(math.isfinite(v) for v in row) else (-np.inf, -np.inf, np.inf, np.inf, 0.0)
+        except Exception:  # noqa: BLE001 - anything odd goes to the exact path
+            boxes[index] = (-np.inf, -np.inf, np.inf, np.inf, 0.0)
+    _KIRIS_KUTU_ONBELLEGI[:] = [beam_candidates, (beams, boxes)]
+    return beams, boxes
+
+
 def _beam_polygon_links(polygon, beam_candidates):
     if len(polygon) < 3:
         return []
     links = []
-    for beam in beam_candidates or ():
+    # Both depend on the polygon only; computed once per polygon instead of
+    # once per beam. A centreline farther than the reporting limit from the
+    # polygon's bounding box is farther still from the polygon, so its exact
+    # distance is not computed (G02 profile §38).
+    coordinate_scale = max(1.0, *(abs(float(value)) for point in polygon for value in point[:2]))
+    tolerance = math.ulp(coordinate_scale) * 32
+    try:
+        xs = [float(point[0]) for point in polygon]
+        ys = [float(point[1]) for point in polygon]
+        polygon_box = ((min(xs), min(ys), max(xs), max(ys))
+                       if all(math.isfinite(value) for value in xs + ys) else None)
+    except (TypeError, ValueError, IndexError):
+        polygon_box = None
+    box_margin = 4 * tolerance + 1e-9 * coordinate_scale
+    candidates = beam_candidates or ()
+    if polygon_box is not None and candidates:
+        # Conservative prefilter: a segment meeting the box expanded by
+        # (half width + tolerance + margin) has a bounding box that overlaps
+        # it; relative slack covers rounding. The exact test follows.
+        import numpy as np
+        beams, boxes = _kiris_kutulari(candidates)
+        reach = (boxes[:, 4] + tolerance + box_margin) * (1 + 1e-9) + 1e-9 * coordinate_scale
+        keep = ((boxes[:, 0] - reach <= polygon_box[2]) & (boxes[:, 2] + reach >= polygon_box[0])
+                & (boxes[:, 1] - reach <= polygon_box[3]) & (boxes[:, 3] + reach >= polygon_box[1]))
+        candidates = [beams[index] for index in np.flatnonzero(keep)]
+    for beam in candidates:
         geometry = beam.get("geometri")
         if not isinstance(geometry, (tuple, list)) or len(geometry) != 2:
             continue
@@ -1800,17 +1901,19 @@ def _beam_polygon_links(polygon, beam_candidates):
             continue
         if not all(math.isfinite(value) for value in (*a, *b)) or a == b:
             continue
-        gap = segment_poligon_mesafesi((a, b), polygon)
-        if gap is None:
-            continue
         section = beam.get("kanitlar", {}).get("kesit_notu", {})
         try:
             width = float(section.get("geometrik_genislik_ham"))
             half_width = width / 2 if math.isfinite(width) and width > 0 else None
         except (TypeError, ValueError, OverflowError):
             half_width = None
-        coordinate_scale = max(1.0, *(abs(float(value)) for point in polygon for value in point[:2]))
-        tolerance = math.ulp(coordinate_scale) * 32
+        limit = (half_width or 0.0) + tolerance
+        if (polygon_box is not None and math.isfinite(limit)
+                and not line_intersects_box((a, b), polygon_box, limit + box_margin)):
+            continue
+        gap = segment_poligon_mesafesi((a, b), polygon)
+        if gap is None:
+            continue
         if gap <= tolerance:
             relation = "CENTERLINE_TOUCHES_VERIFIED_CONTOUR"
         elif half_width is not None and gap <= half_width + tolerance:
@@ -1904,6 +2007,7 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
     categories. The resulting confidence is about structural-carrier likelihood
     within the drawing, not a physical or code-compliance determination.
     """
+    _KIRIS_KUTU_ONBELLEGI[:] = [None, None]  # beam boxes are rebuilt per call
     selected_roles = selected_roles or {}
     selected_vertical_layers = {
         str(layer).casefold()
@@ -1984,7 +2088,7 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
             "puan": points,
             "bagimsiz_kanit_kategorisi_sayisi": independent,
             "kanit_kategorileri": evidence_categories,
-            "yorum": "Bu alan düşey taşıyıcı olma olasılığını kaynak pafta içi kanıtlarla ifade eder; kolon/perde türünü, fiziksel doğrulamayı veya yönetmelik uygunluğunu belirlemez.",
+            "yorum": _m("Bu alan düşey taşıyıcı olma olasılığını kaynak pafta içi kanıtlarla ifade eder; kolon/perde türünü, fiziksel doğrulamayı veya yönetmelik uygunluğunu belirlemez."),
             "algorithm_prediction_is_ground_truth": False,
             "user_verified": False,
         }

@@ -1,4 +1,5 @@
 import math
+import re
 from dataclasses import dataclass, field
 
 from ezdxf.math import Matrix44
@@ -18,33 +19,73 @@ from pafta.geometri import (
     dikdortgen_kenar_olculeri,
     dikdortgen_koselerini_normalize_et,
     ortogonal_poligon_ozellikleri,
+    DIKDORTGEN_BAGIL_TOLERANSI,
 )
-from ortak import katmandakiler, merkez
+from pafta.ortak import katmandakiler, merkez
+from pafta.dil import _m, _mf
+from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
-# Eşik çevresindeki bu bant yalnız manuel geometrik inceleme içindir; CAD
-# koordinat hassasiyeti, ölçüm belirsizliği veya yönetmelik toleransı değildir.
+# TBDY 2018 7.6.1.2: perde, uzun kenarının kalınlığa oranı "en az altı" olan
+# düşey elemandır (EN 1998-1 profili için bkz. pafta/yonetmelik.py). 6.0 ±0.001 bandındaki ölçülen oran (ör. 25/150 çizimi, DWG
+# köşe yuvarlaması ≤2e-4 ile) tam 6 sayılır ve perde adayıdır (kullanıcı
+# kararı 2026-12-07; önceden SINIRDA_BELIRSIZ olarak insana bırakılıyordu).
 PERDE_ORAN_BELIRSIZLIK_BANDI = 0.001
+def tam_alti_gerekcesi():
+    """Reason text for the exact-6 band, in the engine language of the call."""
+    return _m("ölçülen oran 6.0 ±0.001: tam 6 kabul edildi (TBDY 2018 7.6.1.2 \"en az altı\")")
+
+
+def perde_orani_tam_alti(kisa, uzun):
+    """True when the ratio is within the band around an inclusive threshold.
+
+    Only a code whose wall definition includes its threshold ("en az altı",
+    TBDY 2018 7.6.1.2) has such a case; for EN 1998-1 ("greater than 4") a
+    ratio of exactly 4 is not a wall, so this is always False there.
+    """
+    profil = aktif()
+    if not profil.perde_esik_dahil:
+        return False
+    if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
+        return False
+    ratio = uzun / kisa
+    esik = profil.perde_orani
+    # Compare against the same computed endpoints used by callers/tests so
+    # decimal endpoint values are included consistently despite binary floats.
+    return (esik - PERDE_ORAN_BELIRSIZLIK_BANDI) <= ratio <= (esik + PERDE_ORAN_BELIRSIZLIK_BANDI)
 
 
 def perde_orani_sinifla(kisa, uzun):
-    """Return a geometric candidate outside the inclusive manual-review band.
+    """Geometric wall candidate by the active code's wall definition.
 
-    The band is a review policy, not a claim about coordinate or measurement
-    accuracy and not a regulatory tolerance.
+    TBDY 2018: ratio at least 6 (the band around 6 counts as exactly 6).
+    EN 1998-1: ratio greater than 4 (the band around 4 counts as exactly 4,
+    which is not a wall). Returns ``"PERDE_ADAYI"`` or ``None``; never a
+    regulatory verdict.
     """
     if not all(math.isfinite(v) and v > 0 for v in (kisa, uzun)):
         return None
     ratio = uzun / kisa
     if not math.isfinite(ratio):
         return None
-    alt_sinir = 6.0 - PERDE_ORAN_BELIRSIZLIK_BANDI
-    ust_sinir = 6.0 + PERDE_ORAN_BELIRSIZLIK_BANDI
-    # Compare against the same computed endpoints used by callers/tests so
-    # decimal endpoint values are included consistently despite binary floats.
-    if alt_sinir <= ratio <= ust_sinir:
-        return "SINIRDA_BELIRSIZ"
-    return "PERDE_ADAYI" if ratio > ust_sinir else None
+    profil = aktif()
+    if profil.perde_esik_dahil:
+        aday = ratio >= profil.perde_orani - PERDE_ORAN_BELIRSIZLIK_BANDI
+    else:
+        aday = ratio > profil.perde_orani + PERDE_ORAN_BELIRSIZLIK_BANDI
+    return "PERDE_ADAYI" if aday else None
+
+
+def perde_orani_esik_altinda(oran):
+    """True when a measured ratio is not a wall candidate under the active code.
+
+    TBDY keeps its historical comparison ``oran < 6.0`` (the band around 6 is
+    resolved earlier by ``perde_orani_tam_alti``).
+    """
+    profil = aktif()
+    if profil.perde_esik_dahil:
+        return oran < profil.perde_orani
+    return oran <= profil.perde_orani + PERDE_ORAN_BELIRSIZLIK_BANDI
 
 
 @dataclass
@@ -399,9 +440,9 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                             existing["kaynak_iliskileri"].append(rel)
                         return
                 reason = (
-                    "Kapalı dikdörtgenin doğrulanmış ham geometri oranı 6 eşiğini aşıyor; fiziksel eleman türü belirlenmedi"
-                    if rectangle_class == "PERDE_ADAYI" else
-                    f"Kapalı dikdörtgenin oranı 6.0 ±{PERDE_ORAN_BELIRSIZLIK_BANDI:g} manuel geometrik inceleme bandında"
+                    _mf("Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi", tam_alti_gerekcesi())
+                    if perde_orani_tam_alti(short, long) else
+                    _mf("Kapalı dikdörtgenin doğrulanmış ham geometri oranı {0}; fiziksel eleman türü belirlenmedi", perde_oran_ifadesi())
                 )
                 record = {key: value for key, value in shape.items() if key != "koseler"}
                 record.update({
@@ -426,12 +467,12 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         if shape is None or shape["sekil"] not in ("L", "U", "T", "BILESIK", "DUZENSIZ"):
             if entity.dxftype() == "HATCH" and str(layer).upper() in selected:
                 code = "PERDE_HATCH_COKLU_SINIR_DESTEKLENMIYOR" if len(entity.paths) != 1 else "PERDE_HATCH_SINIRI_DESTEKLENMIYOR"
-                message = "HATCH çoklu path/iç boşluk içeriyor; birleşik kesit sınırı olarak yorumlanmadı" if len(entity.paths) != 1 else "HATCH sınırı tek kapalı, düzlemsel ve düz kenarlı ortogonal kontur olarak çözülemedi"
+                message = _m("HATCH çoklu path/iç boşluk içeriyor; birleşik kesit sınırı olarak yorumlanmadı") if len(entity.paths) != 1 else _m("HATCH sınırı tek kapalı, düzlemsel ve düz kenarlı ortogonal kontur olarak çözülemedi")
                 sonuc.bulgular.append(Bulgu(code, "UYARI", message, handle=entity.dxf.get("handle", "")))
             elif entity.dxftype() == "LWPOLYLINE" and str(layer).upper() in selected and shape is None:
                 sonuc.bulgular.append(Bulgu(
                     "PERDE_BILESIK_SINIR_DESTEKLENMIYOR", "UYARI",
-                    "Ortak düşey katmandaki sınır açık, eğri, kendini kesen veya düzlemsel ortogonal olmayan geometri olarak çözülemedi",
+                    _m("Ortak düşey katmandaki sınır açık, eğri, kendini kesen veya düzlemsel ortogonal olmayan geometri olarak çözülemedi"),
                     handle=entity.dxf.get("handle", ""),
                 ))
             return
@@ -453,9 +494,9 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             "geometrik_sinif": shape["sekil"],
             "sinif": "FIZIKSEL_TUR_BELIRSIZ",
             "gerekce": (
-                "Basit, kapalı ve kendini kesmeyen düzlemsel kontur doğrulandı; ortogonal olmayan geometri için fiziksel kesit ölçüsü veya COLUMN/PERDE türü çıkarılmadı"
+                _m("Basit, kapalı ve kendini kesmeyen düzlemsel kontur doğrulandı; ortogonal olmayan geometri için fiziksel kesit ölçüsü veya COLUMN/PERDE türü çıkarılmadı")
                 if shape["sekil"] == "DUZENSIZ" else
-                "Kapalı ortogonal birleşik kesit geometrisi doğrulandı; COLUMN/PERDE fiziksel türü belirlenmedi"
+                _m("Kapalı ortogonal birleşik kesit geometrisi doğrulandı; COLUMN/PERDE fiziksel türü belirlenmedi")
             ),
             "kaynak_handle": rel["kaynak_handle"],
             "analiz_handle": rel["analiz_handle"],
@@ -495,9 +536,9 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             "fiziksel_tur": "BELIRSIZ",
             "sinif": "FIZIKSEL_TUR_BELIRSIZ",
             "gerekce": (
-                "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı"
+                _m("Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı")
                 if shape["sekil"] == "DUZENSIZ" else
-                "Seçili düşey eleman katmanında LINE uçlarından topolojik olarak kapalı, düzlemsel ve basit bileşik kontur kuruldu; fiziksel eleman türü ayrıca doğrulanmadı"
+                _m("Seçili düşey eleman katmanında LINE uçlarından topolojik olarak kapalı, düzlemsel ve basit bileşik kontur kuruldu; fiziksel eleman türü ayrıca doğrulanmadı")
             ),
             "kaynak_handle": handles[0] if len(handles) == 1 else "",
             "kaynak_handleleri": handles,
@@ -536,10 +577,10 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             continue
         scale = (float(insert.dxf.get("xscale", 1.0)), float(insert.dxf.get("yscale", 1.0)), float(insert.dxf.get("zscale", 1.0)))
         if not all(math.isfinite(value) and abs(value) >= 1e-12 for value in scale):
-            sonuc.bulgular.append(Bulgu("PERDE_INSERT_GECERSIZ", "UYARI", "Ortak katman geometrisi geçersiz INSERT ölçeği nedeniyle değerlendirilmedi", handle=insert.dxf.handle))
+            sonuc.bulgular.append(Bulgu("PERDE_INSERT_GECERSIZ", "UYARI", _m("Ortak katman geometrisi geçersiz INSERT ölçeği nedeniyle değerlendirilmedi"), handle=insert.dxf.handle))
             continue
         if XClip(insert).has_clipping_path:
-            sonuc.bulgular.append(Bulgu("PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "UYARI", "XCLIP içeren ortak katman INSERT geometrisi değerlendirilmedi", handle=insert.dxf.handle))
+            sonuc.bulgular.append(Bulgu("PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "UYARI", _m("XCLIP içeren ortak katman INSERT geometrisi değerlendirilmedi"), handle=insert.dxf.handle))
             continue
         base_context = region_insert.get(insert.dxf.handle) or {
             "kaynak_insert_handle": insert.dxf.handle,
@@ -553,20 +594,20 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             try:
                 children = list(ref.virtual_entities(skipped_entity_callback=lambda entity, reason: skipped.append((entity, reason))))
             except Exception as exc:
-                sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", f"Ortak katman INSERT geometrisi dönüştürülemedi: {exc}", handle=insert.dxf.handle))
+                sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", _mf("Ortak katman INSERT geometrisi dönüştürülemedi: {0}", exc), handle=insert.dxf.handle))
                 continue
             if skipped:
                 for entity, _reason in skipped:
                     inherited = insert.dxf.layer if str(entity.dxf.get("layer", "0")) == "0" else entity.dxf.layer
                     if str(inherited).upper() in selected:
                         source = getattr(entity, "source_of_copy", None) or entity
-                        sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", "Ortak katman INSERT içindeki geometri güvenle dönüştürülemedi", handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+                        sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _m("Ortak katman INSERT içindeki geometri güvenle dönüştürülemedi"), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
             for child in children:
                 child_layer = insert.dxf.layer if str(child.dxf.get("layer", "0")) == "0" else child.dxf.layer
                 if child.dxftype() == "INSERT":
                     if str(child_layer).upper() in selected or block_relevant(child.dxf.name, child_layer):
                         source = getattr(child, "source_of_copy", None) or child
-                        sonuc.bulgular.append(Bulgu("PERDE_IC_ICE_INSERT_DESTEKLENMIYOR", "UYARI", "Ortak katman iç içe INSERT geometrisi değerlendirilmedi", handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+                        sonuc.bulgular.append(Bulgu("PERDE_IC_ICE_INSERT_DESTEKLENMIYOR", "UYARI", _m("Ortak katman iç içe INSERT geometrisi değerlendirilmedi"), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
                     continue
                 if str(child_layer).upper() in selected and child.dxftype() in ("LWPOLYLINE", "HATCH"):
                     add(child, child_layer, context)
@@ -590,7 +631,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             if layer.upper() not in selected_wall_layers and (len(hatch.paths) != 1 or points is None):
                 sonuc.bulgular.append(Bulgu(
                     "PERDE_HATCH_KATMANI_SECILMEDI", "UYARI",
-                    "HATCH sınırı seçili kolon/perde katmanında değil; çoklu, eğri veya çözülemeyen sınır geometri adayı olarak kullanılmadı",
+                    _m("HATCH sınırı seçili kolon/perde katmanında değil; çoklu, eğri veya çözülemeyen sınır geometri adayı olarak kullanılmadı"),
                     handle=hatch.dxf.get("handle", ""),
                     detay={"katman": layer, "path_sayisi": len(hatch.paths)},
                 ))
@@ -609,7 +650,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         if not matched and layer.upper() not in selected_wall_layers:
             sonuc.bulgular.append(Bulgu(
                 "PERDE_HATCH_KATMANI_SECILMEDI", "UYARI",
-                "HATCH bileşik geometrisi mevcut ancak katmanı seçili kolon/perde bağlamında değil; aday olarak sınıflandırılmadı",
+                _m("HATCH bileşik geometrisi mevcut ancak katmanı seçili kolon/perde bağlamında değil; aday olarak sınıflandırılmadı"),
                 handle=hatch.dxf.get("handle", ""),
                 detay={"katman": layer, "sekil": shape["sekil"]},
             ))
@@ -667,7 +708,7 @@ def _dikdortgen_uzun_eksen(points, short, long):
     """
     try:
         coordinate_scale = max(long, short, *(abs(float(v)) for point in points for v in point))
-        tolerance = max(long * 1e-9, math.ulp(coordinate_scale) * 8)
+        tolerance = max(long * DIKDORTGEN_BAGIL_TOLERANSI, math.ulp(coordinate_scale) * 8)
         if not all(math.isfinite(float(v)) for point in points for v in point):
             return None
         if long - short <= tolerance or len(points) != 4:
@@ -743,12 +784,12 @@ def _bilgi_uret(entity, layer, insert_context=None):
         center = (sum(p[0] for p in points) / 4, sum(p[1] for p in points) / 4)
         ratio = long / short
         classification = perde_orani_sinifla(short, long)
-        if classification == "PERDE_ADAYI":
-            reason = "Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı en az 6; yalnız geometrik aday"
-        elif classification == "SINIRDA_BELIRSIZ":
-            reason = f"Oran 6.0 ±{PERDE_ORAN_BELIRSIZLIK_BANDI:g} manuel geometrik inceleme bandında; otomatik perde adayı olarak kesinleştirilmedi"
+        if classification == "PERDE_ADAYI" and perde_orani_tam_alti(short, long):
+            reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır; {0}; yalnız geometrik aday", tam_alti_gerekcesi())
+        elif classification == "PERDE_ADAYI":
+            reason = _mf("Dünya düzleminde doğrulanmış dikdörtgen sınır ve en/boy oranı {0}; yalnız geometrik aday", perde_oran_ifadesi())
         else:
-            reason = "Doğrulanmış sınırın oranı geometrik perde adaylığı için 6'nın altında"
+            reason = _mf("Doğrulanmış sınırın oranı geometrik perde adaylığı için {0}", perde_oran_alti_ifadesi())
         axis = _dikdortgen_uzun_eksen(points, short, long)
         return PerdeBilgi(
             merkez=center, uzunluk=long, kalinlik=short, oran=ratio,
@@ -782,7 +823,7 @@ def _bilgi_uret(entity, layer, insert_context=None):
                               typ, handle, layer, source_handle,
                               chain,
                               False, tuple(pts), (min(xs),min(ys),max(xs),max(ys)), None,
-                              "BELIRSIZ", "Sınır doğrulanmış dikdörtgen değil",
+                              "BELIRSIZ", _m("Sınır doğrulanmış dikdörtgen değil"),
                               parent_handle, placement_id,
                               insert_context.get("yerlesim_satir"),
                               insert_context.get("yerlesim_sutun"), (source_relation,))
@@ -801,13 +842,142 @@ def _bilgi_uret(entity, layer, insert_context=None):
                               (p,q), typ, handle, layer, source_handle,
                               chain, False,
                               (p,q), None, None, "BELIRSIZ",
-                              "Tek çizgi perde sınır kalınlığını doğrulamıyor",
+                              _m("Tek çizgi perde sınır kalınlığını doğrulamıyor"),
                               parent_handle, placement_id,
                               insert_context.get("yerlesim_satir"),
                               insert_context.get("yerlesim_sutun"), (source_relation,))
         except (ArithmeticError, TypeError, ValueError, AttributeError):
             return None
     return None
+
+
+def _perde_etiketleri(msp):
+    """Element labels with a section size, e.g. "PB35 (30/310)": (x, y, long_cm, short_cm, text).
+
+    Same size pattern and element-word test as the column label reader, but
+    with wall proportions: the long side may reach 20 m (the column reader
+    stops at 3 m, so "30/310" was dropped).
+    """
+    from pafta.etiket_olcek import _BOYUT, _eleman_etiketi_gibi
+    from pafta.geometri import metin_wcs_noktasi
+
+    for text_entity in msp.query("TEXT MTEXT"):
+        try:
+            text = (text_entity.plain_text() if text_entity.dxftype() == "MTEXT"
+                    else text_entity.dxf.text) or ""
+            match = re.search(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,4})(?![\d.,])", text)
+            if not match or not _eleman_etiketi_gibi(text, match):
+                continue
+            point = metin_wcs_noktasi(text_entity)
+        except Exception:  # noqa: BLE001 - a broken text is simply not a label
+            continue
+        a, b = int(match.group(1)), int(match.group(2))
+        short, long = min(a, b), max(a, b)
+        if 10 <= short <= 100 and long <= 2000:
+            yield float(point.x), float(point.y), long, short, text.strip()[:40]
+
+
+def _acik_cizgi_ciftleri(items, ayar):
+    """Pair open LINE faces of one wall into a rectangle (P054 PANEL_DET3).
+
+    ``items`` are single-LINE records on the selected wall layers (model space,
+    not from blocks). Two lines pair only when they are parallel (0.25 deg),
+    their ends line up within the endpoint tolerance at both ends, their
+    spacing lies in the admissible member width range, each has exactly one
+    such partner and no other selected-layer line runs between them. Returns
+    ``[(first, second, points, thickness, length, (face_i, face_j))]``;
+    the rectangle spans the overlap of the two faces.
+    """
+    import bisect
+
+    tol = ayar.tol_uc
+    lo_w, hi_w = ayar.kiris_en_min, ayar.kiris_en_max
+    sin_lim = math.sin(math.radians(0.25))
+    lines = []
+    for item in items:
+        (ax, ay), (bx, by) = item.eksen
+        length = math.hypot(bx - ax, by - ay)
+        if not (length > hi_w):  # shorter than any wall: leave it alone
+            continue
+        ux, uy = (bx - ax) / length, (by - ay) / length
+        # Orient by the dominant component: a near-vertical face may carry a
+        # tiny x of either sign, which must not flip one face of a pair.
+        if (ux < 0) if abs(ux) >= abs(uy) else (uy < 0):
+            ux, uy, ax, ay, bx, by = -ux, -uy, bx, by, ax, ay
+        lines.append((item, (ax, ay), (bx, by), (ux, uy), length))
+    # Bucket by direction (0.5 deg bins, neighbours searched), then by offset.
+    by_bin = {}
+    for index, (_item, a, _b, (ux, uy), _length) in enumerate(lines):
+        angle = math.degrees(math.atan2(uy, ux)) % 180.0
+        by_bin.setdefault(int(angle // 0.5), []).append(index)
+    partners = {index: [] for index in range(len(lines))}
+    for bin_key, members in by_bin.items():
+        pool = []
+        for key in (bin_key - 1, bin_key, bin_key + 1, (bin_key + 1) % 360, (bin_key - 1) % 360):
+            pool.extend(by_bin.get(key, ()))
+        pool = sorted(set(pool))
+        for i in members:
+            item_i, a_i, b_i, u_i, len_i = lines[i]
+            n_i = (-u_i[1], u_i[0])
+            for j in pool:
+                if j <= i:
+                    continue
+                item_j, a_j, b_j, u_j, len_j = lines[j]
+                if abs(u_i[0] * u_j[1] - u_i[1] * u_j[0]) > sin_lim:
+                    continue
+                offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
+                if not lo_w <= abs(offset) <= hi_w:
+                    continue
+                if abs(len_i - len_j) > abs(offset) + tol:
+                    continue
+                s_a = (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1]
+                s_b = (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1]
+                # Both ends aligned, or one aligned and the other face longer by
+                # at most one thickness: the outer face of an L corner runs on
+                # to the meeting wall (P054 PB46: 322 / 350 cm at 30 cm).
+                start_ok, end_ok = abs(s_a) <= tol, abs(s_b - len_i) <= tol
+                corner = abs(offset) + tol
+                if not ((start_ok and end_ok)
+                        or (start_ok and abs(s_b - len_i) <= corner)
+                        or (end_ok and abs(s_a) <= corner)):
+                    continue
+                partners[i].append((j, offset))
+                partners[j].append((i, -offset))
+    result = []
+    for i, found in partners.items():
+        if len(found) != 1:
+            continue
+        j, offset = found[0]
+        if j < i or len(partners[j]) != 1:
+            continue
+        item_i, a_i, b_i, u_i, len_i = lines[i]
+        n_i = (-u_i[1], u_i[0])
+        # No other selected line strictly between the two faces.
+        between = False
+        for k, (_item_k, a_k, b_k, u_k, _len_k) in enumerate(lines):
+            if k in (i, j) or abs(u_i[0] * u_k[1] - u_i[1] * u_k[0]) > sin_lim:
+                continue
+            off_k = (a_k[0] - a_i[0]) * n_i[0] + (a_k[1] - a_i[1]) * n_i[1]
+            if not (min(0.0, offset) + tol < off_k < max(0.0, offset) - tol):
+                continue
+            s1 = (a_k[0] - a_i[0]) * u_i[0] + (a_k[1] - a_i[1]) * u_i[1]
+            s2 = (b_k[0] - a_i[0]) * u_i[0] + (b_k[1] - a_i[1]) * u_i[1]
+            if min(s1, s2) < len_i - tol and max(s1, s2) > tol:
+                between = True
+                break
+        if between:
+            continue
+        _item_j, a_j, b_j, _u_j, len_j = lines[j]
+        s_lo = max(0.0, (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1])
+        s_hi = min(len_i, (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1])
+        if s_hi - s_lo <= tol:
+            continue
+        p0 = (a_i[0] + u_i[0] * s_lo, a_i[1] + u_i[1] * s_lo)
+        p1 = (a_i[0] + u_i[0] * s_hi, a_i[1] + u_i[1] * s_hi)
+        shift = (n_i[0] * offset, n_i[1] * offset)
+        points = (p0, p1, (p1[0] + shift[0], p1[1] + shift[1]), (p0[0] + shift[0], p0[1] + shift[1]))
+        result.append((lines[i][0], lines[j][0], points, abs(offset), s_hi - s_lo, (len_i, len_j)))
+    return result
 
 
 def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
@@ -887,7 +1057,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             if entity.dxftype() == "LINE" and isaretli_mi(entity, etiket=ISARET_PERDE_EKSEN):
                 continue
             if entity.dxftype() == "HATCH" and _hatch_geometry(entity) is None:
-                sonuc.bulgular.append(Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", "HATCH tek, kapalı, düzlemsel dikdörtgen sınır olarak doğrulanamadı", handle=entity.dxf.handle))
+                sonuc.bulgular.append(Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", _m("HATCH tek, kapalı, düzlemsel dikdörtgen sınır olarak doğrulanamadı"), handle=entity.dxf.handle))
             else:
                 add_candidate(entity, entity.dxf.layer, region_sources.get(entity.dxf.handle))
 
@@ -895,11 +1065,11 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         if not block_relevant(insert.dxf.name, insert.dxf.layer):
             continue
         if not math.isfinite(insert.dxf.get("xscale", 1.0)) or not math.isfinite(insert.dxf.get("yscale", 1.0)) or abs(insert.dxf.get("xscale", 1.0)) < 1e-6 or abs(insert.dxf.get("yscale", 1.0)) < 1e-6:
-            sonuc.bulgular.append(Bulgu("PERDE_INSERT_GECERSIZ", "UYARI", "Sıfır veya geçersiz ölçekli INSERT perde geometrisine dönüştürülmedi", handle=insert.dxf.handle))
+            sonuc.bulgular.append(Bulgu("PERDE_INSERT_GECERSIZ", "UYARI", _m("Sıfır veya geçersiz ölçekli INSERT perde geometrisine dönüştürülmedi"), handle=insert.dxf.handle))
             continue
         from ezdxf.xclip import XClip
         if XClip(insert).has_clipping_path:
-            sonuc.bulgular.append(Bulgu("PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "UYARI", "XCLIP içeren INSERT perde analizi dışında bırakıldı", handle=insert.dxf.handle))
+            sonuc.bulgular.append(Bulgu("PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "UYARI", _m("XCLIP içeren INSERT perde analizi dışında bırakıldı"), handle=insert.dxf.handle))
             continue
         region_context = region_sources.get(insert.dxf.handle)
         placements = _insert_placements(insert)
@@ -923,19 +1093,19 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             try:
                 children = list(ref.virtual_entities(skipped_entity_callback=skipped))
             except Exception as exc:
-                sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", f"INSERT çocukları güvenle dönüştürülemedi: {exc}", handle=insert.dxf.handle))
+                sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", _mf("INSERT çocukları güvenle dönüştürülemedi: {0}", exc), handle=insert.dxf.handle))
                 continue
             for child, _reason in nested:
                 child_layer = insert.dxf.layer if child.dxf.get("layer", "0").upper() == "0" else child.dxf.layer
                 if child_layer.upper() in selected:
                     source = getattr(child, "source_of_copy", None) or child
-                    sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", f"INSERT içindeki {child.dxftype()} nesnesi güvenle dönüştürülemedi", handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+                    sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _mf("INSERT içindeki {0} nesnesi güvenle dönüştürülemedi", child.dxftype()), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
             for child in children:
                 if child.dxftype() == "INSERT":
                     nested_layer = insert.dxf.layer if child.dxf.get("layer", "0").upper() == "0" else child.dxf.layer
                     if nested_layer.upper() in selected or block_relevant(child.dxf.name, nested_layer):
                         source = getattr(child, "source_of_copy", None) or child
-                        sonuc.bulgular.append(Bulgu("PERDE_IC_ICE_INSERT_DESTEKLENMIYOR", "UYARI", "İç içe INSERT geometrisi perde analizine katılmadı", handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+                        sonuc.bulgular.append(Bulgu("PERDE_IC_ICE_INSERT_DESTEKLENMIYOR", "UYARI", _m("İç içe INSERT geometrisi perde analizine katılmadı"), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
                     continue
                 child_layer = child.dxf.layer
                 if child_layer == "0":
@@ -944,13 +1114,68 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                     continue
                 if child.dxftype() == "HATCH" and _hatch_geometry(child) is None:
                     source = getattr(child, "source_of_copy", None) or child
-                    sonuc.bulgular.append(Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", "INSERT içindeki HATCH tek, kapalı, düzlemsel dikdörtgen sınır olarak doğrulanamadı", handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+                    sonuc.bulgular.append(Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", _m("INSERT içindeki HATCH tek, kapalı, düzlemsel dikdörtgen sınır olarak doğrulanamadı"), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
                     continue
                 if child.dxftype() not in ("LINE", "LWPOLYLINE", "HATCH"):
                     source = getattr(child, "source_of_copy", None) or child
-                    sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", f"Seçili perde katmanındaki {child.dxftype()} nesnesi motor tarafından desteklenmiyor", handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+                    sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _mf("Seçili perde katmanındaki {0} nesnesi motor tarafından desteklenmiyor", child.dxftype()), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
                     continue
                 add_candidate(child, child_layer, insert_context)
+
+    # Open LINE pairs on the wall layer: two faces, no end caps (P054).
+    single_lines = [item for item, _entity in geometries
+                    if item.tur == "LINE" and not item.geometri_dogrulandi
+                    and item.eksen is not None and not item.insert_zinciri]
+    # Two open faces alone do not verify a wall (they may be any parallel
+    # edges): a pair is accepted only when an element label whose section
+    # sizes equal the face spacing and length lies beside or between them.
+    paired = set()
+    pairs = _acik_cizgi_ciftleri(single_lines, ayar) if single_lines else []
+    labels = []
+    if pairs:
+        scale = getattr(ayar, "olcek_modeli", None)
+        per_cm = scale.ham_birim_per_cm if scale is not None else None
+        if per_cm:
+            labels = [(x, y, short * per_cm, long * per_cm, text) for x, y, long, short, text in _perde_etiketleri(msp)]
+    for first, second, points, thickness, length, face_lengths in pairs:
+        (ax, ay), (bx, by), _c, (dx, dy) = points
+        ux, uy = (bx - ax) / length, (by - ay) / length
+        nx, ny = (dx - ax) / thickness, (dy - ay) / thickness
+        supporting = []
+        # Both label sizes must agree (thickness = spacing, length = face
+        # length): wall tags are written beside the wall, so the lateral
+        # window reaches three thicknesses past either face (P054).
+        for x, y, label_width, label_length, text in labels:
+            along = (x - ax) * ux + (y - ay) * uy
+            across = (x - ax) * nx + (y - ay) * ny
+            if (abs(label_width - thickness) <= max(ayar.tol_uc, 0.03 * thickness)
+                    and any(abs(label_length - value) <= max(ayar.tol_uc, 0.03 * value)
+                            for value in (length, *face_lengths))
+                    and -thickness <= along <= length + thickness
+                    and -3 * thickness <= across <= 4 * thickness):
+                supporting.append(text)
+        if not supporting:
+            continue
+        classification = perde_orani_sinifla(thickness, length)
+        if classification == "PERDE_ADAYI":
+            reason = _mf("Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; en/boy oranı {1}; yalnız geometrik aday", supporting[0], perde_oran_ifadesi())
+        else:
+            reason = _mf("Perde katmanında eş boylu, uçları açık paralel çizgi çifti; aralığı eşleşen eleman etiketi ({0}) şeritte; oran geometrik perde adaylığı için {1}", supporting[0], perde_oran_alti_ifadesi())
+        xs, ys = [pt[0] for pt in points], [pt[1] for pt in points]
+        mid = lambda u, v: ((u[0] + v[0]) / 2, (u[1] + v[1]) / 2)
+        pair = PerdeBilgi(
+            merkez=(sum(xs) / 4, sum(ys) / 4), uzunluk=length, kalinlik=thickness,
+            oran=length / thickness, eksen=(mid(points[0], points[3]), mid(points[1], points[2])),
+            tur="LINE_PAIR", handle=first.handle, katman=first.katman,
+            kaynak_handle=first.kaynak_handle, geometri_dogrulandi=True,
+            geometri_noktalari=tuple(points), kutu=(min(xs), min(ys), max(xs), max(ys)),
+            alan=thickness * length, sinif=classification or "BELIRSIZ", sinif_gerekcesi=reason,
+            kaynak_iliskileri=tuple(first.kaynak_iliskileri) + tuple(second.kaynak_iliskileri),
+        )
+        paired.update((id(first), id(second)))
+        geometries.append((pair, None))
+    if paired:
+        geometries = [(item, entity) for item, entity in geometries if id(item) not in paired]
 
     for item, _entity in geometries:
         sonuc.perdeler.append(item)
@@ -962,18 +1187,16 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         if item.geometri_dogrulandi and not fiziksel_on_kontrol_guvenli:
             sonuc.bulgular.append(Bulgu(
                 "PERDE_FIZIKSEL_OLCU_DEGERLENDIRILEMEDI", "UYARI",
-                "Perde kalınlığı fiziksel eşiğe göre karşılaştırılmadı; ölçek çelişkili veya bağımsız fiziksel doğrulama için yetersiz.",
+                _m("Perde kalınlığı fiziksel eşiğe göre karşılaştırılmadı; ölçek çelişkili veya bağımsız fiziksel doğrulama için yetersiz."),
                 konum=item.merkez, handle=item.handle,
                 detay={"kontrol_turu": "DEGERLENDIRILEMEDI", "kalinlik_ham": item.kalinlik,
                        "fiziksel_birim": None, "uygulanabilirlik": "DEGERLENDIRILMEDI",
-                       "gerekce": fiziksel_on_kontrol_gerekcesi or "Fiziksel ölçek güvenilir değil"},
+                       "gerekce": fiziksel_on_kontrol_gerekcesi or _m("Fiziksel ölçek güvenilir değil")},
             ))
         elif item.geometri_dogrulandi and esik_altinda(item.kalinlik, ayar.perde_min_kalinlik):
             sonuc.bulgular.append(Bulgu(
                 "PERDE_KALINLIK_YETERSIZ", "UYARI",
-                f"Geometrik ön tarama: doğrulanmış sınır kalınlığı ({physical(item.kalinlik):.1f} {ayar.birim}) "
-                f"yazılım içi inceleme eşiğinin ({physical(ayar.perde_min_kalinlik):.1f} {ayar.birim}) altında. "
-                "Kat yüksekliği, fiziksel eleman türü, süneklik ve uygulanabilir yönetmelik koşulları bilinmediğinden bu bir perde sayımı veya yönetmelik ihlali değildir.",
+                _mf("Geometrik ön tarama: doğrulanmış sınır kalınlığı ({0:.1f} {1}) yazılım içi inceleme eşiğinin ({2:.1f} {3}) altında. Kat yüksekliği, fiziksel eleman türü, süneklik ve uygulanabilir yönetmelik koşulları bilinmediğinden bu bir perde sayımı veya yönetmelik ihlali değildir.", physical(item.kalinlik), ayar.birim, physical(ayar.perde_min_kalinlik), ayar.birim),
                 konum=item.merkez, handle=item.handle,
                 detay={"kontrol_turu": "GEOMETRIK_ON_TARAMA",
                        "uygulanabilirlik": "DEGERLENDIRILMEDI",
@@ -982,9 +1205,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                        "uygunluk_sonucu": "DEGERLENDIRILMEDI"},
             ))
         if item.geometri_dogrulandi and esik_altinda(item.oran, ayar.perde_min_oran):
-            sonuc.bulgular.append(Bulgu("PERDE_ORAN_YETERSIZ", "UYARI", f"Perde adayı en/boy oranı (uzun/kalınlık={item.oran:.2f} < {ayar.perde_min_oran:.1f}) sınırının altında; eleman türü ek kanıtla belirlenmeli", konum=item.merkez, handle=item.handle))
+            sonuc.bulgular.append(Bulgu("PERDE_ORAN_YETERSIZ", "UYARI", _mf("Perde adayı en/boy oranı (uzun/kalınlık={0:.2f} < {1:.1f}) sınırının altında; eleman türü ek kanıtla belirlenmeli", item.oran, ayar.perde_min_oran), konum=item.merkez, handle=item.handle))
         if not item.geometri_dogrulandi:
-            sonuc.bulgular.append(Bulgu("PERDE_GEOMETRI_BELIRSIZ", "UYARI", item.sinif_gerekcesi or "Perde geometrisi kesin doğrulanamadı", konum=item.merkez, handle=item.handle))
+            sonuc.bulgular.append(Bulgu("PERDE_GEOMETRI_BELIRSIZ", "UYARI", item.sinif_gerekcesi or _m("Perde geometrisi kesin doğrulanamadı"), konum=item.merkez, handle=item.handle))
 
     poly_axes = [
         item.eksen for item, _entity in geometries

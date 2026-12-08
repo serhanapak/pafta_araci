@@ -11,7 +11,7 @@ from ezdxf.enums import TextEntityAlignment
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.baglam import section_direction_marker_evidence, source_text_context
 from pafta.isaret import appid_tanimla, isaretle, isaretli_mi, uretilenleri_temizle, ISARET_AKS
-from ortak import (
+from pafta.ortak import (
     grupla,
     harf,
     AKS_KATMAN,
@@ -20,6 +20,7 @@ from ortak import (
     AKS_UZAMA,
     YAZI_H,
 )
+from pafta.dil import _m, _mf
 
 
 @dataclass
@@ -315,9 +316,9 @@ def _axis_bubble_label_pairs(bubbles, region):
                     "insan_tarafindan_dogrulandi": False,
                     "kaynak_cizgi_olarak_var": False,
                     "gerekce": (
-                        "Aynı etiketli iki kapalı, kompakt çokgen balon seçili plan bölgesinin "
+                        _m("Aynı etiketli iki kapalı, kompakt çokgen balon seçili plan bölgesinin "
                         "karşılıklı kenarlarında hizalanıyor. Aradaki çizgi kaynak LINE olarak "
-                        "bulunmadı; bu kayıt yalnızca kaynağa dayalı aks referansıdır."
+                        "bulunmadı; bu kayıt yalnızca kaynağa dayalı aks referansıdır.")
                     ),
                 })
                 record["kaynak_handlelar"] = sorted(set(record["kaynak_handlelar"]) | set(handles))
@@ -361,7 +362,7 @@ def _tahmini_aks_kayitlari(yon, koordinatlar, merkezler, kolonlar, tol, etiketle
     numeric_evidence_epsilon = max(1e-6, coordinate_numeric_epsilon)
     for value, index, point in pairs:
         if index % 128 == 0 and iptal_kontrol is not None and iptal_kontrol():
-            raise AnalizIptalEdildi("Aks referansları hazırlanırken analiz iptal edildi")
+            raise AnalizIptalEdildi(_m("Aks referansları hazırlanırken analiz iptal edildi"))
         # Estimated center coordinates are not source-axis entities. Never
         # collapse distinct coordinate values by proximity; keep exact repeats
         # together and leave near-parallel references separate for review.
@@ -420,10 +421,10 @@ def _tahmini_aks_kayitlari(yon, koordinatlar, merkezler, kolonlar, tol, etiketle
                 "eksen_boyu_destek_araligi_ham": along_span,
                 "eski_genel_aks_yaklasiklik_esigi_ham": float(tol),
                 "eski_esik_bu_tahmini_koordinat_gruplamasinda_kullanildi": False,
-                "koordinat_gruplama_yontemi": "Yalnız kayan-nokta sayısal gürültüsü seviyesindeki koordinatlar gruplandı; CAD yakınlık eşiği kullanılmadı.",
+                "koordinat_gruplama_yontemi": _m("Yalnız kayan-nokta sayısal gürültüsü seviyesindeki koordinatlar gruplandı; CAD yakınlık eşiği kullanılmadı."),
                 "koordinat_gruplama_sayisal_epsiloni_ham": coordinate_numeric_epsilon,
                 "geometri_karsilastirma_sayisal_epsiloni_ham": numeric_evidence_epsilon,
-                "yorum": "Kolon merkezlerinin koordinat grubu; kaynak yapı aksı doğrulaması değildir.",
+                "yorum": _m("Kolon merkezlerinin koordinat grubu; kaynak yapı aksı doğrulaması değildir."),
             },
             "kiris_ekseni_kanitlari": _en_yakin_aks_kanitlari(beam_facts, "koordinat_farki_ham", numeric_evidence_epsilon),
             "kiris_ekseni_tanisal_kayit_adedi": len(beam_facts),
@@ -435,8 +436,8 @@ def _tahmini_aks_kayitlari(yon, koordinatlar, merkezler, kolonlar, tol, etiketle
             # span estimate overlay. All singleton references remain opt-in,
             # even when diagnostic geometry happens to be nearby.
             "varsayilan_tam_boy_gorunur": len(members) > 1,
-            "belirsizlik_gerekcesi": "Tek kolon merkezi ve ek geometrik/kaynak kanıtı yok; düşük kanıtlı referanstır." if low_evidence else
-                "Kolon hizalanması ve ek geometrik kayıtlar aday konumunu destekler; yapı aksı olarak bağımsız doğrulanmadı.",
+            "belirsizlik_gerekcesi": _m("Tek kolon merkezi ve ek geometrik/kaynak kanıtı yok; düşük kanıtlı referanstır.") if low_evidence else
+                _m("Kolon hizalanması ve ek geometrik kayıtlar aday konumunu destekler; yapı aksı olarak bağımsız doğrulanmadı."),
         })
     return result
 
@@ -598,9 +599,20 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     def apply_matrices(point, matrices):
         return _transform_stack_point(point, matrices)
 
+    # The same INSERT is tested by the modelspace pass and again by the
+    # top-level block pass; its extents (the whole block) dominated the axis
+    # read on G02. Same entity, same transform stack: same answer.
+    region_cache = {}
+
     def region_intersects(entity, matrices):
         if bolge is None:
             return True
+        key = (id(entity), tuple(value for matrix in matrices for value in matrix))
+        if key not in region_cache:
+            region_cache[key] = (entity, _region_intersects(entity, matrices))
+        return region_cache[key][1]
+
+    def _region_intersects(entity, matrices):
         try:
             bounds = ezdxf_bbox.extents([entity], fast=True)
             if not bounds.has_data:
@@ -684,7 +696,10 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             # this is topology/scale-relative, not a fixed coordinate cutoff.
             if (abs(lo - radius) <= max(radius * 1e-6, 1e-10)
                     and hi > radius and hi - radius <= radius * 0.5):
-                radial.append((handle, math.atan2((b[1]-a[1]), (b[0]-a[0]))))
+                # Direction from the ring end outward: a LINE drawn the other
+                # way round is the same stroke and must give the same angle.
+                inner, outer_end = (a, b) if ra <= rb else (b, a)
+                radial.append((handle, math.atan2(outer_end[1]-inner[1], outer_end[0]-inner[0])))
         if len(radial) < 3:
             return set()
         directions = []
@@ -699,7 +714,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         symbol_line_handles = symbol_line_handles or set()
         for entity_index, e in enumerate(layout):
             if entity_index % 128 == 0 and iptal_kontrol is not None and iptal_kontrol():
-                raise AnalizIptalEdildi("Kaynak akslar okunurken analiz iptal edildi")
+                raise AnalizIptalEdildi(_m("Kaynak akslar okunurken analiz iptal edildi"))
             typ = e.dxftype()
             layer = inherited if e.dxf.layer.upper() == "0" and inherited else e.dxf.layer
             if typ == "INSERT":
@@ -709,7 +724,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 if in_region is None:
                     warning(
                         "AKS_BOLGE_KAPSAMI_BELIRSIZ",
-                        "İç içe INSERT'in analiz bölgesiyle ilişkisi hesaplanamadı; geometri dışlandı.",
+                        _m("İç içe INSERT'in analiz bölgesiyle ilişkisi hesaplanamadı; geometri dışlandı."),
                         e.dxf.handle,
                         insert_zinciri=list(insert_chain) + [e.dxf.handle],
                         yerlesim_kimligi=placement_id,
@@ -728,19 +743,19 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 if block_name in insert_ancestry:
                     if e.dxf.handle not in reported_nested:
                         reported_nested.add(e.dxf.handle)
-                        warning("AKS_INSERT_DONGUSU", "Döngüsel INSERT zinciri güvenli biçimde sonlandırıldı.",
+                        warning("AKS_INSERT_DONGUSU", _m("Döngüsel INSERT zinciri güvenli biçimde sonlandırıldı."),
                                 e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
                     continue
                 try:
                     from ezdxf.xclip import XClip
                     if XClip(e).has_clipping_path:
                         warning("AKS_XCLIP_DESTEKLENMIYOR",
-                                "XCLIP içeren INSERT aks geometrisi güvenle çözümlenemedi.",
+                                _m("XCLIP içeren INSERT aks geometrisi güvenle çözümlenemedi."),
                                 e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
                         continue
                 except (AttributeError, ValueError):
                     warning("AKS_XCLIP_DURUMU_BELIRSIZ",
-                            "INSERT kırpma durumu belirlenemedi; iç aks geometrisi dışlandı.",
+                            _m("INSERT kırpma durumu belirlenemedi; iç aks geometrisi dışlandı."),
                             e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
                     continue
                 try:
@@ -749,7 +764,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                               float(e.dxf.get("zscale", 1)))
                     if block is None or not all(math.isfinite(value) and abs(value) >= 1e-12
                                                 for value in scales):
-                        raise ValueError("missing block or invalid scale")
+                        raise ValueError(_m("missing block or invalid scale"))
                     placements = list(e.multi_insert()) if e.mcount > 1 else [e]
                     for placement_index, placement in enumerate(placements):
                         placement_suffix = f"{e.dxf.handle}:{placement_index}"
@@ -760,7 +775,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                                 insert_ancestry + (block_name,))
                 except Exception as exc:
                     warning("AKS_NESTED_INSERT_OKUNAMADI",
-                            "Nested INSERT dönüşümü çözümlenemedi; kaynak nesne aday olarak dışlandı.",
+                            _m("Nested INSERT dönüşümü çözümlenemedi; kaynak nesne aday olarak dışlandı."),
                             e.dxf.get("handle"), insert_zinciri=list(nested_chain),
                             blok=block_name, hata_turu=type(exc).__name__)
                 continue
@@ -772,7 +787,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     if in_region is None:
                         warning(
                             "AKS_BOLGE_KAPSAMI_BELIRSIZ",
-                            "Desteklenmeyen aks katmanı geometrisinin analiz bölgesiyle ilişkisi hesaplanamadı.",
+                            _m("Desteklenmeyen aks katmanı geometrisinin analiz bölgesiyle ilişkisi hesaplanamadı."),
                             e.dxf.get("handle"),
                             kaynak_tur=typ,
                             kaynak_katman=layer.upper(),
@@ -791,7 +806,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     })
                     warning(
                         "AKS_GEOMETRISI_TURU_DESTEKLENMIYOR",
-                        "Seçili aks katmanındaki çizgi dışı geometri aks olarak yorumlanmadı.",
+                        _m("Seçili aks katmanındaki çizgi dışı geometri aks olarak yorumlanmadı."),
                         e.dxf.get("handle"), kaynak_tur=typ, kaynak_katman=layer.upper(),
                         insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id,
                     )
@@ -832,7 +847,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     continue
                 a, b = apply_matrices(e.dxf.start, matrices), apply_matrices(e.dxf.end, matrices)
                 if not all(math.isfinite(c) for p in (a, b) for c in p):
-                    warning("AKS_KOORDINAT_GECERSIZ", "Seçili aks LINE koordinatları sonlu değil; geometri dışlandı.", e.dxf.handle, kaynak_katman=layer.upper(), insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id)
+                    warning("AKS_KOORDINAT_GECERSIZ", _m("Seçili aks LINE koordinatları sonlu değil; geometri dışlandı."), e.dxf.handle, kaynak_katman=layer.upper(), insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id)
                     continue
                 bx0, by0, bx1, by1 = read_region if read_region is not None else (
                     -math.inf, -math.inf, math.inf, math.inf
@@ -898,7 +913,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     geometry_candidates.append(record)
                     warning(
                         "AKS_EGIK_GEOMETRI_DESTEKLENMIYOR",
-                        "Seçili katmandaki eğik LINE aks olarak sınıflandırılmadı.",
+                        _m("Seçili katmandaki eğik LINE aks olarak sınıflandırılmadı."),
                         e.dxf.handle,
                         baslangic_wcs=record["baslangic_wcs"],
                         bitis_wcs=record["bitis_wcs"],
@@ -908,7 +923,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 else:
                     warning(
                         "AKS_LINE_DEJENER",
-                        "Sıfıra yakın uzunluktaki aks katmanı LINE nesnesi dışlandı.",
+                        _m("Sıfıra yakın uzunluktaki aks katmanı LINE nesnesi dışlandı."),
                         e.dxf.handle,
                         kaynak_katman=layer.upper(),
                         insert_zinciri=list(insert_chain),
@@ -942,7 +957,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     collect(msp, (Matrix44(),), None, ("MODELSPACE",))
     for insert_index, ins in enumerate(msp.query("INSERT")):
         if insert_index % 64 == 0 and iptal_kontrol is not None and iptal_kontrol():
-            raise AnalizIptalEdildi("Kaynak aks blokları okunurken analiz iptal edildi")
+            raise AnalizIptalEdildi(_m("Kaynak aks blokları okunurken analiz iptal edildi"))
         insert_layer = ins.dxf.layer
         block = doc.blocks.get(ins.dxf.name)
         symbol_line_handles = balloon_symbol_line_handles(block, insert_layer)
@@ -957,19 +972,19 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         if in_region is None:
             warning(
                 "AKS_BOLGE_KAPSAMI_BELIRSIZ",
-                "INSERT'in analiz bölgesiyle ilişkisi hesaplanamadı; iç geometri dışlandı.",
+                _m("INSERT'in analiz bölgesiyle ilişkisi hesaplanamadı; iç geometri dışlandı."),
                 ins.dxf.handle,
                 insert_zinciri=[ins.dxf.handle],
             )
             continue
         if block is None:
-            warning("AKS_INSERT_BLOK_BULUNAMADI", "Aks içerebilecek INSERT bloğu bulunamadı.", ins.dxf.handle, blok=ins.dxf.name)
+            warning("AKS_INSERT_BLOK_BULUNAMADI", _m("Aks içerebilecek INSERT bloğu bulunamadı."), ins.dxf.handle, blok=ins.dxf.name)
             continue
         scales = (ins.dxf.get("xscale", 1), ins.dxf.get("yscale", 1), ins.dxf.get("zscale", 1))
         if not all(math.isfinite(v) and abs(v) >= 1e-6 for v in scales):
             warning(
                 "AKS_INSERT_DONUSUMU_GECERSIZ",
-                "Aks içerebilecek INSERT geçersiz veya sıfıra yakın ölçek nedeniyle okunmadı.",
+                _m("Aks içerebilecek INSERT geçersiz veya sıfıra yakın ölçek nedeniyle okunmadı."),
                 ins.dxf.handle,
                 insert_zinciri=[ins.dxf.handle],
                 olcekler=list(scales),
@@ -980,7 +995,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             if XClip(ins).has_clipping_path:
                 warning(
                     "AKS_XCLIP_DESTEKLENMIYOR",
-                    "XCLIP sınırı çözümlenemediği için INSERT içindeki aks geometrisi okunmadı.",
+                    _m("XCLIP sınırı çözümlenemediği için INSERT içindeki aks geometrisi okunmadı."),
                     ins.dxf.handle,
                     insert_zinciri=[ins.dxf.handle],
                     blok=ins.dxf.name,
@@ -989,7 +1004,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         except (AttributeError, ValueError):
             warning(
                 "AKS_XCLIP_DURUMU_BELIRSIZ",
-                "INSERT kırpma durumu güvenilir biçimde belirlenemedi; iç geometri okunmadı.",
+                _m("INSERT kırpma durumu güvenilir biçimde belirlenemedi; iç geometri okunmadı."),
                 ins.dxf.handle,
                 insert_zinciri=[ins.dxf.handle],
                 blok=ins.dxf.name,
@@ -999,7 +1014,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         if symbol_line_handles:
             findings.append(Bulgu(
                 "AKS_BALON_GEOMETRISI_AYRISTIRILDI", "BILGI",
-                "Aks balonu bloğundaki halka/radyal çizgiler anotasyon geometrisi olarak ayrıldı; aks çizgisi sayılmadı.",
+                _m("Aks balonu bloğundaki halka/radyal çizgiler anotasyon geometrisi olarak ayrıldı; aks çizgisi sayılmadı."),
                 handle=ins.dxf.handle,
                 detay={"blok": ins.dxf.name, "katman": insert_layer,
                        "balon_cocuk_handlelari": sorted(symbol_line_handles)},
@@ -1043,7 +1058,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 "etiket_aday_handlelari": sorted({str(item[5]) for item in ambiguous_text}),
                 "aday_etiketler": sorted({str(item[2]) for item in ambiguous_text}),
                 "kaynak_aks": False, "insan_tarafindan_dogrulandi": False,
-                "gerekce": "Metin kapsamı birden fazla yakın balonla örtüştüğü için etiket ilişkisi belirsiz bırakıldı.",
+                "gerekce": _m("Metin kapsamı birden fazla yakın balonla örtüştüğü için etiket ilişkisi belirsiz bırakıldı."),
             })
         if len(matching_text) != 1:
             if matching_text:
@@ -1054,7 +1069,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     "etiket_aday_handlelari": sorted({item[5] for item in matching_text}),
                     "aday_etiketler": sorted({item[2] for item in matching_text}),
                     "kaynak_aks": False, "insan_tarafindan_dogrulandi": False,
-                    "gerekce": "Kapalı, kompakt LINE döngüsünün içinde birden fazla olası aks etiketi bulundu.",
+                    "gerekce": _m("Kapalı, kompakt LINE döngüsünün içinde birden fazla olası aks etiketi bulundu."),
                 })
             continue
         text = matching_text[0]
@@ -1071,7 +1086,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             "merkez_wcs": list(loop["center"]), "yaricap_ham": loop["radius"],
             "tepe_noktalari_wcs": loop["vertices"], "insert_zinciri": loop["insert_chain"],
             "kaynak_aks_cizgisi_bulundu": False,
-            "yorum": "Etiketli balon sembolü kaynak geometridir; tek başına tam aks çizgisi veya fiziksel açıklık değildir.",
+            "yorum": _m("Etiketli balon sembolü kaynak geometridir; tek başına tam aks çizgisi veya fiziksel açıklık değildir."),
             "insan_tarafindan_dogrulandi": False,
         })
     labelled_bubble_axes = _axis_bubble_label_pairs(polygon_bubbles, bolge)
@@ -1202,7 +1217,6 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     # A lone line from one labelled balloon with no continuation/intersection
     # is retained as an uncertain annotation fragment, not counted as a full
     # source axis. This conservative test is topological, not length-only.
-    axis_fragments = []
     retained_segments = []
     for index, segment in enumerate(segments):
         orient, coord, lo, hi, context, layer, handle, chain, placement = segment
@@ -1221,11 +1235,11 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 "etiket_aday_handlelari": sorted({x[1] for x in labels}),
                 "kaynak_insert_handle": chain[-1] if chain else "",
                 "insert_zinciri": list(chain), "yerlesim_kimligi": placement,
-                "gerekce": "Tek etiketli balona bağlı; aynı kaynak bağlamında başka aks çizgisiyle devam/kesişim kanıtı yok.",
+                "gerekce": _m("Tek etiketli balona bağlı; aynı kaynak bağlamında başka aks çizgisiyle devam/kesişim kanıtı yok."),
             })
             findings.append(Bulgu(
                 "AKS_BALON_PARCA_BELIRSIZ", "UYARI",
-                "Tek etiketli balonla sınırlı çizgi parçası tam kaynak aks sayılmadı; belirsiz geometri adayı olarak korundu.",
+                _m("Tek etiketli balonla sınırlı çizgi parçası tam kaynak aks sayılmadı; belirsiz geometri adayı olarak korundu."),
                 handle=handle,
                 detay={"balon_handle": balloon[5], "balon_insert_zinciri": list(balloon[6]),
                        "etiket_handlelari": sorted({x[1] for x in labels}),
@@ -1306,7 +1320,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         if len(components) > 1:
             findings.append(Bulgu(
                 "AKS_KOLLINEER_PARCALAR_BELIRSIZ", "UYARI",
-                "Aynı doğrultu/koordinattaki çizgiler arasında geometrik devamlılık kanıtı yok; parçalar bir aks olarak birleştirilmedi.",
+                _m("Aynı doğrultu/koordinattaki çizgiler arasında geometrik devamlılık kanıtı yok; parçalar bir aks olarak birleştirilmedi."),
                 handle=group['parts'][0][2] if group['parts'] else None,
                 detay={"kaynak_handlelar": sorted({part[2] for part in group['parts']}),
                        "katmanlar": sorted(group['katmanlar']),
@@ -1334,7 +1348,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     annotation_profile = {}
     for axis_layer, annotation_layers in (etiket_katman_profili or {}).items():
         if not isinstance(annotation_layers, (tuple, list)) or len(annotation_layers) != 2:
-            raise ValueError("Her aks etiketi profil değeri (balon_katmanı, metin_katmanı) ikilisi olmalıdır")
+            raise ValueError(_m("Her aks etiketi profil değeri (balon_katmanı, metin_katmanı) ikilisi olmalıdır"))
         balloon_layer, text_layer = annotation_layers
         annotation_profile[str(axis_layer).upper()] = (
             str(balloon_layer).upper(), str(text_layer).upper()
@@ -1425,7 +1439,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             conflict = True
             findings.append(Bulgu(
                 "AKS_ETIKET_ESLESMESI_BELIRSIZ", "UYARI",
-                "Aynı kaynak yazısı birden fazla aks için olası olduğundan etiket atanmadı.",
+                _m("Aynı kaynak yazısı birden fazla aks için olası olduğundan etiket atanmadı."),
                 handle=reused_handles[0],
                 detay={"text_handlelari": reused_handles,
                        "aks_indisleri": sorted({i for handle in reused_handles
@@ -1500,16 +1514,16 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             "etiket_adaylari": sorted(label_candidates, key=lambda item: item["eksen_dogrultusuna_dik_uzaklik_ham"]),
             "sayim_durumu": "KAYNAK_AKS_SAYILMADI",
             "gerekce": (
-                "Kaynak aks katmanındaki çizgi seçilen analiz bölgesinin dışında, fakat aynı plan için "
+                _m("Kaynak aks katmanındaki çizgi seçilen analiz bölgesinin dışında, fakat aynı plan için "
                 "türetilen dar bağlam okuma alanında ve plan açıklığı boyunca uzanıyor. Geometri/etiket "
                 "ilişkisi aday olarak saklandı; komşu planı dışlamak ve gerçek aksı doğrulamak için "
-                "kaynak balon/etiket veya taşıyıcı hizası ayrıca incelenmeli."
+                "kaynak balon/etiket veya taşıyıcı hizası ayrıca incelenmeli.")
             ),
         }
         geometry_candidates.append(candidate)
         findings.append(Bulgu(
             "AKS_ANALIZ_BOLGESI_DISI_BAGLAM_ADAYI", "UYARI",
-            "Seçili planın dışında kalan kaynak aks geometrisi bağlamsal inceleme adayı olarak korundu; kaynak aks sayısına eklenmedi.",
+            _m("Seçili planın dışında kalan kaynak aks geometrisi bağlamsal inceleme adayı olarak korundu; kaynak aks sayısına eklenmedi."),
             handle=entity.dxf.get("handle"),
             konum=[(a[0]+b[0])/2, (a[1]+b[1])/2],
             detay={"analiz_bolgesi_dis_uzaklik_ham": distance,
@@ -1542,7 +1556,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         if a['etiket'] is None:
             sonuc.bulgular.append(Bulgu(
                 "AKS_ETIKETI_BELIRSIZ", "UYARI",
-                "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.",
+                _m("Kaynak aks etiketi güvenilir biçimde eşleştirilemedi."),
                 konum=(a['koordinat'], a['baslangic']) if a['yon']=="D" else (a['baslangic'], a['koordinat']),
                 detay={"kaynak_handlelar": a["kaynak_handlelar"],
                        "insert_zinciri": a["insert_zinciri"],
@@ -1568,7 +1582,7 @@ def akslari_isle(
     sonuc = AksAnalizSonucu()
     if not merkezler:
         sonuc.bulgular.append(
-            Bulgu("AKS_KOLON_YOK", "HATA", "Aks üretimi için kolon merkezi bulunamadı")
+            Bulgu("AKS_KOLON_YOK", "HATA", _m("Aks üretimi için kolon merkezi bulunamadı"))
         )
         return sonuc
 
@@ -1657,7 +1671,7 @@ def akslari_isle(
             Bulgu(
                 "AKS_BOS_KESISIM",
                 "BILGI",
-                f"{bos} adet kolonsuz aks kesişimi tespit edildi",
+                _mf("{0} adet kolonsuz aks kesişimi tespit edildi", bos),
             )
         )
 

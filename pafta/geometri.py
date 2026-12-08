@@ -1,6 +1,7 @@
 """Paylaşılan, dar kapsamlı geometri ölçüm yardımcıları."""
 
 import math
+from pafta.dil import _m, _mf
 
 
 def basit_poligon_ozellikleri(noktalar):
@@ -167,6 +168,14 @@ def segment_poligon_mesafesi(segment, poligon):
     return best if math.isfinite(best) else None
 
 
+# DWG stores vertices as rounded decimals. A rotated section on a 1/50 sheet
+# drawn in paper metres, rounded to six decimals (0.005 cm), deviates from
+# exact right angles by up to 1.5e-4 of its size (measured over rotations of
+# 25/25, 30/70 and L sections; P047 itself 5e-5). 2e-4 of the size (0.14 mm
+# on 70 cm) absorbs that rounding and still rejects a drawn skew or taper.
+DIKDORTGEN_BAGIL_TOLERANSI = 2e-4
+
+
 def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
     """Describe a simple straight-edged orthogonal polygon in its local frame.
 
@@ -213,7 +222,8 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
                 return None
             cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
             dot = incoming[0] * outgoing[0] + incoming[1] * outgoing[1]
-            if dot >= 0 and abs(cross) <= tolerance * (len_in + len_out):
+            if dot >= 0 and abs(cross) <= (len_in + len_out) * max(
+                    tolerance, extent * DIKDORTGEN_BAGIL_TOLERANSI):
                 normalized.pop(index)
                 changed = True
                 break
@@ -232,6 +242,16 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
             return None
         edge_angles.append(math.atan2(dy, dx) % (math.pi / 2))
     angle = min(edge_angles)
+    # Refine by the length-weighted mean deviation of all edges from that
+    # direction: rounding tilts each edge a little, and a short edge alone
+    # is the least reliable reference. Exact polygons are unchanged.
+    edge_lengths = [
+        math.dist(point, normalized[(index + 1) % len(normalized)])
+        for index, point in enumerate(normalized)
+    ]
+    quarter = math.pi / 2
+    deviations = [((value - angle + quarter / 2) % quarter) - quarter / 2 for value in edge_angles]
+    angle += sum(d * w for d, w in zip(deviations, edge_lengths)) / sum(edge_lengths)
     u = (math.cos(angle), math.sin(angle))
     v = (-u[1], u[0])
     origin = min(normalized)
@@ -247,7 +267,30 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
         length = math.hypot(dx, dy)
         if length <= tolerance:
             return None
-        if min(abs(dy), abs(dx)) > length * 1e-9:
+        if min(abs(dy), abs(dx)) > max(tolerance, extent * DIKDORTGEN_BAGIL_TOLERANSI):
+            return None
+    # Snap the rounded local coordinates onto shared edge lines, so the exact
+    # tests below (intersections, profiles, arm thicknesses) see the polygon
+    # the rounding came from rather than slivers of 1e-5 of its size.
+    align = extent * DIKDORTGEN_BAGIL_TOLERANSI
+
+    def snapped(axis):
+        order = sorted(range(len(local)), key=lambda i: local[i][axis])
+        result, cluster = {}, []
+        for i in order + [None]:
+            if i is not None and (not cluster or local[i][axis] - local[cluster[-1]][axis] <= align):
+                cluster.append(i)
+                continue
+            mean = sum(local[j][axis] for j in cluster) / len(cluster)
+            result.update({j: mean for j in cluster})
+            cluster = [i] if i is not None else []
+        return result
+
+    snap_u, snap_v = snapped(0), snapped(1)
+    local = [(snap_u[i], snap_v[i]) for i in range(len(local))]
+    for index, point in enumerate(local):
+        following = local[(index + 1) % len(local)]
+        if math.hypot(following[0] - point[0], following[1] - point[1]) <= tolerance:
             return None
         edges.append((point, following))
     for index, current in enumerate(local):
@@ -458,8 +501,9 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
         "kol_kalinliklari": arm_thicknesses,
         "kol_kalinlik_guveni": arm_thickness_confidence,
         "olcu_guveni": "GEOMETRI_KESIN",
-        "geometri_aciklamasi": "Kapalı, düz kenarlı, basit ortogonal sınır; değerler ham çizim birimindedir",
+        "geometri_aciklamasi": _m("Kapalı, düz kenarlı, basit ortogonal sınır; değerler ham çizim birimindedir"),
     }
+
 
 
 def dikdortgen_koselerini_normalize_et(polyline):
@@ -490,6 +534,10 @@ def dikdortgen_koselerini_normalize_et(polyline):
         1.0,
     )
     duplicate_tolerance = extent * 1e-12
+    size = max(
+        max(point[0] for point in points) - min(point[0] for point in points),
+        max(point[1] for point in points) - min(point[1] for point in points),
+    )
 
     # Bazı DXF üreticileri kapanış noktasını veya doğru kenardaki ara
     # köşeleri saklar. Yalnız bu gösterim fazlalıklarını sadeleştir.
@@ -518,7 +566,10 @@ def dikdortgen_koselerini_normalize_et(polyline):
                 break
             cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
             dot = incoming[0] * outgoing[0] + incoming[1] * outgoing[1]
-            if dot >= 0 and abs(cross) <= incoming_length * outgoing_length * 1e-12:
+            # Perpendicular offset of the middle vertex from its neighbours'
+            # chord, against the shape size: a rounded mid-edge vertex is
+            # collinear, a real notch is not.
+            if dot >= 0 and abs(cross) <= (incoming_length + outgoing_length) * size * DIKDORTGEN_BAGIL_TOLERANSI:
                 points.pop(index)
                 changed = True
                 break
@@ -537,15 +588,19 @@ def dikdortgen_koselerini_normalize_et(polyline):
     if scale == 0 or min(lengths) <= scale * 1e-12:
         return None
 
-    # Karşılıklı kenarlar eşit ve zıt yönlü olmalıdır.
-    vector_tolerance = scale * 1e-9
+    # Karşılıklı kenarlar eşit ve zıt yönlü olmalıdır. A rotated rectangle
+    # stored in a DWG has its vertices rounded: on P047 four 30/70 columns on
+    # an inclined edge deviate by up to 1e-5 of their size (4 micrometres)
+    # and were reported as unmeasurable. 1e-4 of the size (0.07 mm on 70 cm,
+    # 0.006 degrees) still rejects any drawn skew or taper.
+    vector_tolerance = scale * DIKDORTGEN_BAGIL_TOLERANSI
     for first, opposite in ((edges[0], edges[2]), (edges[1], edges[3])):
         if math.hypot(first[0] + opposite[0], first[1] + opposite[1]) > vector_tolerance:
             return None
 
     # Komşu kenarlar dik olmalıdır.
     dot = edges[0][0] * edges[1][0] + edges[0][1] * edges[1][1]
-    if abs(dot) > lengths[0] * lengths[1] * 1e-9:
+    if abs(dot) > lengths[0] * lengths[1] * DIKDORTGEN_BAGIL_TOLERANSI:
         return None
 
     return tuple(points)

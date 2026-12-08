@@ -959,3 +959,704 @@ Düzeltilmiş GT (54 + 24 = 78 kiriş açıklığı) ile geometrik kirişler: 77
 **Yanlılık notu:** GT'ye sonradan eklenen 24 kiriş, kullanıcının programın tespitlerini görerek verdiği kararlardır. Kullanıcı programın bulmadığı kirişleri ayrıca aramadı. Bu yüzden FN sayısı (1) yalnız ilk, bağımsız işaretlemeye göre geçerli. Programın da GT'nin de atladığı kirişler bu ölçümde görünmez.
 
 Ham sonuç (53/24/1) yukarıda olduğu gibi duruyor. `BELIRSIZ` güvenle verilen 20 ek aday incelenmedi.
+
+## §26 G09 holdout (farklı ofis): ilk ölçüm (kullanıcı GT'si, 2026-12-06)
+
+**Pafta:** İspanyolca statik pafta, metre birimli. 3.–7. kat kalıp planı işaretlendi. Bu paftaya göre hiçbir ayar yapılmadı. Sonuçlar `dogrulama/benchmark/G09_v1.json`, sınıflı GT kopyası `G09_gt_tbdy2018.dxf` (ikisi de özel).
+
+**GT'nin hazırlanışı:**
+- Kullanıcı 25 dikey eleman ve 57 kiriş işaretledi. Konsollar bu sefer işaretlendi; balkon konsolları "çık–git–dön" diye üç parça çizildi.
+- Ham çizimden çıkan kontrol 6 işaretsiz kiriş çifti ve 1 şüpheli nokta gösterdi. Kullanıcı `GTKONTROL` komutuyla baktı:
+  - 6 kirişi ekledi; toplam 63 kiriş.
+  - Şüpheli nokta C şeklindeki asansör perdesi çıktı; yerinde kaldı.
+- **Sınıflar:** 1 perde (C asansör perdesi) ve 24 kolon. Kolon kesitlerinin dış ölçüsü 50/50 ile 141/52 arası, oran en fazla 2,7. Sınıflama TBDY 2018 7.6.1.2 ölçütüyle yapıldı.
+
+**Programa verilen katmanlar:**
+- **Kolon:** `_E-Acotación`. Bu paftada kolonlar ölçülendirme katmanına çizilmiş; ayrı kolon katmanı yok.
+- **Kiriş:** `VIGAS`.
+- **Aks:** `Layer1`.
+
+**Sonuç:**
+
+| | GT | Tespit | TP | FP | FN |
+|---|---|---|---|---|---|
+| Dikey eleman | 25 | 26 | 25 | 1 | 0 |
+| Kiriş (geometrik) | 63 | 46 | 46 | 0 | 17 |
+| Kiriş (tüm adaylar) | 63 | 54 | 50 | 4 | 13 |
+
+- **Dikey elemanlar:** Hepsi bulundu, 1 fazla tespit var. Ortalama merkez hatası 7,4 cm.
+- **Sınıf:** Yalnız 8/25 doğru. 17 eleman `BELIRSIZ` kaldı; program sınıf vermedi.
+- **Kiriş:** Yanlış geometrik kiriş yok, ama 63 kirişin 17'si kaçırıldı. H01'den farklı bir tablo: orada sorun fazla tespitti, burada kaçırma.
+- **Genelleme:** Farklı ofisin paftasında dikey eleman bulma tutuyor. Sınıflama ve kiriş bulma zayıflıyor.
+
+**Sıradaki iş:** 17 `BELIRSIZ` ile 17 kaçan kirişin nedenini tanı amaçlı incelemek. Düzeltme yapılırsa G09'a göre ayar sayılır. Bu yüzden düzeltmeden sonra G09 artık holdout olarak raporlanamaz; ya yeni bir holdout gerekir ya da bu açıkça yazılır.
+
+**Kapsam kararı (kullanıcı, 2026-12-06):** Hedef Türkiye ve Avrupa paftalarıdır.
+- G09 bu kapsamın dışında: farklı ülkenin çizim alışkanlıklarıyla hazırlanmış, kolonları ölçülendirme katmanında, Peru tarzı etiketler kullanıyor. Bu yüzden G09'daki uyumsuzluk bir hata sayılmıyor ve ona göre düzeltme yapılmıyor.
+- G09 sonucu yalnız "kapsam dışı pafta" bilgisi olarak duruyor.
+- Bundan sonraki holdout, farklı bir ofisten bir Türkiye veya Avrupa paftası olmalı.
+
+## §27 P047 holdout (farklı Türk ofisi, `COLUMN`/`BEAM` standardı): inceleme modu (2026-12-07)
+
+**Yöntem:**
+- Paftada tek kalıp planı var: 3. Normal Kat, kağıt ölçeğinde 1/50. Ölçek etiket önerisinden alındı: 21 eşleşme, 1/50.
+- **İnceleme modu:** Programın tespitleri DWG kopyasına AutoCAD LISP ile GT katmanlarına çizildi. Kullanıcı yanlışları silebiliyor, eksikleri ekleyebiliyordu.
+- Kullanıcı hiçbir şeyi silmedi ve hiçbir şey eklemedi. Programın emin olmadığı 6 kiriş adayının 6'sına da "kiriş" dedi.
+- **Bağımsız kontrol** (ham çizimden):
+  - kolon katmanındaki 25 şeklin hepsinde nokta var, fazla nokta yok;
+  - işaretsiz kiriş yüzü çifti yok;
+  - 42 çizginin 3'ünün iki yanında kiriş yüzü bulunamadı. Bunlar yan yana iki çizgi olarak görünüyor. Kullanıcı resim ve AutoCAD üzerinde bakıp 3'ünün de gerçek kiriş olduğuna karar verdi; GT 42 kiriş.
+- GT sınıfı kolon şeklinin kendi ölçüsünden çıkarıldı, ölçüt TBDY 2018 7.6.1.2. Sonuç 25 kolon, perde yok: 30/70 ×20, 34/72 ×4, 30/135 ×1.
+
+**Sonuç** (`dogrulama/benchmark/P047_v1.json`):
+
+| | GT | Tespit | TP | FP | FN |
+|---|---|---|---|---|---|
+| Dikey eleman | 25 | 25 | 25 | 0 | 0 |
+| Kiriş (geometrik) | 42 | 36 | 36 | 0 | 6 |
+| Kiriş (tüm adaylar) | 42 | 42 | 42 | 0 | 0 |
+
+- **Sınıf:** 21/25 doğru. 4 kolon (34/72) `BELIRSIZ` kaldı; yanlış sınıf verilmedi.
+- **Programın emin olmadığı adaylar:** 6 kiriş `BELIRSIZ` güvenle verildi ve kullanıcıya göre hepsi gerçek kiriş. Program burada fazla temkinli davranıyor.
+- **Merkez hatası:** Anlamsız (~0). GT noktaları programın kendi noktaları olduğu için ölçülemiyor.
+
+**Yanlılık:** İnceleme modunda GT programın çıktısından başlar. Program ile kullanıcının birlikte kaçırdığı bir eleman bu ölçümde görünmez; bunu ham çizim taraması kısmen kapatıyor. Bu sonuç körlemesine işaretlenmiş bir GT ile aynı ağırlıkta sayılmamalı.
+
+## §28 P047'den çıkan iki düzeltme (2026-12-07)
+
+P047 bu iki düzeltmede kullanıldığı için **artık holdout değil**. Sonuçları "düzeltme sonrası aynı pafta" diye okunmalı. Bağımsız doğruluk için yeni bir pafta gerekir.
+
+**1. T birleşiminde üst üste binen karşı kiriş yüzü** (`pafta/kiris.py`)
+- **Durum:** Bir kirişe yandan başka bir kiriş bağlanıyor.
+  - Yakın yüz birleşim genişliği kadar kesik; program bunu zaten birleştiriyordu.
+  - Karşı yüz iki LINE olarak çizilmiş ve parçalar birleşim genişliği (25 cm) kadar üst üste biniyor. Ortak uçları yok.
+  - Bu parçalar birleştirme adayına hiç girmiyordu. Sonuç olarak kiriş tek çift olmadı; yüzleri 3 ayrı "belirsiz" tek çizgi adayı olarak çıktı.
+- **Değişiklik:** Aynı katmanda ve aynı hatta olup en fazla bir kiriş genişliği kadar üst üste binen parçalar aynı yüz sayılıyor. Daha uzun örtüşmeler ve farklı katmanlar eskisi gibi ayrı kalıyor.
+- **Testler:** 3 yeni test. Asıl test eski kodda düşüyor; iki koruma testi ikisinde de geçiyor.
+- **Etki:**
+  - P047: geometrik kiriş 36 → 38, belirsiz 6 → 0.
+  - H01: geometrik kirişler aynı. Bir kirişin 3 tek yüz adayı, yüzlerin tam ortasında tek bir (yine belirsiz) adaya indi; toplam aday 97 → 95.
+
+**2. Döndürülmüş dikdörtgen kolonlar** (`pafta/geometri.py`)
+- **Durum:** P047'nin eğik kenarındaki 4 adet 30/70 kolon, köşe koordinatları DWG'de yuvarlandığı için kesin dikdörtgenden 10⁻⁵ bağıl (4 mikron) sapıyor. "Kesit ölçüsü doğrulanamadı" deniyordu.
+- **Değişiklik:** Dikdörtgen toleransı 10⁻⁹'dan 10⁻⁴'e çekildi: 70 cm'de 0,07 mm, yaklaşık 0,006°.
+- **Değişen test:** Mevcut eğik dörtgen testi 1 mikronluk bir kaymayı reddettiğini doğruluyordu. Bu değer çizim hassasiyetinin altında olduğu için test 0,1 mm'lik çizilmiş bir eğiklikle güncellendi; amacı (eğik dörtgeni reddetmek) korunuyor.
+- **Yeni test:** P047'deki köşe değerleriyle döndürülmüş kolon testi. Eski kodda düşüyor.
+- **Etki:** P047'de sınıf 21/25 → 25/25. H01 değişmedi.
+
+**P047 ölçümü** (`dogrulama/benchmark/P047_v2_*.json`)
+- **Kullanıcı GT'si (42 çizgi):** kiriş 38/0/4.
+- **Düzeltilmiş GT kopyası** (`P047_gt_duzeltilmis.dxf`, kullanıcı dosyası değişmedi):
+  - kullanıcının "kiriş" dediği 6 çizgi iki kirişin yüz çizgileriydi (aralarında 25 cm); bunlar 2 orta çizgiyle değiştirildi;
+  - sonuç: dikey 25/25, sınıf 25/25, kiriş 38/0/0.
+- Yanlılık notu §27 geçerli: GT inceleme modunda oluşturuldu.
+
+## §29 Tam kod okuması ve ardından gelen düzeltmeler (2026-12-07)
+
+**Kod okuması:** 25,5 bin satırın tamamı okundu. Kiriş bağlam yardımcıları (yaklaşık 2 bin satır) satır satır değil, karar noktaları üzerinden okundu. Ayrıntılı notlar özel `dogrulama/` altında. Bulunan hatalar aşağıda; her biri, eski kodda düşen bir testle doğrulandı.
+
+**1. DWG köşe yuvarlaması bütün şekil yardımcılarında** (`pafta/geometri.py`, `pafta/perde.py`)
+- §28'deki düzeltme yalnız dikdörtgen ölçüsünü kapsıyordu. Aşağıdakiler hâlâ 10⁻⁹–10⁻¹² sınırları kullanıyor ve yuvarlanmış döndürülmüş şekilleri reddediyordu:
+  - L/U/T kesit okuyucusu; dikdörtgen kiriş poligonları da bundan geçiyor;
+  - doğrusal ara köşe ayıklama;
+  - perde ekseni.
+- Ölçüm: 1/50 kağıt metresinde, 6 ondalığa yuvarlanmış, her açıda döndürülmüş 25/25, 30/70 ve L kesitlerde sapma boyutun 1,5·10⁻⁴'üne kadar çıkıyor (P047'nin kendisinde 5·10⁻⁵). Bu nedenle tek bir tolerans, boyutun 2·10⁻⁴'ü (70 cm'de 0,14 mm), artık hepsine uygulanıyor.
+- Yerel eksen tek kenardan değil, kenar uzunluğuyla ağırlıklı ortalama yönden alınıyor. Yerel koordinatlar ortak kenar çizgisine oturtuluyor.
+- Eğiklik testi 0,5 mm'ye çıkarıldı. 0,1 mm'lik bir eğiklik bu yuvarlamadan ayırt edilemiyor; bu bir ölçüm sonucudur, testi gevşetmek değildir.
+
+**2. Aks açıklıkları ham birimdeydi** (`pafta/kat.py`)
+- Açıklıklar ham koordinat farkının 0,1'e yuvarlanmasıyla hesaplanıyordu. Kağıt metresindeki 1/50 paftada her açıklık "0.1" çıkıyordu.
+- Artık analiz biriminde (cm) raporlanıyor.
+
+**3. Hata işaretlerinin birleşmesi** (`pafta/kural.py`)
+- Çift işaret ayıklaması ham koordinatı 0,01'e yuvarlıyordu; kağıt ölçeğinde 50 cm'ye kadar ayrı işaretler tek işaret oluyordu.
+- Artık 0,01 cm hücre kullanılıyor.
+
+**4. Blok içindeki kolonlar** (`pafta/kolon.py`)
+- Kapanış köşesi tekrarlanmış ya da kenarında ara köşe bulunan dikdörtgen, model alanında ölçülüyor ama blok içinde BELIRSIZ kalıyordu. Artık blok içinde de ölçülüyor.
+
+**5. Komut satırı** (`temizle.py`, `aks.py`, `cli_olcek.py`)
+- Kağıt ölçekli pafta komut satırında birim belirsiz diye duruyordu ve ilerlemenin yolu yoktu.
+- Durma mesajı artık etiketten okunan ölçek önerisini gösteriyor. `--etiket-olcegi` bu öneriyi kullanıcı kalibrasyonu olarak kabul ediyor; bu fiziksel doğrulama değildir.
+- `pafta-aks` açıklıkları cm yazıyor.
+
+**Yanlış alarm:** "Kolon dışı kiriş ucu" sayacının yanlış saydığını düşünmüştüm. Denemede doğru çıktı: eksenler kolon merkezine kadar uzatıldığı için yalnız gerçekten boşta biten uç sayılıyor.
+
+**Ölçüm (değişiklik sonrası)**
+- Test takımı: 812 test geçti.
+- Gerçek pafta metamorfik regresyonu (`-m gercek`): 4/4.
+- H01: değişmedi (dikey 38/0/5, sınıf 23 PERDE + 15 KOLON, kiriş 53/24/1).
+- P047 düzeltilmiş GT: dikey 25/25, kiriş 38/0/0.
+
+**128 pafta, v3 → v4 (§28 düzeltmeleri)**
+- Hiçbir kaynak dosya değişmedi. Yeni hata ya da durma yok.
+- 54 paftada sayılar değişti, hepsi beklenen yönde:
+  - 28 paftada BELIRSIZ olan elemanlar KOLON oldu;
+  - 30 paftada tek çizgi kiriş adayı azaldı, geometrik kiriş arttı.
+
+**Analiz yapılamayan 44 pafta**
+- 44'ünde de etiket ölçek önerisi çıkmıyor ve plan bulucu yapısal kat planı bulmuyor.
+- Başlık ve katmanlara göre hiçbiri yapısal kalıp planı değil:
+  - detay, kesit ya da donatı paftası: 31;
+  - merdiven detayı: 4;
+  - mimari pafta: 3;
+  - tek bloklu kalıp detayı: 6.
+- Birim kapısının bunlarda durması doğru davranış.
+- Kalıp planı olup da analiz edilemeyen pafta bulunmadı. Analiz edilen 84 paftanın 78'i etiket ölçeği kabulüyle, 4'ü aday birim seçimiyle, 2'si otomatik çalışıyor.
+
+## §30 Avrupa katman sözlüğü ve İspanya paftaları (2026-12-07)
+
+Kaynak: kamuya açık, ücretsiz İspanyol mühendislik sitesinden 7 gerçek DWG (E04–E10; eşleme
+`dogrulama/eurocode_aday_20261207/`). İspanya EHE + CYPECAD; kolon katmanı `PILAR_RECT`.
+Ayrıca E01 (Orta Doğu, döşeme donatısı), E02 (Vietnam, TCVN), E03 (ACadSharp exit=3) elendi.
+
+**Değişiklik:** `pafta/katman.py` ESLESMELER'e es/pt/it/de/fr yapı terimleri (PILAR, PILASTRO, STUTZE,
+POTEAUX; VIGA, TRAVE, BALKEN, UNTERZUG, POUTRES; PANTALLA, SETTO, VOILES; ACHSE, ASSE, EIXO) ve
+it/de/fr görünüş sözcükleri (SEZIONE, SCHNITT, COUPE, ARMATURA…). Sözlük: `docs/terim_sozlugu.md`.
+MURO (es) ve WAND (de) eklenmedi: 128 pafta karşılaştırmasında `MUROS`/`AR-MUROS` mimari duvardı.
+
+**128 pafta etkisi:** tüm paftaların katman adları çıkarıldı (7205 katman), eski/yeni sözlük
+kararları karşılaştırıldı → son sözlükle **0 değişiklik**; 128 kaynak SHA-256 aynı.
+
+**İspanya paftaları (ayar yok, `--etiket-olcegi --yonetmelik EN1998-1`):**
+
+| Kod | Önce | Sonra | Not |
+|---|---|---|---|
+| E04 | koştu (kolon katmanı SEC_CONTORNOS, yanlış) | aynı | etiket ölçeği kesit konturlarını seçiyor → açık sorun |
+| E05, E06 | BIRIM_BELIRSIZ | BIRIM_BELIRSIZ; `--birim m` ile E05: 44 kolon + 8 belirsiz, E06: 13 kolon | başlık mm, geometri m: durmak doğru |
+| E07, E09 | BIRIM_BELIRSIZ | BIRIM_BELIRSIZ | kolonlar 100×100 sembol kare, gerçek ölçü tabloda: durmak doğru |
+| E08, E10 | BIRIM_BELIRSIZ | 16 kolon | kolon tablosu (cuadro de pilares), kat planı değil |
+
+GT yok → doğruluk yüzdesi yazılmadı. Açık: E04–E10 için GT; E04'te etiket ölçeğinin kesit detayı
+katmanını seçmesi; tablo paftasının kat planı olmadığını söyleyen ipucunun İspanyolca başlıklarla
+(CUADRO DE PILARES, PLANTA) çalışması.
+
+## §31 Etiket ölçeği: kesit/detay katmanları kanıt sayılmaz (2026-12-07)
+
+E04'te etiket ölçeği kolon katmanı olarak `SEC_CONTORNOS`'u (CYPECAD kesit konturları) önerdi:
+kiriş kesitlerinin "30x45" yazıları kesit dikdörtgenleriyle eşleşiyordu. Detaylar planla aynı
+ölçekte çizilmek zorunda değil; bu eşleşmeler planın ölçeği için kanıt değil.
+
+**Değişiklik:** `katman.kesit_detay_katmani_mi` (SEC/KESIT/DETAY/SECTION/CORTE/SEZIONE/SCHNITT/COUPE…;
+`GORUNUS_EKLERI`'nden bilerek dar: Türk ofislerinde "GOR 02" kalem katmanları plan geometrisi
+taşıyor). `etiket_olcek_onerisi` bu katmanlardaki şekilleri eşleştirmede atlar; adı kolon diyen
+katman (`COLUMN_DET3`) atlanmaz. Arama hücresi yine bütün şekillerden hesaplanır.
+
+**Ölçüm (128 + E04–E10, eski/yeni öneri bayt bayt):** üç deneme yapıldı.
+1. Görünüş katmanlarının hepsini dışlamak: 14 fark. P051–P057'de kolon katmanı `COLUMN_DET3` → `0`
+   (kötüleşme); G03/G06/G08/G09/G15/G16/G20'de hücre boyu değiştiği için sayılar oynadı.
+2. Adı kolon diyen katman korunup hücre tüm şekillerden hesaplanınca: 3 fark (G06 416→400,
+   G16 31→28: "GOR" kalem katmanları doğru ölçeği destekliyordu).
+3. Yalnız kesit/detay sözcükleri: **1 fark, E04 ONERI(SEC_CONTORNOS) → YETERSIZ**; 134 paftada
+   öneri aynı. E04 artık güvenli biçimde durur (birim seçilirse analiz edilir).
+
+## §32 Pafta türü ipucu ve plan bölgeleri: Avrupa dillerindeki başlıklar (2026-12-07)
+
+`plan_bolge._TUR_KELIMELERI` es/it/de/fr başlık sözcükleriyle genişletildi. Tablolar yalnız kolon
+tablosu adıyla tanınır ("CUADRO DE PILARES", "Stützentabelle", "tableau des poteaux"…), çünkü
+"CUADRO DE CARACTERISTICAS" plan paftalarındaki malzeme tablosudur. Plan sözcüğü PLANTA/PIANTA/
+…PLAN/GRUNDRISS'i de kabul eder; `_sade` diğer aksanları atar (SECCIÓN → SECCION). Türkçe davranış
+aynı (test).
+
+**Ölçüm (128 + E04–E10, ipucu ve plan bölgeleri eski/yeni):** 5 fark.
+- E08, E10: "kat planı değil gibi (CUADRO DE PILARES)" — doğru; önceden tablo kesitleri 16 kolon diye
+  sessizce raporlanıyordu, şimdi raporda `PAFTA_TURU_KAT_PLANI_DEGIL_GIBI` uyarısı var.
+- E04: tek başlık "Despiece de vigas" (kiriş açılımı) → ipucu; doğru.
+- G10: "PLANTA DE CIMENTACION" artık plan bölgesi önerisi; iyileşme.
+- G09 (kapsam dışı): tek tanınan başlık "DETALLE DE ALIGERADO" → ipucu. Pafta karma: kiriş donatı
+  detayları + Latin Amerika başlıklı planlar ("LOSA ALIGERADO", "CIMENTACION", plan sözcüğü yok).
+  İpucu yarı doğru (bölge seçilmeden sayım detayları da içerir). G09'a göre ayar yapılmadı; yalnız
+  uyarı metni, analiz değişmedi.
+
+## §33 Bulgu: birim kapısı LINE döngüsü kolonları kanıt saymıyor (2026-12-07, düzeltilmedi)
+
+`birim._birim_kanitlari` yalnız LWPOLYLINE dikdörtgen, CIRCLE ve blok HATCH'ini sayar; kolon tespiti
+(`kolon._dikdortgen_line_donguleri`) ise dört LINE'lık dikdörtgenleri de kolon adayı yapar.
+Ölçüm (128 + E04–E10, otomatik KOLON katmanlarında; kanıt / LINE döngüsü):
+- TR: 23 paftada LINE döngüsü var, hepsinde polyline kanıtı da var (1–15 döngü; 6–696 kanıt);
+  istisna G05: kanıt 0, döngü 3.
+- İspanya CYPECAD: E04 0/22, E05 0/44, E06 0/13, E07 0/16, E09 0/16 → birim kapısı her zaman durur.
+Risk: döngüleri kanıta katmak E07/E09'daki 100×100 sembol kareleri mm kabul edip 10 cm kolon
+raporlatabilir. Ayrıca `SEC_DIM_PILAR` (kesit ölçü katmanı) otomatik KOLON seçiliyor
+(`_katman_baglam` SEC kısaltmasını bilmiyor). Uygulama planı `docs/yol_haritasi.md` P0.
+
+## §34 Birim kapısı: yalnız çizgi dikdörtgeni olan kolon katmanları (2026-12-07; §33'ün çözümü)
+
+**Deneme 1 (geri alındı):** LINE dikdörtgenlerini her zaman birim kanıtına katmak. 135 paftada 28 fark:
+E07'nin 100×100 kareleri cm kabul edildi (1 m kolon raporu riski); G15 doğru "cm" kararını kaybetti;
+P036/P073/P105/P106/G07/G12/G16'da kolon katmanındaki çizgi dikdörtgenleri (etiket kutuları, detay
+parçaları) ölçümü kirletip geometrik adayı sildi.
+
+**Deneme 2 (uygulandı):** `birim._cizgi_dongusu_sonucu` yalnız kolon katmanlarında başka hiçbir kanıt
+(polyline/daire/blok taraması) yoksa çalışır; birim SEÇMEZ ve aday VERMEZ; `BIRIM_YALNIZ_CIZGI_KOLON`
+koduyla durur ve ölçülen kısa kenarı üç yorumla söyler ("mm ise 10 cm, cm ise 100 cm, m ise 10000 cm";
+"kolonlar sembol de olabilir"). "Hepsi aynı ölçüde" sembol kanıtı sayılmadı: E05'te 44 özdeş kare
+gerçek 0,3 m kolon, E07/E09'da 100'lük kareler sembol; geometri ikisini ayıramaz.
+Ölçüm: 135 paftada 6 fark — G05 (3 döngü, yine durur), E04–E07, E09: yalnız durma nedeni değişti;
+**hiçbir paftada birim kararı değişmedi**. Kolon katmanı bilinmiyorsa çizgiler taranmaz.
+
+**Kesit katmanları:** `_katman_baglam` SEC/SECC/SECT'i görünüş sayar (`SEC_DIM_PILAR`, `SEC_DIM_VIGA`
+artık otomatik kolon/kiriş katmanı değil); 128 paftanın 7205 katmanında 0 değişiklik.
+
+**İspanya sonuçları (`--birim m`, EN1998-1):** E04 22 kolon + 4 belirsiz (önce `SEC_CONTORNOS`'tan 41
+sahte), E05 44 + 8, E06 13. GT yok. Testler 1348; `-m gercek` 4/4 (313 s); kaynak SHA-256 aynı.
+
+## §35 İspanya paftalarında kolon ölçümü: yazarın kolon etiketleriyle (2026-12-07)
+
+Referans: çizen mühendisin plandaki kolon etiketleri (`PILAR_REF` katmanı, P1…Pn); motordan bağımsız.
+Eşleştirme: her etiket en yakın motor dikey elemanına (≤ 6 × medyan kolon boyu), bire bir.
+`REF_REFERENCIA` etiketleri kiriş açılımlarındaki çapraz referanslar olduğu için dışarıda.
+Birim kullanıcı seçimi (E04/E06 m; E07/E09 cm, kolonlar sembol kare — yalnız konum ölçüldü).
+
+| Pafta | Etiket | Motor KOLON | Eşleşen | Kaçan | Etiketsiz fazla |
+|---|---|---|---|---|---|
+| E04 | 24 | 22 | 22 KOLON + 2 BELIRSIZ | 0 | 2 BELIRSIZ |
+| E06 | 13 | 13 | 13 | 0 | 0 |
+| E07 | 16 | 16 | 16 | 0 | 0 |
+| E09 | 16 | 16 | 16 | 0 | 0 |
+
+E04'teki P14/P25 betonarme değil çelik kolon: her biri iki 80×45 profil (UPN 80; paftada "Acero en
+perfiles: A42"). Motor ikisini de "kesit ölçüsü doğrulanamadı" ile BELIRSIZ bırakıyor (doğru), ama
+her profili ayrı eleman sayıyor (4 BELIRSIZ = 2 çelik kolon). E05 kolon detay paftası (plan etiketi
+yok; P3/P14 başlıkları ve "Pilares que terminan en"), 52 aday kat planı değil; başlıkları ipucu
+sözlüğüne takılmıyor.
+
+**Dürüstlük notu:** E04–E10 §30–§34'teki genel düzeltmelerde gözlem kaynağıydı (her değişiklik
+128 paftada ölçüldü, bu paftalara özel eşik yok), ama artık saf holdout değiller. Betonarme kolon
+tespiti bu 4 planda 67/67, yanlış kolon 0; doğruluk iddiası için yeni bir AB paftası gerekir.
+Açık: (1) çok profilli çelik kolonun tek eleman sayılması, (2) E05 gibi kolon detay paftasının
+tanınması, (3) kiriş ölçümü (VIGAS katmanı, kiriş etiketleri).
+
+## §36 Yeni TR holdout T01–T18: ilk ölçüm ve iki düzeltme (2026-12-07)
+Kaynak: internette eğitim amaçlı paylaşılan 18 TR statik pafta (özel, `dogrulama/tr_holdout_20261207/`,
+kodlarla). Motor 7c9d920'da donduruldu, kod değiştirilmeden önce ölçüldü. Kaynak SHA 18/18 aynı.
+
+**Bulgular (ayar yapılmadan):**
+1. **Kalem katmanlı paftalar.** 18 paftanın çoğunda katmanlar eleman adı değil kalem adı (PENC2,
+   PENC3, PENC4, OLCU, DONATI). `katman_tani` KOLON/KIRIS bulamıyor; plan bölgesi bulucu kolon
+   katmanı olmadan plan çıkaramıyor (17/18 paftada 0 plan). **Kiriş tüm TR holdout'ta 0**: kiriş
+   katmanı yok. En büyük açık budur; geometri/etiket temelli katman önerisi gerekir (P0'a eklendi).
+2. **inch başlıklı kağıt ölçeği** (INSUNITS=1): T07, T16, T17, T18 bütün pafta koşusunda durur; etiket
+   ölçeği önerisi yok (T16: kolon etiketi değil yalnız kiriş etiketi "K301 (25/50)").
+3. T09 (adlandırılmış katmanlar): yazarın S etiketleriyle ilk planda 28 etiketin 9'u eşleşti;
+   kolonların çoğu COLUMN4 katmanında dört LINE, etiket ölçeği ise PENC4'ü seçiyor. Ölçüldü, ayar yok.
+4. **Hata (düzeltildi):** T05 (mimari pafta) etiket ölçeği "70 x 90 masa", "50/50 KOMODIN"
+   yazılarını kolon etiketi sayıp `tefriş` katmanını önerdi; kabul edilince 323 "KOLON".
+   Düzeltme: ölçü dışında dört harften uzun ve yapı elemanı sözlüğünde olmayan kelime içeren yazı
+   etiket sayılmaz (`etiket_olcek._eleman_etiketi_gibi`). 128 + E04–E10 + T01–T18'de değişen 4
+   pafta: T05 ONERI→YETERSIZ; G10/T04/T07 zaten YETERSIZ, eşleşme sayısı düştü. Başka değişim 0.
+5. T01 (detay paftası) etiket ölçeği "K102 (25/60)" kiriş kesit taramalarını kolon sandı; pafta türü
+   ipucu "kat planı değil" diyor, düzeltme yapılmadı (ölçüldü, açık).
+
+**Diğer düzeltme:** CYPECAD `ARM_DENTRO_VIGA` (kiriş donatısı) E06'da KIRIS katmanı seçiliyordu;
+`ARM` görünüş/donatı bağlamına eklendi. 7205 katmanda etki 0.
+**Denenip geri alınan:** plan bulucuya etiket ölçeğinin kolon katmanını eklemek. Kalem katmanlı
+T03/T16'da plan çıkarmadı, yalnız holdout T09'da plan sayısını 1→4 yaptı → holdout'a ayar olurdu, geri alındı.
+Testler 1350 geçti, `-m gercek` geçti.
+
+## §37 Kalem katmanlı Sta4CAD paftaları: LINE kolonları, işaret noktaları, kiriş katmanı (2026-12-07)
+**Önemli düzeltme (§36'ya):** T01, T02, T03, T16, T17 ve T18, 128'lik setteki P013, P014, P015, P008, P006
+ve P001 ile bayt bayt aynı (SHA-256). Bağımsız TR holdout yalnız **T04–T15** (12 dosya; T11–T14 tek
+proje). Bu bölümdeki geliştirmeler 128'lik setteki paftalarla yapıldı; T04–T15'e göre ayar yok.
+
+**Sorun.** 128 paftanın 54'ünde kolon ya da kiriş adlı katman yok. Bunların çoğu Sta4CAD kalem katmanlı
+çıktı (PENC2/PENC3/PENC4, OLCU, DONATI). Kolonlar dört ayrı LINE (kalıp planında PENC4, aplikasyonda
+PENC3/COLUMN_DET3); kirişler PENC3'te iki paralel çizgi; kağıt ölçeğinde metre + inch başlık. Etiket
+ölçeği yalnız polyline/tarama okuduğu için öneri yoktu → analiz hiç yapılmıyordu.
+
+**Değişiklikler.**
+1. `etiket_olcek`: dört LINE dikdörtgeni şekil sayılır, **yalnız** polyline/tarama öneri vermezse
+   (ilk denemede her zaman eklemek 11 paftada geçerli öneriyi 1/20–1/25 detaylarla CELISKILI yaptı;
+   geri alındı). 153 dosyada: 21 YETERSIZ→ONERI, başka değişim 0.
+2. `kolon._kucuk_daireleri_ayir`: aynı katmandaki dikdörtgen kolonların kısa kenar medyanının dörtte
+   birinden küçük daire kolon sayılmaz (BILGI `KOLON_KUCUK_DAIRE`; kaynak nesne korunur). Neden:
+   aplikasyon planlarında kolon katmanında 0,6 mm işaret noktaları (1/50'de 3 cm) "KOLON" raporlanıyordu
+   (P050: 33 nokta + 16 gerçek kolon). Birimden bağımsız; en az 3 dikdörtgen örnek ister.
+3. `kiris_etiket.kiris_katmani_onerisi` (yeni): kabul edilen ölçekte "K301 (25/50)" etiketinin yanında,
+   etikete paralel ve etiket genişliği kadar aralıklı iki çizgi taşıyan katmana oy; ≥5 oy ve ≥%60 pay →
+   öneri. Yalnız kiriş adlı katman yoksa ve kullanıcı seçmediyse; ölçekle birlikte kullanıcıya gösterilir
+   (GUI sorusu, CLI `--etiket-olcegi`). P008: 30 etiketten 28'i PENC3.
+4. `plan_bolge`: plan bulucu dört LINE dikdörtgenini kolon sayar; kolon adlı katmanda hiç şekil yoksa
+   etiket ölçeğinin kolon katmanını kullanır (adlı katmanın yerine asla geçmez). 153 dosyada 63 fark:
+   kalem katmanlı P001/P007/P008/T16/T18 ilk kez plan buldu; adlı katmanlı paftalarda plan sayısı aynı,
+   plan başına kolon biraz arttı (LINE ile çizilmiş kolonlar; motor bunları zaten sayıyordu; ör. P063
+   44→48); G12'de bir kalıp planı daha bulundu; GT paftaları (H01, P047) değişmedi.
+5. `plan_bolge`: "*", "NOT", "NOTA", "NOTE", "HINWEIS" ile başlayan metin başlık değildir. Etki: E06'da
+   "* El forjado lleva los negativos…" notu plan sanılıyordu (kalktı); diğer 8 farkı yalnız DIGER bölge sayısı.
+6. `kat`: bölgede kolon etiketi 5'ten azsa ölçek paftanın tamamındaki etiketlerden alınır, kalibrasyon
+   referansı yalnız bölge içindeki (en az 2) aynı ölçekli kolonlardır; başka çizimin ölçeği bölgeye
+   uygulanmaz (mevcut güvenlik kuralı korunur). P007'nin 4 kolonlu planı artık analiz ediliyor.
+
+**Ölçüm (yazarın etiketleriyle; plan bölgesi seçili, ölçek etiketten kabul):**
+
+| Pafta / plan | S etiketi → eşleşen kolon | Etiketsiz fazla | K etiketi → etiketle eşleşen kiriş | Belirsiz kiriş |
+|---|---|---|---|---|
+| P001 bodrum | 22 → 22 | 0 | 27 → 17 | 236 |
+| P007 1. kat (a) | 12 → 12 | 0 | 3 (katman önerisi için az) | 0 |
+| P007 1. kat (b) | 4 → 4 | 0 | 0 | 0 |
+| P008 3. normal | 12 → 12 | 0 | 18 → 15 | 8 |
+| P008 1. normal | 12 → 12 | 1 PERDE_ADAYI | 12 → 12 | 14 |
+
+Kolon: bu 5 planda 62/62, yanlış kolon 0 (bu paftalar geliştirmede kullanıldı; holdout değil).
+Kiriş: etiket eşleşmesi 44/60; P001'deki 236 belirsiz aday gürültü. **Açık:** (a) P001 kiriş gürültüsü
+ve eşleşmeyen 10 etiket; (b) P008'deki etiketsiz PERDE_ADAYI; (c) aplikasyon paftalarında (P003, P050…)
+1/50 plan ile 1/25 detay aynı katmanda, bölgesiz analizde kolonlar iki kez sayılıyor; (d) PANEL_DET
+katmanlarındaki perdeler açık çizgi çifti (çizgi aralığı 24 cm, etiket 30 cm), perde bulunmuyor; PANEL
+katman sözlüğüne eklenmedi. 128 pafta toplu koşu v7: 19 fark (hepsi yukarıda), kaynak değişimi 0,
+toplam süre 32,0 → 28,7 dk. Testler 1357 geçti, `-m gercek` geçti.
+
+## §38 Hız 1. adım, kiriş etiketi gövde ortası, yedi dilde motor iletileri ve kılavuz (2026-12-07)
+
+**Hız (kullanıcı: "optimizasyon programın en önemli yanlarından biri olmalı").** G02 profili (cProfile, 1082 s):
+`_dikey_siniflandir` 483 s; `_dikey_sekil_kodu` 2,97 milyon kez çağrılıyordu (her etiket × her aday), kiriş–dış
+hat mesafesi (`segment_poligon_mesafesi`) 8,9 milyon kez.
+- `kat.py`: dış hat şekil kodu aday başına bir kez hesaplanıyor (önbellek). Kiriş–dış hat bağında, dış hattın
+  sınırlayıcı kutusuna raporlama sınırı + pay kadar yaklaşmayan kiriş parçası atlanıyor (Liang–Barsky,
+  `baglam.line_intersects_box`). Kutuya uzaklık, poligona uzaklığın alt sınırı olduğu için hiçbir bağ kaybolmaz.
+- `profil.py` `_beam_polygon_links`: aynı ön eleme; ölçek ve tolerans döngü dışına alındı.
+- Doğrulama:
+  - P073 eski/yeni: 218 s → 122 s, `ozet` aynı. Çıktı DXF'in 5,3 milyon satırından yalnız 5'i farklı
+    (zaman damgası, GUID).
+  - Tam test ve `-m gercek` geçti.
+  - 128 pafta v8 → v9: **0 fark, 0 kaynak değişimi**. Toplam süre 1950 s → 1299 s.
+    G02 697 → 376 s; P105 195 → 109 s; P073 192 → 109 s; P106 184 → 94 s.
+- Sıradaki pahalı adımlar (G02): `_merdiven_baglam_kaniti` 95 s (9.599 çağrı × tüm kaynak çizgiler),
+  `_parcalari_ve_ciftleri_bul` 99 s, `section_supported_fragment_continuation` 54 s,
+  `link_hatch_and_carrier_evidence` 158 s, ezdxf okuma 43 s, kayıt 35 s.
+
+**Kiriş etiketi gövde ortası (`kiris.py`).** Hizalamasız TEXT ve alt hizalı MTEXT'te ekleme noktası yazının
+tabanındadır. Kiriş bandının içine yazılmış etiketin tabanı bandın dışına düşebiliyordu. Artık metin
+yüksekliğinin yarısı kadar yukarıdaki gövde ortası da deneniyor.
+- P001 bodrum: etiketle eşleşen kiriş 17 → 19 / 27 (KB17, KB26).
+- 128 pafta v7 → v8: 0 fark.
+
+**Diller.**
+- Motor iletileri de/fr/it/es/sv (425/425) yazıldı. Testler: kapsam, yer tutucu, sabit terim (kolon, perde,
+  kiriş, katman karşılıkları), Türkçe harf kalmaması.
+- Arayüz dili motor dilini de seçiyor.
+- "bağ kirişi" çevirisi genel kiriş sözcüğünü içerecek biçimde düzeltildi: poutre de chaînage /
+  trave di collegamento (cordolo) / viga de atado (zuncho).
+- Qt'nin kendi metinleri (standart düğmeler, dosya penceresi) `qtbase_<dil>.qm` ile çevriliyor. Önce yalnız
+  İngilizceydi.
+- Terim kaynakları `docs/terim_sozlugu.md`:
+  - İsveççe pelare/vägg/balk: Chalmers tezi;
+  - İtalyanca: NTC 2018 kararnamesi;
+  - Fransızca EC8 perde tanımı "lw/bw supérieur à 4": ULiège.
+
+**Kılavuz.**
+- Yardım → Kullanım kılavuzu (F1): yedi dilde 15 bölümlük kılavuz, `gui/kilavuz/`. Menü adları kataloglardan,
+  CLI seçenekleri `temizle.py`'den, eşikler `pafta/yonetmelik.py`'den alındı (test eşikleri profillerle
+  karşılaştırıyor).
+- Kısayol penceresi iki sütunlu tablo; hızlı başlangıç numaralı adım + not kutusu, arayüz adları kalın.
+- Açık: İsveççe katman adları (PELARE/BALK/VÄGG) katman sözlüğünde yok. Ana dili konuşan mühendis incelemesi yok.
+
+## §39 Hız 2. adım, arayüz kontrol araçları, hata günlüğü, nervürlü döşeme kirişleri (2026-12-07)
+
+**Hız 2. adım (`kiris.py`).**
+- `_hatil_baglam_kaniti`: belgede "HATIL" bağlamlı yazı yoksa erken çıkış; çözülmüş handle → çizgi
+  haritası bir kez kuruluyor (her çağrıda tüm çizgiler taranıyordu).
+- `_merdiven_baglam_kaniti`: uç noktaları sıralı dizin (bisect); yalnız aday kutusuna değen çizgiler.
+- `section_supported_fragment_continuation`: tanık ray adayları ızgaradan; tanık sayısı sıradan bağımsız.
+- Doğrulama: P001, P073, G06, P105, P106, G02 eski/yeni `ozet` aynı; çıktı DXF'te yalnız 6 satır farklı
+  (zaman damgası, GUID). 128 pafta v9 → v10: **0 fark, 0 kaynak değişimi**, toplam 1299 s → 1110 s;
+  G02 376 → 238 s, P105 109 → 93 s, P106 94 → 79 s.
+
+**Arayüz.**
+- Durum çubuğu motor aşamasını gösteriyor (okuma, kolon, kiriş, perde, sınıflandırma, kayıt, aks) ve
+  süreyi dk/sn yazıyor. Motor: `KatPaftasi(ilerleme=...)`, `ILERLEME_ASAMALARI`; geri çağrı hatası
+  analizi etkilemez (test).
+- F3 / Shift+F3 ve iki düğme: görünür belirsiz satırlar arasında sırayla gezinme, sonda başa döner.
+- "Kontrol" sütunu: doğru (✓) / yanlış (✗), Ctrl+1/2/0 ve sağ tık. `gui/kontrol.py`, çizimin
+  SHA-256'sı + kategori + handle; dosya adı ve içerik yazılmaz; atomik kayıt; bozuk dosya yok sayılır.
+- Hata günlüğü `gui/gunluk.py`: yakalanmamış istisna (ana ve iş parçacıkları) `hatalar.log`, sert
+  çökme `faulthandler` ile `cokme.log`. Açık çizimin yolu/adı `<drawing>`, ev klasörü `~`.
+- Yedek veri klasörü platforma göre (APPDATA / Application Support / XDG).
+- CI: 2120f33'te Windows, Linux 3.11 ve 3.14 geçti; macOS işi GitHub kapasitesi nedeniyle hiç
+  başlamadı ("job was not acquired by Runner"), test hatası değil.
+
+**Nervürlü döşeme kirişleri (P001 bodrum, geliştirme paftası).** 27 KB etiketinden 19'u eşleşiyordu.
+Eşleşmeyenlerin çoğu (KB04, KB10–KB15) dişli döşemede 50/32 kirişler: bir kenar sürekli çizgi, öbür
+kenar cep uçlarından oluşan 40 cm parçalar + 10 cm nervür boşlukları. Parça birleştirme yalnız etiketin
+yanındaki boşluğu kabul ediyordu (etiket, birleştirilen iki parçanın aralığı ± genişlik içinde olmalıydı).
+- Değişiklik: etiket, boşluğu kapatan **tanık rayın** boyu içinde olabilir; tek kesit kimliği şartı
+  korunur (iki etiketli kirişi geçen ray birleştirmez). Yazı gövde ortası da denenir.
+  P001: etiketle eşleşen 19 → 20, geometrik aday 25 → 26.
+- Denenip geri alınan: eşleme aşamasında kısa kenarın uzun kenardan bir genişlik taşmasına izin.
+  Kazanç 0, geometrik aday 26 → 24; geri alındı.
+- Kalan neden: karşı kenar birden çok kirişi geçen uzun ray (705 cm), cep zinciri 365 cm; oran 0,5 ve
+  eşleme kısmi örtüşmeyi reddediyor. Gereken: uzun rayı etiket/kolon sınırlarında bölmek (açık iş).
+
+**Perde: açık çizgi çifti (`perde.py`, P054 PANEL_DET3).** Perde katmanı seçildiğinde 42 tek çizginin hepsi
+BELIRSIZ çıkıyordu (perde yüzleri uç kapağı olmadan iki LINE). Yeni kural (`_acik_cizgi_ciftleri`):
+- aynı perde katmanında, model uzayında, paralel (≤ 0,25°), iki ucu ± uç toleransında hizalı, aralığı
+  10–80 cm, her çizginin tek eşi var ve arada başka paralel çizgi yok;
+- **ve** yanında ya da arasında iki ölçüsü de eşleşen eleman etiketi (kalınlık = aralık, boy = çizgi boyu,
+  ±%3; yanal pencere yüzlerden 3 kalınlık). Etiketsiz çift eskisi gibi iki tek çizgi kalır (eski güvenlik
+  testi `test_tek_ve_cift_perde_sinir_line_kaydi_fiziksel_perde_sayilmaz` değişmedi).
+- Bulunan iki hata: (1) neredeyse dikey çizgide x bileşeninin işareti bir yüzü ters çeviriyordu (yön artık
+  baskın bileşene göre); (2) kolon etiket okuyucusu 300 cm'den uzun ölçüyü atıyordu, perde için ayrı okuyucu
+  (`_perde_etiketleri`, boy ≤ 20 m).
+- P054 (tüm pafta, PERDE = PANEL_DET3): perde adayı 0 → 17, tek çizgi 42 → 6; 21 PB etiketinden 18'i çift.
+  PB43 (30/150, oran 5) perde dışı sınıflandı (TBDY 7.6.1.2 oranı 6). Kalan 3: L köşede yüz boyu farkı 2–28 cm.
+
+**Perde katmanı etiketlerden (`pafta/perde_etiket.py`).** Adı perde demeyen katmandaki perdeler (P054
+PANEL_DET3) için kiriş katmanı önerisinin (§37) perde karşılığı. Yalnız otomatik perde katmanı bulunamadığında
+ve kullanıcı seçmediğinde çalışır.
+- Oy veren etiket: `PB|P|SW|PD|PERDE` + numara + iki ölçü; uzun/kısa ≥ 4 ("P1 30x30" İspanyolca pilar,
+  oy vermez).
+- Oy şartı: etiketin yanında (yüzden ≤ 4 kalınlık), etiket yönüne paralel aynı katmanda iki çizgi; aralığı
+  kalınlık ±%3, boyu etiketin uzun ölçüsü ±%3. Kolon ve kiriş katmanları hariç.
+- Karar: ≥ 5 oy ve oyların ≥ %60'ı; rapora `perde_katmani_onerisi` ve `PERDE_KATMANI_ETIKETLERDEN` bulgusu.
+- Katman adında "DET" olması engel değil (bu ofiste plan katmanları COLUMN_DET3 / PANEL_DET3). Başka ölçekte
+  çizilmiş detay oy alamaz, çünkü iki ölçü de plan ölçeğinde tutmalı.
+- P054, katman seçmeden: PANEL_DET3, 21/21 etiket, rakip yok; 17 perde adayı (elle seçimle aynı).
+- G06 (v13): öneri "0ZG - CAM-PER" (cam cephe) katmanını 84 perde etiketinin 6'sıyla seçti; BELIRSIZ 71 → 181.
+  Kural: kazanan katman perde etiketlerinin en az yarısını açıklamalı (`MIN_ETIKET_PAYI = 0.5`).
+- L köşe: bir uç hizalı, öbür uçta yüz en fazla bir kalınlık uzun (köşede birleşen perdeye devam eden dış
+  yüz) → çift; dikdörtgen iki yüzün örtüşen kısmı; etiket boyu yüzlerden birine eşit olabilir.
+- 128 pafta v12 → v14: 3 fark, hepsi aynı ofis: P050 / P054 / P056 perde adayı 0 → 20 (perde katmanı
+  PANEL_DET3 etiketlerden). Kaynak değişimi 0. P054'te 21 PB'nin 20'si perde adayı, PB43 (30/150) oran 5.
+- İsveççe katman adları: PELARE → kolon, BALK/BALKAR → kiriş (BALKONG eşleşmez). "Vägg" her duvar için
+  kullanıldığından perde katmanı sözlüğüne eklenmedi (İspanyolca MURO gibi).
+
+## §40 Nervürlü döşeme gizli kirişleri: ortak ray ve etiket sahipliği (2026-12-07)
+
+Kaynak: kullanıcının P001 için gönderdiği dört AutoCAD ekran resmi (elle kontrol listesinin cevabı).
+- KB etiketleri x/32: yükseklik dişli döşemeyle aynı, yani döşeme içi gizli kirişler. NB (10/32) nervürdür.
+- Kirişin bir yüzü sürekli çizgi, öbür yüzü cep dikdörtgenlerinin uçlarından oluşan kesikli hat (araları
+  10 cm nervür). Aynı doğrultudaki iki kiriş (KB10/KB11) tek uzun ortak rayı paylaşıyor.
+
+**Ortak ray (`_shared_rail_pairs`).** Eşleştirmede her yüz grubu tek eş alıyordu; KB10+KB11'in ortak üst
+rayı KB11'in alt parçalarıyla eşleşince KB10'un alt zinciri eşsiz kalıyordu. Eşsiz kalan grup, aynı katmanda
+paralel bir rayın boş kısmıyla eşleşebilir. Şartlar:
+- Aralık 10–80 cm (kiriş genişliği sınırları).
+- Grup kendi boyunun en az %80'inde rayın üstünde.
+- Rayın mevcut eşleri bu aralıkla örtüşmüyor.
+- Aradaki şeritte, aralığa uyan kesit genişliğiyle tam bir etiket kimliği var.
+- Bu şartları sağlayan tam bir ray var. Arama mekânsal ızgarayla yapılır (tüm gruplar taranmaz).
+
+**Etiket sahipliği (`aligned_edges`).** KB10 etiketi eskiden iki cep duvarına (dikey, 50 cm arayla, ucu kiriş
+yüzünde) "kesit genişliği destekli uç yakınlığı" yoluyla bağlanıyordu: yanlış eşleşme. Bir etiket şeridi içinde
+olduğu ve doğrultusunda yazıldığı tek bir adaya da bağlıysa, yalnız uç yakınlığı veya gövde örtüşmesiyle
+bağlanan rakipler geri çekilir (`ETIKET_YONU_VE_SERIDI_RAKIBI_AYIRDI`).
+
+P001 (BODRUM KAT KALIP PLANI): geometrik aday 26 → 28; etikete doğru bağlanan aday 19 → 21 (KB10, KB12).
+Açık: KB11 (iki yüzü de kesikli; parçalar atlamalı birleşiyor), KB04, KB13–KB15 (eğik), KB22/23/25/34.
+
+128 pafta v14 → v15 (kaynak değişimi 0; dikey sınıflar değişmedi). Yalnız kiriş sayıları değişti:
+
+| Pafta | Geometrik | Belirsiz | Açıklama |
+|---|---|---|---|
+| P095 | 85 → 87 | 3 → 0 | KB08 / KB09 (30/60) aynı hizada, arada kolon; üst yüzler tek ray, alt yüzler ayrı → iki çift |
+| G06 | 702 → 708 | 9 → 0 | Aynı KB08 / KB09 deseni, üç katta |
+| G02 | 1310 → 1314 | 9029 → 9023 | 2 ortak ray, 4 çift |
+| P073, P106 | 1317 → 1339 | 2826 → 2782 | Her katta (KZ/K1/K2) KZ08, KZ29/KZ35, KZ32/KZ38, KB41; genişlik etiketle tutuyor |
+| P105 | 1318 → 1340 | 2875 → 2831 | P073 ile aynı proje |
+
+Her yeni çift iki eşsiz grubu (ya da ortak rayla üç grubu) bire indirir. Örnekler elle
+incelendi (P095 koordinatları, P073 etiket/boy listesi); hepsi etiketin kendi şeridinde, aynı hizadaki kirişler.
+Sonradan eklenen kural: aynı rayın aynı kısmı iki yeni eşe verilmez (sayıları değiştirmedi).
+
+## §41 Donanıma göre bellek, yönetmelik adları, KB23 (2026-12-08)
+
+**Bellek ölçümü (G04, 25,6 MB DWG, aşama aşama süreç belleği):** okuma sonrası 1206 MB; kolon/kiriş/perde/
+dikey aşamaları +220 MB; çıktı DXF kaydı +360 MB; tepe 1747 MB. Bellek motorun hesaplarında değil, ezdxf
+belgesinin kendisinde. DWG boyutu belleği öngörmüyor (G02 8 MB → 2,7 GB; G04 25 MB → 1,75 GB), bu yüzden
+açmadan önce tahmin yapılmaz. Belgeyi daha az bellekle tutmak motorun okuma yapısını değiştirir (onay gerekir).
+
+**Donanım uyarlaması (`gui/donanim.py`, motor değişmez, sonuç değişmez):**
+- Bellek/çekirdek/GPU okuma: Linux `/proc`, macOS `sysctl`/`vm_stat`, Windows `GlobalMemoryStatusEx` /
+  `GetProcessMemoryInfo` (Windows'ta önceden bellek ölçümü hiç yoktu: `resource` modülü yok).
+- Sınıf: DÜŞÜK (< 8,5 GiB veya ≤ 2 çekirdek), ORTA, YÜKSEK (≥ 15,5 GiB ve ≥ 6 çekirdek).
+- Bellek darsa (DÜŞÜK sınıf veya boş bellek < programın belleği) yeni çizim okunmadan önce eskisi bırakılır;
+  okuma başarısız/iptal olursa eskisi yeniden açılır (iki çizim aynı anda bellekte durmaz).
+- Analizden önce: beklenen ek bellek = okumanın eklediği × 0,5 (G04 ölçümü); boş bellek yetmezse uyarı.
+- ≤ 4 çekirdekte analiz iş parçacığı düşük öncelikte (yalnız zamanlama; sonuç aynı).
+- DÜŞÜK sınıfta analiz sonunda `gc` + Linux `malloc_trim` / macOS `malloc_zone_pressure_relief`.
+  macOS ölçümü: 40 MB DXF belgesi silinince `gc` zaten 153 MB'ı geri verdi; ek kazanç ölçülmedi.
+- Yardım → Sistem denetimi: işletim sistemi, bellek, çekirdek, tek çekirdek hız puanı, GPU (OpenGL), sınıf,
+  etkin uyarlamalar. GPU çizimde kullanılmıyor (Qt raster); analiz sonucu ekran kartına bağlı değil.
+
+**Yönetmelik adları:** arayüz ve motor iletileri TBDY'yi her dilde açıklıyor ("TBDY 2018 7.3.1.1 (Turkiets
+jordbävningsföreskrifter för byggnader)"); Eurocode yerel adıyla (Eurocodice 8, Eurocódigo 8, Eurokod 8).
+Türkçe metin değişmedi (P095/P054 eski/yeni özet aynı). Kılavuza ulusal yayın adları (SS-EN, DIN EN, …).
+
+**KB23 (P001):** ad ve ölçü iki ayrı dikey TEXT ("KB23" ve "(50/32)", okuma yönünde aynı başlangıç, 16 cm
+alt satır). Ama etiketin yakınında hiç çift çizgili aday yok (yalnız tek çizgiler 150/350 cm) → sorun
+geometri; etiket birleştirmek tek başına bir şey kazandırmaz. Geometri değişikliği onay bekliyor.
+
+**Avrupa paftası araması:** IT/DE/FR/PT aramalarında ücretsiz gerçek kalıp planı DWG bulunamadı (sonuçlar PDF
+veya tek detay bloğu). Kullanıcıdan üyelikli sitelerden veya ofislerden 2–3 gerçek pafta istendi.
+
+**Hız (§41 devamı):** `_tekrarlanan_dar_cizgi_alani_kaniti` her aday için bütün kaynak çizgileri tarıyordu
+(G02: 9 597 aday, 19,4 s). Katman başına numpy ön eleme (`_paralel_cizgi_on_elemesi`), 1e-6 göreli pay ile
+kesin başarısız çizgileri ayıklar; geçenler eski Python koşullarıyla aynen denetlenir. G02: 130,8 → 105,2 s,
+özet aynı; çıktı DXF'indeki 10 farklı satırın hepsi kayıt zamanı / GUID / ezdxf yazım damgası.
+
+**Yazı tipi yokken çökme:** TrueType yazı tipi olmayan makinede (yalın Wine şişesi, en küçük Linux sunucusu)
+ezdxf `FontNotFoundError` fırlatıyor, `Exception`'dan türediği için yakalanmıyor ve tüm analiz duruyordu.
+Artık o yazının zarfı "ölçülemedi" sayılır (yazı tipi varken davranış aynı).
+
+**Windows (CrossOver, ayrı `SCA-Test` şişesi, Windows Python 3.12.10, VC++ 2015–2022 çalışma zamanı):**
+Qt dışı 1378 test geçti (Windows bellek okuması dahil; ilk denemede 64 bit HANDLE ctypes'ta 32 bite
+kırpılıyordu, `restype`/`argtypes` eklendi). PySide6 6.12 Qt DLL'leri Wine içinde yüklenmiyor; Qt testleri
+gerçek Windows'ta GitHub CI'da koşar.
+
+**Demo paftalar (`ornek_pafta/demo/`):** TR/IT/ES/SV ofis alışkanlıklarıyla üretilmiş 4 kat planı, bilinen
+cevap (18 kolon, 2 perde, 31 kiriş). TR ve IT tam; ES ve SV'de kolon/kiriş tam, perde 0/2 (MUROS-HA,
+K-BETONGVAGG katmanı ve M/V etiketleri tanınmıyor; MURO bilerek sözlükte yok). Üretilmiş veri olduğu için
+doğruluk ölçüsü değildir; testte bilinen eksik `xfail(strict)` olarak duruyor.
+
+## §42 Stres testi (2026-12-08)
+
+Makine: M3 Pro. Her durum ayrı süreçte; kaynak dosyanın SHA-256 değeri önce ve sonra karşılaştırıldı (hepsinde aynı).
+
+| Durum | Sonuç | Süre | Tepe bellek |
+|---|---|---|---|
+| Boş çizim | TAMAM, 0 eleman | 0,5 s | 66 MB |
+| UTM benzeri koordinat (4,5e7) | TAMAM, 100/100 kolon | 0,5 s | 67 MB |
+| Çöp bayt / yarıda kesik DXF / sahte DWG | Kontrollü durma (OSError, DXFStructureError, DwgDonusumHatasi); çökme yok | <0,5 s | 65 MB |
+| 60 seviye iç içe blok | TAMAM; 16 seviye sınırı bilinçli (`AZAMI_INSERT_DERINLIGI`, döngü/derinlik gerekçesiyle atlanır) | 0,3 s | 66 MB |
+| 20 000 kez yerleştirilmiş blok | TAMAM, 20 000/20 000 kolon | 149 s | 491 MB |
+| 200 000 karakterlik yazı | TAMAM | 0,5 s | 167 MB |
+| 5 000 kiriş etiketi | TAMAM | 4,3 s | 700 MB süreç tepesi; tracemalloc: glif yolu önbelleği 61 MB + font tabloları ~90 MB |
+| 20 000 sıfır boy + 40 000 mükerrer çizgi | TAMAM; patolojik yoğunluk | 528 s | 1,9 GB |
+| Sentetik 10k / 50k / 100k nesne | TAMAM | 36 → 11 s / 387 s / 960 s | 0,2 / 1,1 / 2,4 GB |
+| Demo planın 20×20 kopyası (400 plan, 60 800 nesne) | Bilinen cevapla birebir: 7200 kolon, 800 perde, 12 400 kiriş | 581 s (yük altında) | 2,0 GB |
+| 8 eşzamanlı analiz süreci | Hepsi aynı sonuç | ~1 s | — |
+| Aynı süreçte 4 iş parçacığı, 4 motor dili | Sayılar aynı, her biri kendi dilinde metin | — | — |
+| Arayüz: 100k pafta 5 kez aç/kapat | Hepsi açıldı, 4–5 s; bellek 492 → 693 MB'de dengelendi | — | — |
+
+Bulunan ve düzeltilen: 10k paftada süre T-birleşimi devam kontrolündeydi (`t_birlesiminde_sinir_devami`: 56 milyon tekrar çağrı).
+İkinci kola bağlı değerler bir kez hesaplanıyor, ucuz testler önce koşuyor, kesit genişliği önbellekte: 36 s → 11 s.
+Tüm testler mantıksal VE (yan etkisiz) olduğundan sıra sonucu değiştirmez; G02/P001/P073/P047'de eski/yeni bayt eşitliğiyle ölçüldü.
+Ayrıca `bolge.add` LINE sınırları uç noktalardan (ezdxf ile 20 000 rastgele çizgide 0 fark) ve
+`t_birlesim_kapagi_destekli` numpy ön elemesi: G02 123,6 → 106,7 s, P073 83 → 79 s; G02/P054/P095/P050/P073 bayt eşit.
+Büyük pafta (100 plan) profilinde karesel döngüler bulundu ve indekslendi (sonuç aynı, yalnız aday kümesi küçülür):
+- kiriş çifti tanıklığı `connected_caps` (16,7 milyon çağrı): uç kapaklarının ızgara dizini (hücre = tol; sonlu olmayanlar her zaman aday);
+- kolon–kiriş ilişkisi `_dikey_kiris_baglantilari` (1 800 × 3 400): numpy kutu ön elemesi, ardından aynı kesin testler.
+100 plan: 23,4 s (bilinen cevapla birebir: 1 800 kolon, 200 perde, 3 100 kiriş). Kalan karesel yerler: `_kaynak_etiket_eslesmeleri`,
+`_ayrik_kesit_notu_adaylarini_bagla`, `section_labels_for_support`, `_ayni_fiziksel_geometri` (kolon × kolon).
+Açık: glif yolu önbelleği girdi sayısıyla (50 000) sınırlı, bayt ile değil; en kötü durumda ~600 MB.
+Regresyon: `testler/test_stres_uc_durumlar.py` (boş, UTM koordinatı, çok INSERT, uzun yazı, bozuk/kesik dosya; kaynak SHA-256 sabit).
+
+## §43 Gece turu: Avrupa kiriş etiketleri, dış inceleme düzeltmeleri, demo metamorfik, şema, paket düzeni (2026-12-08)
+
+**Avrupa kiriş etiketleri (EN 1998-1 profiline bağlı).** `T` (it. trave), `V` (es. viga), `B` (sv. balk) aileleri ve
+küçük boyutu ≥ 100 olan kesit notunun mm okunması (`300x600`) yalnız `yonetmelik.aktif().kod == "EN1998-1"` iken.
+TBDY profili TR aileleriyle (K/KB/NB/KZ) aynı kaldı: v19 = v18, 127 pafta 0 fark; G02/P073/G04/P105/P106 bayt eşit.
+Demo: IT ve SV 31/31 etiket, notlar tam uyum; ES 31/31, notlar yazım hassasiyetinde (metre çizim, kayan nokta).
+Gerçek Avrupa paftasında doğrulanmadı (GT'li yok). E04–E10 iki profilde aynı sonucu veriyor (etiket ailesi `PILAR_REF`/kolon,
+kiriş etiketi eşleşmesi 0) — bunlara göre ayar yapılmadı.
+
+**Dış inceleme (Gemini, ChatGPT).** Her iddia kodla denendi. Doğru çıkıp düzeltilenler: radyal aks yönü halkadan dışa
+(`pafta/aks.py`), sonsuz ölçü değeri (`baglam.py`), JSON anahtar çakışması ve küme sırası (`hata.py`), HATIL/DIŞ ÇEVRE
+adaylarında `ana_plan_kirisi_adayi=False`. Yanlış çıkanlar (kesik dosya, var olmayan istisna, iş parçacığı, çeviri
+maliyeti, paket bozuk) gerekçesiyle reddedildi; her düzeltmenin testi eski kodda düşüyor.
+
+**Demo metamorfik.** TR ve SV demo planları 37° döndürme, 3,7e5 taşıma, 30° döndürülmüş bloğa sarma altında aynı
+cevap (18 kolon, 31 kiriş, 31 etiket). **Bulgu:** tümüyle aynalanmış plan (bütün dış hatlar extrusion 0,0,-1) birim
+kapısında duruyor (`pafta/birim.py:246` aynalı dikdörtgeni kanıt saymıyor); birim verilince cevap doğru.
+Düzeltme birim algoritması değişikliği → kullanıcı onayı bekliyor (strict xfail).
+
+**Rapor şeması.** `docs/rapor_semasi_1.0.json` (93 alan, 92 zorunlu; çekirdek alanlar null olamaz). Test, demo/boş
+paftalarda şemayı doğrular ve yeniden adlandırılmış bir alanın yakalandığını gösterir.
+
+**Paket düzeni.** `ortak`, `cli_olcek`, `temizle`, `aks` kökten `pafta/` altına (`pafta.cli_temizle`, `pafta.cli_aks`);
+genel adlı üst düzey modüller artık kurulmuyor. `pafta-temizle`/`pafta-aks` komutları aynı; depodaki `temizle.py`/`aks.py`
+ince kısayol. Yalnız içe aktarma yolları değişti (P001/P047/P054 bayt eşit; temiz wheel'de yalnız `pafta/`, `gui/`).
+
+**Glif yolu önbelleği.** Girdi sayısına ek olarak toplam yol komutu bütçesi (4 milyon) ve tek yol sınırı (100 000):
+çok uzun bir yazı ölçülür ama saklanmaz. Yalnız önbellek; zarf sonuçları ezdxf ile aynı (test).
+
+**Arayüz.** "Beyaz çalışma alanı" onay kutusu yerine Görünüm → Çalışma alanı → Açık / Koyu (7 dil, kılavuzlar).
+Sonuç tablosunda aks kaynağı ve bölge politikası kod yerine sözcükle.
+
+**Hız 3. adım (G02 profili; karesel döngüler).** Profil (cProfile, G02): şüpheli dört karesel fonksiyon toplam ~21 s;
+asıl kalemler başka yerdeydi ve düzeltildi (sonuç aynı, yalnız aday kümesi küçülür):
+- `profil._attach_region_proposal_observations`: kayıt × öneri küme kesişimi (267 324 çağrı, 21 s) → handle → öneri ters dizini (öneri sırası korunur);
+- `profil._beam_polygon_links`: 704 poligon × tüm kirişler → kiriş kutuları bir kez (numpy), poligon kutusuna göre temkinli ön eleme, ardından aynı kesin test;
+- `kiris._kesit_baglam_kumesi`: mesnet izdüşümü yöne bağlı → yön (işaretli sıfır dahil) önbelleği;
+- `kat._dikey_semantik_etiketleri`: etiket × kolon → eşleşme sınırı ≤ 2·kısa kenar olduğundan kutu ön elemesi; sonlu olmayan satırlar kesin yoldan.
+
+Eşitlik artık **tam rapor JSON'u** ile ölçülüyor (`esit_kos.py` → `rapor_sha`; çıktı yolu ve DWG ara dosya boyutu
+`output_bytes` normalize — o alan aynı kodla da koşudan koşuya 2–4 bayt değişiyor). G02, P001, P047, P050, P054, P073,
+P095, G04, P105: rapor ve DXF eşit. Süre: G02 93,8 → 76,9 s; P073 70,4 → 61,5 s; P105 70,5 → 61,4 s; G04 69,0 → 65,9 s.
+
+**AB perde katman adları (EN 1998-1 profiline bağlı).** `BETONGVAGG(AR)` (sv. betongvägg) ve `MURO(S)` + `HA`
+(es. hormigón armado) yalnız EN profilinde PERDE; tek başına `MUROS`/`VÄGG` (her duvar) eklenmedi. Katman tanıma artık
+profil bağlamında koşuyor (`KatPaftasi._katman_tani`). Demo ES/SV: EN'de 2/2 perde, TBDY'de 0 (test). Gerçek İspanya
+paftalarında (E04–E06) yalnız `MUROS` var: iki profilde de değişmedi. `MUROS-HA` gerçek paftada görülmüş bir ad DEĞİL,
+adlandırma geleneğinden varsayım. TBDY varsayılanında P001/P047/P050/P054/P095/P008 tam rapor eşit.
+
+**`gui/app.py` bölündü (5299 → 3232 satır).** AST ile bağımlılık çıkarılıp dört modüle taşındı: `gui/gorunum.py` (çizim
+görüntüleyici, katman karoları, `CadView`), `gui/yukleme.py` (doğrulanmış kaynak kopyası, görüntü toplama, yükleme işçisi),
+`gui/bicim.py` (biçimlendirme, motor kodlarının adları, yardım HTML'i), `gui/olcek_penceresi.py` (ölçek kalibrasyonu).
+Döngüsel içe aktarma yok (görünüm ← yükleme, biçim). `gui.app` eski adların hepsini yeniden dışa veriyor; testler aynen geçti,
+tanımsız ad taraması temiz, arayüz dört dilde açılıp demo analiz etti. `MainWindow` (~2800 satır) henüz bölünmedi.
+Görülen: İsveççe aks katmanı `AXLAR` tanınmıyordu (demo SV: "Axlar: ingen"). `AXEL/AXLAR/AXELSYSTEM` AKS sözlüğüne
+eklendi: 128 paftanın 7205 katman adında etki 0; demo SV akslar kaynaktan 5/4 (dört demo için test). Gerçek İsveç paftasında doğrulanmadı.
+
+**Fuzz (bozulmuş demo planları) — bulunan ve düzeltilen.** Düzenek: demo planında rastgele 1–6 bozma (sonsuz/NaN/1e300
+koordinat, köşesiz polyline, sıfır/devasa yazı boyu, NaN açı, silme, kendini kesen kontur, katman değiştirme); her pafta
+kendi sürecinde, 120 s sınırla, birim otomatik ve `cm`. Kabul: TAMAM ya da kontrollü birim durması.
+- **Takılma** (`kiris.witness_groups_near`, §42 hız yamam): x = 1e300 bir kiriş çizgisi sorgu payını 1e291'e çıkarıp
+  ~1e290 hücrelik döngü açıyordu. Önceki doğrusal kod takılmıyordu. Düzeltme: sorgu > 4096 hücre ya da sonlu değilse
+  bütün kutular taranır (son kutu testi aynı). Aynı sınıf, önceden vardı: `olcu_ipucu` (devasa yazı boyu),
+  `kiris_etiket`/`perde_etiket` (çok uzun çizgi örneklemesi) → sınırlı.
+- **Çökme** `OverflowError` (`kolon._hucre_anahtari`, `kiris._hucre`: `int(inf)`): sonlu olmayan noktanın komşusu yok
+  (kolonda yalnız kendi aralarında karşılaştırılır).
+Regresyon: `test_huge_coordinate_does_not_hang` (HEAD'de 120 s zaman aşımı, yamayla 1,3 s), `test_non_finite_grid_keys_have_no_neighbours`.
+Sonlu girdide sonuç aynı: P001/P047/P050/P054/P095/P008/P013/G01 tam rapor eşit. Not: G01 çıktı DXF'inde LAYOUT ile
+PLACEHOLDER nesnelerinin sırası hash tohumuna bağlı (eski kodda da; rapor aynı) — açık, zararsız.
+
+**G02 bellek: öneri (uygulanmadı; 12. madde yalnız öneri).** Ölçüm: G02 tepe ~2,7 GB (§41). Profil (bu tur):
+`bolge_belgesi_olustur` her analizde ~246 bin varlığın tamamını `Importer` ile derin kopyalıyor (G02 toplu koşusunda iki
+analiz, 1,25 milyon `DXFEntity.copy`, ~46 s profil altında). Bellekte aynı anda üç büyük nesne var: ham ezdxf belgesi,
+bölge kopyası, `kaynak_doc` olarak tutulan ham belge. Seçenekler, etki sırasıyla:
+1. **Bölge kopyasından sonra ham belgeyi bırakmak.** `kaynak_doc` yalnız TEXT/MTEXT, katman tablosu ve handle haritası için
+   kullanılıyor; bunlar küçük bir özet nesnesine çıkarılıp ham belge serbest bırakılırsa tepe bellek tahminen ~%30–40 düşer.
+   Risk: `kaynak_doc`'tan varlık okuyan her yerin (kiris/kat/profil) taranması gerekir; rapor eşitliğiyle ölçülür.
+2. **Tüm-pafta (TUM_PAFTA) bölgesinde kopya yerine görünüm.** Kırpma yokken her varlık zaten "içeride"; kopya yalnız
+   motorun belgeye yazması (çıktı) için. Yazma işi çıktı belgesine taşınırsa kopya gerekmez. Büyük yapısal değişiklik.
+3. **Gereksiz varlık türlerini kopyalamamak** (HATCH desen çizgileri, mimari katmanlar): sonuç değişebilir → onay gerekir.
+Öneri: önce 1 (davranış değişmez, ölçülebilir). Hız etkisi ayrıca: kopya ~40 s / analiz (profil altında).
+
+**TR holdout T04–T15 ölçümü (2026-12-08, kod eee0996; AYAR YAPILMADI).** Toplu koşu düzeneğiyle (otomatik → etiket
+ölçeği önerisi kabul → geometrik birim adayı). GT yok: bunlar doğruluk değil, davranış kaydıdır.
+Kaynak 12/12 değişmedi; toplam 346 s; tepe bellek 2,7 GB. Otomatik koşu 12/12 birimde durdu (kağıt ölçeği, inch başlık:
+beklenen). Etiket ölçeği önerisi 7/12'de (T08–T13, T15); kabulle analiz tamamlanıyor. Bunlar bütün-pafta koşuları
+(çok planlı), sayılar plan toplamı: kolon 52–290; kiriş geometrik/belirsiz 0/0–830/5378. Göze çarpanlar (açık, ayar yok):
+- **T05 (mimari pafta):** kullanıcı geometrik birim adayını seçerse 272 "KOLON" — muhtemelen yanlış pozitif; pafta türü
+  ipucu bunu durdurmuyor. Tasarım sorusu: mimari pafta uyarısı birim seçiminde de gösterilsin mi?
+- **Kiriş belirsizleri çok yüksek** (T11 5378): bütün paftada kesit/detay çizgileri; plan bölgesi seçilince düşer (§24).
+- Aks 0 / perde 0 her yerde: kalem katmanlı paftalarda aks/perde katmanı yok (§36–§37).
+Ham kayıt: `dogrulama/tr_holdout_20261207/olcum_20261208.jsonl` (özel).
+
+### §43 ek (2026-12-08 sabah): son tur
+- v21 = v20 (127 pafta, 0 fark); G02/P073/G04/P105/P106 tam rapor eşit.
+- CLI: dosya yok / klasör / izin yok / DXF değil iletileri Türkçe (çıkış kodları aynı).
+- GUI: kalibrasyon durumu kelimeyle; çok planlı gerçek DWG'de betikli yolculuk (aç, plan listesi, etiket ölçeği
+  önerisini kabul, bir planı analiz) sonuç tablosunun 179 hücresinde ham motor kodu bırakmıyor; kaynak SHA aynı.
+- PyInstaller paketi temiz derlendi, paketlenmiş ikilide duman testi (kolon=12) geçti, arayüz 15 s çökmeden açık kaldı.
+- Fuzz genişletildi (planı bloğa sarma, INSERT ölçeği/dönmesi 0/−1/NaN/inf, EN profili): 2×200 koşu temiz.
+- Hız: kiriş eşleştirmede kaynak etiketleri çağrı başına bir kez ayrıştırılıyor; G02 75,7 → 73,3 s, 7 ağır paftada
+  tam rapor eşit. Gerçek pafta metamorfik testleri (`-m gercek`) 4/4 geçti.
+
+## §44 Onaylı bekleyenler (2026-12-08 öğlen; kullanıcı: "hepsine onay, kesin işe yarıyorsa")
+**Yapılanlar**
+- Aynalı plan birim kapısı (`pafta/birim.py`): (0,0,−1) dikdörtgen/daire birim kanıtı sayılıyor, noktalar WCS'ye
+  (x ters). Demo ayna testi (TR, SV) artık geçiyor. 128 pafta: v22 = v21, 0 fark.
+- T05 mimari pafta uyarısı: motor ipucu zaten üretiyordu; arayüz artık durma ekranında ve özetin altında ayrı
+  "Pafta türü: kat kalıp planı değil mi?" satırı gösteriyor (7 dil, test). T05 bu nedenle ARTIK HOLDOUT DEĞİL.
+**Yapılmayanlar (gerekçeli; "kesin işe yarar" şartını karşılamadı)**
+- KB23: etiketin yanında çift çizgili aday yok; etiket birleştirmek kiriş kazandırmaz. Geometri sorunu, GT ile ele alınmalı.
+- G02 bellek seçenek 1: `kaynak_doc` 14 yerde (aks okuma dahil) ham belgeden LINE/TEXT/blok okuyor; ayrı üçüncü kopya
+  yok (kaynak_doc = ham belge). Kazanç tahmini (%30–40) doğrulanmamış, değişiklik geniş. Önce tepe bellek profili gerek.
+- MTEXT kesit notu, L-terfi: sonuçları değiştirir, GT olmadan ölçülemez.
+- Tolerans merkezileştirme: yalnız yeniden düzenleme; kazanç yok, risk var.
+- LICENSE: hukuki tercih kullanıcının. Öneri: CV/iş başvurusu için MIT ya da Apache-2.0 (bağımlılıklarla uyumlu,
+  `docs/lisans_ve_bagimliliklar.md`). Seçilince LGPL/GPL metinleri pakete eklenmeli (eksik).
+**Sıradaki işler (öncelik):** P001 nervürlü/eğik kirişler; P008 etiketsiz perde ve 1/50+1/25 çift sayım; gerçek
+Avrupa paftası (kullanıcıdan); G02 tepe bellek profili (tracemalloc) sonra bellek kararı; LGPL metinleri pakete.
+Sonraki koşu v23: `v_kars.py sonuclar_v22.jsonl sonuclar_v23.jsonl`.

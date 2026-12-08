@@ -636,3 +636,37 @@ def test_tek_kolon_tahmini_kiris_ve_olcu_kanitlarini_tanisal_tutar():
     assert axis["olculendirme_kanitlari"][0]["kaynak_handle"] == dimension.dimension.dxf.handle
     assert axis["durum"] == "BELIRSIZ"
     assert axis["varsayilan_tam_boy_gorunur"] is False
+
+
+@pytest.mark.parametrize("ters", [(), (180,), (0, 90), (0, 90, 180)])
+def test_ejes_sembol_isaret_cizgisinin_cizim_yonu_sonucu_degistirmez(ters):
+    """A tick drawn outside-in is the same stroke as one drawn inside-out.
+
+    Three ticks: reversing the 180-degree one used to read it as 0 degrees,
+    leaving two directions, and the bubble was not recognised.
+    """
+    from math import cos, radians, sin
+    doc = ezdxf.new()
+    for name in ("EJES", "EJES-SIMBOLO", "EJES-TEXT"):
+        doc.layers.add(name)
+    block = doc.blocks.new("in13")
+    block.add_circle((0, 0), 0.28538, dxfattribs={"layer": "EJES-TEXT"})
+    block.add_circle((0, 0), 0.20, dxfattribs={"layer": "EJES-TEXT"})
+    for angle in (0, 90, 180):
+        a = radians(angle)
+        start = (0.28538*cos(a), 0.28538*sin(a))
+        end = (0.37258*cos(a), 0.37258*sin(a))
+        if angle in ters:
+            start, end = end, start
+        block.add_line(start, end, dxfattribs={"layer": "EJES-TEXT"})
+    doc.modelspace().add_blockref("in13", (0, 0), dxfattribs={"layer": "EJES-SIMBOLO"})
+    doc.modelspace().add_blockref("in13", (100, 0), dxfattribs={"layer": "EJES-SIMBOLO"})
+    axis = doc.modelspace().add_line((0, 0), (100, 0), dxfattribs={"layer": "EJES"})
+    child_handles = {entity.dxf.handle for entity in block.query("LINE")}
+
+    result = kaynak_akslari_oku(doc, doc.modelspace(), ["EJES"], Ayar.olustur("m"))
+
+    assert [source["kaynak_handlelar"] for source in result.kaynak_akslar] == [[axis.dxf.handle]]
+    ticks = {candidate["kaynak_handle"] for candidate in result.kaynak_aks_adaylari
+             if candidate["durum"] == "AKS_BALON_ISARET_CIZGISI"}
+    assert ticks == child_handles

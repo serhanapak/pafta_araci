@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pafta.hata import Bulgu
 from pafta.geometri import dikdortgen_kenar_olculeri
 from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
+from pafta.yonetmelik import YonetmelikProfili, profil_al
+from pafta.dil import _m, _mf
 
 CM_KARSILIGI = {"mm": 0.1, "cm": 1.0, "m": 100.0}
 BASLIK = {4: "mm", 5: "cm", 6: "m"}
@@ -26,20 +28,20 @@ class OlcekModeli:
 
     def __post_init__(self):
         if self.birim not in _FIZIKSEL_BIRIM_CM:
-            raise ValueError(f"Desteklenmeyen fiziksel birim: {self.birim}")
+            raise ValueError(_mf("Desteklenmeyen fiziksel birim: {0}", self.birim))
         try:
             factor = float(self.ham_birim_per_birim)
         except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError("Ölçek katsayısı sonlu ve pozitif olmalıdır") from exc
+            raise ValueError(_m("Ölçek katsayısı sonlu ve pozitif olmalıdır")) from exc
         if not math.isfinite(factor) or factor <= 0:
-            raise ValueError("Ölçek katsayısı sonlu ve pozitif olmalıdır")
+            raise ValueError(_m("Ölçek katsayısı sonlu ve pozitif olmalıdır"))
         raw_per_cm = factor / _FIZIKSEL_BIRIM_CM[self.birim]
         area_per_unit = factor * factor
         area_per_cm = raw_per_cm * raw_per_cm
         if (not math.isfinite(raw_per_cm) or raw_per_cm <= 0
                 or not math.isfinite(area_per_unit) or area_per_unit <= 0
                 or not math.isfinite(area_per_cm) or area_per_cm <= 0):
-            raise ValueError("Ölçek katsayısı analiz aralığında temsil edilebilir olmalıdır")
+            raise ValueError(_m("Ölçek katsayısı analiz aralığında temsil edilebilir olmalıdır"))
         object.__setattr__(self, "ham_birim_per_birim", factor)
 
     @classmethod
@@ -88,7 +90,7 @@ class OlcekModeli:
         number = self._finite_value(value)
         divisor = self.ham_birim_per_birim**2 if squared else self.ham_birim_per_birim
         if not math.isfinite(divisor) or divisor <= 0:
-            raise ValueError("Ölçek dönüşümü temsil edilebilir aralığın dışında")
+            raise ValueError(_m("Ölçek dönüşümü temsil edilebilir aralığın dışında"))
         unit_ratio = _FIZIKSEL_BIRIM_CM[self.birim] / _FIZIKSEL_BIRIM_CM[target]
         if squared:
             unit_ratio **= 2
@@ -97,22 +99,22 @@ class OlcekModeli:
     @staticmethod
     def _validate_unit(unit: str) -> None:
         if unit not in _FIZIKSEL_BIRIM_CM:
-            raise ValueError(f"Desteklenmeyen fiziksel birim: {unit}")
+            raise ValueError(_mf("Desteklenmeyen fiziksel birim: {0}", unit))
 
     @staticmethod
     def _finite_value(value: float) -> float:
         try:
             number = float(value)
         except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError("Dönüştürülen değer sonlu sayı olmalıdır") from exc
+            raise ValueError(_m("Dönüştürülen değer sonlu sayı olmalıdır")) from exc
         if not math.isfinite(number):
-            raise ValueError("Dönüştürülen değer sonlu sayı olmalıdır")
+            raise ValueError(_m("Dönüştürülen değer sonlu sayı olmalıdır"))
         return number
 
     @staticmethod
     def _finite_result(value: float) -> float:
         if not math.isfinite(value):
-            raise ValueError("Dönüşüm sonucu sonlu sayı olmalıdır")
+            raise ValueError(_m("Dönüşüm sonucu sonlu sayı olmalıdır"))
         return value
 
 
@@ -169,23 +171,27 @@ class Ayar:
     perde_min_kalinlik: float = 25.0
     perde_min_oran: float = 6.0
     olcek_modeli: OlcekModeli | None = None
+    # Design-code profile whose thresholds these are (None: TBDY 2018).
+    yonetmelik: YonetmelikProfili | None = None
 
     @staticmethod
-    def olustur(birim, olcek_modeli=None):
+    def olustur(birim, olcek_modeli=None, yonetmelik=None):
         if birim not in CARPAN:
-            raise ValueError(f"Birim belirsiz: {birim}")
+            raise ValueError(_mf("Birim belirsiz: {0}", birim))
         olcek = olcek_modeli or OlcekModeli.standart(birim)
         if not isinstance(olcek, OlcekModeli):
-            raise ValueError("olcek_modeli bir OlcekModeli olmalıdır")
+            raise ValueError(_m("olcek_modeli bir OlcekModeli olmalıdır"))
         if olcek.birim != birim:
-            raise ValueError("Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır")
+            raise ValueError(_m("Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır"))
         c = olcek.ham_birim_per_cm
+        profil = profil_al(yonetmelik)
         values = (1*c, 5*c, 10*c, 80*c, 60*c, 10*c,
-                  30.0*c, 35.0*c, 25.0*c, 6.0)
+                  profil.kolon_min_dikdortgen_cm*c, profil.kolon_min_dairesel_cm*c, 25.0*c,
+                  profil.perde_orani)
         if not all(math.isfinite(value) for value in values) or not all(value > 0 for value in values[:9]):
-            raise ValueError("Ölçek katsayısı analiz eşiklerinde temsil edilebilir olmalıdır")
+            raise ValueError(_m("Ölçek katsayısı analiz eşiklerinde temsil edilebilir olmalıdır"))
         return Ayar(
-            birim, *values, olcek
+            birim, *values, olcek, profil
         )
 
 
@@ -237,9 +243,13 @@ def _birim_kanitlari(msp, katmanlar=None):
         if kat is not None and e.dxf.layer.upper() not in kat:
             continue
         olculer = dikdortgen_kenar_olculeri(e)
-        if olculer is None or e.dxf.get("extrusion", (0, 0, 1)) != (0, 0, 1):
+        extrusion = e.dxf.get("extrusion", (0, 0, 1))
+        if olculer is None or extrusion not in ((0, 0, 1), (0, 0, -1)):
             continue
-        pts = [(float(p[0]), float(p[1])) for p in e.get_points("xy")]
+        # A mirrored plan stores (0,0,-1) outlines: same size, OCS x flipped
+        # (arbitrary axis algorithm). Points are taken to WCS either way.
+        aynali = extrusion == (0, 0, -1)
+        pts = [(-float(p[0]) if aynali else float(p[0]), float(p[1])) for p in e.get_points("xy")]
         if len(pts) == 5 and math.dist(pts[0], pts[-1]) <= max(olculer) * 1e-12:
             pts.pop()
         if len(pts) == 4 and all(math.isfinite(c) for p in pts for c in p):
@@ -249,11 +259,13 @@ def _birim_kanitlari(msp, katmanlar=None):
             continue
         radius = float(circle.dxf.radius)
         center = circle.dxf.center
+        extrusion = circle.dxf.get("extrusion", (0, 0, 1))
         if (math.isfinite(radius) and radius > 0 and math.isfinite(center.x)
                 and math.isfinite(center.y)
-                and circle.dxf.get("extrusion", (0, 0, 1)) == (0, 0, 1)):
+                and extrusion in ((0, 0, 1), (0, 0, -1))):
+            cx = -center.x if extrusion == (0, 0, -1) else center.x
             kanitlar.append(_BirimKaniti(2.0 * radius, "circle",
-                ((center.x, center.y), (center.x + radius, center.y)), "model"))
+                ((cx, center.y), (cx + radius, center.y)), "model"))
     for ins in msp.query("INSERT"):
         xs = ins.dxf.get("xscale", 1.0)
         ys = ins.dxf.get("yscale", 1.0)
@@ -320,10 +332,10 @@ def _belirsiz_sonuc(
     fiziksel=0, bagimsiz=0, geometrik_birim_adayi=None,
 ):
     if baslik:
-        mesaj = f"DXF başlığında {baslik} birimi var; {mesaj}"
+        mesaj = _mf("DXF başlığında {0} birimi var; {1}", baslik, mesaj)
     else:
-        mesaj = f"DXF birim başlığı bilinmiyor; {mesaj}"
-    mesaj += ". Güvenli analiz için kullanıcı birimi açıkça seçmeli."
+        mesaj = _mf("DXF birim başlığı bilinmiyor; {0}", mesaj)
+    mesaj += _m(". Güvenli analiz için kullanıcı birimi açıkça seçmeli.")
     bulgular.append(Bulgu(kod, "HATA", mesaj))
     return BirimSonuc(
         None, baslik, medyan, adet, bulgular, fiziksel, bagimsiz,
@@ -356,11 +368,54 @@ def birim_tahmin(doc, katmanlar=None):
         fiziksel_adet, bagimsiz_adet = _kanit_sayilari(kanitlar)
         return _belirsiz_sonuc(
             baslik, statistics.median(kisa) if kisa else None, len(kisa), [],
-            f"DXF $INSUNITS={kod} desteklenmiyor; geometri mm/cm/m birimine çevrilerek yorumlanmadı",
+            _mf("DXF $INSUNITS={0} desteklenmiyor; geometri mm/cm/m birimine çevrilerek yorumlanmadı", kod),
             kod="BIRIM_BASLIK_DESTEKLENMIYOR", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
             geometrik_birim_adayi=geometri.birim,
         )
+    if not kanitlar and katmanlar:
+        cizgi = _cizgi_dongusu_sonucu(doc.modelspace(), katmanlar, baslik)
+        if cizgi is not None:
+            return cizgi
     return _kanitlardan_tahmin(baslik, kanitlar)
+
+
+def _cizgi_dongusu_kanitlari(msp, katmanlar):
+    from pafta.kolon import _dikdortgen_line_donguleri
+    kanitlar = []
+    for points, sides, _area, _handles, _entities in _dikdortgen_line_donguleri(msp, katmanlar):
+        pts = tuple((float(x), float(y)) for x, y in points)
+        if sides and sides[0] > 0 and all(math.isfinite(c) for p in pts for c in p):
+            kanitlar.append(_BirimKaniti(sides[0], "rect", pts, "model"))
+    return kanitlar
+
+
+def _cizgi_dongusu_sonucu(msp, katmanlar, baslik):
+    """Explain a stop when the column layers hold only four-LINE rectangles.
+
+    CYPECAD and similar tools draw every column as four separate LINEs, so a
+    sheet has no polyline/circle/hatch evidence at all. Such rectangles never
+    select a unit and give no unit candidate: on the 128-sheet benchmark the
+    LINE rectangles on column layers were mostly label boxes and detail parts
+    wherever real polyline columns existed, and identical squares can be true
+    columns (E05: 0.3 m) or symbols (E07/E09: 100 x 100 units, real sections in
+    a table) with nothing in the geometry to tell them apart. The message
+    states the measured size in each unit so the user can choose (docs §34).
+    Returns None when there are no such rectangles.
+    """
+    dongu = _cizgi_dongusu_kanitlari(msp, katmanlar)
+    if not dongu:
+        return None
+    medyan = statistics.median(k.olcu for k in dongu)
+    ayni = len({round(k.olcu, 9) for k in dongu}) == 1
+    mesaj = _mf("kolon katmanlarında yalnız dört ayrı çizgiden oluşan {0} dikdörtgen var (polyline, daire veya tarama yok); kısa kenar medyanı {1:g} çizim birimi: mm ise {2:g} cm, cm ise {3:g} cm, m ise {4:g} cm. Çizgi dikdörtgenleri birimi tek başına belirlemez; kolonlar sembol olarak çizilmiş de olabilir",
+                len(dongu), medyan, medyan * CM_KARSILIGI["mm"], medyan * CM_KARSILIGI["cm"], medyan * CM_KARSILIGI["m"])
+    if ayni and len(dongu) >= MIN_ORNEK:
+        mesaj += _m(" (hepsi aynı ölçüde)")
+    fiziksel, bagimsiz = _kanit_sayilari(dongu)
+    return _belirsiz_sonuc(
+        baslik, statistics.median(k.olcu for k in dongu), len(dongu), [], mesaj,
+        kod="BIRIM_YALNIZ_CIZGI_KOLON", fiziksel=fiziksel, bagimsiz=bagimsiz,
+    )
 
 
 def _kanitlardan_tahmin(baslik, kanitlar):
@@ -372,14 +427,14 @@ def _kanitlardan_tahmin(baslik, kanitlar):
     if not kisa:
         return _belirsiz_sonuc(
             baslik, None, 0, bulgular,
-            "doğrulanmış dikdörtgen veya daire çapı örneği yok", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
+            _m("doğrulanmış dikdörtgen veya daire çapı örneği yok"), fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 
     med = statistics.median(kisa)
     if bagimsiz_adet < MIN_ORNEK or dikdortgen_adedi == 0:
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
-            f"Yalnızca {bagimsiz_adet} geometrik örnek var (en az {MIN_ORNEK} bağımsız kaynak ve bir doğrulanmış dikdörtgen gerekli)",
+            _mf("Yalnızca {0} geometrik örnek var (en az {1} bağımsız kaynak ve bir doğrulanmış dikdörtgen gerekli)", bagimsiz_adet, MIN_ORNEK),
             fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 
@@ -388,28 +443,28 @@ def _kanitlardan_tahmin(baslik, kanitlar):
     if len(bulunanlar) > 1:
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
-            "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı",
+            _m("doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı"),
             kod="BIRIM_GEO_TUTARSIZ", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 
     if not bulunanlar:
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
-            f"doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {med:.2f})", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
+            _mf("doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})", med), fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 
     birim = next(iter(bulunanlar))
     if any(aday is None for aday in adaylar):
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
-            "geometrik ölçüler tutarlı bir birim aralığını desteklemiyor; otomatik seçim yapılmadı",
+            _m("geometrik ölçüler tutarlı bir birim aralığını desteklemiyor; otomatik seçim yapılmadı"),
             kod="BIRIM_GEO_TUTARSIZ", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 
     if baslik and baslik != birim:
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
-            f"yeterli geometri {birim} birimini destekliyor; başlıkla çelişki otomatik çözülemedi",
+            _mf("yeterli geometri {0} birimini destekliyor; başlıkla çelişki otomatik çözülemedi", birim),
             kod="BIRIM_BASLIK_UYUSMUYOR", fiziksel=fiziksel_adet,
             bagimsiz=bagimsiz_adet, geometrik_birim_adayi=birim,
         )

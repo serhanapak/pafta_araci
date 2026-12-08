@@ -3,7 +3,7 @@ import math
 import ezdxf
 import pytest
 
-from ortak import eksen_uzat
+from pafta.ortak import eksen_uzat
 from pafta.geometri import ortogonal_poligon_ozellikleri, segment_poligon_mesafesi
 from pafta.perde import _bilgi_uret
 

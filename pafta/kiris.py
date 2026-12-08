@@ -9,17 +9,23 @@ from decimal import Decimal, InvalidOperation
 from ezdxf import bbox as ezdxf_bbox
 from ezdxf.addons import text2path
 from ezdxf.fonts import fonts as ezdxf_fonts
+# A machine without any TrueType font (bare Wine bottle, minimal Linux server)
+# cannot measure glyphs: the label envelope is then unknown, as for any other
+# unmeasurable text, instead of the whole analysis stopping.
+from ezdxf.fonts.font_manager import FontNotFoundError
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
 from pafta.geometri import metin_wcs_noktasi, ortogonal_poligon_ozellikleri
 from pafta.baglam import source_text_context
-from ortak import (
+from pafta.ortak import (
     katmandakiler,
     kose_listesi,
     kose_listesi_wcs,
     eksen_uzat,
     EKSEN_KATMAN,
 )
+from pafta.dil import _m, _mf
+from pafta import yonetmelik as _yonetmelik
 
 
 @dataclass
@@ -46,7 +52,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     """Yalnız kısa uç boşluğu olan eş doğrultulu parçaları ve tekil çiftleri bul."""
     def check_cancel():
         if iptal_kontrol is not None and iptal_kontrol():
-            raise AnalizIptalEdildi("Kiriş parçaları işlenirken analiz iptal edildi")
+            raise AnalizIptalEdildi(_m("Kiriş parçaları işlenirken analiz iptal edildi"))
 
     analysis_handles = analysis_handles if analysis_handles is not None else handles
     groups = [(p, q, [i]) for i, (p, q) in enumerate(cizgiler)]
@@ -84,6 +90,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         lo,hi=sorted((t1,t2))
         return u,la,lb,(d1+d2)/2,lo,hi
 
+    parsed_width_labels = {}
+
     def label_supports_width(first_index, second_index, rel, width):
         """Allow a measured narrow pair only when local section text confirms it.
 
@@ -108,31 +116,42 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         p = groups[first_index][0]
         normal = (-u[1], u[0])
         center_offset = signed_offset / 2.0
-        for label in kaynak_kiris_etiketleri:
-            if str(label.get("layer", "")).casefold() != first_layer.casefold():
-                continue
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = tuple(float(value) for value in dimensions if value is not None)
-                text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                    or not section_widths or not all(math.isfinite(value) and value > 0
-                                                     for value in section_widths)):
-                continue
+        # The label fields below depend on the label only: parsed once and
+        # grouped by layer (G02: 279 741 calls re-parsed every label).
+        if not parsed_width_labels:
+            for label in kaynak_kiris_etiketleri:
+                layer_key = str(label.get("layer", "")).casefold()
+                try:
+                    point = tuple(float(value) for value in label.get("wcs", ()))
+                    dimensions = label.get("section_dimensions_ham") or (
+                        label.get("section_width_ham", 0.0),
+                    )
+                    section_widths = tuple(float(value) for value in dimensions if value is not None)
+                    text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
+                        or not section_widths or not all(math.isfinite(value) and value > 0
+                                                         for value in section_widths)):
+                    continue
+                parsed_width_labels.setdefault(layer_key, []).append(
+                    (label, point, section_widths, text_height))
+            parsed_width_labels.setdefault(None, [])  # marks the cache as built
+        for label, point, section_widths, text_height in parsed_width_labels.get(first_layer.casefold(), ()):
             if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
                 continue
-            dx, dy = point[0] - p[0], point[1] - p[1]
-            station = dx * u[0] + dy * u[1]
-            lateral = dx * normal[0] + dy * normal[1]
             reach = max(text_height / 2.0, tol)
-            if (run_start - reach <= station <= run_end + reach
-                    and abs(lateral - center_offset) <= reach):
-                return True
+            noktalar = [point]
+            orta = label.get("wcs_orta")
+            if orta is not None and len(orta) >= 2 and all(math.isfinite(float(v)) for v in orta[:2]):
+                noktalar.append((float(orta[0]), float(orta[1])))
+            for q in noktalar:
+                dx, dy = q[0] - p[0], q[1] - p[1]
+                station = dx * u[0] + dy * u[1]
+                lateral = dx * normal[0] + dy * normal[1]
+                if (run_start - reach <= station <= run_end + reach
+                        and abs(lateral - center_offset) <= reach):
+                    return True
         return False
     # Adjacent fragments can only merge when an endpoint of each segment is
     # nearby. Index endpoints rather than repeatedly comparing and rebuilding
@@ -199,6 +218,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
 
     support_label_cache = {}
+    # A pure function of two rail handles (rails and labels do not change
+    # during pairing); 56 million repeated calls on a dense 10k-entity sheet.
+    crossing_width_cache = {}
 
     def section_labels_for_support(handle):
         """Cache section labels whose text corridor touches one source rail."""
@@ -295,6 +317,12 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         # with both crossing rails. The label remains contextual evidence; it
         # does not confirm a physical beam or change the unit-safety status.
         def shared_crossing_section_width(first_handle, second_handle):
+            key = (first_handle, second_handle)
+            if key not in crossing_width_cache:
+                crossing_width_cache[key] = _shared_crossing_section_width(first_handle, second_handle)
+            return crossing_width_cache[key]
+
+        def _shared_crossing_section_width(first_handle, second_handle):
             first_line = support_lines_by_handle.get(str(first_handle))
             second_line = support_lines_by_handle.get(str(second_handle))
             if first_line is None or second_line is None:
@@ -329,6 +357,23 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             for handle in handles[source_index] if handle
         }
         witnesses = set()
+        parallel_cos = math.cos(math.radians(0.25))
+        # Per second arm, the values that do not depend on the first arm
+        # (same expressions as before, computed once instead of per pair).
+        second_data = []
+        for second_anchor, second_free, second_handle in second_arms:
+            if second_handle in candidate_handles:
+                continue
+            second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
+            second_length = math.hypot(*second_vector)
+            if second_length <= tol:
+                continue
+            second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
+            if abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit:
+                continue
+            depth_b = ((second_free[0] - gap_end[0]) * normal[0]
+                       + (second_free[1] - gap_end[1]) * normal[1])
+            second_data.append((second_anchor, second_free, second_handle, second_length, second_unit, depth_b))
         for first_anchor, first_free, first_handle in first_arms:
             if first_handle in candidate_handles:
                 continue
@@ -339,8 +384,18 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             first_unit = (first_vector[0] / first_length, first_vector[1] / first_length)
             if abs(first_unit[0] * u[0] + first_unit[1] * u[1]) > angle_limit:
                 continue
-            for second_anchor, second_free, second_handle in second_arms:
-                if second_handle == first_handle or second_handle in candidate_handles:
+            depth_a = ((first_free[0] - gap_start[0]) * normal[0]
+                       + (first_free[1] - gap_start[1]) * normal[1])
+            for second_anchor, second_free, second_handle, second_length, second_unit, depth_b in second_data:
+                if second_handle == first_handle:
+                    continue
+                # The tests that do not depend on the allowance run first; all
+                # tests are side-effect free conjunctions, so the order does
+                # not change the outcome (only the cost on dense sheets).
+                if (abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
+                        < parallel_cos):
+                    continue
+                if depth_a * depth_b <= 0:
                     continue
                 connector_width = shared_crossing_section_width(first_handle, second_handle)
                 endpoint_allowance = tol
@@ -352,19 +407,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 if (math.dist(first_anchor, gap_start) > endpoint_allowance
                         or math.dist(second_anchor, gap_end) > endpoint_allowance):
                     continue
-                second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
-                second_length = math.hypot(*second_vector)
-                if second_length <= tol:
-                    continue
-                second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
-                if (abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit
-                        or abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
-                        < math.cos(math.radians(0.25))):
-                    continue
-                depth_a = ((first_free[0] - gap_start[0]) * normal[0]
-                           + (first_free[1] - gap_start[1]) * normal[1])
-                depth_b = ((second_free[0] - gap_end[0]) * normal[0]
-                           + (second_free[1] - gap_end[1]) * normal[1])
                 station_a = ((first_free[0] - gap_start[0]) * u[0]
                              + (first_free[1] - gap_start[1]) * u[1])
                 station_b = ((second_free[0] - gap_start[0]) * u[0]
@@ -565,6 +607,47 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         peer_first_ids, peer_second_ids = local_ids(first_peers[0]), local_ids(second_peers[0])
         return bool(peer_first_ids and peer_second_ids and peer_first_ids.isdisjoint(peer_second_ids))
 
+    witness_grid_state = {}
+
+    def witness_groups_near(point, reach):
+        """Indices of groups whose bounding box comes within reach of point."""
+        if witness_grid_state.get("groups") is not groups:
+            witness_grid_state.clear()
+            cell = max(4.0 * ayar.kiris_en_max, 4.0 * tol, 1e-12)
+            grid, wide, boxes = {}, [], []
+            for index, (a, b, _) in enumerate(groups):
+                box = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+                boxes.append(box)
+                if not all(math.isfinite(value / cell) for value in box):
+                    wide.append(index)
+                    continue
+                gx0, gy0 = math.floor(box[0] / cell), math.floor(box[1] / cell)
+                gx1, gy1 = math.floor(box[2] / cell), math.floor(box[3] / cell)
+                if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
+                    wide.append(index)
+                    continue
+                for gx in range(gx0, gx1 + 1):
+                    for gy in range(gy0, gy1 + 1):
+                        grid.setdefault((gx, gy), []).append(index)
+            witness_grid_state.update(groups=groups, cell=cell, grid=grid, wide=wide, boxes=boxes)
+        cell, grid, boxes = witness_grid_state["cell"], witness_grid_state["grid"], witness_grid_state["boxes"]
+        margin = reach + 1e-9 * max(abs(point[0]), abs(point[1]), 1.0)
+        x0, y0, x1, y1 = point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
+        found = set(witness_grid_state["wide"])
+        # A query spanning many cells (huge coordinates) or a non-finite one
+        # scans all boxes; the box test below gives the same answer.
+        if not all(math.isfinite(value / cell) for value in (x0, y0, x1, y1)) or (
+                (math.floor(x1 / cell) - math.floor(x0 / cell) + 1)
+                * (math.floor(y1 / cell) - math.floor(y0 / cell) + 1) > 4096):
+            found = set(range(len(boxes)))
+        else:
+            for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
+                for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
+                    found.update(grid.get((gx, gy), ()))
+        return sorted(index for index in found
+                      if boxes[index][0] <= x1 and boxes[index][2] >= x0
+                      and boxes[index][1] <= y1 and boxes[index][3] >= y0)
+
     def section_supported_fragment_continuation(first_index, second_index):
         """Join a short collinear interruption only when a labelled rail pair proves it.
 
@@ -603,7 +686,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             return False
 
         witnesses = set()
-        for other_index, other in enumerate(groups):
+        # Every call scanned every group (G02: 64 764 calls, 55 s). A witness
+        # covers the span to within tol and both of its endpoints lie within
+        # kiris_en_max + tol / 2 of the fragment line, so it passes within
+        # kiris_en_max + 2 * tol of the span's first point. Only groups whose
+        # box reaches that neighbourhood are tested; the exact tests below
+        # are unchanged and the witness count does not depend on order.
+        start_point = (p[0] + u[0] * span_low, p[1] + u[1] * span_low)
+        for other_index in witness_groups_near(start_point, ayar.kiris_en_max + 3 * tol):
+            other = groups[other_index]
             if other_index in (first_index, second_index):
                 continue
             other_layer_index = other[2][0]
@@ -635,11 +726,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             # caused the CAD boundary to be broken.
             width = (abs(first_rel[3]) + abs(second_rel[3])) / 2.0
             identities = set()
+            # The label may sit anywhere along the witness rail, which spans
+            # the whole member: a ribbed slab breaks one boundary at every
+            # rib (P001), so most gaps lie far from the label. The rail must
+            # still carry exactly one section identity, so a rail running
+            # through two labelled members never bridges a gap. The text body
+            # centre is tried as well as the baseline insertion point.
+            rail_low, rail_high = min(span_low, other_low), max(span_high, other_high)
             for label in kaynak_kiris_etiketleri:
                 if str(label.get("layer", "")).casefold() != first_layer.casefold():
                     continue
                 try:
-                    point = tuple(float(value) for value in label.get("wcs", ()))
+                    anchors = [tuple(float(value) for value in label.get("wcs", ()))]
+                    if label.get("wcs_orta") is not None:
+                        anchors.append(tuple(float(value) for value in label["wcs_orta"]))
                     dimensions = label.get("section_dimensions_ham") or (
                         label.get("section_width_ham", 0.0),
                     )
@@ -647,17 +747,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     height = max(0.0, float(label.get("height", 0.0) or 0.0))
                 except (TypeError, ValueError, OverflowError):
                     continue
-                if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                        or not section_widths
+                if (not section_widths
                         or min(abs(section_width - width) for section_width in section_widths) > tol):
                     continue
-                delta = (point[0] - p[0], point[1] - p[1])
-                station = delta[0] * u[0] + delta[1] * u[1]
-                lateral = delta[0] * normal[0] + delta[1] * normal[1]
                 corridor = max(height / 2.0, tol)
-                if (span_low - width <= station <= span_high + width
-                        and abs(lateral - first_rel[3] / 2.0) <= corridor):
-                    identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+                for point in anchors:
+                    if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]):
+                        continue
+                    delta = (point[0] - p[0], point[1] - p[1])
+                    station = delta[0] * u[0] + delta[1] * u[1]
+                    lateral = delta[0] * normal[0] + delta[1] * normal[1]
+                    if (rail_low - width <= station <= rail_high + width
+                            and abs(lateral - first_rel[3] / 2.0) <= corridor):
+                        identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+                        break
             if len(identities) == 1:
                 witnesses.add(other_index)
         return len(witnesses) == 1
@@ -696,7 +799,57 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                      or section_supported_fragment_continuation(i, j))):
             union(i, j)
 
-    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs)):
+    # A gap bridged above may hold another collinear piece of the same
+    # boundary: at a ribbed slab the T-joint rule joins every second pocket
+    # end across the rib walls, leaving the ones between as a second,
+    # interleaved chain (P001 KB11). A same-layer piece on the bridged line
+    # and inside its span is part of that boundary (docs §40).
+    bridged = {}
+    for index in range(len(groups)):
+        bridged.setdefault(find(index), []).append(index)
+    midpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    for members in [m for m in bridged.values() if len(m) > 1]:
+        first = groups[members[0]]
+        u, _ = geometry(first[0], first[1])
+        if u is None or not cizgi_katmanlari:
+            continue
+        layer = cizgi_katmanlari[first[2][0]]
+        if not layer:
+            continue
+        p = first[0]
+        stations = [(point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
+                    for index in members for point in groups[index][:2]]
+        low, high = min(stations), max(stations)
+        root = find(members[0])
+        steps = max(1, int((high - low) / midpoint_cell) + 1)
+        seen = set()
+        for step in range(steps + 1):
+            station = low + (high - low) * step / steps
+            point = (p[0] + u[0] * station, p[1] + u[1] * station)
+            cx = math.floor((point[0] - origin_x) / midpoint_cell)
+            cy = math.floor((point[1] - origin_y) / midpoint_cell)
+            for gx in range(cx - 1, cx + 2):
+                for gy in range(cy - 1, cy + 2):
+                    for other in peer_midpoint_grid.get((gx, gy), ()):
+                        if other in seen or find(other) == root:
+                            continue
+                        seen.add(other)
+                        if cizgi_katmanlari[groups[other][2][0]].casefold() != layer.casefold():
+                            continue
+                        rel = relation(first, groups[other])
+                        if rel is None or abs(rel[3]) > tol:
+                            continue
+                        if rel[4] >= low - tol and rel[5] <= high + tol:
+                            union(members[0], other)
+                            root = find(members[0])
+
+    # Overlapping rails are found through the beam-width endpoint grid too:
+    # at a T joint the rail opposite the crossing member is often drawn as
+    # two LINEs that overlap by the crossing width, so their endpoints are a
+    # beam width apart rather than coincident (P047). The exact tests below
+    # still decide; for touching or gapped pairs nothing changes because they
+    # require gap <= tol, which the tolerance grid already found.
+    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
         rel = relation(groups[i], groups[j])
@@ -738,7 +891,17 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     shared_endpoint = min(
                         math.dist(a, b) for a in (p, q) for b in (r, s)
                     ) <= duplicate_tolerance
-                    if (coincident and shared_endpoint
+                    # Coincident rails overlapping by at most one beam width
+                    # without a shared endpoint are the far rail of a T
+                    # joint, split where the crossing member frames in. A
+                    # longer partial overlap stays as it was: two separate
+                    # observations that need other evidence.
+                    joint_overlap = (
+                        not shared_endpoint
+                        and overlap <= ayar.kiris_en_max + tol
+                        and overlap < min(length_a, length_b) - tol
+                    )
+                    if (coincident and (shared_endpoint or joint_overlap)
                             and not ayri_kiris_etiketi_olan_parcalar(i, j)):
                         union(i, j)
             continue
@@ -796,7 +959,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     return True
             return False
 
-        nearby = [index for index, (a, b, _, _) in enumerate(lines) if near_cap(a, b)]
+        nearby = [index for index in _kapak_yakini_on_elemesi(lines, cap, margin)
+                  if near_cap(lines[index][0], lines[index][1])]
         for position, first_index in enumerate(nearby):
             first = lines[first_index]
             a, b, first_handle, first_layer = first
@@ -1000,6 +1164,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if label_supports_width(edge[0], edge[1], rel, abs(rel[3]))
     }
 
+    parsed_fragment_labels = {}
+
     def section_supports_contained_fragment_pair(i, j, rel):
         """A unique dimensioned tag may support unequal, partially broken rails.
 
@@ -1025,21 +1191,25 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         normal = (-u[1], u[0])
         run_start, run_end = max(0.0, lo), min(la, hi)
         identities = set()
-        for label in kaynak_kiris_etiketleri or ():
-            if str(label.get("layer", "")).casefold() != layer.casefold():
-                continue
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = [float(value) for value in dimensions if value is not None]
-                height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                    or not section_widths
-                    or min(abs(value - width) for value in section_widths) > tol):
+        # Label fields depend on the label only: parsed once, grouped by layer.
+        if not parsed_fragment_labels:
+            for label in kaynak_kiris_etiketleri or ():
+                layer_key = str(label.get("layer", "")).casefold()
+                try:
+                    point = tuple(float(value) for value in label.get("wcs", ()))
+                    dimensions = label.get("section_dimensions_ham") or (
+                        label.get("section_width_ham", 0.0),
+                    )
+                    section_widths = [float(value) for value in dimensions if value is not None]
+                    height = max(0.0, float(label.get("height", 0.0) or 0.0))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]) or not section_widths:
+                    continue
+                parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
+            parsed_fragment_labels.setdefault(None, [])  # marks the cache as built
+        for label, point, section_widths, height in parsed_fragment_labels.get(layer.casefold(), ()):
+            if min(abs(value - width) for value in section_widths) > tol:
                 continue
             delta = (point[0] - p[0], point[1] - p[1])
             station = delta[0] * u[0] + delta[1] * u[1]
@@ -1063,10 +1233,22 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if (len(section_supported_by_group[edge[0]]) == 1
             and len(section_supported_by_group[edge[1]]) == 1)
     }
+    # Number of contained edges touching edge (a, b), by inclusion-exclusion
+    # over node degrees: touches(a) + touches(b) - touches(a and b). Same
+    # count as summing over all edges, without the edges x edges loop.
+    touching = defaultdict(int)
+    for candidate in contained_section_supported_edges:
+        for node in set(candidate):
+            touching[node] += 1
+    def touching_count(edge):
+        a, b = edge
+        if a == b:
+            return touching[a]
+        both = sum(1 for candidate in ((a, b), (b, a)) if candidate in contained_section_supported_edges)
+        return touching[a] + touching[b] - both
     preferred_fragment_edges = {
         edge for edge in contained_section_supported_edges
-        if sum(edge[0] in candidate or edge[1] in candidate
-               for candidate in contained_section_supported_edges) == 1
+        if touching_count(edge) == 1
     }
     preferred_section_edges |= preferred_fragment_edges
     preferred_section_groups = {
@@ -1104,20 +1286,47 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
     # connection between two endpoint caps independently supported by columns.
     witnesses={key:set() for key in pair_edges}
+    # Spatial index of every edge's endpoint caps. connected_caps needs a
+    # point of the other cap within tol of far_cap[0], so only caps with a
+    # point in the 3x3 cells around it can connect (cell = tol). Caps with
+    # non-finite coordinates are always candidates, and a non-finite query
+    # scans every edge, as before. witnesses is a set: order is irrelevant.
+    all_caps={edge:endpoint_caps(edge[0],edge[1],rel) for edge,(rel,_) in pair_edges.items()}
+    cap_cell=tol if tol>0 and math.isfinite(tol) else None
+    cap_grid={}; cap_always=set()
+    for edge,edge_caps in all_caps.items():
+        for edge_cap in edge_caps:
+            for point in edge_cap:
+                if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+                    cap_always.add(edge); continue
+                cap_grid.setdefault((math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)),set()).add(edge)
+    edge_order={edge:index for index,edge in enumerate(pair_edges)}
+
+    def cap_candidates(point):
+        if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+            return pair_edges
+        cx,cy=math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)
+        found=set(cap_always)
+        for gx in (cx-1,cx,cx+1):
+            for gy in (cy-1,cy,cy+1):
+                found|=cap_grid.get((gx,gy),set())
+        return sorted(found,key=edge_order.__getitem__)
+
     for edge_index, (edge, (rel, _)) in enumerate(pair_edges.items()):
         if edge_index % 64 == 0:
             check_cancel()
-        i,j=edge; caps=endpoint_caps(i,j,rel); u=rel[0]
+        i,j=edge; caps=all_caps[edge]; u=rel[0]
         for cap_index,cap in enumerate(caps):
             near_center=supported_center(cap)
             if near_center is None: continue
             far_cap=caps[1-cap_index]
-            for other,(other_rel,_) in pair_edges.items():
+            for other in cap_candidates(far_cap[0]):
+                other_rel=pair_edges[other][0]
                 if other==edge or set(edge)&set(other): continue
                 k,l=other; v=other_rel[0]
                 if abs(u[0]*v[0]+u[1]*v[1])>math.sin(math.radians(.25)): continue
                 if abs(abs(rel[3])-abs(other_rel[3]))>tol: continue
-                other_caps=endpoint_caps(k,l,other_rel)
+                other_caps=all_caps[other]
                 for other_cap_index,other_cap in enumerate(other_caps):
                     if not connected_caps(far_cap,other_cap): continue
                     far_center=supported_center(other_caps[1-other_cap_index])
@@ -1176,12 +1385,151 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
         paired.update((i,j))
+    # A boundary shared by two beams in line (ribbed slab, P001 KB10/KB11) is
+    # one long rail with a partner per beam, but each group takes a single
+    # partner above. An unpaired group may still pair with the free part of
+    # such a rail when exactly one section label of the gap width sits in the
+    # strip between them and the rail's existing partners do not overlap it.
+    if kaynak_kiris_etiketleri and cizgi_katmanlari:
+        _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
+                           analysis_sources, relation, ayar, tol, cizgi_katmanlari,
+                           kaynak_kiris_etiketleri, witness_groups_near)
     remaining=[g for i,g in enumerate(groups) if i not in paired]
     if _olcum is not None:
         _olcum["kirs_eslestirme_s"] = time.perf_counter() - pair_started
         _olcum["geometrik_cift_adedi"] = len(axes)
         _olcum["birlesmis_parca_grubu"] = len(groups)
     return axes, sources, remaining, sum(len(groups[i][2]) for i in paired), analysis_sources
+
+
+def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
+                       analysis_sources, relation, ayar, tol, layers, labels, near):
+    """Pair an unpaired boundary with the free span of a shared rail (docs §40).
+
+    Narrow on purpose: same layer, parallel at a legal beam width, the group
+    lies on the rail for at least 80 % of its own length, the rail's existing
+    partners do not overlap that span, and exactly one section label whose
+    width matches sits in the strip between them. Exactly one such rail.
+    """
+    def layer_of(index):
+        k = groups[index][2][0]
+        return layers[k].casefold() if k < len(layers) and layers[k] else ""
+
+    def stations_on(rail, other):
+        rel = relation(groups[rail], groups[other], allow_fragment_direction_tolerance=True)
+        if rel is None:
+            return None
+        u, la, lb, d, lo, hi = rel
+        return rel, min(lo, hi), max(lo, hi)
+
+    # Existing partners per group, from the pairs already made.
+    partner_spans = {}
+    handle_group = {}
+    for index, group in enumerate(groups):
+        for k in group[2]:
+            for h in handles[k] if isinstance(handles[k], (list, tuple)) else (handles[k],):
+                handle_group[h] = index
+    for pair_sources in sources:
+        members = sorted({handle_group[h] for h in pair_sources if h in handle_group})
+        if len(members) == 2:
+            a, b = members
+            partner_spans.setdefault(a, []).append(b)
+            partner_spans.setdefault(b, []).append(a)
+
+    label_rows = []
+    for label in labels:
+        try:
+            anchors = [tuple(float(v) for v in label.get("wcs", ()))]
+            if label.get("wcs_orta") is not None:
+                anchors.append(tuple(float(v) for v in label["wcs_orta"]))
+            widths = [float(v) for v in (label.get("section_dimensions_ham")
+                                         or (label.get("section_width_ham", 0.0),)) if v]
+            height = max(0.0, float(label.get("height", 0.0) or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if widths:
+            label_rows.append((str(label.get("layer", "")).casefold(), anchors, widths, height,
+                               str(label.get("label_identity") or label.get("identity")
+                                   or label.get("handle") or "").casefold()))
+    if not label_rows:
+        return
+
+    unpaired = [i for i in range(len(groups)) if i not in paired]
+    new_pairs = []
+    for g in unpaired:
+        layer = layer_of(g)
+        if not layer:
+            continue
+        found = []
+        a, b, _ = groups[g]
+        middle = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        # A rail covering 80 % of the group covers its middle, so it passes
+        # within one beam width of that point: only those groups are tried.
+        for r in near(middle, ayar.kiris_en_max + 3 * tol):
+            if r == g or layer_of(r) != layer:
+                continue
+            got = stations_on(r, g)
+            if got is None:
+                continue
+            rel, g_lo, g_hi = got
+            u, la, lb, d, lo, hi = rel
+            if not ayar.kiris_en_min <= abs(d) <= ayar.kiris_en_max:
+                continue
+            start, end = max(0.0, g_lo), min(la, g_hi)
+            if end - start < 0.8 * lb:
+                continue
+            blocked = False
+            for other in partner_spans.get(r, ()):
+                other_got = stations_on(r, other)
+                if other_got is None:
+                    continue
+                _, o_lo, o_hi = other_got
+                if min(end, o_hi) - max(start, o_lo) > tol:
+                    blocked = True
+                    break
+            if blocked:
+                continue
+            p = groups[r][0]
+            normal = (-u[1], u[0])
+            ids = set()
+            for lab_layer, anchors, widths, height, ident in label_rows:
+                if lab_layer != layer or min(abs(w - abs(d)) for w in widths) > tol:
+                    continue
+                for point in anchors:
+                    if len(point) < 2:
+                        continue
+                    dx, dy = point[0] - p[0], point[1] - p[1]
+                    station = dx * u[0] + dy * u[1]
+                    lateral = dx * normal[0] + dy * normal[1]
+                    # One beam width of slack along the member, as for the
+                    # fragment witness above: a tag starting just before the
+                    # first pocket end still writes its body over the strip.
+                    if (start - abs(d) <= station <= end + abs(d)
+                            and abs(lateral - d / 2.0) <= max(height / 2.0, tol) + tol):
+                        ids.add(ident)
+                        break
+            if len(ids) == 1:
+                found.append((r, rel, start, end))
+        if len(found) != 1:
+            continue
+        new_pairs.append((g, *found[0]))
+    used = set()
+    rail_spans = {}
+    for g, r, rel, start, end in new_pairs:
+        # Two new partners never share one stretch of the same rail.
+        if g in used or any(min(end, b) - max(start, a) > tol for a, b in rail_spans.get(r, ())):
+            continue
+        used.add(g)
+        rail_spans.setdefault(r, []).append((start, end))
+        u, la, lb, d, lo, hi = rel
+        p = groups[r][0]
+        n = (-u[1], u[0])
+        axes.append(((p[0] + u[0] * start + n[0] * d / 2, p[1] + u[1] * start + n[1] * d / 2),
+                     (p[0] + u[0] * end + n[0] * d / 2, p[1] + u[1] * end + n[1] * d / 2)))
+        sources.append([h for k in groups[r][2] + groups[g][2] for h in handles[k]])
+        analysis_sources.append([h for k in groups[r][2] + groups[g][2] for h in analysis_handles[k]])
+        paired.add(g)
+        paired.add(r)
 
 
 def cizgi_acisi(p1, p2):
@@ -1302,7 +1650,43 @@ def _acik_iki_nokta_poliline_wcs(entity):
 # them in the analysis unit made the same beam match in a cm drawing but not
 # in an identical mm drawing (2026-12-06 metamorphic scale test).
 KESIT_NOTU_BIRIMI = "cm"
-_KZ_ETIKETI = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)", re.IGNORECASE)
+_KZ_ETIKETI_TR = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)", re.IGNORECASE)
+# EN 1998-1 profile only (experimental, no European ground truth yet): the
+# beam families of Italian (T = trave), Spanish (V = viga) and Swedish
+# (B = balk) offices, besides the Turkish ones. The default TBDY profile keeps
+# the Turkish families alone, so Turkish results cannot change.
+_KZ_ETIKETI_AB = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K|T|V|B)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)",
+                            re.IGNORECASE)
+
+
+def _avrupa_etiketleri():
+    return _yonetmelik.aktif().kod == "EN1998-1"
+
+
+class _KirisEtiketDeseni:
+    """``search`` with the label families of the active design-code profile."""
+
+    def search(self, text):
+        return (_KZ_ETIKETI_AB if _avrupa_etiketleri() else _KZ_ETIKETI_TR).search(text)
+
+
+_KZ_ETIKETI = _KirisEtiketDeseni()
+
+
+def _kesit_notu_birimi(text):
+    """Unit of a written section note such as "30/60" or "300x600".
+
+    Turkish practice writes centimetres. Under the EN 1998-1 profile a note
+    whose smaller dimension is at least 100 is read as millimetres (Swedish
+    offices write "300x600"; a 100 cm wide beam written in cm is not
+    expected on these plans). The written precision is kept in that unit.
+    """
+    if not _avrupa_etiketleri():
+        return KESIT_NOTU_BIRIMI
+    olculer = _etiket_olculeri(str(text or ""))
+    if olculer and min(olculer) >= 100:
+        return "mm"
+    return KESIT_NOTU_BIRIMI
 _KESIT_NOTU = re.compile(r"\(?\s*(\d+(?:[.,]\d+)?)\s*[/xX×]\s*(\d+(?:[.,]\d+)?)\s*\)?")
 
 
@@ -1310,7 +1694,11 @@ def _kiris_etiket_kimligi(match):
     """Normalize supported beam-label families without inferring element type."""
     family = match.group("aile").upper()
     number = int(match.group("numara"))
-    return f"{family}{number:02d}" if family in {"KZ", "KB", "NB"} else f"K{number}"
+    if family in {"KZ", "KB", "NB"}:
+        return f"{family}{number:02d}"
+    if family in {"T", "V", "B"}:
+        return f"{family}{number}"
+    return f"K{number}"
 
 
 def _etiket_konumu(entity):
@@ -1332,6 +1720,31 @@ def _etiket_konumu(entity):
                 return None
             point = entity.dxf.align_point
         return tuple(entity.ocs().to_wcs(point))[:2]
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _etiket_govde_ortasi(entity, point, height):
+    """Insertion point moved half a text height along the text's up direction.
+
+    Only for baseline-anchored TEXT (no alignment) and MTEXT with a bottom
+    attachment; otherwise None (the anchor is not the baseline).
+    """
+    try:
+        if not (math.isfinite(height) and height > 0):
+            return None
+        if entity.dxftype() == "TEXT":
+            if entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0):
+                return None
+            aci = math.radians(float(entity.dxf.get("rotation", 0.0) or 0.0))
+            if entity.dxf.get("extrusion", (0, 0, 1))[2] < 0:
+                return None
+        else:
+            if int(entity.dxf.get("attachment_point", 1)) not in (7, 8, 9):
+                return None
+            aci = math.radians(float(entity.dxf.get("rotation", 0.0) or 0.0))
+        yukari = (-math.sin(aci), math.cos(aci))
+        return (float(point[0]) + yukari[0] * height / 2.0, float(point[1]) + yukari[1] * height / 2.0)
     except (AttributeError, TypeError, ValueError):
         return None
 
@@ -1398,12 +1811,12 @@ def _kesit_notu_kaniti(label, geometric_width, olcek_modeli=None):
     if note_width is None:
         return {
             "durum": "OLCU_NOTU_YOK",
-            "gerekce": "Kaynak KZ etiketinde kesit ölçüsü notu bulunmuyor.",
+            "gerekce": _m("Kaynak KZ etiketinde kesit ölçüsü notu bulunmuyor."),
         }
 
     raw_width = geometric_width
     comparison_width = (
-        olcek_modeli.uzunluk_hamdan_fiziksele(raw_width, KESIT_NOTU_BIRIMI)
+        olcek_modeli.uzunluk_hamdan_fiziksele(raw_width, _kesit_notu_birimi(label.get("metin", "")))
         if olcek_modeli is not None else raw_width
     )
     precision = label.get("kesit_notu_onbasamak", 0)
@@ -1424,7 +1837,7 @@ def _kesit_notu_kaniti(label, geometric_width, olcek_modeli=None):
                 alternative_matches.append(value)
     if note_width == comparison_width:
         status = "SAYISAL_TAM_UYUM"
-        reason = "Not değeri ile geometrik genişlik sayısal olarak aynı; bu tek başına fiziksel ölçüyü doğrulamaz."
+        reason = _m("Not değeri ile geometrik genişlik sayısal olarak aynı; bu tek başına fiziksel ölçüyü doğrulamaz.")
     else:
         # This interval is derived from the written decimal precision. It is
         # only a display-resolution category, never a measurement tolerance.
@@ -1433,14 +1846,14 @@ def _kesit_notu_kaniti(label, geometric_width, olcek_modeli=None):
     if note_width != comparison_width and decimal_difference <= half_display_step:
         status = "YAZIM_HASSASIYETINDE_BELIRSIZ"
         reason = (
-            "Fark, notun yazım hassasiyetinden türeyen yarım basamak aralığındadır; "
-            "farkın yuvarlama, çizim hassasiyeti veya farklı ölçüm tanımından kaynaklandığı belirlenemiyor."
+            _m("Fark, notun yazım hassasiyetinden türeyen yarım basamak aralığındadır; "
+            "farkın yuvarlama, çizim hassasiyeti veya farklı ölçüm tanımından kaynaklandığı belirlenemiyor.")
         )
     elif note_width != comparison_width:
         status = "YAZIM_HASSASIYETINDE_UYUSMAZ"
         reason = (
-            "Fark, notun yazım hassasiyetinden türeyen yarım basamak aralığını aşıyor; "
-            "bu farkın tasarım uyuşmazlığı olup olmadığı ayrıca doğrulanmadı."
+            _m("Fark, notun yazım hassasiyetinden türeyen yarım basamak aralığını aşıyor; "
+            "bu farkın tasarım uyuşmazlığı olup olmadığı ayrıca doğrulanmadı.")
         )
     return {
         "durum": status,
@@ -1459,10 +1872,10 @@ def _kesit_notu_kaniti(label, geometric_width, olcek_modeli=None):
             "eslesen_degerler": alternative_matches,
             "geometrik_genislik_fiziksel_kesit_genisligi_olarak_dogrulanmadi": True,
             "gerekce": (
-                "Geometrik aralık yazılı iki kesit boyutundan biriyle sayısal olarak uyuşuyor;"
-                " çizim yönü ve kesit eksenleri doğrulanmadığı için bunun genişlik olduğu çıkarılamaz."
+                _m("Geometrik aralık yazılı iki kesit boyutundan biriyle sayısal olarak uyuşuyor;"
+                " çizim yönü ve kesit eksenleri doğrulanmadığı için bunun genişlik olduğu çıkarılamaz.")
                 if alternative_matches else
-                "Geometrik aralık, yazılı iki kesit boyutundan hiçbiriyle bu sayısal karşılaştırmada uyuşmuyor."
+                _m("Geometrik aralık, yazılı iki kesit boyutundan hiçbiriyle bu sayısal karşılaştırmada uyuşmuyor.")
             ),
         },
         "gerekce": reason,
@@ -1481,7 +1894,7 @@ def _etiket_boyutu_geometriyle_uyusuyor(label, geometric_width, olcek_modeli=Non
     if match is None:
         return {"matches": False, "reason": "NO_WRITTEN_SECTION_DIMENSION"}
     try:
-        measured = (olcek_modeli.uzunluk_hamdan_fiziksele(float(geometric_width), KESIT_NOTU_BIRIMI)
+        measured = (olcek_modeli.uzunluk_hamdan_fiziksele(float(geometric_width), _kesit_notu_birimi(text))
                     if olcek_modeli is not None else float(geometric_width))
         measured_decimal = Decimal(str(measured))
     except (AttributeError, TypeError, ValueError, ArithmeticError):
@@ -1577,6 +1990,11 @@ def _text_yonlu_kutu_wcs(entity):
 # applied per entity, exactly as text2path.make_path_from_entity does.
 _YEREL_METIN_YOLLARI: dict = {}
 _YEREL_METIN_YOLU_SINIRI = 50_000
+# Memory bound besides the entry count: total path commands kept (each holds
+# up to three points). A single very long string is rendered but not kept.
+_YEREL_METIN_KOMUT_BUTCESI = 4_000_000
+_YEREL_METIN_TEK_YOL_SINIRI = 100_000
+_yerel_metin_komut = 0
 
 
 def _text_yolu_wcs(entity):
@@ -1589,10 +2007,16 @@ def _text_yolu_wcs(entity):
     key = (text, face, size, align, length)
     local = _YEREL_METIN_YOLLARI.get(key)
     if local is None:
+        global _yerel_metin_komut
         local = text2path.make_path_from_str(text, face, size=size, align=align, length=length)
-        if len(_YEREL_METIN_YOLLARI) >= _YEREL_METIN_YOLU_SINIRI:
-            _YEREL_METIN_YOLLARI.clear()
-        _YEREL_METIN_YOLLARI[key] = local
+        komut = len(local)
+        if komut <= _YEREL_METIN_TEK_YOL_SINIRI:
+            if (len(_YEREL_METIN_YOLLARI) >= _YEREL_METIN_YOLU_SINIRI
+                    or _yerel_metin_komut + komut > _YEREL_METIN_KOMUT_BUTCESI):
+                _YEREL_METIN_YOLLARI.clear()
+                _yerel_metin_komut = 0
+            _YEREL_METIN_YOLLARI[key] = local
+            _yerel_metin_komut += komut
     # transform() returns a new path; the cached one is never modified.
     return local.transform(entity.wcs_transformation_matrix())
 
@@ -1645,7 +2069,7 @@ def _text_kontrol_zarfi_wcs(entity):
             "cozumlenen_font_adi": str(resolved_font),
         }
     except (AttributeError, TypeError, ValueError, ZeroDivisionError, ArithmeticError,
-            KeyError, IndexError, OSError, AssertionError):
+            KeyError, IndexError, OSError, AssertionError, FontNotFoundError):
         return None
 
 
@@ -1854,7 +2278,7 @@ def _ayrik_kesit_notu_adaylarini_bagla(candidates, source_doc, frames, widths, o
             "geometrik_kaynak_handlelari": list(candidate.get("kaynak_handle", [])),
             "iliski_dogrulanmadi": True,
             "fiziksel_kiris_dogrulandi": False,
-            "gerekce": "Tekil K etiketi gövdesi ve aynı koridorda ölçülen sınır aralığıyla uyumlu ayrı kesit notu bulundu; kaynak çizgi ve metin ilişkisi inceleme adayıdır, fiziksel kiriş doğrulanmadı.",
+            "gerekce": _m("Tekil K etiketi gövdesi ve aynı koridorda ölçülen sınır aralığıyla uyumlu ayrı kesit notu bulundu; kaynak çizgi ve metin ilişkisi inceleme adayıdır, fiziksel kiriş doğrulanmadı."),
         }
         if tag.get("durum") == "KAYNAKTA_ESLESTI" and _etiket_olculeri(label["text"]) is None:
             candidate["kanitlar"]["kesit_notu"] = {
@@ -1947,7 +2371,7 @@ def _ikinci_asama_etiket_kaniti(candidates, labels, frames, label_edges, region,
                 proximity = {
                     "durum": "DENEYSEL_YAKINLIK_DIAGNOSTIGI",
                     "esik_uygulandi": False,
-                    "yorum": "Yalnız inceleme metriği; etiket eşleşmesi veya fiziksel kiriş kanıtı değildir.",
+                    "yorum": _m("Yalnız inceleme metriği; etiket eşleşmesi veya fiziksel kiriş kanıtı değildir."),
                     "etiket_kaynak_handle": label["kaynak_handle"],
                     "etiket": label["etiket"],
                     "kaynak_line_handlelari": list(candidate.get("kaynak_handle", [])),
@@ -2030,8 +2454,8 @@ def _ikinci_asama_etiket_kaniti(candidates, labels, frames, label_edges, region,
             "durum": "ONERI_BELIRSIZ" if suggestions else "ONERI_YOK",
             "oneriler": suggestions,
             "yakinlik_diagnostigi": diagnostics,
-            "yakinlik_yontemi": "EZDXF_TEXT2PATH_WCS_KONTROL_ZARFI; esiksiz deneysel inceleme metriği",
-            "kapsam": "Modelspace TEXT; font konturu yaklaşık; INSERT/MTEXT/XCLIP ilişkileri çözümlenmedi.",
+            "yakinlik_yontemi": _m("EZDXF_TEXT2PATH_WCS_KONTROL_ZARFI; esiksiz deneysel inceleme metriği"),
+            "kapsam": _m("Modelspace TEXT; font konturu yaklaşık; INSERT/MTEXT/XCLIP ilişkileri çözümlenmedi."),
         }
     for entries in proposed_by_label.values():
         if len(entries) < 2:
@@ -2200,6 +2624,9 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             })
 
     edges = {}
+    # (candidate, label) edges whose anchor lies inside the strip and whose
+    # text runs along the member: the strongest positional relation.
+    aligned_edges = set()
     candidate_widths = {}
     ret_reasons = {}
     candidate_frames = {}
@@ -2246,12 +2673,12 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             tag_evidence.update({
                 "durum": "UYGULANMAZ_SEMBOL_CEVRIMI",
                 "ret_nedenleri": [],
-                "gerekce": "Aday kaynak topolojisiyle aks-balonu sembolü olarak ayrıldı; KZ kiriş etiketi eşleştirmesi uygulanmadı.",
+                "gerekce": _m("Aday kaynak topolojisiyle aks-balonu sembolü olarak ayrıldı; KZ kiriş etiketi eşleştirmesi uygulanmadı."),
             })
             continue
-        reason = "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi."
+        reason = _m("Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.")
         if region is None:
-            reason = "Plan bağlamı için analiz bölgesi belirtilmedi; kaynak etiket eşlemesi belirsiz bırakıldı."
+            reason = _m("Plan bağlamı için analiz bölgesi belirtilmedi; kaynak etiket eşlemesi belirsiz bırakıldı.")
             reasons.append(ret_record(
                 "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate,
                 alt_neden="ANALIZ_BOLGESI_YOK",
@@ -2261,7 +2688,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             continue
         eligible = candidate.get("guven") == "GEOMETRIK" and bool(source_handles) and all(source_handles)
         if not eligible:
-            reason = "Adayın kaynak çift geometrisi veya kaynak handle'ları doğrulanamadı; kaynak KZ ilişkisi kurulmadı."
+            reason = _m("Adayın kaynak çift geometrisi veya kaynak handle'ları doğrulanamadı; kaynak KZ ilişkisi kurulmadı.")
             reasons.append(ret_record(
                 "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate,
                 alt_neden="GEOMETRIK_CIFT_VEYA_HANDLE_DOGRULANAMADI",
@@ -2279,7 +2706,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 tag_evidence["sinir_kaynagi"] = "INSERT_ZINCIRI_WCS_KOPYASI"
                 tag_evidence["sinir_insert_zincirleri"] = [resolve.insert_zinciri(e) for e in entities]
             if not eligible:
-                reason = "Kaynak sınır çizgilerinin tamamı doğrudan modelspace geometrisi değil; INSERT bağlamı çözümlenemedi."
+                reason = _m("Kaynak sınır çizgilerinin tamamı doğrudan modelspace geometrisi değil; INSERT bağlamı çözümlenemedi.")
                 reasons.append(ret_record(
                     "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate,
                     alt_neden="KAYNAK_LINE_MODELSPACE_DISI_VEYA_BULUNAMADI",
@@ -2300,7 +2727,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     for point in segment for value in point
                 ):
                     eligible = False
-                    reason = "Kaynak sınırın düzlemsel WCS uçları doğrulanamadı."
+                    reason = _m("Kaynak sınırın düzlemsel WCS uçları doğrulanamadı.")
                     break
                 boundary_segments.append(segment)
         if eligible:
@@ -2316,7 +2743,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             if shared_ok:
                 layers = beam_layers
             if not eligible:
-                reason = "Kaynak sınır çizgileri aynı seçili katmanda değil."
+                reason = _m("Kaynak sınır çizgileri aynı seçili katmanda değil.")
                 reasons.append(ret_record(
                     "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate,
                     alt_neden="KAYNAK_LINE_KATMANI_SECILI_DEGIL_VEYA_TUTARSIZ",
@@ -2333,12 +2760,12 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 for value in point
             )
             if not all(math.isfinite(float(value)) for value in source_coordinates):
-                raise ValueError("Kaynak geometrisinde sonlu olmayan koordinat var")
+                raise ValueError(_m("Kaynak geometrisinde sonlu olmayan koordinat var"))
             dx, dy = q[0] - p[0], q[1] - p[1]
             length = math.hypot(dx, dy)
             if length <= 1e-12:
                 eligible = False
-                reason = "Geometrik eksen uzunluğu doğrulanamadı."
+                reason = _m("Geometrik eksen uzunluğu doğrulanamadı.")
             else:
                 u = (dx / length, dy / length)
                 n = (-u[1], u[0])
@@ -2374,7 +2801,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 candidate_widths[ci] = width
                 if width <= 1e-9 or run_end <= run_start:
                     eligible = False
-                    reason = "İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı."
+                    reason = _m("İki kaynak sınır çizgisinin ortak boyuna aralığı ve genişliği doğrulanamadı.")
                 elif eligible and len(layers) == 1:
                     candidate_frames[ci] = (p, u, n, run_start, run_end, width / 2, next(iter(layers)))
         except (KeyError, TypeError, ValueError, AttributeError):
@@ -2382,7 +2809,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             width = 0.0
             length = 0.0
             u = n = (0.0, 0.0)
-            reason = "Kaynak geometri etikete göre doğrulanamadı."
+            reason = _m("Kaynak geometri etikete göre doğrulanamadı.")
 
         if not eligible:
             if not reasons:
@@ -2440,6 +2867,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             )
             if strict_anchor and angle_diff <= 1.0:
                 edges.setdefault(ci, set()).add(li)
+                aligned_edges.add((ci, li))
                 continue
             # A section label can sit just beyond a clipped/fragmented end.
             # Permit only a half-section-width endpoint neighborhood, and
@@ -2481,7 +2909,8 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     control_box.get("kontrol_noktalari_wcs", ()), p, u, n
                 )
                 note_dimensions = label.get("kesit_notu_yazim_sirasi") or label["kesit_notu"]
-                geometric_width = olcek_modeli.uzunluk_hamdan_fiziksele(width, KESIT_NOTU_BIRIMI)
+                geometric_width = olcek_modeli.uzunluk_hamdan_fiziksele(
+                    width, _kesit_notu_birimi(label.get("metin", "")))
                 precision = int(label.get("kesit_notu_onbasamak", 0))
                 display_half_step = float(Decimal(5).scaleb(-(precision + 1)))
                 section_width_matches = any(
@@ -2549,7 +2978,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate,
                     alt_neden="ETIKET_ANALIZ_BOLGESINDE_MI_BILINMIYOR",
                     kaynak_text_handlelari=[x["kaynak_handle"] for x in unresolved_scope_labels],
-                    gerekce="Aynı katmandaki bazı KZ metinlerinin ankrajı çözülemedi; analiz bölgesi içinde olup olmadıkları belirlenemedi.",
+                    gerekce=_m("Aynı katmandaki bazı KZ metinlerinin ankrajı çözülemedi; analiz bölgesi içinde olup olmadıkları belirlenemedi."),
                 ))
             if considered:
                 _, li, point, angle, station, offset = min(considered, key=lambda x: x[0])
@@ -2558,7 +2987,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     reasons.append(ret_record(
                         "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate, label,
                         alt_neden="TEXT_ANKRAJI_VEYA_YONU_COZULMEDI",
-                        gerekce="En yakın aynı katman KZ metninin WCS ankrajı veya yönü çözülemedi; ilişki kurulmadı.",
+                        gerekce=_m("En yakın aynı katman KZ metninin WCS ankrajı veya yönü çözülemedi; ilişki kurulmadı."),
                     ))
                 else:
                     angle_diff = abs((angle - math.degrees(math.atan2(u[1], u[0])) + 90) % 180 - 90)
@@ -2568,14 +2997,14 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                             "ETIKET_BOYLAM_DISINDA", candidate, label,
                             istasyon=station, ortak_boy_araligi=[run_start, run_end],
                             boyuna_fark=max(run_start - station, 0.0, station - run_end),
-                            gerekce="Etiket ankrajı kaynak sınır çizgilerinin ortak boy aralığının dışında.",
+                            gerekce=_m("Etiket ankrajı kaynak sınır çizgilerinin ortak boy aralığının dışında."),
                         ))
                     if offset > width / 2 + 1e-6:
                         failed.append(ret_record(
                             "ETIKET_SERIT_DISINDA", candidate, label,
                             dik_ofset=offset, serit_yarigenisligi=width / 2,
                             serit_farki=offset - width / 2,
-                            gerekce="Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor.",
+                            gerekce=_m("Etiket ankrajının kiriş eksenine dik uzaklığı geometrik şerit yarı genişliğini aşıyor."),
                         ))
                     if angle_diff > 1.0:
                         failed.append(ret_record(
@@ -2585,7 +3014,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                             kesit_genisligi_destegi=_kesit_notu_kaniti(
                                 label, candidate_widths.get(ci, 0.0), olcek_modeli
                             ),
-                            gerekce="Metin yönü tek başına kullanılmadı; ilişki için eksen içi konum veya ölçüyle desteklenen uç yakınlığı da doğrulanmadı.",
+                            gerekce=_m("Metin yönü tek başına kullanılmadı; ilişki için eksen içi konum veya ölçüyle desteklenen uç yakınlığı da doğrulanmadı."),
                         ))
                     reasons.extend(failed)
             if not reasons:
@@ -2597,7 +3026,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                             "KAYNAK_BAGLAMI_DOGRULANAMADI", candidate,
                             alt_neden="ETIKET_ANALIZ_BOLGESINDE_MI_BILINMIYOR",
                             kaynak_text_handlelari=[x["kaynak_handle"] for x in unresolved],
-                            gerekce="Aynı katmandaki bazı KZ metinlerinin ankrajı çözülemedi; analiz bölgesi içinde olup olmadıkları belirlenemedi.",
+                            gerekce=_m("Aynı katmandaki bazı KZ metinlerinin ankrajı çözülemedi; analiz bölgesi içinde olup olmadıkları belirlenemedi."),
                         ))
                 else:
                     reasons.append(ret_record(
@@ -2605,10 +3034,10 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                         incelenen_katmanlar=sorted(layers),
                         analiz_bolgesi=list(region),
                         kaynak_modelspace_kz_etiket_sayisi=len(scoped_labels),
-                        desteklenen_etiket_kapsami="dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
-                        gerekce=("Seçili kaynak katman ve analiz bölgesinde doğrudan modelspace KZ etiketi bulunamadı."
+                        desteklenen_etiket_kapsami=_m("dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez"),
+                        gerekce=(_m("Seçili kaynak katman ve analiz bölgesinde doğrudan modelspace KZ etiketi bulunamadı.")
                                   if not scoped_labels else
-                                  "Aynı katman ve analiz bölgesinde KZ etiketi var; kaynak geometriyle ilişki koşulları doğrulanamadı."),
+                                  _m("Aynı katman ve analiz bölgesinde KZ etiketi var; kaynak geometriyle ilişki koşulları doğrulanamadı.")),
                     ))
             elif any(label["katman"] in layers and label.get("bolge_kapsami_dogrulandi") for label in labels):
                 # Summary code distinguishes present-but-unmatched labels from
@@ -2620,7 +3049,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                         label["katman"] in layers and label.get("bolge_kapsami_dogrulandi")
                         for label in labels
                     ),
-                    gerekce="Seçili katman ve bölgede KZ etiketleri var, ancak hiçbir ilişki doğrulanmadı.",
+                    gerekce=_m("Seçili katman ve bölgede KZ etiketleri var, ancak hiçbir ilişki doğrulanmadı."),
                 ))
 
     label_edges = {}
@@ -2654,9 +3083,31 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 geometrik_genislik_ham=candidate_widths.get(ci),
                 yazili_kesit_olculeri=label.get("kesit_notu_yazim_sirasi") or label.get("kesit_notu"),
                 secilen_aday_handlelari=list(candidates[chosen].get("kaynak_handle", ())),
-                gerekce=("Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından "
+                gerekce=(_m("Etiket konumundan birden fazla sınır adayı yarışıyordu; yazılı kesit boyutlarından "
                          "biri yalnız bir adayın geometrik aralığıyla yazım hassasiyetinde uyuştu. "
-                         "Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir."),
+                         "Bu çizim-içi ilişki fiziksel kiriş doğrulaması değildir.")),
+            ))
+    # A tag written along one member, with its anchor inside that member's
+    # strip, owns that member rather than a perpendicular pair whose end it
+    # merely touches (P001 KB10: two rib-pocket walls 50 cm apart end at the
+    # beam face beside the tag). Only applied when exactly one owner is
+    # aligned; the others joined through end proximity or body overlap.
+    for li, owners in tuple(label_edges.items()):
+        if len(owners) < 2:
+            continue
+        aligned = [ci for ci in owners if (ci, li) in aligned_edges]
+        if len(aligned) != 1:
+            continue
+        chosen = aligned[0]
+        label = labels[li]
+        label_edges[li] = {chosen}
+        for ci in owners - {chosen}:
+            edges[ci].discard(li)
+            ret_reasons[ci].append(ret_record(
+                "ETIKET_YONU_VE_SERIDI_RAKIBI_AYIRDI", candidates[ci], label,
+                secilen_aday_handlelari=list(candidates[chosen].get("kaynak_handle", ())),
+                gerekce=_m("Etiket yalnız bir adayın şeridi içinde ve o adayın doğrultusunda yazılmış; "
+                           "bu aday yalnız uç yakınlığıyla ilişkiliydi."),
             ))
     strict_label_owners = {}
     for ci, lis in edges.items():
@@ -2769,10 +3220,10 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 "nervur_oldugu_dogrulanmadi": True,
                 "fiziksel_kiris_dogrulandi": False,
                 "gerekce": (
-                    "Bu çizgi çifti, aynı katmandaki daha geniş ve tekil olarak eşleşmiş; "
+                    _m("Bu çizgi çifti, aynı katmandaki daha geniş ve tekil olarak eşleşmiş; "
                     "yazılı kesit boyutlarından biriyle çizim-içi ölçekte desteklenen bir koridorun "
                     "içinde ve onunla paralel/örtüşen konumda. Dar çiftin ana kiriş olduğu veya "
-                    "nervür olduğu kanıtlanmadığından geometrisi korunarak belirsiz bırakıldı."
+                    "nervür olduğu kanıtlanmadığından geometrisi korunarak belirsiz bırakıldı.")
                 ),
             }
             candidate["guven"] = "BELIRSIZ"
@@ -2801,9 +3252,9 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     "insert_zinciri": [],
                     "metin_govdesi_kaniti": label.get("beam_body_adjacency", {}).get(str(ci)),
                     "gerekce": (
-                        "Aynı kaynak modelspace katmanında tekil eşleşme; etiket ankrajı uç aralığı dışında olduğundan döndürülmüş yazı gövdesi örtüşmesi ve kesit ölçüsü mevcut ölçek hipotezi altında destekleyici kanıt olarak kullanıldı. Ölçek ve fiziksel kiriş doğrulanmış sayılmaz."
+                        _m("Aynı kaynak modelspace katmanında tekil eşleşme; etiket ankrajı uç aralığı dışında olduğundan döndürülmüş yazı gövdesi örtüşmesi ve kesit ölçüsü mevcut ölçek hipotezi altında destekleyici kanıt olarak kullanıldı. Ölçek ve fiziksel kiriş doğrulanmış sayılmaz.")
                         if label.get("beam_body_adjacency", {}).get(str(ci))
-                        else "Aynı kaynak modelspace katmanında; yön, eksen aralığı ve kesit şeridi koşulları sağlandı, eşleşme tekil. Kesit notu ayrı kanıt olarak sınıflandırıldı."
+                        else _m("Aynı kaynak modelspace katmanında; yön, eksen aralığı ve kesit şeridi koşulları sağlandı, eşleşme tekil. Kesit notu ayrı kanıt olarak sınıflandırıldı.")
                     ),
                     "ret_nedenleri": [],
                 })
@@ -2824,9 +3275,9 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     for other in competing_candidates
                     for handle in candidates[other].get("kaynak_handle", [])
                 }),
-                gerekce="Mevcut geometrik koşulları sağlayan etiket/geometri ilişkisi tekil değil; kaynak etiketi doğrulanmadı.",
+                gerekce=_m("Mevcut geometrik koşulları sağlayan etiket/geometri ilişkisi tekil değil; kaynak etiketi doğrulanmadı."),
             ))
-        reason = "Birden fazla etiket/geometri olasılığı var; otomatik ilişki kurulmadı." if possible or len(competing_candidates) > 1 else tag_evidence.get("gerekce", "Tekil bir kaynak pafta etiketi eşleşmesi bulunamadı.")
+        reason = _m("Birden fazla etiket/geometri olasılığı var; otomatik ilişki kurulmadı.") if possible or len(competing_candidates) > 1 else tag_evidence.get("gerekce", "Tekil bir kaynak pafta etiketi eşleşmesi bulunamadı.")
         tag_evidence.update({"durum": "BELIRSIZ", "olasi_kaynak_handlelar": possible, "ret_nedenleri": ret_reasons[ci], "gerekce": reason})
 
     # Preserve separate candidate segments while linking a source annotation
@@ -2925,7 +3376,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 "etiket_kaynak_handle": label["kaynak_handle"],
                 "segment_sayisi": 2,
                 "fiziksel_uye_sayisi_dogrulandi": False,
-                "not": "Aynı kaynak etiketi, ortak katman, kesit genişliği ve birleşim aralığı uyumlu iki geometrik adayla ilişkilendirildi; segmentler birleştirilmedi ve fiziksel kiriş sayısı doğrulanmadı.",
+                "not": _m("Aynı kaynak etiketi, ortak katman, kesit genişliği ve birleşim aralığı uyumlu iki geometrik adayla ilişkilendirildi; segmentler birleştirilmedi ve fiziksel kiriş sayısı doğrulanmadı."),
             }
             member["kaynak_etiket_segment_grubu"] = group
             member.setdefault("kanitlar", {}).setdefault("kaynak_etiket", {}).setdefault(
@@ -2961,7 +3412,7 @@ def _uc_destegi_kaniti(p, q, centers):
         "durum": "BELIRSIZ",
         "kolon_merkezi_yakinligi": distances,
         "fiziksel_mesnet_dogrulandi": False,
-        "gerekce": "Kolon merkezi mesafesi sınır geometrisi veya birleşim topolojisi değildir; fiziksel uç desteği doğrulanmadı.",
+        "gerekce": _m("Kolon merkezi mesafesi sınır geometrisi veya birleşim topolojisi değildir; fiziksel uç desteği doğrulanmadı."),
     }
 
 
@@ -3061,7 +3512,13 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
 
 
 def _hucre(pt, boyut):
-    return (int(math.floor(pt[0] / boyut)), int(math.floor(pt[1] / boyut)))
+    x, y = pt[0] / boyut, pt[1] / boyut
+    if not (math.isfinite(x) and math.isfinite(y)):
+        # NaN never equals a key (nor does NaN + dx), so a non-finite point
+        # has no grid neighbours: nothing is within tolerance of it anyway.
+        # It used to raise OverflowError (fuzz finding).
+        return (float("nan"), float("nan"))
+    return (int(math.floor(x)), int(math.floor(y)))
 
 
 def _izgara_kur(noktalar, boyut):
@@ -3281,7 +3738,7 @@ def _kapali_aks_sembolu_cevrimleri(source_doc, katmanlar, analiz_bolgesi=None):
             "aks_etiketi_katmani": label_layer,
             "aks_etiketi_wcs": list(label_point),
             "cevrim_wcs_noktalari": [list(point) for point in ordered],
-            "gerekce": "Kaynak LINE uçları kapalı, konveks ve karşılıklı kenarları eşleşen bir çevrim oluşturuyor; tek karakterli/numaralı yazı çevrimin içinde. Bu kayıt sembol çevrimidir, kiriş değildir.",
+            "gerekce": _m("Kaynak LINE uçları kapalı, konveks ve karşılıklı kenarları eşleşen bir çevrim oluşturuyor; tek karakterli/numaralı yazı çevrimin içinde. Bu kayıt sembol çevrimidir, kiriş değildir."),
         }
         detected_cycles.append(evidence)
 
@@ -3299,7 +3756,7 @@ def _kapali_aks_sembolu_cevrimleri(source_doc, katmanlar, analiz_bolgesi=None):
             continue
         evidence["tekrarlanan_aks_etiketi_cevrim_sayisi"] = len(label_cycle_counts[key])
         evidence["gerekce"] += (
-            f" Aynı aks etiketi kaynak çizimde {len(label_cycle_counts[key])} ayrı kapalı çevrimde tekrar ediyor."
+            _mf(" Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.", len(label_cycle_counts[key]))
         )
         for handle in evidence["kaynak_handlelar"]:
             cycles[handle] = evidence
@@ -3479,10 +3936,10 @@ def _tekrarlanan_acik_cizim_sembolleri(source_doc, katmanlar, analiz_bolgesi=Non
             "kapak_diklik_caprasi": motif["cap_perpendicular_dot"],
             "olasi_k_etiketi_ankrajlari": motif["k_label_hits"],
             "kolon_merkezi_yakinliklari": motif["column_center_hits"],
-            "gerekce": ("Aynı katmanda üç çizgili, açık U-çevrim topolojisi en az üç kez yineleniyor. "
+            "gerekce": (_m("Aynı katmanda üç çizgili, açık U-çevrim topolojisi en az üç kez yineleniyor. "
                         "Aday koridorunda K etiketi ankrajı ve uçta kolon merkezi yakınlığı bulunmadı. "
                         "Kaynak çizgi çifti korunarak kesin geometrik kiriş statüsünden belirsiz incelemeye alındı; "
-                        "bu topoloji tek başına kiriş olmadığını kanıtlamaz."),
+                        "bu topoloji tek başına kiriş olmadığını kanıtlamaz.")),
         }
     return by_pair
 
@@ -3720,10 +4177,10 @@ def _donati_detayi_baglam_kaniti(msp, candidate, source_index, tolerance, source
         "physical_subtype": "BELIRSIZ_BOSLUK_VEYA_DONATI_DETAYI_HIPOTEZI",
         "source_geometry_preserved": True,
         "gerekce": (
-            "Aday sınırlarından biri üç kenarlı HATCH yoluyla çakışıyor/aynı köşeyi paylaşıyor "
+            _m("Aday sınırlarından biri üç kenarlı HATCH yoluyla çakışıyor/aynı köşeyi paylaşıyor "
             "(çevrimin kapalı olup olmadığı ayrıca kaydedildi) ve aynı yerel "
             "bölgede birden çok çaplı donatı notu bulunuyor. Bu birleşik kaynak kanıtı ana "
-            "plan kirişi kararını desteklemiyor; detayın kesin mühendislik alt türü belirsizdir."
+            "plan kirişi kararını desteklemiyor; detayın kesin mühendislik alt türü belirsizdir.")
         ),
     }
 
@@ -3775,12 +4232,41 @@ def _merdiven_baglam_kaniti(msp, candidate, selected_layers, tolerance, source_h
 
     boundary_handles = {entity.dxf.handle for entity, *_ in boundary_lines}
     sine_limit = math.sin(math.radians(1.0))
+
+    # Every boundary scanned every source line (G02: 9 599 candidates, 90 s).
+    # A riser needs an endpoint within 2 * tolerance of the boundary segment,
+    # so that endpoint lies in the boundary's box widened by 2 * tolerance
+    # (plus a rounding margin). Lines are taken in source order; the exact
+    # tests below are unchanged.
+    endpoint_index = source_index.get("_uc_noktasi_indeksi")
+    if endpoint_index is None:
+        by_x = sorted((point[0], point[1], position)
+                      for position, (_, a, b, _) in enumerate(all_lines) for point in (a, b))
+        by_y = sorted((point[1], point[0], position)
+                      for position, (_, a, b, _) in enumerate(all_lines) for point in (a, b))
+        endpoint_index = (by_x, [item[0] for item in by_x], by_y, [item[0] for item in by_y])
+        source_index["_uc_noktasi_indeksi"] = endpoint_index
+    by_x, keys_x, by_y, keys_y = endpoint_index
+
+    def lines_near(start, end):
+        scale = max(abs(start[0]), abs(start[1]), abs(end[0]), abs(end[1]), 1.0)
+        reach = tolerance * 2 + max(tolerance, scale) * 1e-9
+        x0, x1 = min(start[0], end[0]) - reach, max(start[0], end[0]) + reach
+        y0, y1 = min(start[1], end[1]) - reach, max(start[1], end[1]) + reach
+        if x1 - x0 <= y1 - y0:
+            hits = {position for _, other, position
+                    in by_x[bisect_left(keys_x, x0):bisect_right(keys_x, x1)] if y0 <= other <= y1}
+        else:
+            hits = {position for _, other, position
+                    in by_y[bisect_left(keys_y, y0):bisect_right(keys_y, y1)] if x0 <= other <= x1}
+        return [all_lines[position] for position in sorted(hits)]
+
     patterns = []
     for boundary, start, end, boundary_length in boundary_lines:
         ux = (end[0] - start[0]) / boundary_length
         uy = (end[1] - start[1]) / boundary_length
         attached = []
-        for rung, a, b, rung_length in all_lines:
+        for rung, a, b, rung_length in lines_near(start, end):
             if rung.dxf.handle in boundary_handles or rung.dxf.handle in analysis_handles:
                 continue
             if rung_length <= tolerance:
@@ -3876,9 +4362,9 @@ def _merdiven_baglam_kaniti(msp, candidate, selected_layers, tolerance, source_h
         "nearby_context_search_radius_raw": search_radius,
         "physical_element_type": "BELIRSIZ",
         "gerekce": (
-            "Aday sınırına düzenli aralıklı, yaklaşık dik riser çizgileri bağlanıyor ve "
+            _m("Aday sınırına düzenli aralıklı, yaklaşık dik riser çizgileri bağlanıyor ve "
             "yakın kaynak metin/ölçü merdiven bağlamını destekliyor. Geometri merdivenle "
-            "ilişkili inceleme adayıdır; taşıyıcı işlevi ve normal kat kirişi olduğu doğrulanmadı."
+            "ilişkili inceleme adayıdır; taşıyıcı işlevi ve normal kat kirişi olduğu doğrulanmadı.")
         ),
     }
 
@@ -4049,10 +4535,10 @@ def _dis_cevre_kontur_kaniti(msp, candidate, selected_layers, tolerance, source_
         "kaynak_tanigi": list(unique.values()),
         "physical_element_type": "BELIRSIZ",
         "gerekce": (
-            "Aday çizgisine paralel ikinci kaynak çizgi yüksek örtüşmeyle devam ediyor; "
+            _m("Aday çizgisine paralel ikinci kaynak çizgi yüksek örtüşmeyle devam ediyor; "
             "iki çizgi de aynı yönde dönen, birbirine paralel ve aralık boyunca uzayan "
             "köşe kollarına bağlanıyor. Bu çoklu çevre konturu kanıtıdır; çizgilerin "
-            "mimari işlevi veya taşıyıcı kiriş olup olmadığı tek başına belirlenemez."
+            "mimari işlevi veya taşıyıcı kiriş olup olmadığı tek başına belirlenemez.")
         ),
     }
 
@@ -4085,13 +4571,33 @@ def _hatil_baglam_kaniti(candidate, source_index, olcek_modeli, source_handle):
     source_handles = {str(value) for value in candidate.get("kaynak_handle", []) if value}
     if len(source_handles) < 2:
         return None
+    # Without any HATIL note in the region no candidate can match below; the
+    # function has no side effects, so returning here changes nothing.
+    has_note = source_index.get("_hatil_notu_var")
+    if has_note is None:
+        has_note = any(context == "HATIL" for *_, context in source_index["texts"])
+        source_index["_hatil_notu_var"] = has_note
+    if not has_note:
+        return None
     def resolved_handle(entity):
         try:
             return str(source_handle(entity.dxf.get("handle", "")) or "")
         except (AttributeError, TypeError, ValueError):
             return ""
-    selected = [record for record in source_index["lines"]
-                if resolved_handle(record[0]) in source_handles]
+    # Resolving every source line's handle for every candidate cost 26 million
+    # calls on G02. The map is built once per source_handle function; records
+    # are returned in source order, as the old full scan did.
+    cached = source_index.get("_cozulmus_handle_haritasi")
+    if cached is None or cached[0] is not source_handle:
+        by_handle = {}
+        for position, record in enumerate(source_index["lines"]):
+            by_handle.setdefault(resolved_handle(record[0]), []).append((position, record))
+        cached = (source_handle, by_handle)
+        source_index["_cozulmus_handle_haritasi"] = cached
+    by_handle = cached[1]
+    selected = [record for _, record in sorted(
+        (item for handle in source_handles for item in by_handle.get(handle, ())),
+        key=lambda item: item[0])]
     if len(selected) < 2:
         return None
 
@@ -4172,7 +4678,7 @@ def _hatil_baglam_kaniti(candidate, source_index, olcek_modeli, source_handle):
         "kesit_olcusu": list(section), "kesit_uyumu": width_evidence[0],
         "kesit_uyumu_alternatifleri": width_evidence,
         "fiziksel_tur_dogrulandi": False,
-        "gerekce": "Yerel HATIL kesit notu ve paralel sınır genişliği uyumlu; geometrik kayıt hatıl bağlamı adayıdır, normal kat kirişi veya fiziksel eleman doğrulanmadı.",
+        "gerekce": _m("Yerel HATIL kesit notu ve paralel sınır genişliği uyumlu; geometrik kayıt hatıl bağlamı adayıdır, normal kat kirişi veya fiziksel eleman doğrulanmadı."),
     }
 
 
@@ -4323,14 +4829,100 @@ def _kiris_kirise_baglanti_kanitlari(candidates, msp, tolerance):
                 "fiziksel_mesnet_dogrulandi": False,
                 "statik_yeterlilik_degerlendirildi": False,
                 "gerekce": (
-                    "Farklı etiketli iki kaynak kiriş adayı, sınırlarından türetilen yarı "
+                    _m("Farklı etiketli iki kaynak kiriş adayı, sınırlarından türetilen yarı "
                     "genişlik zarfında T/L temas geometrisi gösteriyor. Bu yalnız geometrik "
-                    "bağlantıdır; fiziksel mesnet veya statik yeterlilik değildir."
+                    "bağlantıdır; fiziksel mesnet veya statik yeterlilik değildir.")
                 ),
             }
             result[id(first["candidate"])].append(evidence)
             result[id(second["candidate"])].append(evidence)
     return result
+
+
+_KAPAK_DIZI_ONBELLEGI: dict = {}
+
+
+def _kapak_yakini_on_elemesi(lines, cap, margin):
+    """Indices of lines that may lie within ``margin`` of a cap point, ascending.
+
+    Speed only (1 058 calls x every support line on G02): numpy distance
+    with a 1e-6 relative slack; the caller repeats the exact test.
+    """
+    import numpy as np
+
+    if not lines:
+        return []
+    key = id(lines)
+    cached = _KAPAK_DIZI_ONBELLEGI.get(key)
+    if cached is None or cached[0] is not lines:
+        coords = np.array([(a[0], a[1], b[0], b[1]) for a, b, _h, _l in lines], dtype=float).reshape(-1, 4)
+        cached = (lines, coords, ~np.isfinite(coords).all(axis=1))
+        _KAPAK_DIZI_ONBELLEGI.clear()
+        _KAPAK_DIZI_ONBELLEGI[key] = cached
+    _lines, coords, nonfinite = cached
+    ax, ay, bx, by = coords[:, 0], coords[:, 1], coords[:, 2], coords[:, 3]
+    vx, vy = bx - ax, by - ay
+    length2 = vx * vx + vy * vy
+    keep = nonfinite.copy()
+    scale = 1.0 + max(abs(c) for point in cap for c in point)
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        for point in cap:
+            px, py = point[0] - ax, point[1] - ay
+            t = np.where(length2 <= 0, 0.0, np.clip((px * vx + py * vy) / np.where(length2 <= 0, 1.0, length2), 0.0, 1.0))
+            keep |= np.hypot(px - t * vx, py - t * vy) <= margin * (1 + 1e-6) + 1e-6 * scale
+    return np.flatnonzero(keep).tolist()
+
+
+def _paralel_cizgi_on_elemesi(source_index, layer, p, u, normal, midpoint, length, radius, tolerance):
+    """Source lines that may pass the repeated-texture tests, in source order.
+
+    Speed only: the old loop tested every source line for every candidate
+    (9 599 candidates on G02). This numpy pass drops lines that certainly
+    fail the layer, parallelism, overlap or lateral-distance test, with a
+    relative margin of 1e-6; the caller still applies the exact tests to
+    every line returned, so the result is identical.
+    """
+    import numpy as np
+
+    records = source_index.get("lines", ())
+    cache = source_index.get("_paralel_cizgi_dizisi")
+    if cache is None or cache[0] is not records:
+        coords = np.array([(a[0], a[1], b[0], b[1]) for _e, a, b, _l in records],
+                          dtype=float).reshape(-1, 4)
+        by_layer = {}
+        for position, (entity, *_rest) in enumerate(records):
+            by_layer.setdefault(str(entity.dxf.get("layer", "")).casefold(), []).append(position)
+        by_layer = {key: np.array(value, dtype=np.int64) for key, value in by_layer.items()}
+        finite = np.isfinite(coords).all(axis=1)
+        cache = (records, coords, by_layer, finite)
+        source_index["_paralel_cizgi_dizisi"] = cache
+    _records, coords, by_layer, finite = cache
+    if layer:
+        index = by_layer.get(layer.casefold())
+        if index is None:
+            return []
+    else:
+        index = np.arange(len(records), dtype=np.int64)
+    if not len(index):
+        return []
+    ax, ay, bx, by = (coords[index, k] for k in range(4))
+    vx, vy = bx - ax, by - ay
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        other = np.hypot(vx, vy)
+        scale = 1.0 + abs(p[0]) + abs(p[1]) + length + radius
+        slack = 1e-6 * scale
+        keep = other > tolerance - slack
+        cross = np.abs(u[0] * vy - u[1] * vx) / other
+        keep &= cross <= math.sin(math.radians(0.25)) * (1 + 1e-6) + 1e-12
+        sa = (ax - p[0]) * u[0] + (ay - p[1]) * u[1]
+        sb = (bx - p[0]) * u[0] + (by - p[1]) * u[1]
+        overlap = np.minimum(length, np.maximum(sa, sb)) - np.maximum(0.0, np.minimum(sa, sb))
+        keep &= overlap >= 0.85 * length - slack
+        lateral = ((ax + bx) / 2.0 - midpoint[0]) * normal[0] + ((ay + by) / 2.0 - midpoint[1]) * normal[1]
+        keep &= np.abs(lateral) <= radius + slack
+    # Non-finite coordinates are left to the exact tests, as before.
+    keep |= ~finite[index]
+    return [records[i] for i in index[keep].tolist()]
 
 
 def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance):
@@ -4382,9 +4974,8 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
     radius = max(pair_width * 16.0, tolerance * 8.0)
     midpoint = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
     positions = []
-    for entity, a, b, raw_length in source_index.get("lines", ()):
-        if layer and str(entity.dxf.get("layer", "")).casefold() != layer.casefold():
-            continue
+    for entity, a, b, raw_length in _paralel_cizgi_on_elemesi(
+            source_index, layer, p, (ux, uy), normal, midpoint, length, radius, tolerance):
         vx, vy = b[0] - a[0], b[1] - a[1]
         other_length = math.hypot(vx, vy)
         if other_length <= tolerance:
@@ -4498,10 +5089,10 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
                 "konum_sayisi": len(best_inliers),
                 "prediction_is_ground_truth": False,
                 "gerekce": (
-                    "Tekrarlanan paralel çizgi konumlarının bir ucu ortak tabana, "
+                    _m("Tekrarlanan paralel çizgi konumlarının bir ucu ortak tabana, "
                     "diğer uçları yaklaşık doğrusal değişen sınıra oturuyor. Bu, "
                     "eğik taşıyıcı sınırında farklı boyda nervür/ikincil çizgi "
-                    "örüntüsünü destekler; tek başına nervür veya fiziksel sınıf kanıtı değildir."
+                    "örüntüsünü destekler; tek başına nervür veya fiziksel sınıf kanıtı değildir.")
                 ),
             }
             break
@@ -4513,10 +5104,10 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
         "tekrarlanan_aralik_adedi": repeating_pitch,
         "degisken_uzunluklu_egik_sinir_kaniti": endpoint_trend,
         "gerekce": (
-            "Aday aralığı, aynı analiz katmanında benzer uzunluk/örtüşme taşıyan "
+            _m("Aday aralığı, aynı analiz katmanında benzer uzunluk/örtüşme taşıyan "
             "çoklu paralel kaynak çizgiler arasında tekrarlanıyor. Bu çizim dokusu "
             "ana kirişten çok tekrarlı dar geometriyi destekliyor; tek başına nervür "
-            "veya fiziksel eleman doğrulaması değildir."
+            "veya fiziksel eleman doğrulaması değildir.")
         ),
         "prediction_is_ground_truth": False,
     }
@@ -4538,6 +5129,7 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         str(entity.dxf.get("handle", "")): entity
         for entity, *_ in source_index.get("lines", ())
     }
+    support_projections = {}
     eligible = []
     for candidate in candidates:
         if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI":
@@ -4567,21 +5159,31 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         ):
             continue
         n = (-u[1], u[0])
-        support_u = [float(point[0]) * u[0] + float(point[1]) * u[1]
-                     for point in support_centers]
-        support_n = [float(point[0]) * n[0] + float(point[1]) * n[1]
-                     for point in support_centers]
+        # The support projection depends on the direction only; plan beams
+        # share a few directions (G02: 2 calls, 17 s in the profile).
+        # Signs in the key: -0.0 == 0.0 as a dict key but not in the products.
+        projection_key = (u, math.copysign(1.0, u[0]), math.copysign(1.0, u[1]))
+        projection = support_projections.get(projection_key)
+        if projection is None:
+            support_u = [float(point[0]) * u[0] + float(point[1]) * u[1]
+                         for point in support_centers]
+            support_n = [float(point[0]) * n[0] + float(point[1]) * n[1]
+                         for point in support_centers]
+            projection = support_projections[projection_key] = (
+                all(math.isfinite(value) for value in (*support_u, *support_n)),
+                min(support_u), max(support_u), min(support_n), max(support_n))
+        supports_finite, support_u_min, support_u_max, support_n_min, support_n_max = projection
         p_u, q_u = (p[0] * u[0] + p[1] * u[1], q[0] * u[0] + q[1] * u[1])
         p_n, q_n = (p[0] * n[0] + p[1] * n[1], q[0] * n[0] + q[1] * n[1])
-        if not all(math.isfinite(value) for value in (*support_u, *support_n, p_u, q_u, p_n, q_n)):
+        if not supports_finite or not all(math.isfinite(value) for value in (p_u, q_u, p_n, q_n)):
             continue
         interval = (min(p_u, q_u), max(p_u, q_u))
         # Both ends beyond the support-center envelope means this candidate is
         # detached in the common axis direction. It may still be a cantilever;
         # only the repeated cluster + section annotation can demote it.
-        if interval[1] < min(support_u):
+        if interval[1] < support_u_min:
             side = "BASLANGIC_TARAFI"
-        elif interval[0] > max(support_u):
+        elif interval[0] > support_u_max:
             side = "BITIS_TARAFI"
         else:
             continue
@@ -4591,8 +5193,8 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
             "candidate": candidate, "u": u, "n": n, "interval": interval,
             "normal_interval": (min(p_n, q_n), max(p_n, q_n)),
             "support_projection": {
-                "axis_min": min(support_u), "axis_max": max(support_u),
-                "normal_min": min(support_n), "normal_max": max(support_n),
+                "axis_min": support_u_min, "axis_max": support_u_max,
+                "normal_min": support_n_min, "normal_max": support_n_max,
             },
             "side": side, "box": candidate_box,
         })
@@ -4702,10 +5304,10 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
                     "physical_element_type": "BELIRSIZ",
                     "algorithm_prediction_is_ground_truth": False,
                     "gerekce": (
-                        "Birbiriyle yön ve boyuna izdüşüm örtüşmesi gösteren etiketsiz çiftler, "
+                        _m("Birbiriyle yön ve boyuna izdüşüm örtüşmesi gösteren etiketsiz çiftler, "
                         "taşıyıcı merkezlerinin izdüşüm zarfı dışında kümeleniyor; kesit/detay "
                         "başlığı küme zarfında. Kaynak geometriler silinmedi; ana plan kirişi "
-                        "oldukları doğrulanmadı."
+                        "oldukları doğrulanmadı.")
                     ),
                 }
                 for item in component:
@@ -4791,6 +5393,7 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["baglamsal_sinif"] = "HATIL_ADAYI_NORMAL_KAT_KIRISINDEN_AYRI"
             candidate["baglamsal_gerekce"] = hatil["gerekce"]
             candidate["geometri_turu"] = "HATIL_SINIR_CIFTI_ADAYI"
+            candidate["ana_plan_kirisi_adayi"] = False
             candidate["siniflandirma_belirsizlik_gerekcesi"] = hatil["gerekce"]
             candidate["fiziksel_tur"] = "BELIRSIZ"
             candidate["guven"] = "BELIRSIZ"
@@ -4861,6 +5464,7 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["geometri_turu"] = "DIS_CEVRE_KONTURU_BELIRSIZ"
             candidate["siniflandirma_belirsizlik_gerekcesi"] = evidence["gerekce"]
             candidate["baglamsal_sinif"] = "DIS_CEVRE_KONTURU_BELIRSIZ"
+            candidate["ana_plan_kirisi_adayi"] = False
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
     for candidate in demote:
@@ -5008,7 +5612,7 @@ def kirisleri_isle(
 ) -> KirisAnalizSonucu:
     def check_cancel():
         if iptal_kontrol is not None and iptal_kontrol():
-            raise AnalizIptalEdildi("Kiriş analizi kullanıcı tarafından iptal edildi")
+            raise AnalizIptalEdildi(_m("Kiriş analizi kullanıcı tarafından iptal edildi"))
 
     sonuc = KirisAnalizSonucu()
     tol_uc = ayar.tol_uc
@@ -5018,7 +5622,7 @@ def kirisleri_isle(
     # boundaries.
     tol_cakisma = tol_uc * 0.1
     if not math.isfinite(tol_cakisma) or tol_cakisma <= 0:
-        raise ValueError("Kiriş çakışma toleransı sonlu ve pozitif olmalıdır")
+        raise ValueError(_m("Kiriş çakışma toleransı sonlu ve pozitif olmalıdır"))
 
     merkez_boyut = max(tol_uc, 1e-3)
     merkez_izgara = _izgara_kur(merkezler, merkez_boyut) if merkezler else {}
@@ -5057,7 +5661,7 @@ def kirisleri_isle(
         if not all(math.isfinite(float(c)) for c in (*raw_start, *raw_end)):
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_KOORDINAT_GECERSIZ", "UYARI",
-                "Sonlu olmayan koordinat içeren LINE kiriş analizi dışında bırakıldı.",
+                _m("Sonlu olmayan koordinat içeren LINE kiriş analizi dışında bırakıldı."),
                 handle=handle,
             ))
             continue
@@ -5072,13 +5676,13 @@ def kirisleri_isle(
                 sonuc.sifir_boy_silinen_sayisi += 1
                 sonuc.bulgular.append(Bulgu(
                     "KIRIS_SIFIR_BOY", "UYARI",
-                    "WCS başlangıç ve bitiş koordinatları aynı olan sıfır boylu LINE elendi.",
+                    _m("WCS başlangıç ve bitiş koordinatları aynı olan sıfır boylu LINE elendi."),
                     konum=s0, handle=handle,
                 ))
             else:
                 sonuc.bulgular.append(Bulgu(
                     "KIRIS_PLAN_PROJEKSIYONU_SIFIR", "UYARI",
-                    "XY plan izdüşümü sıfır olan fakat WCS uçları farklı LINE kiriş ekseni olarak işlenmedi; kaynak nesne korundu.",
+                    _m("XY plan izdüşümü sıfır olan fakat WCS uçları farklı LINE kiriş ekseni olarak işlenmedi; kaynak nesne korundu."),
                     konum=s0, handle=handle,
                 ))
             continue
@@ -5086,7 +5690,7 @@ def kirisleri_isle(
         if 0.0 < raw_length <= tol_uc:
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_KISA_CIZGI_BELIRSIZ", "UYARI",
-                f"LINE uzunluğu ({raw_length:.12g} ham birim) uç yakalama toleransından küçük/eşit; sıfır boy kabul edilmedi ve kaynak çizgi korundu.",
+                _mf("LINE uzunluğu ({0:.12g} ham birim) uç yakalama toleransından küçük/eşit; sıfır boy kabul edilmedi ve kaynak çizgi korundu.", raw_length),
                 konum=s0, handle=handle,
                 detay={"uzunluk_ham": raw_length, "tol_uc_ham": tol_uc},
             ))
@@ -5101,7 +5705,7 @@ def kirisleri_isle(
                 Bulgu(
                     "KIRIS_UC_YAKALANDI",
                     "BILGI",
-                    f"Kiriş ucu kolon merkezine yakalandı (s_fark={math.dist(s, s0):.2f}, e_fark={math.dist(e, e0):.2f})",
+                    _mf("Kiriş ucu kolon merkezine yakalandı (s_fark={0:.2f}, e_fark={1:.2f})", math.dist(s, s0), math.dist(e, e0)),
                     konum=s if s_yakalandi else e,
                     handle=handle,
                 )
@@ -5113,7 +5717,7 @@ def kirisleri_isle(
             s, e = s0, e0
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_UC_YAKALAMA_GEOMETRIYI_COKERTTI", "UYARI",
-                "Kolon merkezine analitik uç yakalama çizgiyi sıfır uzunluğa indiriyordu; ham XY uçları analizde korundu.",
+                _m("Kolon merkezine analitik uç yakalama çizgiyi sıfır uzunluğa indiriyordu; ham XY uçları analizde korundu."),
                 konum=s, handle=handle,
                 detay={"ham_uzunluk": raw_length},
             ))
@@ -5147,7 +5751,7 @@ def kirisleri_isle(
                 Bulgu(
                     "KIRIS_CAKISIK",
                     "BILGI",
-                    "Çakışık kiriş çizgisi elendi",
+                    _m("Çakışık kiriş çizgisi elendi"),
                     konum=s,
                     handle=handle,
                 )
@@ -5167,7 +5771,7 @@ def kirisleri_isle(
                 Bulgu(
                     "KIRIS_EGIK",
                     "BILGI",
-                    f"Eğik / açılı kiriş çizgisi ({aci:.1f}°)",
+                    _mf("Eğik / açılı kiriş çizgisi ({0:.1f}°)", aci),
                     konum=s,
                     handle=handle,
                 )
@@ -5202,7 +5806,7 @@ def kirisleri_isle(
         if segment is None:
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
-                "Seçili kiriş katmanındaki açık polyline iki noktalı, düzlemsel ve düz bir sınır olarak çözülemedi; kaynak geometri korundu.",
+                _m("Seçili kiriş katmanındaki açık polyline iki noktalı, düzlemsel ve düz bir sınır olarak çözülemedi; kaynak geometri korundu."),
                 handle=source_handle(str(polyline.dxf.get("handle", ""))),
                 detay={"analiz_handle": str(polyline.dxf.get("handle", "")),
                        "entity_turu": polyline.dxftype()},
@@ -5216,7 +5820,7 @@ def kirisleri_isle(
             start, end = raw_start, raw_end
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_UC_YAKALAMA_GEOMETRIYI_COKERTTI", "UYARI",
-                "Kolon merkezi yakalama açık polyline sınırını sıfır uzunluğa indirecekti; kaynak WCS uçları analizde korundu.",
+                _m("Kolon merkezi yakalama açık polyline sınırını sıfır uzunluğa indirecekti; kaynak WCS uçları analizde korundu."),
                 konum=start, handle=source_handle(str(polyline.dxf.get("handle", ""))),
             ))
         midpoint = ((start[0] + end[0]) / 2.0, (start[1] + end[1]) / 2.0)
@@ -5264,7 +5868,7 @@ def kirisleri_isle(
         if pl.dxftype() == "POLYLINE" and not pl.is_2d_polyline:
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
-                "3D POLYLINE kiriş sınırı bu analizde güvenle ölçülmedi; kaynak geometri korundu.",
+                _m("3D POLYLINE kiriş sınırı bu analizde güvenle ölçülmedi; kaynak geometri korundu."),
                 handle=source_handle(str(pl.dxf.get("handle", ""))),
                 detay={"analiz_handle": str(pl.dxf.get("handle", "")), "entity_turu": "POLYLINE"},
             ))
@@ -5287,7 +5891,7 @@ def kirisleri_isle(
                     if ayar.kiris_en_min <= short <= ayar.kiris_en_max and long > short:
                         sonuc.bulgular.append(Bulgu(
                             "KIRIS_POLILINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
-                            "Polyline kapalı, düz kenarlı dikdörtgen olarak doğrulanamadı; kiriş adayı üretilmedi.",
+                            _m("Polyline kapalı, düz kenarlı dikdörtgen olarak doğrulanamadı; kiriş adayı üretilmedi."),
                             handle=source_handle(pl.dxf.handle),
                             detay={"analiz_handle": pl.dxf.handle,
                                    "kapali": bool(pl.closed) if pl.dxftype() == "LWPOLYLINE" else bool(pl.is_closed),
@@ -5308,7 +5912,7 @@ def kirisleri_isle(
     for hatch in katmandakiler(msp, "HATCH", katmanlar):
         sonuc.bulgular.append(Bulgu(
             "KIRIS_HATCH_TEMSILI_INCELENMEDI", "UYARI",
-            "Seçili kiriş katmanındaki HATCH sınırı otomatik olarak kiriş kabul edilmedi; çevrim, boşluk ve sınır ilişkisinin insan incelemesi gerekir.",
+            _m("Seçili kiriş katmanındaki HATCH sınırı otomatik olarak kiriş kabul edilmedi; çevrim, boşluk ve sınır ilişkisinin insan incelemesi gerekir."),
             handle=source_handle(str(hatch.dxf.get("handle", ""))),
             detay={"analiz_handle": str(hatch.dxf.get("handle", "")),
                    "path_sayisi": len(hatch.paths)},
@@ -5348,7 +5952,7 @@ def kirisleri_isle(
             if contents:
                 sonuc.bulgular.append(Bulgu(
                     "KIRIS_INSERT_TEMSILI_INCELENMEDI", "UYARI",
-                    "Seçili kiriş katmanında blok içi kaynak geometri bulundu; bu çağrı yolunda blok dönüşüm zinciri kiriş eşleştirmesine aktarılmadı.",
+                    _m("Seçili kiriş katmanında blok içi kaynak geometri bulundu; bu çağrı yolunda blok dönüşüm zinciri kiriş eşleştirmesine aktarılmadı."),
                     handle=str(insert.dxf.handle),
                     detay={"insert_handle": str(insert.dxf.handle),
                            "kaynak_geometriler": contents},
@@ -5378,11 +5982,12 @@ def kirisleri_isle(
                 section_dimensions_ham = []
                 if section and ayar.olcek_modeli is not None:
                     try:
+                        note_unit = _kesit_notu_birimi(label_text)
                         section_width_ham = ayar.olcek_modeli.uzunluk_fizikseldan_hama(
-                            section[0], KESIT_NOTU_BIRIMI
+                            section[0], note_unit
                         )
                         section_dimensions_ham = [
-                            ayar.olcek_modeli.uzunluk_fizikseldan_hama(value, KESIT_NOTU_BIRIMI)
+                            ayar.olcek_modeli.uzunluk_fizikseldan_hama(value, note_unit)
                             for value in section
                         ]
                     except (ValueError, TypeError, OverflowError):
@@ -5398,6 +6003,10 @@ def kirisleri_isle(
                     "handle": str(entity.dxf.get("handle", "")),
                     "layer": str(entity.dxf.get("layer", "")),
                     "wcs": (float(point[0]), float(point[1])),
+                    # Middle of the text body: the insertion point is the
+                    # baseline; a label written inside a beam strip has its
+                    # body, not its baseline, on the strip centre (§38).
+                    "wcs_orta": _etiket_govde_ortasi(entity, point, height),
                     "height": height,
                     "section_width_ham": section_width_ham,
                     "section_dimensions_ham": section_dimensions_ham,
@@ -5449,14 +6058,14 @@ def kirisleri_isle(
                 "geometri": {
                     "durum": "KAPALI_AKS_SEMBOLU",
                     "kaynak_handlelar": list(source_handles),
-                    "gerekce": "Kaynak LINE çifti tekrarlanan aks etiketi taşıyan kapalı sembol çevriminin parçası; kiriş sınıflandırılmadı.",
+                    "gerekce": _m("Kaynak LINE çifti tekrarlanan aks etiketi taşıyan kapalı sembol çevriminin parçası; kiriş sınıflandırılmadı."),
                 },
                 "kaynak_etiket": {
                     "durum": "UYGULANMAZ_SEMBOL_CEVRIMI",
-                    "gerekce": "Aks etiketi kiriş etiketi olarak kullanılmadı.",
+                    "gerekce": _m("Aks etiketi kiriş etiketi olarak kullanılmadı."),
                     "ikinci_asama": {"durum": "UYGULANMAZ_SEMBOL_CEVRIMI", "oneriler": []},
                 },
-                "kesit_notu": {"durum": "UYGULANMAZ", "gerekce": "Kiriş adayı olarak sınıflandırılmadı."},
+                "kesit_notu": {"durum": "UYGULANMAZ", "gerekce": _m("Kiriş adayı olarak sınıflandırılmadı.")},
                 "fiziksel_kiris_dogrulandi": False,
             },
         })
@@ -5521,7 +6130,7 @@ def kirisleri_isle(
                 'kaynak_handle_guveni': 'DOGRULANDI' if source_ok else 'BELIRSIZ',
                 'guven': 'GEOMETRIK' if axis_valid and index < len(kaynaklar) and open_motif is None else 'BELIRSIZ'}
         if not axis_valid:
-            aday['siniflandirma_belirsizlik_gerekcesi'] = 'Eksen sonlu ve sıfırdan ayrılabilir bir uzunlukta doğrulanamadı.'
+            aday['siniflandirma_belirsizlik_gerekcesi'] = _m('Eksen sonlu ve sıfırdan ayrılabilir bir uzunlukta doğrulanamadı.')
         if open_motif is not None:
             aday.update({
                 'geometri_turu': 'TEKRAR_EDEN_ACIK_CEVRIM_ADAYI',
@@ -5543,16 +6152,16 @@ def kirisleri_isle(
         if open_motif is not None:
             sonuc.bulgular.append(Bulgu(
                 'KIRIS_TEKRAR_EDEN_ACIK_CEVRIM_BELIRSIZ', 'UYARI',
-                'Tekrarlanan açık kaynak çizim topolojisi nedeniyle aday kesin geometrik kiriş olarak sunulmadı; geometri ve handlelar korundu.',
+                _m('Tekrarlanan açık kaynak çizim topolojisi nedeniyle aday kesin geometrik kiriş olarak sunulmadı; geometri ve handlelar korundu.'),
                 konum=p, handle=beam_sources[0] if beam_sources else '',
                 detay={'kaynak_handleleri': beam_sources, 'topoloji_kaniti': open_motif},
             ))
         if not source_ok:
-            sonuc.bulgular.append(Bulgu('KAYNAK_HANDLE_BELIRSIZ', 'UYARI', 'Kiriş adayı kaynak handle ile güvenilir biçimde eşleştirilemedi.', konum=p, detay={'analiz_handle':beam_analysis}))
+            sonuc.bulgular.append(Bulgu('KAYNAK_HANDLE_BELIRSIZ', 'UYARI', _m('Kiriş adayı kaynak handle ile güvenilir biçimde eşleştirilemedi.'), konum=p, detay={'analiz_handle':beam_analysis}))
         if not axis_valid:
-            sonuc.bulgular.append(Bulgu('KIRIS_EKSEN_GEOMETRISI_GECERSIZ', 'UYARI', 'Geçersiz veya sayısal olarak ayırt edilemeyen eksen güvenilir geometri olarak raporlanmadı.', konum=p, handle=beam_sources[0] if beam_sources else '', detay={'kaynak_handleleri': beam_sources, 'analiz_handleleri': beam_analysis}))
+            sonuc.bulgular.append(Bulgu('KIRIS_EKSEN_GEOMETRISI_GECERSIZ', 'UYARI', _m('Geçersiz veya sayısal olarak ayırt edilemeyen eksen güvenilir geometri olarak raporlanmadı.'), konum=p, handle=beam_sources[0] if beam_sources else '', detay={'kaynak_handleleri': beam_sources, 'analiz_handleleri': beam_analysis}))
         if index >= len(kaynaklar):
-            sonuc.bulgular.append(Bulgu('KIRIS_POLIGON_BELIRSIZ', 'UYARI', 'Poligonun kiriş olduğu doğrulanamadı; aday olarak korundu.', konum=p, handle=poly_handle[index-len(kaynaklar)]))
+            sonuc.bulgular.append(Bulgu('KIRIS_POLIGON_BELIRSIZ', 'UYARI', _m('Poligonun kiriş olduğu doğrulanamadı; aday olarak korundu.'), konum=p, handle=poly_handle[index-len(kaynaklar)]))
 
     sonuc.eksenler = nihai
     tek = [(p,q) for p,q,_ in kalan]
@@ -5567,15 +6176,15 @@ def kirisleri_isle(
                                        'kaynak_handle_guveni':'DOGRULANDI' if source_ok else 'BELIRSIZ',
                                        'guven': 'BELIRSIZ'})
         if not source_ok:
-            sonuc.bulgular.append(Bulgu('KAYNAK_HANDLE_BELIRSIZ', 'UYARI', 'Kiriş adayı kaynak handle ile güvenilir biçimde eşleştirilemedi.', konum=p, detay={'analiz_handle':ahs}))
-        sonuc.bulgular.append(Bulgu('KIRIS_TEK_CIZGI_BELIRSIZ', 'UYARI', 'Tek çizginin kiriş olduğu doğrulanamadı; aday olarak korundu.', konum=p, handle=hs[0] if hs else '', detay={'kaynak_handle': hs}))
+            sonuc.bulgular.append(Bulgu('KAYNAK_HANDLE_BELIRSIZ', 'UYARI', _m('Kiriş adayı kaynak handle ile güvenilir biçimde eşleştirilemedi.'), konum=p, detay={'analiz_handle':ahs}))
+        sonuc.bulgular.append(Bulgu('KIRIS_TEK_CIZGI_BELIRSIZ', 'UYARI', _m('Tek çizginin kiriş olduğu doğrulanamadı; aday olarak korundu.'), konum=p, handle=hs[0] if hs else '', detay={'kaynak_handle': hs}))
 
     sonuc.aks_sembolleri.extend(symbol_candidates)
     for candidate in symbol_candidates:
         sonuc.bulgular.append(Bulgu(
             "KIRIS_KAPALI_AKS_SEMBOLU",
             "BILGI",
-            "Kaynak LINE çifti etiketli kapalı aks-balonu çevriminin parçası; kiriş adayı olarak sunulmadı.",
+            _m("Kaynak LINE çifti etiketli kapalı aks-balonu çevriminin parçası; kiriş adayı olarak sunulmadı."),
             konum=candidate["geometri"][0],
             handle=(candidate.get("kaynak_handle") or [""])[0],
             detay={"kaynak_handleleri": candidate.get("kaynak_handle", []),
@@ -5630,26 +6239,26 @@ def kirisleri_isle(
                           else "GEOMETRIK_CIFT" if candidate.get("guven") == "GEOMETRIK" else "BELIRSIZ"),
                 "kaynak_handlelar": list(candidate.get("kaynak_handle", [])),
                 "gerekce": (
-                    "Tekil LINE çifti tekrarlanan aks etiketi taşıyan kapalı sembol çevriminin kenarlarıdır; kiriş sınıflandırılmadı."
+                    _m("Tekil LINE çifti tekrarlanan aks etiketi taşıyan kapalı sembol çevriminin kenarlarıdır; kiriş sınıflandırılmadı.")
                     if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else
                     topology.get('gerekce', '') if topology else
-                    "Mevcut paralellik, genişlik ve örtüşme eşleştirmesi; fiziksel kiriş doğrulaması değildir."
+                    _m("Mevcut paralellik, genişlik ve örtüşme eşleştirmesi; fiziksel kiriş doğrulaması değildir.")
                     if candidate.get("guven") == "GEOMETRIK" else
-                    "Mevcut geometri tek başına çift sınır kanıtı sağlamadı."
+                    _m("Mevcut geometri tek başına çift sınır kanıtı sağlamadı.")
                 ),
             },
             "kaynak_etiket": {"durum": "UYGULANMAZ_SEMBOL_CEVRIMI" if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else "BELIRSIZ",
-                               "gerekce": "Kaynak çevrim içindeki tekrar eden aks etiketi beam etiketi olarak kullanılmadı." if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi."},
+                               "gerekce": _m("Kaynak çevrim içindeki tekrar eden aks etiketi beam etiketi olarak kullanılmadı.") if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else _m("Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.")},
             "kesit_notu": {"durum": "UYGULANMAZ" if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else "KONTROL_EDILEMEDI",
-                           "gerekce": "Kiriş adayı olarak sınıflandırılmadı." if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else "Tekil kaynak KZ etiketi ilişkisi kurulmadığı için kesit notu geometrik genişlikle karşılaştırılmadı."},
+                           "gerekce": _m("Kiriş adayı olarak sınıflandırılmadı.") if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else _m("Tekil kaynak KZ etiketi ilişkisi kurulmadığı için kesit notu geometrik genişlikle karşılaştırılmadı.")},
             "uc_destegi": {
                 **_uc_destegi_kaniti(p, q, merkezler),
                 "kontur_temas_adaylari": _tasiyici_kontur_temas_kaniti(
                     p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi
                 ),
                 "kontur_temas_semantigi": (
-                    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; "
-                    "fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz."
+                    _m("Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; "
+                    "fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz.")
                 ),
             },
             "fiziksel_kiris_dogrulandi": False,
@@ -5718,7 +6327,7 @@ def kirisleri_isle(
             Bulgu(
                 "KIRIS_KOLON_DISI_UC",
                 "BILGI",
-                f"{kolon_disi} kiriş ucu kolon merkezine bağlanmadı",
+                _mf("{0} kiriş ucu kolon merkezine bağlanmadı", kolon_disi),
             )
         )
 

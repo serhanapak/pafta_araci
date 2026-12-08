@@ -15,6 +15,7 @@ import math
 import re
 
 from ezdxf import bbox
+from pafta.dil import _m, _mf
 
 
 _NUMBER = re.compile(
@@ -163,12 +164,19 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
         # drawing-specific constant. Geometry must still form a full dimension
         # pattern below, so nearby structure lines alone are insufficient.
         radius = height * 48.0
-        ix0, ix1 = math.floor((tx - radius) / cell), math.floor((tx + radius) / cell)
-        iy0, iy1 = math.floor((ty - radius) / cell), math.floor((ty + radius) / cell)
-        local_ids = set(oversized)
-        for ix in range(ix0, ix1 + 1):
-            for iy in range(iy0, iy1 + 1):
-                local_ids.update(cells.get((ix, iy), ()))
+        query = ((tx - radius) / cell, (tx + radius) / cell, (ty - radius) / cell, (ty + radius) / cell)
+        if not all(math.isfinite(value) for value in query):
+            continue  # no finite search window: no dimension evidence for this text
+        ix0, ix1 = math.floor(query[0]), math.floor(query[1])
+        iy0, iy1 = math.floor(query[2]), math.floor(query[3])
+        if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) > 4096:
+            # Huge text height: scan all lines (the box test below decides).
+            local_ids = set(range(len(lines)))
+        else:
+            local_ids = set(oversized)
+            for ix in range(ix0, ix1 + 1):
+                for iy in range(iy0, iy1 + 1):
+                    local_ids.update(cells.get((ix, iy), ()))
         candidates = [lines[i] for i in local_ids
                       if _bbox_intersects(lines[i], tx - radius, ty - radius, tx + radius, ty + radius)
                       and lines[i]["length"] <= 2.0 * radius
@@ -283,8 +291,8 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
         "evidence": [asdict(item) for item in evidence],
         "scale_hypothesis_groups": scale_groups,
         "scale_grouping_note": (
-            "Groups use overlapping text-rounding intervals and distinct source geometry. "
-            "No mean is calculated; grouping is review support only, not calibration."
+            _m("Groups use overlapping text-rounding intervals and distinct source geometry. "
+            "No mean is calculated; grouping is review support only, not calibration.")
         ),
         "physical_scale_inferred": False,
         "physical_scale_verified": False,
@@ -295,8 +303,8 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
         "insunits_interpretation": _insunits_interpretation(doc, evidence),
         "dimlfac_metadata": _dimlfac_metadata(doc),
         "interpretation": (
-            "Exploded line/text geometry creates drawing-internal scale hypotheses only. "
-            "Independent physical references and region verification are still required."
+            _m("Exploded line/text geometry creates drawing-internal scale hypotheses only. "
+            "Independent physical references and region verification are still required.")
         ),
     }
 
@@ -665,7 +673,7 @@ def _empty(status):
         "unit_selection": None, "dimlfac_used_as_scale": False,
         "title_scale_used_as_scale": False,
         "insunits_code": None, "insunits_interpretation": "NOT_EVALUATED",
-        "interpretation": "No physical scale is inferred from this observation.",
+        "interpretation": _m("No physical scale is inferred from this observation."),
     }
 
 
@@ -729,8 +737,8 @@ def _insunits_interpretation(doc, evidence):
         "expected_raw_per_cm": expected,
         "candidate_comparisons": comparisons,
         "interpretation": (
-            "INSUNITS is a metadata hypothesis. Candidate comparisons can expose local agreement or conflict, "
-            "but cannot establish whether the header or the exploded annotation is physically correct."
+            _m("INSUNITS is a metadata hypothesis. Candidate comparisons can expose local agreement or conflict, "
+            "but cannot establish whether the header or the exploded annotation is physically correct.")
         ),
         "physical_scale_inferred": False,
     }

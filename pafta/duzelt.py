@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 import ezdxf
+from pafta.dil import _m, _mf
 
 
 def ayni_dosya_mi(yol1, yol2):
@@ -106,13 +107,13 @@ def guvenli_kaydet(doc, cikis_yolu, giris_yolu=None, yedekle=True):
                 doc.dxfversion = orijinal_surumu
 
         if not os.path.isfile(temp_path) or os.path.getsize(temp_path) == 0:
-            raise IOError("Geçici DXF dosyası oluşturulamadı veya boş.")
+            raise IOError(_m("Geçici DXF dosyası oluşturulamadı veya boş."))
 
         # Dosyanın gerçekten DXF olarak açılabildiğini doğrula.
         dogrulanan_doc = ezdxf.readfile(temp_path)
 
         if dogrulanan_doc is None:
-            raise IOError("Geçici DXF doğrulanamadı.")
+            raise IOError(_m("Geçici DXF doğrulanamadı."))
 
         # Hedefi ancak yeni dosya doğrulandıktan sonra yedekle.
         if yedek_gerekli:

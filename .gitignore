@@ -47,6 +47,8 @@ aks_kat.dxf
 *.dgn
 *.pdf
 *.png
+# demo screenshots for the README (generated from ornek_pafta/demo, no private data)
+!docs/gorseller/*.png
 *.jpg
 *.jpeg
 *.tif

@@ -17,7 +17,7 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
 
 - `$INSUNITS` ve çizim geometrisini birlikte değerlendirerek desteklenen (`mm`, `cm`, `m`) birimi seçmeye çalışır; kanıt yetersiz veya çelişkiliyse otomatik analizi durdurur. Kullanıcı tarafından verilen özel ölçek kalibrasyonu ayrı bir varsayımdır; fiziksel doğrulama sayılmaz. Eski R12 (`AC1009`) veya eksik tablolu DXF dosyalarını `AC1015` sürümüne kurtarabilir.
 - Farklı ofis standartlarındaki katman adlarını (`KOLON`, `COLUMN`, `z9-COL`, `STUP`, `KIRIS`, `BEAM`, `GREDA`, `PERDE`, `WALL`, `AKS`, `GRID` vb.) eşleştirir.
-- Açık kalmış kolon poligonlarını kapatır, üst üste binmiş mükerrer çizgileri eler, `CIRCLE` ve `INSERT` blok kolonlarını okur.
+- Uçları tolerans içinde birleşen açık kolon poligonlarını kapatır (uçları uzak olanlar açık kalır ve uyarı verilir), üst üste binmiş mükerrer çizgileri eler, `CIRCLE` ve `INSERT` blok kolonlarını okur.
 - Paralel çift kiriş çizgilerinden ve kapalı poligon kesitlerden kiriş merkez ekseni (`KIRIS_EKSEN`), perde poligonlarından perde ekseni (`PERDE_EKSEN`) üretir.
 - Kaynak çizimdeki desteklenen aks geometrilerini okur. Kaynak aks yoksa kolon merkezlerinden türetilen referansları ayrı ve doğrulanmamış olarak raporlar; bunları kaynak aks sayısına veya doğrulanmış açıklık hesabına katmaz.
 - **Ölçeği çizimin kendisinden okur.** Birçok pafta kağıt ölçeğinde çizilir (metre
@@ -31,6 +31,16 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
   başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
   analiz bölgesi olur.
+- **Yönetmelik profili** (`--yonetmelik`, arayüzde `Analiz → Yönetmelik`): `TBDY2018` (varsayılan) ya da
+  `EN1998-1` (deneysel). Profil yalnız perde tanımını ve minimum kolon ön taramasını, maddesiyle belirler:
+  TBDY 2018 7.6.1.2 (uzun kenar en az 6 × kalınlık), 7.3.1.1 (300 mm, dairesel 350 mm); EN 1998-1:2004 5.1.2
+  (perde: uzunluk/kalınlık 4'ten büyük), 5.5.1.2.2 (DCH kolon en az 250 mm). Kat yüksekliği ya da tasarım
+  kuvveti gerektiren maddeler değerlendirilmez. EN 1998-1 henüz bir Avrupa paftasıyla doğrulanmadı.
+- **Arayüz dili:** Türkçe, İngilizce ve Almanca (`de`; terimler [docs/terim_sozlugu.md](docs/terim_sozlugu.md),
+  ana dili Almanca olan bir mühendis henüz okumadı). Varsayılan sistem dilidir; `Görünüm → Dil / Language`
+  ile hemen değişir (açık çizim, görünüm ve bölge korunur; analizi yeniden çalıştırın) ya da `pafta-gui --dil en` / `SCA_DIL=de` ile seçilir. Motor
+  iletileri (gerekçe, bulgu) arayüzü izler: Türkçe ya da teknik İngilizce (Almanca arayüzde şimdilik
+  İngilizce). Komut satırı ve JSON rapor `SCA_MOTOR_DILI=en` verilmedikçe Türkçe kalır.
 - **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
   taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms,
   açılışta pencerenin en uzun donması 1,4 s (önce 4,8 s).
@@ -82,6 +92,15 @@ olmalıdır:
 pafta-temizle kaynak.dwg analiz.dxf --dwg-okuyucu acadsharp --birim mm
 ```
 
+Kağıt ölçeğinde çizilmiş paftada (metre cinsinden 1/50, inç başlık) analiz
+durur ve kolon kesit yazılarının gösterdiği ölçeği önerir. Öneriyi komut
+satırında açıkça kabul etmek için `--etiket-olcegi` eklenir; bu bir kullanıcı
+kalibrasyonudur, fiziksel doğrulama değildir:
+
+```bash
+pafta-temizle pafta.dwg analiz.dxf --dwg-okuyucu acadsharp --tek-plan --etiket-olcegi
+```
+
 Bu okuyucu varsayılan olarak etkin değildir. Yan süreç ve dağıtım seçenekleri,
 MIT lisansları ve kaynak commit bilgisi `pafta/dwg_sidecar/README.md` ile
 `pafta/dwg_sidecar/VERSION.md` içinde açıklanır. LibreDWG ile önceden DXF'e
@@ -126,10 +145,21 @@ Python API'sindeki `aks_etiket_katman_profili={"GRID_MAIN": ("GRID_SYMBOL", "GRI
 seçeneğiyle bu katman ilişkisi açıkça verilebilir. Varsayılan motor bu tür
 katman adı eşleşmelerini tahmin etmez.
 
+### Demo paftalar (özel veri yok)
+
+```bash
+python ornek_pafta/demo/uret.py   # dört kalıp planı: TR, IT, ES, SV çizim alışkanlıkları
+python ornek_pafta/demo/kos.py    # motoru çalıştırır, sonucu bilinen cevabın yanına yazar
+```
+
+Paftalar üretildiği için cevap bilinir (her birinde 18 kolon, 2 perde, 31 kiriş). Temiz çizimde davranışı
+gösterir, gerçek paftalardaki doğruluğu değil. Şu anki sonuç: TR ve IT tam; ES ve SV'de kolon ve kirişlerin
+hepsi bulunuyor, perdeler bulunmuyor (perde katmanı ve etiketi henüz tanınmıyor).
+
 ## Test
 
 ```bash
-pytest              # 768 birim ve sentetik regresyon testi (~22 s)
+pytest              # birim ve sentetik regresyon testleri (yaklaşık 1.450, ~30 s)
 pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri yoksa atlanır)
 ```
 
@@ -174,7 +204,7 @@ Açık birim seçimini destekleyen kanıt yetersizse de fiziksel ölçüler ve T
 ön taraması değerlendirilmez. Ham geometri analizi seçilen ölçek varsayımıyla
 sürebilir; eşleştirme toleransları da bu varsayıma bağlıdır.
 
-GUI'de `Analysis → Calibrate custom scale…` ile A ve B noktaları çizimden
+GUI'de `Analiz → Özel ölçek kalibrasyonu…` (İngilizce: `Analysis → Calibrate custom scale…`) ile A ve B noktaları çizimden
 seçilebilir; endpoint ve düz segment midpoint yakalamaları görünür kaynak
 geometriden yapılır. Bilinen fiziksel mesafe ve birimi kullanıcı sağlar.
 DIMENSION değerleri yalnızca incelenebilir ölçek önerileridir; metin override'ları

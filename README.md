@@ -14,6 +14,10 @@ mixed sheets with plans, sections and details on one page; plans pasted into
 blocks; mirrored and rotated blocks; headers that say `mm` while the geometry
 is in `cm`. Instead of guessing, SCA reports what it cannot establish.
 
+![SCA analysing a generated demo formwork plan: columns, walls and beams found, each row traced to its source entity](docs/gorseller/arayuz_demo_acik.png)
+
+*Desktop interface on a generated demo plan (no private data). Seven interface languages; light or dark work area.*
+
 > SCA is a drawing-review aid. It is **not** structural analysis software and
 > does not check code compliance or structural safety. Its TBDY 2018 (Turkish
 > seismic code) checks are conditional pre-screens on drawn geometry only.
@@ -91,7 +95,17 @@ DXF) and compared file by file. Region reports are checked to be identical
 across runs and Python hash seeds (a set-ordering defect was found and fixed
 this way).
 
-**4. Every real drawing on the machine (128 files).** Run as a new user
+**4. Generated plans with a known answer, stress and fuzzing (no private data).**
+Four demo formwork plans in Turkish, Italian, Spanish and Swedish drafting styles
+(`ornek_pafta/demo/`): the engine must find all 18 columns and 31 beams, and tie
+every beam label to its beam with an agreeing section note. The same plans are
+rotated (37°), moved to survey coordinates and wrapped in a rotated block; the
+answer must not change. Stress cases (100k entities, 20 000 block inserts, 1e7
+coordinates, corrupted and truncated files) must end with a result or a
+controlled stop, never a crash, and never touch the source file. The report
+shape is fixed by a JSON schema ([`docs/rapor_semasi_1.0.json`](docs/rapor_semasi_1.0.json)).
+
+**5. Every real drawing on the machine (128 files).** Run as a new user
 would (whole file, automatic), one file at a time. 0 crashes and 0 source
 changes. Before the label-scale work 13 files could be analysed; now 84
 (78 through a confirmed label-scale suggestion). Most of the other 44 are not
@@ -114,6 +128,8 @@ Full audit trail, including what failed and how it was fixed:
 | Full structural sheet G01 | 38k entities + 59k inside blocks | 38 s |
 | Full mixed sheet G02 | 155k entities + 91k inside blocks | 382 s (was > 58 min) |
 | One plan selected on G02 | same file, one floor region | 17 s (was 35 s) |
+| Desktop analysis of that plan (clean + axis pass) | same region | 25 s (was 31 s) |
+| Desktop analysis of one G01 plan (clean + axis pass) | one floor region | 11 s (was 14 s) |
 | Opening G02 in the viewer | DWG, 205k displayed entities | ~16 s; longest window freeze 1.4 s (was 4.8 s) |
 
 About a quarter of the full-sheet G02 time is DXF parsing in `ezdxf`. With
@@ -152,6 +168,10 @@ pafta-temizle plan.dxf result.dxf --birim cm --tek-plan
 
 # DWG through the optional ACadSharp reader (.NET 10 sidecar)
 pafta-temizle plan.dwg result.dxf --dwg-okuyucu acadsharp --birim mm
+
+# Paper-scale sheet (1/50 in paper metres, inch header): the run stops and
+# names the scale its column labels state; accept it explicitly
+pafta-temizle sheet.dwg result.dxf --dwg-okuyucu acadsharp --tek-plan --etiket-olcegi
 ```
 
 ```python
@@ -175,6 +195,37 @@ Measuring accuracy on your own drawing: mark ground truth in AutoCAD with
 [`tools/gt_isaretle.lsp`](tools/gt_isaretle.lsp), then run
 `tools/benchmark.py` ([guide](docs/ground_truth_rehberi.md), Turkish).
 
+Design-code profile (`--yonetmelik`, GUI `Analysis → Design code`): `TBDY2018`
+(default) or `EN1998-1` (experimental). The profile sets only the wall definition
+and the minimum-column prescreen, citing the clause: TBDY 2018 7.6.1.2 (long side
+at least 6 × thickness) and 7.3.1.1 (300 mm, circular 350 mm); EN 1998-1:2004
+5.1.2 (wall: length/thickness greater than 4) and 5.5.1.2.2 (DCH column at least
+250 mm). Clauses that need the storey height or design forces are not evaluated.
+EN 1998-1 has not been validated on a European sheet yet.
+
+The desktop interface (`pafta-gui`) is available in Turkish, English and German
+(`de`; terms in [docs/terim_sozlugu.md](docs/terim_sozlugu.md), not yet reviewed
+by a native-speaking engineer). It follows the system language; change it under
+`View → Language / Dil` (applies at once; the open drawing, view and region are kept, analysis results must be re-run) or per run with `pafta-gui --dil en`
+or `SCA_DIL=de`. Engine messages (reasons, findings) follow the interface: Turkish
+or technical English (German interface: English engine messages for now). The
+command line and JSON reports stay Turkish unless `SCA_MOTOR_DILI=en` is set.
+
+### Demo plans (no private data)
+
+```bash
+python ornek_pafta/demo/uret.py   # four formwork plans: TR, IT, ES, SV drafting conventions
+python ornek_pafta/demo/kos.py    # runs the engine and prints the result next to the known answer
+```
+
+The plans are generated, so the answer is known (18 columns, 2 walls, 31 beams each). They show
+behaviour on clean drafting, not accuracy on real sheets. Current result: all four complete (TR under the
+TBDY profile; IT, ES and SV under the experimental EN 1998-1 profile, which also reads the concrete-wall
+layer names `MUROS-HA` and `K-BETONGVAGG`; plain "wall" words such as `MUROS` or `VÄGG` stay out).
+Beam labels: Turkish families (`K`, `KB`, `NB`, `KZ`) always; Italian `T`, Spanish `V` and Swedish `B`
+labels (with millimetre section notes such as `300x600`) only under the experimental EN 1998-1 profile,
+so Turkish results cannot change (128 real sheets: 0 differences).
+
 ## Design
 
 ```
@@ -196,7 +247,9 @@ DXF / DWG ──► reader (ezdxf; ACadSharp sidecar for DWG)
 | `pafta/birim.py`, `pafta/kalibrasyon.py` | Unit evidence and explicit calibration |
 | `pafta/etiket_olcek.py` | Scale and column-layer suggestion from section labels |
 | `pafta/plan_bolge.py` | Titled floor plans in whole-project files |
-| `gui/app.py` | Qt viewer and analysis front end |
+| `gui/app.py` | Main window: menus, analysis runs, results table |
+| `gui/gorunum.py`, `gui/yukleme.py` | Drawing viewer (tiled layers, CAD view) and background loading |
+| `gui/bicim.py`, `gui/olcek_penceresi.py` | Result formatting and code names; scale calibration dialog |
 | `tools/benchmark.py` | Ground-truth matching (one-to-one, greedy by distance) |
 
 Principles applied throughout: every reported element carries its source
@@ -208,6 +261,9 @@ physical checks run only when the unit and the drawing scope are established.
 
 - Accuracy is measured on one holdout plan, columns and walls only. Beam
   accuracy is unmeasured.
+- European support is experimental: no hand-checked European sheet exists yet.
+  A fully mirrored plan (every outline with extrusion 0,0,-1) stops at the unit
+  gate unless the unit is given; with the unit the answer is correct.
 - Full mixed sheets without a region produce many uncertain beam candidates
   (sections and details are not plans); select a region or declare a single
   plan for per-floor results.
@@ -231,7 +287,7 @@ physical checks run only when the unit and the drawing scope are established.
 ## Tests
 
 ```bash
-pytest              # 768 unit and synthetic regression tests (~22 s)
+pytest              # unit, synthetic, demo, metamorphic and schema tests (about 1,520, ~35 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~5 min)
 ```
 
@@ -252,5 +308,6 @@ repository.
 
 ## License
 
-No distribution license has been chosen for the project code yet. ACadSharp
-and CSUtilities (MIT) notices are kept under `pafta/dwg_sidecar/vendor/`.
+MIT (see `LICENSE`). Third-party components and their licenses (Qt/PySide6 under
+LGPL-3.0, ezdxf, ACadSharp and CSUtilities under MIT) are listed in
+`lisanslar/THIRD_PARTY_NOTICES.md`; the packaged program carries these texts.

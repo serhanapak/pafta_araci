@@ -27,6 +27,7 @@ from dataclasses import dataclass
 import math
 import re
 import statistics
+import unicodedata
 
 from ezdxf import bbox as ezbbox
 
@@ -34,11 +35,22 @@ _TUR_KELIMELERI = (
     # Checked first: "A-A TEMEL KESITI" is a section, not a foundation plan.
     ("DIGER", ("DRENAJ", "MAKINE", "TESISAT", "DONATI", "TABLO", "DETAY", "DETAIL", "KESIT",
                "SECTION", "GORUNUS", "SCHEDULE", "MIMARI", "CATI", "MERDIVEN", "APLIKASYON",
-               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET", "METRAJ")),
+               "YIRTIK", "SEHIM", "VAZIYET", "YERLESIM", "ANTET", "METRAJ",
+               # es / it / de / fr. Tables only by their column-schedule name:
+               # "CUADRO DE CARACTERISTICAS" is a material table on plan sheets.
+               "CUADRO DE PILARES", "DESPIECE", "DETALLE", "SECCION", "ALZADO",
+               "TABELLA PILASTRI", "DETTAGLI", "SEZIONE", "ARMATURA",
+               "STUTZENTABELLE", "SCHNITT", "BEWEHRUNG",
+               "TABLEAU DES POTEAUX", "COUPE", "FERRAILLAGE")),
     ("KALIP", ("KALIP", "FORMWORK", "STRUCTURAL PLAN", "KAT PLANI", "TEMEL PLANI",
-               "FOUNDATION PLAN", "RADYE")),
+               "FOUNDATION PLAN", "RADYE",
+               "FORJADO", "ENCOFRADO", "CIMENTACION",
+               "CARPENTERIA", "FONDAZION",
+               "SCHALPLAN", "FUNDAMENTPLAN",
+               "COFFRAGE", "FONDATION")),
 )
-_PLAN_KELIMESI = re.compile(r"\bPLANI?\b")
+# A title naming a plan: TR PLAN/PLANI, es PLANTA, it PIANTA, de ...PLAN / GRUNDRISS.
+_PLAN_KELIMESI = re.compile(r"\bPLANI?\b|\bPLANTA\b|\bPIANTA\b|PLAN\b|\bGRUNDRISS")
 # Widening of a region around its columns, as a share of its size.
 _PAY = 0.12
 
@@ -60,7 +72,9 @@ class PlanBolgesi:
 
 
 def _sade(metin: str) -> str:
-    return metin.translate(str.maketrans("İIıÇçĞğÖöŞşÜü", "IIICCGGOOSSUU")).upper()
+    ust = metin.translate(str.maketrans("İIıÇçĞğÖöŞşÜü", "IIICCGGOOSSUU")).upper()
+    # Other accents (es SECCIÓN, fr DÉTAIL, de ß stays): drop combining marks.
+    return "".join(c for c in unicodedata.normalize("NFKD", ust) if not unicodedata.combining(c))
 
 
 def baslik_turu(baslik: str | None) -> str | None:
@@ -92,6 +106,9 @@ def _yukseklik(e) -> float:
         return 0.0
 
 
+_NOT_BASI = re.compile(r"^\s*(\*|NOT\b|NOT:|NOTA\b|NOTE\b|NOTES\b|NOTAS\b|HINWEIS)")
+
+
 def _basliklar(msp):
     yazilar = []
     for e in msp.query("TEXT MTEXT"):
@@ -106,6 +123,10 @@ def _basliklar(msp):
     sonuc = []
     for x, y, h, metin in yazilar:
         if h < 1.2 * medyan or len(metin) > 90:
+            continue
+        # Notes are not titles ("* El forjado lleva los negativos indicados en
+        # el plano de planta" on E06, "NOT: ..."), even when they name a plan.
+        if _NOT_BASI.match(_sade(metin)):
             continue
         tur = baslik_turu(metin)
         if tur is None and not _PLAN_KELIMESI.search(_sade(metin)):
@@ -135,6 +156,17 @@ def _kolonlar(msp, kolon_katmanlari):
                     yield b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
         except Exception:  # noqa: BLE001
             continue
+    # Four separate LINEs: Sta4CAD pen-layer sheets draw every column this
+    # way and have no polyline (docs §37).
+    try:
+        from pafta.kolon import _dikdortgen_line_donguleri
+        katmanlar = {e.dxf.layer for e in msp.query("LINE") if e.dxf.layer.upper() in kat}
+        for pts, *_r in _dikdortgen_line_donguleri(msp, katmanlar) if katmanlar else ():
+            xs = [float(p[0]) for p in pts]
+            ys = [float(p[1]) for p in pts]
+            yield min(xs), min(ys), max(xs), max(ys)
+    except Exception:  # noqa: BLE001 - optional evidence
+        return
 
 
 def _ata(kolonlar, basliklar, adaylar) -> dict[int, list]:
@@ -189,11 +221,27 @@ def _kutu(ks):
     return (min(k[0] for k in ks), min(k[1] for k in ks), max(k[2] for k in ks), max(k[3] for k in ks))
 
 
+def _etiket_kolon_katmani(doc) -> tuple:
+    try:
+        from pafta.etiket_olcek import etiket_olcek_onerisi
+        oneri = etiket_olcek_onerisi(doc)
+    except Exception:  # noqa: BLE001 - a hint must never block region finding
+        return ()
+    return (oneri.kolon_katmani,) if oneri.durum == "ONERI" and oneri.kolon_katmani else ()
+
+
 def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
     """One region per titled drawing that has columns above its title."""
     msp = doc.modelspace()
     basliklar = _basliklar(msp)
     kolonlar = [k for k in _kolonlar(msp, kolon_katmanlari) if all(map(math.isfinite, k))]
+    if basliklar and not kolonlar:
+        # No shape on a column-named layer (pen-layer sheets): the layer the
+        # sheet's own column labels point to. Never replaces a named layer
+        # that has shapes (docs §37).
+        etiket_katmani = _etiket_kolon_katmani(doc)
+        if etiket_katmani:
+            kolonlar = [k for k in _kolonlar(msp, etiket_katmani) if all(map(math.isfinite, k))]
     if not basliklar or not kolonlar:
         return []
     # First pass: formwork-plan titles only. A column inside one of those

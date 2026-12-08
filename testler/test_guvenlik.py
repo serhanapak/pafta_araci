@@ -2,8 +2,8 @@ import os
 from pathlib import Path
 import ezdxf
 
-from temizle import temizle
-from aks import aks_uret
+from pafta.cli_temizle import temizle
+from pafta.cli_aks import aks_uret
 from pafta.duzelt import guvenli_kaydet, ayni_dosya_mi, yedek_al
 
 

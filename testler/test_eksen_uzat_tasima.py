@@ -5,7 +5,7 @@ Sınırda eşit uzaklık, koordinat ofsetinden bağımsız aynı kararı vermeli
 """
 import pytest
 
-from ortak import eksen_uzat
+from pafta.ortak import eksen_uzat
 
 # Values captured from the real run (taban); the translated run produced a
 # centre 1.07e-4 further from the axis (10.0000529 vs 9.9999458).
@@ -34,7 +34,7 @@ def test_tolerans_disindaki_merkez_yine_reddedilir():
 
 @pytest.mark.parametrize("ofset", [(370000.0, -210000.0), (1e6, -1e6), (-5e5, 2.5e5)])
 def test_kolon_merkezi_ve_alani_tasimada_kaymaz(ofset):
-    from ortak import merkez
+    from pafta.ortak import merkez
     from pafta.kolon import poligon_alani
     kare = [(-15157.65, -30524.34), (-15107.65, -30524.34), (-15107.65, -30474.34), (-15157.65, -30474.34)]
     tasinmis = [(x + ofset[0], y + ofset[1]) for x, y in kare]

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 import ezdxf
 from ezdxf import bbox
 from ezdxf.addons import Importer
+from pafta.dil import _m, _mf
 
 
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
@@ -174,11 +175,11 @@ def bolge_dogrula(bolge):
     try:
         values = tuple(float(x) for x in bolge)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Analiz bölgesi dört sonlu koordinat içermeli") from exc
+        raise ValueError(_m("Analiz bölgesi dört sonlu koordinat içermeli")) from exc
     if len(values) != 4 or not all(math.isfinite(x) for x in values):
-        raise ValueError("Analiz bölgesi dört sonlu koordinat içermeli")
+        raise ValueError(_m("Analiz bölgesi dört sonlu koordinat içermeli"))
     if values[0] >= values[2] or values[1] >= values[3]:
-        raise ValueError("Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı")
+        raise ValueError(_m("Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı"))
     return values
 
 
@@ -273,6 +274,13 @@ def _kesin_disarida(entity, typ, xmin, ymin, xmax, ymax) -> bool:
     return x1 < xmin or x0 > xmax or y1 < ymin or y0 > ymax
 
 
+class _Nokta:
+    __slots__ = ("x", "y")
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+
 def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
     """Tam içerme: kesişen, hesaplanamayan ve desteklenmeyen nesneler dışlanır."""
     xmin, ymin, xmax, ymax = bolge
@@ -352,12 +360,20 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             discard(entity, "tamamen_disarida", parent)
             return
         try:
-            bounds = bbox.extents([entity], fast=True)
-            if not bounds.has_data:
-                raise ValueError("sınır yok")
-            lo, hi = bounds.extmin, bounds.extmax
+            if typ == "LINE":
+                # Same numbers as bbox.extents([line], fast=True) (checked on
+                # 20 000 random lines incl. thickness and (0,0,-1) extrusion),
+                # without disassembling: 377 928 calls cost 36 s on G02.
+                s, t = entity.dxf.start, entity.dxf.end
+                lo = _Nokta(min(s.x, t.x), min(s.y, t.y))
+                hi = _Nokta(max(s.x, t.x), max(s.y, t.y))
+            else:
+                bounds = bbox.extents([entity], fast=True)
+                if not bounds.has_data:
+                    raise ValueError(_m("sınır yok"))
+                lo, hi = bounds.extmin, bounds.extmax
             if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
-                raise ValueError("sınır sonlu değil")
+                raise ValueError(_m("sınır sonlu değil"))
         except Exception:
             discard(entity, "sinir_hesaplanamadi", parent)
             return
@@ -557,9 +573,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                     "kopyalanan_dimstyle_bloklari": sorted(imported_dimstyle_blocks),
                     "kopyalanan_header_degiskenleri": [name for name in copied_headers if name in doc.header],
                     "aktarilmayan_bilgiler": [
-                        "XDATA ve özel nesne dictionary ilişkilerinin tamamı garanti edilmez",
-                        "XCLIP içeren INSERT bölgede çözülmez; iç içe INSERT en fazla 16 seviye açılır",
-                        "Modelspace dışındaki layout ve çizim yöneticisi metadata'sı kopyalanmaz",
+                        _m("XDATA ve özel nesne dictionary ilişkilerinin tamamı garanti edilmez"),
+                        _m("XCLIP içeren INSERT bölgede çözülmez; iç içe INSERT en fazla 16 seviye açılır"),
+                        _m("Modelspace dışındaki layout ve çizim yöneticisi metadata'sı kopyalanmaz"),
                     ]}
 
 

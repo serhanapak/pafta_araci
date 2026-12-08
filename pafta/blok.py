@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from collections import Counter
 
 from pafta.hata import Bulgu
+from pafta.dil import _m, _mf
 
 
 @dataclass
@@ -39,7 +40,7 @@ def blok_tani(doc):
                 Bulgu(
                     "BLOK_SIFIR_OLCEK",
                     "HATA",
-                    f"{ad} bloğunda sıfır ölçek bulundu.",
+                    _mf("{0} bloğunda sıfır ölçek bulundu.", ad),
                     handle=handle
                 )
             )
@@ -54,13 +55,13 @@ def blok_tani(doc):
             aci.setdefault(ad, []).append(handle)
 
     for kod, grup, metin in (
-        ("BLOK_NEGATIF_OLCEK", ayna, "aynalanmış (negatif ölçekli) yerleşim"),
-        ("BLOK_DONUS_ACISI", aci, "0–360° dışı dönüş açısı"),
+        ("BLOK_NEGATIF_OLCEK", ayna, _m("aynalanmış (negatif ölçekli) yerleşim")),
+        ("BLOK_DONUS_ACISI", aci, _m("0–360° dışı dönüş açısı")),
     ):
         for ad, handles in grup.items():
             sonuc.bulgular.append(Bulgu(
                 kod, "BILGI",
-                f"{ad} bloğunda {len(handles)} {metin}; geometri dönüşümle doğru okunur.",
+                _mf("{0} bloğunda {1} {2}; geometri dönüşümle doğru okunur.", ad, len(handles), metin),
                 handle=handles[0],
                 detay={"adet": len(handles), "handlelar": handles[:50]},
             ))

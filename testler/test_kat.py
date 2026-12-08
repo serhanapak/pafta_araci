@@ -3,7 +3,7 @@ import math
 import ezdxf
 import pytest
 
-from ortak import (AKS_KATMAN, KIRIS_KATMAN, KOLON_KATMAN, katmandakiler,
+from pafta.ortak import (AKS_KATMAN, KIRIS_KATMAN, KOLON_KATMAN, katmandakiler,
                    kose_listesi, merkez)
 
 

@@ -10,16 +10,56 @@ from pafta.isaret import (
     ISARET_PERDE_EKSEN,
     ISARET_HATA,
 )
+from pafta.dil import _m, _mf
 
 
 KATEGORILER = ("KOLON", "KIRIS", "AKS", "PERDE")
 
+# Structural-drawing vocabulary of the target languages (TR + EU). Terms are
+# whole tokens of the normalised layer name (accents removed: STÜTZE ->
+# STUTZE). Sources and verification status: docs/terim_sozlugu.md, section
+# "Katman adı sözlüğü". Words for any wall (es MURO, de WAND) are left out:
+# on the 128-sheet benchmark MUROS / AR-MUROS were architectural walls.
 ESLESMELER = {
-    "KOLON": ("KOLON", "KOLONLAR", "SUTUN", "SUTUNLAR", "COLUMN", "COLUMNS", "COLUMNA", "COLUMNAS", "STUP", "POTEAU"),
-    "KIRIS": ("KIRIS", "BEAM", "BEAMS", "KIRISLER", "VIGA", "VIGAS", "GREDA", "GREDE", "POUTRE"),
-    "AKS": ("AKS", "AXIS", "GRID", "GRIDS", "AXE", "AXES", "EJE", "EJES"),
-    "PERDE": ("PERDE", "SHEARWALL", "SHEAR_WALL", "WALL", "ZID", "VOILE"),
+    "KOLON": ("KOLON", "KOLONLAR", "SUTUN", "SUTUNLAR", "COLUMN", "COLUMNS",
+              "COLUMNA", "COLUMNAS",            # es (Latin America), es
+              "PILAR", "PILARES",               # es (Spain), pt
+              "PILASTRO", "PILASTRI",           # it
+              "STUTZE", "STUTZEN",              # de (Stütze)
+              "POTEAU", "POTEAUX",              # fr
+              "STUP",                           # hr/sr
+              "PELARE", "PELARNA"),             # sv (pelare)
+    "KIRIS": ("KIRIS", "BEAM", "BEAMS", "KIRISLER",
+              "VIGA", "VIGAS",                  # es, pt
+              "TRAVE", "TRAVI",                 # it
+              "BALKEN", "UNTERZUG", "UNTERZUGE",  # de (Balken, Unterzug)
+              "POUTRE", "POUTRES",              # fr
+              "GREDA", "GREDE",                 # hr/sr
+              "BALK", "BALKAR"),                # sv (balk), also nl
+    "AKS": ("AKS", "AXIS", "GRID", "GRIDS", "AXE", "AXES", "EJE", "EJES",
+            "ACHSE", "ACHSEN",                  # de
+            "ASSE", "ASSI",                     # it
+            "EIXO", "EIXOS",                    # pt
+            "AXEL", "AXLAR", "AXELSYSTEM"),     # sv (axel, axlar); not checked on a real Swedish sheet
+    "PERDE": ("PERDE", "SHEARWALL", "SHEAR_WALL", "WALL",
+              "PANTALLA", "PANTALLAS",          # es (muro: any wall, not used)
+              "SETTO", "SETTI",                 # it
+              "VOILE", "VOILES",                # fr
+              "ZID"),                           # hr/sr
+    # sv "vägg" is any wall (like es "muro"): not used for the wall layer.
 }
+
+# EN 1998-1 profile only: layer names that say "reinforced-concrete wall",
+# not just "wall" (sv vägg / es muro name any wall and stay out). Gated so
+# that Turkish results cannot change.
+AB_PERDE_ESLESMELERI = ("BETONGVAGG", "BETONGVAGGAR")      # sv betongvägg
+AB_PERDE_BILESIK = (("MURO", "MUROS"), ("HA",))           # es muro + HA (hormigón armado)
+
+
+def _avrupa_profili():
+    from pafta import yonetmelik
+    return yonetmelik.aktif().kod == "EN1998-1"
+
 
 TAM_ESLESME = {
     "KOLON": ("COL", "COLS"),
@@ -36,7 +76,33 @@ GORUNUS_EKLERI = {
     "ESTRIBO", "ESTRIBOS", "STIRRUP", "STIRRUPS",
     "GOR", "GORUNUS", "DONATI", "DONATISI", "ETRIYE", "REBAR", "REINFORCEMENT",
     "TEXT", "TEXTO", "LABEL", "LABELS", "ETIKET", "ETIKETLER", "SIMBOLO", "SYMBOL",
+    # it / de / fr view and annotation words
+    "SEZIONE", "SEZIONI", "DETTAGLIO", "DETTAGLI", "ARMATURA", "ARMATURE", "STAFFE", "TESTO",
+    "SCHNITT", "SCHNITTE", "ANSICHT", "BEWEHRUNG", "BUGEL",
+    "COUPE", "COUPES", "FERRAILLAGE", "CADRES", "TEXTE",
 }
+# Section and detail views: drawn at their own scale, so shapes there are no
+# evidence of the plan scale (etiket_olcek). Narrower than GORUNUS_EKLERI on
+# purpose: Turkish pen layers such as "GOR 02" also carry plan geometry.
+# SEC/SECC/SECT: CYPECAD SEC_CONTORNOS, SEC_DIM_VIGA.
+KESIT_DETAY_ANAHTARLARI = {
+    "SEC", "SECC", "SECT", "KESIT", "KESITLER", "DETAY", "DETAYLAR",
+    "SECTION", "SECTIONS", "DETAIL", "DETAILS", "ELEVATION", "ELEVATIONS",
+    "SECCION", "SECCIONES", "CORTE", "CORTES", "DETALLE", "DETALLES", "ALZADO",
+    "SEZIONE", "SEZIONI", "DETTAGLIO", "DETTAGLI",
+    "SCHNITT", "SCHNITTE", "ANSICHT",
+    "COUPE", "COUPES",
+}
+_KESIT_DETAY_ONEKLERI = ("DET", "SECCION", "SECTION", "ELEVACION", "ELEVATION", "CORTE")
+
+
+def kesit_detay_katmani_mi(ad):
+    """True when a layer name marks a section, detail or elevation view."""
+    tokens = set(re.findall(r"[A-Z0-9]+", normalize(ad)))
+    return bool(tokens & KESIT_DETAY_ANAHTARLARI) or any(
+        t.startswith(_KESIT_DETAY_ONEKLERI) for t in tokens)
+
+
 KIRIS_GRAFIK_EKLERI = {"LLENA", "LLENO", "HATCH", "FILL", "FILLED", "TARAMA"}
 KOLON_GRAFIK_EKLERI = {"LLENA", "LLENO", "HATCH", "FILL", "FILLED", "TARAMA"}
 AKS_ANOTASYON_EKLERI = {
@@ -118,6 +184,12 @@ def _siniflandir(ad):
                 bulunan.append(kategori)
                 break
 
+    if "PERDE" not in bulunan and "EKSEN" not in parcalar and _avrupa_profili():
+        duvar, beton = AB_PERDE_BILESIK
+        if (any(p in AB_PERDE_ESLESMELERI for p in parcalar)
+                or (any(p in duvar for p in parcalar) and any(p in beton for p in parcalar))):
+            bulunan.append("PERDE")
+
     return bulunan
 
 
@@ -125,7 +197,11 @@ def _katman_baglam(ad, kategoriler):
     """Return contextual reason when a name is annotation/view-only or ambiguous."""
     tokens = set(re.findall(r"[A-Z0-9]+", normalize(ad)))
     structural = set(kategoriler) & {"KOLON", "KIRIS", "PERDE"}
-    view_tokens = tokens & GORUNUS_EKLERI
+    # SEC/SECC/SECT: CYPECAD section layers (SEC_DIM_PILAR holds section
+    # dimension geometry, not plan columns). 0 layers changed on 128 sheets.
+    # ARM: CYPECAD reinforcement layers (ARM_DENTRO_VIGA held beam rebar and
+    # was taken as a beam layer on E06). 0 layers changed on 128 sheets.
+    view_tokens = tokens & (GORUNUS_EKLERI | {"SEC", "SECC", "SECT", "ARM"})
     view_tokens.update(token for token in tokens
                        if token.startswith(("DET", "DETAIL", "SECCION", "SECTION", "ELEVACION", "ELEVATION", "CORTE")))
     if structural and view_tokens:
@@ -208,12 +284,12 @@ def katman_tani(doc, secimler=None):
     for kategori, adlar in secimler.items():
         kategori = kategori.upper()
         if kategori not in KATEGORILER:
-            raise ValueError(f"Bilinmeyen kategori: {kategori}")
+            raise ValueError(_mf("Bilinmeyen kategori: {0}", kategori))
         if isinstance(adlar, str):
             adlar = [adlar]
         for ad in adlar:
             if ad not in mevcut:
-                raise ValueError(f"DXF içinde katman bulunamadı: {ad}")
+                raise ValueError(_mf("DXF içinde katman bulunamadı: {0}", ad))
             secilmis.setdefault(ad, []).append(kategori)
 
     for ad in mevcut:
@@ -237,7 +313,7 @@ def katman_tani(doc, secimler=None):
             sonuc.tanimsiz.append(ad)
             sonuc.bulgular.append(Bulgu(
                 "KATMAN_BAGLAMI_BELIRSIZ", "UYARI",
-                f"{ad} adı {kind.lower()} bağlamına işaret ediyor; otomatik geometri katmanı seçilmedi.",
+                _mf("{0} adı {1} bağlamına işaret ediyor; otomatik geometri katmanı seçilmedi.", ad, kind.lower()),
                 detay={"katman": ad, "ad_kategorileri": kategoriler, "baglam": kind,
                        "baglam_anahtarlari": tokens},
             ))
@@ -248,10 +324,10 @@ def katman_tani(doc, secimler=None):
             sonuc.tanimsiz.append(ad)
             sonuc.bulgular.append(Bulgu(
                 "KATMAN_YALNIZ_ANOTASYON", "UYARI",
-                f"{ad} katmanında yalnız metin/ölçülendirme nesneleri var; otomatik geometri katmanı seçilmedi.",
+                _mf("{0} katmanında yalnız metin/ölçülendirme nesneleri var; otomatik geometri katmanı seçilmedi.", ad),
                 detay={"katman": ad, "ad_kategorileri": kategoriler,
                        "kaynak_turler": sorted(turler[ad]),
-                       "neden": "katman adı geometri nesnesi varlığını kanıtlamaz"},
+                       "neden": _m("katman adı geometri nesnesi varlığını kanıtlamaz")},
             ))
             continue
 
@@ -259,9 +335,9 @@ def katman_tani(doc, secimler=None):
             sonuc.tanimsiz.append(ad)
             sonuc.bulgular.append(Bulgu(
                 "KATMAN_ADAYI_BELIRSIZ", "UYARI",
-                f"{ad} kirişle ilişkili olabilir; katman adı tek başına otomatik seçim için yeterli değil.",
+                _mf("{0} kirişle ilişkili olabilir; katman adı tek başına otomatik seçim için yeterli değil.", ad),
                 detay={"katman": ad, "kategori_adayi": "KIRIS",
-                       "neden": "CADENA/CADENAS katmanının bağ kirişi, zincir veya başka çizim semantiği olduğu ayırt edilemedi"},
+                       "neden": _m("CADENA/CADENAS katmanının bağ kirişi, zincir veya başka çizim semantiği olduğu ayırt edilemedi")},
             ))
             continue
 
@@ -272,7 +348,7 @@ def katman_tani(doc, secimler=None):
                 Bulgu(
                     "KATMAN_BELIRSIZ",
                     "UYARI",
-                    f"{ad} birden fazla kategoriyle eşleşiyor: {', '.join(kategoriler)}",
+                    _mf("{0} birden fazla kategoriyle eşleşiyor: {1}", ad, ', '.join(kategoriler)),
                 )
             )
             sonuc.tanimsiz.append(ad)
@@ -285,7 +361,7 @@ def katman_tani(doc, secimler=None):
             Bulgu(
                 "KATMAN_TANIMSIZ",
                 "BILGI",
-                f"{len(sonuc.tanimsiz)} katman otomatik tanınamadı.",
+                _mf("{0} katman otomatik tanınamadı.", len(sonuc.tanimsiz)),
             )
         )
 
@@ -295,7 +371,7 @@ def katman_tani(doc, secimler=None):
                 Bulgu(
                     f"{kategori}_KATMANI_BULUNAMADI",
                     "UYARI",
-                    f"{kategori} kategorisinde tanınan katman yok.",
+                    _mf("{0} kategorisinde tanınan katman yok.", kategori),
                 )
             )
 

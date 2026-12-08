@@ -1,0 +1,206 @@
+# SCA yol haritası — "vaat ettiği yerde kusursuz" hedefi
+
+Son güncelleme: 2026-12-08 (dal `gt/h01-olcum`, son commit'e bak). Paftalar yalnız kodla anılır.
+Her işi bitirince burada `[x]` yap, tarih ve § numarası ekle. Kurallar: `AGENTS.md`.
+
+**Hedef tanımı.** Program iddia ettiği her şeyi ölçülmüş olarak yapar: GT'li paftalarda dikey
+eleman ve sınıf hatasız; emin olmadığı yerde durur ve nedenini söyler; kaynak dosyaya dokunmaz;
+TR ve AB paftalarında, üç dilde, kurulumu tek tıkla çalışır. "Yüzde 100" bir sayı değil, bu
+listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
+
+## Durum özeti (2026-12-07)
+| Alan | Durum | Kanıt |
+|---|---|---|
+| TR kolon/perde | GT'li 2 paftada hatasız (H01 38/38, P047 25/25) | §25, §27–§28 |
+| TR kiriş | yardımcı düzey; H01 ham 53 doğru / 24 yanlış / 1 kaçan | §25 (yanlılık notu) |
+| 128 pafta | 84 analiz, 44 doğru durma (kat planı değil), 0 kaynak değişimi | §24, §29 |
+| AB paftaları | İspanya 4 kat planında betonarme kolon 67/67, yanlış 0 (yazar etiketleriyle; birim kullanıcıdan); artık saf holdout değil | §30–§35 |
+| EN 1998-1 profili | maddeler resmî metinden; Avrupa GT'si yok → deneysel | `pafta/yonetmelik.py` |
+| Arayüz | TR/EN/DE/FR/IT/ES/SV, dil anında değişir; canlı çökme taraması temiz | §29, commit b051743 |
+| Dağıtım | yok (kaynaktan çalışıyor) | — |
+
+## P0: doğruluk ve ölçüm (bunlar olmadan iddia yok)
+- [~] (2026-12-07, §35: kolonlar yazar etiketleriyle ölçüldü; kiriş ve yeni AB holdout kaldı) **E04–E10 GT'si.** Her pafta için kat planındaki kolon sayısı ve ölçüleri. Bağımsız kaynaklar:
+  plandaki `PILAR_REF` etiketleri (P1…Pn), aynı projenin kolon tablosu (E08/E10, "CUADRO DE
+  PILARES"). Kullanıcıya şüpheli yeri kelimeyle tarif et (LISP yok). Kabul: GT dosyası
+  `dogrulama/eurocode_aday_20261207/gt_*.json`, sonuç tablosu §'de.
+- [x] (2026-12-07, §31) **E04: etiket ölçeği kesit detayı katmanını seçiyor** (`SEC_CONTORNOS`, kesit konturları).
+  Kolon katmanı `PILAR_RECT` varken plan katmanı tercih edilmeli ya da öneri reddedilmeli.
+  `SEC` kısaltması görünüş eki değil; eklemek 128 paftada ölçülmeli. Kabul: E04 plan kolonlarını
+  `PILAR_RECT`'ten okur; 128 pafta etkisi açıklanmış.
+- [x] (2026-12-07, §34: açıklar, birim seçmez) **Birim kapısı LINE döngüsü kolonları saymıyor (§33).** CYPECAD (İspanya) paftalarında bütün kolonlar
+  dört LINE; kanıt 0 → hep durur. Yapılacak: `_birim_kanitlari`'na `_dikdortgen_line_donguleri`
+  dikdörtgenlerini kaynak türü ayrı ("line_loop") olarak ekle; aynı geometrinin polyline'ı varsa çift
+  sayma (`_ayni_fiziksel_geometri`). Önce eski/yeni `birim_tahmin` sonucunu 128 + E04–E10'da
+  karşılaştır (bkz. `$CLAUDE_JOB_DIR` betik kalıbı: her pafta bir kez okunur, iki modül çağrılır).
+  Kabul: TR paftalarında birim kararı değişmez ya da her değişiklik açıklanır; E07/E09 (100 mm sembol
+  kare) hâlâ durur ya da "kolonlar sembol gibi" der, 10 cm kolon RAPORLAMAZ; E04/E06 birimi doğru.
+  Aynı işte: `SEC_DIM_PILAR` gibi kesit ölçü katmanları otomatik KOLON seçilmesin (SEC'i
+  `_katman_baglam`'a eklemenin 128 pafta etkisini ölç).
+- [x] (2026-12-07, §34: ileti ölçüyü üç birimle söyler) **Sembol kolonlar (E07/E09):** kolonlar 100×100 mm kare, gerçek ölçüler kolon tablosunda.
+  Motor doğru duruyor ama nedeni kullanıcıya açık söylenmeli ("kolonlar sembolik çizilmiş, ölçü
+  tablosu …"). Kabul: durma iletisinde bu neden; test.
+- [x] (2026-12-07, §32) **Pafta türü ipucu İspanyolca başlıklarla:** "CUADRO DE PILARES", "DESPIECE", "ARMADO" gibi
+  başlıklar kat planı olmadığını göstermeli (E08/E10 şu an tablo kesitlerini kolon sayıyor). §21'deki
+  mekanizmayı genişlet; it/de/fr karşılıkları ("Stützentabelle", "tableau des poteaux"…) da.
+  Kabul: E08/E10 "kat planı değil" uyarısı; 128 pafta etkisi 0 ya da açıklanmış.
+- [~] (2026-12-07, §36) **Yeni bağımsız TR holdout** T01–T18 ölçüldü (ayarsız). GT henüz yok: yazarın
+  S/K etiketleriyle karşılaştırılacak; kullanıcıdan şüpheli yerler kelimeyle.
+- [~] (2026-12-07, §37: kolon 62/62, kiriş etiket eşleşmesi 44/60; açıklar §37 sonunda) **Kalem katmanlı TR paftaları (§36).** Katmanlar PENC2/PENC3/OLCU; KOLON/KIRIS
+  katmanı bulunamıyor → plan yok, kiriş 0. Yapılacak: yazarın etiketleri (S12 (35/70), K301 (25/50))
+  ve geometriden katman ÖNERİSİ (kullanıcı onaylar). Kabul: 128 pafta etkisi açıklanmış; T holdout'ta
+  önce ölçüm, sonra yazar etiketleriyle kolon ve kiriş sayımı.
+- [ ] **inch başlıklı kağıt ölçeği, kolon etiketi yok** (T07/T16/T17/T18): kiriş etiketleri
+  (K301 (25/50)) ölçek kanıtı olarak kullanılabilir mi, ölç.
+- [ ] **Kiriş doğruluğu:** H01'deki ilk 24 yanlış alarmın ortak özelliği ölçülsün (GT'den,
+  H01'e göre ayar YAPMADAN yeni holdout'ta doğrula).
+
+- [ ] **Çok profilli çelik kolon** (E04 P14/P25: iki UPN 80) tek BELIRSIZ eleman olarak raporlansın.
+- [ ] **Kolon detay paftası** (E05: "Pilares que terminan en", plan etiketi yok) kat planı sanılmasın.
+
+- [~] **Perde: PANEL_DET katmanı, açık çizgi çifti perdeler** (§37 d, §39). YAPILDI: perde katmanında eş boylu,
+  tekil, arası boş açık LINE çifti + iki ölçüsü (kalınlık = aralık, boy = çizgi boyu) eşleşen eleman etiketi →
+  `LINE_PAIR` perde adayı. P054 (PANEL_DET3): 0 → 17 perde adayı, 18/21 PB. Açık: L köşede yüz boyları farklı
+  3 perde (PB39, PB46, PB49); perde katmanını PB etiketlerinden otomatik önerme. Önceki not: Anlaşıldı (2026-12-07): P054'te 21/21 PB
+  etiketinde PANEL_DET3'te tam 30,0 cm çift var (perde yüzleri); PANEL_DET2 = 3,2 cm paspaylı donatı çizgileri
+  (23,6 = 30 − 2·3,2). PERDE=PANEL_DET3 seçilince 42 tek çizgi BELIRSIZ çıkıyor: `perde.py` açık LINE çiftini
+  perdeye eşleştirmiyor. Yapılacak: aynı katmanda eş boylu, tekil, kalınlığı perde aralığında LINE çiftini dikdörtgen
+  perde adayı yap; perde katmanını PB etiketlerinden öner (kiris_etiket.py gibi). 128 pafta etkisi ölçülmeli.
+- [ ] **Kiriş gürültüsü** (P001: 236 belirsiz aday) ve eşleşmeyen kiriş etiketleri (§37 a).
+- [ ] **Aplikasyon paftası: 1/50 plan + 1/25 detay aynı katmanda** (§37 c), bölgesiz analizde çift sayım.
+- [x] (2026-12-07) **Arayüz dilleri: Fransızca, İtalyanca, İspanyolca, İsveççe.** `gui/dil_fr|it|es|sv.py`, 549/549 metin,
+  yer tutucu ve sabit terim testleri, menüden geçiş testi. Açık: ana dili konuşan mühendis incelemesi.
+- [x] (2026-12-07) **Motor iletileri yedi dilde** (`pafta/dil_de|fr|it|es|sv.py`, 425/425; GUI dili motoru da
+  çevirir). Terim kaynakları `docs/terim_sozlugu.md` (İsveççe pelare/vägg/balk Chalmers tezinden doğrulandı).
+  Qt'nin kendi düğmeleri (Tamam/İptal/Evet/Kapat, dosya penceresi) `qtbase_<dil>.qm` ile çevriliyor.
+- [x] (2026-12-07) **Kullanım kılavuzu** 7 dilde (`gui/kilavuz/kilavuz_<dil>.md`, Yardım → Kullanım kılavuzu, F1).
+  Kısayollar tablo, hızlı başlangıç numaralı adım + not kutusu (kullanıcı: "resmi dursun").
+- [x] (2026-12-08, §43) **İsveççe katman adları:** PELARE, BALK/BALKAR, AXEL/AXLAR; BETONGVAGG yalnız EN profilinde;
+  VÄGG eklenmedi (her duvar). 7205 katman adında etki 0. Gerçek İsveç paftasında doğrulanmadı.
+
+- [~] **Hız (kullanıcı: en önemli yanlardan).** 1. adım yapıldı (§38): şekil önbelleği + kutu ön elemesi (`kat.py`,
+  `profil.py`). 128 pafta 1950 s → 1299 s, G02 697 s → 376 s, sonuçlar v8 ile aynı (0 fark).
+  2. adım (§39, `kiris.py`): HATIL erken çıkışı, merdiven uç noktası dizini, parça tanığı ızgarası.
+  128 pafta 1299 s → 1110 s, G02 376 s → 238 s, v9 = v10 (0 fark). Sıradaki:
+  `link_hatch_and_carrier_evidence`, `_tekrarlanan_dar_cizgi_alani_kaniti`, `t_birlesim_kapagi_destekli`,
+  bölge belgesi kurulumu, ezdxf okuma/kayıt. Kabul: çıktılar eski/yeni aynı, süre raporlanmış.
+
+## P1: ürün (CV'de "çalışan program" göstermek için)
+- [x] (§39) **Analiz ilerleme göstergesi:** aşama adı (yüzde yok).
+- [x] **Belirsizler arasında gezinme:** F3 / Shift+F3 ve sonuç panelindeki düğmeler (§39).
+- [ ] **Katman önerisi perde için:** PB/P etiketlerinden perde katmanı (PANEL_DET3 gibi) öner.
+- [ ] **Dağıtım:** macOS `.app` ve Windows `.exe` (PyInstaller ya da benzeri; yazılım kurmak
+  kullanıcı onayı ister). ACadSharp yan sürecini pakete dahil et. Kabul: temiz makinede çift tıkla açılır.
+- [x] (2026-12-08) **Anonim demo paftası:** `ornek_pafta/demo/` dört dil (TR/IT/ES/SV), bilinen cevap; metamorfik
+  testler; README'de ekran görüntüsü (`docs/gorseller/`). Video yok.
+- [x] **Çökme günlüğü:** `gui/gunluk.py`: `sys.excepthook`, `threading.excepthook`, `faulthandler`
+  (`cokme.log`); Yardım → Hata günlüğü klasörünü aç. Çizim yolu/adı `<drawing>`, ev klasörü `~` (§39).
+- [x] **Kullanıcı düzeltmelerini kaydetme:** "Kontrol" sütunu, doğru/yanlış (Ctrl+1/2/0, sağ tık);
+  `gui/kontrol.py`, çizimin SHA-256'sı + kategori + handle; dosya adı yazılmaz (§39). Sıradaki: bu
+  işaretlerden GT dışa aktarımı (anonim JSON).
+
+- [x] **Analiz ilerleme göstergesi:** motor `ilerleme=` geri çağrısı (ILERLEME_ASAMALARI), durum
+  çubuğunda aşama adı ve dk/sn (§39).
+- [ ] **Nervürlü (dişli) döşeme kirişleri:** P001 bodrumda KB04, KB10–KB15 gibi 50/32 kirişlerin bir
+  kenarı dişli döşeme cep uçlarından (40 cm parça + 10 cm nervür boşluğu) oluşuyor; karşı kenar
+  birden çok kirişi geçen uzun çizgi. Parça birleştirme kısmen çalışıyor (§39) ama eşleme aşaması
+  ratio < 0,8 kısmi örtüşmeyi kabul etmiyor. Denenen "bir kiriş genişliği taşma payı" kazanç vermedi,
+  geometrik aday 26→24 düştü, geri alındı. Gereken: uzun rayı etiket/kolon sınırlarında bölmek.
+
+## P2: kapsam genişletme
+- [ ] EN 1998-1 profili için Avrupa GT'si (E04–E10 EHE; saf Eurocode paftası hâlâ aranıyor:
+  "Schalplan dwg", "plan de coffrage dwg", "pianta carpenteria dwg").
+- [ ] EN 1992-1-1 maddeleri (metne erişilemedi; resmî metinden doğrulanmadan ekleme).
+- [ ] Öğrenen öneri modeli: ancak 5+ ofisten binlerce onaylı örnek birikince; kural motorunu ezmez,
+  holdout'ta kazanırsa "öneri" olarak açılır.
+
+- [ ] **Open//Structures (OpenCivil-Project/Open-Structures) ile bağlantı.** 3B FEM çözücü (Python,
+  PyQt, TBDY 2018 spektrumu), model dosyası `.mf` = JSON (birimler kN, m). Fikir: SCA'nın bulduğu aks,
+  kolon, kiriş ve perde → onun modeline aktarım. **Lisans engeli:** depodaki LICENSE "All Rights
+  Reserved"; değişiklik, türev çalışma ve ticari kullanım yasak (README'deki MIT rozeti LICENSE ile
+  çelişiyor). Kodundan hiçbir şey kopyalanmaz. Yazar yazışmada entegrasyon fikrine olumlu baktı
+  (kullanıcı aktardı); SCA tarafı (tarafsız JSON dışa aktarımı) izinsiz yapılabilir, onun API'sini
+  çağıran çevirici repoya girmeden önce yazılı izin/LICENSE güncellemesi alınmalı. Kod gerektirmeyen dersler: README'de ölçülmüş doğrulama tablosu, PyInstaller +
+  Inno Setup ile Windows kurulumu, kullanım/teori/CLI kılavuzları.
+
+## Kullanıcı kararı bekleyenler
+- `temizle` uç yakalama/silme varsayılan mı, opt-in mi?
+- Ölü `isleyici.py` silinsin mi?
+
+## Gece turu 2026-12-08 (§43) — yapılan / açık
+- [x] AB kiriş etiket aileleri T/V/B ve mm kesit notu (EN profiline bağlı); AB perde katmanları (EN'e bağlı).
+- [x] Hız: G02 93,8 → 76,9 s (tam rapor eşit); `esdeger.sh` tam rapor JSON'u karşılaştırır.
+- [x] Fuzz: takılma ve `int(inf)` çökmeleri düzeltildi; 600 koşu temiz. `gui/app.py` bölündü. Paket düzeni.
+- [x] (§44) Aynalı plan birim kapısı; T05 "kat kalıp planı değil mi?" satırı.
+- [ ] (§44, gerekçeyle yapılmadı) KB23, G02 bellek seçenek 1 (önce profil), MTEXT kesit notu, L-terfi,
+  tolerans merkezileştirme, LICENSE (kullanıcı seçecek; öneri MIT/Apache-2.0).
+- [ ] `MainWindow` (~2800 satır) bölünmedi; demo kolon etiketi "S1 40/40" dikey semantik etikete bağlanmıyor (tam eşleşme ister).
+
+## İleride yapılacaklar (2026-12-08 öğlen, öncelik sırasıyla; her adımda 128 pafta + tam rapor eşitliği)
+1. **P001 nervürlü / eğik kirişler (KB04, KB10–KB15, KB13–15, KB34).** Uzun rayı etiket ve kolon sınırlarında böl.
+   Kabul: P001 kontrol dosyasındaki cevaplarla birebir; başka paftada açıklanamayan fark 0. Geometri → onay alındı (§44 kapsamı dışında, yeniden sor).
+2. **P008: etiketsiz PERDE_ADAYI ve aplikasyon paftasında 1/50 plan + 1/25 detay çift sayımı.** Detay ölçeğindeki
+   kopyayı plan bölgesinden ayır. Kabul: P008'de plan sayıları elle sayımla aynı.
+3. **G02 tepe bellek.** Önce `tracemalloc` ile hangi nesnenin tuttuğunu ölç (yalnız ölçüm). Sonra en küçük değişikliği
+   seç (ör. bölge kopyasında gereksiz HATCH desen çizgileri). Kabul: tepe bellek düşer, tam rapor eşit.
+4. **Gerçek Avrupa paftası.** Kullanıcıdan 2–3 gerçek IT/ES/SE kalıp planı; EN profili ilk kez gerçek veride ölçülür.
+   Sözlüğe yalnız gerçek paftada görülen ad eklenir.
+5. **Bağımsız TR holdout.** T04–T15'ten T05 düştü (§44). Başka ofisten yeni 5+ pafta, elle GT; ayar yapılmadan ölç.
+6. **Lisans + paket.** Kullanıcı lisansı seçince LICENSE ekle; LGPL/GPL metinleri ve Qt bildirimlerini pakete koy;
+   `paket.yml`'i token `workflow` izni açılınca `.github/workflows/`'a taşı.
+7. **Kalan karesel yerler (hız):** `_kaynak_etiket_eslesmeleri`, `_ayrik_kesit_notu_adaylarini_bagla`,
+   `section_labels_for_support`. Her biri bayt eşitliğiyle.
+8. **GT ile ölçülebilir hâle gelince:** MTEXT kesit notları, L-terfi kuralı, KB23 (etiket ayrı satırda).
+9. **Kod sağlığı (düşük öncelik):** `MainWindow` (~2800 satır) bölünmesi; tolerans sabitlerini tek yerde belgelemek (değiştirmeden).
+
+- (2026-12-08) G02 tracemalloc ölçümü başlatıldı (betik `$CLAUDE_JOB_DIR/tmp/bellek.py`, G02, birim cm, acadsharp); 20+ dk sürdü, RSS 3,1 GB. Sonuç gelmezse yeniden koş; tracemalloc analizi ~10 kat yavaşlatır, `tracemalloc.start(1)` ve dosya bazlı istatistik yeterli.
+- (2026-12-08) Sonuç: tracemalloc ile G02 tam analizi 57 dk sonunda bitmedi (normal 75 s), durduruldu. Yeni yöntem: tracemalloc YOK; her aşamadan sonra `resource.getrusage(RUSAGE_SELF).ru_maxrss` + `psutil`siz RSS örneği (ör. ayrı iş parçacığında 0,5 s aralıkla `ps -o rss`). Aşamalar: DWG okuma, bölge kopyası (`bolge_belgesi_olustur`), kolon, kiriş, kayıt. Hangi aşamada RSS sıçrıyorsa yalnız onu tracemalloc ile, küçük bir paftada (P001) incele.
+- (2026-12-08) **G02 RSS aşama ölçümü** (bölgesiz tam pafta, birim cm, 249 s; toplu koşu bölgeli ~75 s):
+  | aşama sonu | süre | RSS | tepe |
+  |---|---|---|---|
+  | DWG okuma (açılış) | 31 s | 1,22 GB | 1,25 GB |
+  | açılış → kolon (bölge/hazırlık + kolon) | +145 s | 1,64 GB | 1,71 GB |
+  | kiriş | +43 s | 1,98 GB | **2,34 GB** |
+  | perde/dikey/kayıt | +28 s | 2,15 GB | 2,34 GB |
+  Sonuç: ham belge ~1,2 GB (yarısı). Tepenin oluştuğu yer KİRİŞ aşaması (+0,63 GB geçici). Ham belgeyi bırakmak (seçenek 1)
+  en çok ~1 GB kazandırır ama 14 okuyucuyu değiştirir. Daha ucuz ilk adım: kiriş aşamasındaki geçici yapıları ölçmek
+  (P001 gibi küçük paftada tracemalloc ile yalnız `kiris` modülü). Kolon öncesi 145 s bölgesiz koşuya özgü (bölge seçilince yok).
+
+## Kullanıcı kararları (2026-12-08 akşam)
+- P001 nervürlü kiriş rayını etiket/kolon yüzü hizasında bölme: **ONAYLI** (geometri). Hata/açıklanamayan fark → geri al.
+- Lisans: **MIT** (kullanıcı önerilen seçeneği onayladı). LICENSE + pakete LGPL/GPL ve Qt bildirimleri eklenecek.
+- GT: P074–P089 serisinden ka1/ka5/ka9; kullanıcı AutoCAD'de elle sayacak; soru listesi
+  `dogrulama/gt_p074/sorular.md` (özel). Bu paftalara göre AYAR YAPILMAZ, yalnız ölçülür.
+- KB23: kullanıcı AutoCAD'de bakacak (sonra).
+- Gerçek Avrupa / yeni ofis paftası: kullanıcı bulamadı; mevcut 128 paftadan GT çıkarılacak.
+- [x] (2026-12-08) LICENSE (MIT) + `lisanslar/` (LGPL/GPL, MIT bildirimleri, THIRD_PARTY_NOTICES) wheel ve pakete giriyor.
+- (2026-12-08) GT soru dosyası hazır: `dogrulama/gt_p074/sorular.md` (özel; P074 bodrum + 1. normal, P089 2. normal). Kullanıcı cevap yazınca motor plan bölgesinde koşulur, ayar YAPILMAZ.
+- (2026-12-08) **P001 bölme işi — plan (onaylı, başlandı).** Hedef etiketler: KB04, KB10–KB11, KB13–15 (eğik ~21°), KB34 (~45°).
+  Adımlar: (1) nervür zinciri kodunu bul (`kiris.py`, v16 "nervür zinciri"), (2) etiketin kesit genişliği (50) kadar
+  uzakta, bir yanda sürekli uzun ray, öbür yanda cep uçları zinciri varsa: uzun rayın, etiketin izdüşümünü içeren ve
+  kolon yüzleri / dik kirişlerle sınırlanan parçasını yeni ray say, (3) yalnız KAYNAK ETİKETİ OLAN durumda (etiketsiz
+  terfi yok), (4) testler + P001 etiketli sayısı (şu an 23) + 128 pafta v23; açıklanamayan fark → geri al.
+  Kod konumu: `pafta/kiris.py` `_parcalari_ve_ciftleri_bul` sonu → `_shared_rail_pairs` (§40; koşullar: aynı katman,
+  yasal kiriş genişliği, grup rayın üstünde ≥%80, rayın mevcut eşleri o aralığı örtmüyor, şeritte TEK uygun etiket,
+  TEK ray). Nervür zinciri: aynı dosya ~730 ve ~803 satırları (T-birleşim cep uçları).
+  **Sıradaki somut adım (ölçüm, kod değişmez):** P001 bodrum plan bölgesinde KB04/KB10/KB11/KB13–15/KB34 için
+  `_shared_rail_pairs` içinde her koşulun sonucunu yazdıran geçici bir tanı betiği (`$CLAUDE_JOB_DIR/tmp/`), hangi
+  koşulda düştüğünü tabloya yaz. Ancak ondan sonra kuralı genişlet (eğik için açı payı, %80 sınırı, çoklu ray).
+
+## GitHub gizlilik denetimi ve main'e gönderim (2026-12-08 akşam)
+Kullanıcı kuralı (kesin): **GitHub'da hiçbir dalda, hiçbir commit'te gerçek pafta ya da ondan türeyen bilgi olmaz.**
+Denetim (bütün uzak dallar, bütün geçmiş):
+- DWG: geçmişte hiç yok (0).
+- DXF: yalnız sentetik (`aks_kat`, `gercekci_*`, `ornek_kat`, `temiz_kat`, `bozuk_kat`: yazılar yalnız 1–6/A–D) ve
+  internetten herkese açık örnekler (`ornek_pafta/ek_testler`, `two-bay-slab...`, eski dallarda `web_kaynakli/`:
+  ezdxf/jscad örnekleri). Müşteri paftası yok. `web_kaynakli` şu an ve main'de izlenmiyor.
+- Resim: yalnız `docs/gorseller/arayuz_demo_*.png` (sentetik demo paftanın ekranı).
+- Ad/parsel/e-posta/kişisel yol taraması: main ve eski dallar temiz. **Bulgu:** bugün 2 commit'te bir parsel numarası
+  yazılmıştı (`gt/h01-olcum` dalı); dosyadan çıkarıldı, GT klasörü `dogrulama/gt_p074/` oldu.
+- Açık küçük nokta: `testler/test_eksen_uzat_tasima.py` ve `testler/test_kiris_guven.py` içinde gerçek paftadan
+  alınmış birkaç koordinat sayısı var (bina tanınmaz, pafta değil). Kullanıcı isterse kaydırılmış sentetik değerlerle
+  değiştirilecek (test geometrisi aynı kalacak şekilde sabit öteleme).
+Gönderim: `gt/h01-olcum` → `main` **squash** (tek commit; ağaç dalla birebir aynı, 1534 test geçti); parsel numaralı
+commit'ler main geçmişine girmez. Uzak `gt/h01-olcum` dalı silinir (yerel kopya kalır). Sonraki işler main'den açılan
+yeni dalda (`gt/devam`). Not: GitHub silinen dalın commit'lerini SHA ile bir süre önbellekte tutabilir; tam silme yalnız
+GitHub destek talebiyle olur.

@@ -49,7 +49,8 @@ def test_otomatik_perde_rolu_secili_kolon_sinifini_zorla_belirsizlestirmez(tmp_p
     )
 
     assert len(result)==1
-    assert result[0]['sinif']=='SINIRDA_BELIRSIZ'
+    # 30/180: oran tam 6 -> TBDY 2018 7.6.1.2 "en az altı", perde adayı.
+    assert result[0]['sinif']=='PERDE_ADAYI'
     assert 'kullanıcı tarafından hem kolon hem perde' not in result[0]['gerekce']
 
 
@@ -117,42 +118,45 @@ def test_l_perde_kontur_imzasi_lwpolyline_entityden_noktalari_alir():
 
 
 @pytest.mark.parametrize(('ratio','aday'), [
-    (5.999, False),
-    (5.9999999999, False),
-    (6.0, False),
-    (6.001, False),
+    (5.998, False),
+    (5.999, True),
+    (5.9999999999, True),
+    (6.0, True),
+    (6.001, True),
     (6.002, True),
 ])
-def test_geometrik_inceleme_bandinda_oran_perde_adayi_olarak_kesinlestirilmez(ratio, aday):
+def test_tam_alti_oran_perde_adayidir(ratio, aday):
+    """TBDY 2018 7.6.1.2 "en az altı": 6.0 ±0.001 is exactly 6 (user decision 2026-12-07)."""
     from pafta.kat import _perde_orani_adayi
     assert _perde_orani_adayi(1.0, ratio) is aday
 
 
 @pytest.mark.parametrize(('ratio','expected'), [
-    (5.999999999, 'SINIRDA_BELIRSIZ'),
-    (6.000000001, 'SINIRDA_BELIRSIZ'),
-    (5.9995, 'SINIRDA_BELIRSIZ'),
-    (6.0005, 'SINIRDA_BELIRSIZ'),
+    (5.999999999, 'PERDE_ADAYI'),
+    (6.000000001, 'PERDE_ADAYI'),
+    (5.9995, 'PERDE_ADAYI'),
+    (6.0005, 'PERDE_ADAYI'),
     (5.998, None),
-    (6.0, 'SINIRDA_BELIRSIZ'),
-    (5.999, 'SINIRDA_BELIRSIZ'),
-    (6.001, 'SINIRDA_BELIRSIZ'),
+    (6.0, 'PERDE_ADAYI'),
+    (5.999, 'PERDE_ADAYI'),
+    (6.001, 'PERDE_ADAYI'),
     (6.002, 'PERDE_ADAYI'),
 ])
-def test_geometrik_inceleme_bandinin_ici_ve_kapsayici_sinirlari(ratio, expected):
-    from pafta.perde import perde_orani_sinifla
+def test_tam_alti_bandinin_ici_ve_kapsayici_sinirlari(ratio, expected):
+    from pafta.perde import perde_orani_sinifla, perde_orani_tam_alti
     assert perde_orani_sinifla(1.0, ratio) == expected
+    assert perde_orani_tam_alti(1.0, ratio) is (5.999 <= ratio <= 6.001)
 
 
-def test_geometri_orani_sinir_bandinda_belirsiz_kalir(tmp_path):
+def test_geometri_orani_tam_altida_perde_adayi_olur(tmp_path):
     doc=ezdxf.new();doc.layers.add('KOLON')
     w,h=25.0005,150.0
     doc.modelspace().add_lwpolyline([(0,0),(w,0),(w,h),(0,h)],close=True,dxfattribs={'layer':'KOLON'})
     path=tmp_path/'in.dxf';doc.saveas(path)
     r=KatPaftasi(path,birim_zorla='cm').temizle(tmp_path/'out.dxf')
-    assert r.dikey_elemanlar[0]['sinif']=='SINIRDA_BELIRSIZ'
+    assert r.dikey_elemanlar[0]['sinif']=='PERDE_ADAYI'
     assert r.dikey_elemanlar[0]['yonetmelik_uygunlugu']=='DEGERLENDIRILMEDI'
-    assert 'manuel geometrik inceleme bandı' in r.dikey_elemanlar[0]['gerekce']
+    assert 'tam 6 kabul edildi' in r.dikey_elemanlar[0]['gerekce']
     assert 'CAD koordinat' not in r.dikey_elemanlar[0]['gerekce']
     assert r.dikey_elemanlar[0]['olcu_guveni'] == 'KESIN'
     assert r.dikey_elemanlar[0]['birim_guveni'] == 'KULLANICI_SECIMI'
@@ -404,14 +408,33 @@ def test_dikdortgen_olcusu_bulge_ve_gecersiz_geometriyi_reddeder():
     invalid_coordinate = doc.modelspace().add_lwpolyline(
         [(0, 0), (40, 0), (40, math.inf), (0, 60)], close=True,
     )
+    # A drawn skew of 0.5 mm on 60 cm (0.05 degrees). Six-decimal vertex
+    # rounding on rotated paper-metre sections reaches 1.5e-4 of the size
+    # (0.1 mm here), so a smaller skew cannot be told from rounding; see
+    # testler/test_yuvarlama_toleransi.py.
     skewed = doc.modelspace().add_lwpolyline(
-        [(0, 0), (40, 0), (40.0001, 60), (0, 60)], close=True,
+        [(0, 0), (40, 0), (40.05, 60), (0, 60)], close=True,
     )
 
     assert dikdortgen_kenar_olculeri(invalid_bulge) is None
     assert dikdortgen_kenar_olculeri(curved) is None
     assert dikdortgen_kenar_olculeri(invalid_coordinate) is None
     assert dikdortgen_kenar_olculeri(skewed) is None
+
+
+def test_dondurulmus_dikdortgen_kose_yuvarlamasiyla_olculur():
+    """P047: a 30/70 column on an inclined edge, 1/50 in paper metres, vertices
+    as stored (rounded to 1e-6). Its sides are measured, not left uncertain."""
+    from pafta.geometri import dikdortgen_kenar_olculeri
+
+    doc = ezdxf.new()
+    column = doc.modelspace().add_lwpolyline(
+        [(0.604842, 0.683547), (0.61083, 0.683173), (0.609957, 0.6692), (0.603969, 0.669575)],
+        close=True,
+    )
+    short, long_ = dikdortgen_kenar_olculeri(column)
+    assert short * 5000 == pytest.approx(30.0, abs=0.01)
+    assert long_ * 5000 == pytest.approx(70.0, abs=0.01)
 
 
 @pytest.mark.parametrize("shape, expected, reflex", [
@@ -544,7 +567,7 @@ def test_ortak_katmandaki_uzun_dikdortgen_perde_geometrik_adaydir_fiziksel_sayac
     assert candidate["fiziksel_tur"] == "BELIRSIZ"
 
 
-def test_ortak_katmandaki_oran_sinirinda_dikdortgen_belirsiz_aday_olarak_korunur():
+def test_ortak_katmandaki_tam_alti_oranli_dikdortgen_perde_adayi_olarak_korunur():
     from pafta.birim import Ayar
     from pafta.perde import perdeleri_isle
 
@@ -562,7 +585,8 @@ def test_ortak_katmandaki_oran_sinirinda_dikdortgen_belirsiz_aday_olarak_korunur
     assert len(result.geometrik_adaylar) == 1
     candidate = result.geometrik_adaylar[0]
     assert candidate["kaynak_handle"] == poly.dxf.handle
-    assert candidate["geometrik_sinif"] == "SINIRDA_BELIRSIZ"
+    assert candidate["geometrik_sinif"] == "PERDE_ADAYI"
+    assert "tam 6 kabul edildi" in candidate["gerekce"]
     assert candidate["fiziksel_tur"] == "BELIRSIZ"
 
 

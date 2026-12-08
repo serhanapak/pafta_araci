@@ -212,7 +212,7 @@ def test_belirsiz_birim_kullanici_tarafindan_zorlanabilir(tmp_path):
 def test_aks_cli_birim_belirsizligini_temiz_hata_olarak_gosterir(
     tmp_path, monkeypatch, capsys
 ):
-    from aks import main
+    from pafta.cli_aks import main
 
     source = _dxf_dosyasi(tmp_path / "aks_belirsiz.dxf", header=0)
     output = tmp_path / "aks_cikti.dxf"
@@ -227,7 +227,7 @@ def test_aks_cli_birim_belirsizligini_temiz_hata_olarak_gosterir(
 
 
 def test_aks_cli_acik_birim_secimiyle_devam_eder(tmp_path, monkeypatch):
-    from aks import main
+    from pafta.cli_aks import main
 
     source = _dxf_dosyasi(tmp_path / "aks_zorla.dxf", header=0)
     doc = ezdxf.readfile(source)
@@ -246,7 +246,7 @@ def test_aks_cli_acik_birim_secimiyle_devam_eder(tmp_path, monkeypatch):
 def test_temizle_cli_birim_belirsizliginde_cikis_kaydetmez(
     tmp_path, monkeypatch, capsys
 ):
-    from temizle import main
+    from pafta.cli_temizle import main
 
     source = _dxf_dosyasi(tmp_path / "temizle_belirsiz.dxf", header=0)
     output = tmp_path / "temizle_cikti.dxf"
@@ -261,7 +261,7 @@ def test_temizle_cli_birim_belirsizliginde_cikis_kaydetmez(
 
 
 def test_temizle_cli_acik_birim_secimiyle_devam_eder(tmp_path, monkeypatch):
-    from temizle import main
+    from pafta.cli_temizle import main
 
     source = _dxf_dosyasi(tmp_path / "cli_zorla.dxf", header=0)
     output = tmp_path / "cli_zorla_cikti.dxf"

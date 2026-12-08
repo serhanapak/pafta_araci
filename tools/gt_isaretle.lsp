@@ -64,5 +64,30 @@
     (princ "\nGT_DIKEY noktasi secilmedi."))
   (princ))
 
-(princ "\nSCA GT: GTR (bolge), GTK (kolon), GTP (perde), GTB (kiris), GTPERDEYAP yuklendi.")
+;;; GTSORU: inceleme modunda programin emin olmadigi kiris adaylarini
+;;; (GT_KIRIS_SORU) tek tek gosterir. K = kiris (GT_KIRIS'e tasinir),
+;;; Y = kiris degil (silinir), B = bilmiyorum (yerinde kalir).
+(defun c:GTSORU (/ ss i n e d a b cx cy r k os ce)
+  (setq os (getvar "OSMODE") ce (getvar "CMDECHO")) (setvar "OSMODE" 0) (setvar "CMDECHO" 0)
+  (if (setq ss (ssget "_X" '((0 . "LINE") (8 . "GT_KIRIS_SORU"))))
+    (progn
+      (setq i 0 n (sslength ss))
+      (repeat n
+        (setq e (ssname ss i) d (entget e) a (cdr (assoc 10 d)) b (cdr (assoc 11 d))
+              cx (/ (+ (car a) (car b)) 2.0) cy (/ (+ (cadr a) (cadr b)) 2.0)
+              r (* 0.8 (max (distance a b) 1e-9)))
+        (command "_.ZOOM" "_W" (list (- cx r) (- cy r)) (list (+ cx r) (+ cy r)))
+        (grdraw a b 30 1)
+        (initget 1 "K Y B")
+        (setq k (getkword (strcat "\n" (itoa (1+ i)) "/" (itoa n) ": Turuncu cizgi kiris mi? [K evet/Y hayir, sil/B bilmiyorum]: ")))
+        (cond ((= k "K") (entmod (subst '(8 . "GT_KIRIS") (assoc 8 d) d)))
+              ((= k "Y") (entdel e)))
+        (command "_.REDRAW")
+        (setq i (1+ i)))
+      (princ "\nGT_KIRIS_SORU bitti."))
+    (princ "\nGT_KIRIS_SORU katmaninda cizgi yok."))
+  (setvar "OSMODE" os) (setvar "CMDECHO" ce)
+  (princ))
+
+(princ "\nSCA GT: GTR (bolge), GTK (kolon), GTP (perde), GTB (kiris), GTPERDEYAP, GTSORU yuklendi.")
 (princ)

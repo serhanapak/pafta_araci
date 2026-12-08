@@ -2,8 +2,8 @@ import time
 from pathlib import Path
 import ezdxf
 
-from temizle import temizle
-from aks import aks_uret
+from pafta.cli_temizle import temizle
+from pafta.cli_aks import aks_uret
 
 
 def test_tamamen_bos_dxf_dosyasi_guvenle_islenir(tmp_path):

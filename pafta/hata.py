@@ -1,7 +1,9 @@
 from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
+import json
 import math
+from pafta.dil import _m, _mf
 
 
 class Kategori(str, Enum):
@@ -21,40 +23,50 @@ class AnalizIptalEdildi(Exception):
     """Cooperative cancellation requested at a safe analysis-loop boundary."""
 
 
+class _Kod:
+    """(code, category, message): the message is translated when read.
+
+    A module-level ``_m(...)`` would fix the language active at import; a
+    later ``dil_ayarla`` or per-analysis language would not reach it.
+    """
+
+    def __init__(self, kod, kategori, metin):
+        # ``metin`` is ``lambda: _m("...")``: the literal stays visible to the
+        # catalogue check, the translation happens on each read.
+        self._deger = (kod, kategori, metin)
+
+    def __get__(self, nesne, sahip=None):
+        kod, kategori, metin = self._deger
+        return (kod, kategori, metin())
+
+
 class HataKodu:
-    DOSYA_OKUNDU = ("DOSYA_OKUNDU", Kategori.ISLEMSEL, "Dosya başarıyla okundu ve ayrıştırıldı.")
-    DWG_DONUSTURULDU = (
-        "DWG_DONUSTURULDU", Kategori.ISLEMSEL,
-        "DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü.",
+    DOSYA_OKUNDU = _Kod("DOSYA_OKUNDU", Kategori.ISLEMSEL, lambda: _m("Dosya başarıyla okundu ve ayrıştırıldı."))
+    DWG_DONUSTURULDU = _Kod("DWG_DONUSTURULDU", Kategori.ISLEMSEL,
+        lambda: _m("DWG dosyası seçili okuyucu ile geçici DXF formatına dönüştürüldü."),
     )
-    DWG_OKUYUCU_UYARISI = (
-        "DWG_OKUYUCU_UYARISI", Kategori.ISLEMSEL,
-        "DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir.",
+    DWG_OKUYUCU_UYARISI = _Kod("DWG_OKUYUCU_UYARISI", Kategori.ISLEMSEL,
+        lambda: _m("DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir."),
     )
-    DOSYA_BASARISIZ = ("DOSYA_BASARISIZ", Kategori.ISLEMSEL, "Dosya işlenirken kritik hata oluştu.")
-    KIRIS_CAKISIK_SILINEN = (
-        "KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
-        "Mükerrer/silinen çizgi geometrik çakışması tespit edildi.",
+    DOSYA_BASARISIZ = _Kod("DOSYA_BASARISIZ", Kategori.ISLEMSEL, lambda: _m("Dosya işlenirken kritik hata oluştu."))
+    KIRIS_CAKISIK_SILINEN = _Kod("KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
+        lambda: _m("Mükerrer/silinen çizgi geometrik çakışması tespit edildi."),
     )
-    KIRIS_CAKISIK_GERCEK = (
-        "KIRIS_CAKISIK_GERCEK", Kategori.GEOMETRIK,
-        "Gerçek geometrik çakışma tespit edildi.",
+    KIRIS_CAKISIK_GERCEK = _Kod("KIRIS_CAKISIK_GERCEK", Kategori.GEOMETRIK,
+        lambda: _m("Gerçek geometrik çakışma tespit edildi."),
     )
-    MUKERRER_BULGU = (
-        "MUKERRER_BULGU", Kategori.GEOMETRIK,
-        "Aynı konumda mükerrer bulgu raporlandı.",
+    MUKERRER_BULGU = _Kod("MUKERRER_BULGU", Kategori.GEOMETRIK,
+        lambda: _m("Aynı konumda mükerrer bulgu raporlandı."),
     )
     # Deprecated, never emitted. TBDY 2018 contains no CAD layer rules, so the
     # old description invented a regulatory relation. The code is kept only
     # so that previously saved reports still deserialize.
-    TBDY_UYUMSUZ_KATMAN = (
-        "TBDY_UYUMSUZ_KATMAN", Kategori.BELIRSIZ,
-        "Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
-        "eski raporların okunabilmesi için tutulur.",
+    TBDY_UYUMSUZ_KATMAN = _Kod("TBDY_UYUMSUZ_KATMAN", Kategori.BELIRSIZ,
+        lambda: _m("Kullanımdan kaldırıldı: katman adlandırması yönetmelik konusu değildir; "
+        "eski raporların okunabilmesi için tutulur."),
     )
-    KOLON_KESIT_OLCUSU_DOGRULANAMADI = (
-        "KOLON_KESIT_OLCUSU_DOGRULANAMADI", Kategori.BELIRSIZ,
-        "Kolon ölçüsü güvenilir biçimde doğrulanamadı; minimum kesit kontrolü yapılamadı.",
+    KOLON_KESIT_OLCUSU_DOGRULANAMADI = _Kod("KOLON_KESIT_OLCUSU_DOGRULANAMADI", Kategori.BELIRSIZ,
+        lambda: _m("Kolon ölçüsü güvenilir biçimde doğrulanamadı; minimum kesit kontrolü yapılamadı."),
     )
 
 
@@ -75,7 +87,7 @@ def _json_deger(deger, gorulen=None):
         gorulen = set()
     kimlik = id(deger)
     if kimlik in gorulen:
-        raise ValueError("JSON raporunda döngüsel veri yapısı desteklenmiyor")
+        raise ValueError(_m("JSON raporunda döngüsel veri yapısı desteklenmiyor"))
 
     # NumPy scalar/array ve rapor nesnelerini dönüştürürken de döngü denetle.
     for method_name in ("item", "tolist", "to_dict"):
@@ -95,14 +107,27 @@ def _json_deger(deger, gorulen=None):
     if isinstance(deger, dict):
         gorulen.add(kimlik)
         try:
-            sonuc = {str(k): _json_deger(v, gorulen) for k, v in deger.items()}
+            sonuc = {}
+            for k, v in deger.items():
+                anahtar = str(k)
+                if anahtar in sonuc:
+                    # 1 and "1" both become "1": keep both entries instead of
+                    # silently overwriting the first one.
+                    anahtar = f"{anahtar} ({type(k).__name__})"
+                    while anahtar in sonuc:
+                        anahtar += "'"
+                sonuc[anahtar] = _json_deger(v, gorulen)
         finally:
             gorulen.remove(kimlik)
         return sonuc
-    if isinstance(deger, (list, tuple, set)):
+    if isinstance(deger, (list, tuple, set, frozenset)):
         gorulen.add(kimlik)
         try:
             sonuc = [_json_deger(v, gorulen) for v in deger]
+            if isinstance(deger, (set, frozenset)):
+                # A set has no order of its own (string hashing changes per
+                # run): sort the converted items so reports are reproducible.
+                sonuc.sort(key=lambda item: json.dumps(item, sort_keys=True, ensure_ascii=False, default=str))
         finally:
             gorulen.remove(kimlik)
         return sonuc
@@ -113,7 +138,7 @@ def _json_deger(deger, gorulen=None):
         finally:
             gorulen.remove(kimlik)
         return sonuc
-    raise TypeError(f"JSON raporunda desteklenmeyen değer türü: {type(deger).__name__}")
+    raise TypeError(_mf("JSON raporunda desteklenmeyen değer türü: {0}", type(deger).__name__))
 
 
 _ISLEMSEL_KODLAR = {
@@ -160,7 +185,8 @@ _GEOMETRIK_KODLAR = {
 
 
 def _kod_kategorisi(kod):
-    for deger in vars(HataKodu).values():
+    for ad in vars(HataKodu):
+        deger = getattr(HataKodu, ad)
         if isinstance(deger, tuple) and len(deger) >= 2 and deger[0] == kod:
             return deger[1]
     if kod in _ISLEMSEL_KODLAR:
@@ -190,7 +216,7 @@ class Bulgu:
 
     def __setattr__(self, ad, deger):
         if ad == "siddet" and deger not in SIDDET:
-            raise ValueError(f"Geçersiz şiddet: {deger}")
+            raise ValueError(_mf("Geçersiz şiddet: {0}", deger))
         super().__setattr__(ad, deger)
 
     def __post_init__(self):

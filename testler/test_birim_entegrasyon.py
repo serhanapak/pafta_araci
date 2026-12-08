@@ -1,6 +1,6 @@
 import ezdxf
-from temizle import temizle
-from aks import aks_uret
+from pafta.cli_temizle import temizle
+from pafta.cli_aks import aks_uret
 
 
 def test_milimetre_ciziminde_kiris_ciftleme_ve_eksen_uretimi(tmp_path):

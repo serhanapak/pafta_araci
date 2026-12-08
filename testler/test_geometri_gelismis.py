@@ -1,7 +1,7 @@
 import pytest
 import ezdxf
-from ortak import grupla, merkez, blok_merkezleri
-from temizle import temizle
+from pafta.ortak import grupla, merkez, blok_merkezleri
+from pafta.cli_temizle import temizle
 
 
 def test_sifir_olcekli_blok_hayalet_kolon_uretmez(tmp_path):
