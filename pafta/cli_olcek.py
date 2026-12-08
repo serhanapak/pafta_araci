@@ -22,6 +22,22 @@ ETIKET_OLCEGI_YARDIM = (
 )
 
 
+def hata_metni(exc: BaseException) -> str:
+    """Plain Turkish text for the file errors a user meets first; others as raised."""
+    import ezdxf
+    ad = getattr(exc, "filename", None)
+    if isinstance(exc, FileNotFoundError):
+        return f"Dosya bulunamadı: {ad}"
+    if isinstance(exc, IsADirectoryError):
+        return f"Bu bir klasör, çizim dosyası değil: {ad}"
+    if isinstance(exc, PermissionError):
+        return f"Dosyaya erişim izni yok: {ad}"
+    if isinstance(exc, ezdxf.DXFError) or (isinstance(exc, OSError) and "not a DXF file" in str(exc)):
+        return (f"Dosya bozuk ya da bir DXF çizimi değil ({exc}). CAD programında AUDIT/RECOVER ile "
+                f"onarıp yeniden kaydedin.")
+    return str(exc)
+
+
 def oneri_ipucu(exc: BaseException) -> str:
     """One line telling the user how to accept a suggestion, if there is one."""
     oneri = getattr(exc, "etiket_olcek_onerisi", None)

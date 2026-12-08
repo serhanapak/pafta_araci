@@ -6,7 +6,7 @@ import ezdxf
 from pafta.birim import BirimBelirsizHatasi
 from pafta.dwg_okuyucu import DwgDonusumHatasi
 from pafta.rapor import AnalizRaporu
-from pafta.cli_olcek import ETIKET_OLCEGI_YARDIM, oneri_ipucu, pafta_ile
+from pafta.cli_olcek import ETIKET_OLCEGI_YARDIM, hata_metni, oneri_ipucu, pafta_ile
 
 
 def temizle(
@@ -56,7 +56,7 @@ def main():
         temizle(args.giris, args.cikis, json_cikti=args.json, birim=args.birim, analiz_bolgesi=args.bolge,
                 dwg_okuyucu=args.dwg_okuyucu, kapsam_onayli=args.tek_plan, etiket_olcegi=args.etiket_olcegi, yonetmelik=args.yonetmelik)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
-        sys.exit(f"HATA: {e}{oneri_ipucu(e)}")
+        sys.exit(f"HATA: {hata_metni(e)}{oneri_ipucu(e)}")
 
 
 if __name__ == "__main__":

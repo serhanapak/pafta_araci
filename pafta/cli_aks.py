@@ -7,7 +7,7 @@ import ezdxf
 from pafta.birim import BirimBelirsizHatasi
 from pafta.dwg_okuyucu import DwgDonusumHatasi
 from pafta.rapor import AnalizRaporu
-from pafta.cli_olcek import ETIKET_OLCEGI_YARDIM, oneri_ipucu, pafta_ile
+from pafta.cli_olcek import ETIKET_OLCEGI_YARDIM, hata_metni, oneri_ipucu, pafta_ile
 
 
 def aks_uret(
@@ -117,7 +117,7 @@ def main():
                          tahmini_aks_uret=args.tahmini_akslar, kapsam_onayli=args.tek_plan,
                          etiket_olcegi=args.etiket_olcegi, yonetmelik=args.yonetmelik)
     except (BirimBelirsizHatasi, DwgDonusumHatasi, ezdxf.DXFError, OSError, UnicodeError, ValueError) as e:
-        sys.exit(f"HATA: {e}{oneri_ipucu(e)}")
+        sys.exit(f"HATA: {hata_metni(e)}{oneri_ipucu(e)}")
     if not (rapor.dusey_aks_sayisi or rapor.yatay_aks_sayisi or rapor.tahmini_akslar):
         sys.exit("kaynak aks düzeni belirlenemedi; kolon merkezi referansı da üretilemedi")
 

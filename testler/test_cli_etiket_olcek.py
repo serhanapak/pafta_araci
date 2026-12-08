@@ -46,3 +46,13 @@ def test_aks_komutu_acikliklari_cm_yazar(tmp_path):
     assert sonuc.returncode == 0, sonuc.stderr
     assert "kaynak açıklık X (cm): [500.0, 500.0]" in sonuc.stdout
     assert "kaynak açıklık Y (cm): [400.0]" in sonuc.stdout
+
+
+def test_cli_file_errors_are_plain_turkish(tmp_path):
+    import ezdxf
+    from pafta.cli_olcek import hata_metni
+    assert hata_metni(FileNotFoundError(2, "No such file", "yok.dxf")) == "Dosya bulunamadı: yok.dxf"
+    assert hata_metni(IsADirectoryError(21, "Is a directory", "klasor")).startswith("Bu bir klasör")
+    assert hata_metni(OSError("File 'a.txt' is not a DXF file.")).startswith("Dosya bozuk ya da bir DXF çizimi değil")
+    assert hata_metni(ezdxf.DXFStructureError("bad")).startswith("Dosya bozuk")
+    assert hata_metni(ValueError("başka")) == "başka"
