@@ -174,3 +174,4 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - KB23: kullanıcı AutoCAD'de bakacak (sonra).
 - Gerçek Avrupa / yeni ofis paftası: kullanıcı bulamadı; mevcut 128 paftadan GT çıkarılacak.
 - [x] (2026-12-08) LICENSE (MIT) + `lisanslar/` (LGPL/GPL, MIT bildirimleri, THIRD_PARTY_NOTICES) wheel ve pakete giriyor.
+- (2026-12-08) GT soru dosyası hazır: `dogrulama/gt_6584/sorular.md` (özel; P074 bodrum + 1. normal, P089 2. normal). Kullanıcı cevap yazınca motor plan bölgesinde koşulur, ayar YAPILMAZ.
