@@ -1,6 +1,7 @@
 from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
+import json
 import math
 from pafta.dil import _m, _mf
 
@@ -106,14 +107,27 @@ def _json_deger(deger, gorulen=None):
     if isinstance(deger, dict):
         gorulen.add(kimlik)
         try:
-            sonuc = {str(k): _json_deger(v, gorulen) for k, v in deger.items()}
+            sonuc = {}
+            for k, v in deger.items():
+                anahtar = str(k)
+                if anahtar in sonuc:
+                    # 1 and "1" both become "1": keep both entries instead of
+                    # silently overwriting the first one.
+                    anahtar = f"{anahtar} ({type(k).__name__})"
+                    while anahtar in sonuc:
+                        anahtar += "'"
+                sonuc[anahtar] = _json_deger(v, gorulen)
         finally:
             gorulen.remove(kimlik)
         return sonuc
-    if isinstance(deger, (list, tuple, set)):
+    if isinstance(deger, (list, tuple, set, frozenset)):
         gorulen.add(kimlik)
         try:
             sonuc = [_json_deger(v, gorulen) for v in deger]
+            if isinstance(deger, (set, frozenset)):
+                # A set has no order of its own (string hashing changes per
+                # run): sort the converted items so reports are reproducible.
+                sonuc.sort(key=lambda item: json.dumps(item, sort_keys=True, ensure_ascii=False, default=str))
         finally:
             gorulen.remove(kimlik)
         return sonuc

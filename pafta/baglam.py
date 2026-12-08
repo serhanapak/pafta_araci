@@ -130,6 +130,8 @@ def dimension_scale_contexts(doc, region):
                 precision = max(0, min(12, int(precision or 0)))
             except (TypeError, ValueError, OverflowError):
                 precision = 0
+            if display_value is not None and not math.isfinite(display_value):
+                display_value = None
             if displayed_number is None or display_value is None:
                 display_status = "GORUNEN_OLCU_KARSILASTIRILAMADI"
             else:

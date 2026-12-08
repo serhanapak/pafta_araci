@@ -5287,6 +5287,7 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["baglamsal_sinif"] = "HATIL_ADAYI_NORMAL_KAT_KIRISINDEN_AYRI"
             candidate["baglamsal_gerekce"] = hatil["gerekce"]
             candidate["geometri_turu"] = "HATIL_SINIR_CIFTI_ADAYI"
+            candidate["ana_plan_kirisi_adayi"] = False
             candidate["siniflandirma_belirsizlik_gerekcesi"] = hatil["gerekce"]
             candidate["fiziksel_tur"] = "BELIRSIZ"
             candidate["guven"] = "BELIRSIZ"
@@ -5357,6 +5358,7 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["geometri_turu"] = "DIS_CEVRE_KONTURU_BELIRSIZ"
             candidate["siniflandirma_belirsizlik_gerekcesi"] = evidence["gerekce"]
             candidate["baglamsal_sinif"] = "DIS_CEVRE_KONTURU_BELIRSIZ"
+            candidate["ana_plan_kirisi_adayi"] = False
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
     for candidate in demote:

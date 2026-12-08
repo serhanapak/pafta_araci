@@ -220,3 +220,11 @@ def test_report_carries_schema_version_without_changing_old_fields():
     # Every dataclass field is still present under its old name.
     from dataclasses import fields
     assert all(f.name in sonuc for f in fields(AnalizRaporu))
+
+
+def test_json_kume_sirasi_sabit_ve_anahtar_cakismasi_veri_kaybettirmez():
+    from pafta.hata import _json_deger
+    assert _json_deger({"b", "a", "c"}) == ["a", "b", "c"]
+    assert _json_deger(frozenset({3, 1, 2})) == [1, 2, 3]
+    sonuc = _json_deger({1: "kolon", "1": "kiris"})
+    assert sorted(sonuc.values()) == ["kiris", "kolon"]

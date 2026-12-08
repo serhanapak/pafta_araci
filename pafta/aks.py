@@ -696,7 +696,10 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             # this is topology/scale-relative, not a fixed coordinate cutoff.
             if (abs(lo - radius) <= max(radius * 1e-6, 1e-10)
                     and hi > radius and hi - radius <= radius * 0.5):
-                radial.append((handle, math.atan2((b[1]-a[1]), (b[0]-a[0]))))
+                # Direction from the ring end outward: a LINE drawn the other
+                # way round is the same stroke and must give the same angle.
+                inner, outer_end = (a, b) if ra <= rb else (b, a)
+                radial.append((handle, math.atan2(outer_end[1]-inner[1], outer_end[0]-inner[0])))
         if len(radial) < 3:
             return set()
         directions = []
@@ -1214,7 +1217,6 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     # A lone line from one labelled balloon with no continuation/intersection
     # is retained as an uncertain annotation fragment, not counted as a full
     # source axis. This conservative test is topological, not length-only.
-    axis_fragments = []
     retained_segments = []
     for index, segment in enumerate(segments):
         orient, coord, lo, hi, context, layer, handle, chain, placement = segment
