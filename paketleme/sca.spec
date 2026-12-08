@@ -13,6 +13,7 @@ mimari = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x64", "amd64": "x64"}
 rid = f"{sistem}-{mimari}"
 
 veriler = [(str(kok / "gui" / "kilavuz"), "gui/kilavuz")]
+veriler += [(str(kok / "LICENSE"), "."), (str(kok / "lisanslar"), "lisanslar")]
 okuyucu = kok / "pafta" / "dwg_sidecar" / "publish" / rid
 if okuyucu.is_dir():
     veriler.append((str(okuyucu), f"pafta/dwg_sidecar/publish/{rid}"))

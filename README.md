@@ -308,5 +308,6 @@ repository.
 
 ## License
 
-No distribution license has been chosen for the project code yet. ACadSharp
-and CSUtilities (MIT) notices are kept under `pafta/dwg_sidecar/vendor/`.
+MIT (see `LICENSE`). Third-party components and their licenses (Qt/PySide6 under
+LGPL-3.0, ezdxf, ACadSharp and CSUtilities under MIT) are listed in
+`lisanslar/THIRD_PARTY_NOTICES.md`; the packaged program carries these texts.
