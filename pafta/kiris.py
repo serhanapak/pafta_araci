@@ -90,6 +90,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         lo,hi=sorted((t1,t2))
         return u,la,lb,(d1+d2)/2,lo,hi
 
+    parsed_width_labels = {}
+
     def label_supports_width(first_index, second_index, rel, width):
         """Allow a measured narrow pair only when local section text confirms it.
 
@@ -114,22 +116,28 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         p = groups[first_index][0]
         normal = (-u[1], u[0])
         center_offset = signed_offset / 2.0
-        for label in kaynak_kiris_etiketleri:
-            if str(label.get("layer", "")).casefold() != first_layer.casefold():
-                continue
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = tuple(float(value) for value in dimensions if value is not None)
-                text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                    or not section_widths or not all(math.isfinite(value) and value > 0
-                                                     for value in section_widths)):
-                continue
+        # The label fields below depend on the label only: parsed once and
+        # grouped by layer (G02: 279 741 calls re-parsed every label).
+        if not parsed_width_labels:
+            for label in kaynak_kiris_etiketleri:
+                layer_key = str(label.get("layer", "")).casefold()
+                try:
+                    point = tuple(float(value) for value in label.get("wcs", ()))
+                    dimensions = label.get("section_dimensions_ham") or (
+                        label.get("section_width_ham", 0.0),
+                    )
+                    section_widths = tuple(float(value) for value in dimensions if value is not None)
+                    text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
+                        or not section_widths or not all(math.isfinite(value) and value > 0
+                                                         for value in section_widths)):
+                    continue
+                parsed_width_labels.setdefault(layer_key, []).append(
+                    (label, point, section_widths, text_height))
+            parsed_width_labels.setdefault(None, [])  # marks the cache as built
+        for label, point, section_widths, text_height in parsed_width_labels.get(first_layer.casefold(), ()):
             if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
                 continue
             reach = max(text_height / 2.0, tol)
@@ -1156,6 +1164,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if label_supports_width(edge[0], edge[1], rel, abs(rel[3]))
     }
 
+    parsed_fragment_labels = {}
+
     def section_supports_contained_fragment_pair(i, j, rel):
         """A unique dimensioned tag may support unequal, partially broken rails.
 
@@ -1181,21 +1191,25 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         normal = (-u[1], u[0])
         run_start, run_end = max(0.0, lo), min(la, hi)
         identities = set()
-        for label in kaynak_kiris_etiketleri or ():
-            if str(label.get("layer", "")).casefold() != layer.casefold():
-                continue
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = [float(value) for value in dimensions if value is not None]
-                height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                    or not section_widths
-                    or min(abs(value - width) for value in section_widths) > tol):
+        # Label fields depend on the label only: parsed once, grouped by layer.
+        if not parsed_fragment_labels:
+            for label in kaynak_kiris_etiketleri or ():
+                layer_key = str(label.get("layer", "")).casefold()
+                try:
+                    point = tuple(float(value) for value in label.get("wcs", ()))
+                    dimensions = label.get("section_dimensions_ham") or (
+                        label.get("section_width_ham", 0.0),
+                    )
+                    section_widths = [float(value) for value in dimensions if value is not None]
+                    height = max(0.0, float(label.get("height", 0.0) or 0.0))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]) or not section_widths:
+                    continue
+                parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
+            parsed_fragment_labels.setdefault(None, [])  # marks the cache as built
+        for label, point, section_widths, height in parsed_fragment_labels.get(layer.casefold(), ()):
+            if min(abs(value - width) for value in section_widths) > tol:
                 continue
             delta = (point[0] - p[0], point[1] - p[1])
             station = delta[0] * u[0] + delta[1] * u[1]
@@ -1219,10 +1233,22 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if (len(section_supported_by_group[edge[0]]) == 1
             and len(section_supported_by_group[edge[1]]) == 1)
     }
+    # Number of contained edges touching edge (a, b), by inclusion-exclusion
+    # over node degrees: touches(a) + touches(b) - touches(a and b). Same
+    # count as summing over all edges, without the edges x edges loop.
+    touching = defaultdict(int)
+    for candidate in contained_section_supported_edges:
+        for node in set(candidate):
+            touching[node] += 1
+    def touching_count(edge):
+        a, b = edge
+        if a == b:
+            return touching[a]
+        both = sum(1 for candidate in ((a, b), (b, a)) if candidate in contained_section_supported_edges)
+        return touching[a] + touching[b] - both
     preferred_fragment_edges = {
         edge for edge in contained_section_supported_edges
-        if sum(edge[0] in candidate or edge[1] in candidate
-               for candidate in contained_section_supported_edges) == 1
+        if touching_count(edge) == 1
     }
     preferred_section_edges |= preferred_fragment_edges
     preferred_section_groups = {
