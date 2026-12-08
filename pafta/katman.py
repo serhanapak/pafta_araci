@@ -39,7 +39,8 @@ ESLESMELER = {
     "AKS": ("AKS", "AXIS", "GRID", "GRIDS", "AXE", "AXES", "EJE", "EJES",
             "ACHSE", "ACHSEN",                  # de
             "ASSE", "ASSI",                     # it
-            "EIXO", "EIXOS"),                   # pt
+            "EIXO", "EIXOS",                    # pt
+            "AXEL", "AXLAR", "AXELSYSTEM"),     # sv (axel, axlar); not checked on a real Swedish sheet
     "PERDE": ("PERDE", "SHEARWALL", "SHEAR_WALL", "WALL",
               "PANTALLA", "PANTALLAS",          # es (muro: any wall, not used)
               "SETTO", "SETTI",                 # it

@@ -1594,8 +1594,8 @@ görüntüleyici, katman karoları, `CadView`), `gui/yukleme.py` (doğrulanmış
 `gui/bicim.py` (biçimlendirme, motor kodlarının adları, yardım HTML'i), `gui/olcek_penceresi.py` (ölçek kalibrasyonu).
 Döngüsel içe aktarma yok (görünüm ← yükleme, biçim). `gui.app` eski adların hepsini yeniden dışa veriyor; testler aynen geçti,
 tanımsız ad taraması temiz, arayüz dört dilde açılıp demo analiz etti. `MainWindow` (~2800 satır) henüz bölünmedi.
-Görülen: İsveççe aks katmanı `AXLAR` tanınmıyor (demo SV: "Axlar: ingen", akslar kolonlardan tahmin) → sözlük
-eklemesi 128 pafta ölçümünden sonra.
+Görülen: İsveççe aks katmanı `AXLAR` tanınmıyordu (demo SV: "Axlar: ingen"). `AXEL/AXLAR/AXELSYSTEM` AKS sözlüğüne
+eklendi: 128 paftanın 7205 katman adında etki 0; demo SV akslar kaynaktan 5/4 (dört demo için test). Gerçek İsveç paftasında doğrulanmadı.
 
 **Fuzz (bozulmuş demo planları) — bulunan ve düzeltilen.** Düzenek: demo planında rastgele 1–6 bozma (sonsuz/NaN/1e300
 koordinat, köşesiz polyline, sıfır/devasa yazı boyu, NaN açı, silme, kendini kesen kontur, katman değiştirme); her pafta

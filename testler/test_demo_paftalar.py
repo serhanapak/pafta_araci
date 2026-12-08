@@ -105,3 +105,15 @@ def test_european_wall_layer_names_are_concrete_walls_only():
         assert "PERDE" not in _siniflandir("A-VÄGG")
         assert "PERDE" not in _siniflandir("HA-EKSEN-MURO")
     assert "PERDE" not in _siniflandir("MUROS-HA")
+
+
+@pytest.mark.parametrize("kod", ["TR", "IT", "ES", "SV"])
+def test_demo_axes_are_read_from_the_source_layer(kod, tmp_path):
+    from pafta.kat import KatPaftasi
+
+    gt = _uretici().pafta(kod, tmp_path)
+    with KatPaftasi(str(tmp_path / gt["dosya"]), kapsam_onayli=True,
+                    yonetmelik="TBDY2018" if kod == "TR" else "EN1998-1") as pafta:
+        aks = pafta.aks_uret(str(tmp_path / "a.dxf"))
+    assert aks.aks_kaynagi == "kaynak"
+    assert (aks.dusey_aks_sayisi, aks.yatay_aks_sayisi) == (5, 4)

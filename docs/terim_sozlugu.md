@@ -50,12 +50,15 @@ Kaynaklar (erişim 2026-12-07):
 Katman adı yalnız ipucudur; elemanın kolon/kiriş/perde olduğuna geometri kontrolleri karar verir.
 Ad, aksanları atılmış ve büyük harfe çevrilmiş bütün bir parça olarak eşleşir (`PILAR_RECT` → PILAR).
 
-| Rol | es | pt | it | de | fr |
-|---|---|---|---|---|---|
-| kolon | pilar, columna | pilar | pilastro | Stütze | poteau |
-| kiriş | viga | viga | trave | Balken, Unterzug | poutre |
-| perde | pantalla | — | setto | — | voile |
-| aks | eje | eixo | asse | Achse | axe |
+| Rol | es | pt | it | de | fr | sv |
+|---|---|---|---|---|---|---|
+| kolon | pilar, columna | pilar | pilastro | Stütze | poteau | pelare |
+| kiriş | viga | viga | trave | Balken, Unterzug | poutre | balk |
+| perde | pantalla; muro + HA (yalnız EN profili) | — | setto | — | voile | betongvägg (yalnız EN profili) |
+| aks | eje | eixo | asse | Achse | axe | axel, axlar, axelsystem |
+
+İsveççe sütun gerçek bir İsveç paftasında doğrulanmadı (yalnız demo planı); 128 paftanın 7205 katman adında
+`AXEL/AXLAR` geçmiyor (etki 0). "vägg" her duvardır, sözlükte yok.
 
 Kaynak: Almanca sütun yukarıdaki DIN EN kaynaklarıyla aynı. Diğer diller yapı mühendisliğindeki
 yaygın kullanımdır; resmî norm metninden ayrıca doğrulanmadı. "pilar" İspanya'da kolonun olağan
