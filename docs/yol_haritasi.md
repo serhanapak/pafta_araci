@@ -180,3 +180,9 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   uzakta, bir yanda sürekli uzun ray, öbür yanda cep uçları zinciri varsa: uzun rayın, etiketin izdüşümünü içeren ve
   kolon yüzleri / dik kirişlerle sınırlanan parçasını yeni ray say, (3) yalnız KAYNAK ETİKETİ OLAN durumda (etiketsiz
   terfi yok), (4) testler + P001 etiketli sayısı (şu an 23) + 128 pafta v23; açıklanamayan fark → geri al.
+  Kod konumu: `pafta/kiris.py` `_parcalari_ve_ciftleri_bul` sonu → `_shared_rail_pairs` (§40; koşullar: aynı katman,
+  yasal kiriş genişliği, grup rayın üstünde ≥%80, rayın mevcut eşleri o aralığı örtmüyor, şeritte TEK uygun etiket,
+  TEK ray). Nervür zinciri: aynı dosya ~730 ve ~803 satırları (T-birleşim cep uçları).
+  **Sıradaki somut adım (ölçüm, kod değişmez):** P001 bodrum plan bölgesinde KB04/KB10/KB11/KB13–15/KB34 için
+  `_shared_rail_pairs` içinde her koşulun sonucunu yazdıran geçici bir tanı betiği (`$CLAUDE_JOB_DIR/tmp/`), hangi
+  koşulda düştüğünü tabloya yaz. Ancak ondan sonra kuralı genişlet (eğik için açı payı, %80 sınırı, çoklu ray).
