@@ -170,11 +170,11 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - P001 nervürlü kiriş rayını etiket/kolon yüzü hizasında bölme: **ONAYLI** (geometri). Hata/açıklanamayan fark → geri al.
 - Lisans: **MIT** (kullanıcı önerilen seçeneği onayladı). LICENSE + pakete LGPL/GPL ve Qt bildirimleri eklenecek.
 - GT: P074–P089 serisinden ka1/ka5/ka9; kullanıcı AutoCAD'de elle sayacak; soru listesi
-  `dogrulama/gt_6584/sorular.md` (özel). Bu paftalara göre AYAR YAPILMAZ, yalnız ölçülür.
+  `dogrulama/gt_p074/sorular.md` (özel). Bu paftalara göre AYAR YAPILMAZ, yalnız ölçülür.
 - KB23: kullanıcı AutoCAD'de bakacak (sonra).
 - Gerçek Avrupa / yeni ofis paftası: kullanıcı bulamadı; mevcut 128 paftadan GT çıkarılacak.
 - [x] (2026-12-08) LICENSE (MIT) + `lisanslar/` (LGPL/GPL, MIT bildirimleri, THIRD_PARTY_NOTICES) wheel ve pakete giriyor.
-- (2026-12-08) GT soru dosyası hazır: `dogrulama/gt_6584/sorular.md` (özel; P074 bodrum + 1. normal, P089 2. normal). Kullanıcı cevap yazınca motor plan bölgesinde koşulur, ayar YAPILMAZ.
+- (2026-12-08) GT soru dosyası hazır: `dogrulama/gt_p074/sorular.md` (özel; P074 bodrum + 1. normal, P089 2. normal). Kullanıcı cevap yazınca motor plan bölgesinde koşulur, ayar YAPILMAZ.
 - (2026-12-08) **P001 bölme işi — plan (onaylı, başlandı).** Hedef etiketler: KB04, KB10–KB11, KB13–15 (eğik ~21°), KB34 (~45°).
   Adımlar: (1) nervür zinciri kodunu bul (`kiris.py`, v16 "nervür zinciri"), (2) etiketin kesit genişliği (50) kadar
   uzakta, bir yanda sürekli uzun ray, öbür yanda cep uçları zinciri varsa: uzun rayın, etiketin izdüşümünü içeren ve
