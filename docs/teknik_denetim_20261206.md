@@ -1642,3 +1642,21 @@ Ham kayıt: `dogrulama/tr_holdout_20261207/olcum_20261208.jsonl` (özel).
 - Fuzz genişletildi (planı bloğa sarma, INSERT ölçeği/dönmesi 0/−1/NaN/inf, EN profili): 2×200 koşu temiz.
 - Hız: kiriş eşleştirmede kaynak etiketleri çağrı başına bir kez ayrıştırılıyor; G02 75,7 → 73,3 s, 7 ağır paftada
   tam rapor eşit. Gerçek pafta metamorfik testleri (`-m gercek`) 4/4 geçti.
+
+## §44 Onaylı bekleyenler (2026-12-08 öğlen; kullanıcı: "hepsine onay, kesin işe yarıyorsa")
+**Yapılanlar**
+- Aynalı plan birim kapısı (`pafta/birim.py`): (0,0,−1) dikdörtgen/daire birim kanıtı sayılıyor, noktalar WCS'ye
+  (x ters). Demo ayna testi (TR, SV) artık geçiyor. 128 pafta: v22 = v21, 0 fark.
+- T05 mimari pafta uyarısı: motor ipucu zaten üretiyordu; arayüz artık durma ekranında ve özetin altında ayrı
+  "Pafta türü: kat kalıp planı değil mi?" satırı gösteriyor (7 dil, test). T05 bu nedenle ARTIK HOLDOUT DEĞİL.
+**Yapılmayanlar (gerekçeli; "kesin işe yarar" şartını karşılamadı)**
+- KB23: etiketin yanında çift çizgili aday yok; etiket birleştirmek kiriş kazandırmaz. Geometri sorunu, GT ile ele alınmalı.
+- G02 bellek seçenek 1: `kaynak_doc` 14 yerde (aks okuma dahil) ham belgeden LINE/TEXT/blok okuyor; ayrı üçüncü kopya
+  yok (kaynak_doc = ham belge). Kazanç tahmini (%30–40) doğrulanmamış, değişiklik geniş. Önce tepe bellek profili gerek.
+- MTEXT kesit notu, L-terfi: sonuçları değiştirir, GT olmadan ölçülemez.
+- Tolerans merkezileştirme: yalnız yeniden düzenleme; kazanç yok, risk var.
+- LICENSE: hukuki tercih kullanıcının. Öneri: CV/iş başvurusu için MIT ya da Apache-2.0 (bağımlılıklarla uyumlu,
+  `docs/lisans_ve_bagimliliklar.md`). Seçilince LGPL/GPL metinleri pakete eklenmeli (eksik).
+**Sıradaki işler (öncelik):** P001 nervürlü/eğik kirişler; P008 etiketsiz perde ve 1/50+1/25 çift sayım; gerçek
+Avrupa paftası (kullanıcıdan); G02 tepe bellek profili (tracemalloc) sonra bellek kararı; LGPL metinleri pakete.
+Sonraki koşu v23: `v_kars.py sonuclar_v22.jsonl sonuclar_v23.jsonl`.

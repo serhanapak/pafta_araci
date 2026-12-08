@@ -131,6 +131,7 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - [x] AB kiriş etiket aileleri T/V/B ve mm kesit notu (EN profiline bağlı); AB perde katmanları (EN'e bağlı).
 - [x] Hız: G02 93,8 → 76,9 s (tam rapor eşit); `esdeger.sh` tam rapor JSON'u karşılaştırır.
 - [x] Fuzz: takılma ve `int(inf)` çökmeleri düzeltildi; 600 koşu temiz. `gui/app.py` bölündü. Paket düzeni.
-- [ ] Onay bekleyen: aynalı plan birim kapısı (`birim.py:246`, demo metamorfik xfail), G02 bellek seçeneği 1,
-  T05 mimari paftada birim seçimi uyarısı, KB23, LICENSE, L-terfi, MTEXT kesit notu, tolerans merkezileştirme.
+- [x] (§44) Aynalı plan birim kapısı; T05 "kat kalıp planı değil mi?" satırı.
+- [ ] (§44, gerekçeyle yapılmadı) KB23, G02 bellek seçenek 1 (önce profil), MTEXT kesit notu, L-terfi,
+  tolerans merkezileştirme, LICENSE (kullanıcı seçecek; öneri MIT/Apache-2.0).
 - [ ] `MainWindow` (~2800 satır) bölünmedi; demo kolon etiketi "S1 40/40" dikey semantik etikete bağlanmıyor (tam eşleşme ister).
