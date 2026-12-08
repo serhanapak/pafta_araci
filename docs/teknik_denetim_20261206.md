@@ -1632,3 +1632,13 @@ beklenen). Etiket ölçeği önerisi 7/12'de (T08–T13, T15); kabulle analiz ta
 - **Kiriş belirsizleri çok yüksek** (T11 5378): bütün paftada kesit/detay çizgileri; plan bölgesi seçilince düşer (§24).
 - Aks 0 / perde 0 her yerde: kalem katmanlı paftalarda aks/perde katmanı yok (§36–§37).
 Ham kayıt: `dogrulama/tr_holdout_20261207/olcum_20261208.jsonl` (özel).
+
+### §43 ek (2026-12-08 sabah): son tur
+- v21 = v20 (127 pafta, 0 fark); G02/P073/G04/P105/P106 tam rapor eşit.
+- CLI: dosya yok / klasör / izin yok / DXF değil iletileri Türkçe (çıkış kodları aynı).
+- GUI: kalibrasyon durumu kelimeyle; çok planlı gerçek DWG'de betikli yolculuk (aç, plan listesi, etiket ölçeği
+  önerisini kabul, bir planı analiz) sonuç tablosunun 179 hücresinde ham motor kodu bırakmıyor; kaynak SHA aynı.
+- PyInstaller paketi temiz derlendi, paketlenmiş ikilide duman testi (kolon=12) geçti, arayüz 15 s çökmeden açık kaldı.
+- Fuzz genişletildi (planı bloğa sarma, INSERT ölçeği/dönmesi 0/−1/NaN/inf, EN profili): 2×200 koşu temiz.
+- Hız: kiriş eşleştirmede kaynak etiketleri çağrı başına bir kez ayrıştırılıyor; G02 75,7 → 73,3 s, 7 ağır paftada
+  tam rapor eşit. Gerçek pafta metamorfik testleri (`-m gercek`) 4/4 geçti.
