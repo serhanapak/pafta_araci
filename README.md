@@ -219,8 +219,9 @@ python ornek_pafta/demo/kos.py    # runs the engine and prints the result next t
 ```
 
 The plans are generated, so the answer is known (18 columns, 2 walls, 31 beams each). They show
-behaviour on clean drafting, not accuracy on real sheets. Current result: TR and IT complete; ES and SV
-find all columns and beams but no walls (their wall layers and tags are not recognised yet).
+behaviour on clean drafting, not accuracy on real sheets. Current result: all four complete (TR under the
+TBDY profile; IT, ES and SV under the experimental EN 1998-1 profile, which also reads the concrete-wall
+layer names `MUROS-HA` and `K-BETONGVAGG`; plain "wall" words such as `MUROS` or `VÄGG` stay out).
 Beam labels: Turkish families (`K`, `KB`, `NB`, `KZ`) always; Italian `T`, Spanish `V` and Swedish `B`
 labels (with millimetre section notes such as `300x600`) only under the experimental EN 1998-1 profile,
 so Turkish results cannot change (128 real sheets: 0 differences).

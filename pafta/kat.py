@@ -1365,7 +1365,7 @@ class KatPaftasi:
             # Without a region the engine would write into this document.
             raise ValueError(_m("Paylaşılan belgede çizim kapsamı belirlenemedi; analiz durduruldu"))
         katmanlar = (
-            katman_tani(self.doc, self.secimler).katmanlar if self.analiz_bolgesi is None else None
+            self._katman_tani().katmanlar if self.analiz_bolgesi is None else None
         )
         if self.analiz_bolgesi is None and tasiyici_insert_var_mi(self.doc, katmanlar.get("KOLON")):
             # A plan wrapped in a container block is invisible to the element
@@ -1375,7 +1375,7 @@ class KatPaftasi:
             self.tasiyici_duzlestirildi = True
         if self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi:
             if katmanlar is None:
-                katmanlar = katman_tani(self.doc, self.secimler).katmanlar
+                katmanlar = self._katman_tani().katmanlar
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
                 self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar
             )
@@ -1388,7 +1388,7 @@ class KatPaftasi:
                 self.kaynak_doc = EkMetinliKaynakBelge(self.kaynak_doc, ek_metinler)
         self.msp = self.doc.modelspace()
 
-        self.katman_sonucu = katman_tani(self.doc, self.secimler)
+        self.katman_sonucu = self._katman_tani()
         self.kolon_katmanlari = self.katman_sonucu.katmanlar.get("KOLON", []) or ["KOLON"]
         self.kiris_katmanlari = self.katman_sonucu.katmanlar.get("KIRIS", []) or ["KIRIS"]
         self.aks_katmanlari = self.katman_sonucu.katmanlar.get("AKS", []) or ["AKS"]
@@ -1952,6 +1952,11 @@ class KatPaftasi:
     @property
     def rapor(self) -> AnalizRaporu | None:
         return self.son_rapor
+
+    def _katman_tani(self):
+        """Layer detection under the sheet's code profile (EU wall names are profile-gated)."""
+        with yonetmelik.etkin(self.yonetmelik):
+            return katman_tani(self.doc, self.secimler)
 
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
         with yonetmelik.etkin(self.yonetmelik):

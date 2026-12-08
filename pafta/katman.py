@@ -48,6 +48,18 @@ ESLESMELER = {
     # sv "vägg" is any wall (like es "muro"): not used for the wall layer.
 }
 
+# EN 1998-1 profile only: layer names that say "reinforced-concrete wall",
+# not just "wall" (sv vägg / es muro name any wall and stay out). Gated so
+# that Turkish results cannot change.
+AB_PERDE_ESLESMELERI = ("BETONGVAGG", "BETONGVAGGAR")      # sv betongvägg
+AB_PERDE_BILESIK = (("MURO", "MUROS"), ("HA",))           # es muro + HA (hormigón armado)
+
+
+def _avrupa_profili():
+    from pafta import yonetmelik
+    return yonetmelik.aktif().kod == "EN1998-1"
+
+
 TAM_ESLESME = {
     "KOLON": ("COL", "COLS"),
     "AKS": ("OSI",),
@@ -170,6 +182,12 @@ def _siniflandir(ad):
                    for p in parcalar):
                 bulunan.append(kategori)
                 break
+
+    if "PERDE" not in bulunan and "EKSEN" not in parcalar and _avrupa_profili():
+        duvar, beton = AB_PERDE_BILESIK
+        if (any(p in AB_PERDE_ESLESMELERI for p in parcalar)
+                or (any(p in duvar for p in parcalar) and any(p in beton for p in parcalar))):
+            bulunan.append("PERDE")
 
     return bulunan
 

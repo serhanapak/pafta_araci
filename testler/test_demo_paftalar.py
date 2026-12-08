@@ -39,14 +39,7 @@ def test_demo_columns_and_beams_in_every_convention(kod, tmp_path):
     assert rapor.belirsiz_kiris_sayisi == 0
 
 
-@pytest.mark.parametrize("kod", [
-    "TR", "IT",
-    pytest.param("ES", marks=pytest.mark.xfail(strict=True, reason=(
-        "known gap: 'MUROS-HA' is not a wall layer (MURO also names architectural walls) "
-        "and 'M1 25x300' is not a wall tag"))),
-    pytest.param("SV", marks=pytest.mark.xfail(strict=True, reason=(
-        "known gap: 'K-BETONGVAGG' is not a wall layer and 'V1 250x3000' is not a wall tag"))),
-])
+@pytest.mark.parametrize("kod", ["TR", "IT", "ES", "SV"])
 def test_demo_walls(kod, tmp_path):
     uret = _uretici()
     gt = uret.pafta(kod, tmp_path)
@@ -91,3 +84,24 @@ def test_section_note_unit_rule():
         assert _kesit_notu_birimi("B101 300x600") == "mm"
         assert _kesit_notu_birimi("T101 30x60") == "cm"
         assert _kesit_notu_birimi("B101") == "cm"
+
+
+@pytest.mark.parametrize("kod", ["ES", "SV"])
+def test_european_wall_layers_stay_off_under_tbdy(kod, tmp_path):
+    """'MUROS-HA' / 'K-BETONGVAGG' are wall layers under EN 1998-1 only."""
+    gt = _uretici().pafta(kod, tmp_path)
+    rapor = _analiz(tmp_path / gt["dosya"], "TBDY2018", tmp_path)
+    assert rapor.dikey_sinif_sayilari.get("PERDE_ADAYI", 0) == 0
+
+
+def test_european_wall_layer_names_are_concrete_walls_only():
+    from pafta import yonetmelik
+    from pafta.katman import _siniflandir
+    with yonetmelik.etkin("EN1998-1"):
+        assert "PERDE" in _siniflandir("MUROS-HA")
+        assert "PERDE" in _siniflandir("K-BETONGVÄGG")
+        # Any wall ("muro", "vägg") is not a structural wall layer.
+        assert "PERDE" not in _siniflandir("MUROS")
+        assert "PERDE" not in _siniflandir("A-VÄGG")
+        assert "PERDE" not in _siniflandir("HA-EKSEN-MURO")
+    assert "PERDE" not in _siniflandir("MUROS-HA")

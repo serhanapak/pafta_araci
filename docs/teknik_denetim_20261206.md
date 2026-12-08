@@ -1582,3 +1582,9 @@ asıl kalemler başka yerdeydi ve düzeltildi (sonuç aynı, yalnız aday kümes
 Eşitlik artık **tam rapor JSON'u** ile ölçülüyor (`esit_kos.py` → `rapor_sha`; çıktı yolu ve DWG ara dosya boyutu
 `output_bytes` normalize — o alan aynı kodla da koşudan koşuya 2–4 bayt değişiyor). G02, P001, P047, P050, P054, P073,
 P095, G04, P105: rapor ve DXF eşit. Süre: G02 93,8 → 76,9 s; P073 70,4 → 61,5 s; P105 70,5 → 61,4 s; G04 69,0 → 65,9 s.
+
+**AB perde katman adları (EN 1998-1 profiline bağlı).** `BETONGVAGG(AR)` (sv. betongvägg) ve `MURO(S)` + `HA`
+(es. hormigón armado) yalnız EN profilinde PERDE; tek başına `MUROS`/`VÄGG` (her duvar) eklenmedi. Katman tanıma artık
+profil bağlamında koşuyor (`KatPaftasi._katman_tani`). Demo ES/SV: EN'de 2/2 perde, TBDY'de 0 (test). Gerçek İspanya
+paftalarında (E04–E06) yalnız `MUROS` var: iki profilde de değişmedi. `MUROS-HA` gerçek paftada görülmüş bir ad DEĞİL,
+adlandırma geleneğinden varsayım. TBDY varsayılanında P001/P047/P050/P054/P095/P008 tam rapor eşit.
