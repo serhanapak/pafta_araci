@@ -89,6 +89,12 @@ IT = {
         'un solo riferimento',
     'several consistent references':
         'più riferimenti coerenti',
+    'Sheet type':
+        'Tipo di tavola',
+    'Not a formwork plan?':
+        'Non è una pianta di carpenteria?',
+    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan (e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include non-structural shapes such as furniture or stair outlines.":
+        "I titoli della tavola indicano sezioni, dettagli o altri disegni, non una pianta di carpenteria di piano (es. '{0}'). Scegliendo l'unità a mano l'analisi viene eseguita comunque e i conteggi includeranno forme non strutturali come arredi o contorni di scale.",
     'Theme':
         'Tema',
     'Follow the system':

@@ -310,6 +310,7 @@ class AnalysisWorker(QThread):
                 return
             self.label_scale_suggestion = getattr(exc, "etiket_olcek_onerisi", None)
             self.beam_layer_suggestion = getattr(exc, "kiris_katmani_onerisi", None)
+            self.sheet_type_hint = getattr(exc, "pafta_turu_ipucu", None)
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
     def release_output(self):
@@ -1947,6 +1948,12 @@ class MainWindow(QMainWindow):
             details = (_t("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
                        "when appropriate; the resulting report will retain the conflict warning. ") + message)
             self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), "UNIT AMBIGUOUS", "", details)
+            hint = getattr(self._analysis_worker, "sheet_type_hint", None)
+            if hint and hint.get("ornek_basliklar"):
+                self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", _tf(
+                    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan "
+                    "(e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include "
+                    "non-structural shapes such as furniture or stair outlines.", hint["ornek_basliklar"][0]))
             self._set_unit_status(_t("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred"), warning=True)
             self.statusBar().showMessage(_t("Analysis stopped: unit could not be selected safely"), 10000)
             suggestion = getattr(self._analysis_worker, "label_scale_suggestion", None)
@@ -1976,6 +1983,9 @@ class MainWindow(QMainWindow):
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
         self._append_result_row(_t("Summary"), *_plain_summary(report))
+        sheet_type = next((b for b in report.bulgular if b.kod == "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI"), None)
+        if sheet_type is not None:
+            self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", sheet_type.mesaj or "")
         unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, _friendly_code(report.geometrik_olcu_birimi)))
         if report.kalibrasyon_durumu:
             unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", _friendly_code(report.kalibrasyon_durumu), report.birim, report.olcek_ham_birim_per_birim))

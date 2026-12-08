@@ -89,6 +89,12 @@ FR = {
         'une seule référence',
     'several consistent references':
         'plusieurs références concordantes',
+    'Sheet type':
+        'Type de feuille',
+    'Not a formwork plan?':
+        'Pas un plan de coffrage ?',
+    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan (e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include non-structural shapes such as furniture or stair outlines.":
+        "Les titres de la feuille désignent des coupes, des détails ou d'autres dessins, pas un plan de coffrage d'étage (p. ex. '{0}'). Si vous choisissez l'unité à la main, l'analyse a lieu quand même et les comptes incluront des formes non porteuses comme le mobilier ou les contours d'escalier.",
     'Theme':
         'Thème',
     'Follow the system':

@@ -206,6 +206,12 @@ TR = {
         'tek referans',
     'several consistent references':
         'birbiriyle tutarlı birden çok referans',
+    'Sheet type':
+        'Pafta türü',
+    'Not a formwork plan?':
+        'Kat kalıp planı değil mi?',
+    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan (e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include non-structural shapes such as furniture or stair outlines.":
+        "Paftanın kendi başlıkları kat kalıp planını değil kesit, detay ya da başka çizimleri gösteriyor (ör. '{0}'). Birimi elle seçerseniz analiz yine yapılır, ama sayılara mobilya ya da merdiven çizgileri gibi taşıyıcı olmayan şekiller de girer.",
     'Theme':
         'Tema',
     'Follow the system':

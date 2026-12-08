@@ -89,6 +89,12 @@ ES = {
         'una sola referencia',
     'several consistent references':
         'varias referencias coherentes',
+    'Sheet type':
+        'Tipo de plano',
+    'Not a formwork plan?':
+        '¿No es un plano de estructura?',
+    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan (e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include non-structural shapes such as furniture or stair outlines.":
+        "Los títulos del plano nombran secciones, detalles u otros dibujos, no un plano de estructura de planta (p. ej. '{0}'). Si elige la unidad a mano, el análisis se hace igualmente y los recuentos incluirán formas no estructurales como mobiliario o contornos de escalera.",
     'Theme':
         'Tema',
     'Follow the system':

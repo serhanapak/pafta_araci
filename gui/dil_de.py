@@ -89,6 +89,12 @@ DE = {
         'eine Referenz',
     'several consistent references':
         'mehrere übereinstimmende Referenzen',
+    'Sheet type':
+        'Blattart',
+    'Not a formwork plan?':
+        'Kein Schalplan?',
+    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan (e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include non-structural shapes such as furniture or stair outlines.":
+        "Die Titel des Blattes nennen Schnitte, Details oder andere Zeichnungen, keinen Geschoss-Schalplan (z. B. '{0}'). Wird die Einheit von Hand gewählt, wird trotzdem analysiert, und die Zahlen enthalten nichttragende Formen wie Möbel oder Treppenumrisse.",
     'Theme':
         'Design',
     'Follow the system':

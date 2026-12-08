@@ -89,6 +89,12 @@ SV = {
         'en referens',
     'several consistent references':
         'flera samstämmiga referenser',
+    'Sheet type':
+        'Ritningstyp',
+    'Not a formwork plan?':
+        'Inte en formplan?',
+    "The sheet's own titles name sections, details or other drawings, not a floor formwork plan (e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include non-structural shapes such as furniture or stair outlines.":
+        "Ritningens egna rubriker anger sektioner, detaljer eller andra ritningar, inte en bjälklagsplan (t.ex. '{0}'). Väljs enheten för hand görs analysen ändå, och antalen tar med icke bärande former som möbler eller trappkonturer.",
     'Theme':
         'Tema',
     'Follow the system':
