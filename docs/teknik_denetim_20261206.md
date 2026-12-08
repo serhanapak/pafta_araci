@@ -1539,3 +1539,46 @@ Büyük pafta (100 plan) profilinde karesel döngüler bulundu ve indekslendi (s
 `_ayrik_kesit_notu_adaylarini_bagla`, `section_labels_for_support`, `_ayni_fiziksel_geometri` (kolon × kolon).
 Açık: glif yolu önbelleği girdi sayısıyla (50 000) sınırlı, bayt ile değil; en kötü durumda ~600 MB.
 Regresyon: `testler/test_stres_uc_durumlar.py` (boş, UTM koordinatı, çok INSERT, uzun yazı, bozuk/kesik dosya; kaynak SHA-256 sabit).
+
+## §43 Gece turu: Avrupa kiriş etiketleri, dış inceleme düzeltmeleri, demo metamorfik, şema, paket düzeni (2026-12-08)
+
+**Avrupa kiriş etiketleri (EN 1998-1 profiline bağlı).** `T` (it. trave), `V` (es. viga), `B` (sv. balk) aileleri ve
+küçük boyutu ≥ 100 olan kesit notunun mm okunması (`300x600`) yalnız `yonetmelik.aktif().kod == "EN1998-1"` iken.
+TBDY profili TR aileleriyle (K/KB/NB/KZ) aynı kaldı: v19 = v18, 127 pafta 0 fark; G02/P073/G04/P105/P106 bayt eşit.
+Demo: IT ve SV 31/31 etiket, notlar tam uyum; ES 31/31, notlar yazım hassasiyetinde (metre çizim, kayan nokta).
+Gerçek Avrupa paftasında doğrulanmadı (GT'li yok). E04–E10 iki profilde aynı sonucu veriyor (etiket ailesi `PILAR_REF`/kolon,
+kiriş etiketi eşleşmesi 0) — bunlara göre ayar yapılmadı.
+
+**Dış inceleme (Gemini, ChatGPT).** Her iddia kodla denendi. Doğru çıkıp düzeltilenler: radyal aks yönü halkadan dışa
+(`pafta/aks.py`), sonsuz ölçü değeri (`baglam.py`), JSON anahtar çakışması ve küme sırası (`hata.py`), HATIL/DIŞ ÇEVRE
+adaylarında `ana_plan_kirisi_adayi=False`. Yanlış çıkanlar (kesik dosya, var olmayan istisna, iş parçacığı, çeviri
+maliyeti, paket bozuk) gerekçesiyle reddedildi; her düzeltmenin testi eski kodda düşüyor.
+
+**Demo metamorfik.** TR ve SV demo planları 37° döndürme, 3,7e5 taşıma, 30° döndürülmüş bloğa sarma altında aynı
+cevap (18 kolon, 31 kiriş, 31 etiket). **Bulgu:** tümüyle aynalanmış plan (bütün dış hatlar extrusion 0,0,-1) birim
+kapısında duruyor (`pafta/birim.py:246` aynalı dikdörtgeni kanıt saymıyor); birim verilince cevap doğru.
+Düzeltme birim algoritması değişikliği → kullanıcı onayı bekliyor (strict xfail).
+
+**Rapor şeması.** `docs/rapor_semasi_1.0.json` (93 alan, 92 zorunlu; çekirdek alanlar null olamaz). Test, demo/boş
+paftalarda şemayı doğrular ve yeniden adlandırılmış bir alanın yakalandığını gösterir.
+
+**Paket düzeni.** `ortak`, `cli_olcek`, `temizle`, `aks` kökten `pafta/` altına (`pafta.cli_temizle`, `pafta.cli_aks`);
+genel adlı üst düzey modüller artık kurulmuyor. `pafta-temizle`/`pafta-aks` komutları aynı; depodaki `temizle.py`/`aks.py`
+ince kısayol. Yalnız içe aktarma yolları değişti (P001/P047/P054 bayt eşit; temiz wheel'de yalnız `pafta/`, `gui/`).
+
+**Glif yolu önbelleği.** Girdi sayısına ek olarak toplam yol komutu bütçesi (4 milyon) ve tek yol sınırı (100 000):
+çok uzun bir yazı ölçülür ama saklanmaz. Yalnız önbellek; zarf sonuçları ezdxf ile aynı (test).
+
+**Arayüz.** "Beyaz çalışma alanı" onay kutusu yerine Görünüm → Çalışma alanı → Açık / Koyu (7 dil, kılavuzlar).
+Sonuç tablosunda aks kaynağı ve bölge politikası kod yerine sözcükle.
+
+**Hız 3. adım (G02 profili; karesel döngüler).** Profil (cProfile, G02): şüpheli dört karesel fonksiyon toplam ~21 s;
+asıl kalemler başka yerdeydi ve düzeltildi (sonuç aynı, yalnız aday kümesi küçülür):
+- `profil._attach_region_proposal_observations`: kayıt × öneri küme kesişimi (267 324 çağrı, 21 s) → handle → öneri ters dizini (öneri sırası korunur);
+- `profil._beam_polygon_links`: 704 poligon × tüm kirişler → kiriş kutuları bir kez (numpy), poligon kutusuna göre temkinli ön eleme, ardından aynı kesin test;
+- `kiris._kesit_baglam_kumesi`: mesnet izdüşümü yöne bağlı → yön (işaretli sıfır dahil) önbelleği;
+- `kat._dikey_semantik_etiketleri`: etiket × kolon → eşleşme sınırı ≤ 2·kısa kenar olduğundan kutu ön elemesi; sonlu olmayan satırlar kesin yoldan.
+
+Eşitlik artık **tam rapor JSON'u** ile ölçülüyor (`esit_kos.py` → `rapor_sha`; çıktı yolu ve DWG ara dosya boyutu
+`output_bytes` normalize — o alan aynı kodla da koşudan koşuya 2–4 bayt değişiyor). G02, P001, P047, P050, P054, P073,
+P095, G04, P105: rapor ve DXF eşit. Süre: G02 93,8 → 76,9 s; P073 70,4 → 61,5 s; P105 70,5 → 61,4 s; G04 69,0 → 65,9 s.

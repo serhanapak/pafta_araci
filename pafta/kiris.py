@@ -1954,6 +1954,11 @@ def _text_yonlu_kutu_wcs(entity):
 # applied per entity, exactly as text2path.make_path_from_entity does.
 _YEREL_METIN_YOLLARI: dict = {}
 _YEREL_METIN_YOLU_SINIRI = 50_000
+# Memory bound besides the entry count: total path commands kept (each holds
+# up to three points). A single very long string is rendered but not kept.
+_YEREL_METIN_KOMUT_BUTCESI = 4_000_000
+_YEREL_METIN_TEK_YOL_SINIRI = 100_000
+_yerel_metin_komut = 0
 
 
 def _text_yolu_wcs(entity):
@@ -1966,10 +1971,16 @@ def _text_yolu_wcs(entity):
     key = (text, face, size, align, length)
     local = _YEREL_METIN_YOLLARI.get(key)
     if local is None:
+        global _yerel_metin_komut
         local = text2path.make_path_from_str(text, face, size=size, align=align, length=length)
-        if len(_YEREL_METIN_YOLLARI) >= _YEREL_METIN_YOLU_SINIRI:
-            _YEREL_METIN_YOLLARI.clear()
-        _YEREL_METIN_YOLLARI[key] = local
+        komut = len(local)
+        if komut <= _YEREL_METIN_TEK_YOL_SINIRI:
+            if (len(_YEREL_METIN_YOLLARI) >= _YEREL_METIN_YOLU_SINIRI
+                    or _yerel_metin_komut + komut > _YEREL_METIN_KOMUT_BUTCESI):
+                _YEREL_METIN_YOLLARI.clear()
+                _yerel_metin_komut = 0
+            _YEREL_METIN_YOLLARI[key] = local
+            _yerel_metin_komut += komut
     # transform() returns a new path; the cached one is never modified.
     return local.transform(entity.wcs_transformation_matrix())
 
@@ -5076,6 +5087,7 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         str(entity.dxf.get("handle", "")): entity
         for entity, *_ in source_index.get("lines", ())
     }
+    support_projections = {}
     eligible = []
     for candidate in candidates:
         if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI":
@@ -5105,21 +5117,31 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         ):
             continue
         n = (-u[1], u[0])
-        support_u = [float(point[0]) * u[0] + float(point[1]) * u[1]
-                     for point in support_centers]
-        support_n = [float(point[0]) * n[0] + float(point[1]) * n[1]
-                     for point in support_centers]
+        # The support projection depends on the direction only; plan beams
+        # share a few directions (G02: 2 calls, 17 s in the profile).
+        # Signs in the key: -0.0 == 0.0 as a dict key but not in the products.
+        projection_key = (u, math.copysign(1.0, u[0]), math.copysign(1.0, u[1]))
+        projection = support_projections.get(projection_key)
+        if projection is None:
+            support_u = [float(point[0]) * u[0] + float(point[1]) * u[1]
+                         for point in support_centers]
+            support_n = [float(point[0]) * n[0] + float(point[1]) * n[1]
+                         for point in support_centers]
+            projection = support_projections[projection_key] = (
+                all(math.isfinite(value) for value in (*support_u, *support_n)),
+                min(support_u), max(support_u), min(support_n), max(support_n))
+        supports_finite, support_u_min, support_u_max, support_n_min, support_n_max = projection
         p_u, q_u = (p[0] * u[0] + p[1] * u[1], q[0] * u[0] + q[1] * u[1])
         p_n, q_n = (p[0] * n[0] + p[1] * n[1], q[0] * n[0] + q[1] * n[1])
-        if not all(math.isfinite(value) for value in (*support_u, *support_n, p_u, q_u, p_n, q_n)):
+        if not supports_finite or not all(math.isfinite(value) for value in (p_u, q_u, p_n, q_n)):
             continue
         interval = (min(p_u, q_u), max(p_u, q_u))
         # Both ends beyond the support-center envelope means this candidate is
         # detached in the common axis direction. It may still be a cantilever;
         # only the repeated cluster + section annotation can demote it.
-        if interval[1] < min(support_u):
+        if interval[1] < support_u_min:
             side = "BASLANGIC_TARAFI"
-        elif interval[0] > max(support_u):
+        elif interval[0] > support_u_max:
             side = "BITIS_TARAFI"
         else:
             continue
@@ -5129,8 +5151,8 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
             "candidate": candidate, "u": u, "n": n, "interval": interval,
             "normal_interval": (min(p_n, q_n), max(p_n, q_n)),
             "support_projection": {
-                "axis_min": min(support_u), "axis_max": max(support_u),
-                "normal_min": min(support_n), "normal_max": max(support_n),
+                "axis_min": support_u_min, "axis_max": support_u_max,
+                "normal_min": support_n_min, "normal_max": support_n_max,
             },
             "side": side, "box": candidate_box,
         })

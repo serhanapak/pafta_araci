@@ -508,10 +508,38 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
     # The outline code depends only on the candidate; computing it once per
     # candidate instead of once per (label, candidate) pair (G02 profile §38).
     shape_cache = {}
+    # Conservative prefilter (labels x candidates was 15 s on G02 in the
+    # profile): a match needs distance 0 or distance <= association_limit,
+    # and association_limit <= 2 * kisa_kenar. Candidates whose box, grown by
+    # that reach plus relative slack, misses the label point/text box cannot
+    # match. Non-finite boxes or sides always take the exact path.
+    import numpy as np
+    candidate_list = list(kolonlar)
+    def numeric_row(candidate):
+        try:
+            row = [float(v) for v in candidate.kutu] + [float(candidate.kisa_kenar)]
+            return row if len(row) == 5 else [math.nan] * 5
+        except (TypeError, ValueError, AttributeError, OverflowError):
+            return [math.nan] * 5
+    rows = np.array([numeric_row(c) for c in candidate_list], dtype=float).reshape(-1, 5)
+    boxes, sides = rows[:, :4], rows[:, 4]
+    finite_rows = np.isfinite(boxes).all(axis=1) & np.isfinite(sides)
+    scale = max(1.0, float(np.abs(boxes[finite_rows]).max())) if finite_rows.any() else 1.0
+    reach = np.where(finite_rows & (sides > 0), 2 * np.abs(sides), 0.0) * (1 + 1e-9) + 1e-9 * scale
     for label in labels:
         x, y = label['konum_wcs']
         matches = []
-        for index, candidate in enumerate(kolonlar):
+        qx0 = qx1 = float(x)
+        qy0 = qy1 = float(y)
+        query_box = label.get('text_bbox_wcs')
+        if query_box and all(math.isfinite(float(v)) for v in query_box):
+            qx0, qx1 = min(qx0, *map(float, query_box[0::2])), max(qx1, *map(float, query_box[0::2]))
+            qy0, qy1 = min(qy0, *map(float, query_box[1::2])), max(qy1, *map(float, query_box[1::2]))
+        with np.errstate(invalid='ignore'):
+            near = ((boxes[:, 0] - reach <= qx1) & (boxes[:, 2] + reach >= qx0)
+                    & (boxes[:, 1] - reach <= qy1) & (boxes[:, 3] + reach >= qy0))
+        for index in np.flatnonzero(near | ~finite_rows).tolist():
+            candidate = candidate_list[index]
             x0, y0, x1, y1 = candidate.kutu
             distance = math.hypot(max(x0-x, 0.0, x-x1), max(y0-y, 0.0, y-y1))
             relation = 'YAKIN_KESIT_ETIKETI'

@@ -1084,6 +1084,12 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
 def _attach_region_proposal_observations(records, proposal_report):
     """Associate source objects with groups; envelopes alone never assert membership."""
     proposals = (proposal_report or {}).get("proposals", ())
+    # handle -> indices of proposals listing it; replaces records x proposals
+    # set intersections (G02: 267 324 calls, 21 s). Proposal order is kept.
+    proposals_by_handle = {}
+    for index, proposal in enumerate(proposals):
+        for handle in proposal.get("source_handles", ()):
+            proposals_by_handle.setdefault(handle, []).append(index)
     for record in records or ():
         if not isinstance(record, dict):
             continue
@@ -1091,8 +1097,10 @@ def _attach_region_proposal_observations(records, proposal_report):
         matches = []
         handles = _source_handles([record])
         if handles:
-            matches = [proposal for proposal in proposals
-                       if handles.intersection(proposal.get("source_handles", ()))]
+            indices = set()
+            for handle in handles:
+                indices.update(proposals_by_handle.get(handle, ()))
+            matches = [proposals[index] for index in sorted(indices)]
         if not matches and not handles and point is not None:
             for proposal in proposals:
                 x0, y0, x1, y1 = proposal["wcs_extent_raw"]
@@ -1819,6 +1827,40 @@ def _segments_intersect(a, b, c, d, eps):
              and min(c[1], d[1])-eps <= b[1] <= max(c[1], d[1])+eps))
 
 
+_KIRIS_KUTU_ONBELLEGI = [None, None]
+
+
+def _kiris_kutulari(beam_candidates):
+    """Centreline boxes of all beams, built once per candidate list.
+
+    Used only to skip beams that cannot pass the exact box test below; a
+    beam that is not a valid finite segment gets an infinite box and is
+    left to the exact code path, which skips it as before.
+    """
+    if _KIRIS_KUTU_ONBELLEGI[0] is beam_candidates:
+        return _KIRIS_KUTU_ONBELLEGI[1]
+    import numpy as np
+    beams = list(beam_candidates or ())
+    boxes = np.empty((len(beams), 5))
+    for index, beam in enumerate(beams):
+        try:
+            geometry = beam.get("geometri")
+            (x0, y0), (x1, y1) = ((float(geometry[0][0]), float(geometry[0][1])),
+                                  (float(geometry[1][0]), float(geometry[1][1])))
+            width = beam.get("kanitlar", {}).get("kesit_notu", {}).get("geometrik_genislik_ham")
+            try:
+                half = float(width) / 2
+                half = half if math.isfinite(half) and half > 0 else 0.0
+            except (TypeError, ValueError, OverflowError):
+                half = 0.0
+            row = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), half)
+            boxes[index] = row if all(math.isfinite(v) for v in row) else (-np.inf, -np.inf, np.inf, np.inf, 0.0)
+        except Exception:  # noqa: BLE001 - anything odd goes to the exact path
+            boxes[index] = (-np.inf, -np.inf, np.inf, np.inf, 0.0)
+    _KIRIS_KUTU_ONBELLEGI[:] = [beam_candidates, (beams, boxes)]
+    return beams, boxes
+
+
 def _beam_polygon_links(polygon, beam_candidates):
     if len(polygon) < 3:
         return []
@@ -1837,7 +1879,18 @@ def _beam_polygon_links(polygon, beam_candidates):
     except (TypeError, ValueError, IndexError):
         polygon_box = None
     box_margin = 4 * tolerance + 1e-9 * coordinate_scale
-    for beam in beam_candidates or ():
+    candidates = beam_candidates or ()
+    if polygon_box is not None and candidates:
+        # Conservative prefilter: a segment meeting the box expanded by
+        # (half width + tolerance + margin) has a bounding box that overlaps
+        # it; relative slack covers rounding. The exact test follows.
+        import numpy as np
+        beams, boxes = _kiris_kutulari(candidates)
+        reach = (boxes[:, 4] + tolerance + box_margin) * (1 + 1e-9) + 1e-9 * coordinate_scale
+        keep = ((boxes[:, 0] - reach <= polygon_box[2]) & (boxes[:, 2] + reach >= polygon_box[0])
+                & (boxes[:, 1] - reach <= polygon_box[3]) & (boxes[:, 3] + reach >= polygon_box[1]))
+        candidates = [beams[index] for index in np.flatnonzero(keep)]
+    for beam in candidates:
         geometry = beam.get("geometri")
         if not isinstance(geometry, (tuple, list)) or len(geometry) != 2:
             continue
@@ -1954,6 +2007,7 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
     categories. The resulting confidence is about structural-carrier likelihood
     within the drawing, not a physical or code-compliance determination.
     """
+    _KIRIS_KUTU_ONBELLEGI[:] = [None, None]  # beam boxes are rebuilt per call
     selected_roles = selected_roles or {}
     selected_vertical_layers = {
         str(layer).casefold()

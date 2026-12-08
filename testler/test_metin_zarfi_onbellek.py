@@ -45,3 +45,21 @@ def test_cached_path_is_not_moved_by_placement():
     kiris._text_kontrol_zarfi_wcs(b)
     assert kiris._text_kontrol_zarfi_wcs(a) == first
     assert first["aabb_wcs"][0] < 100
+
+
+def test_cache_memory_is_bounded_by_path_size(monkeypatch):
+    """A very long string is measured but not kept; the total kept is bounded."""
+    kiris._YEREL_METIN_YOLLARI.clear()
+    monkeypatch.setattr(kiris, "_yerel_metin_komut", 0)
+    monkeypatch.setattr(kiris, "_YEREL_METIN_TEK_YOL_SINIRI", 500)
+    monkeypatch.setattr(kiris, "_YEREL_METIN_KOMUT_BUTCESI", 2_000)
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    long_text = msp.add_text("K" * 400, height=10)
+    assert kiris._text_kontrol_zarfi_wcs(long_text) == _ezdxf_zarfi(long_text, monkeypatch)
+    assert not kiris._YEREL_METIN_YOLLARI
+    for i in range(60):
+        t = msp.add_text(f"K{i:03d} 30/60", height=10)
+        assert kiris._text_kontrol_zarfi_wcs(t) == _ezdxf_zarfi(t, monkeypatch)
+        assert kiris._yerel_metin_komut <= 2_000
+    assert kiris._yerel_metin_komut == sum(len(v) for v in kiris._YEREL_METIN_YOLLARI.values())
