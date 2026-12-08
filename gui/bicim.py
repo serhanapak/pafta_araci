@@ -306,6 +306,8 @@ def _friendly_codes():
         "KOSULLU_ON_TARAMA": _t("Conditional pre-screen"),
         "DEGERLENDIRILEMEDI": _t("Not assessed"),
         "HAM_CAD_BIRIMI": _t("raw CAD units"),
+        "TEK_REFERANS": _t("single reference"),
+        "COKLU_REFERANS_TUTARLI": _t("several consistent references"),
         "tum_pafta_tasiyici_blok_duzlestirme": _t("Whole sheet; carrier blocks flattened"),
         "UYARI": _t("Warning"),
         "HATA": _t("Error"),

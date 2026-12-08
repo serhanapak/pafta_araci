@@ -1978,7 +1978,7 @@ class MainWindow(QMainWindow):
         self._append_result_row(_t("Summary"), *_plain_summary(report))
         unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, _friendly_code(report.geometrik_olcu_birimi)))
         if report.kalibrasyon_durumu:
-            unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", report.kalibrasyon_durumu, report.birim, report.olcek_ham_birim_per_birim))
+            unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", _friendly_code(report.kalibrasyon_durumu), report.birim, report.olcek_ham_birim_per_birim))
         unit_details += _tf("; physical prescreen: {0}", _friendly_code(report.fiziksel_on_kontrol_durumu))
         if report.fiziksel_on_kontrol_gerekcesi:
             unit_details += f" ({report.fiziksel_on_kontrol_gerekcesi})"

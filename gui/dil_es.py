@@ -85,6 +85,10 @@ ES = {
         'No evaluado',
     'raw CAD units':
         'unidades CAD sin escalar',
+    'single reference':
+        'una sola referencia',
+    'several consistent references':
+        'varias referencias coherentes',
     'Theme':
         'Tema',
     'Follow the system':

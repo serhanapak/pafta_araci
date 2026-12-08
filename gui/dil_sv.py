@@ -85,6 +85,10 @@ SV = {
         'Ej bedömd',
     'raw CAD units':
         'råa CAD-enheter',
+    'single reference':
+        'en referens',
+    'several consistent references':
+        'flera samstämmiga referenser',
     'Theme':
         'Tema',
     'Follow the system':

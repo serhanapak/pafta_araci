@@ -202,6 +202,10 @@ TR = {
         'Değerlendirilemedi',
     'raw CAD units':
         'ham CAD birimleri',
+    'single reference':
+        'tek referans',
+    'several consistent references':
+        'birbiriyle tutarlı birden çok referans',
     'Theme':
         'Tema',
     'Follow the system':

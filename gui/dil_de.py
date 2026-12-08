@@ -85,6 +85,10 @@ DE = {
         'Nicht bewertet',
     'raw CAD units':
         'rohe CAD-Einheiten',
+    'single reference':
+        'eine Referenz',
+    'several consistent references':
+        'mehrere übereinstimmende Referenzen',
     'Theme':
         'Design',
     'Follow the system':

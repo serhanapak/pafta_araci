@@ -85,6 +85,10 @@ FR = {
         'Non évalué',
     'raw CAD units':
         'unités CAO brutes',
+    'single reference':
+        'une seule référence',
+    'several consistent references':
+        'plusieurs références concordantes',
     'Theme':
         'Thème',
     'Follow the system':

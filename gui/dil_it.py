@@ -85,6 +85,10 @@ IT = {
         'Non valutato',
     'raw CAD units':
         'unità CAD grezze',
+    'single reference':
+        'un solo riferimento',
+    'several consistent references':
+        'più riferimenti coerenti',
     'Theme':
         'Tema',
     'Follow the system':
