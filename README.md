@@ -247,7 +247,9 @@ DXF / DWG ──► reader (ezdxf; ACadSharp sidecar for DWG)
 | `pafta/birim.py`, `pafta/kalibrasyon.py` | Unit evidence and explicit calibration |
 | `pafta/etiket_olcek.py` | Scale and column-layer suggestion from section labels |
 | `pafta/plan_bolge.py` | Titled floor plans in whole-project files |
-| `gui/app.py` | Qt viewer and analysis front end |
+| `gui/app.py` | Main window: menus, analysis runs, results table |
+| `gui/gorunum.py`, `gui/yukleme.py` | Drawing viewer (tiled layers, CAD view) and background loading |
+| `gui/bicim.py`, `gui/olcek_penceresi.py` | Result formatting and code names; scale calibration dialog |
 | `tools/benchmark.py` | Ground-truth matching (one-to-one, greedy by distance) |
 
 Principles applied throughout: every reported element carries its source

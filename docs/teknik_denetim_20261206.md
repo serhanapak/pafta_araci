@@ -1588,3 +1588,11 @@ P095, G04, P105: rapor ve DXF eşit. Süre: G02 93,8 → 76,9 s; P073 70,4 → 6
 profil bağlamında koşuyor (`KatPaftasi._katman_tani`). Demo ES/SV: EN'de 2/2 perde, TBDY'de 0 (test). Gerçek İspanya
 paftalarında (E04–E06) yalnız `MUROS` var: iki profilde de değişmedi. `MUROS-HA` gerçek paftada görülmüş bir ad DEĞİL,
 adlandırma geleneğinden varsayım. TBDY varsayılanında P001/P047/P050/P054/P095/P008 tam rapor eşit.
+
+**`gui/app.py` bölündü (5299 → 3232 satır).** AST ile bağımlılık çıkarılıp dört modüle taşındı: `gui/gorunum.py` (çizim
+görüntüleyici, katman karoları, `CadView`), `gui/yukleme.py` (doğrulanmış kaynak kopyası, görüntü toplama, yükleme işçisi),
+`gui/bicim.py` (biçimlendirme, motor kodlarının adları, yardım HTML'i), `gui/olcek_penceresi.py` (ölçek kalibrasyonu).
+Döngüsel içe aktarma yok (görünüm ← yükleme, biçim). `gui.app` eski adların hepsini yeniden dışa veriyor; testler aynen geçti,
+tanımsız ad taraması temiz, arayüz dört dilde açılıp demo analiz etti. `MainWindow` (~2800 satır) henüz bölünmedi.
+Görülen: İsveççe aks katmanı `AXLAR` tanınmıyor (demo SV: "Axlar: ingen", akslar kolonlardan tahmin) → sözlük
+eklemesi 128 pafta ölçümünden sonra.
