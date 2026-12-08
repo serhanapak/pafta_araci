@@ -1,0 +1,19 @@
+SCA - Windows x64 test surumu
+
+1. ZIP'e sag tiklayip Tumunu Ayikla secin.
+2. Cikarilan SCA klasorunun icindeki SCA.exe dosyasini acin.
+3. _internal klasorunu SCA.exe dosyasinin yaninda tutun.
+
+Python veya .NET kurulumu gerekmez. DWG okuyucusu pakettedir.
+Demo klasorunde yalnizca uretilmis ornekler bulunur; musteri paftasi yoktur.
+Ilk deneme: demo/demo_TR.dxf acin ve analiz edin.
+Beklenen: 18 kolon, 2 perde adayi, 31 kiris.
+IT/ES/SV demolarinda EN 1998-1 profilini secin (deneysel).
+
+Bu bir test surumudur; bagimsiz muhendislik kontrolunun yerine gecmez.
+Cizimlerin kopyasiyla deneyin, ciktiyi ayri dosyaya kaydedin.
+Windows imzasi yoktur. Windows uyarisi gorurseniz kaynak ve dosyayi dogrulayin.
+
+Acilmazsa Windows surumunu, hata metnini ve hangi adimda oldugunu bildirin.
+Arayuz aciliyorsa Yardim menusunden hata gunlugu klasorunu acabilirsiniz.
+Hata bildiriminde gercek pafta adi, yolu veya musteri bilgisi paylasmayin.

@@ -1,0 +1,92 @@
+name: Windows release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: v0.2.0-windows-rc.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install build and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[gui,dev]" pyinstaller
+      - name: Windows tests
+        run: python -m pytest -p no:cacheprovider -q
+      - name: Build self-contained DWG reader
+        run: dotnet publish pafta/dwg_sidecar/PaftaDwgReader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o pafta/dwg_sidecar/publish/win-x64
+      - name: Build desktop program
+        run: python -m PyInstaller --noconfirm paketleme/sca.spec
+      - name: Check bundled reader and run packaged engine
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'dist/SCA/_internal/pafta/dwg_sidecar/publish/win-x64/PaftaDwgReader.exe')) { throw 'DWG reader missing' }
+          $p = Start-Process -FilePath 'dist/SCA/SCA.exe' -ArgumentList '--duman-testi', "`"$env:RUNNER_TEMP`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Engine smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw "Engine smoke test failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$env:RUNNER_TEMP/duman_cikis.dxf")) { throw 'Engine output missing' }
+      - name: Check packaged GUI startup
+        shell: pwsh
+        run: |
+          $env:SCA_AYAR_DOSYASI = "$env:RUNNER_TEMP/gui-smoke/settings.json"
+          $p = Start-Process -FilePath 'dist/SCA/SCA.exe' -PassThru
+          try {
+            if ($p.WaitForExit(10000)) { throw "GUI closed during startup: $($p.ExitCode)" }
+          } finally {
+            if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
+          }
+      - name: Include synthetic demos and instructions
+        shell: pwsh
+        run: |
+          python ornek_pafta/demo/uret.py
+          if ($LASTEXITCODE -ne 0) { throw 'Demo generation failed' }
+          New-Item -ItemType Directory -Force dist/SCA/demo | Out-Null
+          Copy-Item ornek_pafta/demo/demo_*.dxf dist/SCA/demo/
+          Copy-Item paketleme/WINDOWS-OKU.txt dist/SCA/OKU.txt
+      - name: Create ZIP and SHA-256
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/SCA -DestinationPath dist/SCA-win-x64.zip
+          $hash = (Get-FileHash dist/SCA-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SCA-win-x64.zip" | Set-Content -Encoding ascii dist/SCA-win-x64.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCA-win-x64-release
+          path: |
+            dist/SCA-win-x64.zip
+            dist/SCA-win-x64.zip.sha256
+          retention-days: 14
+      - name: Publish Windows test release
+        shell: pwsh
+        run: |
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; choose a new RELEASE_TAG before publishing again' }
+          gh release create $env:RELEASE_TAG dist/SCA-win-x64.zip dist/SCA-win-x64.zip.sha256 --target $env:GITHUB_SHA --prerelease --title 'SCA 0.2.0 Windows test release' --notes-file paketleme/WINDOWS-RELEASE.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed; ZIP remains available in workflow artifacts' }
