@@ -154,3 +154,4 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 9. **Kod sağlığı (düşük öncelik):** `MainWindow` (~2800 satır) bölünmesi; tolerans sabitlerini tek yerde belgelemek (değiştirmeden).
 
 - (2026-12-08) G02 tracemalloc ölçümü başlatıldı (betik `$CLAUDE_JOB_DIR/tmp/bellek.py`, G02, birim cm, acadsharp); 20+ dk sürdü, RSS 3,1 GB. Sonuç gelmezse yeniden koş; tracemalloc analizi ~10 kat yavaşlatır, `tracemalloc.start(1)` ve dosya bazlı istatistik yeterli.
+- (2026-12-08) Sonuç: tracemalloc ile G02 tam analizi 57 dk sonunda bitmedi (normal 75 s), durduruldu. Yeni yöntem: tracemalloc YOK; her aşamadan sonra `resource.getrusage(RUSAGE_SELF).ru_maxrss` + `psutil`siz RSS örneği (ör. ayrı iş parçacığında 0,5 s aralıkla `ps -o rss`). Aşamalar: DWG okuma, bölge kopyası (`bolge_belgesi_olustur`), kolon, kiriş, kayıt. Hangi aşamada RSS sıçrıyorsa yalnız onu tracemalloc ile, küçük bir paftada (P001) incele.
