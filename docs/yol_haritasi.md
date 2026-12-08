@@ -175,3 +175,8 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - Gerçek Avrupa / yeni ofis paftası: kullanıcı bulamadı; mevcut 128 paftadan GT çıkarılacak.
 - [x] (2026-12-08) LICENSE (MIT) + `lisanslar/` (LGPL/GPL, MIT bildirimleri, THIRD_PARTY_NOTICES) wheel ve pakete giriyor.
 - (2026-12-08) GT soru dosyası hazır: `dogrulama/gt_6584/sorular.md` (özel; P074 bodrum + 1. normal, P089 2. normal). Kullanıcı cevap yazınca motor plan bölgesinde koşulur, ayar YAPILMAZ.
+- (2026-12-08) **P001 bölme işi — plan (onaylı, başlandı).** Hedef etiketler: KB04, KB10–KB11, KB13–15 (eğik ~21°), KB34 (~45°).
+  Adımlar: (1) nervür zinciri kodunu bul (`kiris.py`, v16 "nervür zinciri"), (2) etiketin kesit genişliği (50) kadar
+  uzakta, bir yanda sürekli uzun ray, öbür yanda cep uçları zinciri varsa: uzun rayın, etiketin izdüşümünü içeren ve
+  kolon yüzleri / dik kirişlerle sınırlanan parçasını yeni ray say, (3) yalnız KAYNAK ETİKETİ OLAN durumda (etiketsiz
+  terfi yok), (4) testler + P001 etiketli sayısı (şu an 23) + 128 pafta v23; açıklanamayan fark → geri al.
