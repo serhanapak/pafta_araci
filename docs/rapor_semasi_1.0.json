@@ -1,0 +1,644 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sca-analiz-raporu-1.0",
+  "title": "SCA analysis report",
+  "description": "Shape of AnalizRaporu.to_json(). Required = fields present in every report; core fields are never null. Bump RAPOR_SEMA_SURUMU (pafta/rapor.py) and this file together.",
+  "type": "object",
+  "required": [
+    "acik_kolon_kapatilan",
+    "aciklik_x",
+    "aciklik_y",
+    "aks_duzeni_durumu",
+    "aks_kaynagi",
+    "analiz_bolgesi",
+    "belirsiz_kiris_sayisi",
+    "benzersiz_kaynak_aks_sayisi",
+    "birim",
+    "birim_bagimsiz_kaynak_adedi",
+    "birim_baslik",
+    "birim_durumu",
+    "birim_fiziksel_gozlem_adedi",
+    "birim_geometrik_adayi",
+    "birim_guven_aciklamasi",
+    "birim_insunits_kodu",
+    "birim_medyan",
+    "birim_olcum_adedi",
+    "birim_secim_kaynagi",
+    "blok_kolon_sayisi",
+    "bolge_nesneleri",
+    "bolge_politikasi",
+    "bolgesel_cizim_profili",
+    "bolgesel_olcek_baglamlari",
+    "bos_aks_kesisimi",
+    "bulgu_ozeti",
+    "bulgular",
+    "cakisik_blok_sayisi",
+    "cakisik_kiris_silinen",
+    "cakisik_kolon_silinen",
+    "cift_cizgi_eksen_sayisi",
+    "cikis_dosyasi",
+    "cizim_ici_olcu_guveni",
+    "dikey_cizim_profili",
+    "dikey_elemanlar",
+    "dikey_sinif_sayilari",
+    "dosya_adi",
+    "dusey_aks_sayisi",
+    "dwg_okuyucu_ozeti",
+    "fiziksel_olcu_guveni",
+    "fiziksel_olcu_guveni_gerekcesi",
+    "fiziksel_on_kontrol_durumu",
+    "fiziksel_on_kontrol_gerekcesi",
+    "gecersiz_kolon_silinen",
+    "geometrik_olcu_birimi",
+    "geometrik_perde_adaylari",
+    "geometrik_tolerans_birim_uyarisi",
+    "guvenilir_kiris_sayisi",
+    "kalibrasyon_bagimsiz_referans_adedi",
+    "kalibrasyon_durumu",
+    "kalibrasyon_fiziksel_dogrulama_beyanli",
+    "kalibrasyon_fiziksel_referans_adedi",
+    "kalibrasyon_katsayilari",
+    "kalibrasyon_referans_adedi",
+    "kalibrasyon_referanslari",
+    "kalibrasyon_tekrar_adedi",
+    "kalibrasyon_tolerans_gerekcesi",
+    "kalibrasyon_tutarlilik_toleransi",
+    "kategori_ozeti",
+    "katmanlar",
+    "kaynak_aks_adaylari",
+    "kaynak_aks_cizgi_nesne_sayisi",
+    "kiris_adaylari",
+    "kiris_kanit_ozeti",
+    "kiris_sayisi",
+    "kiris_sayisi_anlami",
+    "kiris_sembolleri",
+    "kiris_sonuc",
+    "kolon_disi_uc_sayisi",
+    "kolon_hatch_adayi_sayisi",
+    "kolon_perde_sayilari_anlami",
+    "kolon_sayisi",
+    "kolon_sonuc",
+    "manuel_inceleme_kuyrugu",
+    "olcek_ham_birim_per_birim",
+    "olcek_kaynagi",
+    "olcu_kanit_duzeyi",
+    "patlatilmis_olcu_kanitlari",
+    "perde_cizgi_siniri_kaydi_sayisi",
+    "perde_eksen_sayisi",
+    "perde_sayisi",
+    "perde_sonuc",
+    "poly_kolon_sayisi",
+    "sema_surumu",
+    "sifir_boy_kiris_silinen",
+    "sifir_olcek_blok_sayisi",
+    "tahmini_akslar",
+    "tek_cizgi_sayisi",
+    "tekil_dikey_geometri_adedi",
+    "uc_yakalanan_kiris",
+    "yatay_aks_sayisi",
+    "yonetmelik_profili"
+  ],
+  "properties": {
+    "acik_kolon_kapatilan": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "aciklik_x": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "aciklik_y": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "aks_duzeni_durumu": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "aks_kaynagi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "analiz_bolgesi": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "belirsiz_kiris_sayisi": {
+      "type": "number"
+    },
+    "benzersiz_kaynak_aks_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "birim": {
+      "type": "string"
+    },
+    "birim_bagimsiz_kaynak_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "birim_baslik": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "birim_durumu": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "birim_fiziksel_gozlem_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "birim_geometrik_adayi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "birim_guven_aciklamasi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "birim_insunits_kodu": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "birim_medyan": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "birim_olcum_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "birim_secim_kaynagi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "blok_kolon_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "bolge_nesneleri": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "bolge_politikasi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "bolgesel_cizim_profili": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "bolgesel_olcek_baglamlari": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "bos_aks_kesisimi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "bulgu_ozeti": {
+      "type": "object"
+    },
+    "bulgular": {
+      "type": "array"
+    },
+    "cakisik_blok_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "cakisik_kiris_silinen": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "cakisik_kolon_silinen": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "cift_cizgi_eksen_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "cikis_dosyasi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "cizim_ici_olcu_guveni": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "dikey_cizim_profili": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "dikey_elemanlar": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "dikey_sinif_sayilari": {
+      "type": "object",
+      "required": [
+        "KOLON",
+        "PERDE_ADAYI",
+        "SINIRDA_BELIRSIZ",
+        "BELIRSIZ"
+      ],
+      "properties": {
+        "KOLON": {
+          "type": "number",
+          "minimum": 0
+        },
+        "PERDE_ADAYI": {
+          "type": "number",
+          "minimum": 0
+        },
+        "SINIRDA_BELIRSIZ": {
+          "type": "number",
+          "minimum": 0
+        },
+        "BELIRSIZ": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "dosya_adi": {
+      "type": "string"
+    },
+    "dusey_aks_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "dwg_okuyucu_ozeti": {
+      "type": "null"
+    },
+    "fiziksel_olcu_guveni": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "fiziksel_olcu_guveni_gerekcesi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "fiziksel_on_kontrol_durumu": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "fiziksel_on_kontrol_gerekcesi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "gecersiz_kolon_silinen": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "geometrik_olcu_birimi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "geometrik_perde_adaylari": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "geometrik_tolerans_birim_uyarisi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "guvenilir_kiris_sayisi": {
+      "type": "number"
+    },
+    "kalibrasyon_bagimsiz_referans_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kalibrasyon_durumu": {
+      "type": "null"
+    },
+    "kalibrasyon_fiziksel_dogrulama_beyanli": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "kalibrasyon_fiziksel_referans_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kalibrasyon_katsayilari": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "kalibrasyon_referans_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kalibrasyon_referanslari": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "kalibrasyon_tekrar_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kalibrasyon_tolerans_gerekcesi": {
+      "type": "null"
+    },
+    "kalibrasyon_tutarlilik_toleransi": {
+      "type": "null"
+    },
+    "kategori_ozeti": {
+      "type": "object"
+    },
+    "katmanlar": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "kaynak_aks_adaylari": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "kaynak_aks_cizgi_nesne_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kiris_adaylari": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kanitlar",
+          "guven"
+        ],
+        "properties": {
+          "kanitlar": {
+            "type": "object",
+            "required": [
+              "kaynak_etiket",
+              "kesit_notu"
+            ]
+          }
+        }
+      }
+    },
+    "kiris_kanit_ozeti": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "kiris_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kiris_sayisi_anlami": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "kiris_sembolleri": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "kiris_sonuc": {
+      "type": "null"
+    },
+    "kolon_disi_uc_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kolon_hatch_adayi_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "kolon_perde_sayilari_anlami": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "kolon_sayisi": {
+      "type": "number"
+    },
+    "kolon_sonuc": {
+      "type": "null"
+    },
+    "manuel_inceleme_kuyrugu": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "olcek_ham_birim_per_birim": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "olcek_kaynagi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "olcu_kanit_duzeyi": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "patlatilmis_olcu_kanitlari": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "perde_cizgi_siniri_kaydi_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "perde_eksen_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "perde_katmani_onerisi": {
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "perde_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "perde_sonuc": {
+      "type": "null"
+    },
+    "poly_kolon_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "sema_surumu": {
+      "const": "1.0"
+    },
+    "sifir_boy_kiris_silinen": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "sifir_olcek_blok_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "tahmini_akslar": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "tek_cizgi_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "tekil_dikey_geometri_adedi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "uc_yakalanan_kiris": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "yatay_aks_sayisi": {
+      "type": [
+        "null",
+        "number"
+      ]
+    },
+    "yonetmelik_profili": {
+      "type": "string"
+    }
+  }
+}

@@ -69,6 +69,16 @@ DE = {
         'Arbeitsfläche',
     'Switch between light and dark work area':
         'Zwischen heller und dunkler Arbeitsfläche wechseln',
+    'source drawing axes':
+        'Achsen der Quellzeichnung',
+    'estimated from column centres':
+        'aus Stützenmitten geschätzt',
+    'Whole element inside the region':
+        'Element vollständig im Bereich',
+    'Whole sheet; carrier blocks flattened':
+        'Ganzes Blatt; Trägerblöcke aufgelöst',
+    'not reported':
+        'nicht angegeben',
     'Theme':
         'Design',
     'Follow the system':

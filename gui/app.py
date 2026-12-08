@@ -3721,7 +3721,7 @@ class MainWindow(QMainWindow):
                 _tf("uncertain {0}", report.dikey_sinif_sayilari.get('BELIRSIZ', 0)),
             )),
             _t("Classification categories; not verified physical member counts"), "",
-            _tf("Vertical geometry paths: {0} column-path records + {1} dedicated-wall-path records; {2} unique vertical geometries. Beam pairs {3} geometric + {4} uncertain; Axis motor separately: {5} vertical / {6} horizontal ({7})", report.kolon_sayisi, report.perde_sayisi, report.tekil_dikey_geometri_adedi, report.guvenilir_kiris_sayisi, report.belirsiz_kiris_sayisi, axis_report.dusey_aks_sayisi, axis_report.yatay_aks_sayisi, getattr(axis_report, 'aks_kaynagi', 'not reported')),
+            _tf("Vertical geometry paths: {0} column-path records + {1} dedicated-wall-path records; {2} unique vertical geometries. Beam pairs {3} geometric + {4} uncertain; Axis motor separately: {5} vertical / {6} horizontal ({7})", report.kolon_sayisi, report.perde_sayisi, report.tekil_dikey_geometri_adedi, report.guvenilir_kiris_sayisi, report.belirsiz_kiris_sayisi, axis_report.dusey_aks_sayisi, axis_report.yatay_aks_sayisi, _friendly_code(getattr(axis_report, 'aks_kaynagi', '')) or _t('not reported')),
         )
         if report.analiz_bolgesi is not None:
             region = report.analiz_bolgesi
@@ -5042,6 +5042,11 @@ def _friendly_codes():
         "D": _t("Vertical"),
         "Y": _t("Horizontal"),
         "BILGI": _t("Information"),
+        # Lower-case report values shown in the results table.
+        "kaynak": _t("source drawing axes"),
+        "tahmin": _t("estimated from column centres"),
+        "tam_icerme": _t("Whole element inside the region"),
+        "tum_pafta_tasiyici_blok_duzlestirme": _t("Whole sheet; carrier blocks flattened"),
         "UYARI": _t("Warning"),
         "HATA": _t("Error"),
         "DIKEY_ELEMAN_SINIFI_BELIRSIZ": _t("Vertical-element class requires review"),

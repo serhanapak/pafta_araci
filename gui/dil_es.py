@@ -69,6 +69,16 @@ ES = {
         'Zona de trabajo',
     'Switch between light and dark work area':
         'Cambiar entre zona de trabajo clara y oscura',
+    'source drawing axes':
+        'ejes del dibujo original',
+    'estimated from column centres':
+        'estimados a partir de los centros de pilares',
+    'Whole element inside the region':
+        'Elemento completamente dentro de la zona',
+    'Whole sheet; carrier blocks flattened':
+        'Plano completo; bloques portadores descompuestos',
+    'not reported':
+        'no indicado',
     'Theme':
         'Tema',
     'Follow the system':

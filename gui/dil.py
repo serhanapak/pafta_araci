@@ -186,6 +186,16 @@ TR = {
         'Çalışma alanı',
     'Switch between light and dark work area':
         'Açık ve koyu çalışma alanı arasında geç',
+    'source drawing axes':
+        'kaynak çizimdeki akslar',
+    'estimated from column centres':
+        'kolon merkezlerinden tahmin',
+    'Whole element inside the region':
+        'Eleman bütünüyle bölge içinde',
+    'Whole sheet; carrier blocks flattened':
+        'Tüm pafta; taşıyıcı bloklar açıldı',
+    'not reported':
+        'bildirilmedi',
     'Theme':
         'Tema',
     'Follow the system':

@@ -14,6 +14,10 @@ mixed sheets with plans, sections and details on one page; plans pasted into
 blocks; mirrored and rotated blocks; headers that say `mm` while the geometry
 is in `cm`. Instead of guessing, SCA reports what it cannot establish.
 
+![SCA analysing a generated demo formwork plan: columns, walls and beams found, each row traced to its source entity](docs/gorseller/arayuz_demo_acik.png)
+
+*Desktop interface on a generated demo plan (no private data). Seven interface languages; light or dark work area.*
+
 > SCA is a drawing-review aid. It is **not** structural analysis software and
 > does not check code compliance or structural safety. Its TBDY 2018 (Turkish
 > seismic code) checks are conditional pre-screens on drawn geometry only.
@@ -91,7 +95,17 @@ DXF) and compared file by file. Region reports are checked to be identical
 across runs and Python hash seeds (a set-ordering defect was found and fixed
 this way).
 
-**4. Every real drawing on the machine (128 files).** Run as a new user
+**4. Generated plans with a known answer, stress and fuzzing (no private data).**
+Four demo formwork plans in Turkish, Italian, Spanish and Swedish drafting styles
+(`ornek_pafta/demo/`): the engine must find all 18 columns and 31 beams, and tie
+every beam label to its beam with an agreeing section note. The same plans are
+rotated (37°), moved to survey coordinates and wrapped in a rotated block; the
+answer must not change. Stress cases (100k entities, 20 000 block inserts, 1e7
+coordinates, corrupted and truncated files) must end with a result or a
+controlled stop, never a crash, and never touch the source file. The report
+shape is fixed by a JSON schema ([`docs/rapor_semasi_1.0.json`](docs/rapor_semasi_1.0.json)).
+
+**5. Every real drawing on the machine (128 files).** Run as a new user
 would (whole file, automatic), one file at a time. 0 crashes and 0 source
 changes. Before the label-scale work 13 files could be analysed; now 84
 (78 through a confirmed label-scale suggestion). Most of the other 44 are not
@@ -207,6 +221,9 @@ python ornek_pafta/demo/kos.py    # runs the engine and prints the result next t
 The plans are generated, so the answer is known (18 columns, 2 walls, 31 beams each). They show
 behaviour on clean drafting, not accuracy on real sheets. Current result: TR and IT complete; ES and SV
 find all columns and beams but no walls (their wall layers and tags are not recognised yet).
+Beam labels: Turkish families (`K`, `KB`, `NB`, `KZ`) always; Italian `T`, Spanish `V` and Swedish `B`
+labels (with millimetre section notes such as `300x600`) only under the experimental EN 1998-1 profile,
+so Turkish results cannot change (128 real sheets: 0 differences).
 
 ## Design
 
@@ -241,6 +258,9 @@ physical checks run only when the unit and the drawing scope are established.
 
 - Accuracy is measured on one holdout plan, columns and walls only. Beam
   accuracy is unmeasured.
+- European support is experimental: no hand-checked European sheet exists yet.
+  A fully mirrored plan (every outline with extrusion 0,0,-1) stops at the unit
+  gate unless the unit is given; with the unit the answer is correct.
 - Full mixed sheets without a region produce many uncertain beam candidates
   (sections and details are not plans); select a region or declare a single
   plan for per-floor results.
@@ -264,7 +284,7 @@ physical checks run only when the unit and the drawing scope are established.
 ## Tests
 
 ```bash
-pytest              # unit and synthetic regression tests (about 1,450, ~30 s)
+pytest              # unit, synthetic, demo, metamorphic and schema tests (about 1,520, ~35 s)
 pytest -m gercek    # metamorphic tests on private real drawings (~5 min)
 ```
 

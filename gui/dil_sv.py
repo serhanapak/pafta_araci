@@ -69,6 +69,16 @@ SV = {
         'Arbetsyta',
     'Switch between light and dark work area':
         'Växla mellan ljus och mörk arbetsyta',
+    'source drawing axes':
+        'källritningens axlar',
+    'estimated from column centres':
+        'uppskattade från pelarnas mittpunkter',
+    'Whole element inside the region':
+        'Elementet helt inom området',
+    'Whole sheet; carrier blocks flattened':
+        'Hela ritningen; bärande block upplösta',
+    'not reported':
+        'ej angivet',
     'Theme':
         'Tema',
     'Follow the system':

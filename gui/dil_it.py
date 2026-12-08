@@ -69,6 +69,16 @@ IT = {
         'Area di lavoro',
     'Switch between light and dark work area':
         'Passa tra area di lavoro chiara e scura',
+    'source drawing axes':
+        'assi del disegno sorgente',
+    'estimated from column centres':
+        'stimati dai centri dei pilastri',
+    'Whole element inside the region':
+        "Elemento interamente nell'area",
+    'Whole sheet; carrier blocks flattened':
+        'Tavola intera; blocchi portanti esplosi',
+    'not reported':
+        'non indicato',
     'Theme':
         'Tema',
     'Follow the system':

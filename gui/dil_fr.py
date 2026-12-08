@@ -69,6 +69,16 @@ FR = {
         'Zone de travail',
     'Switch between light and dark work area':
         'Basculer entre zone de travail claire et sombre',
+    'source drawing axes':
+        'axes du dessin source',
+    'estimated from column centres':
+        'estimés à partir des centres des poteaux',
+    'Whole element inside the region':
+        'Élément entièrement dans la zone',
+    'Whole sheet; carrier blocks flattened':
+        'Feuille entière ; blocs porteurs décomposés',
+    'not reported':
+        'non indiqué',
     'Theme':
         'Thème',
     'Follow the system':
