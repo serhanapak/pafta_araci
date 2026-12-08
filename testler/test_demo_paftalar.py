@@ -52,3 +52,42 @@ def test_demo_walls(kod, tmp_path):
     gt = uret.pafta(kod, tmp_path)
     rapor = _analiz(tmp_path / gt["dosya"], "TBDY2018" if kod == "TR" else "EN1998-1", tmp_path)
     assert rapor.dikey_sinif_sayilari.get("PERDE_ADAYI", 0) == gt["perde"]
+
+
+_UYUM = {"SAYISAL_TAM_UYUM", "YAZIM_HASSASIYETINDE_BELIRSIZ"}
+
+
+@pytest.mark.parametrize("kod", ["TR", "IT", "ES", "SV"])
+def test_demo_beam_labels_and_section_notes_match(kod, tmp_path):
+    """Every beam label is tied to its beam and its section note agrees.
+
+    IT/ES/SV families (T, V, B) are read under the EN 1998-1 profile only;
+    Swedish notes are in millimetres ("300x600").
+    """
+    uret = _uretici()
+    gt = uret.pafta(kod, tmp_path)
+    rapor = _analiz(tmp_path / gt["dosya"], "TBDY2018" if kod == "TR" else "EN1998-1", tmp_path)
+    adaylar = rapor.kiris_adaylari
+    assert len(adaylar) == gt["kiris"]
+    assert all(a["kanitlar"]["kaynak_etiket"]["durum"] == "KAYNAKTA_ESLESTI" for a in adaylar)
+    assert all(a["kanitlar"]["kesit_notu"]["durum"] in _UYUM for a in adaylar)
+
+
+@pytest.mark.parametrize("kod", ["IT", "ES", "SV"])
+def test_european_label_families_stay_off_under_tbdy(kod, tmp_path):
+    """The default Turkish profile does not read T/V/B labels (results unchanged)."""
+    uret = _uretici()
+    gt = uret.pafta(kod, tmp_path)
+    rapor = _analiz(tmp_path / gt["dosya"], "TBDY2018", tmp_path)
+    assert all(a["kanitlar"]["kaynak_etiket"]["durum"] != "KAYNAKTA_ESLESTI" for a in rapor.kiris_adaylari)
+
+
+def test_section_note_unit_rule():
+    from pafta import yonetmelik
+    from pafta.kiris import _kesit_notu_birimi
+
+    assert _kesit_notu_birimi("K101 300/600") == "cm"          # TBDY: always cm
+    with yonetmelik.etkin("EN1998-1"):
+        assert _kesit_notu_birimi("B101 300x600") == "mm"
+        assert _kesit_notu_birimi("T101 30x60") == "cm"
+        assert _kesit_notu_birimi("B101") == "cm"

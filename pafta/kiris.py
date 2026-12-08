@@ -25,6 +25,7 @@ from ortak import (
     EKSEN_KATMAN,
 )
 from pafta.dil import _m, _mf
+from pafta import yonetmelik as _yonetmelik
 
 
 @dataclass
@@ -1613,7 +1614,43 @@ def _acik_iki_nokta_poliline_wcs(entity):
 # them in the analysis unit made the same beam match in a cm drawing but not
 # in an identical mm drawing (2026-12-06 metamorphic scale test).
 KESIT_NOTU_BIRIMI = "cm"
-_KZ_ETIKETI = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)", re.IGNORECASE)
+_KZ_ETIKETI_TR = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)", re.IGNORECASE)
+# EN 1998-1 profile only (experimental, no European ground truth yet): the
+# beam families of Italian (T = trave), Spanish (V = viga) and Swedish
+# (B = balk) offices, besides the Turkish ones. The default TBDY profile keeps
+# the Turkish families alone, so Turkish results cannot change.
+_KZ_ETIKETI_AB = re.compile(r"(?<![\w])(?P<aile>KB|NB|KZ|K|T|V|B)\s*-?\s*0*(?P<numara>\d{1,3})(?!\d)",
+                            re.IGNORECASE)
+
+
+def _avrupa_etiketleri():
+    return _yonetmelik.aktif().kod == "EN1998-1"
+
+
+class _KirisEtiketDeseni:
+    """``search`` with the label families of the active design-code profile."""
+
+    def search(self, text):
+        return (_KZ_ETIKETI_AB if _avrupa_etiketleri() else _KZ_ETIKETI_TR).search(text)
+
+
+_KZ_ETIKETI = _KirisEtiketDeseni()
+
+
+def _kesit_notu_birimi(text):
+    """Unit of a written section note such as "30/60" or "300x600".
+
+    Turkish practice writes centimetres. Under the EN 1998-1 profile a note
+    whose smaller dimension is at least 100 is read as millimetres (Swedish
+    offices write "300x600"; a 100 cm wide beam written in cm is not
+    expected on these plans). The written precision is kept in that unit.
+    """
+    if not _avrupa_etiketleri():
+        return KESIT_NOTU_BIRIMI
+    olculer = _etiket_olculeri(str(text or ""))
+    if olculer and min(olculer) >= 100:
+        return "mm"
+    return KESIT_NOTU_BIRIMI
 _KESIT_NOTU = re.compile(r"\(?\s*(\d+(?:[.,]\d+)?)\s*[/xX×]\s*(\d+(?:[.,]\d+)?)\s*\)?")
 
 
@@ -1621,7 +1658,11 @@ def _kiris_etiket_kimligi(match):
     """Normalize supported beam-label families without inferring element type."""
     family = match.group("aile").upper()
     number = int(match.group("numara"))
-    return f"{family}{number:02d}" if family in {"KZ", "KB", "NB"} else f"K{number}"
+    if family in {"KZ", "KB", "NB"}:
+        return f"{family}{number:02d}"
+    if family in {"T", "V", "B"}:
+        return f"{family}{number}"
+    return f"K{number}"
 
 
 def _etiket_konumu(entity):
@@ -1739,7 +1780,7 @@ def _kesit_notu_kaniti(label, geometric_width, olcek_modeli=None):
 
     raw_width = geometric_width
     comparison_width = (
-        olcek_modeli.uzunluk_hamdan_fiziksele(raw_width, KESIT_NOTU_BIRIMI)
+        olcek_modeli.uzunluk_hamdan_fiziksele(raw_width, _kesit_notu_birimi(label.get("metin", "")))
         if olcek_modeli is not None else raw_width
     )
     precision = label.get("kesit_notu_onbasamak", 0)
@@ -1817,7 +1858,7 @@ def _etiket_boyutu_geometriyle_uyusuyor(label, geometric_width, olcek_modeli=Non
     if match is None:
         return {"matches": False, "reason": "NO_WRITTEN_SECTION_DIMENSION"}
     try:
-        measured = (olcek_modeli.uzunluk_hamdan_fiziksele(float(geometric_width), KESIT_NOTU_BIRIMI)
+        measured = (olcek_modeli.uzunluk_hamdan_fiziksele(float(geometric_width), _kesit_notu_birimi(text))
                     if olcek_modeli is not None else float(geometric_width))
         measured_decimal = Decimal(str(measured))
     except (AttributeError, TypeError, ValueError, ArithmeticError):
@@ -2821,7 +2862,8 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     control_box.get("kontrol_noktalari_wcs", ()), p, u, n
                 )
                 note_dimensions = label.get("kesit_notu_yazim_sirasi") or label["kesit_notu"]
-                geometric_width = olcek_modeli.uzunluk_hamdan_fiziksele(width, KESIT_NOTU_BIRIMI)
+                geometric_width = olcek_modeli.uzunluk_hamdan_fiziksele(
+                    width, _kesit_notu_birimi(label.get("metin", "")))
                 precision = int(label.get("kesit_notu_onbasamak", 0))
                 display_half_step = float(Decimal(5).scaleb(-(precision + 1)))
                 section_width_matches = any(
@@ -5876,11 +5918,12 @@ def kirisleri_isle(
                 section_dimensions_ham = []
                 if section and ayar.olcek_modeli is not None:
                     try:
+                        note_unit = _kesit_notu_birimi(label_text)
                         section_width_ham = ayar.olcek_modeli.uzunluk_fizikseldan_hama(
-                            section[0], KESIT_NOTU_BIRIMI
+                            section[0], note_unit
                         )
                         section_dimensions_ham = [
-                            ayar.olcek_modeli.uzunluk_fizikseldan_hama(value, KESIT_NOTU_BIRIMI)
+                            ayar.olcek_modeli.uzunluk_fizikseldan_hama(value, note_unit)
                             for value in section
                         ]
                     except (ValueError, TypeError, OverflowError):
