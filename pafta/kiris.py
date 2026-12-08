@@ -610,6 +610,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             for index, (a, b, _) in enumerate(groups):
                 box = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
                 boxes.append(box)
+                if not all(math.isfinite(value / cell) for value in box):
+                    wide.append(index)
+                    continue
                 gx0, gy0 = math.floor(box[0] / cell), math.floor(box[1] / cell)
                 gx1, gy1 = math.floor(box[2] / cell), math.floor(box[3] / cell)
                 if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
@@ -623,9 +626,16 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         margin = reach + 1e-9 * max(abs(point[0]), abs(point[1]), 1.0)
         x0, y0, x1, y1 = point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
         found = set(witness_grid_state["wide"])
-        for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
-            for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
-                found.update(grid.get((gx, gy), ()))
+        # A query spanning many cells (huge coordinates) or a non-finite one
+        # scans all boxes; the box test below gives the same answer.
+        if not all(math.isfinite(value / cell) for value in (x0, y0, x1, y1)) or (
+                (math.floor(x1 / cell) - math.floor(x0 / cell) + 1)
+                * (math.floor(y1 / cell) - math.floor(y0 / cell) + 1) > 4096):
+            found = set(range(len(boxes)))
+        else:
+            for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
+                for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
+                    found.update(grid.get((gx, gy), ()))
         return sorted(index for index in found
                       if boxes[index][0] <= x1 and boxes[index][2] >= x0
                       and boxes[index][1] <= y1 and boxes[index][3] >= y0)
@@ -3476,7 +3486,13 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
 
 
 def _hucre(pt, boyut):
-    return (int(math.floor(pt[0] / boyut)), int(math.floor(pt[1] / boyut)))
+    x, y = pt[0] / boyut, pt[1] / boyut
+    if not (math.isfinite(x) and math.isfinite(y)):
+        # NaN never equals a key (nor does NaN + dx), so a non-finite point
+        # has no grid neighbours: nothing is within tolerance of it anyway.
+        # It used to raise OverflowError (fuzz finding).
+        return (float("nan"), float("nan"))
+    return (int(math.floor(x)), int(math.floor(y)))
 
 
 def _izgara_kur(noktalar, boyut):

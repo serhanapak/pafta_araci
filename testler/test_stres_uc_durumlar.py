@@ -82,3 +82,43 @@ def test_bozuk_dosya_kontrollu_durur(tmp_path, icerik):
     yol.write_bytes(icerik)
     with pytest.raises((OSError, ezdxf.DXFError)):
         _analiz(yol, tmp_path)
+
+
+def test_huge_coordinate_does_not_hang(tmp_path):
+    """Fuzz finding: one beam line moved to x = 1e300 made a grid query loop
+    over ~1e290 cells. It must finish (the bad line is simply not paired)."""
+    import importlib.util
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    kok = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("demo_uret", kok / "ornek_pafta" / "demo" / "uret.py")
+    uret = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(uret)
+    gt = uret.pafta("TR", tmp_path)
+    yol = tmp_path / gt["dosya"]
+    doc = ezdxf.readfile(yol)
+    line = next(e for e in doc.modelspace().query("LINE") if e.dxf.layer == "KIRIS")
+    line.dxf.start = (1e300, line.dxf.start.y, 0)
+    doc.saveas(yol)
+    kod = (
+        "import sys; sys.path.insert(0, sys.argv[1]);"
+        "from pafta.kat import KatPaftasi;"
+        "p = KatPaftasi(sys.argv[2], kapsam_onayli=True, birim_zorla='cm');"
+        "r = p.temizle(sys.argv[3]); p.kapat() if hasattr(p, 'kapat') else None;"
+        "print(r.dikey_sinif_sayilari['KOLON'])"
+    )
+    sonuc = subprocess.run([sys.executable, "-c", kod, str(kok), str(yol), str(tmp_path / "o.dxf")],
+                           capture_output=True, text=True, timeout=120)
+    assert sonuc.returncode == 0, sonuc.stderr[-800:]
+    assert sonuc.stdout.strip().splitlines()[-1] == str(gt["kolon"])
+
+
+def test_non_finite_grid_keys_have_no_neighbours():
+    from pafta import kiris, kolon
+    izgara = kiris._izgara_kur([(0.0, 0.0), (float("inf"), 1.0)], 10.0)
+    assert kiris._en_yakin_nokta((float("inf"), 1.0), izgara, 10.0, 1e9) is None
+    assert kiris._en_yakin_nokta((1.0, 1.0), izgara, 10.0, 5.0) == (0.0, 0.0)
+    assert kolon._hucre_anahtari((float("nan"), 0.0), 1.0) is kolon._SONLU_DEGIL
+    assert list(kolon._komsular({(0, 0): ["a"]}, (float("inf"), 0.0), 1.0)) == []

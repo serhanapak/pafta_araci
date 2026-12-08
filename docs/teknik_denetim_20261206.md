@@ -1596,3 +1596,16 @@ Döngüsel içe aktarma yok (görünüm ← yükleme, biçim). `gui.app` eski ad
 tanımsız ad taraması temiz, arayüz dört dilde açılıp demo analiz etti. `MainWindow` (~2800 satır) henüz bölünmedi.
 Görülen: İsveççe aks katmanı `AXLAR` tanınmıyor (demo SV: "Axlar: ingen", akslar kolonlardan tahmin) → sözlük
 eklemesi 128 pafta ölçümünden sonra.
+
+**Fuzz (bozulmuş demo planları) — bulunan ve düzeltilen.** Düzenek: demo planında rastgele 1–6 bozma (sonsuz/NaN/1e300
+koordinat, köşesiz polyline, sıfır/devasa yazı boyu, NaN açı, silme, kendini kesen kontur, katman değiştirme); her pafta
+kendi sürecinde, 120 s sınırla, birim otomatik ve `cm`. Kabul: TAMAM ya da kontrollü birim durması.
+- **Takılma** (`kiris.witness_groups_near`, §42 hız yamam): x = 1e300 bir kiriş çizgisi sorgu payını 1e291'e çıkarıp
+  ~1e290 hücrelik döngü açıyordu. Önceki doğrusal kod takılmıyordu. Düzeltme: sorgu > 4096 hücre ya da sonlu değilse
+  bütün kutular taranır (son kutu testi aynı). Aynı sınıf, önceden vardı: `olcu_ipucu` (devasa yazı boyu),
+  `kiris_etiket`/`perde_etiket` (çok uzun çizgi örneklemesi) → sınırlı.
+- **Çökme** `OverflowError` (`kolon._hucre_anahtari`, `kiris._hucre`: `int(inf)`): sonlu olmayan noktanın komşusu yok
+  (kolonda yalnız kendi aralarında karşılaştırılır).
+Regresyon: `test_huge_coordinate_does_not_hang` (HEAD'de 120 s zaman aşımı, yamayla 1,3 s), `test_non_finite_grid_keys_have_no_neighbours`.
+Sonlu girdide sonuç aynı: P001/P047/P050/P054/P095/P008/P013/G01 tam rapor eşit. Not: G01 çıktı DXF'inde LAYOUT ile
+PLACEHOLDER nesnelerinin sırası hash tohumuna bağlı (eski kodda da; rapor aynı) — açık, zararsız.

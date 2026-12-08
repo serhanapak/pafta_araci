@@ -89,6 +89,14 @@ def _cizgiler(msp):
                 yield e.dxf.layer, x0, y0, (x1 - x0) / L, (y1 - y0) / L, L
 
 
+def _komsu_cizgiler(izgara, genis, gx, gy):
+    """Segments indexed in the 3x3 cells around (gx, gy), then the long ones."""
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            yield from izgara.get((gx + i, gy + j), ())
+    yield from genis
+
+
 def kiris_katmani_onerisi(doc, cm_per_birim: float) -> KirisKatmaniOnerisi:
     """Vote per beam label for the layer whose parallel line pair it sits between."""
     if not (cm_per_birim and math.isfinite(cm_per_birim) and cm_per_birim > 0):
@@ -100,10 +108,14 @@ def kiris_katmani_onerisi(doc, cm_per_birim: float) -> KirisKatmaniOnerisi:
     genislikler = sorted(g for *_r, g in etiketler)
     hucre = 4 * genislikler[-1] / cm_per_birim
     izgara: dict = {}
+    genis: list = []
     for c in _cizgiler(msp):
         _lay, x0, y0, dx, dy, L = c
         # Index every cell the segment passes through (sampled at cell size).
         adim = max(1, int(L / hucre) + 1)
+        if adim > 4096:  # longer than 4096 cells: kept aside, checked for every label
+            genis.append(c)
+            continue
         anahtarlar = {(math.floor((x0 + dx * L * i / adim) / hucre), math.floor((y0 + dy * L * i / adim) / hucre))
                       for i in range(adim + 1)}
         for k in anahtarlar:
@@ -115,9 +127,7 @@ def kiris_katmani_onerisi(doc, cm_per_birim: float) -> KirisKatmaniOnerisi:
         gx, gy = math.floor(x / hucre), math.floor(y / hucre)
         yakin = []
         gorulen = set()
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                for c in izgara.get((gx + i, gy + j), ()):
+        for c in _komsu_cizgiler(izgara, genis, gx, gy):
                     if id(c) in gorulen:
                         continue
                     gorulen.add(id(c))

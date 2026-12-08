@@ -164,12 +164,19 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
         # drawing-specific constant. Geometry must still form a full dimension
         # pattern below, so nearby structure lines alone are insufficient.
         radius = height * 48.0
-        ix0, ix1 = math.floor((tx - radius) / cell), math.floor((tx + radius) / cell)
-        iy0, iy1 = math.floor((ty - radius) / cell), math.floor((ty + radius) / cell)
-        local_ids = set(oversized)
-        for ix in range(ix0, ix1 + 1):
-            for iy in range(iy0, iy1 + 1):
-                local_ids.update(cells.get((ix, iy), ()))
+        query = ((tx - radius) / cell, (tx + radius) / cell, (ty - radius) / cell, (ty + radius) / cell)
+        if not all(math.isfinite(value) for value in query):
+            continue  # no finite search window: no dimension evidence for this text
+        ix0, ix1 = math.floor(query[0]), math.floor(query[1])
+        iy0, iy1 = math.floor(query[2]), math.floor(query[3])
+        if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) > 4096:
+            # Huge text height: scan all lines (the box test below decides).
+            local_ids = set(range(len(lines)))
+        else:
+            local_ids = set(oversized)
+            for ix in range(ix0, ix1 + 1):
+                for iy in range(iy0, iy1 + 1):
+                    local_ids.update(cells.get((ix, iy), ()))
         candidates = [lines[i] for i in local_ids
                       if _bbox_intersects(lines[i], tx - radius, ty - radius, tx + radius, ty + radius)
                       and lines[i]["length"] <= 2.0 * radius

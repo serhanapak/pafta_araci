@@ -14,7 +14,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
-from pafta.kiris_etiket import _cizgiler, _metin
+from pafta.kiris_etiket import _cizgiler, _komsu_cizgiler, _metin
 
 # "PB33 (30/260)", "P12 25/400", "SW3 30x250": code, then two sizes in cm.
 _PERDE_ETIKETI = re.compile(
@@ -73,11 +73,15 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
     haric = {str(k).casefold() for k in haric}
     hucre = 4 * max(k for *_r, k, _b in etiketler) / cm_per_birim
     izgara: dict = {}
+    genis: list = []
     for c in _cizgiler(msp):
         lay, x0, y0, dx, dy, L = c
         if str(lay).casefold() in haric:
             continue
         adim = max(1, int(L / hucre) + 1)
+        if adim > 4096:  # longer than 4096 cells: kept aside, checked for every label
+            genis.append(c)
+            continue
         for k in {(math.floor((x0 + dx * L * i / adim) / hucre), math.floor((y0 + dy * L * i / adim) / hucre))
                   for i in range(adim + 1)}:
             izgara.setdefault(k, []).append(c)
@@ -86,9 +90,7 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
         aralik, uzunluk = kalinlik / cm_per_birim, boy / cm_per_birim
         gx, gy = math.floor(x / hucre), math.floor(y / hucre)
         yakin, gorulen = [], set()
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                for c in izgara.get((gx + i, gy + j), ()):
+        for c in _komsu_cizgiler(izgara, genis, gx, gy):
                     if id(c) in gorulen:
                         continue
                     gorulen.add(id(c))

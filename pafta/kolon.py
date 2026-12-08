@@ -90,12 +90,24 @@ def kolon_cakisik_mi(k1: KolonBilgi, k2: KolonBilgi, tol_mesafe: float) -> bool:
     return True
 
 
+_SONLU_DEGIL = ("SONLU_DEGIL",)
+
+
 def _hucre_anahtari(pt, boyut):
-    return (int(math.floor(pt[0] / boyut)), int(math.floor(pt[1] / boyut)))
+    x, y = pt[0] / boyut, pt[1] / boyut
+    if not (math.isfinite(x) and math.isfinite(y)):
+        # A finite centre is never within tolerance of a non-finite one;
+        # non-finite centres are compared only with each other.
+        return _SONLU_DEGIL
+    return (int(math.floor(x)), int(math.floor(y)))
 
 
 def _komsular(izgara, pt, boyut):
-    gx, gy = _hucre_anahtari(pt, boyut)
+    anahtar = _hucre_anahtari(pt, boyut)
+    if anahtar is _SONLU_DEGIL:
+        yield from izgara.get(_SONLU_DEGIL, ())
+        return
+    gx, gy = anahtar
     for dx in (-1, 0, 1):
         for dy in (-1, 0, 1):
             for item in izgara.get((gx + dx, gy + dy), ()):
