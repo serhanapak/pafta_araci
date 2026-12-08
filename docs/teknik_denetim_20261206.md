@@ -1621,3 +1621,14 @@ bölge kopyası, `kaynak_doc` olarak tutulan ham belge. Seçenekler, etki sıras
    motorun belgeye yazması (çıktı) için. Yazma işi çıktı belgesine taşınırsa kopya gerekmez. Büyük yapısal değişiklik.
 3. **Gereksiz varlık türlerini kopyalamamak** (HATCH desen çizgileri, mimari katmanlar): sonuç değişebilir → onay gerekir.
 Öneri: önce 1 (davranış değişmez, ölçülebilir). Hız etkisi ayrıca: kopya ~40 s / analiz (profil altında).
+
+**TR holdout T04–T15 ölçümü (2026-12-08, kod eee0996; AYAR YAPILMADI).** Toplu koşu düzeneğiyle (otomatik → etiket
+ölçeği önerisi kabul → geometrik birim adayı). GT yok: bunlar doğruluk değil, davranış kaydıdır.
+Kaynak 12/12 değişmedi; toplam 346 s; tepe bellek 2,7 GB. Otomatik koşu 12/12 birimde durdu (kağıt ölçeği, inch başlık:
+beklenen). Etiket ölçeği önerisi 7/12'de (T08–T13, T15); kabulle analiz tamamlanıyor. Bunlar bütün-pafta koşuları
+(çok planlı), sayılar plan toplamı: kolon 52–290; kiriş geometrik/belirsiz 0/0–830/5378. Göze çarpanlar (açık, ayar yok):
+- **T05 (mimari pafta):** kullanıcı geometrik birim adayını seçerse 272 "KOLON" — muhtemelen yanlış pozitif; pafta türü
+  ipucu bunu durdurmuyor. Tasarım sorusu: mimari pafta uyarısı birim seçiminde de gösterilsin mi?
+- **Kiriş belirsizleri çok yüksek** (T11 5378): bütün paftada kesit/detay çizgileri; plan bölgesi seçilince düşer (§24).
+- Aks 0 / perde 0 her yerde: kalem katmanlı paftalarda aks/perde katmanı yok (§36–§37).
+Ham kayıt: `dogrulama/tr_holdout_20261207/olcum_20261208.jsonl` (özel).
