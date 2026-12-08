@@ -65,6 +65,10 @@ DE = {
         "Wenig Speicher",
     "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
         "Die Analyse dieser Zeichnung braucht voraussichtlich etwa {0:.1f} GB zusätzlichen Speicher; {1:.1f} GB sind frei. Der Rechner kann stark langsamer werden. Schließen Sie vorher andere Programme.\n\nAnalyse trotzdem starten?",
+    'Work area':
+        'Arbeitsfläche',
+    'Switch between light and dark work area':
+        'Zwischen heller und dunkler Arbeitsfläche wechseln',
     'Theme':
         'Design',
     'Follow the system':
@@ -841,8 +845,6 @@ DE = {
         "Zusammenfassung",
     "Supporting source handles":
         "Stützende Quell-Handles",
-    "Switch between dark and white CAD work areas":
-        "Zwischen dunkler und weißer CAD-Arbeitsfläche wechseln",
     "T-shaped contour":
         "T-förmige Kontur",
     "Technical axis candidate":
@@ -887,8 +889,6 @@ DE = {
         "Diese Datei enthält {0} Grundrisse: Wählen Sie einen in der Planliste der Analyse-Werkzeugleiste (die ganze Datei als einen Grundriss zu analysieren ist sinnlos)",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Diese vertikale Geometrie ist ein Analysekandidat; ihr physischer Tragwerkstyp ist ungeklärt.",
-    "Toggle dark / white work area":
-        "Dunkle / weiße Arbeitsfläche umschalten",
     "Topology evidence":
         "Topologischer Nachweis",
     "U-shaped contour":
@@ -995,8 +995,6 @@ DE = {
         "Wände",
     "Warning":
         "Warnung",
-    "White work area":
-        "Weiße Arbeitsfläche",
     "Whole drawing = one plan":
         "Gesamte Zeichnung = ein Grundriss",
     "Witness + baseline handles":

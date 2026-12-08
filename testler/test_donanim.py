@@ -172,3 +172,21 @@ def test_roomy_machine_keeps_old_drawing_while_reading(qapp, tmp_path, monkeypat
         _bekle(qapp, lambda: w._load_worker is None and w._file_path == str(yeni))
     finally:
         w.close()
+
+
+def test_work_area_menu_names_both_states_and_follows_the_toolbar(qapp, tmp_path, monkeypatch):
+    """View > Work area offers Light and Dark; the toolbar toggle keeps them in step."""
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
+    from gui import app
+
+    pencere = app.MainWindow(None, None)
+    try:
+        isik, koyu = pencere.work_area_actions[True], pencere.work_area_actions[False]
+        assert koyu.isChecked() and not isik.isChecked() and pencere._dark_background
+        isik.trigger()
+        assert isik.isChecked() and not koyu.isChecked()
+        assert pencere.background_action.isChecked() and not pencere._dark_background
+        pencere.background_action.setChecked(False)
+        assert koyu.isChecked() and not isik.isChecked() and pencere._dark_background
+    finally:
+        pencere.close()

@@ -65,6 +65,10 @@ IT = {
         "Memoria scarsa",
     "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
         "L'analisi di questo disegno dovrebbe richiedere circa {0:.1f} GB di memoria in più; {1:.1f} GB sono liberi. Il computer può rallentare molto. Chiudi altri programmi prima di continuare.\n\nAvviare comunque l'analisi?",
+    'Work area':
+        'Area di lavoro',
+    'Switch between light and dark work area':
+        'Passa tra area di lavoro chiara e scura',
     'Theme':
         'Tema',
     'Follow the system':
@@ -841,8 +845,6 @@ IT = {
         "Riepilogo",
     "Supporting source handles":
         "Handle sorgente a supporto",
-    "Switch between dark and white CAD work areas":
-        "Passa tra area di lavoro CAD scura e bianca",
     "T-shaped contour":
         "Contorno a T",
     "Technical axis candidate":
@@ -887,8 +889,6 @@ IT = {
         "Questo file contiene {0} piante: sceglierne una nell'elenco Pianta della barra Analisi (analizzare tutto il file come una sola pianta non ha senso)",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Questa geometria verticale è un candidato di analisi; il suo tipo strutturale fisico non è risolto.",
-    "Toggle dark / white work area":
-        "Passa tra area di lavoro scura / bianca",
     "Topology evidence":
         "Indizio topologico",
     "U-shaped contour":
@@ -995,8 +995,6 @@ IT = {
         "Pareti",
     "Warning":
         "Avviso",
-    "White work area":
-        "Area di lavoro bianca",
     "Whole drawing = one plan":
         "Tutto il disegno = una pianta",
     "Witness + baseline handles":

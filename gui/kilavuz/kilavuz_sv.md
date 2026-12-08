@@ -55,7 +55,7 @@ Resultaten är **kandidater**. Använd dem inte för dimensionering, mängdberä
 - **Höger: Egenskaper:** detaljer om valt objekt eller resultat.
 - **Nederst: Analysresultat:** sammanfattning, elementlista, iakttagelser. Ctrl+F söker i resultaten.
 - **Statusfält:** pekarens koordinater (råa ritningsenheter), enhetsstatus, valt område, öppen fil.
-- **Visa → Tema:** fönsterfärger *Följ systemet*, *Ljust* eller *Mörkt*; valet sparas. Ritytans mörka/vita bakgrund är ett separat val.
+- **Visa → Tema:** fönsterfärger *Följ systemet*, *Ljust* eller *Mörkt*; valet sparas. Ritytans bakgrund är ett separat val: **Visa → Arbetsyta →** *Ljust* eller *Mörkt*.
 - **Första start:** *Snabbstart* visas en gång när programmet öppnas första gången; sedan finns den i menyn *Hjälp*.
 
 ## 4. Öppna en ritning

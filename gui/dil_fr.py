@@ -65,6 +65,10 @@ FR = {
         "Mémoire insuffisante",
     "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
         "L'analyse de ce dessin devrait demander environ {0:.1f} Go de mémoire en plus ; {1:.1f} Go sont libres. L'ordinateur peut fortement ralentir. Fermez d'autres programmes avant de continuer.\n\nLancer l'analyse quand même ?",
+    'Work area':
+        'Zone de travail',
+    'Switch between light and dark work area':
+        'Basculer entre zone de travail claire et sombre',
     'Theme':
         'Thème',
     'Follow the system':
@@ -841,8 +845,6 @@ FR = {
         "Résumé",
     "Supporting source handles":
         "Handles source à l'appui",
-    "Switch between dark and white CAD work areas":
-        "Basculer entre zone de travail CAO sombre et blanche",
     "T-shaped contour":
         "Contour en T",
     "Technical axis candidate":
@@ -887,8 +889,6 @@ FR = {
         "Ce fichier contient {0} plans d'étage : choisissez-en un dans la liste Plan de la barre d'outils Analyse (analyser tout le fichier comme un seul plan n'a pas de sens)",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Cette géométrie verticale est un candidat d'analyse ; son type structurel physique n'est pas résolu.",
-    "Toggle dark / white work area":
-        "Basculer zone de travail sombre / blanche",
     "Topology evidence":
         "Indice de topologie",
     "U-shaped contour":
@@ -995,8 +995,6 @@ FR = {
         "Voiles",
     "Warning":
         "Avertissement",
-    "White work area":
-        "Zone de travail blanche",
     "Whole drawing = one plan":
         "Tout le dessin = un plan",
     "Witness + baseline handles":

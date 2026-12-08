@@ -55,7 +55,7 @@ Sonuçlar **adaydır**. Bir mühendis bakmadan proje, metraj veya yönetmelik ka
 - **Sağ: Özellikler**: seçili nesnenin veya sonucun ayrıntıları.
 - **Alt: Analiz sonuçları**: özet, eleman listesi, bulgular. Ctrl+F sonuçlarda arama yapar.
 - **Durum çubuğu**: imleç koordinatı (ham çizim birimi), birim durumu, seçili bölge, açık dosya.
-- **Görünüm → Tema:** pencere renkleri *Sistemi izle*, *Açık* veya *Koyu*; seçim kaydedilir. Çizim alanının koyu/beyaz zemini ayrı bir seçenektir.
+- **Görünüm → Tema:** pencere renkleri *Sistemi izle*, *Açık* veya *Koyu*; seçim kaydedilir. Çizim alanının zemini ayrı bir seçenektir: **Görünüm → Çalışma alanı →** *Açık* veya *Koyu*.
 - **İlk açılış:** program ilk kez açıldığında *Hızlı başlangıç* bir kez gösterilir; sonra *Yardım* menüsünden açılır.
 
 ## 4. Çizim açma

@@ -65,6 +65,10 @@ SV = {
         "Lite minne",
     "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
         "Analysen av den här ritningen väntas behöva cirka {0:.1f} GB mer minne; {1:.1f} GB är ledigt. Datorn kan bli mycket långsam. Stäng andra program innan du fortsätter.\n\nStarta analysen ändå?",
+    'Work area':
+        'Arbetsyta',
+    'Switch between light and dark work area':
+        'Växla mellan ljus och mörk arbetsyta',
     'Theme':
         'Tema',
     'Follow the system':
@@ -841,8 +845,6 @@ SV = {
         "Sammanfattning",
     "Supporting source handles":
         "Stödjande källhandles",
-    "Switch between dark and white CAD work areas":
-        "Växla mellan mörk och vit CAD-arbetsyta",
     "T-shaped contour":
         "T-formad kontur",
     "Technical axis candidate":
@@ -887,8 +889,6 @@ SV = {
         "Filen innehåller {0} planritningar: välj en i listan Plan i verktygsfältet Analys (att analysera hela filen som en plan är meningslöst)",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Denna vertikala geometri är en analyskandidat; dess fysiska bärande typ är olöst.",
-    "Toggle dark / white work area":
-        "Växla mörk / vit arbetsyta",
     "Topology evidence":
         "Topologiskt belägg",
     "U-shaped contour":
@@ -995,8 +995,6 @@ SV = {
         "Väggar",
     "Warning":
         "Varning",
-    "White work area":
-        "Vit arbetsyta",
     "Whole drawing = one plan":
         "Hela ritningen = en plan",
     "Witness + baseline handles":

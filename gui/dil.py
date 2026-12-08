@@ -182,6 +182,10 @@ TR = {
         "Bellek az",
     "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
         "Bu çizimin analizi yaklaşık {0:.1f} GB ek bellek gerektirebilir; {1:.1f} GB boş. Bilgisayar ciddi biçimde yavaşlayabilir. Devam etmeden önce diğer programları kapatın.\n\nAnaliz yine de başlatılsın mı?",
+    'Work area':
+        'Çalışma alanı',
+    'Switch between light and dark work area':
+        'Açık ve koyu çalışma alanı arasında geç',
     'Theme':
         'Tema',
     'Follow the system':
@@ -958,8 +962,6 @@ TR = {
         "Özet",
     "Supporting source handles":
         "Destekleyen kaynak handle'lar",
-    "Switch between dark and white CAD work areas":
-        "Koyu ve beyaz CAD çalışma alanı arasında geç",
     "T-shaped contour":
         "T biçimli kontur",
     "Technical axis candidate":
@@ -1004,8 +1006,6 @@ TR = {
         "Bu dosyada {0} kat planı var: Analiz araç çubuğundaki Plan listesinden birini seçin (tüm dosyayı tek plan olarak analiz etmek anlamsızdır)",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Bu düşey geometri bir analiz adayıdır; fiziksel taşıyıcı türü çözülmedi.",
-    "Toggle dark / white work area":
-        "Koyu / beyaz çalışma alanı",
     "Topology evidence":
         "Topoloji kanıtı",
     "U-shaped contour":
@@ -1112,8 +1112,6 @@ TR = {
         "Perdeler",
     "Warning":
         "Uyarı",
-    "White work area":
-        "Beyaz çalışma alanı",
     "Whole drawing = one plan":
         "Tüm çizim = tek plan",
     "Witness + baseline handles":

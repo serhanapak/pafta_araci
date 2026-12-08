@@ -2344,12 +2344,26 @@ class MainWindow(QMainWindow):
         zoom_out.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_ArrowDown))
         zoom_out.triggered.connect(lambda: self.view._zoom_by(1 / 1.2))
         view_menu.addAction(zoom_out)
-        background_action = QAction(_t("White work area"), self)
+        # Toolbar toggle (checked = light) and a menu choice that names both
+        # states: a single "White work area" tick read the same in both.
+        background_action = QAction(_t("Switch between light and dark work area"), self)
         background_action.setCheckable(True)
-        background_action.setToolTip(_t("Switch between dark and white CAD work areas"))
+        background_action.setToolTip(_t("Switch between light and dark work area"))
         background_action.setStatusTip(background_action.toolTip())
         background_action.toggled.connect(self._set_white_background)
-        view_menu.addAction(background_action)
+        area_menu = view_menu.addMenu(_t("Work area"))
+        area_group = QActionGroup(self)
+        self.work_area_actions = {}
+        for light, label in ((True, _t("Light")), (False, _t("Dark"))):
+            action = QAction(label, self)
+            action.setCheckable(True)
+            action.setChecked(light == (not self._dark_background))
+            action.triggered.connect(lambda _checked=False, light=light: background_action.setChecked(light))
+            area_group.addAction(action)
+            area_menu.addAction(action)
+            self.work_area_actions[light] = action
+        background_action.toggled.connect(lambda light: self.work_area_actions[light].setChecked(True))
+        self.background_action = background_action
         theme_menu = view_menu.addMenu(_t("Theme"))
         theme_group = QActionGroup(self)
         current_theme = _saved_theme()
@@ -2477,7 +2491,7 @@ class MainWindow(QMainWindow):
         background_action.setIcon(_technical_icon("background", icon_color))
         for action, tip in ((open_action, _t("Open DXF (Ctrl+O)")), (fit_action, _t("Fit drawing (F)")),
                             (zoom_in, _t("Zoom in (+)")), (zoom_out, _t("Zoom out (−)")),
-                            (background_action, _t("Toggle dark / white work area"))):
+                            (background_action, _t("Switch between light and dark work area"))):
             action.setToolTip(tip)
             action.setStatusTip(tip)
         toolbar.addAction(open_action)
