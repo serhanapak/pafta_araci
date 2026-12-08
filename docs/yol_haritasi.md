@@ -165,3 +165,11 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
   Sonuç: ham belge ~1,2 GB (yarısı). Tepenin oluştuğu yer KİRİŞ aşaması (+0,63 GB geçici). Ham belgeyi bırakmak (seçenek 1)
   en çok ~1 GB kazandırır ama 14 okuyucuyu değiştirir. Daha ucuz ilk adım: kiriş aşamasındaki geçici yapıları ölçmek
   (P001 gibi küçük paftada tracemalloc ile yalnız `kiris` modülü). Kolon öncesi 145 s bölgesiz koşuya özgü (bölge seçilince yok).
+
+## Kullanıcı kararları (2026-12-08 akşam)
+- P001 nervürlü kiriş rayını etiket/kolon yüzü hizasında bölme: **ONAYLI** (geometri). Hata/açıklanamayan fark → geri al.
+- Lisans: **MIT** (kullanıcı önerilen seçeneği onayladı). LICENSE + pakete LGPL/GPL ve Qt bildirimleri eklenecek.
+- GT: P074–P089 (6584 ada 5 parsel) serisinden ka1/ka5/ka9; kullanıcı AutoCAD'de elle sayacak; soru listesi
+  `dogrulama/gt_6584/sorular.md` (özel). Bu paftalara göre AYAR YAPILMAZ, yalnız ölçülür.
+- KB23: kullanıcı AutoCAD'de bakacak (sonra).
+- Gerçek Avrupa / yeni ofis paftası: kullanıcı bulamadı; mevcut 128 paftadan GT çıkarılacak.
