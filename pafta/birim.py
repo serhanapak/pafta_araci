@@ -243,9 +243,13 @@ def _birim_kanitlari(msp, katmanlar=None):
         if kat is not None and e.dxf.layer.upper() not in kat:
             continue
         olculer = dikdortgen_kenar_olculeri(e)
-        if olculer is None or e.dxf.get("extrusion", (0, 0, 1)) != (0, 0, 1):
+        extrusion = e.dxf.get("extrusion", (0, 0, 1))
+        if olculer is None or extrusion not in ((0, 0, 1), (0, 0, -1)):
             continue
-        pts = [(float(p[0]), float(p[1])) for p in e.get_points("xy")]
+        # A mirrored plan stores (0,0,-1) outlines: same size, OCS x flipped
+        # (arbitrary axis algorithm). Points are taken to WCS either way.
+        aynali = extrusion == (0, 0, -1)
+        pts = [(-float(p[0]) if aynali else float(p[0]), float(p[1])) for p in e.get_points("xy")]
         if len(pts) == 5 and math.dist(pts[0], pts[-1]) <= max(olculer) * 1e-12:
             pts.pop()
         if len(pts) == 4 and all(math.isfinite(c) for p in pts for c in p):
@@ -255,11 +259,13 @@ def _birim_kanitlari(msp, katmanlar=None):
             continue
         radius = float(circle.dxf.radius)
         center = circle.dxf.center
+        extrusion = circle.dxf.get("extrusion", (0, 0, 1))
         if (math.isfinite(radius) and radius > 0 and math.isfinite(center.x)
                 and math.isfinite(center.y)
-                and circle.dxf.get("extrusion", (0, 0, 1)) == (0, 0, 1)):
+                and extrusion in ((0, 0, 1), (0, 0, -1))):
+            cx = -center.x if extrusion == (0, 0, -1) else center.x
             kanitlar.append(_BirimKaniti(2.0 * radius, "circle",
-                ((center.x, center.y), (center.x + radius, center.y)), "model"))
+                ((cx, center.y), (cx + radius, center.y)), "model"))
     for ins in msp.query("INSERT"):
         xs = ins.dxf.get("xscale", 1.0)
         ys = ins.dxf.get("yscale", 1.0)

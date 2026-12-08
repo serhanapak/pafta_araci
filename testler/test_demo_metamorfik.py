@@ -65,10 +65,11 @@ def test_demo_answer_survives_rigid_motion(kod, varyant, tmp_path):
     assert etiket == gt["kiris"]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Known (docs §43): the unit gate does not count mirrored (extrusion 0,0,-1) "
-    "rectangles as evidence, so a fully mirrored plan stops at BIRIM_BELIRSIZ. "
-    "With the unit given, the answer is correct. Fix needs user approval (unit algorithm)."))
-def test_demo_answer_survives_mirroring(tmp_path):
-    gt, rapor, _ = _sonuc("TR", "ayna", tmp_path)
+@pytest.mark.parametrize("kod", ["TR", "SV"])
+def test_demo_answer_survives_mirroring(kod, tmp_path):
+    """A fully mirrored plan (outlines with extrusion 0,0,-1) is the same
+    building: the unit gate counts mirrored rectangles as evidence (§44)."""
+    gt, rapor, etiket = _sonuc(kod, "ayna", tmp_path)
     assert rapor.dikey_sinif_sayilari["KOLON"] == gt["kolon"]
+    assert rapor.guvenilir_kiris_sayisi == gt["kiris"]
+    assert etiket == gt["kiris"]
