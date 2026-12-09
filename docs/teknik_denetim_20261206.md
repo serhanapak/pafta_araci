@@ -1660,3 +1660,174 @@ Ham kayıt: `dogrulama/tr_holdout_20261207/olcum_20261208.jsonl` (özel).
 **Sıradaki işler (öncelik):** P001 nervürlü/eğik kirişler; P008 etiketsiz perde ve 1/50+1/25 çift sayım; gerçek
 Avrupa paftası (kullanıcıdan); G02 tepe bellek profili (tracemalloc) sonra bellek kararı; LGPL metinleri pakete.
 Sonraki koşu v23: `v_kars.py sonuclar_v22.jsonl sonuclar_v23.jsonl`.
+
+> **Bölüm numaraları hakkında (2026-12-10).** §45–§59 ve §61, kodu henüz depoya girmemiş yerel
+> çalışmaların kayıtlarıdır; çalışma kopyasında tutulur ve ilgili kod depoya girdiğinde buraya
+> eklenecektir. Aşağıdaki §60, §62 ve §63'ün kodu, testleri ve denetim aracı bu belgeyle aynı
+> daldadır; üç ayrı commit, şu sırayla: `89618cd` etiket metni okuma (§62), `61fec7b` perde
+> düzeltmeleri (§60), `f0e1560` perde arama dizinleri (§63). Üçü de yalnız sentetik çizimlerde
+> doğrulandı; gerçek paftalardaki etkileri ölçülmedi.
+
+## §60 Perde motoru doğrulaması (2026-12-10)
+
+`pafta/perde.py` (tamamı okundu) ve `pafta/perde_etiket.py` ürün fonksiyonları sentetik çizimlerde
+doğrudan koşturuldu. Beklenen kayıtlar çizimi üreten parametrelerden gelir, motordan değil
+(`tools/perde_audit.py`). Değişiklik öncesi kopya özel klasördedir
+(`dogrulama/perde_20261210/perde_once.py`, SHA `e8d980bc236d…`); bu bölümün sonundaki ara durumun
+SHA'sı `810f84120012…`, §63 sonrası son dosyanınki `e6c277cf59a3…`.
+
+- **Düzeltilen kusurlar (üçü de tolerans, eşik ya da sınıf kuralı değiştirmez):**
+  1. *Köşegen açık çizgi çifti.* `_acik_cizgi_ciftleri` her yüzü baskın bileşene göre yönlendirir.
+     Tam 135°/315°'de `|ux| = |uy|` olduğundan yönü yuvarlama belirler; aynı perdenin iki yüzü zıt
+     yönlenince uç hizası sınaması düşer ve etiketli perde iki tek çizgi olarak kalır. 1.500
+     ötelemede 135°'de 806, 315°'de 805 kaçak; 45°/225°'de ve 135° ± 1e-8°'de 0. Çözüm: eş, bu
+     yüzün yönünde okunur.
+  2. *Yön kovası.* `% 180.0` sıfırın hemen altındaki açıyı 180,0'a yuvarlar; bu 360 numaralı
+     kovaya düşer ve 0 numaralı kovadaki eşiyle karşılaştırılmaz. Bir ucu bir kayan nokta adımı
+     aşağıda olan yatay yüz eşini bulamaz. Çözüm: kova numarası `% 360`.
+  3. *Kaynak ilişkisi kaydı.* `_ortak_katman_adaylarini_ekle` aynı sınırın ikinci temsilini adaya
+     bağlarken ilişkiyi üç yolda farklı yazıyordu: kapalı nesne adayında rapora hiç yazılmıyor,
+     LINE döngüsü adayında iki kez yazılıyordu. Çözüm: tek yardımcı, her kaynak bir kez.
+- **Hız (çıktı aynı).** `add_candidate` her yeni sınırı önceki bütün sınırlarla
+  karşılaştırıyordu; 3.000 LINE'da 14,8 s'nin 13,3 s'si (4,5 milyon karşılaştırma). Sınırlar
+  noktalarının ızgara hücrelerine göre dizinlendi; karşılaştırma fonksiyonu ve sırası aynıdır,
+  yalnız eşit olamayacak sınırlar atlanır (arama yarıçapı karşılaştırma toleransının en az iki
+  katı; sayılamayan nokta ya da çok hücre tam taramaya düşer).
+
+  | Perde katmanı (sentetik) | Önce | Sonra | Çıktı |
+  |---|---:|---:|---|
+  | 1.000 LINE | 0,50 s | 0,05 s | aynı |
+  | 2.000 LINE | 2,00 s | 0,21 s | aynı |
+  | 4.000 LINE | 8,05 s | 0,76 s | aynı |
+  | 8.000 LINE | 32,16 s | 2,98 s | aynı |
+  | 3.000 karışık nesne (tekrarlı) | 2,66 s | 0,14 s | aynı |
+
+- **Denetim (aile başına 500 senaryo, seed 600000+; “önce” = değişiklik öncesi kopya):**
+
+  | Aile | Yeni: beklenenle uyum | Önce: uyum | Önce = yeni çıktı |
+  |---|---:|---:|---:|
+  | açık çizgi çifti, serbest açı | 500 | 500 | 500 |
+  | açık çizgi çifti, tam köşegen | 500 | 412 | 412 |
+  | açık çizgi çifti, yataya bir adım | 500 | 274 | 274 |
+  | kapalı dikdörtgen, eşik çevresi oranlar | 500 | 500 | 500 |
+  | LWPOLYLINE + HATCH aynı sınır; özdeş ikiz | 500 | 500 | 500 |
+  | blok: INSERT/MINSERT, döndürme, ölçek, ayna | 500 | 500 | 500 |
+  | ortak katman kaynak ilişkileri | 500 | 0 | 0 |
+  | kalabalık (beklenti yok) | – | – | 500 |
+
+  Önce/yeni farkı yalnız düzeltilen üç kusurun ailelerindedir.
+- **Açık bulgular (değiştirilmedi, karar ya da gerçek pafta ölçümü ister):**
+  1. *Gerekçesiz belirsiz bant.* Perde adaylığı `oran ≥ 6 − 0,001` ister; `PERDE_ORAN_YETERSIZ`
+     bulgusu `oran < 6 − 0,006` iken yazılır (`esik_altinda`, %0,1). Arada kalan 5,994 ≤ oran <
+     5,999 doğrulanmış sınır `BELIRSIZ` olur ve oran bulgusu almaz (kapalı ailede 54/500). İki
+     tolerans aynı eşiğe aittir; hangisinin geçerli olacağı tolerans kararıdır.
+  2. *Perde katmanı önerisi metni ham okuyor.* `perde_etiket._etiketler` konumu `dxf.insert`,
+     yönü yalnız `rotation` alanından okur. Yönü `text_direction` vektörüyle verilen MTEXT'te
+     döndürülmüş duvarlar oy alamaz (`ONERI` → `YETERSIZ`); aynalı OCS'li TEXT'in konumu yanlış
+     okunur (`YETERSIZ`). Hata güvenli yöndedir (öneri kaçar, yanlış öneri üretmez).
+     `kiris_etiket._etiketler` aynı okumayı kullanır. Motorun ortak yardımcısı
+     (`metin_wcs_noktasi`) burada kullanılmıyor. Düzeltme gerçek paftalarda katman önerisini
+     değiştirebileceği için uygulanmadı. **Sonradan (§62) düzeltildi.**
+  3. *Kalan karesel yerler.* Açık çizgi çifti havuzu aynı yöndeki bütün çizgileri tarar (8.000
+     LINE'da kalan 2,98 s buradan; 30.000'de yaklaşık 40 s beklenir). Ortak katman aday taraması
+     daha pahalıdır: 250 perde oranlı dikdörtgen + 250 tarama 0,53 s, 1.000 + 1.000 8,13 s, 2.000 +
+     2.000 32,32 s. Kabul edilen çift başına bütün çizgilerin “arada çizgi” taraması ve çift ×
+     etiket döngüsü de doğrusal değildir. Gerçek paftalardaki payları ölçülmedi.
+     **Sonradan (§63) dördü de dizine alındı; çıktı aynı.**
+  4. Tam köşegen perdede kayıt köşelerinin başlangıç ucu yuvarlamaya bağlıdır (aynı dikdörtgen,
+     farklı köşe sırası).
+- **Test:** `testler/test_perde_dogrulama.py` 95 test. Köşegen, yatay ve üç kaynak ilişkisi testi
+  değişiklik öncesi kopyada kalır; ızgara = tam tarama eşitliği ve arama hücrelerinin üst küme
+  olduğu (3.000 rastgele sınır) ayrıca sınanır. Tam pytest sonucu §63'tedir.
+- **Sınırlar:** yalnız sentetik. Düzeltmelerin gerçek paftalardaki etkisi ölçülmedi: köşegen/yatay
+  düzeltmesi yeni `LINE_PAIR` kaydı üretebilir, kaynak ilişkisi düzeltmesi rapor içeriğini
+  değiştirir. Perde aşamasının gerçek paftalardaki süre kazancı ölçülmedi. Perde sınıfının
+  gerçek doğruluğu için insan GT'si gerekir; bu bölüm onu vermez.
+- **Kayıt (özel):** `dogrulama/perde_20261210/denetim/` (`results.jsonl`, `summary.json`), SHA
+  kayıtları ve değişiklik öncesi kopyalar aynı klasörde.
+
+## §62 Katman önerisi: etiket metninin konumu ve yönü (2026-12-10)
+
+§60'ın ikinci açık bulgusu. Proje sahibi “programı iyi yönde etkileyecekse yapalım” dedi; okuma
+hatası olduğu için düzeltildi. Değişiklik öncesi kopyalar `dogrulama/perde_20261210/`
+(`perde_etiket_once.py` SHA `db0c23a27734…`, `kiris_etiket_once.py` SHA `d4d82d94235d…`).
+
+- **Kusur.** `perde_etiket._etiketler` ve `kiris_etiket._etiketler` etiketin yerini ham
+  `dxf.insert`, yönünü yalnız `rotation` alanından okuyordu. İki durumda yanlıştır: (1) MTEXT
+  yönünü WCS yön vektörüyle (`text_direction`) verir ve bu vektör `rotation`'dan önce gelir;
+  (2) aynalı düzlemdeki TEXT (ekstrüzyon (0, 0, −1); aynalı blok patlatılınca oluşur) yerini ve
+  açısını o düzlemde tutar: plandaki x işareti ters, açı 180° − θ'dır. Sonuç: döndürülmüş MTEXT
+  etiketleri ve aynalı etiketler oy veremiyordu.
+- **Düzeltme.** `pafta/geometri.py::metin_wcs_yonu` (yeni) taban çizgisi yönünü planda birim vektör
+  olarak verir; yer için motorun mevcut `metin_wcs_noktasi` yardımcısı kullanılır. Olağan metinde
+  (ekstrüzyon +Z, yön vektörü yok) eski ifade aynen hesaplanır. Kiriş motorundaki `_etiket_acisi`
+  ve görüntüleyici zaten böyle okuyordu; kural, tolerans ve oy eşiği değişmedi.
+- **Kütüphane gözlemleri (ezdxf 1.4.5, ölçüldü):** aynalı bloktan patlatılan MTEXT WCS ekleme
+  noktası ve WCS yön vektörü taşır, `rotation` taşımaz; `MText.ocs()` ekstrüzyondan bağımsız
+  birim dönüşümdür (bu yüzden düzlem ekstrüzyondan kurulur); aynalı TEXT'in noktası ve açısı OCS'tedir;
+  `add_mtext` sıfır yön vektörünü (1, 0, 0) ile değiştirir.
+- **Kanıt.** Olağan çizimlerde eski = yeni: 3.000 perde + 3.000 kiriş senaryosunda öneri özeti ve
+  okunan etiket demetleri bit bit aynı (perde 1.163 `ONERI` / 1.835 `YETERSIZ` / 2 `CELISKILI`;
+  kiriş 194 / 2.806). Yeni testler (`testler/test_etiket_metin_okuma.py`, 128 test): altı yazım
+  biçimi (TEXT, MTEXT, yön vektörlü MTEXT, yön vektörü + çelişen `rotation`, aynalı TEXT, aynalı
+  MTEXT) aynı öneriyi verir; yüzlere dik etiket hiçbir yazımda oy vermez; ters yazılan etiket aynı
+  oyu verir; duvarlar blok içinde çizilip blok aynalı yerleştirilir ve patlatılırsa öneri aynı
+  kalır; planda uzantısı olmayan yön atlanır. 49 test eski okumada kalır. §60'ta bugünkü davranışı
+  sabitleyen test yeni davranışa çevrildi.
+- **Sınır:** gerçek paftada ölçülmedi. Etiketleri yön vektörlü MTEXT ya da aynalı metin olan
+  paftalarda öneri `YETERSIZ`'den `ONERI`'ye (ya da `CELISKILI`'ye) dönebilir; kaç paftada döneceği
+  bilinmiyor.
+
+## §63 Perde aşaması: kalan dört karesel tarama (2026-12-10)
+
+§60'ın üçüncü açık bulgusu. Dört arama da “olası eşleşmelerin üst kümesini dizinden al, değişmemiş
+sınamayı her birine uygula” biçimine çevrildi; hiçbir tolerans, eşik ya da kural değişmedi.
+Karşılaştırma tabanı §60 sonundaki dosyadır (üç düzeltmeyi ve nokta ızgarasını içerir; SHA
+`810f84120012…`, `61fec7b` commit'indeki `pafta/perde.py` ile bayt bayt aynı; özel kopyası
+`dogrulama/perde_20261210/perde_hiz2_oncesi.py`), yeni `pafta/perde.py` SHA `e6c277cf59a3…`.
+
+- **Açık yüzün eşi.** Kabul edilen eşin bir ucu, yüzün bir ucuna boyuna uç toleransı, enine bir
+  eleman genişliği (uzak uçta ayrıca 0,25° kayma payı) kadar yakındır. Uçlar ızgarada tutulur;
+  yüz başına iki ucun çevresindeki hücreler okunur. Yön kovası koşulu ve bütün sınamalar aynıdır.
+- **Arada çizgi.** İki yüz arasında sayılan çizginin bir noktası, yüzün eksenine bir eleman
+  genişliği artı kendi boyu × sin 0,25° kadar yakındır (kural çizginin ilk ucundaki enine konumu
+  okur; uzaktan gelen çizgi için bu pay gerekir). Çizgiler boyları boyunca örneklenerek ızgaraya
+  yazılır; ızgara ilk çift gerektiğinde kurulur. 4.096 örnekten uzun çizgi her çiftle sınanır.
+- **Çift × etiket.** Destekleyen etiket duvara en çok dört kalınlık uzaktadır. Etiketler ızgarada
+  tutulur; bulunanlar çizimdeki sıralarıyla sınanır (gerekçeye ilk destekleyen yazılır).
+- **Ortak katman adayı.** Aynı sayılan iki sınırın sadeleştirilmiş köşelerinin sol alt köşesi de
+  karşılaştırma toleransı kadar yakındır. Tutulan sınırlar bu köşenin x değerine göre sıralı
+  listede aranır (ölçekten bağımsız); adaylar eklenme sırasıyla denenir, ilk eşleşen kazanır.
+  Sadeleştirme her karşılaştırmada yeniden yapılmak yerine sınır başına bir kez yapılır. Karışık
+  katmanlı LINE döngülerinin yineleme sınaması da aynı dizini kullanır.
+- **Güvenli geri dönüş.** Sayılamayan değer (NaN, sonsuz), sıfır hücre ya da çok fazla hücre
+  gerektiren arama tam taramaya düşer. Testler dizinleri bu yoldan kapatıp aynı çıktıyı ister.
+- **Süre (sentetik, çıktı aynı):**
+
+  | Çizim | Önce | Sonra |
+  |---|---:|---:|
+  | 1.000 etiketli duvar (dik) | 0,67 s | 0,04 s |
+  | 4.000 etiketli duvar (dik) | 10,28 s | 0,21 s |
+  | 4.000 etiketli duvar (rastgele açı) | 5,72 s | 0,22 s |
+  | 1.000 kolon + 1.000 tarama (ortak katman) | 2,16 s | 0,09 s |
+  | 4.000 kolon + 4.000 tarama (ortak katman) | 33,50 s | 0,39 s |
+
+- **Eşitlik kanıtı (son dosyada):** sınırları zorlayan 60.000 çizgi kümesinde (genişlik, boy, açı
+  ve uç hizası eşikleri; L köşesi; arada, sınırda ve uzaktan gelen çizgiler; 20 km'ye kadar
+  uzun çizgi; 1e7'ye kadar koordinat; mm/cm/m) dönen çift listeleri aynı (yaklaşık 79.400 çift);
+  15.000 karışık çizimde (her temsilde ortak katman sınırı, yinelenen sınır, blok, ayna, etiketli
+  açık çift) bütün rapor alanları aynı (yaklaşık 75.500 aday, 15.600'ü çok kaynaklı; 13.600 çift);
+  `tools/perde_audit.py` sekiz ailede 4.000/4.000 senaryoda tabanla aynı çıktı, yedi ailede
+  beklenenle 3.500/3.500 uyum.
+- **Test:** `testler/test_perde_arama_dizinleri.py` 27 test: dizin açık/kapalı eşitliği (480 çizgi
+  kümesi, 150 karışık çizim), “aynı sayılan sınır dizinde her zaman bulunur” (1.500 sınır, altı
+  sapma düzeyi), eklenme sırası, sayılamayan değerler, uzaktan gelen ve örnek sınırından uzun
+  çizgiler, 80 m'lik yüz çifti, destekleyen etiketlerde ilk gelen. Perde testlerinin tamamı 336
+  geçti. Tam pytest dalın temiz kopyasında her commit'te koşturuldu: taban 1667, §62 sonrası
+  1795, §60 sonrası 1890, §63 sonrası **1917 passed / 4 deselected**.
+- **Sınırlar:** yalnız sentetik; gerçek paftada perde aşamasının süre kazancı ölçülmedi. “Arada
+  çizgi” kuralının çizginin ilk ucuna bakması (planda yüzler arasından geçip ilk ucu dışarıda
+  kalan çok uzun çizgi engel sayılmaz) mevcut davranıştır, değiştirilmedi; testte sabitlendi.
+- **Kayıt (özel):** `dogrulama/perde_20261210/` (`esitlik_hiz2.log`, `denetim_hiz2/`,
+  `hiz2_sure.log`, `sha_hiz2.txt`, `sha_son.txt`, `perde_esitlik.py`, `perde_hiz2.py`,
+  `etiket_eski_yeni.py`).
