@@ -257,6 +257,6 @@ anlık görüntüsüdür; yalnız başvuru içindir ve bu depo onun yerini alır
 
 ## Teşekkür
 
+- **Elif İlayda Soylu** — Bu yolculuk boyunca gösterdiği sabır, bana olan inancı, verdiği motivasyon ve her koşulda yanımda olduğu için gönülden teşekkür ederim.
 - **Hasan Yücel** — Bağımsız Windows testleri, detaylı performans ölçümleri, hata raporları ve değerli teknik geri bildirimleri için teşekkür ederim.
 - **Oğuzhan Okur** — Claude erişimini benimle paylaşarak projenin geliştirilmesine ve teknik açıdan ilerlemesine sağladığı değerli katkılar için teşekkür ederim.
-- **Elif İlayda Soylu** — Bu yolculuk boyunca gösterdiği sabır, bana olan inancı, verdiği motivasyon ve her koşulda yanımda olduğu için gönülden teşekkür ederim.
