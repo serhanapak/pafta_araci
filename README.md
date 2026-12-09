@@ -311,3 +311,9 @@ repository.
 MIT (see `LICENSE`). Third-party components and their licenses (Qt/PySide6 under
 LGPL-3.0, ezdxf, ACadSharp and CSUtilities under MIT) are listed in
 `lisanslar/THIRD_PARTY_NOTICES.md`; the packaged program carries these texts.
+
+## Acknowledgements
+
+- **Hasan Yücel** — For his independent Windows testing, detailed performance measurements, bug reports, and valuable technical feedback.
+- **Oğuzhan Okur** — For generously providing access to Claude and supporting the development and technical improvement of Structural CAD Analyzer.
+- **Elif İlayda Soylu** — A heartfelt thank you for her patience, belief in me, encouragement, and unwavering support throughout this journey.
