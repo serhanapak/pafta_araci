@@ -254,3 +254,9 @@ arayüz. Depo ve Python paketi özgün adını korur; komutlar hâlâ `pafta-tem
 [`structural-cad-analyzer-audit`](https://github.com/serhanapak/structural-cad-analyzer-audit)
 deposu, 28 Kasım 2026'da dış kod denetimi için alınmış tek commit'lik bir kaynak
 anlık görüntüsüdür; yalnız başvuru içindir ve bu depo onun yerini alır.
+
+## Teşekkür
+
+Structural CAD Analyzer'ın geliştirilme sürecinde gerçekleştirdiği bağımsız Windows testleri, detaylı performans ölçümleri, hata raporları ve değerli teknik geri bildirimleri için **Hasan Yücel'e** teşekkür ederim.
+
+Bu yolculuk boyunca gösterdiği sabır, verdiği motivasyon ve her zaman yanımda olarak desteğini esirgemediği için **Elif İlayda Soylu'ya** gönülden teşekkür ederim.
