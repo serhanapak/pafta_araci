@@ -94,8 +94,10 @@ ES = {
         "Alcance del análisis no verificado: no se eligió ningún área y el archivo no se declaró planta única. En un plano mixto (planta, sección, detalle, dibujo arquitectónico) el contexto de los elementos es desconocido, por lo que no se produjeron dimensiones físicas ni la preselección {0}. Elija un área de análisis o, si el archivo es una planta única, use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Análisis cancelado por el usuario",
-    "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
-        "Indique una ruta aparte para la salida del análisis; por defecto el DXF/DWG de origen no se modifica. Sobrescribir el mismo archivo solo es posible indicando explícitamente la ruta de destino.",
+    'Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez.':
+        'Indique una ruta de salida distinta para el análisis; el DXF/DWG de origen nunca se modifica.',
+    'Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin.':
+        'La salida es el propio archivo de origen; el dibujo de origen nunca se modifica. Indique otra ruta de salida.',
     "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.":
         "La escala de análisis se fijó a partir de referencias físicas dadas por el usuario; no es una verificación técnica del dibujo.",
     "Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır":
@@ -566,8 +568,10 @@ ES = {
         "La geometría no lineal de la capa de ejes elegida no se interpretó como eje.",
     "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.":
         "En el contexto de análisis elegido no se pudo verificar una asociación única con una etiqueta KZ de origen; los textos dentro de los INSERT no se asociaron.",
-    "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.":
-        "En el contexto de análisis elegido no se encontró ninguna etiqueta de viga única que cumpla las condiciones de dirección, rango de contorno común y franja de sección; los textos dentro de los INSERT no se asociaron.",
+    'Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.':
+        'No se encontró una etiqueta única de viga que cumpla dirección, intervalo común de bordes y franja de sección en el contexto elegido.',
+    "Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.":
+        'La etiqueta transformada de la cadena INSERT de origen a WCS cumple dirección, capa y asociación única; la escala y la viga física siguen sin verificar.',
     "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.":
         "En el área de análisis elegida se encontró un título de contexto de sección/detalle/escalera/armado. Esta geometría no se consideró automáticamente elemento principal de la planta ni la misma área de calibración; revise el título y el contexto SCU y analice la planta y los detalles por separado.",
     "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı":

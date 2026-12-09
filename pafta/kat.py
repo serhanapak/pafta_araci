@@ -1,5 +1,6 @@
 import statistics
 import math
+import os
 import re
 from collections import Counter
 from types import SimpleNamespace
@@ -86,12 +87,21 @@ def _kaynak_insert_coz(value, mapping, isolated):
 
 def _kaynak_zinciri_coz(chain, insert_mapping, isolated):
     result = []
-    known = {x.get('kaynak_insert_handle') for x in insert_mapping.values()}
+    # Most chains are empty or already use working-document keys. Only an
+    # unresolved isolated handle needs the reverse source-ID lookup. Avoid
+    # scanning every occurrence for each already-resolved chain; keep this
+    # local so a later mapping mutation cannot leave a stale global cache.
+    known = None
     for value in chain or ():
         record = insert_mapping.get(value)
-        resolved = record.get('kaynak_insert_handle') if record else (
-            value if value in known or not isolated else ""
-        )
+        if record:
+            resolved = record.get('kaynak_insert_handle')
+        elif not isolated:
+            resolved = value
+        else:
+            if known is None:
+                known = {x.get('kaynak_insert_handle') for x in insert_mapping.values()}
+            resolved = value if value in known else ""
         if resolved and resolved not in result:
             result.append(str(resolved))
     return tuple(result)
@@ -484,7 +494,7 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
     labels = []
     code_pattern = re.compile(r'([A-Z]{1,5}\s*\d{1,5})')
     for entity in source_doc.modelspace().query('TEXT MTEXT'):
-        source_handle = str(entity.dxf.get('handle', ''))
+        source_handle = str(getattr(entity, '_sca_annotation_source_handle', None) or entity.dxf.get('handle', ''))
         # A source annotation already linked to a beam axis is not a second,
         # competing vertical-element label merely because it lies near a
         # column outline at a beam-column joint.
@@ -1379,11 +1389,7 @@ class KatPaftasi:
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
                 self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar
             )
-            flattened = getattr(self.doc, "_bolge_kaynak_insert", {})
-            ek_metinler = [
-                e for e in self.doc.modelspace().query("TEXT MTEXT")
-                if e.dxf.handle in flattened
-            ]
+            ek_metinler = getattr(self.doc, "_bolge_ek_metinler", ())
             if ek_metinler:
                 self.kaynak_doc = EkMetinliKaynakBelge(self.kaynak_doc, ek_metinler)
         self.msp = self.doc.modelspace()
@@ -1517,10 +1523,7 @@ class KatPaftasi:
         if cikis_yolu is None:
             if self.dwg_okuyucu:
                 raise ValueError(_m("DWG analizi için kaynak DWG'den ayrı bir DXF çıkış yolu belirtin"))
-            raise ValueError(
-                _m("Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. "
-                "Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.")
-            )
+            raise ValueError(_m("Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez."))
         cikis = Path(cikis_yolu)
         if self.dwg_okuyucu and cikis.suffix.lower() != ".dxf":
             raise ValueError(_m("DWG analiz çıktısı .dxf olmalıdır; kaynak DWG üzerine yazılmaz"))
@@ -1941,13 +1944,23 @@ class KatPaftasi:
                 }
 
     def _bolge_cikis_kontrol(self, cikis):
-        if self.analiz_bolgesi is not None and Path(cikis).resolve() == self.dosya_yolu.resolve():
+        # The source drawing is never written. Compare files, not path text:
+        # on case-insensitive file systems (macOS, Windows) "K.DXF" is "k.dxf",
+        # and a symbolic or hard link is the same file too.
+        try:
+            ayni = Path(cikis).exists() and os.path.samefile(cikis, self.dosya_yolu)
+        except OSError:
+            ayni = False
+        if not (ayni or Path(cikis).resolve() == self.dosya_yolu.resolve()):
+            return
+        if self.analiz_bolgesi is not None:
             raise ValueError(_m("Bölge analizi için kaynak dosyadan farklı bir çıktı yolu gerekli"))
-        if self.tasiyici_duzlestirildi and Path(cikis).resolve() == self.dosya_yolu.resolve():
+        if self.tasiyici_duzlestirildi:
             raise ValueError(
                 _m("Taşıyıcı blok düzleştirilerek analiz edildi; çıktı kaynak dosyanın blok yapısını "
                 "korumaz. Kaynak dosyadan farklı bir çıktı yolu verin.")
             )
+        raise ValueError(_m("Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin."))
 
     @property
     def rapor(self) -> AnalizRaporu | None:

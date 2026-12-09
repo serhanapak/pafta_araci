@@ -345,6 +345,8 @@ class MainWindow(QMainWindow):
                  *, calibration_store: CalibrationStore | None = None):
         super().__init__()
         self.setWindowTitle("Structural CAD Analyzer")
+        from gui.marka import uygulama_ikonu
+        self.setWindowIcon(uygulama_ikonu())
         screen = QApplication.primaryScreen()
         available = screen.availableGeometry() if screen is not None else None
         if available is None:
@@ -873,6 +875,23 @@ class MainWindow(QMainWindow):
         log_action = QAction(_t("Open error log folder"), self)
         log_action.triggered.connect(self._open_error_log_folder)
         help_menu.addAction(log_action)
+        about_action = QAction(_t("About SCA"), self)
+        about_action.triggered.connect(self._show_about)
+        help_menu.addAction(about_action)
+
+    def _show_about(self):
+        from gui.marka import MarkaLogosu, surum
+        dialog = QDialog(self)
+        dialog.setWindowTitle(_t("About SCA"))
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(MarkaLogosu(dialog))
+        version = QLabel(f"SCA · {surum()}\nMIT", dialog)
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(version)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dialog)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
 
     def _system_check_rows(self, measure: bool = True) -> list[tuple[str, str]]:
         """Hardware, measured speed and the adaptations in force."""
@@ -3217,7 +3236,7 @@ def _first_run_pending() -> bool:
     return True
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, startup=None) -> int:
     parser = argparse.ArgumentParser(description=_t("Read-only desktop DXF viewer prototype"))
     parser.add_argument("file", nargs="?", help=_t("DXF file to open"))
     parser.add_argument("--window", nargs=4, type=float, metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
@@ -3225,13 +3244,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dil", choices=arayuz_dili.DILLER,
                         help=_t("Interface language for this run (tr, en, de, fr, it, es or sv); read at start-up"))
     args = parser.parse_args(argv)
-    app = QApplication(sys.argv[:1])
-    app.setApplicationName("Structural CAD Analyzer")
+    if startup is None:
+        from gui.grafik_oturumu import baslangic_izinli_mi
+        if not baslangic_izinli_mi():
+            return 2
+    from gui.marka import AcilisEkrani, kimligi_kur
+    app = startup[0] if startup else QApplication.instance() or QApplication(sys.argv[:1])
+    kimligi_kur(app)
+    splash = startup[1] if startup else AcilisEkrani()
+    if not startup:
+        splash.show()
+    splash.asama(_t("Restoring preferences…"))
     hata_gunlugu.kur()
     _install_qt_translation(arayuz_dili.DIL)
     _apply_theme(_saved_theme())
+    splash.asama(_t("Preparing workspace…"))
     window = MainWindow(args.file, tuple(args.window) if args.window else None)
     window.show()
+    # Close immediately when the actual main window is ready. Drawing loading
+    # continues through the existing in-window indicator and cancel control.
+    splash.finish(window)
     # First start: show the quick start once (Help menu keeps it afterwards).
     if not args.file and _first_run_pending():
         QTimer.singleShot(400, window._show_quick_start)

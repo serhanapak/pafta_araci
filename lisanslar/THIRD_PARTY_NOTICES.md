@@ -8,7 +8,19 @@ SCA itself is MIT licensed (see `LICENSE`). The packaged program also contains:
 | ezdxf 1.4.5 (Manfred Moitzi) | MIT | `ezdxf-MIT.txt` |
 | ACadSharp (DomCR) | MIT | `ACadSharp-MIT.txt` |
 | CSUtilities (DomCR) | MIT | `CSUtilities-MIT.txt` |
-| System.Memory (.NET Foundation) | MIT | — |
+| NumPy and bundled libraries | BSD and component-specific licences | `numpy-*.dist-info/licenses/` in the built package |
+| fontTools and bundled components | MIT and component-specific licences | `fonttools-*.dist-info/licenses/` in the built package |
+| pyparsing | MIT | `pyparsing-*.dist-info/licenses/` in the built package |
+| typing_extensions | PSF-2.0 | `typing_extensions-*.dist-info/licenses/` in the built package |
+| CPython runtime | PSF licence and included notices | `lisanslar/python/LICENSE.txt` |
+| PyInstaller bootloader | GPL with bootloader exception | `lisanslar/pyinstaller/COPYING.txt` |
+| .NET runtime (bundled DWG reader) | MIT and component-specific notices | Reader runtime `LICENSE.txt` / `ThirdPartyNotices.txt`, or `runtime-notices/` in the Windows build |
+
+The build recipe copies the installed distributions' metadata and licence files
+on the target platform. The first Windows test release (`v0.2.0-windows-rc.1`)
+predates this explicit metadata collection; do not infer its full licence inventory
+from the updated recipe. System.Memory is a conditional reference for legacy
+ACadSharp targets and is not a NuGet dependency of the active net10.0 target.
 
 **LGPL-3.0 (Qt/PySide6).** The package keeps the Qt and PySide6 libraries as separate, unmodified
 shared libraries in its folder, so you may replace them with your own compatible build. Qt and

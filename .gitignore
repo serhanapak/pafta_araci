@@ -15,6 +15,8 @@ build/
 dist/
 pafta/dwg_sidecar/bin/
 pafta/dwg_sidecar/obj/
+paketleme/deneme_dwg/bin/
+paketleme/deneme_dwg/obj/
 pafta/dwg_sidecar/publish/
 pafta/dwg_sidecar/vendor/**/bin/
 pafta/dwg_sidecar/vendor/**/obj/
@@ -49,6 +51,13 @@ aks_kat.dxf
 *.png
 # demo screenshots for the README (generated from ornek_pafta/demo, no private data)
 !docs/gorseller/*.png
+# Approved, supplied SCA brand artwork only (never drawing screenshots).
+!gui/varliklar/sca/icon_*.png
+!gui/varliklar/sca/app_icon_2048.png
+!gui/varliklar/sca/logo_light.png
+!gui/varliklar/sca/logo_dark.png
+!gui/varliklar/sca/report_header.png
+!gui/varliklar/sca/splash.png
 *.jpg
 *.jpeg
 *.tif
@@ -58,6 +67,7 @@ aks_kat.dxf
 *.webp
 *.heic
 *.svg
+!gui/varliklar/sca/*.svg
 *.emf
 *.wmf
 *.eps

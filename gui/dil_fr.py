@@ -1293,4 +1293,11 @@ FR = {
         "DIMENSION {0} ; calque {1} ; DIMLFAC non résolu",
     "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
         "Calque des poutres d'après les étiquettes de poutres : {0} ({1} des {2} étiquettes de poutres sont à côté de deux lignes parallèles espacées de leur largeur sur ce calque). Il est choisi avec l'échelle.",
+
+    'Development build': 'Version de développement',
+    'Loading application modules…': 'Chargement des modules…',
+    'Restoring preferences…': 'Restauration des préférences…',
+    'Preparing workspace…': 'Préparation de l’espace de travail…',
+    'About SCA': 'À propos de SCA',
+    'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS ne fournit aucun écran accessible. Ouvrez Structural CAD Analyzer depuis le Finder dans votre session de bureau habituelle.',
 }

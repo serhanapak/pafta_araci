@@ -1,0 +1,1 @@
+SCA brand assets. Original selected raster included. SVG assets are a simplified manual vector reinterpretation, not an exact trace. Dark logo is transparent and intended for dark backgrounds. Splash is static artwork; overlay real version and progress in application. ICO and ICNS require packaged OS testing. No source code modified.

@@ -1,13 +1,14 @@
 import os
 from pathlib import Path
 import ezdxf
+import pytest
 
 from pafta.cli_temizle import temizle
 from pafta.cli_aks import aks_uret
 from pafta.duzelt import guvenli_kaydet, ayni_dosya_mi, yedek_al
 
 
-def test_ayni_dosyaya_yazarken_otomatik_yedek_olusturulur(tmp_path):
+def test_cli_temizle_kaynak_dosyaya_yazmayi_reddeder(tmp_path):
     dosya = tmp_path / "orijinal.dxf"
     doc = ezdxf.new()
     doc.layers.add("KOLON")
@@ -18,15 +19,14 @@ def test_ayni_dosyaya_yazarken_otomatik_yedek_olusturulur(tmp_path):
     )
     doc.saveas(dosya)
 
-    # Giriş ve çıkış aynı dosya
-    temizle(str(dosya), str(dosya), birim="cm")
+    once = dosya.read_bytes()
+    with pytest.raises(ValueError, match="kaynak çizim hiçbir zaman değiştirilmez"):
+        temizle(str(dosya), str(dosya), birim="cm")
+    assert dosya.read_bytes() == once
+    assert not list(tmp_path.glob("*.bak*"))
 
-    bak_dosyasi = tmp_path / "orijinal.dxf.bak"
-    assert bak_dosyasi.exists(), ".bak yedek dosyası oluşturulmadı!"
-    assert bak_dosyasi.stat().st_size > 0
 
-
-def test_aks_ayni_dosyada_yedek_olusturur(tmp_path):
+def test_cli_aks_kaynak_dosyaya_yazmayi_reddeder(tmp_path):
     dosya = tmp_path / "kat_aks.dxf"
     doc = ezdxf.new()
     doc.layers.add("KOLON")
@@ -37,10 +37,11 @@ def test_aks_ayni_dosyada_yedek_olusturur(tmp_path):
     )
     doc.saveas(dosya)
 
-    aks_uret(str(dosya), str(dosya), birim="cm")
-
-    bak = tmp_path / "kat_aks.dxf.bak"
-    assert bak.exists()
+    once = dosya.read_bytes()
+    with pytest.raises(ValueError, match="kaynak çizim hiçbir zaman değiştirilmez"):
+        aks_uret(str(dosya), str(dosya), birim="cm")
+    assert dosya.read_bytes() == once
+    assert not list(tmp_path.glob("*.bak*"))
 
 
 def test_metre_ciziminde_dilatasyon_derzli_ikiz_kolonlar_silinmez(tmp_path):
@@ -126,11 +127,14 @@ def test_kullanici_elle_cizilmis_eksenleri_korunur(tmp_path):
     dosya = tmp_path / "koru.dxf"
     doc.saveas(dosya)
 
-    # 3 kez ardışık temizle
-    for _ in range(3):
-        temizle(str(dosya), str(dosya), birim="cm")
+    # Her geçiş yeni bir çıktı oluşturur; kaynak yazılmaz.
+    kaynak = dosya
+    for i in range(3):
+        cikis = tmp_path / f"gecis-{i}.dxf"
+        temizle(str(kaynak), str(cikis), birim="cm")
+        kaynak = cikis
 
-    sonuc = ezdxf.readfile(dosya).modelspace()
+    sonuc = ezdxf.readfile(kaynak).modelspace()
     eksenler = list(sonuc.query('LINE[layer=="KIRIS_EKSEN"]'))
     handles = {e.dxf.handle for e in eksenler}
 

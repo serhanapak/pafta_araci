@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pafta-araci"
-version = "0.2.0"
+version = "0.2.1"
 description = "Yapısal CAD (DXF) Kat Planı Kalite Kontrol, Temizleme ve Otomatik Aks Üretim Aracı"
 readme = "README.md"
 license = "MIT"
@@ -26,7 +26,7 @@ gui = [
 [project.scripts]
 pafta-temizle = "pafta.cli_temizle:main"
 pafta-aks = "pafta.cli_aks:main"
-pafta-gui = "gui.app:main"
+pafta-gui = "gui.baslat:main"
 
 [tool.setuptools]
 packages = ["pafta", "gui"]
@@ -47,7 +47,7 @@ pafta = [
     "dwg_sidecar/vendor/**/LICENSE",
     "dwg_sidecar/publish/**/*",
 ]
-gui = ["kilavuz/*.md"]
+gui = ["kilavuz/*.md", "varliklar/sca/*"]
 
 [tool.pytest.ini_options]
 # Only the versioned test suite. dogrulama/ is git-ignored private validation

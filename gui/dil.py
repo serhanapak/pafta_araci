@@ -1410,4 +1410,11 @@ TR = {
         "DIMENSION {0}; katman {1}; DIMLFAC çözülemedi",
     "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
         "Kiriş etiketlerinden kiriş katmanı: {0} ({2} kiriş etiketinin {1} tanesi bu katmanda kendi genişliği kadar aralıklı iki paralel çizginin yanında). Ölçekle birlikte seçilir.",
+
+    'Development build': 'Geliştirme sürümü',
+    'Loading application modules…': 'Uygulama modülleri yükleniyor…',
+    'Restoring preferences…': 'Tercihler geri yükleniyor…',
+    'Preparing workspace…': 'Çalışma alanı hazırlanıyor…',
+    'About SCA': 'SCA hakkında',
+    'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS erişilebilir bir ekran sağlamadı. Structural CAD Analyzer uygulamasını normal masaüstü oturumunuzda Finder üzerinden açın.',
 }

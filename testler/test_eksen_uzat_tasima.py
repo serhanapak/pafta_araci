@@ -1,4 +1,4 @@
-"""Gerçek pafta (G01 zemin) bulgusu: kolon merkezi kiriş ekseninden tam tolerans
+"""Gerçek pafta bulgusu (koordinatlar sabit, tam ötelemeyle anonimleştirildi): kolon merkezi kiriş ekseninden tam tolerans
 kadar (10 cm) uzaktaydı. Kayan nokta hatası koordinat büyüklüğüyle değiştiği için
 yalnızca taşıma, ekseni kolona uzatıp uzatmamayı ve kiriş etiketini değiştiriyordu.
 Sınırda eşit uzaklık, koordinat ofsetinden bağımsız aynı kararı vermeli.
@@ -7,11 +7,12 @@ import pytest
 
 from pafta.ortak import eksen_uzat
 
-# Values captured from the real run (taban); the translated run produced a
-# centre 1.07e-4 further from the axis (10.0000529 vs 9.9999458).
-KOLON = (-15132.55104985943, -30499.338264517897)
-P = (-15347.45142428133, -30509.338210298796)
-Q = (-15157.651161830157, -30509.338210298796)
+# Shape of a real case, moved by an exact power-of-two offset (same binade, so
+# every difference is bit-identical): the centre sits exactly at the 10 cm
+# tolerance; a translated run put it 1.07e-4 further (10.0000529 vs 9.9999458).
+KOLON = (-11036.55104985943, -22307.338264517897)
+P = (-11251.45142428133, -22317.338210298796)
+Q = (-11061.651161830157, -22317.338210298796)
 
 
 @pytest.mark.parametrize("dy", [0.0, -1.07e-4, 1.07e-4])
@@ -36,7 +37,7 @@ def test_tolerans_disindaki_merkez_yine_reddedilir():
 def test_kolon_merkezi_ve_alani_tasimada_kaymaz(ofset):
     from pafta.ortak import merkez
     from pafta.kolon import poligon_alani
-    kare = [(-15157.65, -30524.34), (-15107.65, -30524.34), (-15107.65, -30474.34), (-15157.65, -30474.34)]
+    kare = [(-11061.65, -22332.34), (-11011.65, -22332.34), (-11011.65, -22282.34), (-11061.65, -22282.34)]
     tasinmis = [(x + ofset[0], y + ofset[1]) for x, y in kare]
     m0, m1 = merkez(kare), merkez(tasinmis)
     assert m1[0] - ofset[0] == pytest.approx(m0[0], abs=1e-7)

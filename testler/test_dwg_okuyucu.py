@@ -242,3 +242,20 @@ def test_unreadable_dimstyle_is_reported_not_hidden(tmp_path, monkeypatch):
                for d in report["warning_details"])
     owner.cleanup()
     assert source.read_bytes() == b"unchanged"
+
+
+@pytest.mark.parametrize('payload', [None, [], {'status': 'converted', 'notices': [None]},
+                                     {'status': 'converted', 'notices': 'bad notice'}])
+def test_invalid_reader_json_shape_is_controlled_and_cleaned(tmp_path, monkeypatch, payload):
+    source = tmp_path / 'source.dwg'
+    source.write_bytes(b'unchanged synthetic source')
+    owner = _TempOwner()
+    owner.name = str(tmp_path / 'reader-output')
+    monkeypatch.setattr(dwg_mod.tempfile, 'TemporaryDirectory', lambda **kwargs: owner)
+    monkeypatch.setattr(dwg_mod, '_acadsharp_command', lambda: ['reader-test-double'])
+    monkeypatch.setattr(dwg_mod.subprocess, 'run', lambda *args, **kwargs:
+                        subprocess.CompletedProcess([], 0, json.dumps(payload), ''))
+    with pytest.raises(DwgDonusumHatasi, match='sonucu okunamadı'):
+        dwg_mod.acadsharp_belge_hazirla(source)
+    assert owner.cleaned
+    assert source.read_bytes() == b'unchanged synthetic source'

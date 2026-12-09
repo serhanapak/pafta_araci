@@ -1293,4 +1293,11 @@ ES = {
         "DIMENSION {0}; capa {1}; DIMLFAC sin resolver",
     "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
         "Capa de vigas según las etiquetas de vigas: {0} ({1} de {2} etiquetas de vigas están junto a dos líneas paralelas separadas por su ancho en esta capa). Se elige junto con la escala.",
+
+    'Development build': 'Versión de desarrollo',
+    'Loading application modules…': 'Cargando módulos…',
+    'Restoring preferences…': 'Restaurando preferencias…',
+    'Preparing workspace…': 'Preparando el espacio de trabajo…',
+    'About SCA': 'Acerca de SCA',
+    'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS no proporcionó una pantalla accesible. Abra Structural CAD Analyzer desde Finder en su sesión de escritorio habitual.',
 }

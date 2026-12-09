@@ -1,11 +1,7 @@
-name: Windows release
+name: Windows x64 v0.2.1 field-test package
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/windows-release.yml'
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -19,12 +15,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: '1'
-      GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: v0.2.0-windows-rc.1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,8 +36,14 @@ jobs:
         run: python -m pytest -p no:cacheprovider -q
       - name: Build self-contained DWG reader
         run: dotnet publish pafta/dwg_sidecar/PaftaDwgReader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o pafta/dwg_sidecar/publish/win-x64
+      - name: Create synthetic DWG for packaged reader test
+        run: dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "$env:RUNNER_TEMP/synthetic.dwg"
       - name: Build desktop program
         run: python -m PyInstaller --noconfirm paketleme/sca.spec
+      - name: Record source fingerprint
+        run: python paketleme/derleme_bilgisi.py dist/SCA/build-info.json
+      - name: Packaged filter worker (no Python CLI or fallback)
+        run: python paketleme/onfiltre_duman_testi.py dist/SCA/SCA.exe
       - name: Check bundled reader and run packaged engine
         shell: pwsh
         run: |
@@ -52,6 +52,28 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Engine smoke test timed out' }
           if ($p.ExitCode -ne 0) { throw "Engine smoke test failed: $($p.ExitCode)" }
           if (-not (Test-Path "$env:RUNNER_TEMP/duman_cikis.dxf")) { throw 'Engine output missing' }
+      - name: Convert synthetic DWG with the packaged self-contained reader
+        shell: pwsh
+        run: |
+          $result = "$env:RUNNER_TEMP/dwg-smoke"
+          $p = Start-Process -FilePath 'dist/SCA/SCA.exe' -ArgumentList @('--dwg-duman-testi', "$env:RUNNER_TEMP/synthetic.dwg", $result) -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Packaged DWG smoke test failed: $($p.ExitCode)" }
+          $evidence = Get-Content "$result/dwg.json" | ConvertFrom-Json
+          if ($evidence.status -ne 'passed' -or -not $evidence.source_unchanged) { throw 'Packaged DWG smoke evidence is invalid' }
+      - name: Verify Windows identity and hidden helper console
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist/SCA/SCA.exe').Path
+          $python = (Get-Command python.exe).Source
+          $result = "$env:RUNNER_TEMP/sca-evidence"
+          $p = Start-Process $exe -ArgumentList '--marka-testi', "`"$result`"" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Identity test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Identity check failed' }
+          $p = Start-Process $exe -ArgumentList '--yardimci-surec-testi', "`"$python`"", "`"$env:RUNNER_TEMP/synthetic.dwg`"", "`"$result`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Helper test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Helper check failed' }
+          Get-Content "$result/identity.json"
+          Get-Content "$result/helper-process.json"
       - name: Check packaged GUI startup
         shell: pwsh
         run: |
@@ -70,23 +92,31 @@ jobs:
           New-Item -ItemType Directory -Force dist/SCA/demo | Out-Null
           Copy-Item ornek_pafta/demo/demo_*.dxf dist/SCA/demo/
           Copy-Item paketleme/WINDOWS-OKU.txt dist/SCA/OKU.txt
+          Copy-Item paketleme/windows-ikinci-test.ps1 dist/SCA/
+          Copy-Item "$env:RUNNER_TEMP/synthetic.dwg" dist/SCA/sentetik_okuma_testi.dwg
+          Copy-Item docs/windows_ikinci_bagimsiz_test.md dist/SCA/TEST-TALIMATI.md
+          $info = Get-Content dist/SCA/build-info.json -Raw | ConvertFrom-Json
+          if ($info.version -ne '0.2.1') { throw "Unexpected package version: $($info.version)" }
+          $forbidden = Get-ChildItem dist/SCA -Recurse -File | Where-Object {
+            $_.FullName -match '[\\/](dogrulama|test_verileri|raporlar?)[\\/]' -or
+            ($_.Extension -eq '.dwg' -and $_.Name -ne 'sentetik_okuma_testi.dwg') -or
+            $_.Extension -eq '.rvt' -or $_.Name -match 'dosya_eslemesi|eslesme\.json|sonuclar_v.*\.jsonl'
+          }
+          if ($forbidden) { throw "Private/test data found in package: $($forbidden.Name -join ', ')" }
+          $signature = Get-AuthenticodeSignature 'dist/SCA/SCA.exe'
+          [pscustomobject]@{version=$info.version; source_sha256=$info.source_sha256; exe_signature=[string]$signature.Status; signed=($signature.Status -eq 'Valid'); public_release=$false} |
+            ConvertTo-Json | Set-Content dist/SCA/field-test-build.json
       - name: Create ZIP and SHA-256
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/SCA -DestinationPath dist/SCA-win-x64.zip
-          $hash = (Get-FileHash dist/SCA-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  SCA-win-x64.zip" | Set-Content -Encoding ascii dist/SCA-win-x64.zip.sha256
+          Compress-Archive -Path dist/SCA -DestinationPath dist/SCA-win-x64-v0.2.1-field-test.zip
+          $hash = (Get-FileHash dist/SCA-win-x64-v0.2.1-field-test.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SCA-win-x64-v0.2.1-field-test.zip" | Set-Content -Encoding ascii dist/SCA-win-x64-v0.2.1-field-test.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: SCA-win-x64-release
+          name: SCA-win-x64-v0.2.1-field-test
           path: |
-            dist/SCA-win-x64.zip
-            dist/SCA-win-x64.zip.sha256
+            dist/SCA-win-x64-v0.2.1-field-test.zip
+            dist/SCA-win-x64-v0.2.1-field-test.zip.sha256
+            ${{ runner.temp }}/sca-evidence
           retention-days: 14
-      - name: Publish Windows test release
-        shell: pwsh
-        run: |
-          gh release view $env:RELEASE_TAG *> $null
-          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; choose a new RELEASE_TAG before publishing again' }
-          gh release create $env:RELEASE_TAG dist/SCA-win-x64.zip dist/SCA-win-x64.zip.sha256 --target $env:GITHUB_SHA --prerelease --title 'SCA 0.2.0 Windows test release' --notes-file paketleme/WINDOWS-RELEASE.md
-          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed; ZIP remains available in workflow artifacts' }

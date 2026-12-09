@@ -14,6 +14,7 @@ import tempfile
 import ezdxf
 
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
+from pafta.alt_surec import pencere_secenekleri
 from pafta.dil import _m, _mf
 
 
@@ -82,19 +83,26 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     output = Path(owner.name) / "converted.dxf"
     command = [*_acadsharp_command(), "convert", str(source), str(output)]
     try:
-        process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+        process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
+                                 **pencere_secenekleri())
     except (OSError, subprocess.TimeoutExpired) as exc:
         owner.cleanup()
         raise DwgDonusumHatasi(_mf("ACadSharp yan süreci çalıştırılamadı: {0}", exc)) from exc
 
     try:
         result = json.loads(process.stdout)
-    except (json.JSONDecodeError, TypeError) as exc:
+        if not isinstance(result, dict):
+            raise ValueError("Reader JSON must be an object")
+        notices = result.get("notices")
+        if notices is None:
+            notices = []
+        if not isinstance(notices, list) or any(not isinstance(n, dict) for n in notices):
+            raise ValueError("Reader notices must be a list of objects")
+    except (ValueError, TypeError) as exc:
         owner.cleanup()
         detail = process.stderr.strip() or process.stdout.strip() or _m("yan süreç rapor üretmedi")
         raise DwgDonusumHatasi(_mf("ACadSharp yan süreç sonucu okunamadı: {0}", detail)) from exc
 
-    notices = result.get("notices") or []
     blocking = [n for n in notices if str(n.get("type", "")).lower() == "error"]
     if process.returncode != 0 or result.get("status") != "converted" or blocking:
         owner.cleanup()

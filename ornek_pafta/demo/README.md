@@ -13,12 +13,14 @@ yaptığını gösterir, demo ve regresyon testi içindir (`testler/test_demo_pa
 
 Sonuç (2026-12-08, otomatik birim, tek plan onayı; TR: TBDY 2018, diğerleri: EN 1998-1):
 
-| Kod | Kolon (GT 18) | Perde (GT 2) | Kiriş (GT 31) |
+| Kod | Kolon (GT 18) | Perde adayı (GT 2) | Kiriş (GT 31) |
 |---|---|---|---|
 | TR | 18 | 2 | 31 |
 | IT | 18 | 2 | 31 |
-| ES | 18 | **0** | 31 |
-| SV | 18 | **0** | 31 |
+| ES | 18 | 2 | 31 |
+| SV | 18 | 2 | 31 |
 
-Bilinen eksik: İspanyolca/İsveççe perde katmanı ve etiketi tanınmıyor (MURO kelimesi mimari duvarları da
-adlandırdığı için sözlükte yok). Çalıştırma: `python ornek_pafta/demo/uret.py` sonra `python ornek_pafta/demo/kos.py`.
+2026-12-08 yeniden çalıştırma: dört demoda da 18 kolon, 2 `PERDE_ADAYI`, 31 güvenilir kiriş;
+kaynak SHA-256 değişmedi. ES/SV beton perde katmanları yalnız deneysel EN profilinde tanınır;
+genel `MURO`/`VÄGG` sözcükleri mimari duvar da olabildiği için yeterli sayılmaz.
+Bu sonuç gerçek Avrupa paftalarında doğruluk kanıtı değildir. Çalıştırma: `python ornek_pafta/demo/uret.py` sonra `python ornek_pafta/demo/kos.py`.

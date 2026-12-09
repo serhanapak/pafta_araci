@@ -95,12 +95,18 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
                         continue
                     gorulen.add(id(c))
                     lay, x0, y0, dx, dy, L = c
-                    if abs(dx * ux + dy * uy) < _PARALEL_COS:
+                    alignment = dx * ux + dy * uy
+                    if abs(alignment) < _PARALEL_COS:
                         continue
                     s = (x - x0) * dx + (y - y0) * dy
                     if not (-aralik <= s <= L + aralik):
                         continue
                     d = (x - x0) * (-dy) + (y - y0) * dx
+                    # Both faces must use normals in the same hemisphere.
+                    # Reversing LINE endpoints (or traversing opposite sides
+                    # of a closed polyline) must not reverse just one offset.
+                    if alignment < 0:
+                        d = -d
                     if abs(d) <= 4 * aralik:
                         yakin.append((lay, d, L))
         katmanlar = set()

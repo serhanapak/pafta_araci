@@ -2601,6 +2601,8 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 "etiket_aile": match.group("aile").upper(),
                 "metin": text,
                 "kaynak_handle": handle,
+                "orijinal_kaynak_handle": getattr(entity, "_sca_annotation_source_handle", None) or handle,
+                "insert_zinciri": list(getattr(entity, "_sca_annotation_insert_chain", ())),
                 "katman": str(entity.dxf.get("layer", "")),
                 "koordinat": point,
                 "aci": angle,
@@ -2676,7 +2678,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 "gerekce": _m("Aday kaynak topolojisiyle aks-balonu sembolü olarak ayrıldı; KZ kiriş etiketi eşleştirmesi uygulanmadı."),
             })
             continue
-        reason = _m("Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.")
+        reason = _m("Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.")
         if region is None:
             reason = _m("Plan bağlamı için analiz bölgesi belirtilmedi; kaynak etiket eşlemesi belirsiz bırakıldı.")
             reasons.append(ret_record(
@@ -3246,15 +3248,18 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                     "durum": "KAYNAKTA_ESLESTI",
                     "etiket": label["etiket"],
                     "metin": label["metin"],
-                    "kaynak_handle": label["kaynak_handle"],
+                    "kaynak_handle": label["orijinal_kaynak_handle"],
                     "katman": label["katman"],
                     "koordinat": label["koordinat"],
-                    "insert_zinciri": [],
+                    "insert_zinciri": label["insert_zinciri"],
                     "metin_govdesi_kaniti": label.get("beam_body_adjacency", {}).get(str(ci)),
                     "gerekce": (
+                        _m("Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.")
+                        if label["insert_zinciri"] else (
                         _m("Aynı kaynak modelspace katmanında tekil eşleşme; etiket ankrajı uç aralığı dışında olduğundan döndürülmüş yazı gövdesi örtüşmesi ve kesit ölçüsü mevcut ölçek hipotezi altında destekleyici kanıt olarak kullanıldı. Ölçek ve fiziksel kiriş doğrulanmış sayılmaz.")
                         if label.get("beam_body_adjacency", {}).get(str(ci))
                         else _m("Aynı kaynak modelspace katmanında; yön, eksen aralığı ve kesit şeridi koşulları sağlandı, eşleşme tekil. Kesit notu ayrı kanıt olarak sınıflandırıldı.")
+                        )
                     ),
                     "ret_nedenleri": [],
                 })
@@ -5219,8 +5224,16 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         angle = math.degrees(math.atan2(item["u"][1], item["u"][0])) % 180.0
         direction_bins[int(angle) % bin_count].append(index)
     components_by_members = {}
+    components_by_direction = {}
     seed_components = []
     for seed in eligible:
+        # Identical seed directions and sides select identical members in
+        # identical order. Reuse their components without rescanning every
+        # candidate; retain seed order for the final evidence assignment.
+        direction_key = (seed["u"], seed["side"])
+        if direction_key in components_by_direction:
+            seed_components.append(components_by_direction[direction_key])
+            continue
         group = []
         members = []
         u = seed["u"]
@@ -5247,7 +5260,9 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
                 members.append((index, flipped))
         members = tuple(members)
         if members in components_by_members:
-            seed_components.append(components_by_members[members])
+            components = components_by_members[members]
+            components_by_direction[direction_key] = components
+            seed_components.append(components)
             continue
         components = []
         if len(group) >= 3:
@@ -5275,6 +5290,7 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
                         max(item["box"][3] for item in component))
                 components.append((component, bbox))
         components_by_members[members] = components
+        components_by_direction[direction_key] = components
         seed_components.append(components)
 
     for annotation, point, text, _context in section_annotations:

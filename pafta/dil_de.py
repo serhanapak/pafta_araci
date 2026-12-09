@@ -94,8 +94,10 @@ DE = {
         "Analyseumfang nicht bestätigt: Es wurde kein Bereich gewählt und die Datei wurde nicht als einzelner Grundriss erklärt. In einem gemischten Blatt (Grundriss, Schnitt, Detail, Architekturzeichnung) ist der Bauteilzusammenhang unbekannt, daher wurden keine physischen Maße und keine {0}-Vorprüfung erzeugt. Wählen Sie einen Analysebereich oder verwenden Sie bei einem einzelnen Grundriss kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Analyse vom Benutzer abgebrochen",
-    "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
-        "Geben Sie für die Analyseausgabe einen eigenen Pfad an; standardmäßig wird die Quell-DXF/DWG nicht verändert. Das Überschreiben derselben Datei ist nur möglich, wenn der Zielpfad ausdrücklich angegeben wird.",
+    'Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez.':
+        'Geben Sie einen eigenen Ausgabepfad für die Analyse an; die Quell-DXF/DWG wird nie verändert.',
+    'Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin.':
+        'Die Ausgabe ist die Quelldatei selbst; die Quellzeichnung wird nie verändert. Geben Sie einen anderen Ausgabepfad an.',
     "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.":
         "Der Analysemaßstab wurde aus vom Benutzer angegebenen physischen Referenzen festgelegt; dies ist keine ingenieurtechnische Prüfung der Zeichnung.",
     "Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır":
@@ -566,8 +568,10 @@ DE = {
         "Nicht linienförmige Geometrie auf dem gewählten Achs-Layer wurde nicht als Achslinie interpretiert.",
     "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.":
         "Im gewählten Analysekontext konnte keine eindeutige Zuordnung einer KZ-Quellbeschriftung bestätigt werden; Texte innerhalb von INSERTs wurden nicht zugeordnet.",
-    "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.":
-        "Im gewählten Analysekontext wurde keine eindeutige Balkenbeschriftung gefunden, die die Bedingungen für Richtung, gemeinsamen Begrenzungsbereich und Querschnittsstreifen erfüllt; Texte innerhalb von INSERTs wurden nicht zugeordnet.",
+    'Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.':
+        'Im gewählten Analysekontext wurde keine eindeutige Balkenbeschriftung gefunden, die Richtung, gemeinsamen Randbereich und Querschnittsstreifen erfüllt.',
+    "Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.":
+        'Die aus der Quell-INSERT-Kette nach WCS transformierte Beschriftung erfüllt Richtung, Layer und eindeutige Zuordnung; Maßstab und physischer Balken bleiben ungeprüft.',
     "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.":
         "Im gewählten Analysebereich wurde ein Schnitt-/Detail-/Treppen-/Bewehrungs-Kontexttitel gefunden. Diese Geometrie wurde nicht automatisch als Hauptbauteil des Grundrisses oder als derselbe Kalibrierbereich angesehen; prüfen Sie Titel und WCS-Kontext und analysieren Sie Grundriss und Details getrennt.",
     "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı":

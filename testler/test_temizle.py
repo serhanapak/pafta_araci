@@ -47,7 +47,7 @@ def test_yakin_uclu_acik_kolon_kapatilir(tmp_path, calistir):
     assert len(list(kolonlar[0].get_points())) == 5
 
 
-def test_ayni_dosyada_tekrar_calistirma_eksenleri_cogaltmaz_ve_elle_cizileni_korur(
+def test_cikti_tekrar_islenince_eksenleri_cogaltmaz_ve_elle_cizileni_korur(
     tmp_path, calistir
 ):
     doc = ezdxf.new()
@@ -66,13 +66,14 @@ def test_ayni_dosyada_tekrar_calistirma_eksenleri_cogaltmaz_ve_elle_cizileni_kor
     dosya = tmp_path / "tekrar.dxf"
     doc.saveas(dosya)
 
-    calistir("temizle.py", tmp_path, dosya.name, dosya.name, "--birim", "cm")
-    ilk = ezdxf.readfile(dosya).modelspace()
+    ilk_yol, ikinci_yol = tmp_path / "ilk.dxf", tmp_path / "ikinci.dxf"
+    calistir("temizle.py", tmp_path, dosya.name, ilk_yol.name, "--birim", "cm")
+    ilk = ezdxf.readfile(ilk_yol).modelspace()
     ilk_eksenler = list(ilk.query('LINE[layer=="KIRIS_EKSEN"]'))
     ilk_isaretli = [e for e in ilk_eksenler if e.has_xdata("PAFTA_ARACI")]
 
-    calistir("temizle.py", tmp_path, dosya.name, dosya.name, "--birim", "cm")
-    ikinci = ezdxf.readfile(dosya).modelspace()
+    calistir("temizle.py", tmp_path, ilk_yol.name, ikinci_yol.name, "--birim", "cm")
+    ikinci = ezdxf.readfile(ikinci_yol).modelspace()
     ikinci_eksenler = list(ikinci.query('LINE[layer=="KIRIS_EKSEN"]'))
     ikinci_isaretli = [e for e in ikinci_eksenler if e.has_xdata("PAFTA_ARACI")]
 

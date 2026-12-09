@@ -468,6 +468,24 @@ def _sonuc_json(text: str) -> OnFiltreSonucu:
     )
 
 
+def paket_onfiltre_gorevi(args: list[str]) -> int:
+    """Internal frozen-app worker; JSON is file-based (windowed stdout is None)."""
+    import os
+    if len(args) < 4:
+        return 2
+    kaynak, hedef, rapor, appid, *etiketler = args
+    yollar = [Path(p) for p in (kaynak, hedef, rapor)]
+    for i, bir in enumerate(yollar):
+        for diger in yollar[i + 1:]:
+            if bir.resolve() == diger.resolve():
+                return 2
+            if bir.exists() and diger.exists() and os.path.samefile(bir, diger):
+                return 2
+    sonuc = kullanilmayan_bloklari_ayikla(kaynak, hedef, (appid, tuple(etiketler)))
+    Path(rapor).write_text(_json_sonuc(sonuc), encoding="utf-8")
+    return 0
+
+
 def _ayri_surecte_ayikla(kaynak, hedef) -> OnFiltreSonucu:
     """Run the filter in a child process.
 
@@ -477,12 +495,28 @@ def _ayri_surecte_ayikla(kaynak, hedef) -> OnFiltreSonucu:
     """
     import subprocess
     import sys
+    import tempfile
+    # Import in the parent only: the standalone filter also runs with -I.
+    from pafta.alt_surec import pencere_secenekleri
     isaret = _isaret_tanimi()
     try:
+        if getattr(sys, "frozen", False):
+            # sys.executable is SCA.exe, not a Python interpreter. Dispatch
+            # before Qt starts; a windowed Windows EXE has no stdout stream.
+            with tempfile.TemporaryDirectory(prefix="sca-onfiltre-ipc-") as ipc:
+                rapor = Path(ipc) / "sonuc.json"
+                _subprocess_run(
+                    [sys.executable, "--onfiltre", str(kaynak), str(hedef), str(rapor),
+                     isaret[0], *isaret[1]],
+                    capture_output=True, text=True, timeout=600, check=True,
+                    **pencere_secenekleri(),
+                )
+                return _sonuc_json(rapor.read_text(encoding="utf-8"))
         done = _subprocess_run(
             [sys.executable, "-I", str(Path(__file__).resolve()), str(kaynak), str(hedef),
              isaret[0], *isaret[1]],
             capture_output=True, text=True, timeout=600, check=True,
+            **pencere_secenekleri(),
         )
         return _sonuc_json(done.stdout.strip().splitlines()[-1])
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):

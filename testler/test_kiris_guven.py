@@ -503,18 +503,18 @@ def test_t_birlesiminde_farkli_uzunluktaki_kollarin_kestigi_sinir_sureklidir():
 def test_farkli_yerel_kiris_etiketleri_tek_sinir_rayinin_t_boslugunu_birlestirmez():
     """Two labelled beam spans remain separate despite one-rail T topology."""
     segments = [
-        ((40739.3222, 4749.7966), (40974.3218, 4749.7966)),
-        ((41004.3220, 4749.7966), (41239.3217, 4749.7966)),
-        ((40739.3222, 4719.7964), (40974.3218, 4719.7964)),
-        ((41004.3220, 4719.7964), (41239.3217, 4719.7964)),
-        ((41004.3220, 5289.8963), (41004.3220, 4749.8964)),
-        ((40974.3218, 5289.8963), (40974.3218, 4749.8964)),
+        ((48931.3222, 5773.7966), (49166.3218, 5773.7966)),
+        ((49196.322, 5773.7966), (49431.3217, 5773.7966)),
+        ((48931.3222, 5743.7964), (49166.3218, 5743.7964)),
+        ((49196.322, 5743.7964), (49431.3217, 5743.7964)),
+        ((49196.322, 6313.8963), (49196.322, 5773.8964)),
+        ((49166.3218, 6313.8963), (49166.3218, 5773.8964)),
     ]
     handles = [[f"H{i}"] for i in range(len(segments))]
     supports = [(a, b, f"H{i}", "BEAM") for i, (a, b) in enumerate(segments)]
     labels = [
-        {"identity": "KZ16", "layer": "BEAM", "wcs": (40764.3227, 4728.5464), "height": 12.5},
-        {"identity": "KZ17", "layer": "BEAM", "wcs": (41029.3226, 4728.5464), "height": 12.5},
+        {"identity": "KZ16", "layer": "BEAM", "wcs": (48956.3227, 5752.5464), "height": 12.5},
+        {"identity": "KZ17", "layer": "BEAM", "wcs": (49221.3226, 5752.5464), "height": 12.5},
     ]
 
     axes, sources, _, _, _ = _parcalari_ve_ciftleri_bul(

@@ -16,7 +16,7 @@ AZAMI_INSERT_DERINLIGI = 16
 
 
 def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
-                   skipped, discard, depth=0):
+                   skipped, discard, depth=0, annotation_out=None):
     """Expand an INSERT to WCS leaf entities, resolving nested INSERTs.
 
     Appends ``(leaf, effective_layer, nested_chain, non_uniform)``. Layer ``0``
@@ -26,6 +26,28 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
     reported through ``discard`` instead of being guessed.
     """
     from ezdxf.xclip import XClip
+
+    if annotation_out is not None:
+        from ezdxf.entities import Text
+        from ezdxf.explode import IGNORE_FROM_ATTRIB
+        # Attached attributes are already WCS at this reference level. Never
+        # call attrib_to_text(): that function binds into the source database.
+        for attrib in ref.attribs:
+            if attrib.is_invisible:
+                continue
+            try:
+                if attrib.has_embedded_mtext_entity:
+                    text = attrib.virtual_mtext_entity()
+                else:
+                    values = attrib.dxfattribs(drop=IGNORE_FROM_ATTRIB)
+                    values.pop("handle", None)
+                    values.pop("owner", None)
+                    text = Text.new(dxfattribs=values)
+                text.set_source_of_copy(getattr(attrib, "source_of_copy", None) or attrib)
+                layer = attrib.dxf.layer if attrib.dxf.layer != "0" else parent_layer
+                annotation_out.append((text, layer, chain, non_uniform))
+            except Exception:
+                discard(attrib, "insert_donusumu_desteklenmiyor", chain)
 
     for child in ref.virtual_entities(skipped_entity_callback=skipped):
         layer = child.dxf.layer if child.dxf.layer != "0" else parent_layer
@@ -53,7 +75,8 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
         refs = list(child.multi_insert()) if child.mcount > 1 else [child]
         for nested in refs:
             _yapraklari_ac(nested, layer, (*chain, handle), nested_non_uniform,
-                           (*name_stack, name), out, skipped, discard, depth + 1)
+                           (*name_stack, name), out, skipped, discard, depth + 1,
+                           annotation_out=annotation_out)
 
 
 def _kolon_ayak_izi_sayisi(entities):
@@ -290,6 +313,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
     # Synthetic INSERT handles in the isolated document are implementation
     # details. Keep their relation to the original INSERT separately.
     target._bolge_kaynak_insert = {}
+    target._bolge_ek_metinler = []
     source_aliases = getattr(doc, "_bolge_kaynak_handle", {})
     source_insert_aliases = getattr(doc, "_bolge_kaynak_insert", {})
     importer = Importer(doc, target)
@@ -398,6 +422,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                         "yerlesim_satir": placement.get("yerlesim_satir"),
                         "yerlesim_sutun": placement.get("yerlesim_sutun"),
                     }
+                    if typ in ("TEXT", "MTEXT"):
+                        clone._sca_annotation_source_handle = source_handle
+                        clone._sca_annotation_insert_chain = target._bolge_kaynak_insert[clone.dxf.handle]["insert_zinciri"]
+                        target._bolge_ek_metinler.append(clone)
                 included[typ] += 1
                 record(entity, 'alindi', parent, clone.dxf.handle, placement)
             except Exception:
@@ -518,9 +546,11 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             try:
                 non_uniform = not math.isclose(abs(xs), abs(ys), rel_tol=1e-12, abs_tol=1e-12)
                 leaves = []
+                attributes = []
                 _yapraklari_ac(ref, str(entity.dxf.layer), (), non_uniform,
                                (str(entity.dxf.name),), leaves, skipped,
-                               lambda e, reason, zincir: discard(e, reason, entity, placement))
+                               lambda e, reason, zincir: discard(e, reason, entity, placement),
+                               annotation_out=attributes)
             except Exception:
                 discard(entity, "insert_donusumu_desteklenmiyor", entity, placement)
                 continue
@@ -550,6 +580,42 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                     warnings['kolon_kiris_perde_katmani_cakisiyor'] += 1
                     record(child, 'motor_kapsami_katman_cakismasi', entity, placement=placement)
                 add(child, layout, layer, entity, placement, chain=zincir)
+            # Attribute labels belong only to the read-only annotation view.
+            # Putting them into a symbol block would change its geometric
+            # bounds and could affect column dimensions or unit evidence.
+            for text, layer, zincir, attr_non_uniform in attributes:
+                if attr_non_uniform:
+                    discard(text, "insert_metin_olcegi_belirsiz", entity, placement)
+                    continue
+                try:
+                    bounds = bbox.extents([text], fast=True)
+                    if not bounds.has_data:
+                        continue
+                    lo, hi = bounds.extmin, bounds.extmax
+                    if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
+                        continue
+                    if not (lo.x >= xmin and lo.y >= ymin and hi.x <= xmax and hi.y <= ymax):
+                        continue
+                    from ezdxf.entities import factory
+                    clone = text.copy()
+                    if clone.dxf.layer == "0":
+                        clone.dxf.layer = layer
+                    factory.bind(clone, target)
+                    source = getattr(text, "source_of_copy", None) or text
+                    source_handle = source_aliases.get(source.dxf.get("handle"), source.dxf.get("handle"))
+                    parent_handle = source_insert_aliases.get(entity.dxf.handle, {}).get("kaynak_insert_handle", entity.dxf.handle)
+                    clone._sca_annotation_source_handle = source_handle
+                    clone._sca_annotation_insert_chain = (parent_handle, *zincir)
+                    target._bolge_kaynak_handle[clone.dxf.handle] = source_handle
+                    target._bolge_kaynak_insert[clone.dxf.handle] = {
+                        "kaynak_insert_handle": parent_handle,
+                        "insert_zinciri": clone._sca_annotation_insert_chain,
+                        **placement,
+                    }
+                    target._bolge_ek_metinler.append(clone)
+                    record(text, "attrib_etiketi_okuma_gorunumunde", entity, clone.dxf.handle, placement)
+                except Exception:
+                    discard(text, "aktarilamadi", entity, placement)
             if len(block):
                 try:
                     wrapper = target.modelspace().add_blockref(block.name, (0, 0), dxfattribs={"layer": entity.dxf.layer})
@@ -642,9 +708,8 @@ class _EkMetinliModelspace:
 class EkMetinliKaynakBelge:
     """Source document view used only for annotation lookups.
 
-    Texts that the region builder flattened out of container INSERTs are not
-    in the source modelspace; without this view, labels drawn inside a block
-    that wraps a plan are never matched. The source document is not modified.
+    WCS copies of block texts and attached attributes are exposed for label
+    matching without changing source geometry or its entity database.
     """
 
     def __init__(self, doc, extra_texts):
@@ -654,6 +719,10 @@ class EkMetinliKaynakBelge:
 
     def modelspace(self):
         return self._msp
+
+    def source_modelspace(self):
+        """Physical source occurrences, without the annotation lookup copies."""
+        return self._doc.modelspace()
 
     def __getattr__(self, name):
         return getattr(self._doc, name)

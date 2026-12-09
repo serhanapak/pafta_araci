@@ -31,8 +31,25 @@ def _duman_testi(dizin: str) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--dwg-duman-testi":
+        from paketleme.dwg_duman_testi import kontrol
+        sys.exit(kontrol(*sys.argv[2:]))
+    if len(sys.argv) == 5 and sys.argv[1] == "--yardimci-surec-testi":
+        from paketleme.yardimci_surec_duman_testi import kontrol
+        sys.exit(kontrol(*sys.argv[2:]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--marka-testi":
+        from paketleme.marka_duman_testi import kontrol
+        sys.exit(kontrol(sys.argv[2]))
+    if len(sys.argv) > 1 and sys.argv[1] == "--onfiltre":
+        # Internal filter worker: no GUI import or windowed stdout dependency.
+        from pafta.dxf_onfiltre import paket_onfiltre_gorevi
+        try:
+            kod = paket_onfiltre_gorevi(sys.argv[2:])
+        except Exception:
+            kod = 1  # parent safely falls back; never show a child error dialog
+        sys.exit(kod)
     if len(sys.argv) == 3 and sys.argv[1] == "--duman-testi":
         sys.exit(_duman_testi(sys.argv[2]))
-    from gui.app import main
+    from gui.baslat import main
 
     sys.exit(main())

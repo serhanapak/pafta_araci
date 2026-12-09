@@ -1,3 +1,3 @@
-from .app import main
+from .baslat import main
 
 raise SystemExit(main())

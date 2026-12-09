@@ -1293,4 +1293,11 @@ SV = {
         "DIMENSION {0}; lager {1}; DIMLFAC olöst",
     "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
         "Balklager från balketiketterna: {0} ({1} av {2} balketiketter ligger vid två parallella linjer med balkens bredd emellan på detta lager). Det väljs tillsammans med skalan.",
+
+    'Development build': 'Utvecklingsversion',
+    'Loading application modules…': 'Läser in programmoduler…',
+    'Restoring preferences…': 'Återställer inställningar…',
+    'Preparing workspace…': 'Förbereder arbetsytan…',
+    'About SCA': 'Om SCA',
+    'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS tillhandahöll ingen tillgänglig skärm. Öppna Structural CAD Analyzer från Finder i din vanliga skrivbordssession.',
 }

@@ -94,8 +94,10 @@ FR = {
         "Portée de l'analyse non vérifiée : aucune zone n'a été choisie et le fichier n'a pas été déclaré comme plan d'étage unique. Dans une planche mixte (plan, coupe, détail, dessin d'architecture), le contexte des éléments est inconnu ; aucune dimension physique ni présélection {0} n'a donc été produite. Choisissez une zone d'analyse ou, pour un plan unique, utilisez kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Analyse annulée par l'utilisateur",
-    "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
-        "Indiquez un chemin distinct pour la sortie de l'analyse ; par défaut le DXF/DWG source n'est pas modifié. L'écrasement du même fichier n'est possible qu'en donnant explicitement le chemin cible.",
+    'Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez.':
+        "Indiquez un chemin de sortie distinct pour l'analyse ; le DXF/DWG source n'est jamais modifié.",
+    'Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin.':
+        "La sortie est le fichier source lui-même ; le dessin source n'est jamais modifié. Indiquez un autre chemin de sortie.",
     "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.":
         "L'échelle d'analyse a été fixée à partir de références physiques fournies par l'utilisateur ; ce n'est pas une vérification technique du dessin.",
     "Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır":
@@ -566,8 +568,10 @@ FR = {
         "Une géométrie non linéaire du calque d'axes choisi n'a pas été interprétée comme axe.",
     "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.":
         "Aucune association unique à une étiquette KZ source n'a pu être vérifiée dans le contexte d'analyse choisi ; les textes à l'intérieur des INSERT n'ont pas été associés.",
-    "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.":
-        "Aucune étiquette de poutre unique remplissant les conditions de direction, de plage de contour commune et de bande de section n'a été trouvée dans le contexte d'analyse choisi ; les textes à l'intérieur des INSERT n'ont pas été associés.",
+    'Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.':
+        'Aucune étiquette de poutre unique ne satisfait les conditions de direction, d’intervalle commun des limites et de bande de section dans le contexte choisi.',
+    "Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.":
+        'L’étiquette transformée de la chaîne INSERT source vers WCS satisfait la direction, le calque et l’association unique ; l’échelle et la poutre physique ne sont pas vérifiées.',
     "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.":
         "Un titre de contexte coupe/détail/escalier/armatures a été trouvé dans la zone d'analyse choisie. Cette géométrie n'a pas été considérée automatiquement comme élément principal du plan ni comme la même zone d'étalonnage ; vérifiez le titre et le contexte SCG, et analysez le plan et les détails séparément.",
     "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı":

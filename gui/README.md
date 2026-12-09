@@ -1,5 +1,11 @@
 # Structural CAD Analyzer GUI
 
+The interface, engine messages and guides support Turkish, English, German,
+French, Italian, Spanish and Swedish. Select the language in View → Language
+or start with `pafta-gui --dil en`. Translation coverage does not imply
+independent native-engineer review. SCA is MIT licensed; bundled Qt/PySide6
+licence texts are under `lisanslar/`.
+
 The Qt UI is an optional desktop dependency and is not imported by the analysis
 engine. Install it with `pip install -e '.[gui]'`, then launch with
 `pafta-gui path/to/drawing.dxf` or `python -m gui path/to/drawing.dxf`.

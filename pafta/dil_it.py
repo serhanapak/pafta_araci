@@ -94,8 +94,10 @@ IT = {
         "Ambito dell'analisi non verificato: non è stata scelta alcuna area e il file non è stato dichiarato pianta singola. In una tavola mista (pianta, sezione, dettaglio, disegno architettonico) il contesto degli elementi è ignoto, quindi non sono state prodotte dimensioni fisiche né la preselezione {0}. Scegliere un'area di analisi o, se il file è una pianta singola, usare kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Analisi annullata dall'utente",
-    "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
-        "Indicare un percorso separato per l'uscita dell'analisi; per impostazione predefinita il DXF/DWG sorgente non viene modificato. Sovrascrivere lo stesso file è possibile solo indicando esplicitamente il percorso di destinazione.",
+    'Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez.':
+        "Indicare un percorso di uscita separato per l'analisi; il DXF/DWG sorgente non viene mai modificato.",
+    'Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin.':
+        "L'uscita è il file sorgente stesso; il disegno sorgente non viene mai modificato. Indicare un altro percorso di uscita.",
     "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.":
         "La scala di analisi è stata fissata da riferimenti fisici forniti dall'utente; non è una verifica tecnica del disegno.",
     "Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır":
@@ -566,8 +568,10 @@ IT = {
         "La geometria non lineare sul layer degli assi scelto non è stata interpretata come asse.",
     "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.":
         "Nel contesto di analisi scelto non è stato possibile verificare un abbinamento univoco con un'etichetta KZ sorgente; i testi all'interno degli INSERT non sono stati abbinati.",
-    "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.":
-        "Nel contesto di analisi scelto non è stata trovata alcuna etichetta di trave univoca che soddisfi le condizioni di direzione, intervallo di contorno comune e fascia di sezione; i testi all'interno degli INSERT non sono stati abbinati.",
+    'Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.':
+        'Nessuna etichetta univoca di trave soddisfa direzione, intervallo comune dei bordi e fascia di sezione nel contesto scelto.',
+    "Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.":
+        'L’etichetta trasformata dalla catena INSERT sorgente a WCS soddisfa direzione, layer e associazione univoca; scala e trave fisica non sono verificate.',
     "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.":
         "Nell'area di analisi scelta è stato trovato un titolo di contesto sezione/dettaglio/scala/armatura. Questa geometria non è stata considerata automaticamente elemento principale della pianta né stessa area di calibrazione; controllare il titolo e il contesto WCS e analizzare pianta e dettagli separatamente.",
     "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı":

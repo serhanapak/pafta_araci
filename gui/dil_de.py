@@ -1293,4 +1293,11 @@ DE = {
         "DIMENSION {0}; Layer {1}; DIMLFAC nicht aufgelöst",
     "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
         "Balken-Layer aus den Balkenbeschriftungen: {0} ({1} von {2} Beschriftungen liegen auf diesem Layer neben zwei parallelen Linien im Abstand ihrer Breite). Er wird zusammen mit dem Maßstab gewählt.",
+
+    'Development build': 'Entwicklungsversion',
+    'Loading application modules…': 'Anwendungsmodule werden geladen…',
+    'Restoring preferences…': 'Einstellungen werden wiederhergestellt…',
+    'Preparing workspace…': 'Arbeitsbereich wird vorbereitet…',
+    'About SCA': 'Über SCA',
+    'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS hat keinen zugänglichen Bildschirm bereitgestellt. Öffnen Sie Structural CAD Analyzer über den Finder in Ihrer normalen Desktop-Sitzung.',
 }

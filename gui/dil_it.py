@@ -1293,4 +1293,11 @@ IT = {
         "DIMENSION {0}; layer {1}; DIMLFAC non risolto",
     "Beam layer from beam labels: {0} ({1} of {2} beam labels sit next to two parallel lines spaced by their width on this layer). It is selected together with the scale.":
         "Layer delle travi dalle etichette delle travi: {0} ({1} delle {2} etichette di travi sono accanto a due linee parallele distanti quanto la loro larghezza su questo layer). Viene scelto insieme alla scala.",
+
+    'Development build': 'Versione di sviluppo',
+    'Loading application modules…': 'Caricamento dei moduli…',
+    'Restoring preferences…': 'Ripristino delle preferenze…',
+    'Preparing workspace…': 'Preparazione dell’area di lavoro…',
+    'About SCA': 'Informazioni su SCA',
+    'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS non ha fornito uno schermo accessibile. Apri Structural CAD Analyzer dal Finder nella normale sessione desktop.',
 }

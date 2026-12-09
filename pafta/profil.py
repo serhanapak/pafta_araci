@@ -95,8 +95,13 @@ def _entity_occurrences(doc):
     layer. A virtual entity with no reliable source child mapping is explicitly
     marked as such rather than inventing an identity.
     """
+    from pafta.bolge import EkMetinliKaynakBelge
+
     try:
-        modelspace = doc.modelspace()
+        # The annotation view adds WCS lookup copies of existing block texts.
+        # Count the original INSERT children once in the source inventory.
+        modelspace = (doc.source_modelspace() if isinstance(doc, EkMetinliKaynakBelge)
+                      else doc.modelspace())
     except (AttributeError, TypeError):
         return
 

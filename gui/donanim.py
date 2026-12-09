@@ -21,6 +21,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from pafta.alt_surec import pencere_secenekleri
 
 GIB = 1024 ** 3
 
@@ -100,7 +101,8 @@ def _vm_stat(metin: str) -> int | None:
 
 def _calistir(*komut: str) -> str | None:
     try:
-        return subprocess.run(komut, capture_output=True, text=True, timeout=3, check=True).stdout
+        return subprocess.run(komut, capture_output=True, text=True, timeout=3, check=True,
+                              **pencere_secenekleri()).stdout
     except (OSError, subprocess.SubprocessError):
         return None
 

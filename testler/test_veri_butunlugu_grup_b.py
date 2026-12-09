@@ -186,7 +186,7 @@ def test_beam_analysis_snapping_does_not_rewrite_source_xy_z_or_layer(tmp_path):
     }
 
 
-def test_explicit_same_path_write_remains_supported_and_backup_is_exact(tmp_path):
+def test_separate_output_preserves_source_and_retains_short_and_3d_lines(tmp_path):
     doc = ezdxf.new("R2018")
     doc.header["$INSUNITS"] = 5
     msp = doc.modelspace()
@@ -199,14 +199,14 @@ def test_explicit_same_path_write_remains_supported_and_backup_is_exact(tmp_path
     doc.saveas(path)
     original_hash = hashlib.sha256(path.read_bytes()).digest()
 
-    report = KatPaftasi(path, birim_zorla="cm").temizle(path)
+    output = tmp_path / "separate-output.dxf"
+    report = KatPaftasi(path, birim_zorla="cm").temizle(output)
 
     backup = path.with_name(path.name + ".bak")
-    assert report.cikis_dosyasi == str(path)
-    assert backup.exists()
-    assert hashlib.sha256(backup.read_bytes()).digest() == original_hash
-    assert hashlib.sha256(path.read_bytes()).digest() != original_hash
-    lines = list(ezdxf.readfile(path).modelspace().query('LINE[layer=="KIRIS"]'))
+    assert report.cikis_dosyasi == str(output)
+    assert not backup.exists()
+    assert hashlib.sha256(path.read_bytes()).digest() == original_hash
+    lines = list(ezdxf.readfile(output).modelspace().query('LINE[layer=="KIRIS"]'))
     assert len(lines) == 2  # the exact duplicate is removed; the non-zero short LINE remains
     assert sorted((line.dxf.start.z, line.dxf.end.z) for line in lines) == [(1.0, 1.0), (7.0, 8.0)]
     short = next(line for line in lines if abs(line.dxf.end.x - line.dxf.start.x) == 0.5)

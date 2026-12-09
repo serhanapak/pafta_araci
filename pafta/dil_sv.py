@@ -94,8 +94,10 @@ SV = {
         "Analysens omfattning är inte verifierad: inget område valdes och filen deklarerades inte som en enda plan. På en blandad ritning (plan, sektion, detalj, arkitektritning) är elementens sammanhang okänt, så inga fysiska mått och ingen förgranskning {0} togs fram. Välj ett analysområde eller, om filen är en enda plan, använd kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Analysen avbröts av användaren",
-    "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
-        "Ange en separat sökväg för analysens utdata; som standard ändras inte käll-DXF/DWG. Att skriva över samma fil är bara möjligt om målsökvägen anges uttryckligen.",
+    'Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez.':
+        'Ange en separat utdatasökväg för analysen; käll-DXF/DWG ändras aldrig.',
+    'Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin.':
+        'Utdata är själva källfilen; källritningen ändras aldrig. Ange en annan utdatasökväg.',
     "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.":
         "Analysskalan fastställdes utifrån fysiska referenser som användaren angett; det är ingen teknisk verifiering av ritningen.",
     "Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır":
@@ -566,8 +568,10 @@ SV = {
         "Icke linjär geometri på valt axellager tolkades inte som axel.",
     "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.":
         "I valt analyssammanhang kunde ingen entydig matchning mot en KZ-källbeteckning verifieras; texter inuti INSERT matchades inte.",
-    "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.":
-        "I valt analyssammanhang hittades ingen entydig balkbeteckning som uppfyller villkoren för riktning, gemensamt konturintervall och sektionsband; texter inuti INSERT matchades inte.",
+    'Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.':
+        'Ingen entydig balketikett uppfyller villkoren för riktning, gemensamt kantintervall och tvärsnittsremsa i valt analysområde.',
+    "Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.":
+        'Etiketten transformerad från källans INSERT-kedja till WCS uppfyller riktning, lager och entydig koppling; skalan och den fysiska balken är inte verifierade.',
     "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.":
         "En sammanhangsrubrik för sektion/detalj/trappa/armering hittades i valt analysområde. Denna geometri ansågs inte automatiskt vara ett huvudelement i planen eller samma kalibreringsområde; granska rubriken och WCS-sammanhanget och analysera plan och detaljer separat.",
     "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı":

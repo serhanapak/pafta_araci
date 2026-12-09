@@ -93,8 +93,10 @@ EN = {
         "Analysis scope not verified: no region was selected and the file was not declared to be a single floor plan. In a mixed sheet (plan, section, detail, architectural drawing) the element context is unknown, so no physical dimensions or {0} prescreen were produced. Select an analysis region, or if the file is a single plan use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
         "Analysis cancelled by the user",
-    "Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG varsayılan olarak değiştirilmez. Aynı dosyanın üzerine yazma yalnızca hedef yolu açıkça vererek seçilebilir.":
-        "Specify a separate path for the analysis output; by default the source DXF/DWG is not modified. Overwriting the same file can only be chosen by giving the target path explicitly.",
+    'Analiz çıktısı için ayrı bir yol belirtin; kaynak DXF/DWG hiçbir zaman değiştirilmez.':
+        'Give a separate output path for the analysis; the source DXF/DWG is never modified.',
+    'Çıktı kaynak dosyanın kendisi; kaynak çizim hiçbir zaman değiştirilmez. Farklı bir çıktı yolu verin.':
+        'The output is the source file itself; the source drawing is never modified. Give a different output path.',
     "Analiz ölçeği kullanıcı tarafından verilen fiziksel referanslardan kuruldu; bu, çizimin mühendislik doğrulaması değildir.":
         "The analysis scale was set from physical references supplied by the user; this is not an engineering verification of the drawing.",
     "Ayar birimi ile ölçek modelinin fiziksel birimi aynı olmalıdır":
@@ -565,8 +567,10 @@ EN = {
         "Non-line geometry on the selected grid layer was not interpreted as a grid line.",
     "Seçili analiz bağlamında tekil kaynak KZ etiketi eşleşmesi doğrulanamadı; INSERT içi metinler eşleştirilmedi.":
         "No unique source KZ label match could be verified in the selected analysis context; texts inside INSERTs were not matched.",
-    "Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı; INSERT içi metinler eşleştirilmedi.":
-        "No unique beam label meeting the direction, shared boundary range and section-strip conditions was found in the selected analysis context; texts inside INSERTs were not matched.",
+    'Seçili analiz bağlamında yön, ortak sınır aralığı ve kesit şeridi koşullarını sağlayan tekil kiriş etiketi bulunamadı.':
+        'No unique beam label meets the direction, common boundary interval and section strip conditions in the selected analysis context.',
+    "Kaynak INSERT zincirinden WCS'ye taşınan etikette yön, katman ve tekil eşleşme koşulları sağlandı; ölçek ve fiziksel kiriş doğrulanmış sayılmaz.":
+        'The label transformed from its source INSERT chain to WCS meets the direction, layer and unique association conditions; the scale and physical beam remain unverified.',
     "Seçili analiz bölgesinde kesit/detay/merdiven/donatı bağlamı başlığı bulundu. Bu geometri otomatik olarak ana plan elemanı veya aynı kalibrasyon alanı sayılmadı; başlık ve WCS bağlamını inceleyip plan ile detayları ayrı analiz edin.":
         "A section/detail/stair/reinforcement context title was found in the selected analysis region. This geometry was not automatically considered a main plan element or the same calibration area; review the title and the WCS context, and analyse the plan and the details separately.",
     "Seçili düşey eleman katmanında LINE uçlarından basit, kapalı ve kendini kesmeyen kontur kuruldu; ortogonal olmayan geometri için fiziksel kesit veya eleman türü çıkarılmadı":

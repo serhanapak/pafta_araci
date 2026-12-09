@@ -14,7 +14,7 @@ from pafta.kolon import KolonBilgi
 KOK = Path(__file__).resolve().parent.parent
 
 
-def test_aks_ayni_dosyada_tekrar_calistirilinca_mukerrer_uretmez(tmp_path):
+def test_aks_cikti_tekrar_islenince_mukerrer_uretmez(tmp_path):
     dosya = tmp_path / "kat.dxf"
     doc = ezdxf.new()
     msp = doc.modelspace()
@@ -29,15 +29,17 @@ def test_aks_ayni_dosyada_tekrar_calistirilinca_mukerrer_uretmez(tmp_path):
     elle_handle = elle_cizilen.dxf.handle
     doc.saveas(dosya)
 
-    komut = [sys.executable, str(KOK / "aks.py"), str(dosya), str(dosya), "--birim", "cm", "--tahmini-akslar"]
+    ilk_yol, ikinci_yol = tmp_path / "ilk.dxf", tmp_path / "ikinci.dxf"
+    komut = [sys.executable, str(KOK / "aks.py"), str(dosya), str(ilk_yol), "--birim", "cm", "--tahmini-akslar"]
     subprocess.run(komut, check=True, capture_output=True, text=True)
-    ilk_doc = ezdxf.readfile(dosya)
+    ilk_doc = ezdxf.readfile(ilk_yol)
     ilk_msp = ilk_doc.modelspace()
     ilk_adet = len(ilk_msp.query('*[layer=="AKS"]'))
     ilk_isaretli = sum(e.has_xdata("PAFTA_ARACI") for e in ilk_msp)
 
+    komut[2:4] = [str(ilk_yol), str(ikinci_yol)]
     subprocess.run(komut, check=True, capture_output=True, text=True)
-    ikinci_doc = ezdxf.readfile(dosya)
+    ikinci_doc = ezdxf.readfile(ikinci_yol)
     ikinci_msp = ikinci_doc.modelspace()
     ikinci_adet = len(ikinci_msp.query('*[layer=="AKS"]'))
     ikinci_isaretli = sum(e.has_xdata("PAFTA_ARACI") for e in ikinci_msp)
