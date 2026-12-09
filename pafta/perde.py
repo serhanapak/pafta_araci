@@ -1,3 +1,4 @@
+import bisect
 import math
 import re
 from dataclasses import dataclass, field
@@ -190,8 +191,11 @@ def _duz_kapali_noktalari(entity):
 
 def _sinir_ayni(a, b):
     """Compare closed boundaries independent of start, winding and collinear splits."""
-    a = _simplify_boundary_vertices(a)
-    b = _simplify_boundary_vertices(b)
+    return _sade_sinir_ayni(_simplify_boundary_vertices(a), _simplify_boundary_vertices(b))
+
+
+def _sade_sinir_ayni(a, b):
+    """``_sinir_ayni`` for two boundaries whose vertices are already simplified."""
     if len(a) != len(b):
         return False
     extent = max(1.0, *(math.dist(a[0], point) for point in a), *(math.dist(b[0], point) for point in b))
@@ -236,15 +240,77 @@ def _simplify_boundary_vertices(points):
     return result
 
 
-def _same_boundary_representation(existing, shape, incoming_relations):
+class _SinirDizini:
+    """Closed boundaries kept so far, found again by their lower-left corner.
+
+    Two boundaries are the same (``_sinir_ayni``) only when every simplified
+    vertex of one has a vertex of the other within a tolerance of about 1e-9
+    of their size, so their lower-left corners are that close as well.
+    ``adaylar`` returns the positions, in the order the boundaries were added,
+    of every kept boundary whose corner lies within twice that tolerance: a
+    superset of the equal ones. The caller still compares each of them, so
+    the result is that of comparing with every kept boundary.
+    """
+
+    def __init__(self):
+        self.sade = []          # simplified vertices, by position
+        self._kose = []         # (min x, min y), or None for unusable numbers
+        self._x_sirali = []     # sorted (min x, position)
+        self._her_zaman = []    # positions that are compared with everything
+
+    @staticmethod
+    def _kose_ve_pay(sade):
+        try:
+            extent = max(1.0, *(math.dist(sade[0], point) for point in sade))
+            scale = max(1.0, *(abs(value) for point in sade for value in point))
+            # The comparison allows max(1e-9 * extent, 32 ulp) for the larger
+            # extent of the two boundaries, which is at most about twice this.
+            reach = 4e-9 * extent + 128.0 * math.ulp(scale)
+            corner = (min(point[0] for point in sade), min(point[1] for point in sade))
+        except (ArithmeticError, TypeError, ValueError, IndexError):
+            return None
+        if not all(math.isfinite(value) for value in (*corner, reach)):
+            return None
+        return corner, reach
+
+    def ekle(self, sade):
+        position = len(self.sade)
+        self.sade.append(sade)
+        found = self._kose_ve_pay(sade)
+        if found is None:
+            self._kose.append(None)
+            self._her_zaman.append(position)
+        else:
+            self._kose.append(found[0])
+            bisect.insort(self._x_sirali, (found[0][0], position))
+        return position
+
+    def adaylar(self, sade):
+        found = self._kose_ve_pay(sade)
+        if found is None:
+            return range(len(self.sade))
+        (x, y), reach = found
+        low = bisect.bisect_left(self._x_sirali, (x - reach, -1))
+        high = bisect.bisect_right(self._x_sirali, (x + reach, len(self.sade)))
+        near = [position for _x, position in self._x_sirali[low:high]
+                if abs(self._kose[position][1] - y) <= reach]
+        return sorted(near + self._her_zaman)
+
+
+def _same_boundary_representation(existing, shape, incoming_relations, sade=None):
     """Only merge exact co-boundaries when source identity or CAD representation differs.
 
     Two independent entities of the same CAD type with coincident boundaries
     can be distinct source members; keep them separate. Exact boundary matches
     across LINE_LOOP/HATCH/POLYLINE/INSERT-derived forms are linked as alternate
-    representations, with every source relation retained.
+    representations, with every source relation retained. ``sade`` may carry
+    the two boundaries already simplified, as ``(existing, incoming)``.
     """
-    if not _sinir_ayni(existing["geometri"]["koseler"], shape["koseler"]):
+    if sade is None:
+        same = _sinir_ayni(existing["geometri"]["koseler"], shape["koseler"])
+    else:
+        same = _sade_sinir_ayni(*sade)
+    if not same:
         return False
     old = existing.get("kaynak_iliskileri", ())
     old_identity = {(r.get("kaynak_handle"), r.get("kaynak_insert_handle"),
@@ -358,6 +424,7 @@ def _line_kapali_donguleri(msp, selected_layers):
         return found
 
     cycles = [cycle for edges in by_layer.values() for cycle in extract_cycles(edges)]
+    known = None
     for points, entities in extract_cycles(all_edges):
         edge_layers = [str(entity.dxf.get("layer", "")).casefold() for entity in entities]
         selected_count = sum(layer in selected for layer in edge_layers)
@@ -365,9 +432,15 @@ def _line_kapali_donguleri(msp, selected_layers):
                 or len(set(edge_layers)) < 2):
             continue
         # Avoid duplicate loops already found wholly on one selected layer.
-        if any(_sinir_ayni(points, existing_points) for existing_points, _ in cycles):
+        if known is None:
+            known = _SinirDizini()
+            for existing_points, _ in cycles:
+                known.ekle(_simplify_boundary_vertices(existing_points))
+        sade = _simplify_boundary_vertices(points)
+        if any(_sade_sinir_ayni(sade, known.sade[position]) for position in known.adaylar(sade)):
             continue
         cycles.append((points, entities))
+        known.ekle(sade)
     return cycles
 
 
@@ -381,6 +454,25 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
     region_insert = getattr(doc, "_bolge_kaynak_insert", {})
     isolated = hasattr(doc, "_bolge_kaynak_handle")
     candidates = []
+    # The boundary of candidates[k] is known_boundaries.sade[k].
+    known_boundaries = _SinirDizini()
+
+    def same_boundary(shape, relations):
+        """(first candidate these sources join, simplified boundary of ``shape``).
+
+        The candidates are tried in the order they were found, as before; the
+        index only leaves out those whose boundary cannot be the same.
+        """
+        sade = _simplify_boundary_vertices(shape["koseler"])
+        for position in known_boundaries.adaylar(sade):
+            if _same_boundary_representation(candidates[position], shape, relations,
+                                             (known_boundaries.sade[position], sade)):
+                return candidates[position], sade
+        return None, sade
+
+    def keep(shape, sade, relations, record):
+        candidates.append({"geometri": shape, "kaynak_iliskileri": relations, "record": record})
+        known_boundaries.ekle(sade)
 
     def block_relevant(name, inherited_layer, visited=frozenset()):
         if name in visited:
@@ -445,10 +537,10 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             rectangle_class = perde_orani_sinifla(short, long)
             if rectangle_class is not None:
                 rel = relation(entity, layer, context)
-                for existing in candidates:
-                    if _same_boundary_representation(existing, shape, [rel]):
-                        link(existing, rel)
-                        return
+                existing, sade = same_boundary(shape, [rel])
+                if existing is not None:
+                    link(existing, rel)
+                    return
                 reason = (
                     _mf("Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi", tam_alti_gerekcesi())
                     if perde_orani_tam_alti(short, long) else
@@ -472,7 +564,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                     "kaynak_iliskileri": [rel],
                     "olcu_birimi": "HAM_CAD_BIRIMI",
                 })
-                candidates.append({"geometri": shape, "kaynak_iliskileri": [rel], "record": record})
+                keep(shape, sade, [rel], record)
                 return
         if shape is None or shape["sekil"] not in ("L", "U", "T", "BILESIK", "DUZENSIZ"):
             if entity.dxftype() == "HATCH" and str(layer).upper() in selected:
@@ -487,10 +579,10 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                 ))
             return
         rel = relation(entity, layer, context)
-        for existing in candidates:
-            if _same_boundary_representation(existing, shape, [rel]):
-                link(existing, rel)
-                return
+        existing, sade = same_boundary(shape, [rel])
+        if existing is not None:
+            link(existing, rel)
+            return
         # Store the source boundary as an independent geometric review record.
         record = {key: value for key, value in shape.items() if key != "koseler"}
         record.update({
@@ -512,7 +604,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             "kaynak_iliskileri": [rel],
             "olcu_birimi": "HAM_CAD_BIRIMI",
         })
-        candidates.append({"geometri": shape, "kaynak_iliskileri": [rel], "record": record})
+        keep(shape, sade, [rel], record)
 
     def add_line_loop(points, entities):
         shape = ortogonal_poligon_ozellikleri(points)
@@ -521,11 +613,11 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         if shape is None or shape["sekil"] not in ("L", "U", "T", "BILESIK", "DUZENSIZ"):
             return
         relations = [relation(entity, entity.dxf.get("layer", "")) for entity in entities]
-        for existing in candidates:
-            if _same_boundary_representation(existing, shape, relations):
-                for rel in relations:
-                    link(existing, rel)
-                return
+        existing, sade = same_boundary(shape, relations)
+        if existing is not None:
+            for rel in relations:
+                link(existing, rel)
+            return
         record = {key: value for key, value in shape.items() if key != "koseler"}
         handles = list(dict.fromkeys(rel["kaynak_handle"] for rel in relations if rel["kaynak_handle"]))
         record.update({
@@ -559,7 +651,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             "algorithm_prediction_is_ground_truth": False,
             "user_verified": False,
         })
-        candidates.append({"geometri": shape, "kaynak_iliskileri": relations, "record": record})
+        keep(shape, sade, relations, record)
 
     for entity in msp:
         layer = str(entity.dxf.get("layer", "0"))
@@ -638,10 +730,12 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                 ))
             continue
         matched = False
-        for existing in candidates:
+        sade = _simplify_boundary_vertices(shape["koseler"])
+        for position in known_boundaries.adaylar(sade):
             rel = relation(hatch, layer)
-            if _same_boundary_representation(existing, shape, [rel]):
-                link(existing, rel)
+            if _same_boundary_representation(candidates[position], shape, [rel],
+                                             (known_boundaries.sade[position], sade)):
+                link(candidates[position], rel)
                 matched = True
                 break
         if not matched and layer.upper() not in selected_wall_layers:
@@ -908,6 +1002,46 @@ def _perde_etiketleri(msp):
             yield float(point.x), float(point.y), long, short, text.strip()[:40]
 
 
+# Grid cells looked at around one point before a search gives up and falls
+# back to comparing with everything (only reached by degenerate numbers).
+_IZGARA_HUCRE_SINIRI = 64
+# Samples of one line along its length in the grid of the "between" test;
+# a longer line is compared with every pair instead.
+_CIZGI_ORNEK_SINIRI = 4096
+# Label grid cells one wall may cover before all labels are read instead.
+_ETIKET_HUCRE_SINIRI = 4096
+
+
+def _hucre_araligi(x_low, y_low, x_high, y_high, cell, limit=_IZGARA_HUCRE_SINIRI):
+    """Keys of the grid cells that touch a box, or None when the box cannot be searched.
+
+    None (unusable numbers, or more than ``limit`` cells) tells the caller to
+    compare with everything, which is what every search here did before it
+    had a grid. Tests switch the grids off by returning None from here.
+    """
+    try:
+        ix_low, ix_high = math.floor(x_low / cell), math.floor(x_high / cell)
+        iy_low, iy_high = math.floor(y_low / cell), math.floor(y_high / cell)
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    if (ix_high - ix_low + 1) * (iy_high - iy_low + 1) > limit:
+        return None
+    return [(ix, iy) for ix in range(ix_low, ix_high + 1) for iy in range(iy_low, iy_high + 1)]
+
+
+def _nokta_izgarasi(points, cell):
+    """{cell: [positions]} of points, or None when a point or the cell is unusable."""
+    cells = {}
+    try:
+        if not (math.isfinite(cell) and cell > 0.0):
+            return None
+        for position, (x, y) in enumerate(points):
+            cells.setdefault((math.floor(x / cell), math.floor(y / cell)), []).append(position)
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    return cells
+
+
 def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
     """Pair open LINE faces of one wall into a rectangle (P054 PANEL_DET3).
 
@@ -918,8 +1052,11 @@ def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
     such partner and no other selected-layer line runs between them. Returns
     ``[(first, second, points, thickness, length, (face_i, face_j))]``;
     the rectangle spans the overlap of the two faces.
+
+    Both searches use a grid that returns a superset of the lines the tests
+    below can accept; the tests themselves are applied to each of them as
+    they were to every line, so the result is that of the full comparison.
     """
-    import bisect
     from pafta.hata import AnalizIptalEdildi
     def check_cancel():
         if iptal_kontrol is not None and iptal_kontrol():
@@ -940,56 +1077,149 @@ def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
         if (ux < 0) if abs(ux) >= abs(uy) else (uy < 0):
             ux, uy, ax, ay, bx, by = -ux, -uy, bx, by, ax, ay
         lines.append((item, (ax, ay), (bx, by), (ux, uy), length))
-    # Bucket by direction (0.5 deg bins, neighbours searched), then by offset.
+    count = len(lines)
+    # Bucket by direction (0.5 deg bins, neighbours searched).
     by_bin = {}
+    bin_of = []
     for index, (_item, a, _b, (ux, uy), _length) in enumerate(lines):
         # ``% 180.0`` rounds a direction a hair below zero up to 180.0 itself:
         # that bin is the first one again, not a bin of its own.
         angle = math.degrees(math.atan2(uy, ux)) % 180.0
-        by_bin.setdefault(int(angle // 0.5) % 360, []).append(index)
-    partners = {index: [] for index in range(len(lines))}
-    for bin_key, members in by_bin.items():
-        check_cancel()
-        pool = []
-        for key in (bin_key - 1, bin_key, bin_key + 1, (bin_key + 1) % 360, (bin_key - 1) % 360):
-            pool.extend(by_bin.get(key, ()))
-        pool = sorted(set(pool))
-        for member_index, i in enumerate(members):
-            if member_index % 32 == 0:
+        bin_of.append(int(angle // 0.5) % 360)
+        by_bin.setdefault(bin_of[-1], []).append(index)
+    try:
+        coordinate_scale = max((abs(value) for _item, a, b, _u, _length in lines
+                                for value in (*a, *b)), default=0.0)
+        base_cell = float(hi_w) + float(tol)
+    except (TypeError, ValueError):
+        coordinate_scale, base_cell = math.nan, math.nan
+
+    # Both ends of every line, by grid cell. A partner of line i has an end
+    # within the endpoint tolerance along i and one member width across it,
+    # either at the start of i or at its end (see the tests below).
+    end_cells = _nokta_izgarasi(
+        [point for _item, a, b, _u, _length in lines for point in (a, b)], base_cell)
+    pools = {}
+
+    def pair_candidates(i):
+        _item, a_i, b_i, _u, len_i = lines[i]
+        keys = None
+        if end_cells is not None:
+            slack = 1e-9 * (1.0 + coordinate_scale + len_i)
+            # The far end of a partner drifts by its length times sin(0.25
+            # deg) across i; its length is at most len_i + width + tol.
+            start_reach = math.hypot(tol, hi_w) + slack
+            end_reach = math.hypot(tol, hi_w + (len_i + hi_w + tol) * sin_lim) + slack
+            near_start = _hucre_araligi(a_i[0] - start_reach, a_i[1] - start_reach,
+                                        a_i[0] + start_reach, a_i[1] + start_reach, base_cell)
+            near_end = _hucre_araligi(b_i[0] - end_reach, b_i[1] - end_reach,
+                                      b_i[0] + end_reach, b_i[1] + end_reach, base_cell)
+            if near_start is not None and near_end is not None:
+                keys = near_start + near_end
+        if keys is None:
+            # Every line of the three neighbouring direction bins.
+            bin_key = bin_of[i]
+            pool = pools.get(bin_key)
+            if pool is None:
+                pool = pools[bin_key] = sorted({
+                    index for key in ((bin_key - 1) % 360, bin_key, (bin_key + 1) % 360)
+                    for index in by_bin.get(key, ())})
+            return pool
+        found = set()
+        for key in keys:
+            for position in end_cells.get(key, ()):
+                found.add(position // 2)
+        return found
+
+    partners = {index: [] for index in range(count)}
+    for i in range(count):
+        if i % 32 == 0:
+            check_cancel()
+        item_i, a_i, b_i, u_i, len_i = lines[i]
+        n_i = (-u_i[1], u_i[0])
+        bin_key = bin_of[i]
+        for pair_index, j in enumerate(pair_candidates(i)):
+            if pair_index % 256 == 0:
                 check_cancel()
-            item_i, a_i, b_i, u_i, len_i = lines[i]
-            n_i = (-u_i[1], u_i[0])
-            for pair_index, j in enumerate(pool):
-                if pair_index % 256 == 0:
-                    check_cancel()
-                if j <= i:
-                    continue
-                item_j, a_j, b_j, u_j, len_j = lines[j]
-                if abs(u_i[0] * u_j[1] - u_i[1] * u_j[0]) > sin_lim:
-                    continue
-                # Read the partner in this face's direction. On a 45 degree
-                # diagonal the orientation above is decided by rounding alone,
-                # so the two faces of one wall may point opposite ways.
-                if u_i[0] * u_j[0] + u_i[1] * u_j[1] < 0.0:
-                    a_j, b_j = b_j, a_j
-                offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
-                if not lo_w <= abs(offset) <= hi_w:
-                    continue
-                if abs(len_i - len_j) > abs(offset) + tol:
-                    continue
-                s_a = (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1]
-                s_b = (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1]
-                # Both ends aligned, or one aligned and the other face longer by
-                # at most one thickness: the outer face of an L corner runs on
-                # to the meeting wall (P054 PB46: 322 / 350 cm at 30 cm).
-                start_ok, end_ok = abs(s_a) <= tol, abs(s_b - len_i) <= tol
-                corner = abs(offset) + tol
-                if not ((start_ok and end_ok)
-                        or (start_ok and abs(s_b - len_i) <= corner)
-                        or (end_ok and abs(s_a) <= corner)):
-                    continue
-                partners[i].append((j, offset))
-                partners[j].append((i, -offset))
+            if j <= i or (bin_of[j] - bin_key) % 360 not in (0, 1, 359):
+                continue
+            item_j, a_j, b_j, u_j, len_j = lines[j]
+            if abs(u_i[0] * u_j[1] - u_i[1] * u_j[0]) > sin_lim:
+                continue
+            # Read the partner in this face's direction. On a 45 degree
+            # diagonal the orientation above is decided by rounding alone,
+            # so the two faces of one wall may point opposite ways.
+            if u_i[0] * u_j[0] + u_i[1] * u_j[1] < 0.0:
+                a_j, b_j = b_j, a_j
+            offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
+            if not lo_w <= abs(offset) <= hi_w:
+                continue
+            if abs(len_i - len_j) > abs(offset) + tol:
+                continue
+            s_a = (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1]
+            s_b = (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1]
+            # Both ends aligned, or one aligned and the other face longer by
+            # at most one thickness: the outer face of an L corner runs on
+            # to the meeting wall (P054 PB46: 322 / 350 cm at 30 cm).
+            start_ok, end_ok = abs(s_a) <= tol, abs(s_b - len_i) <= tol
+            corner = abs(offset) + tol
+            if not ((start_ok and end_ok)
+                    or (start_ok and abs(s_b - len_i) <= corner)
+                    or (end_ok and abs(s_a) <= corner)):
+                continue
+            partners[i].append((j, offset))
+            partners[j].append((i, -offset))
+
+    # Lines by the cells they pass through, for the "between" test. A line
+    # that runs between the faces of i has a point within one member width,
+    # plus its own drift at 0.25 deg, of the axis of i. Built for the first
+    # pair that needs it: most drawings have no open pair at all.
+    segment_index = []
+
+    def lines_by_cell():
+        if segment_index:
+            return segment_index[0]
+        built = (None, [], math.nan, math.nan)
+        try:
+            length_limit = base_cell * _CIZGI_ORNEK_SINIRI
+            drift = max((length for *_rest, length in lines if length <= length_limit),
+                        default=0.0) * sin_lim
+            cell = base_cell + drift
+            if math.isfinite(cell) and cell > 0.0 and math.isfinite(coordinate_scale):
+                cells, always = {}, []
+                for index, (_item, a, b, _u, length) in enumerate(lines):
+                    if not length <= length_limit:
+                        always.append(index)
+                        continue
+                    steps = max(1, math.ceil(length / cell))
+                    for key in {(math.floor((a[0] + (b[0] - a[0]) * step / steps) / cell),
+                                 math.floor((a[1] + (b[1] - a[1]) * step / steps) / cell))
+                                for step in range(steps + 1)}:
+                        cells.setdefault(key, []).append(index)
+                built = (cells, always, cell, cell + hi_w + drift)
+        except (ArithmeticError, TypeError, ValueError):
+            built = (None, [], math.nan, math.nan)
+        segment_index.append(built)
+        return built
+
+    def between_candidates(i):
+        _item, a_i, b_i, _u, len_i = lines[i]
+        cells, always, cell, between_reach = lines_by_cell()
+        if cells is None or not len_i <= base_cell * _CIZGI_ORNEK_SINIRI:
+            return range(count)
+        reach = between_reach + 1e-9 * (1.0 + coordinate_scale + len_i)
+        steps = max(1, math.ceil(len_i / cell))
+        found = set(always)
+        for step in range(steps + 1):
+            x = a_i[0] + (b_i[0] - a_i[0]) * step / steps
+            y = a_i[1] + (b_i[1] - a_i[1]) * step / steps
+            keys = _hucre_araligi(x - reach, y - reach, x + reach, y + reach, cell)
+            if keys is None:
+                return range(count)
+            for key in keys:
+                found.update(cells.get(key, ()))
+        return found
+
     result = []
     for i, found in partners.items():
         if i % 64 == 0:
@@ -1003,7 +1233,8 @@ def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
         n_i = (-u_i[1], u_i[0])
         # No other selected line strictly between the two faces.
         between = False
-        for k, (_item_k, a_k, b_k, u_k, _len_k) in enumerate(lines):
+        for k in between_candidates(i):
+            _item_k, a_k, b_k, u_k, _len_k = lines[k]
             if k in (i, j) or abs(u_i[0] * u_k[1] - u_i[1] * u_k[0]) > sin_lim:
                 continue
             off_k = (a_k[0] - a_i[0]) * n_i[0] + (a_k[1] - a_i[1]) * n_i[1]
@@ -1240,6 +1471,27 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         per_cm = scale.ham_birim_per_cm if scale is not None else None
         if per_cm:
             labels = [(x, y, short * per_cm, long * per_cm, text) for x, y, long, short, text in _perde_etiketleri(msp)]
+    # Labels by grid cell. A supporting label lies within four thicknesses of
+    # the wall (window below), so only the cells around the wall are read; the
+    # labels found are tested in their own order, as all of them were.
+    try:
+        label_cell = 8.0 * float(ayar.kiris_en_max)
+    except (AttributeError, TypeError, ValueError):
+        label_cell = math.nan
+    label_cells = _nokta_izgarasi([(x, y) for x, y, *_rest in labels], label_cell) if labels else None
+
+    def labels_beside(points, thickness, length):
+        if label_cells is None:
+            return range(len(labels))
+        (ax, ay), (bx, by) = points[0], points[1]
+        reach = 5.0 * thickness + 1e-9 * (1.0 + abs(ax) + abs(ay) + abs(bx) + abs(by) + length)
+        keys = _hucre_araligi(min(ax, bx) - reach, min(ay, by) - reach,
+                              max(ax, bx) + reach, max(ay, by) + reach,
+                              label_cell, _ETIKET_HUCRE_SINIRI)
+        if keys is None:
+            return range(len(labels))
+        return sorted({position for key in keys for position in label_cells.get(key, ())})
+
     for pair_index, (first, second, points, thickness, length, face_lengths) in enumerate(pairs):
         if pair_index % 32 == 0:
             check_cancel()
@@ -1250,7 +1502,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         # Both label sizes must agree (thickness = spacing, length = face
         # length): wall tags are written beside the wall, so the lateral
         # window reaches three thicknesses past either face (P054).
-        for label_index, (x, y, label_width, label_length, text) in enumerate(labels):
+        for label_index, label_position in enumerate(labels_beside(points, thickness, length)):
+            x, y, label_width, label_length, text = labels[label_position]
             if label_index % 256 == 0:
                 check_cancel()
             along = (x - ax) * ux + (y - ay) * uy
