@@ -642,6 +642,35 @@ def metin_wcs_noktasi(entity, hizalama_noktasi=False):
     return entity.ocs().to_wcs(point)
 
 
+def metin_wcs_yonu(entity):
+    """Baseline direction of TEXT/MTEXT in the plan as a unit (x, y), or None.
+
+    MTEXT states its direction in WCS (``text_direction``) and that vector
+    overrides ``rotation``. Otherwise ``rotation`` is measured from the x axis
+    of the plane the extrusion names: a text on a mirrored plane (extrusion
+    (0, 0, -1), which appears whenever a mirrored block is exploded) runs at
+    180 degrees minus that angle in the plan. The plane is built from the
+    extrusion itself: ``MText.ocs()`` is the identity whatever the extrusion.
+    None for a direction with no extent in the plan.
+    """
+    from ezdxf.math import OCS, Vec3
+
+    direction = entity.dxf.get("text_direction") if entity.dxftype() == "MTEXT" else None
+    if direction is not None and math.hypot(float(direction[0]), float(direction[1])) <= 1e-12:
+        direction = None  # a vector with no extent in the plan says nothing here
+    if direction is None:
+        angle = math.radians(float(entity.dxf.get("rotation", 0.0) or 0.0))
+        ocs = OCS(entity.dxf.get("extrusion", (0, 0, 1)))
+        if not ocs.transform:  # the usual plane: OCS is WCS
+            return math.cos(angle), math.sin(angle)
+        direction = ocs.to_wcs(Vec3(math.cos(angle), math.sin(angle), 0.0))
+    x, y = float(direction[0]), float(direction[1])
+    length = math.hypot(x, y)
+    if not math.isfinite(length) or length <= 1e-12:
+        return None
+    return x / length, y / length
+
+
 ESIK_BAGIL_TOLERANSI = 1e-3
 
 
