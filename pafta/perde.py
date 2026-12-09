@@ -418,6 +418,19 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             "entity_turu": entity.dxftype(),
         }
 
+    def link(existing, rel):
+        """Keep one more source of a known boundary, once, in the report too."""
+        key = (rel["kaynak_handle"], rel["kaynak_insert_handle"], rel["yerlesim_kimligi"], rel["entity_turu"])
+        relations = existing["kaynak_iliskileri"]
+        if key in {(r["kaynak_handle"], r["kaynak_insert_handle"], r["yerlesim_kimligi"], r["entity_turu"]) for r in relations}:
+            return
+        relations.append(rel)
+        # The reported record holds the same list for a LINE loop and a list
+        # of its own for a closed entity.
+        reported = existing["record"]["kaynak_iliskileri"]
+        if reported is not relations:
+            reported.append(rel)
+
     def add(entity, layer, context=None):
         points = _duz_kapali_noktalari(entity)
         shape = ortogonal_poligon_ozellikleri(points) if points is not None else None
@@ -434,10 +447,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                 rel = relation(entity, layer, context)
                 for existing in candidates:
                     if _same_boundary_representation(existing, shape, [rel]):
-                        key = (rel["kaynak_handle"], rel["kaynak_insert_handle"], rel["yerlesim_kimligi"], rel["entity_turu"])
-                        known = {(r["kaynak_handle"], r["kaynak_insert_handle"], r["yerlesim_kimligi"], r["entity_turu"]) for r in existing["kaynak_iliskileri"]}
-                        if key not in known:
-                            existing["kaynak_iliskileri"].append(rel)
+                        link(existing, rel)
                         return
                 reason = (
                     _mf("Kapalı dikdörtgenin {0}; fiziksel eleman türü belirlenmedi", tam_alti_gerekcesi())
@@ -479,10 +489,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         rel = relation(entity, layer, context)
         for existing in candidates:
             if _same_boundary_representation(existing, shape, [rel]):
-                key = (rel["kaynak_handle"], rel["kaynak_insert_handle"], rel["yerlesim_kimligi"], rel["entity_turu"])
-                known = {(r["kaynak_handle"], r["kaynak_insert_handle"], r["yerlesim_kimligi"], r["entity_turu"]) for r in existing["kaynak_iliskileri"]}
-                if key not in known:
-                    existing["kaynak_iliskileri"].append(rel)
+                link(existing, rel)
                 return
         # Store the source boundary as an independent geometric review record.
         record = {key: value for key, value in shape.items() if key != "koseler"}
@@ -516,14 +523,8 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         relations = [relation(entity, entity.dxf.get("layer", "")) for entity in entities]
         for existing in candidates:
             if _same_boundary_representation(existing, shape, relations):
-                known = {(r["kaynak_handle"], r["kaynak_insert_handle"], r["yerlesim_kimligi"], r["entity_turu"])
-                         for r in existing["kaynak_iliskileri"]}
                 for rel in relations:
-                    key = (rel["kaynak_handle"], rel["kaynak_insert_handle"], rel["yerlesim_kimligi"], rel["entity_turu"])
-                    if key not in known:
-                        existing["kaynak_iliskileri"].append(rel)
-                        existing["record"]["kaynak_iliskileri"].append(rel)
-                        known.add(key)
+                    link(existing, rel)
                 return
         record = {key: value for key, value in shape.items() if key != "koseler"}
         handles = list(dict.fromkeys(rel["kaynak_handle"] for rel in relations if rel["kaynak_handle"]))
@@ -640,11 +641,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         for existing in candidates:
             rel = relation(hatch, layer)
             if _same_boundary_representation(existing, shape, [rel]):
-                key = (rel["kaynak_handle"], rel["kaynak_insert_handle"], rel["yerlesim_kimligi"], rel["entity_turu"])
-                known = {(r["kaynak_handle"], r["kaynak_insert_handle"], r["yerlesim_kimligi"], r["entity_turu"]) for r in existing["kaynak_iliskileri"]}
-                if key not in known:
-                    existing["kaynak_iliskileri"].append(rel)
-                    existing["record"]["kaynak_iliskileri"].append(rel)
+                link(existing, rel)
                 matched = True
                 break
         if not matched and layer.upper() not in selected_wall_layers:
@@ -745,6 +742,40 @@ def _hatch_geometry(entity):
         return [(float(p[0]), float(p[1])) for p in points], sides
     except (ArithmeticError, TypeError, ValueError, AttributeError):
         return None
+
+
+# ``_geometri_ayni`` accepts a point distance of 1e-9 of the larger extent.
+# Two equal boundaries have extents within a factor of two of each other, so
+# four times that share of one boundary's own extent bounds the distance.
+_AYNI_GEOMETRI_ARAMA_PAYI = 4e-9
+_AYNI_GEOMETRI_HUCRE_SINIRI = 16
+
+
+def _nokta_hucreleri(points, cell):
+    """Grid cells holding the points of a boundary; None if they cannot be indexed."""
+    try:
+        return {(math.floor(x / cell), math.floor(y / cell)) for x, y in points}
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+
+
+def _ayni_geometri_arama_hucreleri(points, cell):
+    """Cells that can hold a point equal to the first point of ``points``.
+
+    ``_geometri_ayni(points, other)`` needs a point of ``other`` within its
+    tolerance of ``points[0]``; every such point lies in one of these cells.
+    None means "search everything" (unusable numbers or too many cells).
+    """
+    try:
+        x0, y0 = points[0]
+        reach = _AYNI_GEOMETRI_ARAMA_PAYI * max(max(math.dist(points[0], p) for p in points), 1.0)
+        x_lo, x_hi = math.floor((x0 - reach) / cell), math.floor((x0 + reach) / cell)
+        y_lo, y_hi = math.floor((y0 - reach) / cell), math.floor((y0 + reach) / cell)
+    except (ArithmeticError, TypeError, ValueError, IndexError):
+        return None
+    if (x_hi - x_lo + 1) * (y_hi - y_lo + 1) > _AYNI_GEOMETRI_HUCRE_SINIRI:
+        return None
+    return [(ix, iy) for ix in range(x_lo, x_hi + 1) for iy in range(y_lo, y_hi + 1)]
 
 
 def _geometri_ayni(a, b):
@@ -877,7 +908,7 @@ def _perde_etiketleri(msp):
             yield float(point.x), float(point.y), long, short, text.strip()[:40]
 
 
-def _acik_cizgi_ciftleri(items, ayar):
+def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
     """Pair open LINE faces of one wall into a rectangle (P054 PANEL_DET3).
 
     ``items`` are single-LINE records on the selected wall layers (model space,
@@ -889,6 +920,10 @@ def _acik_cizgi_ciftleri(items, ayar):
     the rectangle spans the overlap of the two faces.
     """
     import bisect
+    from pafta.hata import AnalizIptalEdildi
+    def check_cancel():
+        if iptal_kontrol is not None and iptal_kontrol():
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
 
     tol = ayar.tol_uc
     lo_w, hi_w = ayar.kiris_en_min, ayar.kiris_en_max
@@ -908,23 +943,35 @@ def _acik_cizgi_ciftleri(items, ayar):
     # Bucket by direction (0.5 deg bins, neighbours searched), then by offset.
     by_bin = {}
     for index, (_item, a, _b, (ux, uy), _length) in enumerate(lines):
+        # ``% 180.0`` rounds a direction a hair below zero up to 180.0 itself:
+        # that bin is the first one again, not a bin of its own.
         angle = math.degrees(math.atan2(uy, ux)) % 180.0
-        by_bin.setdefault(int(angle // 0.5), []).append(index)
+        by_bin.setdefault(int(angle // 0.5) % 360, []).append(index)
     partners = {index: [] for index in range(len(lines))}
     for bin_key, members in by_bin.items():
+        check_cancel()
         pool = []
         for key in (bin_key - 1, bin_key, bin_key + 1, (bin_key + 1) % 360, (bin_key - 1) % 360):
             pool.extend(by_bin.get(key, ()))
         pool = sorted(set(pool))
-        for i in members:
+        for member_index, i in enumerate(members):
+            if member_index % 32 == 0:
+                check_cancel()
             item_i, a_i, b_i, u_i, len_i = lines[i]
             n_i = (-u_i[1], u_i[0])
-            for j in pool:
+            for pair_index, j in enumerate(pool):
+                if pair_index % 256 == 0:
+                    check_cancel()
                 if j <= i:
                     continue
                 item_j, a_j, b_j, u_j, len_j = lines[j]
                 if abs(u_i[0] * u_j[1] - u_i[1] * u_j[0]) > sin_lim:
                     continue
+                # Read the partner in this face's direction. On a 45 degree
+                # diagonal the orientation above is decided by rounding alone,
+                # so the two faces of one wall may point opposite ways.
+                if u_i[0] * u_j[0] + u_i[1] * u_j[1] < 0.0:
+                    a_j, b_j = b_j, a_j
                 offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
                 if not lo_w <= abs(offset) <= hi_w:
                     continue
@@ -945,6 +992,8 @@ def _acik_cizgi_ciftleri(items, ayar):
                 partners[j].append((i, -offset))
     result = []
     for i, found in partners.items():
+        if i % 64 == 0:
+            check_cancel()
         if len(found) != 1:
             continue
         j, offset = found[0]
@@ -967,7 +1016,9 @@ def _acik_cizgi_ciftleri(items, ayar):
                 break
         if between:
             continue
-        _item_j, a_j, b_j, _u_j, len_j = lines[j]
+        _item_j, a_j, b_j, u_j, len_j = lines[j]
+        if u_i[0] * u_j[0] + u_i[1] * u_j[1] < 0.0:
+            a_j, b_j = b_j, a_j
         s_lo = max(0.0, (a_j[0] - a_i[0]) * u_i[0] + (a_j[1] - a_i[1]) * u_i[1])
         s_hi = min(len_i, (b_j[0] - a_i[0]) * u_i[0] + (b_j[1] - a_i[1]) * u_i[1])
         if s_hi - s_lo <= tol:
@@ -981,7 +1032,12 @@ def _acik_cizgi_ciftleri(items, ayar):
 
 
 def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
-                   fiziksel_on_kontrol_guvenli=True, fiziksel_on_kontrol_gerekcesi=None) -> PerdeAnalizSonucu:
+                   fiziksel_on_kontrol_guvenli=True, fiziksel_on_kontrol_gerekcesi=None,
+                   iptal_kontrol=None) -> PerdeAnalizSonucu:
+    from pafta.hata import AnalizIptalEdildi
+    def check_cancel():
+        if iptal_kontrol is not None and iptal_kontrol():
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
     sonuc = PerdeAnalizSonucu()
     if not katmanlar and not ortak_katmanlar:
         return sonuc
@@ -989,6 +1045,38 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
     selected = {str(layer).upper() for layer in katmanlar}
     region_sources = getattr(doc, "_bolge_kaynak_insert", {})
     geometries: list[tuple[PerdeBilgi, object]] = []
+    # Kept boundaries by the grid cells of their points, so that a new one is
+    # compared only with boundaries that have a point beside its first point
+    # (the comparison itself is unchanged). ``unindexed`` are always compared.
+    try:
+        geometry_cell = float(ayar.tol_uc) * 64.0
+    except (AttributeError, TypeError, ValueError):
+        geometry_cell = 0.0
+    if not (math.isfinite(geometry_cell) and geometry_cell > 0.0):
+        geometry_cell = None
+    geometry_cells: dict = {}
+    unindexed: list[int] = []
+
+    def same_geometry_candidates(points):
+        cells = _ayni_geometri_arama_hucreleri(points, geometry_cell) if geometry_cell else None
+        if cells is None:
+            return range(len(geometries))
+        found = set(unindexed)
+        for key in cells:
+            found.update(geometry_cells.get(key, ()))
+        return sorted(found)
+
+    def keep(item, entity):
+        index = len(geometries)
+        geometries.append((item, entity))
+        if not item.geometri_noktalari:
+            return
+        cells = _nokta_hucreleri(item.geometri_noktalari, geometry_cell) if geometry_cell else None
+        if cells is None:
+            unindexed.append(index)
+            return
+        for key in cells:
+            geometry_cells.setdefault(key, []).append(index)
 
     def block_relevant(name, inherited_layer, visited=frozenset()):
         if name in visited:
@@ -998,7 +1086,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         except Exception:
             return False
         visited = visited | {name}
-        for source in block:
+        for index, source in enumerate(block):
+            if index % 64 == 0:
+                check_cancel()
             layer = inherited_layer if source.dxf.get("layer", "0").upper() == "0" else source.dxf.layer
             if source.dxftype() in ("LINE", "LWPOLYLINE", "HATCH") and layer.upper() in selected:
                 return True
@@ -1019,7 +1109,12 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         # cross-representation pair. Coincident entities of the same CAD type
         # can be independent members and must retain separate identities.
         if item.geometri_noktalari:
-            for old, old_entity in geometries:
+            if geometries:
+                check_cancel()
+            for position, index in enumerate(same_geometry_candidates(item.geometri_noktalari)):
+                if position % 64 == 63:
+                    check_cancel()
+                old = geometries[index][0]
                 if not old.geometri_noktalari or not _geometri_ayni(item.geometri_noktalari, old.geometri_noktalari):
                     continue
                 old_relations = old.kaynak_iliskileri
@@ -1050,9 +1145,11 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                 if extra:
                     old.kaynak_iliskileri = old_relations + extra
                 return
-        geometries.append((item, entity))
+        keep(item, entity)
 
-    for entity in msp:
+    for entity_index, entity in enumerate(msp):
+        if entity_index % 64 == 0:
+            check_cancel()
         if entity.dxftype() in ("LINE", "LWPOLYLINE", "HATCH") and entity.dxf.layer.upper() in selected:
             if entity.dxftype() == "LINE" and isaretli_mi(entity, etiket=ISARET_PERDE_EKSEN):
                 continue
@@ -1061,7 +1158,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             else:
                 add_candidate(entity, entity.dxf.layer, region_sources.get(entity.dxf.handle))
 
-    for insert in msp.query("INSERT"):
+    for insert_index, insert in enumerate(msp.query("INSERT")):
+        if insert_index % 32 == 0:
+            check_cancel()
         if not block_relevant(insert.dxf.name, insert.dxf.layer):
             continue
         if not math.isfinite(insert.dxf.get("xscale", 1.0)) or not math.isfinite(insert.dxf.get("yscale", 1.0)) or abs(insert.dxf.get("xscale", 1.0)) < 1e-6 or abs(insert.dxf.get("yscale", 1.0)) < 1e-6:
@@ -1073,7 +1172,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             continue
         region_context = region_sources.get(insert.dxf.handle)
         placements = _insert_placements(insert)
-        for ref, row, col in placements:
+        for placement_index, (ref, row, col) in enumerate(placements):
+            if placement_index % 32 == 0:
+                check_cancel()
             if region_context:
                 insert_context = dict(region_context)
             else:
@@ -1100,7 +1201,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                 if child_layer.upper() in selected:
                     source = getattr(child, "source_of_copy", None) or child
                     sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _mf("INSERT içindeki {0} nesnesi güvenle dönüştürülemedi", child.dxftype()), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
-            for child in children:
+            for child_index, child in enumerate(children):
+                if child_index % 64 == 0:
+                    check_cancel()
                 if child.dxftype() == "INSERT":
                     nested_layer = insert.dxf.layer if child.dxf.get("layer", "0").upper() == "0" else child.dxf.layer
                     if nested_layer.upper() in selected or block_relevant(child.dxf.name, nested_layer):
@@ -1130,14 +1233,16 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
     # edges): a pair is accepted only when an element label whose section
     # sizes equal the face spacing and length lies beside or between them.
     paired = set()
-    pairs = _acik_cizgi_ciftleri(single_lines, ayar) if single_lines else []
+    pairs = _acik_cizgi_ciftleri(single_lines, ayar, iptal_kontrol) if single_lines else []
     labels = []
     if pairs:
         scale = getattr(ayar, "olcek_modeli", None)
         per_cm = scale.ham_birim_per_cm if scale is not None else None
         if per_cm:
             labels = [(x, y, short * per_cm, long * per_cm, text) for x, y, long, short, text in _perde_etiketleri(msp)]
-    for first, second, points, thickness, length, face_lengths in pairs:
+    for pair_index, (first, second, points, thickness, length, face_lengths) in enumerate(pairs):
+        if pair_index % 32 == 0:
+            check_cancel()
         (ax, ay), (bx, by), _c, (dx, dy) = points
         ux, uy = (bx - ax) / length, (by - ay) / length
         nx, ny = (dx - ax) / thickness, (dy - ay) / thickness
@@ -1145,7 +1250,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         # Both label sizes must agree (thickness = spacing, length = face
         # length): wall tags are written beside the wall, so the lateral
         # window reaches three thicknesses past either face (P054).
-        for x, y, label_width, label_length, text in labels:
+        for label_index, (x, y, label_width, label_length, text) in enumerate(labels):
+            if label_index % 256 == 0:
+                check_cancel()
             along = (x - ax) * ux + (y - ay) * uy
             across = (x - ax) * nx + (y - ay) * ny
             if (abs(label_width - thickness) <= max(ayar.tol_uc, 0.03 * thickness)
@@ -1177,7 +1284,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
     if paired:
         geometries = [(item, entity) for item, entity in geometries if id(item) not in paired]
 
-    for item, _entity in geometries:
+    for item_index, (item, _entity) in enumerate(geometries):
+        if item_index % 64 == 0:
+            check_cancel()
         sonuc.perdeler.append(item)
         if item.eksen is not None and (item.tur == "LINE" or item.geometri_dogrulandi):
             sonuc.eksenler.append(item.eksen)
