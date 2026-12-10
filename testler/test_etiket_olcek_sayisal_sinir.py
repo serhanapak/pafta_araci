@@ -27,10 +27,7 @@ def test_extended_audit_exact_12_to_1_sections_survive_float_rounding(seed):
 
 @pytest.mark.parametrize(
     "seed,expected",
-    # 302428: the nonstandard group lies on a layer without any match at the
-    # suggested scale and is no longer read as evidence (docs §67); 308534:
-    # five positions against forty are reported with the suggestion.
-    [(302428, "ONERI"), (303391, "YETERSIZ"), (308534, "ONERI")],
+    [(302428, "YETERSIZ"), (303391, "YETERSIZ"), (308534, "CELISKILI")],
 )
 def test_product_scale_decision_keeps_the_three_boundary_regressions(seed, expected):
     doc, *_ = scenario_extended(seed)

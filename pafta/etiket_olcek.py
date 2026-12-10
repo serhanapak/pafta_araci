@@ -62,33 +62,6 @@ MIN_ESLESME = 5
 # Labels are searched within this many long-sides of the shape centre.
 _ARAMA_KATSAYISI = 8.0
 _EN_BOY_SINIRI = 12.0
-# A second scale stops the suggestion only when it is supported at
-# MIN_ESLESME positions AND at this share of the suggested scale's positions.
-# Real sheets routinely carry enlarged details and neighbouring labels with
-# the same aspect ratio next to the plan (docs §67); a smaller second group
-# is reported with the suggestion (``rakip``) instead of withdrawing it.
-_RAKIP_ORANI = 0.25
-
-
-def _durdurur(adet: int, lider_adedi: int) -> bool:
-    return adet >= MIN_ESLESME and adet >= _RAKIP_ORANI * lider_adedi
-
-
-def _lider_olcegi_aciklar(cx, cy, uzun, kisa, etiketler, lider) -> bool:
-    """True when a label within the shape's search radius fits it at ``lider``.
-
-    Such a shape has its own label at the suggested scale; a nearer label of a
-    neighbour (a beam label with the same aspect ratio) is not a second scale.
-    """
-    yaricap = _ARAMA_KATSAYISI * uzun
-    for lx, ly, uzun_cm, kisa_cm, _metin in etiketler:
-        if math.dist((cx, cy), (lx, ly)) > yaricap:
-            continue
-        r1, r2 = uzun_cm / uzun, kisa_cm / kisa
-        if (abs(r1 - r2) / max(r1, r2) <= _ORAN_TOLERANSI
-                and abs((r1 + r2) / 2 - lider) / lider <= _ORAN_TOLERANSI):
-            return True
-    return False
 
 
 @dataclass(frozen=True)
@@ -243,22 +216,6 @@ def _desteklenmeyen_kapali_olcek_destegi(msp) -> int:
 
 
 def _desteklenmeyen_destek(sekiller, etiketler) -> int:
-    return _desteklenmeyen_kume(sekiller, etiketler)[0]
-
-
-def _desteklenmeyen_kume(sekiller, etiketler, lider=None, lider_boyutlari=frozenset(), lider_katmanlari=None):
-    """Largest group of shapes at one nonstandard scale: (count, cm per unit).
-
-    With a suggested scale ``lider`` three kinds of shape are not evidence of
-    another scale: one whose own label fits the suggested scale, one too large
-    to be a section at the suggested scale (sheet frames reach
-    far labels because the search radius grows with the shape), and one drawn
-    larger than the suggested scale whose label states a section size the
-    suggested shapes also carry (that element's enlarged detail). With
-    ``lider_katmanlari`` only shapes on a layer that also matched at the
-    suggested scale count: door and window tags ("P9 90/80") next to glass,
-    plaster or furniture outlines are not structural sections at any scale.
-    """
     gorunus = {}
     adaylar = []
     for katman, _tur, x0, y0, x1, y1, kenarlar, _referans in sekiller:
@@ -266,11 +223,9 @@ def _desteklenmeyen_kume(sekiller, etiketler, lider=None, lider_boyutlari=frozen
             continue
         if _gorunus_katmani_mi(katman, gorunus):
             continue
-        if lider_katmanlari is not None and katman not in lider_katmanlari:
-            continue
         adaylar.append(((x0 + x1) / 2, (y0 + y1) / 2, max(kenarlar), min(kenarlar)))
     if not adaylar or not etiketler:
-        return 0, None
+        return 0
 
     # The grid only narrows which labels are tested; the distance and ratio
     # tests are unchanged, so the count equals a scan of every label.
@@ -289,7 +244,7 @@ def _desteklenmeyen_kume(sekiller, etiketler, lider=None, lider_boyutlari=frozen
             r1, r2 = uzun_cm / uzun, kisa_cm / kisa
             if abs(r1 - r2) / max(r1, r2) > _ORAN_TOLERANSI:
                 continue
-            aday = (uzaklik, (r1 + r2) / 2, metin, uzun_cm, kisa_cm, lx, ly)
+            aday = (uzaklik, (r1 + r2) / 2, metin)
             if en_yakin is None or aday < en_yakin:
                 en_yakin = aday
         if en_yakin is None:
@@ -297,39 +252,23 @@ def _desteklenmeyen_kume(sekiller, etiketler, lider=None, lider_boyutlari=frozen
         oran = en_yakin[1]
         if _standart_olcege_oturt(oran) is not None:
             continue
-        if lider is not None:
-            if uzun * lider > _KESIT_CM[1]:
-                continue
-            if oran < lider and (en_yakin[3], en_yakin[4]) in lider_boyutlari:
-                continue
-            if _lider_olcegi_aciklar(cx, cy, uzun, kisa, etiketler, lider):
-                continue
         anahtar = (round(cx, 9), round(cy, 9))
-        gozlemler.setdefault(anahtar, []).append((oran, en_yakin[5], en_yakin[6]))
+        gozlemler.setdefault(anahtar, []).append(oran)
 
     tekil = []
     for oranlar in gozlemler.values():
         oranlar.sort()
         tekil.append(oranlar[len(oranlar) // 2])
     kumeler = []
-    for gozlem in sorted(tekil):
+    for oran in sorted(tekil):
         for kume in kumeler:
-            merkez = sorted(kume)[len(kume) // 2][0]
-            if abs(gozlem[0] - merkez) / merkez <= _ORAN_TOLERANSI:
-                kume.append(gozlem)
+            merkez = sorted(kume)[len(kume) // 2]
+            if abs(oran - merkez) / merkez <= _ORAN_TOLERANSI:
+                kume.append(oran)
                 break
         else:
-            kumeler.append([gozlem])
-    if not kumeler:
-        return 0, None
-
-    # One label read against several shapes is one statement, not several:
-    # a group is as large as its distinct positions and its distinct labels.
-    def bagimsiz(kume):
-        return min(len(kume), len({(lx, ly) for _oran, lx, ly in kume}))
-
-    en_buyuk = max(kumeler, key=bagimsiz)
-    return bagimsiz(en_buyuk), sorted(en_buyuk)[len(en_buyuk) // 2][0]
+            kumeler.append([oran])
+    return max(map(len, kumeler), default=0)
 
 
 def _cizgi_sekilleri(msp):
@@ -393,41 +332,29 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     etiketler = list(_etiketler(msp))
     kapali_sekiller = list(_sekiller(msp))
     kapali_eslesmeler = _eslesmeleri_bul(kapali_sekiller, etiketler)
-    kapali = _karar(kapali_eslesmeler, etiketler)
+    kapali = _karar(kapali_eslesmeler)
     if kapali.durum == "CELISKILI":
         return kapali
 
-    def desteklenmeyen(lider, eslesmeler):
-        boyutlar = frozenset((e.uzun_cm, e.kisa_cm) for e in lider.eslesmeler)
-        katmanlar = frozenset(e.katman for e in eslesmeler if e.cm_per_birim == lider.cm_per_birim)
-        return _desteklenmeyen_kume(kapali_sekiller, etiketler, lider.cm_per_birim, boyutlar, katmanlar)
-
-    def uyariyla(lider, destek, oran):
-        # Below the stop threshold the second group travels with the suggestion.
-        if destek >= MIN_ESLESME:
-            lider = replace(lider, rakip=lider.rakip + (("", oran, destek),))
-        return _tekrarlari_tekillestir(lider)
-
+    destek = _desteklenmeyen_destek(kapali_sekiller, etiketler)
     if kapali.durum == "ONERI":
-        destek, oran = desteklenmeyen(kapali, kapali_eslesmeler)
-        if _durdurur(destek, kapali.eslesme_adedi):
+        if destek >= MIN_ESLESME:
             return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=destek)
         cizgi_eslesmeler = _eslesmeleri_bul(_cizgi_sekilleri(msp), etiketler)
         return (_capraz_temsil_celiskisi(kapali, kapali_eslesmeler, cizgi_eslesmeler, cizgi_detayi_ayikla=True)
-                or uyariyla(kapali, destek, oran))
+                or _tekrarlari_tekillestir(kapali))
 
     # LINE rectangles remain a fallback: when closed shapes already support a
     # scale, independent LINE groups may be enlarged section details. The
     # fallback cannot override a closed-geometry conflict, and repeated
     # unsupported closed evidence blocks a LINE-derived global suggestion.
     cizgi_eslesmeler = _eslesmeleri_bul(_cizgi_sekilleri(msp), etiketler)
-    cizgi = _karar(cizgi_eslesmeler, etiketler)
+    cizgi = _karar(cizgi_eslesmeler)
     if cizgi.durum == "ONERI":
-        destek, oran = desteklenmeyen(cizgi, cizgi_eslesmeler + kapali_eslesmeler)
-        if _durdurur(destek, cizgi.eslesme_adedi):
+        if destek >= MIN_ESLESME:
             return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=destek)
         return (_capraz_temsil_celiskisi(cizgi, cizgi_eslesmeler, kapali_eslesmeler, cizgi_detayi_ayikla=False)
-                or uyariyla(cizgi, destek, oran))
+                or _tekrarlari_tekillestir(cizgi))
     return cizgi if cizgi.durum != "YETERSIZ" else kapali
 
 
@@ -502,7 +429,7 @@ def _capraz_temsil_celiskisi(lider, lider_eslesmeleri, diger_eslesmeler, *, cizg
 
     rakip = sorted(
         ((katmanlar[s].most_common(1)[0][0][0], s, len(k))
-         for s, k in konumlar.items() if _durdurur(len(k), lider.eslesme_adedi)),
+         for s, k in konumlar.items() if len(k) >= MIN_ESLESME),
         key=lambda r: (-r[2], r[1], r[0]))
     if not rakip:
         return None
@@ -597,7 +524,7 @@ def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
     return eslesmeler
 
 
-def _karar(eslesmeler, etiketler=()) -> EtiketOlcekOnerisi:
+def _karar(eslesmeler) -> EtiketOlcekOnerisi:
     """ONERI, CELISKILI or YETERSIZ from the label matches of one representation."""
     # A pline and a hatch drawn on the same column are one observation.
     konum_olcek = {}
@@ -612,37 +539,12 @@ def _karar(eslesmeler, etiketler=()) -> EtiketOlcekOnerisi:
     # its group is smaller. Population majority cannot identify which group
     # is the main plan, so retain the conflict and require the existing user
     # calibration flow to stop until the drawing is disambiguated.
-    # Positions that are not independent evidence of another scale: the shape
-    # has its own label at the leading scale, or it is the enlarged detail of
-    # a section size the leading shapes also carry (docs §67).
-    lider_boyutlari = {(e.uzun_cm, e.kisa_cm) for e in eslesmeler if e.cm_per_birim == en_iyi}
-    rakip_konumlari = defaultdict(set)
-    ham_konumlar = defaultdict(set)
-    for e in eslesmeler:
-        if e.cm_per_birim == en_iyi or en_iyi in konum_olcek[_konum(e)]:
-            continue
-        ham_konumlar[e.cm_per_birim].add(_konum(e))
-        if e.cm_per_birim < en_iyi and (e.uzun_cm, e.kisa_cm) in lider_boyutlari:
-            continue
-        if etiketler and _lider_olcegi_aciklar(
-                (e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2,
-                max(e.kenarlar), min(e.kenarlar), etiketler, en_iyi):
-            continue
-        rakip_konumlari[e.cm_per_birim].add(_konum(e))
-    def gruplar(konumlar_sozlugu):
-        return tuple(
-            (k, s, len(konumlar))
-            for s, konumlar in sorted(konumlar_sozlugu.items(), key=lambda item: (-len(item[1]), item[0]))
-            if len(konumlar) >= MIN_ESLESME
-            for (k, _t), _n in Counter((e.katman, e.tur) for e in eslesmeler if e.cm_per_birim == s).most_common(1)
-        )
-
-    rakip = gruplar(rakip_konumlari)
-    if any(_durdurur(n, adet) for _k, _s, n in rakip):
+    rakip = tuple(
+        (k, s, n) for s, n in digerleri if n >= MIN_ESLESME
+        for (k, _t), _n in Counter((e.katman, e.tur) for e in eslesmeler if e.cm_per_birim == s).most_common(1)
+    )
+    if rakip:
         return EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=adet, rakip=rakip)
-    # Every other scale seen at MIN_ESLESME positions travels with the
-    # suggestion as a notice, including the groups judged to be details.
-    rakip = gruplar(ham_konumlar)
 
     # Prefer a named layer over "0" and outlines over fills when counts tie
     # closely: layer "0" often holds fills of every kind, not only columns.
@@ -652,7 +554,7 @@ def _karar(eslesmeler, etiketler=()) -> EtiketOlcekOnerisi:
 
     (kolon_katmani, _tur), _ = max(katman_sayisi.items(), key=tercih)
     secilen = tuple(e for e in eslesmeler if e.cm_per_birim == en_iyi and e.katman == kolon_katmani)
-    return EtiketOlcekOnerisi("ONERI", en_iyi, kolon_katmani, adet, secilen, rakip)
+    return EtiketOlcekOnerisi("ONERI", en_iyi, kolon_katmani, adet, secilen)
 
 
 def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonReferansi]:
