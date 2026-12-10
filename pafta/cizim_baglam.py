@@ -171,6 +171,8 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None, baslik: 
     """
     msp = doc.modelspace()
     parcalar = None
+    if kume_sonucu is None and not _kutu_olabilir(msp, baslik):
+        return []
     if kume_sonucu is None:
         from pafta.cizim_kume import cizim_parcalari
         parcalar = cizim_parcalari(doc)     # read once for both divisions
@@ -215,6 +217,26 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None, baslik: 
                     min(k[1] for k in uyan) - pay, min(k[2] for k in uyan) - pay,
                     max(k[1] for k in uyan) + pay, max(k[2] for k in uyan) + pay, "KOT", n, a, float(aci)))
     return bolgeler
+
+
+def _kutu_olabilir(msp, baslik: bool) -> bool:
+    """False only where no box can come out, whatever the clustering finds.
+
+    A level box needs KOT_EN_AZ_DEGER distinct level values on the sheet; a
+    title box needs a title naming an elevation or a section. Both are read
+    from the texts alone, so a sheet with neither skips reading and
+    clustering every ink piece (5-7 s on the heaviest sheets, docs section 78).
+    """
+    try:
+        if len({round(k[0], 3) for k in _kot_yazilari(msp)}) >= KOT_EN_AZ_DEGER:
+            return True
+        if not baslik:
+            return False
+        from pafta.plan_bolge import _basliklar, _sade
+        return any(any(w in _sade(metin) for w in GORUNUS_KESIT_KELIMELERI)
+                   for _x, _y, _h, metin, _tur in _basliklar(msp))
+    except Exception:  # noqa: BLE001 - when in doubt, do the full search
+        return True
 
 
 def _baslik_celiskilerini_isaretle(msp, bolgeler) -> None:

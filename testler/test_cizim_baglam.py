@@ -233,3 +233,31 @@ def test_stair_levels_in_a_plan_are_not_a_ladder():
     for v, y in ((1.41, 100.0), (1.56, 115.0), (3.35, 303.0), (3.50, 318.0)):
         msp.add_text(f"{v:+.2f}", dxfattribs={"insert": (300.0, y), "height": ra.YAZI})
     assert [b for b in dusey_gorunus_bolgeleri(doc) if b.kanit == "KOT"] == []
+
+
+def test_on_kosul_kutu_cikabilecek_cizimi_elemez():
+    """The cheap precondition may only say "no box possible" where the full search finds none (docs §78)."""
+    import random
+    import ezdxf
+    from pafta import cizim_baglam as cb
+    rng = random.Random(7)
+    for deneme in range(60):
+        doc = ezdxf.new("R2010")
+        msp = doc.modelspace()
+        for i in range(rng.randint(0, 8)):       # level marks, sometimes a ladder
+            msp.add_text(f"{rng.choice(('+', '-', ''))}{rng.choice((0.0, 3.0, 6.0, 9.0, 12.0, 15.0)):.2f}",
+                         dxfattribs={"insert": (rng.uniform(0, 50), 300 * i + rng.uniform(0, 5)), "height": 12})
+        for i in range(rng.randint(0, 3)):
+            msp.add_text(rng.choice(("A-A KESITI", "ON GORUNUS", "ZEMIN KAT KALIP PLANI", "SECTION B-B", "DETAY 1")),
+                         dxfattribs={"insert": (1000 * i, -200), "height": 25})
+        for i in range(40):
+            x, y = rng.uniform(0, 3000), rng.uniform(0, 3000)
+            msp.add_line((x, y), (x + rng.uniform(10, 400), y))
+        for baslik in (True, False):
+            asil = cb._kutu_olabilir
+            cb._kutu_olabilir = lambda *_a: True           # the full search, always
+            try:
+                tam = cb.dusey_gorunus_bolgeleri(doc, baslik=baslik)
+            finally:
+                cb._kutu_olabilir = asil
+            assert cb.dusey_gorunus_bolgeleri(doc, baslik=baslik) == tam, deneme
