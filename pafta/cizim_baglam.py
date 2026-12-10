@@ -162,13 +162,17 @@ def _dogrular(kotlar):
 def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[DuseyGorunusBolgesi]:
     """Boxes of the sheet that hold a vertical view, with the evidence for each."""
     msp = doc.modelspace()
-    sonuc = kume_sonucu or cizim_kumelerini_bul(doc)
+    parcalar = None
+    if kume_sonucu is None:
+        from pafta.cizim_kume import cizim_parcalari
+        parcalar = cizim_parcalari(doc)     # read once for both divisions
+    sonuc = kume_sonucu or cizim_kumelerini_bul(doc, parcalar=parcalar)
     bolgeler: list[DuseyGorunusBolgesi] = []
     # TITLE: only where the sheet has such titles at all, on the finer division.
     if any(yalniz_gorunus_ya_da_kesit(k) or k.tur == "KARISIK" or
            (k.tur == "DIGER" and any(any(w in _sade_guvenli(m) for w in GORUNUS_KESIT_KELIMELERI) for m, _t in k.basliklar))
            for k in sonuc.kumeler):
-        ince = cizim_kumelerini_bul(doc, hucre=sonuc.hucre, uzun_parca=BASLIK_INCE_UZUN_PARCA_HUCRE)
+        ince = cizim_kumelerini_bul(doc, hucre=sonuc.hucre, uzun_parca=BASLIK_INCE_UZUN_PARCA_HUCRE, parcalar=parcalar)
         try:
             from pafta.plan_bolge import _basliklar
             plan_basliklari = [(x, y) for x, y, _h, _metin, tur in _basliklar(msp) if tur not in (None, "DIGER")]
