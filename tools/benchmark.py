@@ -29,6 +29,7 @@ import argparse
 import gc
 import json
 import math
+import os
 import sys
 import tempfile
 import time
@@ -40,7 +41,8 @@ except ImportError:  # Windows has no Unix resource module; peak memory is then 
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+# SCA_AGAC: measure another checkout's engine with this tool (old/new comparison).
+ROOT = Path(os.environ.get("SCA_AGAC") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT))
 
 import ezdxf  # noqa: E402
@@ -165,7 +167,20 @@ def calistir(args):
 
     roles = {"KOLON": args.kolon, "KIRIS": args.kiris, "PERDE": args.perde or [], "AKS": args.aks or []}
     t0 = time.perf_counter()
-    with KatPaftasi(clean, secimler=roles, birim_zorla=args.birim, analiz_bolgesi=region) as kp:
+    olcek = {}
+    if args.etiket_olcegi:
+        # What a user gets by accepting the engine's label-scale suggestion; a wrong or missing
+        # suggestion is part of the measured result, never replaced by a hand-given unit.
+        from pafta.etiket_olcek import etiket_olcek_onerisi, kalibrasyon_referanslari
+        from pafta.kalibrasyon import kalibrasyon_hesapla
+        oneri = etiket_olcek_onerisi(ezdxf.readfile(clean))
+        if oneri.durum != "ONERI":
+            raise SystemExit(f"Etiket ölçeği önerisi yok (durum: {oneri.durum}); ölçüm yapılmadı.")
+        olcek = {"kalibrasyon_sonucu": kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")}
+        args.birim = f"etiket ölçeği {oneri.cm_per_birim:g} cm/birim ({oneri.eslesme_adedi} eşleşme)"
+    else:
+        olcek = {"birim_zorla": args.birim}
+    with KatPaftasi(clean, secimler=roles, analiz_bolgesi=region, **olcek) as kp:
         rapor = kp.temizle(work / "cikti.dxf").to_dict()
         ham_per_cm = kp.ayar.olcek_modeli.ham_birim_per_cm
     sure = time.perf_counter() - t0
@@ -224,7 +239,11 @@ def calistir(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("gt")
-    ap.add_argument("--birim", choices=["mm", "cm", "m"], required=True)
+    birim = ap.add_mutually_exclusive_group(required=True)
+    birim.add_argument("--birim", choices=["mm", "cm", "m"])
+    birim.add_argument("--etiket-olcegi", action="store_true",
+                       help="take the scale from the drawing's own section labels (paper-scale sheets, "
+                            "e.g. 1/50 in paper metres); stops if the engine gives no single suggestion")
     ap.add_argument("--kolon", nargs="+", required=True)
     ap.add_argument("--kiris", nargs="+", required=True)
     ap.add_argument("--perde", nargs="*")
