@@ -27,6 +27,7 @@ import math
 import statistics
 
 from ezdxf import bbox as ezbbox
+from pafta.geometri import blok_olaylari, kaynak_geometrisi, ortak_sinir_kutusu
 
 # Cell edge in median text heights. Text of about 3 mm on paper gives a cell
 # of about 2 cm: narrower than the white band left between two drawings,
@@ -105,7 +106,14 @@ def _kutu_parcalari(b):
     return [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
 
 
-def _parcalar(e, cache, butce, derinlik=0):
+def _kutu_al(e, cache, geo):
+    """The entity's fast box; from the shared source table where there is one."""
+    if geo is not None:
+        return ortak_sinir_kutusu(e, geo)
+    return ezbbox.extents([e], fast=True, cache=cache)
+
+
+def _parcalar(e, cache, butce, derinlik=0, geo=None):
     """Line pieces (or single points) that stand for an entity's ink."""
     t = e.dxftype()
     try:
@@ -127,13 +135,13 @@ def _parcalar(e, cache, butce, derinlik=0):
             yield (p.x, p.y), (p.x + uzunluk * math.cos(aci), p.y + uzunluk * math.sin(aci))
         elif t == "INSERT":
             if derinlik < 4 and butce[0] > 0:
-                for v in e.virtual_entities():
+                for v in blok_olaylari(e, geo):
                     butce[0] -= 1
                     if butce[0] <= 0:
                         break
-                    yield from _parcalar(v, cache, butce, derinlik + 1)
+                    yield from _parcalar(v, cache, butce, derinlik + 1, geo)
             else:
-                b = ezbbox.extents([e], fast=True, cache=cache)
+                b = _kutu_al(e, cache, geo)
                 if b.has_data:
                     yield from _kutu_parcalari(b)
         elif t == "DIMENSION":
@@ -144,7 +152,7 @@ def _parcalar(e, cache, butce, derinlik=0):
         elif t in ("XLINE", "RAY", "VIEWPORT", "IMAGE", "WIPEOUT"):
             return
         else:
-            b = ezbbox.extents([e], fast=True, cache=cache)
+            b = _kutu_al(e, cache, geo)
             if b.has_data:
                 yield from _kutu_parcalari(b)
     except Exception:  # noqa: BLE001 - an unreadable entity is no ink
@@ -161,8 +169,9 @@ def cizim_parcalari(doc):
     duz = array("d")
     cache = ezbbox.Cache()
     butce = [_BLOK_YAPRAK_BUTCESI]
+    geo = kaynak_geometrisi(doc)
     for e in doc.modelspace():
-        for (ax, ay), (bx, by) in _parcalar(e, cache, butce):
+        for (ax, ay), (bx, by) in _parcalar(e, cache, butce, 0, geo):
             if all(map(math.isfinite, (ax, ay, bx, by))):
                 duz.extend((ax, ay, bx, by))
     return duz

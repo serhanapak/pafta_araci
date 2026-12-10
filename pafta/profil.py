@@ -18,7 +18,7 @@ from pafta.baglam import (
     dimension_scale_contexts, normalize_source_text,
     section_direction_marker_evidence, source_text_context,
 )
-from pafta.geometri import metin_wcs_noktasi, segment_poligon_mesafesi
+from pafta.geometri import blok_olaylari, kaynak_geometrisi, metin_wcs_noktasi, ortak_sinir_kutusu, segment_poligon_mesafesi
 from pafta.hata import Bulgu
 from pafta.dil import _m, _mf
 
@@ -39,7 +39,7 @@ _REVIEW_ONLY_ROLE_TYPES = {
 }
 
 
-def _extent(entity):
+def _extent(entity, geo=None):
     try:
         if entity.dxftype() == "LINE":
             # Same floats ezdxf returns for a line (min/max of its two end
@@ -49,7 +49,7 @@ def _extent(entity):
             result = (float(min(a.x, b.x)), float(min(a.y, b.y)),
                       float(max(a.x, b.x)), float(max(a.y, b.y)))
             return result if all(math.isfinite(x) for x in result) else None
-        value = bbox.extents([entity], fast=True)
+        value = ortak_sinir_kutusu(entity, geo)
         if not value.has_data:
             return None
         result = tuple(float(x) for x in (
@@ -105,6 +105,8 @@ def _entity_occurrences(doc):
     except (AttributeError, TypeError):
         return
 
+    geo = kaynak_geometrisi(doc)
+
     def visit(entity, inherited_layer=None, chain=(), depth=0, stack=()):
         typ = entity.dxftype()
         layer = str(entity.dxf.get("layer", inherited_layer or "0"))
@@ -125,7 +127,7 @@ def _entity_occurrences(doc):
             placements = list(entity.multi_insert()) if entity.mcount > 1 else [entity]
             next_chain = chain + ((handle,) if handle else ())
             for placement in placements:
-                virtual_children = list(placement.virtual_entities())
+                virtual_children = list(blok_olaylari(placement, geo))
                 for virtual in virtual_children:
                     source_child = virtual.origin_of_copy
                     if source_child is not None:
@@ -491,6 +493,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
     Very long entities are retained as bridge observations but do not join two
     otherwise separate groups by their midpoint.
     """
+    geo = kaynak_geometrisi(doc)
     try:
         modelspace = doc.modelspace()
     except (AttributeError, TypeError):
@@ -507,7 +510,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
         # computed below, and only for a text that would be recorded (the
         # box of a text is the costliest one: 39 840 texts, 1.2 s on G02).
         yazi = kind in {"TEXT", "MTEXT"} and kind not in _GEOMETRY_TYPES
-        extent = None if yazi else _extent(entity)
+        extent = None if yazi else _extent(entity, geo)
         if extent is None and not yazi:
             continue
         layer = str(entity.dxf.get("layer", "0"))
@@ -526,10 +529,10 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                 label_match = re.match(r"^\s*(KZ|MK|K|SZ|S|P)\s*[-–]?\s*(\d+)(?:\b|\s|\()", normalized)
             except Exception:
                 # A text without a box used to be skipped before it was read.
-                if _extent(entity) is None:
+                if _extent(entity, geo) is None:
                     continue
                 raise
-            if (label_match or context) and _extent(entity) is None:
+            if (label_match or context) and _extent(entity, geo) is None:
                 continue
             if label_match:
                 family = "BEAM" if label_match.group(1) in {"K", "KZ", "MK"} else "VERTICAL"
@@ -1365,6 +1368,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
     separate from in-region misses. Explicit user role selections are reported
     as classification context, not as a physical truth label.
     """
+    geo = kaynak_geometrisi(doc)
     selected_roles = {str(key).upper(): value for key, value in (selected_roles or {}).items()}
     role_layers = {
         "KOLON": list(report.katmanlar.get("KOLON", ()) or ()),
@@ -1451,7 +1455,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
             context = source_text_context(raw_text)
             if context:
                 context_counts[context] += 1
-                if region is None or _region_relation(_extent(entity), region) != "BOLGE_DISI":
+                if region is None or _region_relation(_extent(entity, geo), region) != "BOLGE_DISI":
                     annotation = _context_annotation_record(
                         entity, layer, handle, insert_chain, context, raw_text
                     )
@@ -1466,7 +1470,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         if typ not in _GEOMETRY_TYPES:
             continue
         renderable_geometry_count += 1
-        extent = _extent(entity)
+        extent = _extent(entity, geo)
         relation = _region_relation(extent, region)
         if relation in ("TAM_ICERIDE", "BOLGE_SINIRINI_KESIYOR", "BOLGE_YOK"):
             in_region_geometry_count += 1

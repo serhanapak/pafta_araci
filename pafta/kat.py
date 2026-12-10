@@ -1394,6 +1394,14 @@ class KatPaftasi:
         if self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi:
             if katmanlar is None:
                 katmanlar = self._katman_tani().katmanlar
+            # From here on the source document is only read (the analysis works on
+            # the isolated copy): block expansions and boxes of its entities are
+            # shared between the region builder, the profile and the clustering.
+            # Not for a document the caller shares and keeps (the GUI's display
+            # copy): its lifetime is not this analysis.
+            if kaynak_belge is None:
+                from pafta.geometri import kaynak_geometrisini_ac
+                kaynak_geometrisini_ac(self.doc)
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
                 self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar,
                 iptal_kontrol=self.iptal_kontrol,

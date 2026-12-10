@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 import ezdxf
 from ezdxf import bbox
+from pafta.geometri import blok_olaylari, kaynak_geometrisi, ortak_sinir_kutusu
 from ezdxf.addons import Importer
 from pafta.dil import _m, _mf
 from pafta.hata import AnalizIptalEdildi
@@ -17,7 +18,7 @@ AZAMI_INSERT_DERINLIGI = 16
 
 
 def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
-                   skipped, discard, depth=0, annotation_out=None, iptal_kontrol=None):
+                   skipped, discard, depth=0, annotation_out=None, iptal_kontrol=None, geo=None):
     """Expand an INSERT to WCS leaf entities, resolving nested INSERTs.
 
     Appends ``(leaf, effective_layer, nested_chain, non_uniform)``. Layer ``0``
@@ -52,7 +53,7 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
             except Exception:
                 discard(attrib, "insert_donusumu_desteklenmiyor", chain)
 
-    for child_index, child in enumerate(ref.virtual_entities(skipped_entity_callback=skipped)):
+    for child_index, child in enumerate(blok_olaylari(ref, geo, skipped)):
         if child_index % 64 == 0:
             _iptal_kontrol_et(iptal_kontrol)
         layer = child.dxf.layer if child.dxf.layer != "0" else parent_layer
@@ -81,7 +82,7 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
         for nested in refs:
             _yapraklari_ac(nested, layer, (*chain, handle), nested_non_uniform,
                            (*name_stack, name), out, skipped, discard, depth + 1,
-                           annotation_out=annotation_out, iptal_kontrol=iptal_kontrol)
+                           annotation_out=annotation_out, iptal_kontrol=iptal_kontrol, geo=geo)
 
 
 def _iptal_kontrol_et(iptal_kontrol):
@@ -322,6 +323,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
     """Tam içerme: kesişen, hesaplanamayan ve desteklenmeyen nesneler dışlanır."""
     _iptal_kontrol_et(iptal_kontrol)
     xmin, ymin, xmax, ymax = bolge
+    geo = kaynak_geometrisi(doc)    # shared expansions and boxes, if the caller opened the table
     target = ezdxf.new(doc.dxfversion if doc.dxfversion >= "AC1015" else "AC1015")
     handle_uzayini_ayir(doc, target)
     target._bolge_kaynak_handle = {}
@@ -408,7 +410,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 lo = _Nokta(min(s.x, t.x), min(s.y, t.y))
                 hi = _Nokta(max(s.x, t.x), max(s.y, t.y))
             else:
-                bounds = bbox.extents([entity], fast=True)
+                bounds = ortak_sinir_kutusu(entity, geo)
                 if not bounds.has_data:
                     raise ValueError(_m("sınır yok"))
                 lo, hi = bounds.extmin, bounds.extmax
@@ -577,7 +579,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 _yapraklari_ac(ref, str(entity.dxf.layer), (), non_uniform,
                                (str(entity.dxf.name),), leaves, skipped,
                                lambda e, reason, zincir: discard(e, reason, entity, placement),
-                               annotation_out=attributes, iptal_kontrol=iptal_kontrol)
+                               annotation_out=attributes, iptal_kontrol=iptal_kontrol, geo=geo)
             except AnalizIptalEdildi:
                 raise
             except Exception:

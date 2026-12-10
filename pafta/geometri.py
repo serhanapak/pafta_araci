@@ -719,3 +719,87 @@ def esik_altinda(deger, esik):
     """
     return deger < esik - max(abs(esik) * ESIK_BAGIL_TOLERANSI, 1e-12)
 
+
+
+KAYNAK_GEOMETRI_ADI = "_sca_kaynak_geometrisi"
+
+
+class KaynakGeometri:
+    """Shared, read-only geometry of one source drawing (docs section 79).
+
+    The region builder, the regional profile and the drawing clustering each
+    expanded the same block references and computed the same boxes. Here a
+    reference is expanded once and every consumer receives the same child
+    objects, so a box computed for one is found again by the next. Nothing
+    in the table is ever changed by a consumer: they copy before they edit.
+    """
+
+    __slots__ = ("blok", "kutu", "canli")
+
+    def __init__(self):
+        self.blok = {}      # id(reference) -> (reference, events)
+        self.kutu = {}      # id(entity) -> ezdxf BoundingBox
+        self.canli = set()  # ids of cached children: kept alive by ``blok``
+
+
+def kaynak_geometrisini_ac(doc) -> None:
+    """Attach the table to a source document the analysis only reads from now on."""
+    try:
+        if getattr(doc, KAYNAK_GEOMETRI_ADI, None) is None:
+            setattr(doc, KAYNAK_GEOMETRI_ADI, KaynakGeometri())
+    except (AttributeError, TypeError):
+        pass
+
+
+def kaynak_geometrisi(doc):
+    """The table of ``doc`` (or of the document a source view wraps), or None."""
+    return getattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None)
+
+
+def _paylasilabilir(geo, entity) -> bool:
+    # A database entity lives as long as its document; a virtual one only if
+    # the table itself holds it. Anything else could be freed and its id reused.
+    return geo is not None and (not entity.is_virtual or id(entity) in geo.canli)
+
+
+def blok_olaylari(ref, geo, skipped=None):
+    """Children of a block reference in ezdxf's own order.
+
+    Yields the child entities; ``skipped(entity, reason)`` is called at the
+    place ezdxf reports an entity it cannot transform, exactly as
+    ``ref.virtual_entities(skipped_entity_callback=skipped)`` does. With a
+    table the expansion is done once per reference and replayed afterwards.
+    An expansion that raises is not stored: the caller gets ezdxf's own
+    generator and meets the same error at the same child.
+    """
+    if not _paylasilabilir(geo, ref):
+        yield from ref.virtual_entities(skipped_entity_callback=skipped)
+        return
+    kayit = geo.blok.get(id(ref))
+    if kayit is None:
+        olaylar = []
+        try:
+            for cocuk in ref.virtual_entities(
+                    skipped_entity_callback=lambda e, neden: olaylar.append((False, e, neden))):
+                olaylar.append((True, cocuk, None))
+        except Exception:  # noqa: BLE001 - replay through ezdxf itself
+            yield from ref.virtual_entities(skipped_entity_callback=skipped)
+            return
+        kayit = geo.blok[id(ref)] = (ref, olaylar)
+        geo.canli.update(id(e) for cocuk_mu, e, _n in olaylar if cocuk_mu)
+    for cocuk_mu, e, neden in kayit[1]:
+        if cocuk_mu:
+            yield e
+        elif skipped is not None:
+            skipped(e, neden)
+
+
+def ortak_sinir_kutusu(entity, geo):
+    """``ezdxf.bbox.extents([entity], fast=True)``, computed once for a shared entity."""
+    from ezdxf import bbox
+    if not _paylasilabilir(geo, entity):
+        return bbox.extents([entity], fast=True)
+    kutu = geo.kutu.get(id(entity))
+    if kutu is None:
+        kutu = geo.kutu[id(entity)] = bbox.extents([entity], fast=True)
+    return kutu
