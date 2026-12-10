@@ -168,7 +168,7 @@ def calistir(args):
     roles = {"KOLON": args.kolon, "KIRIS": args.kiris, "PERDE": args.perde or [], "AKS": args.aks or []}
     t0 = time.perf_counter()
     olcek = {}
-    if args.etiket_olcegi:
+    if getattr(args, "etiket_olcegi", False):
         # What a user gets by accepting the engine's label-scale suggestion; a wrong or missing
         # suggestion is part of the measured result, never replaced by a hand-given unit.
         from pafta.etiket_olcek import etiket_olcek_onerisi, kalibrasyon_referanslari
