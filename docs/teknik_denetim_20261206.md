@@ -3589,3 +3589,49 @@ Kapananlar: a1, a2, b1, b2, b3, b5, b6, b7, b8. b3 durumu ezdxf'in kendi fonksiy
 | 7 | `ab3b985` | 11 paftada rapor SHA eşitliği + bölge belgesi süresi |
 
 Her adım ayrı koşulur; açıklanamayan fark o commit'i geri aldırır.
+
+## §86 Davranış koruyan iki değişikliğin 11 paftada doğrulanması (2026-12-11)
+
+Araç: `esit_kos.py` (tam rapor JSON özeti) + `/usr/bin/time -l` (tepe bellek) + kaynak dosyanın koşu öncesi/sonrası SHA-256'sı; paftalar tek tek, `nice -n 19`, önce eski sonra yeni ağaç. Her ölçüm TEK koşudur: süre ve bellek farkları yön gösterir, kesin değer değildir.
+
+### 86.1 `e79aceb` (eski) ↔ `91bd9b4` (önbellek deposu, yazı tablosu, dönüşüm yeniden kullanımı)
+
+| Pafta | Rapor | Süre eski → yeni (s) | Tepe bellek eski → yeni (MB) | Kaynak |
+|---|---|---|---|---|
+| P001 | aynı | 1.4 → 1.3 | 261 → 282 | değişmedi |
+| P013 | aynı | 2.9 → 3.1 | 474 → 474 | değişmedi |
+| G16 | aynı | 17.7 → 16.5 | 905 → 871 | değişmedi |
+| P047 | aynı | 0.6 → 0.6 | 250 → 250 | değişmedi |
+| P091 | aynı | 3.0 → 2.8 | 684 → 685 | değişmedi |
+| G01 | aynı | 32.0 → 28.9 | 1104 → 1109 | değişmedi |
+| G06 | aynı | 58.7 → 53.0 | 1689 → 1707 | değişmedi |
+| P073 | aynı | 61.9 → 58.8 | 1733 → 1732 | değişmedi |
+| G04 | aynı | 75.5 → 68.3 | 1778 → 1817 | değişmedi |
+| P105 | aynı | 61.0 → 58.5 | 1818 → 1678 | değişmedi |
+| G02 | aynı | 71.3 → 68.3 | 2084 → 1857 | değişmedi |
+
+11/11 rapor aynı, 22/22 koşuda kaynak dosya değişmedi. Analiz süresi toplamı 386,0 → 360,1 s (−%6,7). Tepe bellek en yüksek değer 2.084 → 1.857 MB (G02); G04 ve G06'da biraz arttı.
+
+### 86.2 `92c1aa2` (eski) ↔ `ab3b985` (yalın kopya)
+
+| Pafta | Rapor | Süre eski → yeni (s) | Tepe bellek eski → yeni (MB) | Kaynak |
+|---|---|---|---|---|
+| P001 | aynı | 1.3 → 1.3 | 282 → 282 | değişmedi |
+| P013 | aynı | 2.8 → 2.8 | 477 → 474 | değişmedi |
+| G16 | aynı | 16.1 → 15.7 | 898 → 897 | değişmedi |
+| P047 | aynı | 0.6 → 0.6 | 253 → 253 | değişmedi |
+| P091 | aynı | 2.7 → 2.7 | 686 → 685 | değişmedi |
+| G01 | aynı | 28.4 → 26.5 | 1108 → 1105 | değişmedi |
+| G06 | aynı | 52.5 → 52.2 | 1622 → 1619 | değişmedi |
+| P073 | aynı | 57.0 → 55.0 | 1781 → 1777 | değişmedi |
+| G04 | aynı | 67.6 → 66.8 | 2009 → 1826 | değişmedi |
+| P105 | aynı | 56.9 → 53.8 | 1711 → 1707 | değişmedi |
+| G02 | aynı | 65.9 → 62.3 | 2164 → 2157 | değişmedi |
+
+11/11 rapor aynı, 22/22 koşuda kaynak dosya değişmedi. Analiz süresi toplamı 351,8 → 339,7 s (−%3,4). Tepe bellekte anlamlı fark yok (G04'teki 2.009 → 1.826 MB tek koşudur; G02 2.164 → 2.157 MB).
+
+### 86.3 Yan gözlem
+
+Bu 11 paftada `ab3b985` (bütün davranış değiştiren commit'ler dahil) raporu `e79aceb` raporuyla da AYNIDIR: görünmez nesne, kırpma, ölçek kuralı, bölge kurucu düzeltmeleri bu paftaların sonucunu değiştirmedi. Bu, 128 pafta karşılaştırmasının yerine geçmez (§85.8 adım 2–6 bekliyor); 11 pafta bu değişikliklerin dokunduğu durumları içermiyor olabilir.
+
+G02'nin tepe belleği koşudan koşuya 1.857–2.164 MB arasında değişti; bellek kazancı iddiası için dönüşümlü çok turlu ölçüm gerekir. Performans hedeflerine ulaşılmadı (G02 tek analiz 62–71 s).
