@@ -546,6 +546,20 @@ def _karar(eslesmeler) -> EtiketOlcekOnerisi:
     if rakip:
         return EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=adet, rakip=rakip)
 
+    # The same coded label repeated on many shapes is one statement about one
+    # element type, not independent evidence: a door or window tag
+    # ("P9 90/80") sits on every opening of its type, while the columns of a
+    # plan carry different codes. A suggestion needs MIN_ESLESME distinct
+    # element identities; a size written without a code counts by position.
+    # This can only withhold a suggestion, it never removes a conflict.
+    kimlikler = set()
+    for e in eslesmeler:
+        if e.cm_per_birim == en_iyi:
+            _boyut, kod = _etiket_anahtari(e)
+            kimlikler.add(kod or _konum(e))
+    if len(kimlikler) < MIN_ESLESME:
+        return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=len(kimlikler))
+
     # Prefer a named layer over "0" and outlines over fills when counts tie
     # closely: layer "0" often holds fills of every kind, not only columns.
     def tercih(item):
