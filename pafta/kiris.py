@@ -15,7 +15,8 @@ from ezdxf.fonts import fonts as ezdxf_fonts
 from ezdxf.fonts.font_manager import FontNotFoundError
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
-from pafta.geometri import metin_wcs_noktasi, ortogonal_poligon_ozellikleri
+from pafta.geometri import (
+    genislik_sinirlari, koordinat_buyuklugu, metin_wcs_noktasi, ortogonal_poligon_ozellikleri)
 from pafta.baglam import source_text_context
 from pafta.ortak import (
     katmandakiler,
@@ -57,6 +58,10 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     analysis_handles = analysis_handles if analysis_handles is not None else handles
     groups = [(p, q, [i]) for i, (p, q) in enumerate(cizgiler)]
     tol = max(ayar.tol_uc, 1e-9)
+    # Width limits with a floating-point allowance only (pafta.geometri).
+    en_min, en_max = genislik_sinirlari(
+        ayar.kiris_en_min, ayar.kiris_en_max,
+        koordinat_buyuklugu(point for line in cizgiler for point in line))
     merge_started = time.perf_counter() if _olcum is not None else None
     def geometry(p, q):
         length = math.dist(p, q)
@@ -291,7 +296,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         else:
             return False
         gap_width = math.dist(gap_start, gap_end)
-        if not ayar.kiris_en_min <= gap_width <= ayar.kiris_en_max:
+        if not en_min <= gap_width <= en_max:
             return False
 
         def attached(point, search_radius=tol):
@@ -586,7 +591,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     continue
                 peer_u, la, lb, offset, lo, hi = rel
                 if (abs(peer_u[0] * u[1] - peer_u[1] * u[0]) > math.sin(math.radians(.25))
-                        or not ayar.kiris_en_min <= abs(offset) <= ayar.kiris_en_max):
+                        or not en_min <= abs(offset) <= en_max):
                     continue
                 overlap = min(la, hi) - max(0.0, lo)
                 if overlap >= .8 * max(la, lb):
@@ -671,7 +676,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             return False
         gap = max(lo - first_length, -hi, 0.0)
         overlap = min(first_length, hi) - max(0.0, lo)
-        if not tol < gap <= ayar.kiris_en_max or overlap > tol:
+        if not tol < gap <= en_max or overlap > tol:
             return False
 
         p = first[0]
@@ -705,8 +710,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             second_rel = relation(second, other, allow_fragment_direction_tolerance=True)
             if first_rel is None or second_rel is None:
                 continue
-            if not (ayar.kiris_en_min <= abs(first_rel[3]) <= ayar.kiris_en_max
-                    and ayar.kiris_en_min <= abs(second_rel[3]) <= ayar.kiris_en_max
+            if not (en_min <= abs(first_rel[3]) <= en_max
+                    and en_min <= abs(second_rel[3]) <= en_max
                     and abs(abs(first_rel[3]) - abs(second_rel[3])) <= tol):
                 continue
             other_u, other_length = geometry(other[0], other[1])
@@ -998,7 +1003,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     second_unit = (-second_unit[0], -second_unit[1])
                 spacing = abs((c[0]-a[0])*first_normal[0] + (c[1]-a[1])*first_normal[1])
                 endpoint_spacing = abs((d[0]-b[0])*first_normal[0] + (d[1]-b[1])*first_normal[1])
-                if (not ayar.kiris_en_min <= spacing <= ayar.kiris_en_max
+                if (not en_min <= spacing <= en_max
                         or abs(spacing-endpoint_spacing) > tol):
                     continue
                 host_vector = second_vector
@@ -1074,7 +1079,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         u, la, lb, signed_width, lo, hi = rel
         width = abs(signed_width)
         overlap = min(la, hi) - max(0.0, lo)
-        if (not ayar.kiris_en_min <= width <= ayar.kiris_en_max
+        if (not en_min <= width <= en_max
                 or overlap < min(la, lb) - tol or not cizgi_katmanlari):
             return False
         first_source, second_source = groups[i][2][0], groups[j][2][0]
@@ -1122,9 +1127,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             continue
         u,la,lb,d,lo,hi=rel; width=abs(d)
         overlap=min(la,hi)-max(0,lo)
-        if width > ayar.kiris_en_max:
+        if width > en_max:
             continue
-        if width < ayar.kiris_en_min and not label_supports_width(i, j, rel, width):
+        if width < en_min and not label_supports_width(i, j, rel, width):
             continue
         cap_limit=max(width,tol*2)
         # Rails whose ends are staggered by exactly the beam width sit on the
@@ -1182,7 +1187,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         u, la, lb, signed_width, lo, hi = rel
         width = abs(signed_width)
         overlap = min(la, hi) - max(0.0, lo)
-        if (not ayar.kiris_en_min <= width <= ayar.kiris_en_max
+        if (not en_min <= width <= en_max
                 or overlap < min(la, lb) - tol):
             return False
         if not cizgi_katmanlari:
@@ -1416,6 +1421,10 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
     partners do not overlap that span, and exactly one section label whose
     width matches sits in the strip between them. Exactly one such rail.
     """
+    en_min, en_max = genislik_sinirlari(
+        ayar.kiris_en_min, ayar.kiris_en_max,
+        koordinat_buyuklugu(point for group in groups for point in group[:2]))
+
     def layer_of(index):
         k = groups[index][2][0]
         return layers[k].casefold() if k < len(layers) and layers[k] else ""
@@ -1478,7 +1487,7 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
                 continue
             rel, g_lo, g_hi = got
             u, la, lb, d, lo, hi = rel
-            if not ayar.kiris_en_min <= abs(d) <= ayar.kiris_en_max:
+            if not en_min <= abs(d) <= en_max:
                 continue
             start, end = max(0.0, g_lo), min(la, g_hi)
             if end - start < 0.8 * lb:
@@ -5546,7 +5555,9 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
             if abs(offsets[1]-offsets[0]) > tolerance:
                 continue
             width = abs(sum(offsets)/2)
-            if not ayar.kiris_en_min <= width <= ayar.kiris_en_max:
+            en_min, en_max = genislik_sinirlari(
+                ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu((a, c, d)))
+            if not en_min <= width <= en_max:
                 continue
             lo, hi = max(0., stations[0]), min(length, stations[1])
             # The full selected beam boundary must be explained, not just a
@@ -5909,7 +5920,9 @@ def kirisleri_isle(
                     xs, ys = [point[0] for point in raw], [point[1] for point in raw]
                     short = min(max(xs) - min(xs), max(ys) - min(ys))
                     long = max(max(xs) - min(xs), max(ys) - min(ys))
-                    if ayar.kiris_en_min <= short <= ayar.kiris_en_max and long > short:
+                    en_min, en_max = genislik_sinirlari(
+                        ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu(raw))
+                    if en_min <= short <= en_max and long > short:
                         sonuc.bulgular.append(Bulgu(
                             "KIRIS_POLILINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
                             _m("Polyline kapalı, düz kenarlı dikdörtgen olarak doğrulanamadı; kiriş adayı üretilmedi."),
@@ -5922,7 +5935,9 @@ def kirisleri_isle(
                 pass
             continue
         kisa, uzun = geometry["genislik_ham"], geometry["uzunluk_ham"]
-        if ayar.kiris_en_min <= kisa <= ayar.kiris_en_max and uzun > kisa:
+        en_min, en_max = genislik_sinirlari(
+            ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu(geometry["eksen"]))
+        if en_min <= kisa <= en_max and uzun > kisa:
             p, q = geometry["eksen"]
             p, q = yakala(p), yakala(q)
             poly_eksenler.append((p, q))

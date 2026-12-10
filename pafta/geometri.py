@@ -4,6 +4,41 @@ import math
 from pafta.dil import _m, _mf
 
 
+def genislik_sinirlari(alt, ust, koordinat_buyuklugu=0.0):
+    """Member-width limits widened by floating-point noise only.
+
+    A width drawn exactly on a limit (10 cm, 80 cm) is computed from
+    coordinates as a difference of projections, so it lands a few ULPs of the
+    coordinate magnitude on either side of the limit; a rotated or shifted
+    copy of the same drawing then gave a different answer. The allowance is
+    ``max(16 ULP of the coordinate magnitude, 1e-9 of the limit)``: for the
+    80 cm limit that is 0.8 nanometres, far below anything a drawing can
+    mean, so no deliberately drawn width changes side.
+    """
+    try:
+        magnitude = abs(float(koordinat_buyuklugu))
+    except (TypeError, ValueError, OverflowError):
+        magnitude = 0.0
+    if not math.isfinite(magnitude):
+        magnitude = 0.0
+    noise = 16.0 * math.ulp(max(magnitude, 1.0))
+    return alt - max(noise, 1e-9 * alt), ust + max(noise, 1e-9 * ust)
+
+
+def koordinat_buyuklugu(noktalar):
+    """Largest finite absolute coordinate of 2D points (0.0 if there is none)."""
+    largest = 0.0
+    for point in noktalar:
+        for value in point[:2]:
+            try:
+                value = abs(float(value))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if math.isfinite(value) and value > largest:
+                largest = value
+    return largest
+
+
 def basit_poligon_ozellikleri(noktalar):
     """Validate a flat simple polygon without inventing section dimensions.
 

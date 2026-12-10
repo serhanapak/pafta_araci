@@ -17,6 +17,7 @@ from pafta.kolon import _hatch_kolon_olculeri
 from pafta.geometri import (
     esik_altinda,
     basit_poligon_ozellikleri,
+    genislik_sinirlari,
     dikdortgen_kenar_olculeri,
     dikdortgen_koselerini_normalize_et,
     ortogonal_poligon_ozellikleri,
@@ -1093,6 +1094,9 @@ def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
         base_cell = float(hi_w) + float(tol)
     except (TypeError, ValueError):
         coordinate_scale, base_cell = math.nan, math.nan
+    # The pair width itself is compared with a floating-point allowance only;
+    # the search reach below already carries a larger slack.
+    lo_pair, hi_pair = genislik_sinirlari(lo_w, hi_w, coordinate_scale)
 
     # Both ends of every line, by grid cell. A partner of line i has an end
     # within the endpoint tolerance along i and one member width across it,
@@ -1152,7 +1156,7 @@ def _acik_cizgi_ciftleri(items, ayar, iptal_kontrol=None):
             if u_i[0] * u_j[0] + u_i[1] * u_j[1] < 0.0:
                 a_j, b_j = b_j, a_j
             offset = (a_j[0] - a_i[0]) * n_i[0] + (a_j[1] - a_i[1]) * n_i[1]
-            if not lo_w <= abs(offset) <= hi_w:
+            if not lo_pair <= abs(offset) <= hi_pair:
                 continue
             if abs(len_i - len_j) > abs(offset) + tol:
                 continue
