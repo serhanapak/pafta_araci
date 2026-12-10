@@ -2977,3 +2977,62 @@ Tekrar eden işler: (1) aynı nesnelerin sınır kutusu en az üç kez hesaplan�
 Hızlı mod küme seçilerek yapılan analizi içermez; sürüm kararı için tam mod ölçüttür.
 
 **G01'de güvenilirden belirsize düşen 42 aday (eski ve yeni motorun aday bazında dökümü; görsel doğrulama DEĞİL).** İki motorda aday kümesi aynı (1.070); sınıfı değişen 894 adayın 852'si zaten belirsizdi (yalnız gerekçe değişti), 42'si güvenilirdi. Bu 42 adayın boyları 114 (30 aday), 84 (6), 50 (2) ve 40 (4) çizim birimi. 35'inin en yakın dört yazısından biri kolon etiketi (S…/SZ…); kalan 7'sinin en yakın yazıları yalnız donatı açılımı notları ve kiriş adı. Hiçbirinin çevresinde kat planı içeriği görülmedi. Bu, proje sahibinin üç adayda gördüğü türle (kiriş donatı açılımındaki kolon parçaları) tutarlıdır; ancak 39 aday tek tek görülmedi ve kiriş GT'si yoktur.
+
+## §77 Doğrulanmış elemanla ölçüm, tekrar eden geometri işleri ve kiriş bağlam adımı (2026-12-11)
+
+Yerel deney dalında (`deney/etiket-olcek-ve-sca004`); hiçbiri `main`'de değil, yayımlanmadı.
+
+### 77.1 Doğrulanmış gerçek elemanla eski/yeni motor karşılaştırması
+
+`tools/benchmark.py` iki ekle (deney dalı): `--etiket-olcegi` (ölçeği motorun kendi etiket önerisinden alır; öneri yoksa ölçmeden durur) ve `SCA_AGAC` ortam değişkeni (aynı araçla başka bir çalışma kopyasının motorunu ölçer). Gerekçe: kağıt ölçekli GT paftası yalnız `mm/cm/m` seçeneğiyle ölçülemiyordu; kayıtlı sonuç eldeki araçla yeniden üretilemiyordu (`--birim cm` ile kiriş 0/38).
+
+| GT paftası | Motor | Dikey (GT / TP / FP / FN) | Sınıf | Kiriş, güvenilir (GT / TP / FP / FN) |
+|---|---|---|---|---|
+| P047 (düzeltilmiş GT, etiket ölçeğiyle) | yayımlanan (v0.2.2-beta.1) | 25 / 25 / 0 / 0 | 25/25 | 38 / 38 / 0 / 0 |
+| P047 | aday dalı | 25 / 25 / 0 / 0 | 25/25 | 38 / 38 / 0 / 0 |
+| P047 | deney dalı | 25 / 25 / 0 / 0 | 25/25 | 38 / 38 / 0 / 0 |
+| H01 (`--birim cm`) | 2026-12-08 motoru (`7da529d`) | 43 / 38 / 0 / 5 | 38/38 | 54 / 53 / 30 / 1 |
+| H01 | yayımlanan | 43 / 38 / 0 / 5 | 38/38 | 54 / 53 / 30 / 1 |
+| H01 | aday dalı | 43 / 38 / 0 / 5 | 38/38 | 54 / 53 / 30 / 1 |
+| H01 | deney dalı | 43 / 38 / 0 / 5 | 38/38 | 54 / 53 / 30 / 1 |
+
+Okuma sınırları:
+- Bu iki paftada dört motor aynı sonucu veriyor: ölçek, küme, çizim bağlamı ve zincir kuralı değişiklikleri doğrulanmış elemanlarda ne kazanç ne kayıp üretti. Son haftanın motor değişikliklerinin doğrulanmış elemanla ölçülebilen bir doğruluk kazancı YOKTUR.
+- H01'in 5 dikey kaçağı ve kiriş sonucu §25'teki ham GT'dir; kayıtlı eski koşuda güvenilir kiriş FP 24'tü, bugünkü katman seçimiyle (`BEAM4 BEAM3`) 30 çıkıyor. Fark katman seçiminden mi motor değişikliğinden mi geliyor ayrılmadı; `7da529d` de 30 verdiği için son iki günün değişikliklerinden değildir. Proje sahibi 24 FP'yi gerçek kiriş/konsol olarak onaylamıştı (§25); kalan 6 incelenmedi.
+- Elde yalnız iki GT paftası var (biri inceleme modunda oluşturuldu, §27). Bu tablo doğruluk oranı değildir; yüzde yazılmaz.
+
+### 77.2 Tekrar eden blok açma, kopyalama ve sınır kutusu (G02, tek analiz 72,7 s)
+
+Özel ölçüm aracı `dogrulama/rc_20261210/tekrar_sure.py` (adım başına çağrı sayısı ve duvar süresi):
+
+| Adım | Toplam | Sınır kutusu | Nesne kopyası | Blok açma |
+|---|---|---|---|---|
+| Bölge belgesi | 12,4 s | 4,4 s (98.360) | 4,0 s (245.969) | 1,3 s (603) |
+| Bölge profili | 10,3 s | 5,3 s (117.447) | – | 1,0 s (603) |
+| Düşey görünüş kutuları | 5,8 s | 1,9 s (97.038) | – | 1,1 s (644) |
+| Kiriş (diğer) | 22,0 s | 0,4 s | – | – |
+| Kayıt | 9,4 s | – | – | – |
+
+**Başarısız yöntem (geri alındı):** kaynak çizimin nesneleri için tutamaç başına sınır kutusu önbelleği (`geometri.kaynak_sinir_kutusu`). Raporlar aynıydı ama G02 74,5 → 74,0 s, G01 31,2 → 30,6 s: ölçüm gürültüsü düzeyinde. Neden: bölge profili kaynak çizimi değil ANALİZ kopyasını gezer; iki adım aynı nesneye değil, nesne ile kopyasına bakar. Kopyanın kutusunu kaynağınkinden devralmak, profil temizlemeden SONRA kurulduğu için (nesneler değişmiş olabilir) güvenli değildir; yapılmadı.
+
+Sonuç: sınır kutusu, kopya ve blok açma toplamı ≈ 19 s'dir ama üç ayrı belge üzerinde çalışır; ortak tablo ancak bölge belgesi kurulurken üretilip sonraki adımlara açıkça devredilirse ve temizleme adımları tabloyu güncellerse işe yarar. Bu, `bolge.py` + `profil.py` + `kat.py` akışını değiştiren mimari bir iştir; yapılmadı.
+
+### 77.3 Kiriş bağlam adımı: kesit bağlam kümesi
+
+`kiris._kesit_baglam_kumesi` G02'de 3,7 s tutuyordu. Kök neden: son döngü her kesit/detay yazısı için her TOHUM adayının bileşen listesini geziyordu; aynı yöndeki tohumlar aynı liste nesnesini paylaştığı hâlde liste tohum sayısı kadar tekrar geziliyordu (yazı × tohum × bileşen). Değişiklik: her ayrı liste bir kez, son geçtiği sırada gezilir (aynı yazı için aynı listeyi yeniden gezmek aynı kanıtı yeniden yazıyordu; son yazılan kanıt yine son yazılır). Ayrıca aralık örtüşmesiyle gruplama, her üye için kalan bütün üyeleri taramak yerine azami-bitiş ağacıyla aranır; gezinme sırası aynıdır (`testler/test_kiris_aralik_bulucu.py`, 300 rastgele aralık kümesinde eski taramayla aynı bileşenler, aynı sırada). Bu ikinci değişiklik G02'de ölçülebilir kazanç vermedi; ikinci dereceden büyümeyi kaldırdığı için bırakıldı.
+
+Ölçüm (G02, aynı makine, tek koşu): `_kesit_baglam_kumesi` 3,71 → 0,04 s; kiriş motoru 22,0 → 18,6 s; tek analiz 72,9 → 69,8 s (≈ %4). Tam rapor yedi gerçek paftada (G02, G01, P073, G06, G16, P001, P091) öncekiyle aynı; tam pytest 3180 passed / 4 deselected; yerel commit `ea0310b`.
+
+### 77.4 Proje sahibinin görsel doğrulaması için hazırlık
+
+Proje sahibi gerçek paftaların görsel doğrulamasını kendisi yapacak. Yerel, özel klasör (depo dışı, GitHub'a gönderilmez): masaüstünde `SCA-Manuel-Dogrulama`. Üretici araçlar özel `dogrulama/manuel_dogrulama_20261211/` altında (`aday_dok.py`, `ciz.py`, `hazirla.py`, `birlestir.py`); kaynak dosyalar yalnız okunur, SHA-256 önce/sonra aynı.
+
+| Pafta | Kalem | Grup | İçerik |
+|---|---|---|---|
+| H01 | 36 | 5 | GT'de karşılığı olmayan 30 güvenilir kiriş, kaçan 1 kiriş, kaçan 5 düşey eleman |
+| G01 | 42 | 9 | çizim bağlamı kuralıyla güvenilirden belirsize inen adaylar |
+| G02 | 614 | 62 | aynı; yakın/geniş görseller komşu adayları birlikte gösterir |
+| G16 | 14 | 7 | aynı |
+| P091 | 24 | 14 | aynı |
+
+Dört paftada sınıfı değişen adayların tamamı GEOMETRIK → BELIRSIZ yönündedir; aday kümesi iki motorda aynıdır (yalnız birinde bulunan aday yok). Her kalem numaralı, kırmızı işaretli yakın ve geniş görsele, grup görseline, kaynak tutamaçlarına ve `degerlendirme_tablosu.csv` içinde doğru/yanlış/belirsiz sütununa sahiptir. Sonuç gelene kadar bu 694 adayın hiçbiri doğrulanmış sayılmaz; görseller hazırlanırken yapılan gözlemler doğrulama değildir.

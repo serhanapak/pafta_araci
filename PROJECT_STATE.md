@@ -206,6 +206,11 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Proje sahibinin yöntem talimatı (2026-12-11): semptom yaması değil kök neden; her küçük değişiklikte tam regresyon YOK (önce hedefli, aşama sonunda tam); doğruluk yalnız doğrulanmış gerçek elemanlarla ölçülür, test sayısı doğruluk diye sunulmaz. Hedefler: tam regresyon 22 dk → 5–8 dk; büyük paftada tek analiz −%50; hedefli doğrulama < 60 s.
 - G02 tek analiz 72,7 s: kiriş 22,2; bölge belgesi 12,3; okuma 10,8; kayıt+doğrulama 10,3; bölge profili 9,4. Tekrarlar: sınır kutusu ≥3 kez, kümeleme iki belgede, çıktı doğrulama için yeniden okuma, sürücüde 107 ek analiz. Henüz hiçbir hedefe ulaşılmadı.
 - Regresyon sürücüsü (özel): `dogrulama/rc_20261210/surucu.py <ağaç> <çıktı> [--hizli] [--paftalar …]`; tam mod korunur.
+- Hızlı regresyon (128 pafta, `--hizli --paralel 3`): 596 s; tam mod ≈ 22 dk (§76.1). G01'de güvenilirden belirsize düşen 42 adayın dökümü programla yapıldı, görsel doğrulama değil (§76.1).
+- **Doğrulanmış elemanla ölçüm (§77.1):** `tools/benchmark.py --etiket-olcegi` ve `SCA_AGAC` (deney dalı). P047: dikey 25/25, sınıf 25/25, güvenilir kiriş 38/0/0; H01: dikey 38/43, sınıf 38/38, güvenilir kiriş 53 TP / 30 FP / 1 FN. Yayımlanan motor, aday dalı ve deney dalı İKİ PAFTADA DA AYNI sonucu verir: son değişikliklerin doğrulanmış elemanla ölçülebilen doğruluk kazancı yok. H01 FP 24 (kayıt) ↔ 30 (bugün) farkı ayrıştırılmadı; `7da529d` de 30 verir.
+- **Tekrar eden geometri işleri (§77.2):** G02'de sınır kutusu + kopya + blok açma ≈ 19 s, üç ayrı belgede. Kaynak çizim için sınır kutusu önbelleği denendi, kazanç vermedi (74,5 → 74,0 s), GERİ ALINDI: bölge profili analiz kopyasını gezer. Ortak tablo mimari iş gerektirir (bölge belgesi → profil devri, temizlemede güncelleme); yapılmadı.
+- **Proje sahibinin görsel doğrulaması (§77.4):** masaüstünde özel `SCA-Manuel-Dogrulama` klasörü hazır (730 kalem: H01 36, G01 42, G02 614, G16 14, P091 24; görseller + `degerlendirme_tablosu.csv`). Sonuç BEKLENİYOR; gelene kadar bu adaylar doğrulanmış sayılmaz. Araçlar özel `dogrulama/manuel_dogrulama_20261211/`; `birlestir.py` yeniden çalışınca sahibin işaretlerini korur.
+- **Kiriş bağlam adımı (§77.3):** `_kesit_baglam_kumesi` yazı × tohum × bileşen döngüsü kaldırıldı: G02'de 3,71 → 0,04 s, kiriş 22,0 → 18,6 s, tek analiz 72,9 → 69,8 s (≈ %4); yedi gerçek paftada tam rapor aynı; deney ucu `ea0310b`, tam pytest 3180. Hedeflerin (−%50; 5–8 dk; < 60 s) hiçbirine ulaşılmadı.
 
 **Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
 
@@ -215,10 +220,10 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 | 2 | Kiriş motoru (paralel, eğik, kısa çift, nervür/kaset, tekrarlı çizgi) | SCA-004: G01 görsel incelemesi geldi; kesit/görünüş içindeki etiketsiz aday artık doğrulanmıyor, uzunluk sınırı yok (§74, deney dalı); zincir kuralının (§61) gerçek pafta karşılaştırması hâlâ yapılmadı; P001 nervür kirişleri açık |
 | 3 | Kolon ve perde doğruluğu | Perde §60–§63 sürümde; perde için GT yok; 5,994–5,999 bandı mühendis geri bildirimini bekliyor |
 | 4 | Pafta ve analiz bölgesi tespiti | Kümeleme yazıldı (§70); küme önerileri birim durmasına, CLI'a ve arayüze bilgi olarak bağlandı, 128 paftada tam hat ölçüldü (§71, deney dalı `6aaf42e`); tek tıkla bölge seçimi yok |
-| 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |
+| 5 | Performans | Birim ön elemesi sürümde; G02 tek analiz 72,9 → 69,8 s (§77.3, deney dalı); süre okuma/bölge belgesi/profil/kiriş/kayıt arasında dağınık, tek bir düzeltme −%50 vermiyor; hedeflere ulaşılmadı |
 | 6 | Bellek | G02 profili çıkarıldı (§72): en büyük tek kalem (394 MB) düz diziye alındı, tepe RSS 2.156 → 2.030 MB, rapor aynı; kalan büyük kalem ezdxf belgesi; deney dalında |
 | 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | Döndürme, ayna, iç içe ve anonim blok, tam ters ekstrüzyon aynı sayı; XCLIP, yalnız HATCH ve kalıntılı ekstrüzyon güvenli biçimde durur (§71, testte sabit); yarı boy blok uyarılır, iki kat blok uyarılmaz; deney dalında |
-| 8 | Gerçek paftada mühendis doğrulaması (GT) | Bağımsız mühendis gerektirir; iki plan dışında GT yok |
+| 8 | Gerçek paftada mühendis doğrulaması (GT) | Bağımsız mühendis gerektirir; iki plan dışında GT yok; iki planda eski/yeni motor ölçümü yeniden üretilebilir hâle geldi (§77.1) |
 | 9 | Windows/macOS kararlılığı | Windows paketi gerçek masaüstünde denenmedi |
 | 10 | Kod imzalama ve dağıtım | Harici yetki/sertifika gerektirir; paketler imzasız |
 | 11 | Yazılım güvenliği | Önceki fuzz turu dışında yeni iş yok |
