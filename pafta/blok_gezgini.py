@@ -73,6 +73,7 @@ class Kap:
     kaynak_handle: str
     zincir: tuple
     yerlesim: tuple
+    kirpilmis: Optional[bool] = False   # the reference carries an XCLIP (None: its clip state is unreadable)
 
 
 @dataclass(frozen=True)
@@ -229,7 +230,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     kimlik = _handle(ref)
     ad = str(ref.dxf.get("name", ""))
     if politika.referanslari_bildir:
-        yield Kap(ref, katman, kimlik, zincir, yerlesim)
+        yield Kap(ref, katman, kimlik, zincir, yerlesim, False if _kirpma_yok(ref) else _kirpilmis(ref))
 
     def atla(neden):
         return Atlanan("INSERT", neden, katman, kimlik, zincir, yerlesim, ref)

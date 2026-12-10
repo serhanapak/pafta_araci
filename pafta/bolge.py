@@ -199,6 +199,60 @@ def _gezginle_ac(ref, katman, chain, ust_matris, ad_yigini, derinlik, out, skipp
         out.append((olay.nesne, olay.katman, zincir, not olay.tekduze))
 
 
+def _hucrelere_ayir(entity, geo):
+    """{cell: walker events} of one top-level reference (cell None when it is not a MINSERT)."""
+    from pafta import blok_gezgini as bg
+
+    hucreler = {}
+    for olay in bg.ortak_olaylar(entity, geo):
+        if olay.yerlesim:
+            hucreler.setdefault(olay.yerlesim[0], []).append(olay)
+    return hucreler
+
+
+def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontrol):
+    """Walker events of one cell into the region builder's lists.
+
+    Leaves: ``(entity, layer, nested_chain, non_uniform)``. A clipped or
+    unreadable nested reference is discarded as a whole (one record) and
+    nothing below it is taken: XCLIP is not resolved in the region document.
+    """
+    from pafta import blok_gezgini as bg
+
+    kapali = []          # (chain, placement) prefixes of nested references that are not read
+    for sira, olay in enumerate(olaylar):
+        if sira % 64 == 0:
+            _iptal_kontrol_et(iptal_kontrol)
+        if kapali and any(olay.zincir[:len(z)] == z and olay.yerlesim[:len(z)] == y for z, y in kapali):
+            continue
+        zincir = olay.zincir[1:]
+        if isinstance(olay, bg.Kap):
+            if olay.kirpilmis is not False:
+                discard(olay.nesne, "ic_ice_insert_kirpma_belirsiz" if olay.kirpilmis is None
+                        else "ic_ice_insert_xclip_desteklenmiyor", zincir)
+                kapali.append(((*olay.zincir, olay.kaynak_handle), olay.yerlesim))
+            continue
+        if isinstance(olay, bg.Atlanan):
+            if olay.nesne is None or (olay.tur == "ATTRIB" and olay.neden == "gorunmez"):
+                continue      # a hidden attribute gets its single record from the caller
+            if olay.tur == "INSERT" and olay.neden in _GEZGIN_NEDENLERI:
+                discard(olay.nesne, _GEZGIN_NEDENLERI[olay.neden], zincir)
+            else:
+                skipped(olay.nesne, olay.neden)
+            continue
+        if olay.tur in ("ATTRIB", "ATTDEF"):
+            try:
+                text = olay.nesne if olay.tur == "ATTDEF" else bg.etiket_metni(olay.nesne)
+                text.set_source_of_copy(getattr(olay.nesne, "source_of_copy", None) or olay.nesne)
+                if olay.tur == "ATTDEF":
+                    text._sca_sabit_blok_etiketi = True
+                annotation_out.append((text, olay.katman, zincir, not olay.tekduze))
+            except Exception:  # noqa: BLE001
+                discard(olay.nesne, "insert_donusumu_desteklenmiyor", zincir)
+            continue
+        out.append((olay.nesne, olay.katman, zincir, not olay.tekduze))
+
+
 def _hucre_referanslari(entity):
     """The cells of a MINSERT as single references (``Insert.multi_insert``),
     with the alignment point of aligned ATTRIBs shifted like their insert
@@ -677,6 +731,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
         # the reading view when it is read there, otherwise the reason it was
         # not (collected below; a label is never dropped silently).
         ele_alinan_etiketler = set()
+        hucre_olaylari = None
         refs = iter(_hucre_referanslari(entity)) if entity.mcount > 1 else iter((entity,))
         seen_offsets = set()
         placements = []
@@ -717,13 +772,16 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             def skipped(e, reason):
                 discard(e, "insert_donusumu_desteklenmiyor", entity, placement)
             try:
-                non_uniform = not math.isclose(abs(xs), abs(ys), rel_tol=1e-12, abs_tol=1e-12)
+                # The reference is expanded once by the shared walker (all cells,
+                # all levels, accumulated matrices) and the events are shared
+                # with the inventory and the clustering through the source table.
+                if hucre_olaylari is None:
+                    hucre_olaylari = _hucrelere_ayir(entity, geo)
                 leaves = []
                 attributes = []
-                _yapraklari_ac(ref, str(entity.dxf.layer), (), non_uniform,
-                               (str(entity.dxf.name),), leaves, skipped,
-                               lambda e, reason, zincir: discard(e, reason, entity, placement),
-                               annotation_out=attributes, iptal_kontrol=iptal_kontrol, geo=geo)
+                _gezgin_hucresi(hucre_olaylari.get((row, col) if row is not None else None, ()), leaves, attributes,
+                                skipped, lambda e, reason, zincir: discard(e, reason, entity, placement),
+                                iptal_kontrol)
             except AnalizIptalEdildi:
                 raise
             except Exception:
