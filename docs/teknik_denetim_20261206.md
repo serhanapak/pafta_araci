@@ -2830,3 +2830,25 @@ Kazanç yalnız yazısı çok olan iki paftada görülür (G02 %6, P073 %2); öb
 
 **Açık.** Etiket sözlüklerinde her yazı için zarfın önceden hesaplanması (yalnız danışılan etiketler için tembel hesap); ezdxf belgesinin bölge kopyası; yazı tipi tablolarının (≈ 200 MB) analiz sonunda bırakılması.
 
+## §73 Tek kümede birden çok kalıp başlığı: ölçümün ayrıştırılması ve reddedilen ayar (2026-12-11)
+
+§70'te “73 kalıp başlıklı paftanın 13'ünde bir kümede birden çok kalıp başlığı kalıyor” yazılmıştı. Son kodla 128 kayıt yeniden ölçüldü (salt okunur, kaynaklar aynı, 35 s): küme önerisi sayıları değişmedi (89 pafta; 86'sında yayımlanan ölçekle aynı, 3'ünde ek ölçek, çelişen 0). 13 pafta başlık metinleriyle incelendi:
+
+| Durum | Pafta |
+|---|---:|
+| Aynı başlık iki kez yazılmış (tek plan; küme doğru) | 5 |
+| İki farklı plan başlığı tek kümede (gerçek birleşme) | 7 |
+| İncelenmedi | 1 |
+
+Yani ölçüt başlık sayısını sayıyordu, plan sayısını değil; gerçek birleşme 13 değil en az 7 paftadadır. Birleşen planlar yan yana ve aynı ölçektedir; ölçek önerisini etkilemez, bölge seçimini etkiler.
+
+**Denenen ayar: uzun çizgi sınırını düşürmek.** Gerçek paftalarda 15 hücre, 7 birleşmenin 6'sını ayırıyor. Sentetik denetimde (300 pafta × 3 boşluk, bölmeli ve bölmesiz, 1.788 plan):
+
+| Uzun çizgi sınırı (hücre) | Tek kümede iki çizim | Yanlış küme önerisi | Kendi kümesinden doğru ölçek alan plan |
+|---:|---:|---:|---:|
+| 30 (geçerli) | 0 | 0 | 1.788 |
+| 15 | 0 | 0 | 1.173 |
+| 8 | 0 | 0 | 465 |
+
+Sınır düştükçe planlar kendi içinde parçalanıyor ve öneri veremiyor. Yanlış öneri üretmediği hâlde ayar DEĞİŞTİRİLMEDİ: kazanç yalnız ölçülen paftalara göre ayar yapmak olurdu, kayıp sentetikte ölçülü ve büyük. Yan yana planları ayırmak için çizgi uzunluğu yerine başka bir kanıt (ör. küme içindeki başlıkların konumu) gerekir; yapılmadı.
+
