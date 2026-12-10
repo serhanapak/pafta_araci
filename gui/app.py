@@ -296,6 +296,9 @@ class AnalysisWorker(QThread):
                     or analysis_digest_after != analysis_digest_before
                     or (self.expected_sha256 and source_digest_after != self.expected_sha256)):
                 raise RuntimeError(_t("Drawing content changed during analysis; the result was discarded"))
+            if self._cancel_at_boundary():
+                owner.cleanup()
+                return
             self._temp_owner = owner
             self.output_dxf_path = str(axis_output)
             if self.release_memory_after:
@@ -442,6 +445,8 @@ class MainWindow(QMainWindow):
         self._busy_text = ""
         self._busy_stage = ""
         self._busy_started = 0.0
+        self._busy_cancel_requested = False
+        self._busy_closing_requested = False
         self._busy_timer = QTimer(self)
         self._busy_timer.setInterval(1000)
         self._busy_timer.timeout.connect(self._busy_tick)
@@ -797,7 +802,8 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(True)
         toolbar.setIconSize(QSize(18, 18))
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        icon_color = self.palette().color(self.palette().ColorRole.Text)
+        toolbar_background = self.palette().color(self.palette().ColorRole.Button)
+        icon_color = QColor("#202124") if toolbar_background.value() >= 128 else QColor("#f2f2f2")
         open_action.setIcon(_technical_icon("open", icon_color))
         fit_action.setIcon(_technical_icon("fit", icon_color))
         zoom_in.setIcon(_technical_icon("zoom_in", icon_color))
@@ -978,7 +984,20 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(_tf("The error log folder could not be created: {0}", exc), 10000)
             return
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
-            self.statusBar().showMessage(_tf("Error log folder: {0}", folder), 15000)
+            box = QMessageBox(
+                QMessageBox.Icon.Warning, _t("Could not open error log folder"),
+                _tf("The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.", folder),
+                QMessageBox.StandardButton.NoButton, self,
+            )
+            box.setOption(QMessageBox.Option.DontUseNativeDialog, True)
+            copy_button = box.addButton(_t("Copy path"), QMessageBox.ButtonRole.ActionRole)
+            close_button = box.addButton(_t("Close"), QMessageBox.ButtonRole.AcceptRole)
+            box.setDefaultButton(close_button)
+            box.buttonClicked.connect(
+                lambda button: QApplication.clipboard().setText(str(folder))
+                if button is copy_button else None
+            )
+            box.exec()
 
     def _build_statusbar(self):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
@@ -1448,6 +1467,15 @@ class MainWindow(QMainWindow):
 
     def _drawing_loaded_unpaused(self, payload):
         file_path, doc, reader_owner, reader_summary, start, rss_before, source_digest, snapshot_path, *rest = payload
+        # A queued result can arrive after closeEvent requested cancellation.
+        # Release it before constructing the potentially large scene.
+        if self._close_pending or (self._load_worker is not None
+                                   and self._load_worker._cancel_requested.is_set()):
+            if reader_owner is not None:
+                reader_owner.cleanup()
+            if self._load_worker is not None:
+                self._load_worker._reader_owner = None
+            return
         self._set_plan_choices(rest[0] if rest else [])
         if self._load_worker is not None:
             self._load_worker._reader_owner = None
@@ -1870,6 +1898,7 @@ class MainWindow(QMainWindow):
             return
         worker.request_cancel()
         self.cancel_analysis_action.setEnabled(False)
+        self._busy_cancel_requested = True
         self.statusBar().showMessage(
             _t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded"), 8000
         )
@@ -2289,10 +2318,6 @@ class MainWindow(QMainWindow):
                                                 _t("Original message"): finding.mesaj, _t("Details"): finding.detay})
         self.results_dock.show()
         self._apply_source_dimming()
-        if self._region_overlay is not None:
-            self._fit_view_to_bounds(self._region_overlay.sceneBoundingRect(), padding_ratio=0.04)
-        else:
-            self.fit_drawing()
         self._filter_results(self.results_filter.text())
         self.statusBar().showMessage(_t("Analysis complete · candidate semantics and unit warnings are shown below"), 8000)
 
@@ -2390,14 +2415,17 @@ class MainWindow(QMainWindow):
             return
         if state == kontrol_deposu.DOGRU:
             item.setText("✓")
-            item.setForeground(QColor("#2e9d4f"))
+            # Keep the symbol on the active palette text color so a later
+            # light/dark theme switch cannot leave a low-contrast stale brush.
+            item.setForeground(QBrush())
             item.setToolTip(_t("You marked this result as correct"))
         elif state == kontrol_deposu.YANLIS:
             item.setText("✗")
-            item.setForeground(QColor("#d64545"))
+            item.setForeground(QBrush())
             item.setToolTip(_t("You marked this result as wrong"))
         else:
             item.setText("")
+            item.setForeground(QBrush())
             item.setToolTip(_t("Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong"))
 
     def _mark_current_result(self, state: str | None) -> None:
@@ -2703,7 +2731,11 @@ class MainWindow(QMainWindow):
             item.setCheckState(0, Qt.CheckState.Checked)
             item.setIcon(1, _layer_swatch(color))
             item.setToolTip(0, _tf("Show/hide layer {0}", layer))
-            item.setForeground(2, self.layer_tree.palette().brush(self.layer_tree.palette().ColorRole.Text))
+            # Some platform palettes report light Text while the tree keeps a
+            # light Base; force a readable foreground for either base color.
+            base = self.layer_tree.palette().color(self.layer_tree.palette().ColorRole.Base)
+            text_color = QColor("#f2f2f2") if base.value() < 128 else QColor("#202124")
+            item.setForeground(2, QBrush(text_color))
             self.layer_tree.addTopLevelItem(item)
         self.layer_tree.blockSignals(False)
         self.layer_tree.setColumnWidth(0, 42)
@@ -3012,6 +3044,8 @@ class MainWindow(QMainWindow):
         """Show elapsed seconds so a long read or analysis never looks frozen."""
         self._busy_text = text
         self._busy_stage = ""
+        self._busy_cancel_requested = False
+        self._busy_closing_requested = False
         self._busy_started = time.monotonic()
         self._busy_timer.start()
 
@@ -3019,6 +3053,8 @@ class MainWindow(QMainWindow):
         self._busy_timer.stop()
         self._busy_text = ""
         self._busy_stage = ""
+        self._busy_cancel_requested = False
+        self._busy_closing_requested = False
 
     def _analysis_stage(self, key: str) -> None:
         """Name the engine stage in the status bar (unknown keys are ignored)."""
@@ -3034,7 +3070,17 @@ class MainWindow(QMainWindow):
         elapsed = int(time.monotonic() - self._busy_started)
         clock = _tf("{0} s", elapsed) if elapsed < 60 else _tf("{0} min {1} s", elapsed // 60, elapsed % 60)
         stage = getattr(self, "_busy_stage", "")
-        if stage:
+        if self._busy_closing_requested:
+            self.statusBar().showMessage(
+                _t("Closing after the current read or analysis reaches a safe cancellation checkpoint…")
+                + f" · {clock}"
+            )
+        elif self._busy_cancel_requested:
+            self.statusBar().showMessage(
+                _t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded")
+                + f" · {clock}"
+            )
+        elif stage:
             self.statusBar().showMessage(_tf("{0} · {1} · {2}", self._busy_text, stage, clock))
         else:
             self.statusBar().showMessage(_tf("{0} {1}", self._busy_text, clock))
@@ -3125,7 +3171,25 @@ class MainWindow(QMainWindow):
             if state is not None:
                 self.restoreState(state)
         except Exception:  # noqa: BLE001 - a layout preference must never stop start-up
+            pass
+        self._keep_window_on_screen()
+
+    def _keep_window_on_screen(self) -> None:
+        screens = QApplication.screens()
+        if not screens:
             return
+        frame = self.frameGeometry()
+        best = max(screens, key=lambda screen: (frame & screen.availableGeometry()).width()
+                   * (frame & screen.availableGeometry()).height())
+        bounds = best.availableGeometry()
+        if bounds.contains(frame):
+            return
+        width = min(max(320, self.width()), bounds.width())
+        height = min(max(240, self.height()), bounds.height())
+        self.resize(width, height)
+        x = min(max(frame.left(), bounds.left()), bounds.right() - width + 1)
+        y = min(max(frame.top(), bounds.top()), bounds.bottom() - height + 1)
+        self.move(x, y)
 
     def _save_window_state(self) -> None:
         try:
@@ -3142,6 +3206,7 @@ class MainWindow(QMainWindow):
         analysis_running = self._analysis_worker is not None and self._analysis_worker.isRunning()
         if loader_running or analysis_running:
             self._close_pending = True
+            self._busy_closing_requested = True
             if loader_running:
                 self._load_worker.request_cancel()
             if analysis_running:

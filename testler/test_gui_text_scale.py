@@ -11,8 +11,8 @@ import ezdxf
 import pytest
 from ezdxf.enums import TextEntityAlignment
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QWheelEvent
-from PySide6.QtWidgets import QApplication, QStyleOptionGraphicsItem
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QWheelEvent, QPalette
+from PySide6.QtWidgets import QApplication, QStyleOptionGraphicsItem, QToolBar
 from PySide6.QtTest import QTest
 
 from gui.app import LayerBatch, LayerTree, MainWindow, ScaleCalibrationDialog, _polygon_path
@@ -20,6 +20,13 @@ from PySide6.QtWidgets import QTreeWidgetItem
 
 
 HEIGHTS = (0.002, 0.003, 0.5, 5.0, 12.5)
+
+
+@pytest.fixture(autouse=True)
+def isolated_window_preferences(tmp_path, monkeypatch):
+    # Closing a window saves its geometry. Sharing an INI across tests makes
+    # later fit scales and text LOD depend on which window was closed first.
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "gui-settings.ini"))
 
 
 def test_layer_visibility_cell_click_toggles_once(qapp):
@@ -40,6 +47,58 @@ def test_layer_visibility_cell_click_toggles_once(qapp):
     QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=point)
     assert item.checkState(0) == Qt.CheckState.Checked
     tree.close()
+
+
+def test_layer_names_keep_contrast_when_platform_text_palette_is_light(qapp):
+    window = MainWindow()
+    palette = window.layer_tree.palette()
+    palette.setColor(QPalette.ColorRole.Base, QColor("white"))
+    palette.setColor(QPalette.ColorRole.Text, QColor("white"))
+    window.layer_tree.setPalette(palette)
+    drawing = ezdxf.new()
+    drawing.layers.new("STRUCTURAL")
+    window._layer_counts["STRUCTURAL"] = 2
+    window._populate_layers(drawing)
+    item = window.layer_tree.topLevelItem(0)
+    assert item.foreground(2).color().value() < 80
+    window.close()
+
+
+def test_toolbar_icons_use_contrasting_color_with_light_toolbar_palette(qapp):
+    original = qapp.palette()
+    palette = QPalette(original)
+    for role in (QPalette.ColorRole.Window, QPalette.ColorRole.Button,
+                 QPalette.ColorRole.Base, QPalette.ColorRole.Text):
+        palette.setColor(role, QColor("white"))
+    qapp.setPalette(palette)
+    window = MainWindow()
+    try:
+        toolbar = window.findChild(QToolBar, "viewToolbar")
+        icon = toolbar.actions()[0].icon()
+        pixmap = icon.pixmap(18, 18)
+        colors = [pixmap.toImage().pixelColor(x, y) for x in range(18) for y in range(18)]
+        visible = [color for color in colors if color.alpha() > 0]
+        assert visible and min(color.value() for color in visible) < 100
+    finally:
+        window.close()
+        qapp.setPalette(original)
+
+
+def test_restored_window_is_repositioned_inside_available_screen(qapp):
+    window = MainWindow()
+    screen = qapp.primaryScreen()
+    if screen is None:
+        pytest.skip("No screen is available in this Qt platform")
+    bounds = screen.availableGeometry()
+    window.resize(min(640, bounds.width()), min(480, bounds.height()))
+    window.move(bounds.right() + 100, bounds.bottom() + 100)
+    window._keep_window_on_screen()
+    frame = window.frameGeometry()
+    assert frame.left() >= bounds.left()
+    assert frame.top() >= bounds.top()
+    assert frame.right() <= bounds.right()
+    assert frame.bottom() <= bounds.bottom()
+    window.close()
 TEXT_ALIGNMENTS = (
     TextEntityAlignment.LEFT,
     TextEntityAlignment.CENTER,

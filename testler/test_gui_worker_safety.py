@@ -3,7 +3,10 @@
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
+
+import pytest
 
 
 def test_gui_imports_without_unix_resource_module():
@@ -273,6 +276,8 @@ def test_window_close_is_deferred_without_blocking_or_terminating_analysis(monke
     assert elapsed < 0.2
     assert window._close_pending is True
     assert worker.isRunning()
+    window._busy_tick()
+    assert "Closing after the current read" in window.statusBar().currentMessage()
 
     release.set()
     deadline = time.monotonic() + 3
@@ -284,3 +289,240 @@ def test_window_close_is_deferred_without_blocking_or_terminating_analysis(monke
     assert window._analysis_worker is None
     assert not window._close_pending
     assert window.isHidden()
+
+
+def test_column_entity_scan_honors_cancel_promptly():
+    import ezdxf
+    import pytest
+    from pafta.birim import Ayar
+    from pafta.hata import AnalizIptalEdildi
+    from pafta.kolon import kolonlari_isle
+
+    doc = ezdxf.new()
+    for index in range(10_000):
+        x = float(index * 10)
+        doc.modelspace().add_lwpolyline(
+            [(x, 0), (x + 2, 0), (x + 2, 2), (x, 2)], close=True,
+            dxfattribs={"layer": "COLUMN"},
+        )
+    started = time.monotonic()
+    with pytest.raises(AnalizIptalEdildi):
+        kolonlari_isle(
+            doc, doc.modelspace(), ["COLUMN"], Ayar.olustur("cm"), duzelt=False,
+            iptal_kontrol=lambda: True,
+        )
+    assert time.monotonic() - started < 0.5
+
+
+def test_wall_entity_scan_honors_cancel_promptly():
+    import ezdxf
+    import pytest
+    from pafta.birim import Ayar
+    from pafta.hata import AnalizIptalEdildi
+    from pafta.perde import perdeleri_isle
+
+    doc = ezdxf.new()
+    for index in range(10_000):
+        x = float(index * 10)
+        doc.modelspace().add_line((x, 0), (x + 2, 0), dxfattribs={"layer": "WALL"})
+    started = time.monotonic()
+    with pytest.raises(AnalizIptalEdildi):
+        perdeleri_isle(
+            doc, doc.modelspace(), ["WALL"], Ayar.olustur("cm"), duzelt=False,
+            iptal_kontrol=lambda: True,
+        )
+    assert time.monotonic() - started < 0.5
+
+
+def test_busy_timer_keeps_cancellation_acknowledgement_visible():
+    from PySide6.QtWidgets import QApplication
+    from gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window._busy_start("Analysis running in background…")
+    window._busy_cancel_requested = True
+    window._busy_tick()
+    assert "Cancellation requested" in window.statusBar().currentMessage()
+    window._busy_stop()
+    window.close()
+
+
+def test_error_log_folder_open_failure_offers_copyable_path(monkeypatch, tmp_path):
+    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    import gui.app as app_module
+
+    app = QApplication.instance() or QApplication([])
+    folder = tmp_path / "error-logs"
+    monkeypatch.setattr(app_module.hata_gunlugu, "gunluk_dizini", lambda: folder)
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda _url: False)
+    observed = {}
+
+    def fake_exec(box):
+        observed["text"] = box.text()
+        copy_button = next(button for button in box.buttons() if button.text() == "Copy path")
+        box.buttonClicked.emit(copy_button)
+        return int(QMessageBox.StandardButton.Ok)
+
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
+    window = app_module.MainWindow()
+    window._open_error_log_folder()
+    assert folder.is_dir()
+    assert str(folder) in observed["text"]
+    assert QApplication.clipboard().text() == str(folder)
+    window.close()
+
+
+@pytest.mark.parametrize("entity_count,losses,expected_status", [
+    (12, [], "passed"),
+    (4, [], "failed"),
+    (12, ["unsupported"], "failed"),
+])
+def test_bundled_dwg_smoke_reports_fixture_expectation(tmp_path, monkeypatch,
+                                                       entity_count, losses, expected_status):
+    import json
+    import paketleme.dwg_duman_testi as smoke
+
+    source = tmp_path / "synthetic.dwg"
+    source.write_bytes(b"synthetic fixture")
+    target = tmp_path / "result"
+
+    class Owner:
+        def cleanup(self):
+            pass
+
+    class Document:
+        def modelspace(self):
+            return range(entity_count)
+
+    def fake_reader(*_args):
+        return Owner(), tmp_path / "converted.dxf", {
+            "critical_modelspace_geometry_losses": losses, "status": "ok"
+        }, Document()
+
+    monkeypatch.setattr("pafta.dwg_okuyucu._acadsharp_command", lambda: [str(tmp_path / "publish" / "reader.dll")])
+    monkeypatch.setattr("pafta.dwg_okuyucu.acadsharp_belge_hazirla", fake_reader)
+    assert smoke.kontrol(str(source), str(target)) == (0 if expected_status == "passed" else 1)
+    result = json.loads((target / "dwg.json").read_text(encoding="utf-8"))
+    assert result["status"] == expected_status
+    if expected_status == "failed":
+        assert "Synthetic DWG fixture" in result["error"] or "critical geometry losses" in result["error"]
+
+
+def test_worker_discards_result_if_cancel_arrives_after_axis_stage(monkeypatch, tmp_path):
+    import gui.app as app_module
+    import pafta.kat as kat_module
+    from gui.app import AnalysisWorker
+
+    source = tmp_path / "source.dxf"
+    source.write_bytes(b"source")
+    real_hash = app_module.source_sha256
+    calls = 0
+    worker_ref = []
+
+    def hash_and_cancel(path):
+        nonlocal calls
+        calls += 1
+        result = real_hash(path)
+        if calls == 4:
+            worker_ref[0].request_cancel()
+        return result
+
+    class FakeDrawing:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def temizle(self, output):
+            Path(output).write_bytes(b"clean")
+            return object()
+
+        def aks_uret(self, output, **kwargs):
+            Path(output).write_bytes(b"axes")
+            return object()
+
+    monkeypatch.setattr(app_module, "source_sha256", hash_and_cancel)
+    monkeypatch.setattr(kat_module, "KatPaftasi", FakeDrawing)
+    worker = AnalysisWorker(str(source), (0, 0, 1, 1), "cm")
+    worker_ref.append(worker)
+    completed, cancelled = [], []
+    worker.completed.connect(completed.append)
+    worker.cancelled.connect(lambda: cancelled.append(True))
+    worker.run()
+    assert calls == 4
+    assert not completed
+    assert cancelled == [True]
+    assert worker.output_dxf_path is None
+    assert worker._temp_owner is None
+
+
+def test_queued_load_result_is_discarded_when_close_is_pending(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    cleaned = []
+
+    class Owner:
+        def cleanup(self):
+            cleaned.append(True)
+
+    window._close_pending = True
+    monkeypatch.setattr(window, "_set_plan_choices", lambda *_: pytest.fail("scene setup after close"))
+    window._drawing_loaded_unpaused(("synthetic.dxf", None, Owner(), None, 0, None,
+                                    "synthetic-hash", "snapshot.dxf"))
+    assert cleaned == [True]
+    assert window._reader_tempdir is None
+    window._close_pending = False
+    window.close()
+
+
+def test_loader_cancel_during_final_gc_discards_result_and_cleans_snapshot(monkeypatch, tmp_path):
+    import ezdxf
+    import gui.yukleme as loading
+
+    source = tmp_path / "synthetic.dxf"
+    doc = ezdxf.new("R2010")
+    doc.modelspace().add_line((0, 0), (1, 1))
+    doc.saveas(source)
+    original = source.read_bytes()
+    worker = loading.DrawingLoadWorker(str(source))
+    owners = []
+    real_tempdir = loading.tempfile.TemporaryDirectory
+
+    def tempdir(**kwargs):
+        owner = real_tempdir(dir=tmp_path, **kwargs)
+        owners.append(owner)
+        return owner
+
+    display_ready = []
+    real_display = loading._collect_display
+
+    def display(*args, **kwargs):
+        result = real_display(*args, **kwargs)
+        display_ready.append(True)
+        return result
+
+    def collect():
+        assert display_ready
+        worker.request_cancel()
+
+    monkeypatch.setattr(loading.tempfile, "TemporaryDirectory", tempdir)
+    monkeypatch.setattr(loading, "_collect_display", display)
+    monkeypatch.setattr(loading.gc, "collect", collect)
+    completed, failed = [], []
+    worker.completed.connect(completed.append)
+    worker.failed.connect(failed.append)
+    worker.run()
+    assert not completed and not failed
+    assert display_ready == [True]
+    assert worker._reader_owner is None
+    assert owners and all(not Path(owner.name).exists() for owner in owners)
+    assert source.read_bytes() == original

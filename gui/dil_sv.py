@@ -1239,6 +1239,12 @@ SV = {
         "Mappen för felloggen kunde inte skapas: {0}",
     "Error log folder: {0}":
         "Mapp för felloggen: {0}",
+    "Could not open error log folder":
+        "Det gick inte att öppna felloggsmappen",
+    "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
+        "Filhanteraren öppnade inte den här mappen:\n{0}\n\nAnvänd Kopiera sökväg för att öppna den manuellt.",
+    "Copy path":
+        "Kopiera sökväg",
     "Export check marks (JSON)…":
         "Exportera kontrollmarkeringar (JSON)…",
     "Your correct/wrong marks for this drawing, without file names, as ground truth":

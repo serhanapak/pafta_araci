@@ -1239,6 +1239,12 @@ FR = {
         "Le dossier du journal d'erreurs n'a pas pu être créé : {0}",
     "Error log folder: {0}":
         "Dossier du journal d'erreurs : {0}",
+    "Could not open error log folder":
+        "Impossible d’ouvrir le dossier du journal",
+    "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
+        "Le gestionnaire de fichiers n’a pas ouvert ce dossier :\n{0}\n\nUtilisez Copier le chemin pour l’ouvrir manuellement.",
+    "Copy path":
+        "Copier le chemin",
     "Export check marks (JSON)…":
         "Exporter les marques de contrôle (JSON)…",
     "Your correct/wrong marks for this drawing, without file names, as ground truth":

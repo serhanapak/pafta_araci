@@ -43,6 +43,30 @@ def test_theme_preference_is_saved_and_validated(tmp_path, monkeypatch):
     assert app._saved_theme() == "system"
 
 
+def test_result_check_marks_follow_palette_and_remain_distinct():
+    from types import SimpleNamespace
+
+    from PySide6.QtGui import QBrush
+    from PySide6.QtWidgets import QApplication, QTableWidget, QTableWidgetItem
+
+    from gui import kontrol
+
+    application = QApplication.instance() or QApplication([])
+    table = QTableWidget(1, 6)
+    table.setItem(0, 5, QTableWidgetItem())
+    owner = SimpleNamespace(results_table=table)
+    app.MainWindow._show_check_mark(owner, 0, kontrol.DOGRU)
+    correct = table.item(0, 5)
+    assert correct.text() == "✓"
+    assert correct.foreground().style() == QBrush().style()
+    app.MainWindow._show_check_mark(owner, 0, kontrol.YANLIS)
+    assert correct.text() == "✗"
+    assert correct.foreground().style() == QBrush().style()
+    app.MainWindow._show_check_mark(owner, 0, None)
+    assert correct.text() == ""
+    assert correct.foreground().style() == QBrush().style()
+
+
 def test_quick_start_is_offered_only_on_the_first_run(tmp_path, monkeypatch):
     monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
     assert app._first_run_pending() is True

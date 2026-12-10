@@ -1239,6 +1239,12 @@ DE = {
         "Der Ordner für das Fehlerprotokoll konnte nicht angelegt werden: {0}",
     "Error log folder: {0}":
         "Ordner des Fehlerprotokolls: {0}",
+    "Could not open error log folder":
+        "Fehlerprotokoll-Ordner konnte nicht geöffnet werden",
+    "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
+        "Der Dateimanager hat diesen Ordner nicht geöffnet:\n{0}\n\nÖffnen Sie ihn manuell mit Pfad kopieren.",
+    "Copy path":
+        "Pfad kopieren",
     "Export check marks (JSON)…":
         "Prüfmarken exportieren (JSON)…",
     "Your correct/wrong marks for this drawing, without file names, as ground truth":
