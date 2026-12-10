@@ -17,6 +17,15 @@ DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT
 AZAMI_INSERT_DERINLIGI = 16
 
 
+def _yalin_kopya_stratejisi():
+    from ezdxf.entities.copy import CopySettings, CopyStrategy
+    return CopyStrategy(CopySettings(copy_extension_dict=False, copy_xdata=False, copy_appdata=False,
+                                     copy_reactors=False))
+
+
+_YALIN_KOPYA = _yalin_kopya_stratejisi()
+
+
 def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
                    skipped, discard, depth=0, annotation_out=None, iptal_kontrol=None, geo=None):
     """Expand an INSERT to WCS leaf entities, resolving nested INSERTs.
@@ -554,7 +563,11 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             return
         if lo.x >= xmin and lo.y >= ymin and hi.x <= xmax and hi.y <= ymax:
             try:
-                clone = entity.copy()
+                # add_foreign_entity() drops extended data, application data,
+                # reactors and the extension dictionary of whatever it receives
+                # (ezdxf remove_dependencies). Copying them first only to have
+                # them dropped cost ~15 us per entity that carries XDATA.
+                clone = entity.copy(copy_strategy=_YALIN_KOPYA)
                 if source_layer and clone.dxf.layer == "0":
                     clone.dxf.layer = source_layer
                 layout.add_foreign_entity(clone, copy=False)
