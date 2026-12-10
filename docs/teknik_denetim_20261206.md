@@ -3481,3 +3481,111 @@ Her adım ayrı commit; bir adımın farkları açıklanmadan sonraki başlamaz.
 | `91bd9b4` | önbellek deposu, yazı tablosu (davranış koruyan) | 11 paftada rapor SHA eşitliği; tam modda bellek |
 | `c46f4b5` | üç aynalı-koordinat düzeltmesi | 128 pafta eski/yeni, ölçek risk denetimi |
 | `d157ea6` | görünmez nesneler, kırpılmış blok kolonları | 128 pafta eski/yeni: kaç paftada görünmez/kırpılmış nesne var, hangi sayılar değişti |
+
+## §85 Ortak ölçek geçerlilik kuralı, sabit blok etiketleri, bölge kurucu düzeltmeleri, kırpma tutarlılığı, motor uyarlayıcıları (2026-12-11)
+
+Dal `deney/ortak-geometri`, uç `ab3b985` (§84'ün `c6b8a23` ucu üstüne beş commit). Yalnız sentetik testler: tam paket 3306 passed / 4 deselected / 3 xfailed. GERÇEK PAFTA KOŞUSU YOK; bu bölümdeki her değişiklik §85.8'deki ağır doğrulamayı bekler. `main`'de motor kodu yok.
+
+### 85.1 Ölçek geçerliliği: sabit eşik yerine tek kural (commit `7012e42`; DAVRANIŞ DEĞİŞTİRİR)
+
+Önce: üst düzey referansta |ölçek| ≥ 1e-6 (bölge, kolon, perde, birim, aks), iç referansta ≥ 1e-12 (bölge, perde ortak katman). Aynı geometri bulunduğu seviyeye göre farklı karar alıyordu. Ölçek çarpanı birimsizdir ve doğal alt sınırı yoktur: 7e8 birimlik içerik 1e-8 ile 7 birimlik geçerli bir çizgidir; öte yandan 1e-3 (eski eşiğin çok üstü) 1e9 koordinatındaki 1e-6 birimlik ayrıntıyı yok eder.
+
+`pafta/donusum.py`, BİRİKİMLİ blok→WCS matrisi ve blok içeriğinin kutusu üzerinden dört sınıf verir:
+
+| Sınıf | Ölçüt |
+|---|---|
+| `SONLU_DEGIL` | matris ya da görüntü koordinatı sonlu değil |
+| `TEKIL` | bir eksenin boyu sıfır, ya da iki eksen görüntüsü tutulan duyarlık içinde paralel (düzlem çizgiye çöker); alan çarpanının taşması/alt taşması bu ölçüt değildir (birim vektörlerle hesaplanır) |
+| `COZUNURLUK_ALTI` | içeriğin uzandığı bir yönde görüntü boyu ≤ 2¹² × ulp(görüntü koordinat büyüklüğü): şeklin 12 bitten azı sağ kalır |
+| `GECERLI` | diğerleri |
+
+Sonuçlar: karar konuma bağlıdır, çarpana değil (orijinde her sonlu ölçek geçerlidir); zincir çarpımıyla değerlendirilir (1e-8 × 1e8 geçerli); içerik yalnız bir yönde uzanıyorsa (yatay çizgi) öbür yöndeki ezilme sayılmaz. İçerik kutusu blok tanımının doğrudan çocuklarından bir kez okunur (analiz ömürlü önbellek).
+
+`testler/test_donusum_gecerliligi.py` (26 test): sınır değerleri (eşiğin 4 katı geçerli, çeyreği değil; 1e3, 1e7, 1e12 uzaklıkta), 4.000 rastgele dönüşümde sınıfın aritmetikle tutarlılığı (geçerli denen yerde iki köşe arasındaki uzunluk hatası < 2⁻⁹; reddedilen yerde yuvarlamanın o kadarını alabildiği gösterilir), 40 halkalı zincir, tekil/paralel eksenler, sonsuz/NaN.
+
+Bağlandığı yerler: gezgin (her seviyede birikimli matrisle), `bolge` üst ve iç referans, `kolon`, `perde` (iki yer), `birim`, `aks`. Kapanan durum: b7.
+
+Davranış farkı: (a) 1e-6'dan küçük ama çözünür ölçekli referans artık okunur (önce `gecersiz_insert`/`BLOK_SIFIR_OLCEK`); (b) ≥ 1e-6 olup konumunda çözünürlük altına düşen referans artık reddedilir. İki eski kolon testi `xscale = 1e-7`yi “sıfıra yakın” sayıyordu; yeni kuralda bu geçerli bir ince şerittir (kolon yine oluşmaz, ayrı testle sabitlendi), testlerin girdisi 1e-20'ye çekildi, beklentileri aynı kaldı. Bilinen sınır: `bolge._blok_yaprak_sayimi` (bölge dışı referansların tür sayımı kısayolu) birikimli matrisi görmez, eski 1e-12 denetimini kullanır.
+
+### 85.2 Sabit blok etiketleri (sahip kararı; commit `213b5e1`)
+
+ezdxf blok açılımı ATTDEF'i hiç vermez; sabit (constant) tanım ise her referansla birlikte çizilen gerçek bir yazıdır. Artık okunur: görünür sabit tanım, referansın (ve dizi hücresinin) matrisiyle WCS'e taşınır.
+
+- Kaynak kimliği tanımın handle'ıdır; yerleşim zinciri ve dizi hücresi kayıtlıdır (`bolge_bilgisi["sabit_blok_etiketleri"]`: metin, kaynak_handle, katman, insert_zinciri, konum, yerleşim; izlenebilirlikte `tur = ATTDEF`, `neden = sabit_blok_etiketi_okundu`).
+- Fiziksel yer başına bir kayıt: 1×3 dizide üç, iç içe referansta bir.
+- KANIT DEĞİLDİR: motorların etiket aldığı okuma görünümüne (`_bolge_ek_metinler`) ve analiz belgesine konmaz. Etiket ölçeği okuyucusu zaten yalnız modelspace okur. Aynı çizimin etiketli ve etiketsiz hâlinde kolon sayısı ve bulgu kodları aynıdır (test).
+- Sabit etiketi olmayan çizimde rapora yeni anahtar eklenmez (rapor aynı kalır).
+- Sınır: yalnız bölge belgesi yolunda (bölge seçimi ya da taşıyıcı blok) okunur; doğrudan yolda okunmaz. Destekleyici kanıt olarak kullanımı (ör. zaten bulunmuş bir kolonun adlandırılması) ayrı karar ve gerçek pafta ölçümü ister.
+
+### 85.3 Bölge kurucu düzeltmeleri (commit `213b5e1`; DAVRANIŞ DEĞİŞTİRİR)
+
+| Durum | Kök neden | Çözüm |
+|---|---|---|
+| a1 | ezdxf, dönüştürülmüş iç MINSERT'in hücre aralığını üst ölçekle çarpmaz | iç MINSERT tanımdan, üst referansın matrisiyle gezgin tarafından açılır (ölçek, dönme, ayna dahil; üç birleşimde bağımsız hesapla doğrulandı) |
+| a2 | eşit olmayan ölçek altında iç INSERT yine INSERT'e çevrilir; kayma ifade edilemez, sonuç sessizce yanlıştır | eşit olmayan ölçekli referansın bütün alt ağacı birikimli matrisle gezgin tarafından açılır |
+| b8 | ezdxf yaylı çerçeveyi kaynaksız parçalara böler | parçalar çerçevenin handle'ını taşır; düz kenarlar alınır, yay `insert_donusumu_desteklenmiyor` olarak aynı kimlikle bildirilir |
+| b2 | her ATTRIB önce dışlandı diye, sonra okundu diye kaydediliyordu | etiket başına tek kayıt: okunduysa okuma kaydı, değilse nedeni |
+| b3 | ezdxf dizi hücresinde yalnız ekleme noktasını kaydırır, hizalama noktasını değil | `bolge._hucre_referanslari` hizalama noktasını da kaydırır (kaynak nesneye dokunmaz) |
+| b1 | sabit ATTDEF kayıtsızdı | §85.2 |
+
+Eşit ölçekli, dizisiz iç referanslar eski yolda kalır (gerçek paftalardaki olağan durum değişmez). Değişen rapor alanları: eşit olmayan ölçekli referanslarda daire/yay artık `desteklenmeyen (ELLIPSE)` yerine kendi türüyle `insert_donusumu_desteklenmiyor`; ATTRIB'li referanslarda `dislanan_turler["ATTRIB"]` azalır. Eski `test_insert_kiris_perde_ve_attrib_raporu` çift kaydı doğru kabul ediyordu; tek kayıt kuralına göre güncellendi.
+
+Commit `7a743af`: küme mürekkebi dizinin bütün hücrelerini okur (b5; iç içe dizide üst ölçekle); envanter derinlik sınırı bölge kurucununkiyle aynı (b6; 8 → 16).
+
+### 85.4 Kırpma (XCLIP) tutarlılığı (commit `92c1aa2`; DAVRANIŞ DEĞİŞTİRİR)
+
+| Tüketici | Kırpılmış referansta davranış |
+|---|---|
+| Kolon | içeride sayılır; dışarıda sayılmaz; kesen belirsiz; çözülemeyen kesin sonuç yok (§84.2) |
+| Birim kanıtı | YENİ: yalnız kesin içeride olan tarama kanıttır; dışarıda, kesen, çözülemeyen (ters kırpma, kırpılmış dizi) kanıt değildir |
+| Küme mürekkebi | YENİ: kesin dışarıda kalan parça mürekkep değildir; kesen parça bütün tutulur; çözülemeyen sınırda hiçbir şey atılmaz (küme yalnız büyüyebilir) |
+| Perde, aks | referans bildirilir ve okunmaz (kesin sonuç yok): değişmedi |
+| Bölge kurucu | referans bütün olarak dışlanır ve bildirilir: değişmedi |
+| Kiriş | bu yolda blok geometrisi okunmaz, bildirilir: değişmedi |
+
+Test: kırpılıp gizlenmiş yirmi küçük kolon bloğu birim kanıtlarını değiştirmez. Açık: iç içe kırpılmış referansın mürekkebi; envanter kırpmayı işaretlemez.
+
+### 85.5 Motor uyarlayıcıları ve motor başına karşılaştırma (commit `92c1aa2`; BAĞLI DEĞİL)
+
+`blok_gezgini`: `tuketici_girdisi` ve `kolon_girdisi`, `perde_girdisi`, `birim_girdisi`, `kiris_girdisi`, `aks_girdisi`; `duzlestirilmis_kopya(doc)`. `testler/test_blok_gezgini_motorlar.py`: aynı rastgele çizim motora iki kez verilir: elemanlar blok içinde (motorun bugün kendi açtığı) ve gezginle düzleştirilmiş.
+
+| Motor | Girdi | Sonuç |
+|---|---|---|
+| Birim kanıtı | 120 çizim: tarama kolon blokları, dik dönme, ayna, 0,1/1/10 ölçek, dizi | kanıt ölçüleri aynı |
+| Kolon | 60 çizim: blok başına bir tarama kolon, dik dönme, ayna, dizi | merkez ve kenarlar aynı |
+| Perde | 60 çizim: blok içinde kapalı çerçeve | merkez, uzunluk, kalınlık aynı |
+| Kiriş | 40 çizim: iki seviye, katman mirası | motorun bildirdiği kaynak kimliği (handle, tür, katman, zincir) gezgininkiyle aynı |
+| Aks | 40 çizim: blok içinde aks çizgileri, dik dönme, ayna | aks yönü ve koordinatları aynı |
+| Bilinen fark | iç içe kolon bloğu | motor `KOLON_IC_ICE_INSERT_DESTEKLENMIYOR` bildirir; düzleştirilmiş girdide kolon okunur (uyarlayıcı motorun kuralını korur: iç geometriyi “bildirilen”e koyar) |
+
+Kapsamadığı: eğik dönme ve eşit olmayan ölçek altında motor davranışı, etiket eşleşmesi, gerçek pafta.
+
+### 85.6 Bölge belgesinde gereksiz kopyalama (commit `ab3b985`; rapor değişmemeli)
+
+`add_foreign_entity`, aldığı nesnenin XDATA, uygulama verisi, reaktör ve uzantı sözlüğünü atar. `entity.copy()` bunları önce kopyalıyordu: XDATA taşıyan nesnede ≈15 µs, uygulama verisinde ≈12 µs, uzantı sözlüğünde ≈4 µs (düz nesnede 1,6 µs). Bölge kurucu artık bunları kopyalamaz. `testler/test_bolge_yalin_kopya.py`: 25 rastgele çizimde analiz belgesi (bütün DXF öznitelikleri, köşeler) ve bölge raporu tam kopyayla aynı; kaynak nesnelerin ek verisi yerinde.
+
+Sentetik ölçüm (40.000 çizgi, bölge belgesi): XDATA'sız 0,40 → 0,36 s; yarısı XDATA'lı 0,63 → 0,42 s; hepsi 0,88 → 0,35 s. Gerçek paftadaki kazanç nesnelerin ne kadarının XDATA taşıdığına bağlıdır: ÖLÇÜLMEDİ (§80'deki “G02'de nesne başına ≈16 µs” gözlemiyle uyumlu, ama doğrulanmadı). Kalan en büyük kalemler: `remove_dependencies` + öznitelik atamaları (kütüphane içi), blok çocuklarının paylaşılan tablodan ikinci kez kopyalanması (tablo paylaşıldığı için gerekli).
+
+### 85.7 Beklenen hatalar: 12 → 3 (beklentiler değiştirilmedi)
+
+Kapananlar: a1, a2, b1, b2, b3, b5, b6, b7, b8. b3 durumu ezdxf'in kendi fonksiyonunu ölçüyordu; artık bölge kurucunun hücre okuyucusunu ölçer (beklenen değer aynı).
+
+| Kalan | Neden açık |
+|---|---|
+| b4 dizi taşıyıcı kararı | Düzeltme pafta yolunu değiştirir (kolon dizisi olan pafta doğrudan yoldan bölge yoluna geçer). Hangisinin doğru olduğu yoruma açık; gerçek pafta ölçümü olmadan değiştirilmedi |
+| b9 envanterde hücre kimliği | Envanter kaydına yerleşim alanı eklemek rapor şemasını değiştirir; envanter gezgine bağlanırken yapılacak (`envanter_bicimi` alanı taşıyor) |
+| b10 blok içi etiketten ölçek | SAHİP KARARI: risk denetimi tamamlanana kadar kapalı |
+
+### 85.8 Sıraya alınan ağır doğrulama (başlatılmadı)
+
+| Sıra | Commit | Gereken |
+|---|---|---|
+| 1 | `91bd9b4` | 11 paftada rapor SHA eşitliği; tam modda bellek |
+| 2 | `c46f4b5` | 128 pafta eski/yeni + ölçek risk denetimi |
+| 3 | `d157ea6` | 128 pafta: görünmez/kırpılmış nesne içeren paftalar ve değişen sayılar |
+| 4 | `7012e42` | 128 pafta: ölçek kuralı (beklenen: fark yok ya da yalnız aşırı ölçekli referanslar) |
+| 5 | `213b5e1`, `7a743af` | 128 pafta: ATTRIB kayıt sayıları, eşit olmayan ölçekli/dizili iç bloklar, küme önerileri (`tools/scale_risk_audit.py`), sabit etiket listesi |
+| 6 | `92c1aa2` | 128 pafta: birim kararı ve küme önerileri (yalnız kırpılmış referanslı paftalarda fark beklenir) |
+| 7 | `ab3b985` | 11 paftada rapor SHA eşitliği + bölge belgesi süresi |
+
+Her adım ayrı koşulur; açıklanamayan fark o commit'i geri aldırır.
