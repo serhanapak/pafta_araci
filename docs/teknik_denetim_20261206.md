@@ -3236,3 +3236,105 @@ B1 ve D. Hedefli testler: `test_kaynak_geometri_tablosu.py`, `test_dwg_okuyucu.p
 4. Bölge belgesi (C1–C3, B4): tablo yaprak yerine özet tutacak biçimde değişirse çift kopya kalkar; önce G02 üzerinde ek veri payı ölçülür.
 5. Bellek (B2, B3): sürücüde yeniden analizin `except` dışına alınması; analiz sonunda önbellek sıfırlama.
 6. Bakım: `_parcalari_ve_ciftleri_bul` iç fonksiyonlarının durum nesnesiyle modül düzeyine çıkarılması; özel ortak adların açık arayüze taşınması; sessiz yakalamaların rapora not düşmesi. Hepsi rapor eşitliğiyle.
+
+## §82 Blok/koordinat bulgularının sentetik kanıtı ve tasarımlar (2026-12-11)
+
+Ağır koşu yok; tespit kuralı değişmedi. Dal `deney/ortak-geometri`, uç `107e18d` (yalnız yeni test dosyaları). Buradaki her sonuç SENTETİK çizimdendir; gerçek paftalarda bu girdilerin ne sıklıkta bulunduğu ÖLÇÜLMEDİ.
+
+### 82.1 Yeniden üretim testleri
+
+`testler/test_blok_koordinat_bulgulari.py`: her durum, doğru cevabı kuruluşundan bilinen küçük bir çizim kurar ve (beklenen, bulunan) döndürür. `test_bugunku_davranis` motorun bugünkü sonucunu sabitler; `test_beklenen_dogru_sonuc` doğru cevabı ister ve motorun yanlış olduğu durumlar katı `xfail`dir (yalnız `AssertionError` sayılır): bir durum düzeldiği gün test, işareti güncellenene kadar kırılır. 18 durum: 17'si yeniden üretildi, 1'i üretilemedi.
+
+| Durum | Sınıf | Beklenen (kuruluştan) | Motorun bugünkü sonucu |
+|---|---|---|---|
+| a1 ölçekli (2×) blok içinde 1×3 MINSERT, aralık 10 | GERÇEK HATA | hücreler x = 0, 20, 40 | 0, 10, 20 (`bolge`, `profil` aynı) |
+| a2 (2, 1) ölçekli blok içinde 30° dönük iç blok, birim çizgi | GERÇEK HATA (ezdxf 1.4.5 hata vermeden yanlış INSERT üretiyor) | uç (1,7321; 0,5) | (1,9215; 0,5547): boy 1,80 yerine 2,00 |
+| a3 dört görünür + bir görünmez (grup 60) kolon | GERÇEK HATA | 4 kolon | 5 kolon |
+| a4 (0,0,−1) ekstrüzyonlu L biçimli kapalı çoklu çizgi, perde yedek yolu | GERÇEK HATA | kutu x 10…16 | x −16…−10 |
+| a5 aynalı TEXT, küme mürekkebi | GERÇEK HATA | çapa x = +100 | x = −100 |
+| a6 aynalı HATCH, kiriş bağlam dizini | GERÇEK HATA | x 10…13 | x −13…−10 |
+| a7 tek kolonu XCLIP sınırı dışında kalan blok + dört kolon | GERÇEK HATA | 4 kolon ya da kolon bulgusunda bildirim | 5 kolon, kolon bildirimi yok (yalnız perde bulgusu) |
+| b1 sabit ATTDEF etiketi | DESTEKLENMEYEN, kayıtsız | izlenebilirlikte kayıt | kayıt yok |
+| b2 tek ATTRIB | TUTARSIZLIK | tek kayıt | hem “dışlandı” hem “okuma görünümünde” |
+| b3 MINSERT ikinci hücresinde hizalı ATTRIB (ezdxf) | GERÇEK HATA (kütüphane) | hizalama x = 1015 | 15 |
+| b4 1×3 MINSERT kolon bloğu, taşıyıcı kararı | TUTARSIZLIK | bölge 3 ayak izi alır → taşıyıcı | `tasiyici_insert_var_mi` = False (yalnız ilk hücre) |
+| b5 aynı MINSERT, küme mürekkebi | GERÇEK HATA | en sağ x = 1030 | 30 |
+| b6 on seviye iç içe blok | TUTARSIZLIK | bölge 1, envanter 1 | bölge 1, envanter 0 (sessiz) |
+| b7 1e-8 ölçek, üst düzey ↔ bir seviye içeride | TUTARSIZLIK | aynı karar | üstte `gecersiz_insert`, içeride alınır |
+| b8 eşit olmayan ölçekte yaylı kapalı çoklu çizgi | DESTEKLENMEYEN | parçalar kaynak çizgiyi adlandırır | kaynak kimliği `None`; kontur 3 ayrı LINE + dışlanan ELLIPSE |
+| b9 MINSERT hücreleri, envanter | TUTARSIZLIK | 3 ayırt edilebilir kayıt | 3 özdeş kayıt (yerleşim kimliği yok) |
+| b10 blok içinde 8 etiketli kolon, etiket ölçeği | DESTEKLENMEYEN (belgeli) | `ONERI` | `YETERSIZ` |
+| c1 beş aynalı kolon karesi: birim kanıtı ve kolon motoru | YENİDEN ÜRETİLEMEDİ | 5 ve 5 | 5 ve 5 (§81'deki şüphe bu girdide yok) |
+
+a2 ve b3 kütüphane davranışıdır: SCA `Insert.transform`/`multi_insert` sonucuna güvendiği için hatayı taşır. a3'ün AutoCAD'deki karşılığı (dinamik blok görünürlük durumlarının bu bayrakla saklandığı) doğrulanmadı; bayrağı taşıyan nesnenin çizimde görünmediği kesindir.
+
+### 82.2 Ortak blok gezgini (tasarım; uygulanmadı)
+
+Bugün on ayrı yer blok açar ve kuralları ayrıdır (derinlik 16/8/4/1; XCLIP yedi yerden üçünde; MINSERT iki yerde yalnız ilk hücre; ölçek eşiği 1e-6/1e-12; görünmezlik hiçbirinde). Hedef tek modül, `pafta/blok_gezgini.py`:
+
+- **Çekirdek:** iç INSERT'ler `Insert.transform` ile DEĞİL, blok tanımları üzerinde biriktirilen `Matrix44` ile gezilir; yaprak, birikmiş matrisle bir kez dönüştürülür. MINSERT hücre ötelemesi referansın kendi eksenlerinde hesaplanıp üst matrisle çarpılır (a1, a2, b3 kökten kalkar).
+- **Çıktı:** `Yaprak(nesne_wcs, etkin_katman, kaynak_handle, insert_zinciri, yerlesim=(satır, sütun)…, tekduze, matris)` ve `Atlanan(kaynak, neden_kodu, zincir)` olayları. Hiçbir şey sessiz düşmez.
+- **Tek politika nesnesi:** derinlik/döngü sınırı (16), ölçek geçerliliği (x, y, z tek eşik), eşit olmayan ölçek (metin okunmaz; yay/çember raporlu dışlanır, kaynak kimliği korunur), XCLIP (raporlu dışlama; kırpma uygulanmaz), görünmez nesne (raporlu dışlama), ATTRIB/sabit ATTDEF (olay olarak verilir), “0” katmanı ve BYBLOCK mirası.
+- **Paylaşım:** blok tanımı başına yaprak listesi blok koordinatında bir kez kurulur; referans başına yalnız matris uygulanır. `geometri.KaynakGeometri` bu listeyi tutar (bugün referans başına tutuyor).
+- **Tüketiciler ince uyarlayıcı olur:** `bolge` (hedefe kopya + izlenebilirlik), `profil._entity_occurrences` (envanter), `cizim_kume` (mürekkep), `bolge.tasiyici_insert_var_mi`, sonra tek seviye açan `kolon`, `perde`, `kiris`, `birim`, `aks`.
+- **Geçiş:** (1) gezgin + 82.1 durumlarının gezgin düzeyinde doğru sonuç testleri; (2) gölge kip: desteklenen girdilerde eski açıcıyla yaprak yaprak eşitlik (rastgele üretici + mevcut testler); (3) tüketiciler birer birer, her biri 11 paftada rapor SHA eşitliği ve aşama sonunda tam regresyon; (4) davranış değiştiren 17 durum tek tek, sahibin manuel doğrulamasından sonra, her biri için 128 pafta eski/yeni farkı açıklanarak.
+- **Risk:** (3) adımına kadar rapor aynı kalmalıdır; fark çıkarsa gezgin değil uyarlayıcı düzeltilir. Güvenli yön: emin olunmayan girdi raporlu dışlanır, tahmin edilmez.
+
+### 82.3 Ortak yazı tablosu ve geometri dizini (tasarım; uygulanmadı)
+
+- **`geometri.metin_tablosu(doc)`:** modelspace sırasıyla TEXT/MTEXT başına bir satır: nesne, handle, katman, tür, ham metin; tembel alanlar: düz metin (`plain_text`), üç ayrı çapa (genel WCS, hizalama noktalı, kirişin kendi kuralı: bunlar BİRLEŞTİRİLMEZ, her tüketici bugünkü kuralını seçer), eksen kutusu, yönlü kutu, kontrol zarfı. Çapa üzerinde ızgara dizini. On üç tarama yeri tabloyu okur; kiriş etiketi kutuları etiket başına bir kez hesaplanır.
+- **`CizimDizini`:** türe göre sıralı nesne listeleri (birleşik sorgular için modelspace sırası saklanır), LINE uç kayıtları, kapalı sınır belleği, tek ızgara uygulaması.
+- **Ömür:** kaynak belge salt okunurdur: tablo analiz başında açılır, sonunda kapatılır (`KaynakGeometri` gibi). Analiz belgesi motorlar arasında değişir (kolon siler/kapatır; kiriş siler, uç yakalar, aks çizgisi ekler): dizin aşama numarası taşır, değiştiren aşama numarayı artırır, eski numaralı okuma yeniden kurar. Kimlik (`id`) anahtarı yalnız tablo nesneyi canlı tutuyorsa kullanılır.
+- **Ölçüt:** davranış koruyan; 11 paftada rapor SHA eşitliği, sonra tam regresyon. Kazanç ölçülmeden yazılmaz.
+
+### 82.4 Modül önbelleklerinin yaşam döngüsü
+
+| Önbellek | Anahtar / geçerlilik | Boşaltma | Sorun |
+|---|---|---|---|
+| `kat._KIRIS_KUTU_ONBELLEGI` | liste kimliği + `is` | yalnız sonraki farklı listede | liste yerinde değişirse fark edilmez; analiz bitince kalır |
+| `kiris._TASIYICI_KONTUR_ONBELLEK` | liste `is` + eleman kimlikleri | sonraki farklı listede | elemanın niteliği değişirse fark edilmez; kalır |
+| `kiris._KAPAK_DIZI_ONBELLEGI` | liste kimliği + `is` | sonraki listede | kalır |
+| `kiris._YEREL_METIN_YOLLARI` | yazı tipi/metin anahtarı | boyut/bütçe sınırında | süreç boyu; sınırlı |
+| `profil._BOLGE_ONERI_ONBELLEGI` | (belge kimliği, nesne sayıları) + zayıf başvuru | anahtar değişince | sayıyı değiştirmeyen düzenleme fark edilmez; her okumada derin kopya |
+| `profil._KIRIS_KUTU_ONBELLEGI` | liste `is` | profil sonunda sıfırlanır | sorun yok |
+| `dwg_okuyucu._DONUSUM_ONBELLEGI` | §81 D | kapatınca | kilitli tek önbellek |
+
+Kanıt (`testler/test_onbellek_yasam_dongusu.py`): kapatılmış ve bırakılmış küçük bir analizin belgesi bellekte kalır (katı `xfail`); beş önbellek boşaltılınca serbest kalır (geçen test): tutan başka bir şey yoktur. Hiçbiri kilitli değildir; aynı süreçte iki analiz aynı anda koşarsa birbirinin girdisini ezer (sonuç doğru kalır, çünkü kimlik denetimi yeniden kurdurur; kazanç kaybolur).
+
+Plan: önbellekler analiz ömürlü tek bir bağlam nesnesine taşınır (`KatPaftasi` kurar, `temizle`/`aks` sonunda ve `close()`'da boşaltır); ara adım olarak `pafta.onbellek.bosalt()` analiz sonunda çağrılır. Davranış koruyan.
+
+### 82.5 `kiris._parcalari_ve_ciftleri_bul` (1.363 satır) sorumlulukları ve bölme planı
+
+Girdi: çizgiler, handle'lar, ayar, kolon merkezleri, destek çizgileri, katmanlar, kaynak kiriş etiketleri. Çıktı: `(axes, sources, remaining, eşleşen parça sayısı, analysis_sources)`. 23 iç fonksiyon doğrudan gövdededir; hiçbiri `nonlocal` kullanmaz (hepsi dış değişkenleri yalnız okur ya da sözlük/küme içeriğini değiştirir): taşıma mekaniktir.
+
+| Aşama | Satırlar | Sorumluluk | İç fonksiyonlar |
+|---|---|---|---|
+| 0 Kurulum | 53–65 | tolerans, genişlik sınırları, gruplar | `check_cancel` |
+| 1 İlkel geometri | 66–96 | doğrultu, iki parça arası ilişki | `geometry`, `relation` |
+| 2 Genişlik etiketi kanıtı | 98–160 | etiketin genişliği desteklemesi | `label_supports_width` |
+| 3 Doğrusal parça birleştirme | 165–228 | birleşim-bul, uç ızgarası | `find`, `union` |
+| 4 Birleştirme vetoları | 230–771 | T birleşiminde sınır devamı, ayrı etiketli parçalar, kesit destekli devam | `section_labels_for_support`, `t_birlesiminde_sinir_devami`, `labels_for_layer`, `labels_near`, `ayri_kiris_etiketi_olan_parcalar`, `witness_groups_near`, `section_supported_fragment_continuation` |
+| 5 Boşluk köprüleme | 775–950 | boşluk ızgarası, parça grupları | (gövde) |
+| 6 Uç kapakları | 952–1039 | T kapağı, tek kolonla destek | `t_birlesim_kapagi_destekli`, `cap_tek_kolonla_geometrik_destekli` |
+| 7 Çift adayları ve kenarlar | 1041–1230 | aday çiftler, kısmi açıklık, içerilen parça | `candidate_group_pairs`, `section_label_supports_partial_span`, `section_supports_contained_fragment_pair` |
+| 8 Çakışma çözümü | 1232–1296 | tercih edilen kenarlar | `touching_count`, `endpoint_caps`, `supported_center`, `connected_caps` |
+| 9 Tanık kapaklar ve seçim | 1298–1398 | kapak ızgarası, çift seçimi | `cap_candidates` |
+| 10 Ortak ray ve çıktı | 1400–1412 | `_shared_rail_pairs`, ölçüm | — |
+
+Bölme yöntemi (davranış değiştirmeden):
+1. Önce altın kayıt: rastgele sentetik girdilerde (mevcut `tools/parallel_beam_audit.py` aileleri + etiketli/parçalı kirişler) fonksiyonun beş çıktısının özeti kaydedilir; her adımdan sonra aynı özet istenir.
+2. Paylaşılan durum için `_EslestirmeDurumu` (alanlar: girdiler, `tol`, `en_min/en_max`, `groups`, ızgaralar, üç bellek sözlüğü). İç fonksiyonlar `d` parametresi alan modül düzeyi fonksiyonlara tek tek taşınır; sıra: saf olanlar (`geometry`, `relation`, `labels_near`, `connected_caps`), sonra etiket kanıtları, sonra vetolar, en son gövde blokları (aşama 5, 7–9) ayrı fonksiyonlara.
+3. Her taşıma ayrı commit; ölçüt: altın kayıt + kiriş testleri + 11 paftada rapor SHA eşitliği; aşama sonunda tam regresyon. Hız farkı ölçülür (iç fonksiyon → nitelik erişimi küçük yavaşlama getirebilir; sıcak döngülerde yerel değişkene alınır).
+4. Dosya bölünmesi en son: `kiris_eslestirme.py` (bu fonksiyon), `kiris_etiket_esleme.py` (`_kaynak_etiket_eslesmeleri`), `kiris_baglam.py` (kanıt fonksiyonları); `kiris.py` yalnız `kirisleri_isle` ve dışa açık adları tutar.
+
+### 82.6 Uygulama sırası
+
+| Sıra | İş | Tespit davranışı | Ön koşul |
+|---|---|---|---|
+| 1 | Tam pytest + 11 paftada eşitlik + tam modda bellek ölçümü (bekleyen doğrulama) | aynı | makine uygun |
+| 2 | Önbelleklerin analiz sonunda boşaltılması (82.4) | aynı | 1 |
+| 3 | Yazı tablosu, sonra aday çizgi/halka paylaşımı (82.3) | aynı | 1 |
+| 4 | Blok gezgini çekirdeği + gölge kip (82.2 adım 1–2) | aynı (bağlı değil) | — |
+| 5 | Kiriş fonksiyonu: altın kayıt, sonra taşıma (82.5) | aynı | 1 |
+| 6 | Tüketicilerin gezgine bağlanması (82.2 adım 3) | aynı | 4, tam regresyon |
+| 7 | 17 durumun düzeltilmesi (82.2 adım 4) | DEĞİŞİR | sahibin manuel doğrulaması + onayı |
