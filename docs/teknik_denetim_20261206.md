@@ -3067,3 +3067,51 @@ Düşey görünüş kutuları (§74 kuralı) her ağır paftada sürenin %8–12
 - Kayıt sonrası çıktının yeniden okunarak doğrulanması (≈ 4–6 s): güvenlik denetimidir; daha hafif bir denetimle değiştirmek proje sahibi kararıdır.
 - Bölge belgesi kopyası (9–13 s) ve DWG → DXF → ezdxf okuma zinciri (11–16 s): analiz akışını değiştiren mimari iş.
 - Bölge profili (7–10 s): rapora eklenen inceleme yardımcısıdır; isteğe bağlı ya da sonradan hesaplanır yapılması ürün kararıdır.
+
+## §79 Referans denetimi, bölge profili seçeneği ve ortak kaynak geometri tablosu (2026-12-11)
+
+Yerel dallar: `deney/etiket-olcek-ve-sca004` ucu `e79aceb` (tam pytest 3183), yeni ayrı dal `deney/ortak-geometri` ucu `0d5ba02` (tam pytest 3187). Hiçbiri gönderilmedi; `main`'de motor kodu yok.
+
+### 79.1 H01 referans (GT) denetimi
+
+Proje sahibi görsel doğrulamada 31 numaralı kalemin (kaçan kiriş) gerçek kiriş olduğunu AutoCAD'de doğruladı ve 32–33 numaralı kalemlerde (kaçan düşey eleman) referansın hatalı ya da mükerrer olabileceğini belirtti. Denetim sonucu (referans dosyası değiştirilmedi; ayrıntı özel `dogrulama/benchmark/H01_gt_denetim_20261211.md`):
+
+| Kalem | Bulgu |
+|---|---|
+| 31 | Motor kaçağı DEĞİL. Aynı kiriş referansta iki kez işaretli (eksenler arası 10,9 birim, 455 birim örtüşme). Motor kirişi güvenilir aday olarak buluyor; bire bir eşleştirmede öbür işaretle eşleşiyor |
+| 32, 33 | İki işaret aynı noktada (uzaklık 0); 40 birim içinde kolon/perde katmanı geometrisi yok; en yakın motor düşey elemanı 424 birim. Referans hatası görünümünde; son karar proje sahibinde |
+| 34–36 | Kesinleşmedi: üçü bir kiriş hattının üzerinde, çevrede kolon/perde geometrisi yok. Motor ya da referans hatası sayılmaz |
+
+Referans düzeltilirse: kiriş 53 tekil işaretin 53'ü bulunur (kaçan 0); düşeyde kesin olan 38 elemanın 38'i bulunur. Fazla sayılan 30 kiriş henüz değerlendirilmedi. §77.1 tablosundaki H01 satırları ham referansla hesaplanmıştır.
+
+`tools/benchmark.py` (deney dalı) artık referans tutarsızlığını uyarı olarak verir ve JSON'a `gt_uyarilari` yazar: 1 cm içindeki iki düşey işaret; aracın kendi kiriş eşleştirme ölçütünü (açı ≤ 5°, eksen kayması ≤ 30 cm, örtüşme ≥ %50) birbirine karşı sağlayan iki kiriş çizgisi. Sonuçlar değiştirilmez. H01'de iki çift bulundu, P047'de uyarı yok. Ders: referans hatasına göre motor değiştirilmez; her “kaçak” önce referans tutarlılığıyla sınanır.
+
+### 79.2 Bölge profili seçeneği
+
+`KatPaftasi(..., bolge_profili=True)`: varsayılan açık; tam regresyonda açık kalır. Kapalıyken rapora bölge profili, profilin eklediği bulgular (analizin kullanmadığı kaynak geometri, karışık çizim bağlamı) ve her elemana yazdığı iki gözlem alanı (`spatial_region_observation`, `role_selection_evidence`) girmez; elle inceleme kuyruğu bu girdiler olmadan kurulur; elemanlar ve sınıfları aynıdır (`testler/test_bolge_profili_secenegi.py`). CLI ve arayüze bağlanmadı. Çıktı doğrulaması (kayıttan sonra yeniden okuma) proje sahibinin kararıyla DEĞİŞTİRİLMEDİ.
+
+### 79.3 Ortak kaynak geometri tablosu (dal `deney/ortak-geometri`)
+
+`pafta/geometri.py`: `KaynakGeometri`, `kaynak_geometrisini_ac`, `blok_olaylari`, `ortak_sinir_kutusu`. Kaynak çizim, analiz yalıtılmış kopyada çalışmaya başladığı andan sonra yalnız okunur; o andan itibaren:
+- bir blok referansı bir kez açılır; bölge belgesi (`bolge.py`), bölge profili (`profil.py`) ve çizim kümeleme (`cizim_kume.py`) AYNI çocuk nesneleri alır. ezdxf'in “dönüştürülemedi” bildirimi her tekrar oynatmada aynı yerde verilir; hata veren açılım saklanmaz, çağıran ezdxf'in kendi üretecini alır;
+- sınır kutusu paylaşılan nesne için bir kez hesaplanır (ezdxf'in kendi sayıları);
+- tablonun tutmadığı sanal nesne (çoklu yerleşimin her tüketicide yeniden üretilen kopyaları) saklanmaz; arayüzün paylaştığı belgede tablo açılmaz. Tüketiciler nesneyi değiştirmez (kopyalayıp kopyayı düzenlerler).
+
+Önceki başarısız denemeden (§77.2) farkı: tutamaç yerine nesne kimliği; maliyetin çoğu blok içi (tutamaçsız) nesnelerdeydi.
+
+Ölçüm (tam rapor SHA'sı, tek koşu, s; önce → sonra):
+
+| Pafta | Süre | Rapor |
+|---|---|---|
+| G02 | 72,5 → 67,6 | aynı |
+| G04 | 75,8 → 66,7 | aynı |
+| P073 | 63,0 → 58,0 | aynı |
+| P105 | 60,9 → 57,4 | aynı |
+| G06 | 58,4 → 53,0 | aynı |
+| G01 | 32,0 → 28,7 | aynı |
+| G16 | 17,6 → 16,2 | aynı |
+| P001, P013, P047, P091 | değişmedi (≤ 3 s) | aynı |
+
+G02 aşamaları: bölge profili 8,5 → 5,9 s; düşey görünüş kutuları 6,0 → 4,0 s; bölge belgesi değişmedi (13 s: kopya ve ilk kutu hesabı burada). Bedel: G02 tepe RSS 2.192 → 2.327 MB (+135 MB; açılmış blok çocukları analiz boyunca tutulur). 128 pafta regresyonu bu dalda henüz koşmadı.
+
+**Hedeflere uzaklık:** G02 tek analiz 72,9 s (oturum başı) → ≈ 66 s (≈ −%9; hedef −%50). Kalan büyük kalemler: bölge belgesi kopyası (9–13 s), DWG okuma zinciri (11–16 s), kayıt + doğrulama (8–10 s, dokunulmayacak), kiriş motoru (10–17 s).
