@@ -1370,6 +1370,11 @@ class KatPaftasi:
             self.doc = ham_doc
         # Keep source annotations available when a region document omits
         # off-region axis bubbles and labels under the full-containment policy.
+        # Entities hidden with the invisible flag are not read by any engine
+        # (pafta.gorunmez); they are linked back before an output is written.
+        from pafta.gorunmez import gorunmezleri_ayir
+        self._gorunmezler = gorunmezleri_ayir(self.doc)
+        self._gorunmez_belgesi = self.doc
         self.kaynak_doc = self.doc
         self.tasiyici_duzlestirildi = False
         self.bolge_kaynagi = "KULLANICI_SECIMI" if self.analiz_bolgesi is not None else None
@@ -1544,6 +1549,32 @@ class KatPaftasi:
         if getattr(self, "_dwg_tempdir", None) is not None:
             self._dwg_tempdir.cleanup()
             self._dwg_tempdir = None
+
+    def _gorunmezlerle_kaydet(self, cikis) -> None:
+        """Write the output with the hidden entities linked back, then take them out again.
+
+        Only when the saved document is the one they were taken from: a region
+        copy never received them (the report says so).
+        """
+        kayit = getattr(self, "_gorunmezler", None)
+        ayni_belge = kayit and getattr(self, "_gorunmez_belgesi", None) is self.doc
+        if ayni_belge:
+            kayit.geri_koy()
+        try:
+            guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        finally:
+            if ayni_belge:
+                kayit.ayir()
+
+    def _gorunmez_bulgusu(self, rapor) -> None:
+        kayit = getattr(self, "_gorunmezler", None)
+        if not kayit:
+            return
+        ozet = kayit.ozet()
+        rapor.bulgular.append(Bulgu(
+            "GORUNMEZ_NESNE_DISLANDI", "UYARI",
+            _mf("Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı", ozet["adet"]),
+            detay=ozet))
 
     def _kaynak_metin_tablosunu_ac(self) -> None:
         """Share the text scans of the source drawing, only when the analysis works on a copy of it.
@@ -2087,6 +2118,7 @@ class KatPaftasi:
         self._dwg_rapora_ekle(rapor)
         rapor.bulgular.extend(self.katman_sonucu.bulgular)
         self._birim_rapora_ekle(rapor)
+        self._gorunmez_bulgusu(rapor)
         fiziksel_olcek_guvenli = self._fiziksel_on_kontrol_durumunu_ayarla(rapor)
 
         # Blok ölçek / dönüş açısı kontrolleri
@@ -2288,7 +2320,7 @@ class KatPaftasi:
 
         self._cizim_ici_olculeri_ekle(rapor)
         self._ilerle("kayit")
-        guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        self._gorunmezlerle_kaydet(cikis)
         bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
         return rapor
@@ -2316,6 +2348,7 @@ class KatPaftasi:
         rapor.cikis_dosyasi = str(cikis)
         if yeni_rapor:
             self._birim_rapora_ekle(rapor)
+            self._gorunmez_bulgusu(rapor)
             self._bolge_rapora_ekle(rapor)
         self._dwg_rapora_ekle(rapor)
 
@@ -2484,7 +2517,7 @@ class KatPaftasi:
 
         self._iptal_kontrol_et()
         self._cizim_ici_olculeri_ekle(rapor)
-        guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        self._gorunmezlerle_kaydet(cikis)
         bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
         return rapor
@@ -2499,5 +2532,5 @@ class KatPaftasi:
         if self.son_rapor is None:
             self.temizle(cikis, gorsel_hata=False)
         adet = hatalari_ciz(self.doc, self.msp, self.son_rapor.bulgular, self.ayar)
-        guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        self._gorunmezlerle_kaydet(cikis)
         return adet

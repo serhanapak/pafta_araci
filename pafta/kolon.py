@@ -521,6 +521,41 @@ def _plan_kolon_kanitlari(block, katmanlar):
     return (bulunan, katman_bulunan) if bulunan else None
 
 
+def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle):
+    """Keep only block column candidates that are certainly visible under the reference's XCLIP.
+
+    Wholly outside the clip boundary: not visible, not counted. Crossing the
+    boundary, or a boundary that cannot be read reliably: no definite column
+    is produced. Each case is reported with the child's handle (pafta.kirpma).
+    """
+    from pafta import kirpma
+
+    durum, _ = kirpma.kirpma_siniri(ins)
+    if durum == kirpma.KIRPMA_YOK or not adaylar:
+        return adaylar
+    kalan = []
+    for aday in adaylar:
+        bm, pts, _sides, katman, shape, child_handle, row, col = aday
+        noktalar = (shape[1] if shape is not None else None) or pts
+        sinif = kirpma.eleman_durumu(ins, noktalar) if noktalar else kirpma.COZULEMEDI
+        if sinif == kirpma.ICERIDE:
+            kalan.append(aday)
+            continue
+        kod, mesaj = {
+            kirpma.DISARIDA: ("KOLON_XCLIP_DISINDA", _m(
+                "Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.")),
+            kirpma.KISMEN: ("KOLON_XCLIP_KISMEN_BELIRSIZ", _m(
+                "Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.")),
+        }.get(sinif, ("KOLON_XCLIP_COZULEMEDI", _m(
+            "Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.")))
+        sonuc.bulgular.append(Bulgu(
+            kod, "UYARI", mesaj, handle=str(child_handle or handle), konum=tuple(bm) if bm else None,
+            detay={"ebeveyn_insert_handle": handle, "cocuk_handle": str(child_handle or ""),
+                   "katman": katman, "kirpma_durumu": sinif,
+                   "yerlesim_kimligi": f"r{row}:c{col}" if row is not None else ""}))
+    return kalan
+
+
 def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                    iptal_kontrol=None) -> KolonAnalizSonucu:
     from pafta.hata import AnalizIptalEdildi
@@ -1093,6 +1128,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                                "entity_turu": child.dxftype(), "katman": child_layer},
                     ))
 
+        adaylar = _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle)
         for bm, pts, sides, katman, shape, child_handle, row, col in adaylar:
             placement_id = f"r{row}:c{col}" if row is not None else ""
             relation = {

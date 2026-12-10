@@ -880,4 +880,12 @@ ES = {
         'El candidato está dentro de un dibujo cuyos títulos solo nombran secciones o alzados; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'El candidato está dentro de una vista vertical (sección o alzado) cuyas cotas de nivel se sitúan a alturas proporcionales a sus valores; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} objetos marcados como invisibles se excluyeron del análisis y no participan en ningún recuento de elementos',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'La geometría de pilar situada por completo fuera del contorno de delimitación del bloque (XCLIP) no es visible en el dibujo; no se contó.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'La geometría del pilar cruza el contorno de delimitación del bloque (XCLIP); su parte visible es incierta, por lo que no se contó como pilar.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'El contorno de delimitación del bloque (XCLIP) no pudo resolverse de forma fiable; no se produjo ningún resultado definitivo de pilar para la geometría de este bloque.',
 }

@@ -879,4 +879,12 @@ EN = {
         'The candidate lies inside a drawing whose every title names a section or an elevation; it was not confirmed as a floor plan beam. Source geometry was not removed.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'The candidate lies inside a vertical view (section or elevation) whose level marks stand at heights proportional to their values; it was not confirmed as a floor plan beam. Source geometry was not removed.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} entities marked invisible were left out of the analysis and took part in no element count',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'Column geometry lying wholly outside the block clip (XCLIP) boundary is not visible in the drawing; it was not counted.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'The column geometry crosses the block clip (XCLIP) boundary; its visible part is uncertain, so it was not counted as a column.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'The block clip (XCLIP) boundary could not be resolved reliably; no definite column result was produced for the geometry in this block.',
 }

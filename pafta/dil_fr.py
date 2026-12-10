@@ -880,4 +880,12 @@ FR = {
         "Le candidat se trouve dans un dessin dont tous les titres désignent une coupe ou une élévation ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         "Le candidat se trouve dans une vue verticale (coupe ou élévation) dont les cotes de niveau sont placées à des hauteurs proportionnelles à leurs valeurs ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        "{0} objets marqués invisibles ont été exclus de l'analyse et n'entrent dans aucun décompte d'éléments",
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        "La géométrie de poteau située entièrement hors de la limite de délimitation du bloc (XCLIP) n'est pas visible dans le dessin ; elle n'a pas été comptée.",
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        "La géométrie du poteau coupe la limite de délimitation du bloc (XCLIP) ; sa partie visible est incertaine, elle n'a donc pas été comptée comme poteau.",
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        "La limite de délimitation du bloc (XCLIP) n'a pas pu être résolue de façon fiable ; aucun résultat de poteau certain n'a été produit pour la géométrie de ce bloc.",
 }

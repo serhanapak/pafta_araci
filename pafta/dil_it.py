@@ -880,4 +880,12 @@ IT = {
         'Il candidato si trova in un disegno i cui titoli indicano solo sezioni o prospetti; non è stato confermato come trave della pianta. La geometria sorgente non è stata rimossa.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'Il candidato si trova in una vista verticale (sezione o prospetto) le cui quote di livello sono poste ad altezze proporzionali ai loro valori; non è stato confermato come trave della pianta. La geometria sorgente non è stata rimossa.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        "{0} oggetti contrassegnati come invisibili sono stati esclusi dall'analisi e non rientrano in alcun conteggio di elementi",
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'La geometria del pilastro interamente esterna al contorno di ritaglio del blocco (XCLIP) non è visibile nel disegno; non è stata conteggiata.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'La geometria del pilastro interseca il contorno di ritaglio del blocco (XCLIP); la parte visibile è incerta, quindi non è stata conteggiata come pilastro.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'Il contorno di ritaglio del blocco (XCLIP) non è stato risolto in modo affidabile; per la geometria di questo blocco non è stato prodotto alcun risultato certo di pilastro.',
 }

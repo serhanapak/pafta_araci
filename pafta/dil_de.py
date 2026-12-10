@@ -880,4 +880,12 @@ DE = {
         'Der Kandidat liegt in einer Zeichnung, deren Titel ausschließlich Schnitte oder Ansichten benennen; er wurde nicht als Balken des Grundrisses bestätigt. Die Quellgeometrie wurde nicht entfernt.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'Der Kandidat liegt in einer vertikalen Darstellung (Schnitt oder Ansicht), deren Höhenkoten proportional zu ihren Werten stehen; er wurde nicht als Balken des Grundrisses bestätigt. Die Quellgeometrie wurde nicht entfernt.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} als unsichtbar markierte Objekte wurden von der Analyse ausgeschlossen und in keiner Bauteilzählung berücksichtigt',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'Stützengeometrie, die vollständig außerhalb der Blockzuschneidegrenze (XCLIP) liegt, ist in der Zeichnung nicht sichtbar; sie wurde nicht gezählt.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'Die Stützengeometrie schneidet die Blockzuschneidegrenze (XCLIP); ihr sichtbarer Teil ist ungewiss, daher wurde sie nicht als Stütze gezählt.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'Die Blockzuschneidegrenze (XCLIP) konnte nicht zuverlässig aufgelöst werden; für die Geometrie in diesem Block wurde kein eindeutiges Stützenergebnis erzeugt.',
 }

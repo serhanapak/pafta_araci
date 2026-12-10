@@ -880,4 +880,12 @@ SV = {
         'Kandidaten ligger i en ritning vars alla rubriker anger sektioner eller fasader; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'Kandidaten ligger i en vertikal vy (sektion eller fasad) vars plushöjder står på höjder som är proportionella mot sina värden; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} objekt markerade som osynliga lämnades utanför analysen och ingår inte i någon elementräkning',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'Pelargeometri som ligger helt utanför blockets beskärningsgräns (XCLIP) syns inte i ritningen; den räknades inte.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'Pelargeometrin korsar blockets beskärningsgräns (XCLIP); den synliga delen är osäker och den räknades därför inte som pelare.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'Blockets beskärningsgräns (XCLIP) kunde inte lösas tillförlitligt; inget säkert pelarresultat togs fram för geometrin i detta block.',
 }
