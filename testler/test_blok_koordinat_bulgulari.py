@@ -287,7 +287,7 @@ def test_bugunku_davranis(durum, sinif, bugun, tmp_path):
 
 
 @pytest.mark.parametrize("durum,sinif,bugun", [
-    pytest.param(d, s, b, id=d.__name__, marks=([] if b is None else [pytest.mark.xfail(strict=True, reason=s)]))
+    pytest.param(d, s, b, id=d.__name__, marks=([] if b is None else [pytest.mark.xfail(strict=True, raises=AssertionError, reason=s)]))
     for d, s, b in BULGULAR])
 def test_beklenen_dogru_sonuc(durum, sinif, bugun, tmp_path):
     beklenen, bulunan = durum(tmp_path)
