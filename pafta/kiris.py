@@ -5473,6 +5473,7 @@ def _dusey_gorunus_baglam_kaniti(candidate, bolgeler):
                 "durum": "DUSEY_GORUNUS_ICINDE",
                 "kanit": b.kanit,
                 "bolge_wcs": [b.xmin, b.ymin, b.xmax, b.ymax],
+                "bolge_acisi": b.aci,
                 "kot_deger_adedi": b.deger_adedi,
                 "algorithm_prediction_is_ground_truth": False,
                 "gerekce": (_m("Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.") if b.kanit == "BASLIK" else _m("Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.")),
