@@ -226,6 +226,7 @@ class AnalysisWorker(QThread):
         self.calibration = calibration
         self.secimler = {key: list(value) for key, value in (secimler or {}).items()}
         self.label_scale_suggestion = None
+        self.cluster_scale_suggestions = []
         self.beam_layer_suggestion = None
         self.tahmini_aks_uret = bool(tahmini_aks_uret)
         self._cancel_requested = threading.Event()
@@ -314,6 +315,7 @@ class AnalysisWorker(QThread):
             self.label_scale_suggestion = getattr(exc, "etiket_olcek_onerisi", None)
             self.beam_layer_suggestion = getattr(exc, "kiris_katmani_onerisi", None)
             self.sheet_type_hint = getattr(exc, "pafta_turu_ipucu", None)
+            self.cluster_scale_suggestions = list(getattr(exc, "kume_olcek_onerileri", None) or [])
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
     def release_output(self):
@@ -2005,6 +2007,18 @@ class MainWindow(QMainWindow):
             self._set_unit_status(_t("UNIT AMBIGUOUS — automatic analysis stopped; no unit was inferred"), warning=True)
             self.statusBar().showMessage(_t("Analysis stopped: unit could not be selected safely"), 10000)
             suggestion = getattr(self._analysis_worker, "label_scale_suggestion", None)
+            if suggestion is None:
+                # Information only: nothing is applied (docs section 70).
+                clusters = sorted(getattr(self._analysis_worker, "cluster_scale_suggestions", None) or [],
+                                  key=lambda k: -k["eslesme_adedi"])
+                for k in clusters[:5]:
+                    corners = "({0:.6g}, {1:.6g}) – ({2:.6g}, {3:.6g})".format(*k["bolge"])
+                    self._append_result_row(_t("Drawing region"), _t("Scale stated by labels"), "INFO", "", _tf(
+                        "No scale could be suggested for the whole sheet. In this drawing region the column labels "
+                        "indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis "
+                        "region and run the analysis again; the suggestion applies to that region only. "
+                        "Region corners: {3}", k["olcek"] or f"{k['cm_per_birim']:g} cm", k["kolon_katmani"],
+                        k["eslesme_adedi"], corners))
             if suggestion is not None:
                 self.results_dock.show()
                 beam = getattr(self._analysis_worker, "beam_layer_suggestion", None)
