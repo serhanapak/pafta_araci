@@ -70,6 +70,7 @@ class Atlanan:
     kaynak_handle: str
     zincir: tuple
     yerlesim: tuple
+    nesne: object = None          # the source entity (for the consumer's own traceability record)
 
 
 def matris_ozeti(m: Matrix44, pay: float = 1e-9):
@@ -186,7 +187,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     ad = str(ref.dxf.get("name", ""))
 
     def atla(neden):
-        return Atlanan("INSERT", neden, katman, kimlik, zincir, yerlesim)
+        return Atlanan("INSERT", neden, katman, kimlik, zincir, yerlesim, ref)
 
     if politika.gorunmezleri_atla and int(ref.dxf.get("invisible", 0) or 0):
         yield atla("gorunmez")
@@ -225,7 +226,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         yol = (*yerlesim, hucre)
         # One rule at every level, on the ACCUMULATED matrix (pafta.donusum).
         if not kullanilir or donusum_durumu(m, icerik) != GECERLI:
-            yield Atlanan("INSERT", "olcek_gecersiz", katman, kimlik, zincir, yol)
+            yield Atlanan("INSERT", "olcek_gecersiz", katman, kimlik, zincir, yol, ref)
             continue
         yield from _etiketler(ref, hucre, yerel, hucreler[0][1], ust_matris, katman, yeni_zincir, yol,
                               tekduze, aynali, politika)
@@ -240,24 +241,71 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 continue
             cocuk_kimligi = _handle(cocuk)
             if politika.gorunmezleri_atla and int(cocuk.dxf.get("invisible", 0) or 0):
-                yield Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol)
+                yield Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
                 continue
+            kaynak = getattr(cocuk, "source_of_copy", None) or cocuk
             if tur == "ATTDEF":
-                # A constant definition is drawn with every reference; any other
+                # A constant definition is drawn with every reference (once per
+                # reference and cell: one physical label each); any other
                 # definition is only a template for the reference's own ATTRIBs.
                 if not getattr(cocuk, "is_const", False):
                     continue
-                yield Atlanan(tur, "sabit_attdef_okunmuyor", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol)
+                if getattr(cocuk, "is_invisible", False):
+                    yield Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    continue
+                try:
+                    metin = etiket_metni(cocuk)
+                    metin.set_source_of_copy(kaynak)
+                    metin.transform(m)
+                except Exception:  # noqa: BLE001
+                    yield Atlanan(tur, "donusum_desteklenmiyor", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    continue
+                yield Yaprak(metin, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali)
                 continue
             try:
                 kopya = cocuk.copy()
-                kopya.set_source_of_copy(getattr(cocuk, "source_of_copy", None) or cocuk)
+                kopya.set_source_of_copy(kaynak)
                 kopya.transform(m)
             except Exception:  # noqa: BLE001 - e.g. an arc under non-uniform scale: reported, not approximated
                 neden = "donusum_desteklenmiyor" if tekduze else "esit_olmayan_olcekte_donusturulemiyor"
-                yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol)
+                if tekduze or tur not in ("LWPOLYLINE", "POLYLINE"):
+                    yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    continue
+                # A bulged outline under non-uniform scale: its straight pieces are
+                # exact, its arcs are not circular any more. Every piece keeps the
+                # identity of the outline it came from.
+                try:
+                    parcalar = list(cocuk.virtual_entities())
+                except Exception:  # noqa: BLE001
+                    yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    continue
+                for parca in parcalar:
+                    parca.set_source_of_copy(kaynak)
+                    try:
+                        parca.transform(m)
+                    except Exception:  # noqa: BLE001
+                        yield Atlanan(parca.dxftype(), neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, parca)
+                        continue
+                    yield Yaprak(parca, parca.dxftype(), cocuk_katmani, cocuk_kimligi, yeni_zincir, yol,
+                                 m, tekduze, aynali)
                 continue
             yield Yaprak(kopya, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali)
+
+
+def etiket_metni(etiket):
+    """A free TEXT (or MTEXT) with the content and placement of an ATTRIB/ATTDEF.
+
+    Never ``attrib_to_text()``: that binds into the source database.
+    """
+    if getattr(etiket, "has_embedded_mtext_entity", False):
+        return etiket.virtual_mtext_entity()
+    from ezdxf.entities import Text
+    from ezdxf.explode import IGNORE_FROM_ATTRIB
+
+    degerler = etiket.dxfattribs(drop=IGNORE_FROM_ATTRIB)
+    degerler.pop("handle", None)
+    degerler.pop("owner", None)
+    return Text.new(dxfattribs=degerler)
 
 
 def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, tekduze, aynali, politika):
@@ -277,14 +325,14 @@ def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, te
         kimlik = _handle(attrib)
         if getattr(attrib, "is_invisible", False) or (
                 politika.gorunmezleri_atla and int(attrib.dxf.get("invisible", 0) or 0)):
-            yield Atlanan("ATTRIB", "gorunmez", etiket_katmani, kimlik, zincir, yol)
+            yield Atlanan("ATTRIB", "gorunmez", etiket_katmani, kimlik, zincir, yol, attrib)
             continue
         try:
             kopya = attrib.copy()
             kopya.set_source_of_copy(getattr(attrib, "source_of_copy", None) or attrib)
             kopya.transform(m)
         except Exception:  # noqa: BLE001
-            yield Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol)
+            yield Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol, attrib)
             continue
         yield Yaprak(kopya, "ATTRIB", etiket_katmani, kimlik, zincir, yol, m, tekduze, aynali)
 
@@ -303,7 +351,7 @@ def bolge_bicimi(ref, politika: Politika = VARSAYILAN):
     for olay in blok_yapraklari(ref, politika):
         if isinstance(olay, Atlanan):
             atlananlar.append(olay)
-        elif olay.tur != "ATTRIB":
+        elif olay.tur not in ("ATTRIB", "ATTDEF"):
             yapraklar.append((olay.nesne, olay.katman, olay.zincir[1:], not olay.tekduze))
     return yapraklar, atlananlar
 
@@ -312,7 +360,7 @@ def envanter_bicimi(doc, politika: Politika = VARSAYILAN):
     """Occurrences in the shape of ``pafta.profil._entity_occurrences`` plus the
     placement: ``(entity, layer, source_handle, chain, kind, placement)``."""
     for olay in modelspace_yapraklari(doc, politika):
-        if isinstance(olay, Yaprak) and olay.tur != "ATTRIB":
+        if isinstance(olay, Yaprak) and olay.tur not in ("ATTRIB", "ATTDEF"):
             yield (olay.nesne, olay.katman, olay.kaynak_handle, list(olay.zincir),
                    "BLOCK_CHILD" if olay.zincir else "SOURCE_ENTITY", olay.yerlesim)
 
@@ -339,4 +387,5 @@ def tasiyici_ayak_izleri(ref, kolon_katmanlari, politika: Politika = VARSAYILAN)
 
     kolon = {str(k).upper() for k in kolon_katmanlari}
     return _kolon_ayak_izi_sayisi([o.nesne for o in blok_yapraklari(ref, politika)
-                                   if isinstance(o, Yaprak) and o.tur != "ATTRIB" and o.katman.upper() in kolon])
+                                   if isinstance(o, Yaprak) and o.tur not in ("ATTRIB", "ATTDEF")
+                                   and o.katman.upper() in kolon])

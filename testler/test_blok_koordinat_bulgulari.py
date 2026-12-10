@@ -148,14 +148,17 @@ def b2_attrib_hem_dislandi_hem_kullanildi(tmp_path):
 
 
 def b3_minsert_hizali_attrib(tmp_path):
-    """ezdxf itself: the aligned ATTRIB of the second MINSERT cell keeps the first cell's align point."""
+    """The aligned ATTRIB of the second MINSERT cell must move with its cell. (ezdxf's own
+    ``multi_insert`` keeps the first cell's align point; the case reads the cells the way the
+    region builder does.)"""
     doc = ezdxf.new()
     _kare(doc.blocks.new("B"), 0, 0, 30)
     ref = doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"column_count": 2, "column_spacing": 1000, "row_count": 1})
     a = ref.add_attrib("AD", "S101", (0, 40), dxfattribs={"height": 5})
     a.dxf.halign = 1
     a.dxf.align_point = (15, 40)
-    bulunan = [round(at.dxf.align_point.x) for hucre in ref.multi_insert() for at in hucre.attribs]
+    from pafta.bolge import _hucre_referanslari
+    bulunan = [round(at.dxf.align_point.x) for hucre in _hucre_referanslari(ref) for at in hucre.attribs]
     return [15, 1015], bulunan
 
 
@@ -258,23 +261,21 @@ def c1_aynali_kolon_birim_ve_motor(tmp_path):
 
 # case, class, wrong value observed on 2026-12-11 (documentation only; None: the engine is right)
 BULGULAR = [
-    (a1_olcekli_blok_icinde_minsert, "GERCEK_HATA",
-     [(0.0, 0.0, 2.0, 0.0, "KIRIS"), (10.0, 0.0, 12.0, 0.0, "KIRIS"), (20.0, 0.0, 22.0, 0.0, "KIRIS")]),
-    (a2_esit_olmayan_olcekte_donuk_ic_blok, "GERCEK_HATA", [(0.0, 0.0, 1.9215, 0.5547, "KIRIS")]),
+    (a1_olcekli_blok_icinde_minsert, "DUZELTILDI", None),
+    (a2_esit_olmayan_olcekte_donuk_ic_blok, "DUZELTILDI", None),
     (a3_gorunmez_kolon, "DUZELTILDI", None),
     (a4_aynali_dikdortgen_olmayan_perde, "DUZELTILDI", None),
     (a5_aynali_yazi_kume_murekkebi, "DUZELTILDI", None),
     (a6_aynali_tarama_kiris_dizini, "DUZELTILDI", None),
     (a7_kirpilmis_kolon_blogu, "DUZELTILDI", None),
-    (b1_sabit_attdef_kaydi, "DESTEKLENMEYEN", False),
-    (b2_attrib_hem_dislandi_hem_kullanildi, "TUTARSIZLIK",
-     ["attrib_donusumu_desteklenmiyor", "attrib_etiketi_okuma_gorunumunde"]),
-    (b3_minsert_hizali_attrib, "GERCEK_HATA", [15, 15]),
+    (b1_sabit_attdef_kaydi, "DUZELTILDI", None),
+    (b2_attrib_hem_dislandi_hem_kullanildi, "DUZELTILDI", None),
+    (b3_minsert_hizali_attrib, "DUZELTILDI", None),
     (b4_minsert_tasiyici_karari, "TUTARSIZLIK", (3, False)),
     (b5_minsert_kume_murekkebi, "GERCEK_HATA", 30.0),
     (b6_derinlik_sinirlari_ayni_degil, "TUTARSIZLIK", (1, 0)),
     (b7_olcek_esigi_ust_ve_ic, "DUZELTILDI", None),
-    (b8_esit_olmayan_olcekte_kaynak_kimligi, "DESTEKLENMEYEN", {None}),
+    (b8_esit_olmayan_olcekte_kaynak_kimligi, "DUZELTILDI", None),
     (b9_envanterde_minsert_hucre_kimligi, "TUTARSIZLIK", 1),
     (b10_blok_icindeki_etiket_olcegi, "DESTEKLENMEYEN", "YETERSIZ"),
     (c1_aynali_kolon_birim_ve_motor, "YENIDEN_URETILEMEDI", None),

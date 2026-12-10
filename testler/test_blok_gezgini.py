@@ -155,7 +155,7 @@ def test_hicbir_sey_sessiz_dusmez():
     b = doc.blocks.new("B")
     b.add_line((0, 0), (1, 0), dxfattribs={"invisible": 1})
     b.add_circle((0, 0), 5)
-    b.add_attdef("SABIT", (0, 0), "S1", dxfattribs={"flags": 2})
+    sabit = b.add_attdef("SABIT", (0, 0), "S1", dxfattribs={"flags": 2})
     b.add_attdef("SABLON", (0, 0), "x")
     dongu = doc.blocks.new("D")
     dongu.add_blockref("D", (0, 0))
@@ -168,10 +168,12 @@ def test_hicbir_sey_sessiz_dusmez():
     msp.add_blockref("B", (0, 0), dxfattribs={"invisible": 1})
     msp.add_line((0, 0), (1, 1), dxfattribs={"invisible": 1})
     olaylar = list(modelspace_yapraklari(doc))
-    assert not [o for o in olaylar if isinstance(o, Yaprak)]
-    nedenler = sorted((o.tur, o.neden) for o in olaylar)
+    yapraklar = [o for o in olaylar if isinstance(o, Yaprak)]
+    # the constant label is read once per usable reference (here: the non-uniform one); nothing else
+    assert [(o.tur, o.nesne.dxf.text, o.kaynak_handle) for o in yapraklar] == [("ATTDEF", "S1", sabit.dxf.handle)]
+    nedenler = sorted((o.tur, o.neden) for o in olaylar if not isinstance(o, Yaprak))
     assert nedenler == sorted([
-        ("LINE", "gorunmez"), ("CIRCLE", "esit_olmayan_olcekte_donusturulemiyor"), ("ATTDEF", "sabit_attdef_okunmuyor"),
+        ("LINE", "gorunmez"), ("CIRCLE", "esit_olmayan_olcekte_donusturulemiyor"),
         ("INSERT", "xclip_desteklenmiyor"), ("INSERT", "olcek_gecersiz"), ("INSERT", "dongu_veya_derinlik"),
         ("INSERT", "gorunmez"), ("LINE", "gorunmez")])
     assert all(o.kaynak_handle for o in olaylar)
@@ -252,7 +254,8 @@ def test_yan_yana_desteklenen_girdide_eski_altyapiyla_ayni():
         assert _esit_kumeler(eski, yeni), (refs, eski, yeni)
 
 
-def test_yan_yana_kanitli_iki_hatada_yalniz_yeni_gezgin_dogru():
+def test_yan_yana_kanitli_iki_hatada_ikisi_de_dogru():
+    """The region builder now hands these two subtrees to the walker (it was wrong before 2026-12-11)."""
     # a1: MINSERT inside a scaled block
     doc = ezdxf.new()
     doc.blocks.new("B").add_line((0, 0), (1, 0), dxfattribs={"layer": "KIRIS"})
@@ -260,7 +263,7 @@ def test_yan_yana_kanitli_iki_hatada_yalniz_yeni_gezgin_dogru():
     doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"xscale": 2, "yscale": 2, "zscale": 2})
     dogru = [(0.0, 0.0, 2.0, 0.0, "KIRIS"), (20.0, 0.0, 22.0, 0.0, "KIRIS"), (40.0, 0.0, 42.0, 0.0, "KIRIS")]
     yeni = [(*_cizgi(y), y.katman) for y in modelspace_yapraklari(doc)]
-    assert _esit_kumeler(yeni, dogru) and not _esit_kumeler(_eski_cizgiler(doc)[0], dogru)
+    assert _esit_kumeler(yeni, dogru) and _esit_kumeler(_eski_cizgiler(doc)[0], dogru)
     # a2: rotated reference inside a non-uniformly scaled block
     doc = ezdxf.new()
     doc.blocks.new("B").add_line((0, 0), (1, 0), dxfattribs={"layer": "0"})
@@ -268,5 +271,5 @@ def test_yan_yana_kanitli_iki_hatada_yalniz_yeni_gezgin_dogru():
     doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"xscale": 2, "yscale": 1, "layer": "DIS"})
     dogru = [(0.0, 0.0, 2 * math.cos(math.radians(30)), 0.5, "KIRIS")]
     yeni = [(*_cizgi(y), y.katman) for y in modelspace_yapraklari(doc)]
-    assert _esit_kumeler(yeni, dogru) and not _esit_kumeler(_eski_cizgiler(doc)[0], dogru)
+    assert _esit_kumeler(yeni, dogru) and _esit_kumeler(_eski_cizgiler(doc)[0], dogru)
     assert [y.tekduze for y in modelspace_yapraklari(doc)] == [False]

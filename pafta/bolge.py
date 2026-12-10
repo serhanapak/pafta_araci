@@ -29,9 +29,18 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
     """
     from ezdxf.xclip import XClip
 
+    from pafta.blok_gezgini import etiket_metni
+
+    if depth == 0 and not non_uniform:
+        # The same test the region builder applies to a top-level reference, so
+        # that every caller (container test, leaf count) takes the same path.
+        try:
+            ust_x, ust_y = float(ref.dxf.get("xscale", 1)), float(ref.dxf.get("yscale", 1))
+            non_uniform = not math.isclose(abs(ust_x), abs(ust_y), rel_tol=1e-12, abs_tol=1e-12)
+        except (TypeError, ValueError):
+            pass
+
     if annotation_out is not None:
-        from ezdxf.entities import Text
-        from ezdxf.explode import IGNORE_FROM_ATTRIB
         # Attached attributes are already WCS at this reference level. Never
         # call attrib_to_text(): that function binds into the source database.
         for attrib_index, attrib in enumerate(ref.attribs):
@@ -40,18 +49,36 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
             if attrib.is_invisible:
                 continue
             try:
-                if attrib.has_embedded_mtext_entity:
-                    text = attrib.virtual_mtext_entity()
-                else:
-                    values = attrib.dxfattribs(drop=IGNORE_FROM_ATTRIB)
-                    values.pop("handle", None)
-                    values.pop("owner", None)
-                    text = Text.new(dxfattribs=values)
+                text = etiket_metni(attrib)
                 text.set_source_of_copy(getattr(attrib, "source_of_copy", None) or attrib)
                 layer = attrib.dxf.layer if attrib.dxf.layer != "0" else parent_layer
                 annotation_out.append((text, layer, chain, non_uniform))
             except Exception:
                 discard(attrib, "insert_donusumu_desteklenmiyor", chain)
+
+    if non_uniform:
+        # ezdxf transforms a nested INSERT under a non-uniform parent into
+        # another INSERT, which cannot express the sheared result (a rotated
+        # child comes out silently wrong), and it explodes bulged outlines
+        # into pieces without a source. The whole subtree is expanded with the
+        # accumulated matrix instead (pafta.blok_gezgini).
+        _gezginle_ac(ref, parent_layer, chain, None, name_stack[:-1], depth, out, skipped, discard,
+                     annotation_out, iptal_kontrol, kendi_etiketleri=False)
+        return
+
+    if annotation_out is not None:
+        # Constant attribute definitions are drawn with every reference; ezdxf's
+        # expansion leaves them out. One text per reference (and cell).
+        for attdef in _sabit_etiket_tanimlari(ref):
+            try:
+                text = etiket_metni(attdef)
+                text.set_source_of_copy(attdef)
+                text.transform(ref.matrix44())
+                text._sca_sabit_blok_etiketi = True
+                layer = attdef.dxf.layer if attdef.dxf.layer != "0" else parent_layer
+                annotation_out.append((text, layer, chain, non_uniform))
+            except Exception:
+                discard(attdef, "insert_donusumu_desteklenmiyor", chain)
 
     for child_index, child in enumerate(blok_olaylari(ref, geo, skipped)):
         if child_index % 64 == 0:
@@ -80,11 +107,102 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
         nested_non_uniform = non_uniform or not math.isclose(abs(sx), abs(sy), rel_tol=1e-9)
         source = getattr(child, "source_of_copy", None)
         handle = str(source.dxf.get("handle", "")) if source is not None else ""
-        refs = list(child.multi_insert()) if child.mcount > 1 else [child]
+        if child.mcount > 1 and source is not None:
+            # The cell spacing of a nested MINSERT is a length in the parent
+            # block: it scales and mirrors with the parents. ezdxf keeps it
+            # unscaled on the transformed reference, so the cells are placed
+            # from the definition with the parents' matrix.
+            _gezginle_ac(source, layer, chain, ref.matrix44(), name_stack, depth + 1, out, skipped, discard,
+                         annotation_out, iptal_kontrol, kendi_etiketleri=True)
+            continue
+        refs = [child]
         for nested in refs:
             _yapraklari_ac(nested, layer, (*chain, handle), nested_non_uniform,
                            (*name_stack, name), out, skipped, discard, depth + 1,
                            annotation_out=annotation_out, iptal_kontrol=iptal_kontrol, geo=geo)
+
+
+_SABIT_ETIKET_ONBELLEGI: dict = {}
+_GEZGIN_NEDENLERI = {
+    "dongu_veya_derinlik": "ic_ice_insert_dongu_veya_derinlik",
+    "xclip_desteklenmiyor": "ic_ice_insert_xclip_desteklenmiyor",
+    "kirpma_belirsiz": "ic_ice_insert_kirpma_belirsiz",
+    "olcek_gecersiz": "ic_ice_insert_olcegi_gecersiz",
+}
+
+
+def _sabit_etiket_tanimlari(ref):
+    """Visible constant ATTDEFs of the block a reference shows (read once per definition)."""
+    from pafta.onbellek import yuva
+
+    try:
+        blok = ref.block()
+    except Exception:  # noqa: BLE001
+        return ()
+    if blok is None:
+        return ()
+    depo = yuva("bolge.sabit_etiket", _SABIT_ETIKET_ONBELLEGI)
+    kayit = depo.get(id(blok))
+    if kayit is None or kayit[0] is not blok:
+        if len(depo) > 4096:
+            depo.clear()
+        kayit = depo[id(blok)] = (blok, tuple(
+            e for e in blok if e.dxftype() == "ATTDEF" and getattr(e, "is_const", False)
+            and not getattr(e, "is_invisible", False)))
+    return kayit[1]
+
+
+def _gezginle_ac(ref, katman, chain, ust_matris, ad_yigini, derinlik, out, skipped, discard,
+                 annotation_out, iptal_kontrol, kendi_etiketleri):
+    """Expand ``ref`` and everything below it with the shared walker, into the
+    lists of ``_yapraklari_ac``. ``kendi_etiketleri``: also take the ATTRIBs
+    attached to ``ref`` itself (False when the caller has read them)."""
+    from pafta import blok_gezgini as bg
+
+    politika = bg.Politika(azami_derinlik=AZAMI_INSERT_DERINLIGI - 1, gorunmezleri_atla=False)
+    olaylar = bg._referans(ref, katman, ust_matris if ust_matris is not None else bg.BIRIM,
+                           (), (), tuple(ad_yigini), derinlik, politika)
+    atla = 0 if kendi_etiketleri else 1
+    for sira, olay in enumerate(olaylar):
+        if sira % 64 == 0:
+            _iptal_kontrol_et(iptal_kontrol)
+        zincir = (*chain, *olay.zincir[atla:])
+        if isinstance(olay, bg.Atlanan):
+            if olay.nesne is None:
+                continue
+            if olay.tur == "INSERT" and olay.neden in _GEZGIN_NEDENLERI:
+                discard(olay.nesne, _GEZGIN_NEDENLERI[olay.neden], zincir)
+            else:
+                skipped(olay.nesne, olay.neden)
+            continue
+        if olay.tur in ("ATTRIB", "ATTDEF"):
+            if annotation_out is None or (olay.tur == "ATTRIB" and not kendi_etiketleri and len(olay.zincir) == 1):
+                continue
+            try:
+                text = olay.nesne if olay.tur == "ATTDEF" else bg.etiket_metni(olay.nesne)
+                text.set_source_of_copy(getattr(olay.nesne, "source_of_copy", None) or olay.nesne)
+                if olay.tur == "ATTDEF":
+                    text._sca_sabit_blok_etiketi = True
+                annotation_out.append((text, olay.katman, zincir, not olay.tekduze))
+            except Exception:  # noqa: BLE001
+                discard(olay.nesne, "insert_donusumu_desteklenmiyor", zincir)
+            continue
+        out.append((olay.nesne, olay.katman, zincir, not olay.tekduze))
+
+
+def _hucre_referanslari(entity):
+    """The cells of a MINSERT as single references (``Insert.multi_insert``),
+    with the alignment point of aligned ATTRIBs shifted like their insert
+    point: ezdxf moves only the latter, which leaves the label of every cell
+    at the first cell."""
+    for hucre in entity.multi_insert():
+        try:
+            for asil, kopya in zip(entity.attribs, hucre.attribs):
+                if asil.dxf.hasattr("align_point"):
+                    kopya.dxf.align_point = asil.dxf.align_point + (kopya.dxf.insert - asil.dxf.insert)
+        except Exception:  # noqa: BLE001 - the cell is still usable; its labels are checked later
+            pass
+        yield hucre
 
 
 def _referans_olcegi_gecerli(ref, doc) -> bool:
@@ -375,6 +493,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
     details = Counter()
     warnings = Counter()
     records = []
+    sabit_etiketler = []
     record_limit = 1000
     katmanlar = katmanlar or {}
     kolon = {x.upper() for x in (katmanlar.get('KOLON') or ['KOLON'])}
@@ -391,7 +510,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             source_insert_aliases.get(parent.dxf.handle, {}).get("kaynak_insert_handle", parent.dxf.handle)
             if parent is not None else ""
         )
-        records.append({'tur': entity.dxftype(), 'kaynak_handle': source_handle,
+        records.append({'tur': source.dxftype() if getattr(entity, "_sca_sabit_blok_etiketi", False) else entity.dxftype(),
+                        'kaynak_handle': source_handle,
                         'kaynak_katman': source.dxf.get('layer', '0'),
                         'insert_zinciri': [parent_handle] if parent_handle else [],
                         'kaynak_insert_handle': parent_handle,
@@ -540,13 +660,11 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
         if XClip(entity).has_clipping_path:
             discard(entity, "xclip_desteklenmiyor")
             continue
-        # ATTRIB konumları INSERT'e bağlıdır; dizi ve dönüşüm durumlarında
-        # güvenilir şekilde eşlenemediklerinden sessizce atmak yerine bildir.
-        for attrib_index, attrib in enumerate(entity.attribs):
-            if attrib_index % 64 == 0:
-                _iptal_kontrol_et(iptal_kontrol)
-            discard(attrib, 'attrib_donusumu_desteklenmiyor', entity)
-        refs = iter(entity.multi_insert()) if entity.mcount > 1 else iter((entity,))
+        # Every attached ATTRIB gets exactly ONE traceability record: the one of
+        # the reading view when it is read there, otherwise the reason it was
+        # not (collected below; a label is never dropped silently).
+        ele_alinan_etiketler = set()
+        refs = iter(_hucre_referanslari(entity)) if entity.mcount > 1 else iter((entity,))
         seen_offsets = set()
         placements = []
         if entity.mcount > 1:
@@ -632,7 +750,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             for attribute_index, (text, layer, zincir, attr_non_uniform) in enumerate(attributes):
                 if attribute_index % 64 == 0:
                     _iptal_kontrol_et(iptal_kontrol)
+                etiket_kaynagi = getattr(text, "source_of_copy", None) or text
                 if attr_non_uniform:
+                    ele_alinan_etiketler.add(id(etiket_kaynagi))
                     discard(text, "insert_metin_olcegi_belirsiz", entity, placement)
                     continue
                 try:
@@ -643,6 +763,22 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
                         continue
                     if not (lo.x >= xmin and lo.y >= ymin and hi.x <= xmax and hi.y <= ymax):
+                        continue
+                    ele_alinan_etiketler.add(id(etiket_kaynagi))
+                    if getattr(text, "_sca_sabit_blok_etiketi", False):
+                        # A constant block label is read and reported with its
+                        # source and placement chain. It is NOT put into the
+                        # reading view the engines take labels from: on its own
+                        # it is no evidence of scale or of an element class.
+                        if len(sabit_etiketler) < record_limit:
+                            ana = source_insert_aliases.get(entity.dxf.handle, {}).get("kaynak_insert_handle", entity.dxf.handle)
+                            sabit_etiketler.append({
+                                "metin": text.dxf.text if text.dxftype() == "TEXT" else text.plain_text(),
+                                "kaynak_handle": etiket_kaynagi.dxf.get("handle"),
+                                "katman": layer, "insert_zinciri": [ana, *zincir],
+                                "konum": [round((lo.x + hi.x) / 2, 6), round((lo.y + hi.y) / 2, 6)],
+                                **placement})
+                        record(text, "sabit_blok_etiketi_okundu", entity, placement=placement)
                         continue
                     from ezdxf.entities import factory
                     clone = text.copy()
@@ -663,6 +799,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     target._bolge_ek_metinler.append(clone)
                     record(text, "attrib_etiketi_okuma_gorunumunde", entity, clone.dxf.handle, placement)
                 except Exception:
+                    ele_alinan_etiketler.add(id(etiket_kaynagi))
                     discard(text, "aktarilamadi", entity, placement)
             if len(block):
                 try:
@@ -679,7 +816,11 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                         included[child.dxftype()] -= 1
                         records[:] = [r for r in records if r['hedef_handle'] != child.dxf.handle]
                         discard(child, 'blok_aktarilamadi', entity, placement)
-    return target, {"politika": "tam_icerme", "alinan_turler": dict(included),
+        for attrib in entity.attribs:
+            if id(attrib) not in ele_alinan_etiketler:
+                discard(attrib, 'attrib_donusumu_desteklenmiyor', entity)
+    return target, {**({"sabit_blok_etiketleri": sabit_etiketler} if sabit_etiketler else {}),
+                    "politika": "tam_icerme", "alinan_turler": dict(included),
                     "dislanan_turler": dict(omitted), "dislanma_nedenleri": dict(details),
                     "motor_uyarilari": dict(warnings), "izlenebilirlik": records,
                     "izlenebilirlik_sinirli": sum(included.values()) + sum(omitted.values()) + sum(warnings.values()) > record_limit,
