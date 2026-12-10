@@ -152,8 +152,14 @@ def donusum_durumu(m: Matrix44, kutu=None, *, bit: int = COZUNURLUK_BIT, ek_buyu
     esik = math.ldexp(math.ulp(buyukluk), bit)
     if not math.isfinite(esik):
         return SONLU_DEGIL
-    # Every direction the content extends in must survive.
-    if (x1 > x0 and (x1 - x0) * lx <= esik) or (y1 > y0 and (y1 - y0) * ly <= esik):
+    # Every direction the content extends in must survive. An extent that is
+    # already below the same margin in the block's OWN coordinates is rounding
+    # noise, not a direction: child references on one line were stored with a
+    # 5e-14 spread at 0.2 on a real sheet, and 125 valid references were
+    # excluded because that "height" did not survive at x = 1789.
+    kaynak_esik = math.ldexp(math.ulp(max(abs(x0), abs(y0), abs(x1), abs(y1))), bit)
+    if ((x1 - x0 > kaynak_esik and (x1 - x0) * lx <= esik)
+            or (y1 - y0 > kaynak_esik and (y1 - y0) * ly <= esik)):
         return COZUNURLUK_ALTI
     return GECERLI
 

@@ -122,3 +122,17 @@ def test_dar_ama_gecerli_olcekte_hayalet_kolon_olusmaz():
     ins.dxf.xscale = 1e-7
     sonuc = kolonlari_isle(doc, doc.modelspace(), ["KOLON"], Ayar.olustur("mm"), duzelt=False)
     assert sonuc.kolonlar == [] and sonuc.sifir_olcek_sayisi == 0
+
+
+def test_kaynakta_gurultu_duzeyindeki_yayilim_yon_sayilmaz():
+    """Found on a real sheet (2026-12-11): content on one line with a 5e-14 spread across it."""
+    from ezdxf.math import Matrix44
+    from pafta.donusum import COZUNURLUK_ALTI, GECERLI, donusum_durumu
+
+    kutu = (0.062343145750824114, 0.062343145750414886, 0.21234314575064783, 0.062343145750464846)
+    m = Matrix44.scale(-1, 1, 1) @ Matrix44.z_rotate(math.pi) @ Matrix44.translate(1789.423, 634.742, 0)
+    assert donusum_durumu(m, kutu) == GECERLI
+    # a spread that IS resolvable in the block's own coordinates still has to survive
+    assert donusum_durumu(Matrix44.translate(1e9, 0, 0), (0.0, 0.0, 0.2, 1e-9)) == COZUNURLUK_ALTI
+    # and the long direction of the noisy content is still judged
+    assert donusum_durumu(Matrix44.scale(1e-14, 1e-14, 1) @ Matrix44.translate(1789.0, 0, 0), kutu) == COZUNURLUK_ALTI
