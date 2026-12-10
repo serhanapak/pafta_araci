@@ -503,8 +503,12 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
     dimensions = []
     for entity in modelspace:
         kind = entity.dxftype()
-        extent = _extent(entity)
-        if extent is None:
+        # A text's box only decides whether the text is skipped; it is
+        # computed below, and only for a text that would be recorded (the
+        # box of a text is the costliest one: 39 840 texts, 1.2 s on G02).
+        yazi = kind in {"TEXT", "MTEXT"} and kind not in _GEOMETRY_TYPES
+        extent = None if yazi else _extent(entity)
+        if extent is None and not yazi:
             continue
         layer = str(entity.dxf.get("layer", "0"))
         handle = str(entity.dxf.get("handle", ""))
@@ -515,10 +519,18 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                 entries.append({"entity": entity, "extent": extent, "size": size,
                                 "handle": handle, "layer": layer, "kind": kind})
         elif kind in {"TEXT", "MTEXT"}:
-            raw = _entity_text(entity)
-            context = source_text_context(raw)
-            normalized = normalize_source_text(raw)
-            label_match = re.match(r"^\s*(KZ|MK|K|SZ|S|P)\s*[-–]?\s*(\d+)(?:\b|\s|\()", normalized)
+            try:
+                raw = _entity_text(entity)
+                context = source_text_context(raw)
+                normalized = normalize_source_text(raw)
+                label_match = re.match(r"^\s*(KZ|MK|K|SZ|S|P)\s*[-–]?\s*(\d+)(?:\b|\s|\()", normalized)
+            except Exception:
+                # A text without a box used to be skipped before it was read.
+                if _extent(entity) is None:
+                    continue
+                raise
+            if (label_match or context) and _extent(entity) is None:
+                continue
             if label_match:
                 family = "BEAM" if label_match.group(1) in {"K", "KZ", "MK"} else "VERTICAL"
                 try:
