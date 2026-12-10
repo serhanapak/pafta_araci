@@ -329,8 +329,22 @@ def _etiketler(msp):
 def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     """Return the best-supported (scale, column layer) or why there is none."""
     msp = doc.modelspace()
-    etiketler = list(_etiketler(msp))
-    kapali_sekiller = list(_sekiller(msp))
+    return _kaynaklardan_oneri(list(_etiketler(msp)), list(_sekiller(msp)), lambda: _cizgi_sekilleri(msp))
+
+
+def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOlcekOnerisi:
+    """The decision of ``etiket_olcek_onerisi`` on given labels and shapes.
+
+    ``cizgi_sekilleri`` is called at most once, only when LINE rectangles are
+    needed. Used with a subset to judge one drawing cluster on its own.
+    """
+    cizgi_onbellek = []
+
+    def cizgiler():
+        if not cizgi_onbellek:
+            cizgi_onbellek.append(list(cizgi_sekilleri()))
+        return cizgi_onbellek[0]
+
     kapali_eslesmeler = _eslesmeleri_bul(kapali_sekiller, etiketler)
     kapali = _karar(kapali_eslesmeler)
     if kapali.durum == "CELISKILI":
@@ -340,7 +354,7 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     if kapali.durum == "ONERI":
         if destek >= MIN_ESLESME:
             return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=destek)
-        cizgi_eslesmeler = _eslesmeleri_bul(_cizgi_sekilleri(msp), etiketler)
+        cizgi_eslesmeler = _eslesmeleri_bul(cizgiler(), etiketler)
         return (_capraz_temsil_celiskisi(kapali, kapali_eslesmeler, cizgi_eslesmeler, cizgi_detayi_ayikla=True)
                 or _tekrarlari_tekillestir(kapali))
 
@@ -348,7 +362,7 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     # scale, independent LINE groups may be enlarged section details. The
     # fallback cannot override a closed-geometry conflict, and repeated
     # unsupported closed evidence blocks a LINE-derived global suggestion.
-    cizgi_eslesmeler = _eslesmeleri_bul(_cizgi_sekilleri(msp), etiketler)
+    cizgi_eslesmeler = _eslesmeleri_bul(cizgiler(), etiketler)
     cizgi = _karar(cizgi_eslesmeler)
     if cizgi.durum == "ONERI":
         if destek >= MIN_ESLESME:
@@ -599,3 +613,40 @@ def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonRefer
     if len(refs) < 2:
         raise ValueError(_m("Etiketle yarım santim içinde örtüşen en az iki kolon gerekli"))
     return refs
+
+
+def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
+    """(cluster, suggestion) for every drawing cluster that has label matches.
+
+    Each cluster is judged with the same rule as the whole drawing, on the
+    labels and shapes whose position falls in it. A scale found this way is a
+    statement about that cluster only; the whole-drawing decision is
+    unchanged.
+    """
+    from pafta.cizim_kume import cizim_kumelerini_bul
+    msp = doc.modelspace()
+    sonuc = kume_sonucu or cizim_kumelerini_bul(doc)
+    if not sonuc.kumeler:
+        return []
+    etiketler, kapali, cizgi = {}, {}, {}
+    for e in _etiketler(msp):
+        etiketler.setdefault(sonuc.kume_no(e[0], e[1]), []).append(e)
+    for s in _sekiller(msp):
+        kapali.setdefault(sonuc.kume_no((s[2] + s[4]) / 2, (s[3] + s[5]) / 2), []).append(s)
+    cizgi_hazir = []
+
+    def cizgiler(no):
+        if not cizgi_hazir:
+            for s in _cizgi_sekilleri(msp):
+                cizgi.setdefault(sonuc.kume_no((s[2] + s[4]) / 2, (s[3] + s[5]) / 2), []).append(s)
+            cizgi_hazir.append(True)
+        return cizgi.get(no, [])
+
+    cikti = []
+    for kume in sonuc.kumeler:
+        if kume.no not in etiketler:
+            continue
+        oneri = _kaynaklardan_oneri(etiketler[kume.no], kapali.get(kume.no, []), lambda no=kume.no: cizgiler(no))
+        if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:
+            cikti.append((kume, oneri))
+    return cikti
