@@ -8,15 +8,32 @@ on:
   push:
     branches: [main, "release-candidate/**"]
     tags: ["v*"]
+    # Documentation-only commits do not run the suite. Only files no test or
+    # package step reads are listed: the guides under gui/, README.md (read
+    # at install) and docs/*.json (read by a test) still trigger a run.
+    paths-ignore:
+      - "docs/**/*.md"
+      - "PROJECT_STATE.md"
+      - "CLAUDE.md"
+      - "AGENTS.md"
+      - "CHANGELOG.md"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer commit on the same branch replaces the queued or running one (macOS
+# arm64 runners are scarce: a job that gets no runner within 15 minutes is
+# cancelled by GitHub). Tag builds are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   paket:
     name: paket / ${{ matrix.rid }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
