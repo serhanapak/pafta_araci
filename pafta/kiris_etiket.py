@@ -151,14 +151,16 @@ def kiris_katmani_onerisi(doc, cm_per_birim: float) -> KirisKatmaniOnerisi:
                 (l1, d1), (l2, d2) = yakin[a], yakin[b]
                 if l1 == l2 and abs(abs(d1 - d2) - aralik) <= _ARALIK_TOLERANSI * aralik:
                     katmanlar.add(l1)
-        for lay in katmanlar:
+        for lay in sorted(katmanlar):      # set order differs from run to run (string hashing)
             if gorunus.setdefault(lay, kesit_detay_katmani_mi(lay) and "KIRIS" not in _siniflandir(lay)):
                 continue
             oylar[lay] += 1
     if not oylar:
         return KirisKatmaniOnerisi("YETERSIZ", etiket_adedi=len(etiketler))
-    dagilim = tuple(oylar.most_common(4))
-    (katman, oy), = oylar.most_common(1)
+    # Ties are ordered by layer name: the report must not depend on the run.
+    sirali = sorted(oylar.items(), key=lambda kv: (-kv[1], kv[0]))
+    dagilim = tuple(sirali[:4])
+    katman, oy = sirali[0]
     if oy < MIN_OY:
         return KirisKatmaniOnerisi("YETERSIZ", oy=oy, etiket_adedi=len(etiketler), dagilim=dagilim)
     if oy < MIN_PAY * sum(oylar.values()):

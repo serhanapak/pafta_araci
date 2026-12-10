@@ -126,12 +126,14 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
         # layers COLUMN_DET3 / PANEL_DET3 (P054). A real detail drawn at
         # another scale cannot vote, because both tag sizes must match the
         # face pair at the plan scale.
-        for lay in katmanlar:
+        for lay in sorted(katmanlar):      # set order differs from run to run (string hashing)
             oylar[lay] += 1
     if not oylar:
         return PerdeKatmaniOnerisi("YETERSIZ", etiket_adedi=len(etiketler))
-    dagilim = tuple(oylar.most_common(4))
-    (katman, oy), = oylar.most_common(1)
+    # Ties are ordered by layer name: the report must not depend on the run.
+    sirali = sorted(oylar.items(), key=lambda kv: (-kv[1], kv[0]))
+    dagilim = tuple(sirali[:4])
+    katman, oy = sirali[0]
     if oy < MIN_OY or oy < MIN_ETIKET_PAYI * len(etiketler):
         return PerdeKatmaniOnerisi("YETERSIZ", oy=oy, etiket_adedi=len(etiketler), dagilim=dagilim)
     if oy < MIN_PAY * sum(oylar.values()):
