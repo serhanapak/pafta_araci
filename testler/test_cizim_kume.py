@@ -95,3 +95,20 @@ def test_titles_inside_a_cluster_give_its_kind():
         if c["tur"] == "plan":
             (no,) = _kumeler(sonuc, c)
             assert sonuc.kumeler[no].tur == "KALIP"
+
+
+def test_known_limit_a_plan_held_together_only_by_long_lines_comes_apart():
+    # One-way beams at a large plotting scale: the rows are joined only by axis
+    # lines longer than the limit, so each row is its own cluster and none has
+    # enough labels. Conservative: no suggestion instead of a merged one.
+    import random
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    _kutu, noktalar = ra._plan(msp, random.Random(1), 0.0, 0.0, 0.25)
+    sonuc = cizim_kumelerini_bul(doc)
+    assert len({sonuc.kume_no(x, y) for x, y in noktalar}) > 1
+    assert all(o.durum != "ONERI" for _k, o in kume_olcek_onerileri(doc, sonuc))
+    doc2 = ezdxf.new("R2010")
+    _kutu, noktalar = ra._plan(doc2.modelspace(), random.Random(1), 0.0, 0.0, 0.25, kirisler_iki_yonde=True)
+    sonuc2 = cizim_kumelerini_bul(doc2)
+    assert len({sonuc2.kume_no(x, y) for x, y in noktalar}) == 1

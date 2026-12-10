@@ -1435,6 +1435,10 @@ class KatPaftasi:
                 # caller asks the user, then reruns with a calibration.
                 hata.etiket_olcek_onerisi = None
                 hata.pafta_turu_ipucu = None
+                # Drawing clusters whose own labels state a scale, offered when
+                # the whole drawing gives none (docs section 70). Information
+                # for the caller only: nothing is applied and the stop stands.
+                hata.kume_olcek_onerileri = []
                 kaynak_geneli = False
                 try:
                     from pafta.etiket_olcek import etiket_olcek_onerisi
@@ -1476,6 +1480,16 @@ class KatPaftasi:
                     if kaynak_geneli:
                         hata.args = (hata.args[0] + _m(" Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor."),)
                 else:
+                    if self.analiz_bolgesi is None:
+                        try:
+                            from pafta.etiket_olcek import kume_olcek_onerileri
+                            hata.kume_olcek_onerileri = [
+                                {"bolge": (kume.xmin, kume.ymin, kume.xmax, kume.ymax), "tur": kume.tur,
+                                 "cm_per_birim": o.cm_per_birim, "olcek": o.olcek_metni,
+                                 "kolon_katmani": o.kolon_katmani, "eslesme_adedi": o.eslesme_adedi}
+                                for kume, o in kume_olcek_onerileri(self.doc) if o.durum == "ONERI"]
+                        except Exception:  # noqa: BLE001 - a hint must never hide the stop
+                            hata.kume_olcek_onerileri = []
                     ipucu = self._pafta_turu_ipucu()
                     hata.pafta_turu_ipucu = ipucu
                     if ipucu is not None:

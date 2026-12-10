@@ -27,7 +27,7 @@ def _kutu(msp, x, y, w, h, layer):
     msp.add_lwpolyline([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], close=True, dxfattribs={"layer": layer})
 
 
-def _plan(msp, rng, x0, y0, s, kod="S", baslik="ZEMIN KAT KALIP PLANI"):
+def _plan(msp, rng, x0, y0, s, kod="S", baslik="ZEMIN KAT KALIP PLANI", kirisler_iki_yonde=False):
     """Column grid with beams, axes, labels and a title; returns (box, probe points, labelled columns)."""
     nx, ny = rng.randint(3, 6), rng.randint(2, 4)
     ax, ay = rng.choice((400, 500, 600)) / s, rng.choice((400, 500)) / s
@@ -43,6 +43,9 @@ def _plan(msp, rng, x0, y0, s, kod="S", baslik="ZEMIN KAT KALIP PLANI"):
             if i + 1 < nx:
                 for d in (-12.5, 12.5):
                     msp.add_line((cx + a / (2 * s), cy + d / s), (cx + ax - a / (2 * s), cy + d / s), dxfattribs={"layer": "KIRIS"})
+            if j + 1 < ny and kirisler_iki_yonde:
+                for d in (-12.5, 12.5):
+                    msp.add_line((cx + d / s, cy + b / (2 * s)), (cx + d / s, cy + ay - b / (2 * s)), dxfattribs={"layer": "KIRIS"})
     for j in range(ny):
         msp.add_line((x0 - 150 / s, y0 + j * ay), (x0 + (nx - 1) * ax + 150 / s, y0 + j * ay), dxfattribs={"layer": "AKS"})
     msp.add_text(baslik, dxfattribs={"insert": (x0, y0 - 150 / s - 3.5 * YAZI), "height": 2 * YAZI, "layer": "BASLIK"})
