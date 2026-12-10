@@ -1,5 +1,8 @@
 # SCA durum raporu — 2026-12-08 (ayrıntılı)
 
+> Sonraki çalışma: [dış paylaşım hazırlığı](dis_paylasim_hazirligi_20261208.md) ve
+> [Windows release kaydı](windows_release_20261208.md). Aşağıdaki sayılar raporun yazıldığı andaki durumdur.
+
 Bu belge, 7–8 Aralık gece/gündüz turunun tamamını, açık işleri ve kararları tek yerde toplar. Kısa devir notu
 `CLAUDE.md`'de, iş sırası `docs/yol_haritasi.md`'de, teknik ayrıntı `docs/teknik_denetim_20261206.md` §43–§44'tedir.
 

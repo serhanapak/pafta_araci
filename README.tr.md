@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="gui/varliklar/sca/logo_dark.svg">
+    <img src="gui/varliklar/sca/logo_light.svg" alt="SCA · Structural CAD Analyzer" width="180">
+  </picture>
+</p>
+
 # Structural CAD Analyzer
 
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
@@ -12,6 +19,28 @@ değildir; yönetmelik uygunluğu veya taşıyıcı sistem güvenliği kararı v
 Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizce
 [README](README.md)'de; tüm denetim kaydı
 [`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md)'de.
+
+> **Test edecek mühendisler için indirme — v0.2.2-beta.1 (ön sürüm).**
+> Windows x64 ve macOS Apple Silicon paketleri, SHA-256 dosyaları ve üretilmiş
+> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> Önce kısa [test rehberini](docs/beta_test_rehberi.md#türkçe) okuyun: kurulum, ilk
+> deneme, bilinen sınırlamalar ve sorun bildirme. Paketler kod imzalı ya da
+> notarize edilmiş değildir.
+
+## Kurulum ve doğrulama durumu
+
+Windows hazır paket, Windows/macOS/Linux kaynak kurulumu ve DWG okuyucusu için
+[kurulum rehberine](docs/kurulum.md) bakın. Hazır Windows ZIP'inde Python/.NET gerekmez.
+
+Güncel beta sürümünün test, CI ve gerçek pafta tutarlılık sonuçları
+[CHANGELOG](CHANGELOG.md) ve [sürüm notlarında](docs/github_release_v0.2.2-beta.1.md) yazılıdır.
+Sentetik test sayıları doğruluk ölçüsü değildir.
+
+H01: düzeltilmiş GT ile dikey **38/38**, sınıf **38/38**; kiriş ham TP/FP/FN **53/24/1**,
+çıktılar görüldükten sonraki insan incelemesiyle **77/0/1**. Bu sonradan inceleme kaçanları eksiksiz ölçmez.
+P047: dikey **25/25**, sınıf **25/25**, kiriş **38/0/0**; düzeltmelerde kullanıldığı için holdout değildir.
+Bu iki paftadan genel doğruluk yüzdesi çıkarılmaz; tarihsel ölçümler ve yanlılıklar
+[teknik denetim §25–§28](docs/teknik_denetim_20261206.md) içinde korunur.
 
 ## Ne Yapar?
 
@@ -36,11 +65,13 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
   TBDY 2018 7.6.1.2 (uzun kenar en az 6 × kalınlık), 7.3.1.1 (300 mm, dairesel 350 mm); EN 1998-1:2004 5.1.2
   (perde: uzunluk/kalınlık 4'ten büyük), 5.5.1.2.2 (DCH kolon en az 250 mm). Kat yüksekliği ya da tasarım
   kuvveti gerektiren maddeler değerlendirilmez. EN 1998-1 henüz bir Avrupa paftasıyla doğrulanmadı.
-- **Arayüz dili:** Türkçe, İngilizce ve Almanca (`de`; terimler [docs/terim_sozlugu.md](docs/terim_sozlugu.md),
-  ana dili Almanca olan bir mühendis henüz okumadı). Varsayılan sistem dilidir; `Görünüm → Dil / Language`
-  ile hemen değişir (açık çizim, görünüm ve bölge korunur; analizi yeniden çalıştırın) ya da `pafta-gui --dil en` / `SCA_DIL=de` ile seçilir. Motor
-  iletileri (gerekçe, bulgu) arayüzü izler: Türkçe ya da teknik İngilizce (Almanca arayüzde şimdilik
-  İngilizce). Komut satırı ve JSON rapor `SCA_MOTOR_DILI=en` verilmedikçe Türkçe kalır.
+- **Yedi dil:** arayüz, motor iletileri ve kılavuz Türkçe (`tr`), İngilizce (`en`), Almanca (`de`),
+  Fransızca (`fr`), İtalyanca (`it`), İspanyolca (`es`) ve İsveççe (`sv`) sunulur.
+  Çevirilerin tümü ana dili o dil olan mühendislerce bağımsız incelenmedi.
+  Varsayılan sistem dilidir; `Görünüm → Dil / Language`, `pafta-gui --dil en` veya `SCA_DIL=de`
+  ile değiştirilir. Açık çizim, görünüm ve bölge korunur; sonuçları yenilemek için analizi tekrarlayın.
+  CLI/JSON iletileri varsayılan Türkçedir; `SCA_MOTOR_DILI=en` veya desteklenen diğer kodlarla seçilir.
+  Terimler: [sözlük](docs/terim_sozlugu.md).
 - **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
   taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms,
   açılışta pencerenin en uzun donması 1,4 s (önce 4,8 s).
@@ -136,9 +167,11 @@ print(rapor.konsol_raporu())
 
 `KatPaftasi.temizle()` ve `KatPaftasi.aks_uret()` çağrılarında çıktı yolu
 zorunludur. Yol verilmezse kaynak çizim değiştirilmeden `ValueError` üretilir.
-Kaynak DXF üzerine yazmak istenirse aynı yol açıkça hedef olarak verilmelidir;
-bu durumda mevcut atomik kayıt ve `.bak` yedek davranışı uygulanır. Bölgesel
-analiz ve DWG girdileri kaynakla aynı yola yazmayı reddeder.
+Güncel kaynakta hedef, kaynakla aynı fiziksel dosyaysa yazma reddedilir; sembolik/sabit bağlar
+ve büyük-küçük harf farkıyla aynı dosyaya giden yollar da buna dahildir.
+Bu, eski açıkça aynı yola yazma CLI/API davranışını bilerek kaldırır: eski çağrılarda
+farklı bir çıktı yolu verin. İlk Windows test paketi bu düzeltmeden önce derlendi;
+o pakette çizimin kopyasıyla ve ayrı çıktı yoluyla çalışın.
 
 Belirli bir çizim standardında aks, balon ve etiket katmanları farklıysa,
 Python API'sindeki `aks_etiket_katman_profili={"GRID_MAIN": ("GRID_SYMBOL", "GRID_LABEL")}`
@@ -227,10 +260,9 @@ Temizleme sırasında kolon/kiriş uç yakalama yalnızca analiz kopyasındaki X
 koordinatlarını etkileyebilir; özgün kaynak dosyası değiştirilmez ve LINE
 uçlarının Z koordinatları korunur. Bölge çıktısı ve R12 sürüm yükseltmesi
 ayrı çalışma belgesi kullanır; kaynak handle ilişkisi doğrulanamıyorsa özgün
-handle iddiası oluşturulmaz. Aynı giriş ve çıkış yolu açıkça verilirse çıktı
-atomik olarak yazılır ve mevcut hedef önce üzerine yazılmayan benzersiz bir
-`.bak` yedeğine alınır. Farklı mevcut bir çıktı yolunun yedeği bu davranışa
-dahil değildir.
+handle iddiası oluşturulmaz. Çıktı ayrı dosyaya atomik olarak yazılır.
+Mevcut farklı bir çıktı dosyası için otomatik yedek alınmaz; korunacak çıktılar için yeni bir ad seçin.
+Alt düzey kayıt yardımcısının yedekleme desteği, analiz API'sinin kaynağa yazmasına izin vermez.
 
 Birim ve sentetik testler her push'ta Linux, Windows ve macOS'ta çalışır (Python
 3.14; Linux'ta ayrıca 3.11). Gerçek pafta doğrulaması ve arayüzün elle denenmesi
@@ -238,9 +270,11 @@ yalnız macOS'ta yapıldı. Qt arayüzü `.[gui]` ile ayrıca kurulur. DWG okuma
 bağlı, .NET 10 tabanlı ACadSharp yan sürecidir; hedef işletim sistemi ve
 mimari için ayrıca yayımlanıp doğrulanması gerekir. macOS dışındaki gerçek
 GUI ve paketli DWG okuyucu platform doğrulaması yapılmadan desteklenmiş
-sayılmaz. Projenin kökünde dağıtım lisansı dosyası bulunmadığı için kaynak
-kodu yeniden dağıtım lisansı ayrıca seçilmelidir; ACadSharp ve CSUtilities
-MIT bildirimleri `pafta/dwg_sidecar/vendor/` altında korunur.
+sayılmaz. İlk Windows x64 test paketi CI'da test ve paket açılış kontrollerini geçti;
+gerçek Windows masaüstünde elle kullanım ayrıca doğrulanmalıdır.
+Proje lisansı **MIT**: [LICENSE](LICENSE). Qt/PySide6 LGPL/GPL metinleri ve
+üçüncü taraf bildirimleri [lisanslar/](lisanslar/THIRD_PARTY_NOTICES.md) altında,
+wheel ve masaüstü paketinde bulunur.
 
 ## Proje geçmişi
 
@@ -255,8 +289,15 @@ arayüz. Depo ve Python paketi özgün adını korur; komutlar hâlâ `pafta-tem
 deposu, 28 Kasım 2026'da dış kod denetimi için alınmış tek commit'lik bir kaynak
 anlık görüntüsüdür; yalnız başvuru içindir ve bu depo onun yerini alır.
 
+## Code signing policy
+
+[Kod imzalama politikası — hazırlık taslağı](CODE_SIGNING_POLICY.md).
+SCA, SignPath Foundation programına **henüz kabul edilmedi**. Yayımlanmış Windows
+ön sürümü bu entegrasyonla imzalanmış değildir; başvuru hazırlığı sertifika veya
+tamamlanmış imzalama altyapısı anlamına gelmez.
+
 ## Teşekkür
 
-Structural CAD Analyzer'ın geliştirilme sürecinde gerçekleştirdiği bağımsız Windows testleri, detaylı performans ölçümleri, hata raporları ve değerli teknik geri bildirimleri için **Hasan Yücel'e** teşekkür ederim.
-
-Bu yolculuk boyunca gösterdiği sabır, verdiği motivasyon ve her zaman yanımda olarak desteğini esirgemediği için **Elif İlayda Soylu'ya** gönülden teşekkür ederim.
+- **Hasan Yücel** — Bağımsız Windows testleri, detaylı performans ölçümleri, hata raporları ve değerli teknik geri bildirimleri için teşekkür ederim.
+- **Oğuzhan Okur** — Claude erişimini benimle paylaşarak projenin geliştirilmesine ve teknik açıdan ilerlemesine sağladığı değerli katkılar için teşekkür ederim.
+- **Elif İlayda Soylu** — Bu yolculuk boyunca gösterdiği sabır, bana olan inancı, verdiği motivasyon ve her koşulda yanımda olduğu için gönülden teşekkür ederim.

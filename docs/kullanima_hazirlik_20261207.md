@@ -1,5 +1,10 @@
 # SCA kullanıma hazırlık değerlendirmesi — 2026-12-07
 
+> Bu belge 7 Aralık ölçümünün tarihsel kaydıdır. Güncel ek (2026-12-08): arayüz, motor ve
+> kılavuz yedi dilde; lisans MIT; tam 6,0 oran politikası uygulanmış durumda. Yeni test çıktıları,
+> Windows release ve açık işler [dış paylaşım hazırlığında](dis_paylasim_hazirligi_20261208.md).
+> Aşağıdaki v5 süre/sayıları ve eski eksikler o günün durumunu anlatır; güncel iddia olarak okunmamalıdır.
+
 Dal `gt/h01-olcum`. Kaynak: §25–§29 (`teknik_denetim_20261206.md`), 128 paftalık toplu koşu v5,
 H01 ve P047 elle doğrulanmış GT. Paftalar yalnız kodla anılır (G…, P…, H01).
 

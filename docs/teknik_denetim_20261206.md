@@ -1661,19 +1661,503 @@ Ham kayıt: `dogrulama/tr_holdout_20261207/olcum_20261208.jsonl` (özel).
 Avrupa paftası (kullanıcıdan); G02 tepe bellek profili (tracemalloc) sonra bellek kararı; LGPL metinleri pakete.
 Sonraki koşu v23: `v_kars.py sonuclar_v22.jsonl sonuclar_v23.jsonl`.
 
-> **Bölüm numaraları hakkında (2026-12-10).** §45–§59 ve §61, kodu henüz depoya girmemiş yerel
-> çalışmaların kayıtlarıdır; çalışma kopyasında tutulur ve ilgili kod depoya girdiğinde buraya
-> eklenecektir. Aşağıdaki §60, §62 ve §63'ün kodu, testleri ve denetim aracı bu belgeyle aynı
-> daldadır; üç ayrı commit, şu sırayla: `89618cd` etiket metni okuma (§62), `61fec7b` perde
-> düzeltmeleri (§60), `f0e1560` perde arama dizinleri (§63). Üçü de yalnız sentetik çizimlerde
-> doğrulandı; gerçek paftalardaki etkileri ölçülmedi.
+## §45 Codex devamı: dış paylaşım, kaynak dosya koruması ve Windows release (2026-12-08)
+
+- İlk Windows release'i `f4ba46a` ile yayımlandı; Windows CI 4 dk 18 s'de başarılı, EXE/DWG okuyuculu ZIP
+  95.898.450 bayt. Sonraki aşağıdaki çalışma henüz commit edilmedi ve o ZIP'te yoktur.
+- Kaynakla aynı fiziksel hedef üç analiz API'sinde reddedilir; symlink, hardlink, harf farkı,
+  bölge ve blok durumları 36 yeni durumla sınandı. Önceki açıkça aynı-yol CLI/API davranışı bilerek
+  kaldırılıyor; geçiş ayrı çıktı yolu. Tekrar analiz ve geometri/Z/handle kontrolleri çıktı zinciriyle korunur.
+- Geometri, birim, tolerans ve tespit sezgisi değişmedi; yalnız dosya güvenliği, çeviri, belgeler ve paket tarifi.
+- Normal test: `1 failed, 1570 passed, 4 deselected in 37.63s`. Tek hata canlı donanım testi:
+  sandbox `sysctl`/`ps` erişimini reddediyor; beklenti gevşetilmedi. Gerçek pafta dönüşümleri:
+  `4 passed, 1571 deselected in 312.45s`. 128 pafta koşusu tekrarlanmadı.
+- Dört demo yeniden çalıştırıldı: her biri 18 kolon, 2 perde adayı, 31 kiriş; kaynak hash'i aynı.
+- Paket metadata lisansları hedef platformun gerçek wheel'lerinden toplanıyor; macOS DXF derleme+duman
+  testi kolon=12 geçti. Bu yerel derlemede DWG okuyucusu yok; yeni Windows derlemesi yapılmadı.
+- 18 kurulu Python paket/sürüm OSV.dev'de sorgulandı, 0 bilinen açık eşleşmesi. pip-audit kurulumu
+  ağ/indeks erişiminde başarısız; geçti denmiyor. Etkin net10.0 hedefinde NuGet paketi listelenmedi;
+  vendored kaynak ve çalışma zamanı güvenliği bu sonuçla doğrulanmaz.
+- Güncel izlenen özel dizin/DWG/kişisel yol 0; önbellek ref taraması eski geçmiş konusunu kapatmadı.
+  Kaynak/özel dosya içerikleri dışarı gönderilmedi; OSV'ye yalnız herkese açık paket adları/sürümleri gitti.
+- Gerçek Windows ilk denemesi: demo açılışı başarılı; gerçek statikler tekrar denemelerinden sonra açıldı;
+  analiz yapılmadı. İlk açılış sorunu açık, arkadaşın Codex raporu bekleniyor.
+
+## §46 Windows saha testi iptal denetimi (2026-12-09)
+
+- R05 saha olayında uzun tam-pafta akışı son görünür “okuma” aşamasında 17:27 sürmüştü. Bu aşama `KatPaftasi.__init__` içindeki kaynak belge hazırlama ve tüm kapsamı izole kopyalama işlerini de kapsar; saha raporu tek tek fonksiyon profili vermiyor.
+- Bölge kopyalama, blok yaprağı açma ve aday ayak izi sayımına seyrek iptal kontrolü geçirildi; iptal `AnalizIptalEdildi` olarak yükseltilip worker’ın kısmi sonuç yayımlamasını önler. Geometri/ölçü sonuçları üreten karar dalları değişmedi.
+- 10.000 çizgili blokta iptal testi ve ilgili bölge/kaynak-handle regresyonları 15/15; tam test 1673 geçti, 4 deselected, 43,46 s. Gerçek Windows/ R05 üzerinde iptal gecikmesi tekrar ölçülmedi; 100 s sorun çözüldü diye sunulmaz.
+- R05 SHA özel Mac test veri kümelerinde bulunmadı; izole edilmiş rapor paketi paftayı içermiyor. Tam R05 CPU profili Windows üzerinde aynı kopya ve kapsamla yapılmalı.
+
+Kapsam ve kanıt: `docs/dis_paylasim_hazirligi_20261208.md`, `docs/guvenlik_taramasi.md`,
+`docs/windows_saha_testi_20261208.md`. Commit/push için önce kullanıcıya özet ve gerçek çıktılar gösterilir.
+
+## §47 Yaşam döngüsü ve sentetik ölçek ölçümü (2026-12-09)
+
+- DXF ön filtre alt sürecindeki 600 s bloklayan yol iptal callback'i almıyordu;
+  100 ms denetimli süreç toplama ve kısmi çıktı temizliği eklendi. Yükleyici GC
+  sonrası ve kuyruğa giren sonuç kapanışında iptal tekrar denetleniyor. Native
+  Windows değil; gerçek yardımcı süreç, geç sonuç ve kaynak koruma testleri var.
+- Tam regresyon **1688 passed, 4 deselected / 45.77 s**. Geometri/tolerans/birim
+  kuralı değişmedi; gerçek pafta/128 pafta bu tur tekrarlanmadı.
+- Sentetik 10k/50k/100k iki tekrar: **1.860/1.889**, **12.985/13.304**,
+  **34.126/35.049 s**; her boyutta tam normalize rapor SHA eşit ve kaynak korundu.
+  500k ilk deneme 300 s timeout; uzun tek tekrar **531.216 s**, **2986.9 MiB**
+  tepe RSS, kaynak aynı, beklenen üretici sayıları. 500k tekrar eşitliği ölçülmedi.
+- Ayrı 100k cProfile: sınır eşleştirme 3.50 milyon, nokta–segment uzaklığı 8 milyon
+  çağrı; dikey sınıflama, kiriş, okuma/güvenli kayıt maliyetleri öne çıktı. İki 50k
+  analizin sıralı/paralel toplamı **27.211/14.290 s**; tek sentetik deney, ürün
+  özelliği veya genel hız iddiası değil. GPU desteği/optimizasyon eklenmedi.
+- 8 tekrarda RSS **175.9→356.0 MiB**; ayrı canlı Python heap **19.946→20.025 MiB**.
+  Mevcut allocator relief etkisiz (**174.8→355.9 MiB**); native kök kaynak açık.
+  Önceki etkisiz grafik mikro-optimizasyonu tekrar uygulanmadı.
+- Ayrıntı/yöntem: `docs/performans_ve_yasam_dongusu_20261209.md`; ham kanıt Git dışı
+  `dogrulama/performans_yasam_dongusu_20261209/`. Kullanıcının yeni Kaggle iki testlik
+  metin görünürlüğü reproduksiyonu sıradaki iştir. Commit/push yapılmadı.
+
+## §48 Kaggle test sırası bağımlılığı (2026-12-09)
+
+- Kullanıcının ZIP SHA'sı doğrulandı; ilgili test/görünüm/ayar/conftest dosyaları
+  arşivle aynıydı. Yerelde Qt 6.12.0 ile verilen çift eski 336. satırda yeniden
+  üretildi: 1 passed/1 failed. Ürün sürüm numarası commit eşitliği sayılmadı.
+- İlk test aynı süreç INI'sine küçük pencere geometrisi yazıyor. İkinci testte
+  pencere 655×480, viewport 70×383, ölçek 0.06712536; metin 1.208 px olduğundan
+  2 px LOD eşiği doğru gizliyor. Boş ayarla pencere 760×720 ve metin 2.560 px.
+  Yalnız geometri anahtarının silinmesi geçiriyor; yalnız dock state silinmesi
+  geçirmiyor. Font/palet/DPI/DPR/style değişmedi. Hata test izolasyonunda.
+- Yalnız bu test modülüne her test için ayrı geçici INI fixture'ı eklendi.
+  Assertion/eşik/skip/xfail/sleep değiştirilmedi. Minimal çift 10/10 ayrı süreçte,
+  ters sıra 2/2, dosya 11/11; tam regresyon **1688 passed, 4 deselected / 45.00 s**.
+- Ayrıntı ve Kaggle komutları `docs/kaggle_test_sirasi_20261209.md`; ham kanıt/patch
+  Git dışı `dogrulama/kaggle_test_sirasi_20261209/`. Yerelde xdist kurulmadı;
+  Kaggle 16 worker doğrulaması açık. Bu hata için tek test dosyasını aktarmak yeterli.
+
+## §49 Birim kanıtı karesel taraması (2026-12-09)
+
+- Kaggle arşivi/yerel `birim.py` başlangıçta bayt eşitti. Eski ayrı N kanıtta
+  N² kesin karşılaştırma, profilde 1k için 1 milyon çağrı doğrulandı.
+- Nihai tolerans/predicate korunarak minimum x/y hücresinden çağrı yerelinde
+  aday ön elemesi eklendi. Hücre tam rasyonel floor, adaylar eski temsilci
+  sırasıyla sınanır; sonlu olmayan kayıt eski doğrusal yola gider. Tür/köşe
+  sayısı, kaynak bağımsızlığı, MIN_ORNEK, zorlanan birim tanıları ve güvenlik
+  kapısı değişmedi. Eski fallback ve kesin predicate AST'si başlangıçla eşit.
+- Aynı sentetik DXF/ayarlarla, ayrı sıralı süreçlerde profilsiz eski→yeni toplam:
+  1k **0.990→0.420 s**, 5k **16.186→1.907 s**, 10k **62.102→3.908 s**,
+  25k **374.491→9.631 s**. Dört tam rapor ve birim sonucu eşit, dört kaynak SHA
+  korundu; raporların gerçek baytları ayrıca tekrar hash'lendi. Tek eşli yerel
+  ölçüm, farklı pafta/Linux donanımı için genel kazanım iddiası değil.
+- Ayrı 1k cProfile kesin çağrı **1.000.000→0** (ayrı konumlu, tekrarsız girdi).
+  Yığılmış/çok farklı ölçekli geometrilerde en kötü durum hâlâ karesel olabilir.
+- 50 yeni vaka: tolerans/hücre sınırları, köşe sırası, çakışma/tekrar, tür/ölçek,
+  model/INSERT, geçişsiz ilk eşleşme, büyük/negatif/UTM koordinatı, döndürme,
+  geçersiz veri ve zorlanan birimin tam güvenlik raporu/kaynak koruması.
+  Odak **112 passed (2.40 s)**, tam **1738 passed, 4 deselected (46.05 s)**;
+  gerçek pafta **4 passed, 1738 deselected (315.48 s)**. Yeni geometrik sezgi yok;
+  128 paftalık tam analiz bu tur çalıştırılmadı.
+- Ayrıntı `docs/birim_kanit_performansi_20261209.md`; ham kanıt/kod kopyaları
+  Git dışı `dogrulama/birim_kanit_performansi_20261209/`. Kaggle tekrar ölçümü açık;
+  commit/push/release yapılmadı.
+
+## §50 Birim odak incelemesi: etiket ölçeğinde yön bağımlılığı (2026-12-09)
+
+Kapsam kullanıcı tarafından yalnız birim tespiti ve hedefli testlerle sınırlandı.
+Tam motor incelemesi, tam test paketi ve yeni 128 pafta koşusu yapılmadı.
+
+- **126/128 ayrımı:** ilk ve son (`sonuclar_v24_codex.jsonl`) kayıtların otomatik
+  aşaması 126 durma/2 tamamlanma. Son kayıtta 91 etiket onaylı + bunlarla
+  örtüşmeyen 7 aday birimli + 2 otomatik = 100 satırda analiz tamamlanmış;
+  28 satırda bu yollar tamamlanmamış. 128/128 kaynak korunmuş. Bunlar mevcut
+  kayıtların yeniden sayımı; yeni analiz veya doğruluk ölçümü değil. Başlık
+  tanısındaki 96 inch kaydı, topluca cm kabul etmek için kanıt değildir.
+- **Kök neden:** etiket ölçeği gerçek kesit yerine eksene paralel kutuyu
+  ölçüyordu. Mevcut referans P047: özgün 21 eşleşme/5000 cm-birim, aynı
+  belgenin 30° dönüşü 0/YETERSIZ. Çizimin fiziksel kesiti dönüşle değişmez.
+  Yanlış negatif ölçek kanıtı böylece kontrollü olarak yeniden üretildi.
+- **Düzeltme:** `etiket_olcek.py`, mevcut dikdörtgen doğrulayıcılarından gerçek
+  kenarları alıyor; referans aralığı karşı kenar orta noktalarını birleştirip
+  kesitle birlikte dönüyor. Polyline, tarama ve dört LINE aynı ölçü ilkesini
+  kullanıyor. WCS konumu korunuyor. Kutu artık konum için; trapezin kutusundan
+  ölçek önerme yanlış pozitifi de reddediliyor. Güvenlik eşikleri/onay değişmedi.
+- **Gerçek pafta karşılaştırması:** P047 özgün/30°/90° her biri 25 eşleşme,
+  5000 cm/ham birim, 25 referans ve tutarlı kalibrasyon; fiziksel doğrulama false.
+  Özgün dört ek eşleşme mevcut GT'deki eğik kolonlardır (§27–28). P001 öneri
+  özeti aynı (19). P054 28→33: ek beş polyline'ın tümünde gerçek kenar 30/70,
+  eski kutu yaklaşık 34,308/71,735 cm. Kaybolan eşleşme yok; ölçek ve katman
+  aynı. Kaynak SHA korundu. Ham kanıt Git dışı `dogrulama/birim_odak_20261209/`.
+- **Test:** eski kodda yeni vakalar 4 failed/6 passed; yeni kodda etiket,
+  CLI, birim güvenliği, çizgi-kolon ve fiziksel kalibrasyon 77 passed (4.31 s);
+  kalem katmanı/sözlük tüketicileri 65 passed (0.16 s). Toplam 142 hedefli test.
+  Genel pafta doğruluğu veya bütün 126 duruşun çözüldüğü iddia edilmiyor.
+  Eski kutu kabulünün kaldırılmasının 128 paftalık etkisi açık; bu aşama durdu.
+
+**Kaggle dış doğrulama (kullanıcının aktarımı):** 2 worker 1722 başarılı,
+9 atlanan, 0 hata. 4 worker iptal zamanlaması testi 1,056 s ile sınırı aştı;
+izole 10/10 tekrar başarılı, kesin neden kanıtlanmadı. 1k/5k/10k kolon
+hızlanması 2,04×/6,88×/12,74×; 25k kullanıcı tarafından durduruldu.
+Tamamlanan kıyaslarda rapor/birim sonucu eşit, kaynak SHA aynı. Bu oturumda
+yeniden çalıştırılmadı ve gerçek pafta doğruluğu kanıtı sayılmadı.
+
+## §51 SCA-001: iki güçlü ölçek kümesi (2026-12-09)
+
+- **Kök neden:** `_oneri`, rakip ölçeği yalnızca en büyük kümenin en az yarısı kadar
+  eşleşmesi varsa `CELISKILI` sayıyordu. Beş ana plan kolonuna karşı on bir detay
+  kolonu, tek başına yeterli 5000 cm/birim kümesini bastırıp 2500 cm/birim öneriyordu.
+  Kapalı geometri çelişkili olduğunda LINE yedeği de `ONERI` ile onu örtebilirdi.
+- **Düzeltme:** ikinci bir ölçek en az `MIN_ESLESME` (5) farklı konumda destekleniyorsa
+  çoğunluktan bağımsız olarak `CELISKILI` dönüyor. Aynı konumdaki tekrarlı temsiller
+  ölçek sayımını çoğaltmıyor. Kapalı geometri `CELISKILI`/`ONERI` verdiyse LINE yedeği
+  sonucu değiştirmiyor; yalnız `YETERSIZ` olduğunda yedek çalışıyor. Kullanıcı onayı ve
+  kalibrasyona dönüştürme kapısı aynen duruyor.
+- **Sentetik karşılaştırma:** `tools/scale_audit.py`, 450 deterministik sentetik
+  kombinasyon (3 geometri temsili, 5 katman, 6 grup sayısı, 5 ölçek) üretti. Önceki kod:
+  330 beklenen, 108 yanlış ölçek, 12 beklenmedik yetersiz. Yeni kod: 450/450 beklenen.
+  Dar regresyon grubu: önceden 19/35 başarısız; sonrasında 35/35 başarılı. Tek ölçek,
+  dışlanan DETAY/KESIT katmanı ve aynı konumda tekrarlı geometri kontrolleri dahil.
+  Kayıtlar yalnız sentetik DXF ve kod hash'leriyle Git dışı `dogrulama/sca001_20261209/`.
+- Gerçek pafta etkisi bu aşamada ölçülmedi; 128 pafta koşusu yapılmadı. Ana plan bölgesini
+  konumdan veya katmandan kesin tanıma yeteneği eklenmedi. İki küme de beş bağımsız
+  eşleşmeye ulaştığında güvenli sonuç durmadır; hangi kümenin ana plan olduğunu söylemez.
+  Odak tüketici regresyonları 102 passed (5.18 s), tam pytest 1783 passed/4 deselected
+  (44.49 s), `git diff --check` temiz. Kaynak DXF/DWG'ler çalışma ağacında yoktu; gerçek
+  pafta etkisi ve 128 pafta kıyası yapılmadı. Sentetik doğrulama gerçek GT sayılmaz.
+
+## §52 SCA-003: parçalı kirişte dik uzaklık (2026-12-09)
+
+- **Kök neden kanıtı:** `geometry()` doğrultuyu normalize ediyordu. Örtüşen paralel
+  sınırlar için `abs(delta × direction) / length` uygulanınca gerçek dik uzaklık çizgi
+  uzunluğuna tekrar bölünüyordu. Seed 86 (30 cm), seed 116 (20 cm) fixture'larında karşılıklı
+  ray parçaları bu hatalı mesafe nedeniyle çakışık kabul edilip aynı kaynak grubuna birleşti.
+- **Önce/sonra:** her iki eski örnekte dört handle tek ray adayı, `eksenler=[]`, güven
+  `BELIRSIZ`; aday ekseni gerçek merkezden sırasıyla 15 cm ve 10 cm kayıktı. Düzeltme sonrası
+  tek eksen dört handle'ı içeriyor; merkez ekseni hatası 5.7e-14 ve 5.0e-14 cm, ray aralığı
+  30 ve 20 cm, geometri `GEOMETRIK_CIFT`, güven `GEOMETRIK`. Kaynak etiket bağlamı `BELIRSIZ`
+  ve fiziksel kiriş doğrulaması false kaldı. SCA-004 sınıflandırması değiştirilmedi.
+- **Düzeltme:** `direction` birim vektör olduğundan çapraz çarpım doğrudan uzunluk boyutunda
+  dik uzaklığı verir; `/ length` kaldırıldı. Kalıcı üretici `tools/kiris_audit.py`, seed'li
+  regresyon `testler/test_kiris_parcali_geometri.py`. Eski kodla odak testi 2/2 düşüyor;
+  yeni kodla seed testi 2/2 geçiyor. 5,000 parçalı MODE-1 sentetik senaryo 5,000 PASS,
+  7.14 s. Ham önce/sonra kayıt ve yalnız eski sürümün başarısız DXF'leri Git dışı
+  `dogrulama/sca003_20261209/` içinde.
+- **Sınır:** bu 5,000 koşu tek bir kontrollü MODE-1 üreticisidir; Kaggle'ın 5,000 karmalı
+  senaryosunun birebir tekrarı değildir. Gerçek pafta koşusu yapılmadı. Eşdoğrultulu ayrı
+  kirişleri, T birleşimlerini, nervürleri ve kısmi ortak sınırları kapsayan mevcut regresyonlar
+  ayrı odak paketinde korundu; tüm kiriş testleri 138 passed (1.26 s), tam pytest 1785
+  passed/4 deselected (44.93 s). Gerçek pafta girdisi mevcut değildi.
+
+## §53 SCA-002: karma geometri ölçek kanıtı (2026-12-09)
+
+- **Araştırma:** `etiket_olcek_onerisi`, LWPOLYLINE/HATCH sonucunu `YETERSIZ` değilse
+  hemen döndürdüğü için dört LINE sınırlarının kanıtı atlanıyor. Bu, LINE ölçeği
+  farklıysa çatışmayı gizleyebilir. Öte yandan yalnız kapalı kanıt yetersiz olduğunda
+  LINE yedeği devreye girdiği için `COLUMN_DET3` içindeki detay da tek başına öneri
+  üretebilir. `_oneri` ölçek sayımında aynı WCS merkezindeki temsilleri tek
+  konum/ölçek sayıyor; ancak ONERI'nin `eslesmeler` listesi temsilleri ayrı tuttuğu
+  ve `kalibrasyon_referanslari` bunları tek tek tükettiği için mükerrer referans oluşuyor.
+- **Kalıcı deney:** `tools/mixed_scale_audit.py`; 500 sabit seed senaryosu, her birinde
+  12 ana plan kolonu, aynı fiziksel kolon için iki/üç temsil (LWPOLYLINE, HATCH, dört
+  LINE), 5 desteklenen ölçek, ayrıca desteklenmeyen 1000 cm/birim, döndürme ve
+  COLUMN_DET3/DETAY grupları. Eski motora ve deneysel birleşik kanıt akışına aynı DXF
+  nesneleri verildi. Baseline motor SHA256 `7054fc7c…`, çalışma motoruyla birebir aynı;
+  deney üründe değişiklik yapmadı. Tam JSONL, hash, süre ve farklı DXF örnekleri
+  `dogrulama/sca002_20261209/run500_final/` altında.
+- **Sonuç (beklenen / eski / birleşik deney):** beklenen sınıflar 265 ONERI, 174
+  CELISKILI, 61 YETERSIZ. Eski akış: **265 doğru öneri, 116 yanlış ölçek, 73 çelişki,
+  46 yetersiz**. Birleşik akış: **265 doğru öneri, 26 yanlış ölçek, 174 çelişki,
+  35 yetersiz**. Desteklenen ana ölçekle 5+ COLUMN_DET3 detay kanıtı çelişince yeni
+  akış 174 senaryonun tümünde durdu; tek ölçekli doğru ONERI sayısı değişmedi.
+  Ancak ana kolonların ölçeği desteklenmeyen 1000 iken LINE-only COLUMN_DET3 grubunun
+  5+ destekli eşleşmesi 26 kez yanlış öneri üretti. Dolayısıyla kör birleşim güvenli
+  değil; ürün algoritması değiştirilmedi ve kullanıcı koşulu gereği 5.000 senaryoya
+  genişletilmedi. Standart ölçek listesi değişmedi.
+- **Kapsam/mükerrer:** ONERI referanslarına seçilmiş 12 ana plan etiketi kapsamı eski
+  akışta 366/500, deneyde 265/500; deneyin kalan 174 CELISKILI ve 35 YETERSIZ sonucu
+  kalibrasyon referansı sunmuyor. Eski seçili referanslarda aynı merkez/ölçek
+  mükerrerlerinin toplamı 2.928; deneysel sonradan tekilleştirme 0'a indirdi. Bu,
+  geometri kanıtlarının tamamının ayrı fiziksel eleman olduğu anlamına gelmez.
+- **Güvenlik/sınır:** SCA-001'in en az beş konumda rakip ölçek için `CELISKILI` kararı ve
+  desteklenmeyen ölçek kabul etmeme kuralı korunuyor. Deney, desteklenmeyen kapalı
+  geometri kanıtını güvenli biçimde tanıyıp LINE detay önerisini bloke eden bir yöntem
+  doğrulamadı. Gerçek pafta karşılaştırması yapılmadı; sentetik sayılar GT/doğruluk oranı
+  değildir. Sonraki SCA-002 adımı bu bloklama kanıtını araştırmaktır; SCA-004 başlamadı.
+
+## §54 SCA-002: desteklenmeyen oranı yalnız veto kanıtı olarak kullanma (2026-12-09)
+
+- **Deneysel kural:** kapalı geometri+etiket eşleşmelerinde, en az beş farklı WCS
+  merkezinde aynı standart dışı oran bulunduğunda bu oran ölçek olarak önerilmedi;
+  birleşik akışın olası ONERI sonucu `YETERSIZ` ile engellendi. İki destekli oran
+  kümesi varsa SCA-001 gereği `CELISKILI` korundu. 1000 veya başka standart dışı
+  değerler standart listesine eklenmedi, fiziksel birim doğrulaması beyan edilmedi.
+- **İlk 500:** eski motor 265 doğru/116 yanlış/73 çelişki/46 yetersiz; veto deneyi
+  265 doğru/**0 yanlış**/174 çelişki/61 yetersiz. Beklenen 265 ONERI, 174 CELISKILI,
+  61 YETERSIZ sınıfı aynen korundu. Aynı merkezdeki seçili mükerrer referanslar
+  2.928'den 0'a indi.
+- **Yeni parametre dağılımı, 10.000 senaryo:** seed 300000–309999; kolon sayısı 5–30,
+  ölçek, katman, koordinat ve temsil bileşimi değişti. Beklenen: 2618 ONERI, 787
+  CELISKILI, 6595 YETERSIZ. Eski: **2611 doğru, 2335 yanlış, 786 çelişki, 4268
+  yetersiz**. Veto deneyi: **2611 doğru, 3 yanlış, 786 çelişki, 6600 yetersiz**.
+  Beklenen ONERI'lerden 7'si gereksiz durdu; bir çelişki yanlış öneriye dönüştü.
+  Üç yanlış önerinin hepsinde grup kanıtı beş farklı eşleşmeye ulaşmamıştı; ilgili
+  üretilmiş şekiller 12:1 en-boy sınırının kayan nokta yuvarlamasıyla ötesine düşüp
+  mevcut şekil filtresinden elendi. Sınır gevşetilmedi. Dolayısıyla deney 10k kabul
+  ölçütünü geçmedi; ürün koduna taşınmadı.
+- **Mükerrer/kapsam:** 10k eski ONERI referanslarında 30.175 aynı merkez/ölçek
+  mükerreri, deneysel tekilleştirmede 0. Deney yetersiz/çelişkili kararlarda referans
+  sunmadığı için seçili ONERI referanslarındaki ana plan etiketi kapsamı eski
+  3764/10000'den 2612/10000'e düştü; sentetik kapsam sayısı gerçek pafta doğruluğu
+  değildir. Histogram, 12'den fazla kolon içeren senaryolarda önce en yüksek
+  kolonların kutularını göstermiyordu; üretici artık tüm gözlenen kolon sayılarını yazar.
+- **Kayıt ve doğrulama:** üretici `tools/mixed_scale_audit.py`; ilk 500 ham ölçümü
+  `dogrulama/sca002_20261209/veto500_final/`, yeni 10k ölçüm ve farklılık DXF'leri
+  `dogrulama/sca002_20261209/extended10k_spaced/`. Ürün/baseline SHA aynı
+  (`7054fc7c…`), bu aşamada `pafta/` kodu değiştirilmedi. Etiket ve SCA-001 regresyon
+  grubu 50 passed (0.83 s), üretici derlemesi ve `git diff --check` başarılı. Tam
+  paket ve gerçek pafta koşusu yapılmadı. Sonuç: mevcut motoru koru; SCA-004'e geçme.
+
+## §55 SCA-002: 12:1 sayısal sınırı ve karma temsil ürünü (2026-12-09)
+
+- **Kök neden:** üç korunan seed'de 12:1 kesitlerin kenar oranları koordinat dönüşümü
+  ve kayan nokta yuvarlamasıyla 12'yi 1.3e-11, 4.2e-9 ve 1.9e-10 aştı. Böylece
+  ölçek kanıtı filtresi şekilleri reddediyor, güçlü desteklenmeyen kümeyi veto için
+  görünmez kılıyordu. Tolerans koordinat ULP'si/kısa kenar oranından türetiliyor;
+  sabit bir oran eklenmiyor. Testlerde tolerans bandının hemen dışı reddedildi.
+- **Ürün değişikliği:** kapalı geometri ana kanıt; LINE dikdörtgenleri kapalı geometri
+  yetersiz kaldığında yedek. Beş bağımsız kapalı gözlem desteklenmeyen oranı gösterirse
+  global öneri `YETERSIZ` olur; desteklenmeyen oran hiçbir zaman ölçek kabul edilmez.
+  Aynı merkez/ölçekte seçilen temsil tekrarları tek kalibrasyon referansına düşer.
+  SCA-001 çelişkisi, standart ölçek listesi, kullanıcı onayı ve birim kapısı korundu.
+  Deneysel tam birleştirme mevcut `test_polyline_onerisi_varken_cizgi_dikdortgenleri_karismaz`
+  testinde yanlış `CELISKILI` verdiğinden ürüne alınmadı. Ayrı ölçekli LINE grubunun
+  kapalı geometri önerisi yanındaki bağımsız çelişkisi için güvenli genel ayrım halen yok.
+- **İlk 500 ve üç yeni 10k deney koşusu:** ilk 500 sonuç 265 doğru/0 yanlış/174 çelişki/61
+  yetersiz; eski/yeni mükerrer seçili ref 2928/0. Üç ayrı seed aralığı 300000–309999,
+  310000–319999 ve 320000–329999 sonuçları sırasıyla (doğru/yanlış/çelişki/yetersiz)
+  **2618/0/787/6595**, **2592/0/763/6645**, **2620/0/773/6607**. Her koşuda
+  beklenen sınıf ve ölçekle 10.000/10.000 eşleşti; gereksiz duruş ve kaçırılmış
+  çelişki sayısı 0, mükerrer seçili ref 0. Bu sayılar tam birleştirme deneyinin
+  sentetik oracle doğrulamasıdır; doğrudan ürün 30k koşusu değildir. Saklı her satırın
+  kapalı geometri tanılarını ürünün kapalı-öncelikli kararına replay etmek de aynı
+  sınıfları verdi; ürün bunu 30k DXF üzerinde doğrudan çalıştırmadı.
+- **Tarihsel 10k koşularının sınıflandırması:** `extended10k` (100000–109999) ve
+  `extended10k_valid` (200000–209999) eski generator hash'leriyle saklıdır. İlk
+  generator 34 yanlış sınıf üretmiş ve o sürümün kesit sınırını aşan geometrileri
+  içerdiği önceki incelemede saptanmıştır; ikinci sürümün beş sınıf farkı konum/etiket
+  eşleşme ve sınır örnekleri içerir. Bu iki koşunun generator kaynak snapshot'ı
+  tutulmadığından tüm senaryolar aynı generator ile yeniden üretilemez; sonuçları yeni
+  validasyon toplamına katmadım, kayıtları/DXF'leri silmedim. Önceki `extended10k_spaced`
+  koşusundaki üç 12:1 yanlış öneri, yeni 300000–309999 tekrarıyla 0'a indi.
+- **Kapsam/limit:** seçilen ana plan etiketi referans kapsamı eski ve yeni algoritmada
+  öneri/çelişki/yetersiz statülerine bağlıdır; çelişki ve yetersiz kararlar kalibrasyon
+  ref'i vermez. İlk 500'de yeni ONERI kapsamı 265/500, üç 10k'da sırasıyla 2618, 2592,
+  2620 durumdur. Fiziksel ölçüm veya gerçek pafta doğruluğu sayılmaz. Tam paket, `-m
+  gercek` ve 128 pafta karşılaştırması sonuçları bu yazım anında bekliyor.
+- **Kalıcı test/kayıt:** `testler/test_etiket_olcek_sayisal_sinir.py`,
+  `tools/mixed_scale_audit.py`; JSONL, özet, SHA256, süre ve farklılık DXF'leri
+  `dogrulama/sca002_20261209/boundary500_v2/`, `boundary10k_300000_v2/`,
+  `boundary10k_310000/`, `boundary10k_320000/` altında. Odak ölçek grubu **60 passed**.
+
+## §56 SCA-002 takip doğrulaması ve arayüz teması (2026-12-09)
+
+- Tam pytest, son arayüz değişikliğinden önce **1795 passed, 4 deselected (46.48 s)**;
+  kiriş/ölçek odak grupları **65 passed**. Sonuç işareti palette fırçası değişikliğinden
+  sonra Guide/tema odak grubu **25 passed (0.82 s)**. Gerçek pafta (`-m gercek`) koşusu
+  kullanıcı talimatıyla 182.55 s sonra kesildi (**2 passed**, tamamlanmadı); 128 pafta
+  karşılaştırması atlandı. Bu nedenle SCA-001/002/003 gerçek çizim etkisi açık.
+- Guide Markdown'ı ve Quick Start/kısayol HTML'ı sabit metin renkleri kullanmıyor;
+  Guide açık ve koyu paletlerde okunaklıydı. Sonuç tablosundaki ✓/✗ renkleri sabit
+  yeşil/kırmızıdan Qt metin paletine alındı; semboller ve tooltip ayrımı korundu.
+  Yedi dilde Guide içerik/katalog testleri geçti. İngilizce Guide ve ana pencere
+  ekranları 1.5× Qt offscreen'de üretildi; bu native masaüstü teması/DPI testi değildir.
+- 700×500 mantıksal ana pencere görüntüsünde iki dock görünürken merkezi çizim alanı
+  daralıp boş durum yönergesi kötü satırlandı. Küçük pencere yerleşimi bu aşamada
+  düzeltilmedi; sonraki UI görevinde dock uyarlaması ve native Windows/macOS kontrolü
+  gerekir. Ekran görüntüleri `/tmp/sca-guide-{light,dark}.png` ve
+  `/tmp/sca-window-{light,dark}.png` içindedir; özel çizim kullanılmadı.
+
+## §57 SCA-002: ürünün kayıtlı seed'lerde doğrudan ölçümü (2026-12-09 akşam)
+
+- **Neden:** §53–§55'teki 500 ve 30.000 senaryoluk sayılar `tools/mixed_scale_audit.py::_candidate`
+  deneyine aittir; o koşular ürünün `etiket_olcek_onerisi` fonksiyonunu çağırmaz. Kayıtlı
+  `candidate_engine` SHA'sı (`5d79a1ce…`) bugünkü ürün dosyasından (`a7c44b98…`) farklıdır; deney o
+  dosyanın yalnız yardımcılarını (`_sekiller`, `_cizgi_sekilleri`, `_oneri`) kullanır.
+- **Yöntem:** kayıtlı her seed aynı üreticiyle yeniden üretildi (500 + 30.000 senaryonun parametre ve
+  beklenen değerleri kayıtla birebir aynı), yalnız ürün fonksiyonu koşturuldu. Deney ve baseline
+  sonuçları kayıttan okundu; tekrar edilmedi.
+- **30k (seed 300000–329999):** ürün 30.000/30.000 oracle ile ve kayıtlı deney sonucuyla aynı (sınıf,
+  ölçek, kolon katmanı, seçili referans sayısı); 102,3 / 100,0 / 103,0 s.
+- **İlk 500 (seed 0–499):** ürün **265 doğru / 101 kaçan çelişki / 73 çelişki / 61 yetersiz**; deney
+  265 / 0 / 174 / 61. 101 farkın hepsinde ürün ana plan ölçeğini `ONERI` verdi, oracle `CELISKILI`
+  bekliyor; rakip `COLUMN_DET3` grubunda 5 ya da 8 etiketli şekil var, kapalı temsilli olanlar 0–4,
+  kalanı yalnız LINE. §55'teki “replay aynı sınıfları verdi” cümlesi 30k için doğrudur; 500
+  ailesinde aynı replay de 101 fark verir.
+- **Yorum:** 10k üreticisinde (`_random_group`) her şeklin en az bir kapalı temsili vardır; LINE
+  temsili hep aynı merkezde bir kapalı şekle eşlik eder. Bu ailede iki algoritma aynı konum/ölçek
+  kümesini gördüğünden 30k eşleşmesi beklenen sonuçtur ve karma ya da yalnız-LINE gruplar için kanıt
+  taşımaz. Ayrım yalnız 500 ailesinde (detay şekli tek temsilli) ortaya çıkar. Ne deney ne ürün,
+  yalnız-LINE gruplardaki desteklenmeyen ölçeği veto için sayar; hiçbir üretici bunu sınamaz.
+- **Sınır:** ölçüm sentetiktir; oracle üreticinin varsayımıdır. §37'de LINE dikdörtgenlerini her
+  zaman eklemenin 11 gerçek paftada geçerli öneriyi `CELISKILI` yaptığı ölçülmüştü; 500 ailesinin
+  oracle'ı gerçek paftalardaki “büyütülmüş LINE detayı” durumuyla çelişebilir. Bu ölçümde ürün kodu
+  değişmedi; gerçek pafta koşusu yapılmadı.
+- **Kayıt:** `dogrulama/sca002_20261209/urun_dogrudan/` (betik, satır bazlı JSONL, `ozet.json`, 30k
+  günlüğü).
+
+## §58 SCA-002: çapraz temsil çelişkisi (2026-12-10)
+
+- **Sorun (§57):** ürün, kapalı geometri (polyline/tarama) öneri verdiğinde dört LINE ile çizilmiş
+  dikdörtgenlere hiç bakmıyordu. Başka ölçekte, bağımsız etiketli bir grup kısmen ya da tümüyle LINE
+  ile çizildiyse kapalı tarafta eşiğin (5 konum) altında kalıyor ve öneri verilmeye devam ediyordu.
+  Aynı açık ters yönde de vardı: LINE önerisinin yanındaki rakip grup iki temsile bölünmüşse hiçbir
+  akış tek başına 5'e ulaşmıyordu.
+- **Kural (`pafta/etiket_olcek.py::_capraz_temsil_celiskisi`):** öneriyi yine tek temsil verir (önce
+  kapalı; kapalı `YETERSIZ` ise LINE). Öbür temsil öneri veremez, öneriyi güçlendiremez, yalnız
+  durdurabilir: önerilen ölçek dışındaki bir standart ölçek, iki temsilin konumları birlikte
+  sayıldığında `MIN_ESLESME` (5) ayrı konuma ulaşıyorsa sonuç `CELISKILI` olur. Aynı konumdaki
+  polyline/tarama/LINE tekrarları tek konumdur; kesit/detay katmanı filtresi aynen geçerlidir.
+- **Büyütülmüş detay muafiyeti (yalnız kapalı öneri + LINE rakip):** LINE dikdörtgeni önerilen
+  ölçekten büyük çizilmişse (cm/birim daha küçük) ve etiketi, öneriyi destekleyen bir kapalı şeklin
+  etiketiyle aynı kesit ölçüsünü taşıyıp başka bir eleman kodu söylemiyorsa o elemanın büyütülmüş
+  detayı sayılır ve konum sayımına girmez. Eleman kodu, etiketin kesit ölçüsü dışındaki harf/rakam
+  parçalarıdır (eleman sözcükleri ve cm/mm hariç); kodu olmayan etiket çelişemez. Bu, §37'de gerçek
+  paftalarda görülen “1/50 planın yanında 1/20–1/25 LINE detayı” durumunu ve
+  `test_polyline_onerisi_varken_cizgi_dikdortgenleri_karismaz` sözleşmesini korur. Sayılanlar:
+  başka eleman kodu, planda olmayan kesit ölçüsü ya da büyütülmemiş (aynı etiketli olsa da daha
+  küçük çizilmiş) LINE grubu.
+- **Yön:** değişiklik yalnız `ONERI → CELISKILI` üretir. Yeni öneri, başka ölçek, başka kolon
+  katmanı ya da ek kalibrasyon referansı üretmez; kullanıcı onayı ve birim kapısı aynıdır.
+- **Aynı dosyada iki ek düzeltme (sonuç değiştirmez):** (1) SCA-002 vetosundaki desteklenmeyen
+  ölçek sayımı her şekil için bütün etiketleri tarıyordu (şekil × etiket); etiket ızgarasıyla
+  daraltıldı, uzaklık/oran sınamaları aynı, sonuç tam taramaya eşit (40 senaryoda regresyon testi).
+  (2) `_cizgi_sekilleri` içindeki `try`, tembel üreticiyi sarmadığı için hatayı yakalamıyordu; LINE
+  döngü araması artık orada tüketiliyor, arama hata verirse kapalı öneri korunuyor.
+- **Ölçüm (hepsi sentetik; ürün fonksiyonu doğrudan koşturuldu):**
+
+  | Senaryo kaynağı | Önceki ürün | Yeni ürün |
+  |---|---|---|
+  | 500 ailesi (seed 0–499) | 399/500 oracle ile aynı, 101 kaçan çelişki | 500/500 (265 öneri / 174 çelişki / 61 yetersiz) |
+  | Üç 10k aralığı (300000–329999) | 30.000/30.000 | 30.000/30.000 (sınıf, ölçek, katman, referans sayısı aynı) |
+  | Yeni 3.000 geniş seed (330000–332999) | — | önceki ürünle alan alan birebir aynı |
+  | SCA-001 üreticisi (450 durum) | — | önceki ürünle birebir aynı |
+
+  Yeni üretici `tools/cross_representation_audit.py` (seed 400000–410999, aile başına 1.000):
+
+  | Aile | Beklenen | Önceki ürün | Yeni ürün | Tam birleşik deney |
+  |---|---|---|---|---|
+  | tek ölçek | öneri | 1000 | 1000 | 1000 |
+  | bağımsız karma grup (başka kod, ≥5 konum, <5'i kapalı) | çelişki | 0 | 1000 | 1000 |
+  | bağımsız LINE grubu (planda olmayan kesit ölçüsü, kodsuz) | çelişki | 0 | 1000 | 1000 |
+  | aynı etiketli büyütülmüş LINE detayı | öneri | 1000 | 1000 | 0 |
+  | aynı, bir ya da iki tarafta kodsuz etiket | öneri (ürünün kendi kuralı) | 1000 | 1000 | 0 |
+  | aynı etiketli küçültülmüş LINE kopyası | çelişki | 0 | 1000 | 1000 |
+  | eşik altı rakip (≤4 konum) | öneri | 1000 | 1000 | 1000 |
+  | kesit/detay katmanındaki rakip | öneri | 1000 | 1000 | 1000 |
+  | LINE planı + karma rakip (1–4 kapalı + 1–4 LINE, toplam ≥5) | çelişki | 0 | 1000 | 1000 |
+  | LINE planı + eşik altı rakip | öneri | 1000 | 1000 | 1000 |
+  | yalnız-LINE grubu, standart dışı ölçek | tanımsız (yalnız ölçüm) | 1000 öneri | 1000 öneri | 1000 öneri |
+
+  Hücreler beklenenle uyuşan senaryo sayısıdır. Önceki ve yeni ürün arasındaki tek geçiş
+  `ONERI → CELISKILI`dir (500 ailesinde 101, yeni üreticinin 3.300'lük ayrı örneğinde 1.200).
+- **Hız (sentetik, en iyi 3 tekrar):** 10.000 etiketli kapalı kolon 7,49 → 0,41 s (ızgara); aynı
+  pafta pline+tarama+LINE ikizli 14,92 → 1,21 s. Bedel: kapalı öneri veren paftada LINE döngü araması
+  artık her zaman çalışıyor; 200 kolon + 500.000 ayrık LINE 0,33 → 2,78 s, 500.000 LINE'ın
+  oluşturduğu 125.000 dikdörtgenle 0,33 → 5,21 s (LINE başına yaklaşık 5–10 µs). Gerçek paftalardaki
+  net süre etkisi ölçülmedi.
+- **Test:** `testler/test_etiket_olcek_capraz_temsil.py` 122 test (kural, muafiyet, eşik, katman
+  filtresi, LINE önerisi yönü, 500 ailesinden 8 kaçak seed, üretici aileleri, döndürme/öteleme
+  değişmezliği, ızgara = tam tarama, döngü araması hatası). Tam pytest **1918 passed / 4 deselected
+  (43.06 s)**.
+- **Sınırlar ve açık kalanlar:**
+  1. Gerçek pafta etkisi ölçülmedi. §37'deki 11 paftada LINE detaylarının etiketleri plan
+     kolonlarının etiketleriyle aynı kesit ölçüsünü taşımıyorsa (ör. kiriş ya da temel kesiti
+     detayları) bu paftalarda geçerli öneri yeniden `CELISKILI` olur. Değişiklik commit edilmeden
+     önce yalnız etiket ölçeği kararının eski/yeni karşılaştırması gerçek paftalarda yapılmalıdır.
+  2. Yalnız-LINE grubun standart dışı ölçeği hâlâ görülmüyor (tabloda son satır); SCA-002 vetosu
+     yalnız kapalı şekilleri sayar. Bu oturumda değiştirilmedi: beklenen davranış tanımlı değil.
+  3. Kodsuz etiketle, aynı kesit ölçüsünde ve büyütülmüş çizilmiş gerçekten bağımsız bir LINE
+     grubu detay sanılır (etiket bunu ayırt edemez).
+  4. LINE dikdörtgenleri kapalı öneriyi desteklemez: ana grup iki temsile bölünmüş ve hiçbiri tek
+     başına 5 konuma ulaşmıyorsa sonuç `YETERSIZ` kalır (güvenli yön).
+  5. Sentetik beklentiler üreticinin varsayımıdır; “kodsuz” ailesi ürünün kendi kuralını sınar,
+     bağımsız kanıt değildir.
+- **Kayıt (özel):** `dogrulama/sca002_20261209/urun_dogrudan_capraz/` (500 ve 30k, yeni ürün),
+  `dogrulama/sca002_20261209/capraz_temsil_11k/` (yeni üretici), değişiklik öncesi ürün kopyası
+  `dogrulama/sca002_20261209/etiket_olcek_once_cizgi_kaniti.py`.
+
+## §59 SCA-004: paralel kirişlerin bağlamsal sınıfı (2026-12-10)
+
+Bulgu metni 2026-12-10'da proje sahibinden alındı: Kaggle'da 5.000 sentetik kiriş senaryosunun
+“MODE-3” ailesinde (300 cm aralıklı dört bağımsız paralel kiriş, 1.000 senaryo) 673 başarılı / 327
+başarısız; 654 kiriş güvenilir yerine belirsiz; sorun 40 cm (151) ve 50 cm (176) genişlikte; fazladan
+güvenilir kiriş yok, kaynak handle eşleşmeleri doğru; dıştaki iki kiriş güvenilir, içteki ikisi
+`ANA_PLAN_KIRISI_OLARAK_DOGRULANMADI`. Bu oturumda **ürün kodu değiştirilmedi** (`pafta/kiris.py`
+SHA `6d3b47616146…`); yapılan iş yeniden üretme, kök neden ve karar için kanıttır.
+
+- **Yeniden üretme (ürün doğrudan, sentetik).** Kaggle üreteci depoda yok; aile yazılı tariften
+  yeniden kuruldu (`tools/parallel_beam_audit.py`, `mode3`; seed'ler Kaggle seed'leri değildir).
+  1.000 senaryoda 658 tümü güvenilir / 342 karışık sınıf; belirsiz kiriş 684 (= 342 × 2); 40 cm'de
+  166/166, 50 cm'de 176/176 senaryo karışık, 20–35 cm'de 0. Yapı bulguyla aynıdır.
+- **Kök neden.** Tek kural: `_tekrarlanan_dar_cizgi_alani_kaniti`. Aday çiftin eksenine dik ±16
+  çift genişliği içinde, aynı katmanda, boyunun %85'ini örten en az 8 paralel çizgi konumu ve bu
+  konumlar arasında çift genişliğine eşit (%8) en az 3 aralık arar. “Çift genişliğine eşit aralık”
+  her bağımsız kirişin kendi iki yüzü arasındaki aralıktır; kirişler **arasındaki** boşluk hiç
+  sınanmaz. Sonuç: aynı genişlikte dört çiftin sekiz çizgisi pencereye sığarsa kural tetiklenir.
+  Bir yanında tek komşusu olan iç kiriş için koşul `eksen aralığı ≤ 7,75 × genişlik`, iki yanında
+  ikişer komşusu olan için `≤ 8,25 ×`, dış kiriş için `≤ 5,17 ×` genişliktir. 300 cm aralıkta eşik
+  38,7 cm'dir: 35 cm güvenilir, 40 cm belirsiz. Aynı kanıtı taşıyan dört kirişten ikisinin
+  belirsiz olması pencerenin konumundan gelir, kanıttan değil.
+- **Kapalı-form model.** Bu koşul araçta üründen bağımsız yeniden yazıldı (sabitler kopyalandı).
+  5 ailede 5.000 senaryoda (seed 500000–504999) modelin kiriş başına tahmini ürünle **5.000/5.000**
+  aynıdır; sınıfı başka bir mekanizma etkilemiyor. Geometri hatası 0: her kiriş bir kez, kendi iki
+  yüzüyle, ekseni 1e-6 içinde; fazladan aday yok.
+
+  | Aile (1.000'er senaryo) | Tümü güvenilir | Karışık | Tümü belirsiz | Belirsiz kiriş |
+  |---|---:|---:|---:|---:|
+  | `mode3`: 4 etiketsiz kiriş, 300 cm | 658 | 342 | 0 | 684 |
+  | `spacing`: 4–8 etiketsiz kiriş, 150–600 cm | 702 | 201 | 97 | 1.351 |
+  | `few`: 2–3 etiketsiz kiriş | 1.000 | 0 | 0 | 0 |
+  | `labelled`: her şeritte eşleşen kiriş etiketi | 1.000 | 0 | 0 | 0 |
+  | `one_unlabelled`: bir iç kiriş etiketsiz | 661 | 339 | 0 | 339 |
+
+- **Kuralın kaynağı.** Kural 2026-12-01'de tek bir asmolen bodrum planındaki insan onaylı iki
+  nervür çiftinden çıktı (`TASKS.md`); regresyonu 10 cm diş / 40–50 cm eksen aralığıdır. Bilerek
+  ölçekten bağımsız yazılmıştır, bu yüzden 10 cm diş / 60 cm aralık ile 50 cm kiriş / 300 cm aralık
+  (ikisi de oran 6) ayırt edilemez. Rapora yazılan gerekçe (“tekrarlı dar geometri”) 2,5 m net
+  aralıklı 50 cm'lik elemanlar için doğru değildir.
+- **Etiket ve mesnet.** Etiketi eşleşen kiriş (`KAYNAKTA_ESLESTI`) bu kuraldan muaftır: etiketli
+  ailede 1.000/1.000 güvenilir. Etiket yalnız kiriş katmanında ve şeridin içindeyken eşleşir; ayrı
+  yazı katmanındaki etiket eşleşmez. Mesnet merkezleri kuralı etkilemez (denendi).
+- **Nervür alanı ölçümü.** 12 çiftlik 10–12 cm diş / 50–77 cm eksen aralığı alanında ürün hiç çift
+  kurmadı (24 tek çizgi, belirsiz): net boşluk da geçerli kiriş genişliği olduğundan eşleme
+  belirsizdir. Güvenilir ölçekte kural yalnız net boşluk > 80 cm iken devreye girer.
+- **Hüküm.** Davranış amaçlanan güvenlik davranışı olarak savunulamaz: (1) özdeş elemanlara konuma
+  göre farklı sınıf verir; (2) aynı aralıkta kiriş genişledikçe belirsiz yapar; (3) ayırt etmesi
+  gereken iki durumu yalnız oranla ayıramaz. Etiketsiz tekrarlı çiftleri “incelenmeli” saymak ise
+  savunulabilir bir tercihtir; hangisinin isteneceği proje sahibinin kararıdır.
+- **Seçenekler (uygulanmadı).**
+  1. *Tutarlılık:* karar pencereye göre değil grup düzeyinde verilir. Eşik eklemez; MODE-3'te dört
+     kirişin dördü de belirsiz olur (güvenli yön, Kaggle ölçütüne göre daha kötü).
+  2. *Fiziksel ölçüt (öneri, 1 ile birlikte):* ölçek güvenilirken kural yalnız çiftler arasındaki
+     net boşluk bir dişli döşeme sınırını aşmıyorsa uygulanır; ölçek güvenilir değilse bugünkü
+     davranış kalır. MODE-3'te dört kiriş güvenilir olur, asmolen regresyonu (net boşluk 30–40 cm)
+     korunur. Sınır değeri resmî metinden alınmalıdır: TS 500 dişli döşeme tanımındaki 70 cm
+     serbest aralık ikincil kaynakta doğrulandı, **resmî metinle doğrulanmadı**; EN 1992-1-1
+     5.3.1(6) metnine ulaşılamadı.
+  3. *Olduğu gibi bırakmak* ve gerekçe metnini düzeltmek.
+  Her seçenek kiriş sınıflandırma kuralını değiştirir: onay ve gerçek pafta eski/yeni
+  karşılaştırması gerekir.
+- **Test:** `testler/test_kiris_paralel_baglam.py` 101 test. Geometri testleri sözleşmedir;
+  “bugünkü davranış” adlı testler açık bulguyu sabitler, istenen davranışı değil.
+- **Sınırlar:** yalnız sentetik; gerçek paftada bu kuralın kaç kirişi etkilediği ölçülmedi.
+  Geniş yastık kirişli asmolen planlarda etiketi eşleşmeyen gerçek kirişlerin belirsiz kalması
+  olasıdır, ölçülmemiştir.
+- **Kayıt (özel):** `dogrulama/sca004_20261210/paralel_kiris/` (`results.jsonl`, `summary.json`).
 
 ## §60 Perde motoru doğrulaması (2026-12-10)
 
 `pafta/perde.py` (tamamı okundu) ve `pafta/perde_etiket.py` ürün fonksiyonları sentetik çizimlerde
 doğrudan koşturuldu. Beklenen kayıtlar çizimi üreten parametrelerden gelir, motordan değil
-(`tools/perde_audit.py`). Değişiklik öncesi kopya özel klasördedir
-(`dogrulama/perde_20261210/perde_once.py`, SHA `e8d980bc236d…`); bu bölümün sonundaki ara durumun
+(`tools/perde_audit.py`). Commit `61fec7b` (dal `gt/motor-dogrulama`, §64). Değişiklik öncesi kopya
+`dogrulama/perde_20261210/perde_once.py` (SHA `e8d980bc236d…`); bu bölümün sonundaki dosyanın
 SHA'sı `810f84120012…`, §63 sonrası son dosyanınki `e6c277cf59a3…`.
 
 - **Düzeltilen kusurlar (üçü de tolerans, eşik ya da sınıf kuralı değiştirmez):**
@@ -1738,7 +2222,7 @@ SHA'sı `810f84120012…`, §63 sonrası son dosyanınki `e6c277cf59a3…`.
      farklı köşe sırası).
 - **Test:** `testler/test_perde_dogrulama.py` 95 test. Köşegen, yatay ve üç kaynak ilişkisi testi
   değişiklik öncesi kopyada kalır; ızgara = tam tarama eşitliği ve arama hücrelerinin üst küme
-  olduğu (3.000 rastgele sınır) ayrıca sınanır. Tam pytest sonucu §63'tedir.
+  olduğu (3.000 rastgele sınır) ayrıca sınanır. Tam pytest **2114 passed / 4 deselected (45,20 s)**.
 - **Sınırlar:** yalnız sentetik. Düzeltmelerin gerçek paftalardaki etkisi ölçülmedi: köşegen/yatay
   düzeltmesi yeni `LINE_PAIR` kaydı üretebilir, kaynak ilişkisi düzeltmesi rapor içeriğini
   değiştirir. Perde aşamasının gerçek paftalardaki süre kazancı ölçülmedi. Perde sınıfının
@@ -1746,11 +2230,88 @@ SHA'sı `810f84120012…`, §63 sonrası son dosyanınki `e6c277cf59a3…`.
 - **Kayıt (özel):** `dogrulama/perde_20261210/denetim/` (`results.jsonl`, `summary.json`), SHA
   kayıtları ve değişiklik öncesi kopyalar aynı klasörde.
 
+## §61 SCA-004 düzeltmesi: tekrarlı çizgi alanı için zincir kuralı (2026-12-10)
+
+Proje sahibi yön seçimini bıraktı (“1 için ne istiyorsan onu yap”). §59'da önerilen yön uygulandı:
+grup düzeyinde tutarlılık + elemanlar arası boşluğa bağlı fiziksel ölçüt. Değişiklik çalışma
+ağacındadır; **gerçek paftada ölçülmedi, bu yüzden commit edilmedi.** Değişiklik öncesi kopya
+`dogrulama/sca004_20261210/kiris_once.py` (SHA `6d3b47616146…`), yeni `pafta/kiris.py` SHA
+`9c600deaa778…`.
+
+- **Kural (`_tekrarlanan_dar_cizgi_alani_kaniti`).** Eski kural adayın çevresinde ölçekten bağımsız
+  ±16 genişliklik pencerede en az 8 çizgi konumu ve adayın genişliğine eşit en az 3 aralık arıyordu;
+  aralıkların hangisinin eleman, hangisinin boşluk olduğuna bakmıyordu. Yeni kural aynı iki sayıyı
+  **zincir** üzerinde arar: adayın iki yüzünden dışarı doğru, ardışık konumlar arasındaki boşluk
+  motorun kendi en büyük eleman genişliğini (`Ayar.kiris_en_max`, cm çiziminde 80 cm) uç toleransı
+  kadar aşmadığı sürece yürünür. Daha geniş ilk boşluk zinciri keser: böyle bir boşluk eleman
+  olamaz, iki yanı birbirinden bağımsızdır. Bakılan uzaklık her iki yana altı eleman genişliğidir
+  (dört çiftlik en küçük alanın öbür ucuna kenardaki çiftten erişmeye yeter). Sınır yönetmelikten
+  değil, çift kurma aşamasının zaten kullandığı genişlik sınırından alınır; TS 500'ün 70 cm serbest
+  aralık değeri resmî metinle doğrulanmadığı için kullanılmadı. Uç toleransı payı, 80 cm çizilmiş
+  boşluğun yuvarlamayla sınırın iki yanına düşmemesi içindir.
+- **Değişmeyenler.** Sayı eşikleri (8 konum, 3 aralık), aralık toleransı (%8), örtüşme (%85),
+  paralellik (0,25°), etiketi eşleşen kirişin muafiyeti, gerekçe metni (yedi dil kataloğu aynı
+  anahtarı kullanır) ve eğik sınır kanıtının baktığı 16 genişliklik pencere. Sınır verilmeden
+  çağrılırsa eski pencere kuralı çalışır (doğrudan çağıran üç regresyon testi bunu kullanır).
+  Kanıt kaydına iki alan eklendi: `zincir_en_buyuk_bosluk_ham`, `zincir_bosluk_siniri_ham`.
+- **Etkisi (iki yönde):** (a) aralarındaki boşluk bir eleman genişliğinden büyük olan paralel
+  kirişler artık belirsiz yapılmaz (SCA-004'teki durum); (b) bir alanın kenarındaki çiftler ve
+  genişliğine göre seyrek dizilmiş dar çiftler (eksen aralığı 7,75 genişlikten büyük ama boşluğu
+  80 cm'den küçük) artık içtekilerle aynı sınıfı alır. (b) daha önce güvenilir çıkan bazı çiftleri
+  belirsize indirir; gerçek paftalardaki sayısı ölçülmedi.
+- **Denetim (`tools/parallel_beam_audit.py`, aile başına 1.000 senaryo, seed 500000+).** Beklenen
+  sınıf çizim parametrelerinden hesaplanır; kural sabitleri araca kopyalanmıştır.
+
+  | Aile | Sonuç | Kuralla uyum | Önce (§59) |
+  |---|---|---:|---|
+  | `mode3`: 4 kiriş, 300 cm | 1.000 hepsi güvenilir | 1.000 | 658 güvenilir / 342 karışık |
+  | `spacing`: 4–8 kiriş, 150–600 cm | 1.000 hepsi güvenilir | 1.000 | 702 / 201 karışık / 97 hepsi belirsiz |
+  | `few`: 2–3 kiriş | 1.000 hepsi güvenilir | 1.000 | 1.000 |
+  | `labelled` | 1.000 hepsi güvenilir | 1.000 | 1.000 |
+  | `one_unlabelled` | 1.000 hepsi güvenilir | 1.000 | 661 / 339 karışık |
+  | `rib_field`: 4–10 diş, boşluk 30–75 cm | 1.000 hepsi belirsiz (6.984 çift) | 1.000 | yeni aile |
+  | `rib_field_few`: 2–3 diş | 1.000 hepsi güvenilir | 1.000 | yeni aile |
+  | `beams_beside_field`: alan + uzakta 2 kiriş | 1.000: dişler belirsiz, kirişler güvenilir | 1.000 | yeni aile |
+  | `mixed_gaps`: boşluklar tek tek 40–120 cm | 4+ dişlik zincirlerde 2.508 çift belirsiz, 1–3 dişlik zincirlerde 7.608 çift güvenilir | 1.000 | yeni aile |
+
+  Dokuz ailede kural 9.000/9.000 senaryoda her elemanın sınıfını açıklar; geometri hatası, eşsiz
+  diş, çizilmemiş elemandan güvenilir aday yok. `mixed_gaps` ailesinde 80–81 cm boşluklar zinciri
+  sürdürür (uç toleransı), 81 cm üstü keser.
+- **Yeni açık bulgu: genişlik sınırı toleranssız.** Çift kurma `kiris_en_min ≤ aralık ≤
+  kiris_en_max` karşılaştırmasını pay bırakmadan yapar. Tam 10 cm genişlikte tek çift, rastgele
+  açıda 400 çizimin 303'ünde; tam 80 cm'de 331'inde çift olur; 10,000001 ve 79,999999 cm'de
+  400/400. Döndürülmüş koordinatın yuvarlaması sonucu belirler. Ölçüm ailesi `min_width_field`
+  (2–10 diş, tam 10 cm): 1.000 senaryoda 2.638 diş çift kurulamadı (iki tek çizgi, belirsiz), 11
+  senaryoda iki dişin arasındaki boşluk güvenilir aday oldu (13 aday). Eksen hizalı çizimde risk
+  küçük ama sıfır değil: koordinatları 0,1 basamaklı 400 çizimde tam 80 cm'lik çiftin 3'ü, tam
+  10 cm'lik çiftin 2'si kaçtı (fark 80,00000000000001 gibi hesaplanınca); 79,9 ve 25 cm'de 400/400.
+  Bu bir tolerans kararıdır; değiştirilmedi.
+- **Hız.** Aday başına tek sorgu; eski/yeni süre sentetikte aynı (1.000 dişlik alan 0,34 → 0,37 s,
+  6.000 bağımsız kiriş 3,97 → 4,04 s; fark ölçüm gürültüsü düzeyinde). Dar çiftlerde bakılan
+  uzaklık büyüdü (10 cm'de 160 → 491 cm); kübik eğik sınır araması eski penceresinde tutulduğu
+  için süre artmadı. Gerçek paftada ölçülmedi.
+- **Test:** `testler/test_kiris_paralel_baglam.py` 225 test (eski davranışı sabitleyen testler
+  yeni kurala göre yeniden yazıldı): 300 cm aralıklı dört kiriş altı genişlikte güvenilir; alanın
+  kenar ve iç dişleri aynı sınıf; sınırın iki yanı (80,9 / 81,1 cm) dört açıda; üç çift alan
+  değil, dördüncü çift hepsini alan yapar; geniş boşlukla ayrılan gruplar ayrı değerlendirilir;
+  30 dişlik alanda dışarıda kalan yok; farklı genişlikte komşu tekrar sayılmaz; başka katman
+  zinciri sürdürmez; mm/cm/m çizimde aynı sınıf; geçersiz sınır eski kurala döner. Kiriş testlerinin
+  tamamı 392 geçti.
+- **Sınırlar:** yalnız sentetik; dişli alan aileleri bu kural için kurulmuştur, gerçek bir asmolen
+  alanının böyle çizildiğinin kanıtı değildir. Eşit boylu çizgilerden oluşan alanda çift kurma
+  aşaması hâlâ hiç çift kurmaz (§59), o davranış değişmedi. “Aynı sınıf” güvencesi birbirini
+  gören elemanlar içindir: bir eleman, kendi boyunun en az %85'i kadar örtüşen çizgileri sayar.
+  Kirişin genişliği dişlerin arasındaki boşluğa eşitse (±%8) ve alana bir eleman genişliğinden
+  yakınsa hâlâ belirsiz olur (eski kuralda da böyleydi).
+- **Kayıt (özel):** `dogrulama/sca004_20261210/zincir_kurali/` (`results.jsonl`, `summary.json`),
+  `kosu_zincir.log`, `sha_zincir.txt`, `sca004_hiz.py`.
+
 ## §62 Katman önerisi: etiket metninin konumu ve yönü (2026-12-10)
 
 §60'ın ikinci açık bulgusu. Proje sahibi “programı iyi yönde etkileyecekse yapalım” dedi; okuma
-hatası olduğu için düzeltildi. Değişiklik öncesi kopyalar `dogrulama/perde_20261210/`
-(`perde_etiket_once.py` SHA `db0c23a27734…`, `kiris_etiket_once.py` SHA `d4d82d94235d…`).
+hatası olduğu için düzeltildi. Commit `89618cd` (dal `gt/motor-dogrulama`, §64). Değişiklik öncesi
+kopyalar `dogrulama/perde_20261210/` (`perde_etiket_once.py` SHA `db0c23a27734…`,
+`kiris_etiket_once.py` SHA `d4d82d94235d…`).
 
 - **Kusur.** `perde_etiket._etiketler` ve `kiris_etiket._etiketler` etiketin yerini ham
   `dxf.insert`, yönünü yalnız `rotation` alanından okuyordu. İki durumda yanlıştır: (1) MTEXT
@@ -1782,9 +2343,10 @@ hatası olduğu için düzeltildi. Değişiklik öncesi kopyalar `dogrulama/perd
 
 §60'ın üçüncü açık bulgusu. Dört arama da “olası eşleşmelerin üst kümesini dizinden al, değişmemiş
 sınamayı her birine uygula” biçimine çevrildi; hiçbir tolerans, eşik ya da kural değişmedi.
-Karşılaştırma tabanı §60 sonundaki dosyadır (üç düzeltmeyi ve nokta ızgarasını içerir; SHA
-`810f84120012…`, `61fec7b` commit'indeki `pafta/perde.py` ile bayt bayt aynı; özel kopyası
-`dogrulama/perde_20261210/perde_hiz2_oncesi.py`), yeni `pafta/perde.py` SHA `e6c277cf59a3…`.
+Commit `f0e1560` (dal `gt/motor-dogrulama`, §64). Karşılaştırma tabanı §60 sonundaki dosyadır (üç
+düzeltmeyi ve nokta ızgarasını içerir; SHA `810f84120012…`, `61fec7b` commit'indeki
+`pafta/perde.py` ile bayt bayt aynı; özel kopyası `dogrulama/perde_20261210/perde_hiz2_oncesi.py`),
+yeni `pafta/perde.py` SHA `e6c277cf59a3…`.
 
 - **Açık yüzün eşi.** Kabul edilen eşin bir ucu, yüzün bir ucuna boyuna uç toleransı, enine bir
   eleman genişliği (uzak uçta ayrıca 0,25° kayma payı) kadar yakındır. Uçlar ızgarada tutulur;
@@ -1823,11 +2385,159 @@ Karşılaştırma tabanı §60 sonundaki dosyadır (üç düzeltmeyi ve nokta ı
   kümesi, 150 karışık çizim), “aynı sayılan sınır dizinde her zaman bulunur” (1.500 sınır, altı
   sapma düzeyi), eklenme sırası, sayılamayan değerler, uzaktan gelen ve örnek sınırından uzun
   çizgiler, 80 m'lik yüz çifti, destekleyen etiketlerde ilk gelen. Perde testlerinin tamamı 336
-  geçti. Tam pytest dalın temiz kopyasında her commit'te koşturuldu: taban 1667, §62 sonrası
-  1795, §60 sonrası 1890, §63 sonrası **1917 passed / 4 deselected**.
+  geçti. Tam pytest (çalışma ağacı) **2393 passed / 4 deselected (46,33 s)**.
 - **Sınırlar:** yalnız sentetik; gerçek paftada perde aşamasının süre kazancı ölçülmedi. “Arada
   çizgi” kuralının çizginin ilk ucuna bakması (planda yüzler arasından geçip ilk ucu dışarıda
   kalan çok uzun çizgi engel sayılmaz) mevcut davranıştır, değiştirilmedi; testte sabitlendi.
 - **Kayıt (özel):** `dogrulama/perde_20261210/` (`esitlik_hiz2.log`, `denetim_hiz2/`,
   `hiz2_sure.log`, `sha_hiz2.txt`, `sha_son.txt`, `perde_esitlik.py`, `perde_hiz2.py`,
   `etiket_eski_yeni.py`).
+
+## §64 Commit ve push: perde düzeltmeleri, etiket okuma, arama dizinleri (2026-12-10)
+
+Proje sahibinin talimatı: “şu an lokalde olup GitHub'da olmayan ve kesin doğru çalışıyor dediğin
+yerler varsa push ve commit et.” Bu izin o günkü iş içindir; sonraki commit/push yine onay ister.
+
+- **Ölçüt.** “Kesin” sayılanlar: çıktısı eski sürümle aynı kalan hızlandırmalar, motorun eşdeğer
+  girdide zaten verdiği sonucu geri getiren kusur düzeltmeleri (dönmeye/yuvarlamaya bağlı kaçak,
+  eksik ya da çift kayıt) ve dosya biçimine uygun okuma düzeltmeleri; hepsi testleri ve denetim
+  aracıyla birlikte. Sayılmayanlar: yeni ya da değişen sezgi kuralları. Bu yüzden SCA-004 zincir
+  kuralı (§61) ve SCA-002 çapraz temsil çelişkisi (§58) gönderilmedi: ikisi de sınıf/öneri kuralı
+  değiştirir ve proje kuralı gereği önce gerçek paftada eski/yeni karşılaştırması ister. 2026-12-08/09
+  dönemine ait öbür yerel değişiklikler bu oturumda ayrıştırılıp doğrulanmadığı için dokunulmadı.
+- **Dal.** `docs/yayin_hazirlik_v0.2.1.md` v0.2.1 alan testi sürümüne yeni motor davranışı
+  girmemesini ister (paketleme `pafta/` klasörünün tamamını alır). Bu yüzden commit'ler
+  `test/v0.2.1-windows-field-test` dalına değil, aynı uçtan (`49fbb2c`) açılan yeni
+  **`gt/motor-dogrulama`** dalına yapıldı. `main` ve alan testi dalı değişmedi; merge, PR, release yok.
+  Çalışma kopyasının dalı değiştirilmedi (commit'ler ayrı bir temiz kopyada kuruldu).
+
+  | Commit | İçerik | Bölüm | Temiz kopyada tam pytest |
+  |---|---|---|---:|
+  | `49fbb2c` | taban | – | 1667 passed |
+  | `89618cd` | etiket metninin yer ve yönü (`geometri`, `perde_etiket`, `kiris_etiket`, test) | §62 | 1795 passed |
+  | `61fec7b` | perde: üç kusur düzeltmesi, sınır ızgarası, denetim aracı, test | §60 | 1890 passed |
+  | `f0e1560` | perde: dört arama dizini, test | §63 | 1917 passed |
+  | `c112372` | teknik denetim §60, §62, §63 | – | 1917 passed |
+
+  Her satırda 4 test seçim dışıdır (`gercek`). `61fec7b` içindeki `pafta/perde.py`, §63'ün
+  eşitlik kanıtında taban alınan dosyayla bayt bayt aynıdır (SHA `810f84120012…`); `f0e1560`
+  içindeki dosya kanıtların koşturulduğu son dosyadır (SHA `e6c277cf59a3…`). `61fec7b` ayrıca bu
+  aşamanın isteğe bağlı iptal geri çağrısını taşır (`iptal_kontrol`, varsayılan `None`; depodaki
+  çağıranlar vermez, davranış değişmez).
+- **Push öncesi denetim.** Dalın eklediği 1.750 satırda ve dört commit iletisinde: gerçek pafta
+  eşleme adı 0, özel çizim/arşiv dosya adı 0, kişisel yol 0, e-posta 0, parsel/adres bilgisi 0;
+  izlenen özel klasör dosyası 0; iş akışı dosyası değişmedi. Commit kimliği önceki commit'lerle
+  aynıdır.
+- **CI.** GitHub Actions `testler` koşusu `c112372` için dört işte geçti: Ubuntu Python 3.11 ve
+  3.14, macOS 3.14, Windows 3.14.
+- **Çalışma kopyasıyla ilişki.** Çalışma kopyası `test/v0.2.1-windows-field-test` dalında kaldığı
+  için gönderilen sekiz kod/test/araç dosyası orada hâlâ “değişmiş” ya da “izlenmeyen” görünür;
+  içerikleri dal ucuyla bayt bayt aynıdır. Alan testi dalına yeniden commit edilmemelidir. Bu
+  belgenin daldaki sürümü yalnız §60, §62 ve §63'ü içerir; çalışma kopyasındaki sürüm üst kümedir.
+- **Kanıt düzeyi.** Gönderilenlerin tamamı sentetik çizimlerde doğrulandı. Gerçek paftalarda §60
+  yeni `LINE_PAIR` kaydı üretebilir ve rapor içeriğini değiştirir, §62 katman önerisini
+  değiştirebilir, §63 çıktı değiştirmez; hiçbiri ölçülmedi. `main` öncesi tam doğrulama kuralı
+  (128 pafta karşılaştırması dahil) bu dal için de geçerlidir.
+
+## §65 Kiriş genişlik sınırında sayısal pay: tasarım (2026-12-10 gece; sonradan uygulandı ve ölçüldü, bkz. §66)
+
+Proje sahibi tam 10 ve 80 cm'deki kayan nokta sorununun incelenmesini ve güvenli bir pay ile sınır
+regresyonlarını istedi. Bu oturumda hiçbir komut çalıştırılamadığı için (etkileşimsiz oturum,
+yalnız okuma/yazma) kod ve test yazılmadı; aşağıdaki yalnız kod okumasına dayalı tasarımdır.
+
+- **Hatanın büyüklüğü.** Genişlik, iki çizginin koordinat farklarından (döndürülmüş çizimde bir de
+  birim yön vektörüyle iç çarpımdan) hesaplanır. Koordinatların büyüklüğü M ise her çıkarma ve
+  çarpma en çok yarım `ulp` hata ekler; birkaç işlemden sonra hesaplanan genişlik gerçek değerden
+  en çok birkaç `ulp(M)` sapar (`ulp(M) ≈ 2,2e-16 × M`). M = 1e5 için yaklaşık 1e-11, M = 1e7 için
+  yaklaşık 1e-9 ham birim. §61'de ölçülen kaçaklar (tam 10 cm 303/400, tam 80 cm 331/400;
+  10,000001 ve 79,999999'da 400/400) bu büyüklükle uyumludur: sapma 1e-6'nın çok altındadır.
+- **Önerilen pay.** `pay = max(16 × ulp(M), 1e-9 × sınır)`; M, karşılaştırılan iki çizginin uç
+  koordinatlarının en büyük mutlak değeri. Karşılaştırma `min − pay ≤ genişlik ≤ max + pay` olur.
+  Bu pay çizim hassasiyetinin (CAD'de en az 1e-6 ham birim) ve motorun mevcut köşe yuvarlama
+  payının (2e-4) çok altındadır: 9,99 ya da 80,01 cm çizilmiş bir çifti kabul ettirmez, yalnız
+  tam sınırda çizilmiş çiftin yuvarlamayla düşmesini önler. SCA-002'deki 12:1 sınırıyla aynı
+  yaklaşımdır (§55).
+- **Kapsam.** Aynı iki sınır `pafta/kiris.py` içinde on ikiden fazla yerde paysız karşılaştırılır
+  (satır 294, 589, 674, 708–709, 1001, 1077, 1125–1127, 1185, 1481, 5596, 5959, 5972) ve
+  `pafta/perde.py` açık çizgi çiftinde de kullanılır. Düzeltme tek yardımcı fonksiyonla hepsinde
+  aynı yapılmalıdır; yalnız birini değiştirmek aşamalar arasında tutarsızlık üretir.
+- **Risk (gerçek pafta).** Sınırdaki çift artık her zaman kurulacağı için tam 10 cm'lik nervür
+  boşlukları kararlı biçimde aday olur. P001'de KB11 notu tam bu durumdur (nervür boşluğu 10 cm =
+  `kiris_en_min`): bugün yuvarlamaya göre kurulan ya da kaçan çiftler değişir. Bu yüzden değişiklik
+  sentetik sınır regresyonlarına ek olarak gerçek paftada eski/yeni kiriş aday karşılaştırması ister;
+  ondan önce sürüme alınmaz.
+- **Yazılacak regresyonlar.** Tam 10,0 ve 80,0 genişlikte tek çift: 0–360° arası açılar, 0 / 1e3 /
+  1e5 / 1e7 öteleme, mm/cm/m, 0,1 basamaklı koordinatlar → her zaman çift; `sınır ∓ 1e-6` dışarıda
+  kalan (9,999999 ve 80,000001) → hiçbir zaman çift; payın iki yanında kararlılık; perde açık çizgi
+  çiftinde aynı sınırlar; `tools/parallel_beam_audit.py` içindeki `min_width_field` ölçüm ailesinin
+  kural ailesine alınması.
+
+## §66 v0.2.2-beta.1 aday sürümü: gerçek pafta ölçümleri ve sürüm kararları (2026-12-10)
+
+Etkileşimli oturumda gece talimatı sürdürüldü. Bütün gerçek pafta koşuları yerelde, salt okunur,
+tek tek ve kaynak SHA-256 önce/sonra karşılaştırmasıyla yapıldı; hiçbir kaynak dosya değişmedi.
+Pafta adları ve aday dökümleri özel `dogrulama/rc_20261210/` klasöründedir.
+
+**1. SCA-004 zincir kuralı (§61), 128 pafta, kural çağrısı düzeyinde eski/yeni.** Her paftada analiz
+bir kez koştu; tekrarlı çizgi kuralının her çağrısı eski fonksiyonla da yanıtlandı. Toplam 16.146
+çağrı: 16.143'ünde iki kural aynı (“tekrarlı alan değil”). Fark yalnız G01'de, 3 aday: eski kural
+“tekrarlı dar paralel çizgi alanı” (belirsiz) diyordu, zincir kuralı demiyor ve üçü de güvenilir
+kalıyor. Üçü 40–50 cm boyunda kısa çiftlerdir; kaynak alanında 8 çizgi konumu ve üç kez yinelenen
+80,0002 ham birimlik aralık vardır. Kısa parçaların güvenilir kirişe dönmesi doğru olduğu
+gösterilmeden istenen yön değildir. **Karar: SCA-004 sürüme alınmadı.** Gerçek paftada
+güvenilir → belirsiz yönünde tek bir değişiklik de görülmedi; yani §59'daki sentetik bulgunun
+(300 cm aralıklı dört kiriş) gerçek paftada karşılığı bu 128 paftada yoktur.
+
+**2. SCA-002 çapraz temsil (§58), 128 pafta, öneri düzeyinde eski/yeni.** §58 öncesi ve sonrası
+`etiket_olcek.py` aynı belgede art arda koşturuldu: durum, ölçek, katman, eşleşme sayısı ve rakip
+listesi 128/128 aynı (79 `ONERI`, 47 `YETERSIZ`, 2 `CELISKILI`). §58 tek başına gerçek paftada
+etkisizdir.
+
+**3. Aday motorun tam koşusu (v25) ve etiket ölçeği değişikliklerinin geri çekilmesi.** Aday dalın
+ilk bileşimi (SCA-001/002 + §58 dahil) 128 paftada koşturulup son kayıtla (v24) karşılaştırıldı:
+116 pafta aynı, **11 paftada önceden verilen etiket ölçeği önerisi yok**. Aynı belgede commit
+edilmiş ve aday `etiket_olcek.py` karşılaştırıldı: 10 paftada `ONERI` → `YETERSIZ` (örnek: eşleşme
+19 → 7, 31 → 6; bir paftada 548 → 14), 1 paftada `ONERI` → `CELISKILI` (184 eşleşmeli öneri, aynı
+katmanda başka ölçekte 7 konum yüzünden durdu). §37'de öngörülen “11 pafta riski” budur ve
+SCA-001/002 değişikliklerinden gelir (§58'den değil, bkz. madde 2). Güvenli yöndedir (öneri
+vermemek), ama kullanıcının doğruladığı önerileri kaldırır ve nedeni incelenmemiştir. **Karar:
+`pafta/etiket_olcek.py` değişikliklerinin tamamı (SCA-001, SCA-002, §58), testleri ve denetim
+araçlarıyla birlikte sürüme alınmadı;** sürümde bu dosya commit edilmiş hâliyle kalır.
+
+**4. 10/80 cm sınır payı (§65) uygulandı.** `pafta.geometri.genislik_sinirlari` iki sınırı
+`max(16 × ulp(M), 1e-9 × sınır)` kadar genişletir (80 cm'de 0,8 nanometre); `pafta/kiris.py`
+içindeki on dört karşılaştırma ve `pafta/perde.py` açık çizgi çifti genişlik sınaması bu yardımcıyı
+kullanır. Hücre boyları, arama yarıçapları ve öbür eşikler aynıdır. Regresyon
+`testler/test_kiris_genislik_siniri.py` (199): tam 10 ve 80, yedi açı, 3e6'ya kadar dört konum ve
+üç birimde her zaman çift; 9,999999 ve 80,000001 hiçbir zaman çift değil; bir koruma testi paysız
+karşılaştırmanın gürültüye bağlı olduğunu gösterir. §65'te öngörülen nervür boşluğu riski gerçek
+paftada görülmedi (madde 5).
+
+**5. Son aday motorun tam koşusu (v26) ve kalan iki farkın açıklaması.** Son bileşim (perde §60,
+§62, §63; birim ön elemesi; iptal aktarımı; SCA-003; sınır payı; `etiket_olcek.py` commit edilmiş
+hâliyle) 128 paftada koşturuldu. v24 ile karşılaştırma: **127 pafta özetinin 125'i aynı**; iki
+paftada yalnız kiriş sayıları değişti. İkisi paysız motorla da aynı çıktı (pay etkisiz) ve SCA-003
+öncesi kiriş koduyla v24 değerlerine döndü; yani fark SCA-003'tendir. Aday aday döküm:
+- G04: güvenilir 536 → 534, belirsiz 199 → 205. İki yerde 270 birim boyunda, 30 genişliğinde
+  kirişin bir sınırı 0,1 birim arayla iki kez çizilmiş. Eski kod bu iki çizgiyi uzunluğa iki kez
+  bölme hatasıyla tek ray sayıp kirişi güvenilir kuruyordu; şimdi sınır çifti tek değildir ve üç
+  çizgi belirsiz raporlanır. Kiriş kaybolmaz, belirsize iner.
+- P105: belirsiz 2831 → 2834. Üç yerde, aralarında 2,4 ve 14,5 birim yanal kayma olan iki parça
+  eski kodda tek çizgi sayılıyordu; şimdi ayrı iki belirsiz çizgidir. Hepsi önce de belirsizdi.
+Değişiklikler düzeltmenin doğrudan sonucudur ve temkinli yöndedir; hiçbir aday güvenilire
+yükselmedi, hiçbir aday silinmedi. Toplam güvenilir/belirsiz kiriş 11.163/19.234 → 11.161/19.243;
+yol dağılımı aynı (otomatik 2, etiket onaylı 91, geometrik aday birimiyle 7, birim kapısında
+durdu 28). Toplam süre 1.154 s → 1.059 s (aynı makine, farklı gün; karşılaştırmalı ölçüm değildir).
+
+**Kanıt düzeyi.** Bunlar tutarlılık ölçümüdür: yeni motor önceki kayıtla aynı kararı veriyor mu.
+İnsan işaretlemesi (GT) içermez ve doğruluk yüzdesi değildir.
+
+**Sürüm bileşimi.** `release-candidate/v0.2.2-beta.1` = `gt/motor-dogrulama` (`c112372`) + birim ön
+elemesi ve iptal aktarımı + arayüz iptal/tema + SCA-003 + küçük pencere yerleşimi + sürüm araçları
++ sınır payı + belgeler. Sürüm dışı bırakılan iki iş ayrı deney dalında tutulur; yerel kopyaları
+çalışma ağacında ve `dogrulama/` altındadır.
+
+**Küçük pencere (arayüz).** 900 mantıksal pikselin altında iki yan panel tek sekmeli sütunu
+paylaşır: 700×500'de çizim alanı 145 → 384 piksel. Pencere genişleyince ve yerleşim kaydedilmeden
+önce geri alınır; kullanıcının kendi yerleşimine dokunulmaz. Yalnız ekransız Qt testiyle doğrulandı.
+

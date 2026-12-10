@@ -1,8 +1,23 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="gui/varliklar/sca/logo_dark.svg">
+    <img src="gui/varliklar/sca/logo_light.svg" alt="SCA · Structural CAD Analyzer" width="180">
+  </picture>
+</p>
+
 # Structural CAD Analyzer (SCA)
 
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
 
 English | [Türkçe](README.tr.md)
+
+> **Download for testers — v0.2.2-beta.1 (pre-release).**
+> Windows x64 and macOS Apple Silicon packages, SHA-256 files and a generated
+> sample plan are on the
+> [release page](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> Start with the short [tester guide](docs/beta_test_rehberi.md) (English and
+> Turkish): installation, first run, known limitations and how to report a
+> problem. The packages are not code-signed or notarized.
 
 SCA reads structural floor-plan drawings (DXF, and DWG through an optional
 reader) and turns raw CAD linework into a reviewable inventory of columns,
@@ -50,13 +65,17 @@ is in `cm`. Instead of guessing, SCA reports what it cannot establish.
   file. SCA finds each titled formwork plan ("… KALIP PLANI") and the columns
   above its title, and offers them as a list; one click frames that plan as
   the analysis region.
-- **Source drawings are never modified.** Output goes to a separate file;
-  SHA-256 of the source is compared before and after in all validation runs.
+- **Source-file protection.** Current source rejects output paths pointing to
+  the source drawing, including symbolic/hard links and case aliases on
+  case-insensitive systems. This intentionally removes the older explicit
+  in-place CLI/API mode; pass a different output path. SHA-256 checks protect
+  source files in validation runs. The first Windows test release predates
+  this change: use drawing copies and distinct outputs with that package.
 
 ## How it is validated
 
-Software test counts are not accuracy. SCA is validated in three separate ways,
-all on real engineering drawings from practising offices (kept private; codes
+Software test counts are not accuracy. SCA is validated through the checks below. Real drawings come from practising offices
+and are kept private (codes
 `G01…`, `H01` are used in public files).
 
 **1. Ground truth (holdout).** A civil engineer marked every column and wall
@@ -67,11 +86,22 @@ SCA output). Measured with [`tools/benchmark.py`](tools/benchmark.py):
 |---|---|---|---|---|---|---|---|---|
 | H01 (holdout) | columns + walls | 43 | 38 | 38 | 0 | 5 | 1.000 | 0.884 |
 
-Mean centre error of matched elements: 8.7 cm. None of the 5 misses lies on a
-drawn column (2 are a duplicate click in an axis bubble, 3 in slab areas); they
-are likely marking errors but are counted as misses until the marker confirms.
-**This is one plan from one office.** Beam and wall-class accuracy are not yet
-measured, and no accuracy figure is claimed for them.
+Historical first measurement (before the marking review in audit §25): mean
+centre error of matched elements was 8.7 cm. None of the five missed points
+lay on a drawn column (two were duplicate clicks in an axis bubble, three in
+slab areas). They were retained as misses pending human review.
+The later review confirmed that the five points were not vertical elements. With that
+corrected GT, H01 has 38/38 vertical matches and 38/38 column/wall-class matches.
+Its initial beam result was TP/FP/FN **53/24/1**. The engineer reviewed those
+24 apparent false positives and accepted all as beams or cantilevers; the
+revised result is **77/0/1**. This revision was informed by SCA output, so it
+cannot reveal beams missed by both SCA and the original marking.
+
+P047, from another Turkish office, has **25/25** vertical and class matches,
+and beam TP/FP/FN **38/0/0** after corrections. It was used for development and
+**is no longer a holdout**. Its GT also began with an inspection of SCA output.
+These are results on two specific plans, not a general accuracy claim.
+Original measurements and review bias are preserved in [audit §25–§28](docs/teknik_denetim_20261206.md).
 
 **2. Metamorphic tests on real plans.** The same real plan must give the same
 result when it is translated, rotated 90° and 30°, mirrored, scaled ×10,
@@ -89,7 +119,7 @@ beam pairs decided by floating-point noise on a tolerance boundary.
 Run locally with `pytest -m gercek` (needs the private drawings; skipped
 otherwise).
 
-**3. Regression on 21 real files.** Every change is re-run on 21 drawings
+**3. Initial regression on 21 real files (historical).** Changes were re-run on 21 drawings
 (structural and architectural sheets, Turkish and foreign offices, DWG and
 DXF) and compared file by file. Region reports are checked to be identical
 across runs and Python hash seeds (a set-ordering defect was found and fixed
@@ -121,6 +151,9 @@ Full audit trail, including what failed and how it was fixed:
 [`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md) (Turkish).
 
 ## Performance
+
+The table below preserves earlier measurements; it is not a new benchmark of the
+current release. Later optimisations and their scope are recorded in audit §38–§44.
 
 | Drawing | Size | Time |
 |---|---|---|
@@ -154,6 +187,12 @@ a sheet had none over 16 ms. Entities are drawn in their own colours
 as in AutoCAD.
 
 ## Quick start
+
+For the Windows test package and source installation on Windows, macOS or Linux,
+see [installation](docs/kurulum.md) and the [tester guide](docs/beta_test_rehberi.md).
+The Windows ZIP includes `SCA.exe`, its `_internal` folder, the DWG reader and
+synthetic demos; Python and .NET are not needed for that package.
+
 
 ```bash
 git clone https://github.com/serhanapak/pafta_araci.git
@@ -203,13 +242,15 @@ at least 6 × thickness) and 7.3.1.1 (300 mm, circular 350 mm); EN 1998-1:2004
 250 mm). Clauses that need the storey height or design forces are not evaluated.
 EN 1998-1 has not been validated on a European sheet yet.
 
-The desktop interface (`pafta-gui`) is available in Turkish, English and German
-(`de`; terms in [docs/terim_sozlugu.md](docs/terim_sozlugu.md), not yet reviewed
-by a native-speaking engineer). It follows the system language; change it under
-`View → Language / Dil` (applies at once; the open drawing, view and region are kept, analysis results must be re-run) or per run with `pafta-gui --dil en`
-or `SCA_DIL=de`. Engine messages (reasons, findings) follow the interface: Turkish
-or technical English (German interface: English engine messages for now). The
-command line and JSON reports stay Turkish unless `SCA_MOTOR_DILI=en` is set.
+The interface, engine messages and user guides support **seven languages**:
+Turkish (`tr`), English (`en`), German (`de`), French (`fr`), Italian (`it`),
+Spanish (`es`) and Swedish (`sv`). Translations have not all been independently
+reviewed by native-speaking engineers. The interface follows the system language;
+change it under `View → Language / Dil`, or start with `pafta-gui --dil en`
+or `SCA_DIL=de`. Language changes preserve the open drawing, view and region;
+run analysis again to refresh results. CLI and JSON messages default to Turkish;
+`SCA_MOTOR_DILI=en` (or another supported code) selects their language.
+See the [terminology notes](docs/terim_sozlugu.md).
 
 ### Demo plans (no private data)
 
@@ -259,11 +300,11 @@ physical checks run only when the unit and the drawing scope are established.
 
 ## Known limitations
 
-- Accuracy is measured on one holdout plan, columns and walls only. Beam
-  accuracy is unmeasured.
+- H01 and P047 have plan-specific human checks, including beams; the revised
+  GT and P047 development use introduce bias. General accuracy is unmeasured.
 - European support is experimental: no hand-checked European sheet exists yet.
-  A fully mirrored plan (every outline with extrusion 0,0,-1) stops at the unit
-  gate unless the unit is given; with the unit the answer is correct.
+  Mirrored TR and SV synthetic plans now pass the unit gate with unchanged
+  answers; this does not establish accuracy on real European drawings.
 - Full mixed sheets without a region produce many uncertain beam candidates
   (sections and details are not plans); select a region or declare a single
   plan for per-floor results.
@@ -281,13 +322,25 @@ physical checks run only when the unit and the drawing scope are established.
 - Label-scale suggestions read modelspace shapes only (labels inside blocks
   are not used); 49 of 128 real files got no suggestion.
 - Unit and synthetic tests run on every push on Linux, Windows and macOS (Python
-  3.14; 3.11 on Linux). Real-drawing validation and the GUI by hand: macOS only.
+  3.14; 3.11 on Linux). Real-drawing analysis validation remains local to macOS.
+  The first Windows manual check opened demos and, after retries, real drawings;
+  real-drawing analysis was not tried and the opening issue remains unresolved.
   The DWG sidecar must be built per platform.
 
 ## Tests
 
+Last committed release baseline (`f4ba46a`, 2026-12-08): **1534 passed,
+4 deselected** locally. The Windows release build also passed its test and
+packaged startup checks ([run](https://github.com/serhanapak/pafta_araci/actions/runs/48064359414)).
+Current uncommitted pre-release work: **1660 passed, 1 failed, 4 deselected** (42.93 s);
+the failure is the live macOS hardware probe, denied `sysctl`/`ps` access in the
+agent sandbox. It was not skipped or weakened. See the [final verification log](docs/yayin_oncesi_son_dogrulama_20261208.md).
+The current source also passed all **4 real-drawing metamorphic tests** in 321.70 s (preceding motor verification; no engine changes in this final packaging pass).
+Test counts describe software checks, not engineering accuracy.
+
+
 ```bash
-pytest              # unit, synthetic, demo, metamorphic and schema tests (about 1,520, ~35 s)
+pytest              # unit, synthetic, demo, metamorphic and schema tests
 pytest -m gercek    # metamorphic tests on private real drawings (~5 min)
 ```
 
@@ -312,8 +365,15 @@ MIT (see `LICENSE`). Third-party components and their licenses (Qt/PySide6 under
 LGPL-3.0, ezdxf, ACadSharp and CSUtilities under MIT) are listed in
 `lisanslar/THIRD_PARTY_NOTICES.md`; the packaged program carries these texts.
 
+## Code signing policy
+
+[Code signing policy — preparation draft](CODE_SIGNING_POLICY.md).
+SCA has **not been accepted** into the SignPath Foundation programme. The
+published Windows prerelease is not signed through this integration; application
+preparation must not be mistaken for a certificate or completed signing setup.
+
 ## Acknowledgements
 
-Special thanks to **Hasan Yücel** for his independent Windows testing, detailed performance measurements, bug reports, and valuable technical feedback throughout the development of Structural CAD Analyzer.
-
-A heartfelt thank you to **Elif İlayda Soylu** for her patience, encouragement, and unwavering support throughout this journey.
+- **Hasan Yücel** — For his independent Windows testing, detailed performance measurements, bug reports, and valuable technical feedback.
+- **Oğuzhan Okur** — For generously providing access to Claude and supporting the development and technical improvement of Structural CAD Analyzer.
+- **Elif İlayda Soylu** — A heartfelt thank you for her patience, belief in me, encouragement, and unwavering support throughout this journey.

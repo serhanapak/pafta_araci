@@ -1,20 +1,35 @@
 # AGENTS.md — SCA (Structural CAD Analyzer) için ajan rehberi
 
-> Devir (Codex/yeni Claude): önce `CLAUDE.md` içindeki "KALDIĞIMIZ YER" bölümünü oku; orası tek güncel
-> durum kaynağı. Kullanıcıyla HEP Türkçe konuş, övgüsüz ve dürüst. Öncelik motor doğruluğu, sonra hız.
-> Her anlamlı adımdan sonra commit + `git push origin gt/h01-olcum` (main'e değil). Özel veri `dogrulama/`,
+> Devir (Codex/yeni Claude): her oturum başında `PROJECT_STATE.md` dosyasını oku; kısa güncel durumun ortak kaynağı odur. Ayrıntı için `CLAUDE.md` ve geliştirme günlüğüne bak. Kullanıcıyla HEP Türkçe konuş, övgüsüz ve dürüst. Öncelik motor doğruluğu, sonra hız.
+> Güncel çalışma dalı `PROJECT_STATE.md` “Paketleme ve Git” bölümünde yazar (2026-12-09: `test/v0.2.1-windows-field-test`; önceki iş dalı `gt/devam`; 2026-12-10'dan beri doğrulanmış motor commit'leri ayrı `gt/motor-dogrulama` dalında, çalışma kopyası alan testi dalında kaldı); kendiliğinden dal değiştirme. Commit/push öncesi özet ve gerçek test çıktısı göster, onay olmadan gönderme. Özel veri `dogrulama/`,
 > `test_verileri/` git dışı; public dosyaya gerçek ad yazma. Araçlar: `dogrulama/araclar/OKU.md`.
+> Vizyon, hedefler, mühendislik sınırları ve öncelik sırasına göre kalan bütün görevler `PROJECT_STATE.md`'dedir (ilk bölüm ve son iki bölüm); her oturumda oku, burada tekrar edilmez.
+> Proje sahibi ve geliştiricisi depo sahibidir (GitHub `serhanapak`). Oturumdaki yapay zekâ hesabı başka bir kişiye ait olabilir: hesap sahibini proje sahibiyle karıştırma; hesaba ait başka sohbet, tercih, bağlayıcı ya da proje bağlamını buraya taşıma. Bağlam yalnız depo belgelerinden alınır.
 
-Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` ile aynı kuralları taşır; ikisi çelişirse
-`CLAUDE.md` geçerlidir. Kullanıcıyla Türkçe konuş; övgü yok, açık ve dürüst eleştiri istenir.
+Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` tamamlayıcı kuralları taşır;
+güncel proje durumu çelişirse `PROJECT_STATE.md` geçerlidir. Kullanıcıyla Türkçe konuş; övgü yok, açık ve dürüst eleştiri istenir.
+
+## Güncel Claude Code devri (2026-12-09)
+
+- **v0.2.2-beta.1 (2026-12-10):** aday dal `release-candidate/v0.2.2-beta.1` kuruldu ve gerçek paftada ölçüldü (teknik denetim §66). 128 pafta: önceki kayıtla 125/127 aynı, iki fark SCA-003'ün açıklanmış sonucu. Sürüme alınmayanlar: `pafta/etiket_olcek.py` değişiklikleri (SCA-001/002/§58; 11 paftada ölçek önerisini kaldırıyor) ve SCA-004 zincir kuralı (§61). İkisi çalışma ağacında ve deney dalında durur; nedenleri anlaşılmadan sürüme alma. Yayın sonucu `PROJECT_STATE.md` “0. v0.2.2-beta.1” maddesinde.
+- Bu bölüm ve `PROJECT_STATE.md`'deki “Açık problemler ve kalan görevler” listesi, aşağıdaki eski tarihli yol haritası sıralamasından önceliklidir; kullanıcı pafta testlerini bu aşamada atladı.
+- **Öncelik güncellemesi (2026-12-09 akşam, proje sahibi):** sıra SCA-002 (deney/ürün farkı ve kalan problem) → SCA-004 → perde motoru doğrulaması. 128 paftalık uzun koşu şimdilik başlatılmaz; tamamlanmış deneyler tekrarlanmaz; mevcut kod değişiklikleri korunur. Aşağıdaki küçük pencere arayüz görevi bu üç işten sonradır.
+- Önceki ilk iş, `PROJECT_STATE.md` içindeki “Küçük pencere yerleşimi ve tema” maddesidir: 700×500 mantıksal küçük pencere/1.5× ölçek koşulunda dockların CAD görünümünü daraltması ve başlangıç yönergesinin kötü satırlanmasını düzelt; Guide'ı açık/koyu temada, sonra uygulamanın önemli kontrol durumlarını yedi dilde doğrula. İlgili kod `gui/app.py`, `gui/gorunum.py`, `gui/bicim.py`; mevcut arayüz testleri `testler/test_gui_kilavuz.py` ve `testler/test_gui_dil_degisimi.py`.
+- Son GUI doğrulama komutu: `QT_QPA_PLATFORM=offscreen SCA_DIL=en SCA_AYAR_DOSYASI=/tmp/sca-gui-test.ini PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q testler/test_gui_kilavuz.py testler/test_gui_dil_degisimi.py` → son değişiklikte 25 passed (0.82 s). En son tam paket 1795 passed/4 deselected idi, ancak sonuç işareti GUI değişikliğinden önce; bu nedenle bu sayı yeni GUI değişikliğinin tam paketle doğrulandığı anlamına gelmez.
+- Kullanıcı bu devir öncesinde pafta testlerini atladı. `-m gercek` koşusu 182.55 s sonra kesildi (2 geçti; tamamlanmadı), 128 pafta koşusu yapılmadı. Bu gerçek pafta koşularını yeni açık kullanıcı talimatı olmadan başlatma. Sentetik doğrulamayı gerçek pafta sonucu gibi yazma.
+- SCA-001/SCA-003 düzeltmelerini ve SCA-002 ürün yaklaşımını koru. Tam birleşik LINE+kapalı geometri deneyinin bilinen regresyonu vardır ve ürüne alınmamıştır. SCA-002'nin 500 ve 30.000 senaryoluk sayıları deneye aittir; ürünün aynı seed'lerdeki doğrudan ölçümü teknik denetim §57'dedir (30k aynı, ilk 500'de 101 kaçan çelişki). 2026-12-10'da ürüne çapraz temsil çelişkisi eklendi (§58, commit yok): önerilen ölçek dışındaki standart ölçek kapalı + dört-LINE konumları birlikte sayılarak aranır, 5 konumda `CELISKILI`; aynı etiketli büyütülmüş LINE detayı muaftır; değişiklik yalnız `ONERI → CELISKILI` üretir. Sentetikte 500/500 ve 30k aynı, tam pytest 1918 passed/4 deselected; gerçek paftada ölçülmedi, commit öncesi etiket ölçeği kararının eski/yeni karşılaştırması gerekir. `tools/mixed_scale_audit.py` dosyasını değiştirme (kayıtlı kanıt SHA'ları). `PROJECT_STATE.md` ayrıntılı sonuç, sınırlama ve test durumunu içerir.
+- **SCA-004 (2026-12-10, teknik denetim §59 kök neden, §61 düzeltme; çalışma ağacında, commit yok):** proje sahibi yön seçimini ajana bıraktı. `pafta/kiris.py::_tekrarlanan_dar_cizgi_alani_kaniti` artık zincir kuralıdır: çizgi konumları, aralarındaki boşluk `kiris_en_max` + uç toleransını (cm çiziminde 81 cm) aşmadığı sürece aynı alana aittir; daha geniş boşluk iki yanı ayırır; sayı eşikleri, etiket muafiyeti ve gerekçe metni aynı. `tools/parallel_beam_audit.py` 10 aile × 1.000: MODE-3 1.000/1.000 güvenilir (önce 658/342), dişli alan hepsi belirsiz, dokuz kural ailesinde beklentiyle 9.000/9.000. `testler/test_kiris_paralel_baglam.py` (225) yeni kuralı sınar. Gerçek paftada ölçülmedi: kiriş sınıflarının eski/yeni karşılaştırması yapılmadan commit etme. Açık bulgu (tolerans kararı, onaysız dokunma): kiriş genişlik sınırları (10/80 cm) pay bırakılmadan karşılaştırılıyor.
+- **Perde motoru doğrulaması (2026-12-10, teknik denetim §60, §62, §63; commit + push, dal `gt/motor-dogrulama`):** `61fec7b` üç kusur düzeltmesi (tam 135°/315° açık çizgi çifti, 180,0'a yuvarlanan yön kovası, ortak katman adayında eksik/çift kaynak ilişkisi) ve `add_candidate` ızgarası; `89618cd` katman önerisinde etiket metninin yer ve yönünün WCS'ten okunması (`geometri.metin_wcs_yonu`); `f0e1560` kalan dört karesel aramanın dizine alınması (çıktı aynı; 4.000 duvar 10,28 → 0,21 s); `c112372` teknik denetim. `tools/perde_audit.py` 8 aile × 500: 3.500/3.500. Dalın temiz kopyasında tam pytest 1917 passed/4 deselected, CI dört işte geçti; çalışma ağacında 2393 passed/4 deselected. Gerçek paftada ölçülmedi. Açık: 5,994–5,999 oran bandı (proje sahibi kararsız; programı deneyecek 2–3 mühendisin geri bildirimini bekliyor, dokunma), perde sınıfı için GT yok. Ayrıntı `PROJECT_STATE.md` “Şimdiki iş” 3. maddede.
+- Çalışma ağacında çok sayıda yerel değişiklik vardır. Önce durum/diffleri incele, hiçbir kullanıcı değişikliğini geri alma. Gönderilen sekiz perde/etiket dosyası çalışma kopyasında (alan testi dalı) hâlâ değişmiş/izlenmeyen görünür ama `gt/motor-dogrulama` ucuyla bayt bayt aynıdır: alan testi dalına yeniden commit etme. 2026-12-10 commit/push izni o günle sınırlıdır; yeni onay olmadan commit/push/merge/release yapma; özel çizimleri veya türevlerini dışarı taşıma.
 
 ## Önce oku (bu sırayla)
-1. `CLAUDE.md`: güncel durum ve kurallar.
-2. `docs/yol_haritasi.md`: sıradaki işler, öncelik ve kabul ölçütleri. **İşi buradan seç.**
-3. `docs/teknik_denetim_20261206.md`: §0, §10, §11 ve son bölümler (§25–§30). Yapılan her şeyin
+1. `PROJECT_STATE.md`: oturumun mevcut teknik durumu, kanıtı ve sıradaki işler. Her anlamlı aşamadan sonra doğrulanmış sonuçlarla güncelle.
+2. `CLAUDE.md`: ek kurallar ve geçmiş bağlam; güncel durum çelişirse `PROJECT_STATE.md` geçerlidir.
+3. `docs/yol_haritasi.md`: sıradaki işler, öncelik ve kabul ölçütleri. **İşi buradan seç.**
+4. `docs/teknik_denetim_20261206.md`: §0, §10, §11 ve son bölümler (§25–§30). Yapılan her şeyin
    gerekçesi ve ölçümü burada.
-4. `docs/kullanima_hazirlik_20261207.md`: GT sonuçları ve bilinen eksikler.
-5. `docs/terim_sozlugu.md`: çeviri ve katman terimleri (TR/EN/DE ve Avrupa katman adları).
+5. `docs/kullanima_hazirlik_20261207.md`: GT sonuçları ve bilinen eksikler.
+6. `docs/terim_sozlugu.md`: çeviri ve katman terimleri (TR/EN/DE ve Avrupa katman adları).
 
 `TASKS.md` tarihsel günlüktür; bütünüyle okuma, `grep` ile ilgili başlığı bul.
 
@@ -24,6 +39,10 @@ doğrulayan ve yönetmelik (TBDY 2018 varsayılan, EN 1998-1 deneysel) ön kontr
 (`pafta/`), CLI (`pafta/cli_temizle.py`, `pafta/cli_aks.py`; kökteki `temizle.py`/`aks.py` yalnız depo içinden çalıştırma kısayolu) ve PySide6 masaüstü arayüzü (`gui/`).
 **Temel ilke:** emin olmadığında tahmin etme; dur ve nedenini yaz. Doğrulanmamış sayıyı "kesin"
 diye sunma.
+**Sınır:** SCA bir çizim inceleme ve geometrik ön tarama aracıdır; yapısal analiz yazılımı değildir. Statik hesap,
+yönetmelik uygunluğu ya da taşıyıcı sistem güvenliği kararı vermez; her sonuç mühendis denetimi isteyen bir inceleme
+adayıdır (`docs/standart_kapsami.md`). Neden geliştirildiği, hedefler ve kanıt düzeyleri: `PROJECT_STATE.md` →
+“Proje vizyonu, hedefler ve sınırlar”.
 
 ## Komutlar
 ```sh
@@ -47,6 +66,9 @@ Testler kullanıcının gerçek ayarlarına asla yazmamalı: `SCA_AYAR_DOSYASI` 
   kodlar (G01…, P001…, H01, E01…). Eşleme: `dogrulama/*/dosya_eslemesi.json`, `eslesme.json`.
 - **Ground truth (GT) olmadan doğruluk yüzdesi yazma.** Sayıları uydurma; yönetmelik maddesini
   resmî metinden alıntıla, uydurma.
+- **Sentetik başarı gerçek doğruluk değildir; deney sonucu ürün sonucu değildir.** Sentetik üretici yalnız kendi
+  varsayımını doğrular. Bir deney algoritmasının sayısını, ürün fonksiyonunu aynı girdide doğrudan koşturmadan ürün
+  sonucu diye yazma (kanıt düzeyleri `PROJECT_STATE.md` vizyon bölümünde).
 - **Holdout'a göre ayar yapma.** H01 ve G09'a göre ayar yok. P047 artık holdout değil. E04–E10
   (İspanya) yalnız ölçüm içindir; GT çıkarılmadan onlara göre sezgi ekleme.
 - **Yeni sezgi eklemeden önce etkisini ölç:** tam test + `-m gercek` + 128 paftalık karşılaştırma
@@ -55,7 +77,7 @@ Testler kullanıcının gerçek ayarlarına asla yazmamalı: `SCA_AYAR_DOSYASI` 
 - **Testleri yanlış davranışı kabul edecek şekilde değiştirme.**
 - **Ağır gerçek pafta koşularını tek tek çalıştır** (paralel koşu makineyi ısıtıyor). Arka plan
   koşusu sürerken `pafta/` kodunu değiştirme.
-- **Git:** iş dalı `gt/h01-olcum`. main'e push/PR yok; kullanıcı söyleyince. Küçük işler için PR
+- **Git:** güncel iş dalı `PROJECT_STATE.md`'de yazar (önceki `gt/devam`). main'e push/PR yok; kullanıcı söyleyince. Küçük işler için PR
   açma, tek dalda biriktir. `reset --hard`, `clean -fd`, force push, geçmiş yeniden yazma yok.
   `pafta/kolon.py.onceki` silinmez. Yazılım kurma, token çıkarma yok.
 - **main'e almadan önce:** tam kod okuması + tam test + `-m gercek` + performans + 128 pafta.
@@ -78,8 +100,8 @@ Testler kullanıcının gerçek ayarlarına asla yazmamalı: `SCA_AYAR_DOSYASI` 
 2. Küçük adımlarla değiştir; her adımda tam test.
 3. Davranış değiştiyse ölç (yukarıdaki kural) ve sonucu `docs/teknik_denetim_20261206.md`'ye yeni
    bir § olarak yaz (anonim, kısa, sayılarla).
-4. `docs/yol_haritasi.md`'de işi işaretle; `CLAUDE.md` "Güncel durum"u güncelle.
-5. Açıklayıcı commit (İngilizce), dalı push et (kullanıcı izinli). Commit sonunda ajanın kendi
+4. `docs/yol_haritasi.md`'de işi işaretle; `PROJECT_STATE.md`'yi ve gerekiyorsa `CLAUDE.md` devir notunu güncelle. Ayrıntılı geçmiş `docs/gece_calisma_raporu.md` içinde tutulur.
+5. Önce değişiklik özeti ve gerçek test çıktısını kullanıcıya göster. Onay verirse açıklayıcı commit (İngilizce) ve push. Commit sonunda ajanın kendi
    imza satırı.
 
 ## Arayüz kontrol araçları (§39)

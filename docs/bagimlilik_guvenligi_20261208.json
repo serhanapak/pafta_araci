@@ -1,0 +1,261 @@
+{
+  "attribution": "Vulnerability data from OSV.dev (https://osv.dev), which aggregates the source databases named in each record's `source`. Each record remains under its source database's licence (`source.license`; null where OSV.dev does not state one). Records are reformatted here; see `url` for the original.",
+  "count": 18,
+  "observed_at_ms": 1796734882594,
+  "results": [
+    {
+      "count": 0,
+      "index": 0,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "altgraph",
+        "purl": null,
+        "version": "0.17.5"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 1,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "ezdxf",
+        "purl": null,
+        "version": "1.4.5"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 2,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "fonttools",
+        "purl": null,
+        "version": "4.68.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 3,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "iniconfig",
+        "purl": null,
+        "version": "2.3.1"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 4,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "macholib",
+        "purl": null,
+        "version": "1.16.4"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 5,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "numpy",
+        "purl": null,
+        "version": "2.5.4"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 6,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "packaging",
+        "purl": null,
+        "version": "26.3"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 7,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "pip",
+        "purl": null,
+        "version": "26.2.2"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 8,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "pluggy",
+        "purl": null,
+        "version": "1.7.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 9,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "Pygments",
+        "purl": null,
+        "version": "2.21.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 10,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "pyinstaller",
+        "purl": null,
+        "version": "6.22.3"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 11,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "pyinstaller-hooks-contrib",
+        "purl": null,
+        "version": "2026.10"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 12,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "pyparsing",
+        "purl": null,
+        "version": "3.3.3"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 13,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "PySide6-Essentials",
+        "purl": null,
+        "version": "6.12.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 14,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "pytest",
+        "purl": null,
+        "version": "9.2.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 15,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "setuptools",
+        "purl": null,
+        "version": "84.2.1"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 16,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "shiboken6",
+        "purl": null,
+        "version": "6.12.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    },
+    {
+      "count": 0,
+      "index": 17,
+      "next_cursor": null,
+      "query": {
+        "commit": null,
+        "ecosystem": "PyPI",
+        "name": "typing_extensions",
+        "purl": null,
+        "version": "4.16.0"
+      },
+      "vulnerable": false,
+      "vulns": []
+    }
+  ],
+  "source_url": "https://api.osv.dev/v1/querybatch",
+  "total_vulns": 0
+}

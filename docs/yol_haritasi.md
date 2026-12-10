@@ -5,7 +5,7 @@ Her işi bitirince burada `[x]` yap, tarih ve § numarası ekle. Kurallar: `AGEN
 
 **Hedef tanımı.** Program iddia ettiği her şeyi ölçülmüş olarak yapar: GT'li paftalarda dikey
 eleman ve sınıf hatasız; emin olmadığı yerde durur ve nedenini söyler; kaynak dosyaya dokunmaz;
-TR ve AB paftalarında, üç dilde, kurulumu tek tıkla çalışır. "Yüzde 100" bir sayı değil, bu
+TR ve AB paftalarında, yedi dilde, kurulumu tek tıkla çalışır. "Yüzde 100" bir sayı değil, bu
 listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 
 ## Durum özeti (2026-12-07)
@@ -20,6 +20,14 @@ listenin P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 | Dağıtım | yok (kaynaktan çalışıyor) | — |
 
 ## P0: doğruluk ve ölçüm (bunlar olmadan iddia yok)
+- [~] (2026-12-10, §60, §62, §63) **Perde motoru doğrulaması:** köşegen/yatay açık çizgi çifti kaçakları ve ortak katman kaynak ilişkisi kaydı düzeltildi; katman önerisinde etiket metninin yer ve yönü WCS'ten okunuyor (yön vektörlü MTEXT, aynalı TEXT); `add_candidate` ve kalan dört karesel arama dizine alındı (çıktı aynı; 4.000 duvar 10,28 → 0,21 s). Sentetik denetim 8 aile × 500 senaryo, yeni motor beklenenle 3.500/3.500. `gt/motor-dogrulama` dalına commit edilip gönderildi (`89618cd`, `61fec7b`, `f0e1560`, `c112372`; CI dört işte geçti). Kabul için eksik: gerçek pafta eski/yeni karşılaştırması, perde sınıfı için insan GT'si; açık: 5,994–5,999 oran bandı (proje sahibi, programı deneyecek 2–3 mühendisin geri bildirimini bekliyor).
+- [~] (2026-12-10, §59, §61) **SCA-004 paralel kirişlerin bağlamsal sınıfı:** kök neden bulundu (tekrarlı dar çizgi kuralı ölçekten bağımsız pencereyle özdeş kirişlere konuma göre farklı sınıf veriyordu). Proje sahibi yönü ajana bıraktı; zincir kuralı çalışma ağacında (commit yok): çizgi konumları, aralarındaki boşluk `kiris_en_max` + uç toleransını aşmadığı sürece aynı alandır. Sentetik: MODE-3 1.000/1.000 güvenilir (önce 658/342), dişli alan 1.000/1.000 hepsi belirsiz, dokuz kural ailesinde beklentiyle 9.000/9.000; test 225. Kabul için eksik: gerçek paftada kiriş sınıflarının eski/yeni karşılaştırması (asmolen nervür alanlarının korunduğu orada görülecek); açık: kiriş genişlik sınırlarında (10/80 cm) tolerans payı yok (tolerans kararı).
+- [~] (2026-12-09, §55–56) **SCA-002 sayısal sınır ve karma temsil:** koordinat ULP'sine dayalı 12:1 sınırı, kapalı geometri veto kanıtı ve seçili referans tekilleştirmesi üründe. LINE kanıtı kapalı şekiller yetersizken yedek; tam birleşik temsil deneyi bilinen detay-LINE regresyonunda yanlış çelişki verdiği için ürüne alınmadı. Deney üç yeni 10k seed aralığında beklenen sonuçlarla 30.000/30.000 eşleşti; bu, doğrudan ürün 30k koşusu değildir. Tam paket 1795 passed/4 deselected; odak ölçek grubu 65 passed. Kullanıcı gerçek pafta ve 128 pafta testlerini atladı; `-m gercek` koşusu kesildi ve tamamlanmadı. Küçük pencere UI yerleşimi ve native tema/DPI doğrulaması açık; SCA-004'e geçme. **2026-12-09 akşam (§57):** ürün aynı seed'lerde doğrudan koşturuldu: 30k'da 30.000/30.000 (deneyle aynı; bu aile iki algoritmayı ayırt edemez), ilk 500'de 265 doğru/101 kaçan çelişki/73 çelişki/61 yetersiz. Proje sahibi sırayı SCA-002 → SCA-004 → perde motoru doğrulaması yaptı; **2026-12-10 (§58):** çapraz temsil çelişkisi ürüne eklendi (çalışma ağacı): 500 ailesi 500/500, 30k aynı, yeni üretici `tools/cross_representation_audit.py` 10.000/10.000, tam pytest 1918 passed/4 deselected. Kabul için eksik: gerçek paftalarda yalnız etiket ölçeği kararının eski/yeni karşılaştırması (§37'deki 11 pafta), yalnız-LINE standart dışı ölçek grubu için beklenen davranışın tanımı. Güncel durum `PROJECT_STATE.md`'de.
+- [~] (2026-12-09, §52) **SCA-003 parçalı kiriş sınırı:** normalize doğrultu vektörlü dik uzaklık hesabında fazladan uzunluğa bölme kaldırıldı. Seed 86/116 ekseni ve 4 handle eşleşmesi düzeldi; 5,000 deterministik MODE-1 sentetik PASS. Kiriş regresyonları 138, tam paket 1785 geçti. Gerçek pafta etkisi açık.
+- [~] (2026-12-09, §51) **SCA-001 ölçek çatışması:** ikinci bağımsız ölçek kümesi 5
+  eşleşmede `CELISKILI`; çoğunlukla detay ölçeğini önleme. Sentetik 450/450 beklenen,
+  odak testleri geçti. Gerçek pafta etkisi ölçülmedi; analiz bölgesiyle öneri hâlâ açık.
+- [~] (2026-12-09, §50) **Birim/etiket ölçeği yön bağımlılığı:** kutu boyu yerine doğrulanmış kesit kenarı ve dönen kalibrasyon aralığı. P047 özgün/30°/90° aynı 1/50 ölçek; P001 sabit, P054 beş eğik kesit kanıtı geri geldi. 142 hedefli test geçti. Kullanıcı bu aşamayı burada durdurdu; geniş 128 pafta etkisi henüz ölçülmedi. Motor doğruluğu birinci öncelik, UI/paketleme/hız ikinci planda.
 - [~] (2026-12-07, §35: kolonlar yazar etiketleriyle ölçüldü; kiriş ve yeni AB holdout kaldı) **E04–E10 GT'si.** Her pafta için kat planındaki kolon sayısı ve ölçüleri. Bağımsız kaynaklar:
   plandaki `PILAR_REF` etiketleri (P1…Pn), aynı projenin kolon tablosu (E08/E10, "CUADRO DE
   PILARES"). Kullanıcıya şüpheli yeri kelimeyle tarif et (LISP yok). Kabul: GT dosyası
@@ -204,3 +212,65 @@ Gönderim: `gt/h01-olcum` → `main` **squash** (tek commit; ağaç dalla birebi
 commit'ler main geçmişine girmez. Uzak `gt/h01-olcum` dalı silinir (yerel kopya kalır). Sonraki işler main'den açılan
 yeni dalda (`gt/devam`). Not: GitHub silinen dalın commit'lerini SHA ile bir süre önbellekte tutabilir; tam silme yalnız
 GitHub destek talebiyle olur.
+
+## Codex devamı — Windows ikinci saha raporu (2026-12-09)
+
+- [x] H02: bölge/INSERT kopyalama ve uzun tarama döngülerine periyodik iptal kontrolü; worker son iptal sınırı ve kısmi sonuç atma. Geometri/tolerans değişikliği yok.
+- [x] H05: hata günlüğü klasörü açılamazsa kullanıcıya yol ve kopyalama seçeneği.
+- [x] H07/H08: synthetic DWG smoke kapsamı açıklandı; donanım alt süreci UTF-8 replacement decoding kullanıyor. Cp1254 rapor kaynağı kesinleşmedi.
+- [x] H03/H04 kısmi: layer/toolbar kontrastı, pencereyi görünür alana sığdırma, sonuç paneli açılırken kamera kadrajını koruma.
+- [x] Tam regresyon: 1681 passed, 4 deselected (43.97 s); rapor `docs/gece_calisma_raporu.md`.
+- [ ] Native Windows R05 önce/sonra iptal süresi, RAM, rapor ve kaynak SHA; uzun analiz profilerı ve GUI kapatma.
+- [ ] H01 rol önerisi: R04’te 26 adayda GT/etiket kanıtı yok; “Panel” otomatik perde yapılmayacak. Kullanıcı onaylı, kanıt bileşenli rol akışı ve ülke regresyonları gerekli.
+- [ ] H03: soluk toolbar ikonları, uzun Türkçe durum metinleri, DPI/küçük ekran/native tema doğrulaması.
+- [ ] H06 COM yeniden üretimi; H08 hata kaynağı; ATTDEF ile SB/PB/KZ bağımsız örnekleri Windows'ta doğrulanacak.
+- [ ] macOS/Windows gerçek paket smoke testleri, tam 128 pafta tekrarından ayrı platform engelleridir. R05 yerel ortamda yok; gerçek R05 kıyaslaması yapılmadı.
+
+## Codex devamı — 2026-12-08 (henüz commit edilmedi)
+
+- [x] İlk Windows x64 test release'i yayımlandı (`f4ba46a`, EXE+DWG okuyuculu ZIP).
+- [x] Dört demoyu yeniden çalıştır: her biri 18 kolon, 2 perde adayı, 31 kiriş; kaynak SHA aynı.
+- [x] README EN/TR ve demo belgesi: yedi dil, MIT, H01/P047, tarihsel ölçüm ve yanlılık notları.
+- [x] Kaynakla aynı fiziksel dosyaya yazmayı reddet: üç API, bölge/blok, bağ ve harf farkları.
+  Bu güvenlik değişikliği eski aynı-yol CLI/API davranışını kaldırır; ilk Windows ZIP'inde yoktur.
+- [x] Windows/macOS/Linux kurulum rehberi ve DWG okuyucusu: `docs/kurulum.md`.
+- [x] Paketleme iş akışı `.github/workflows/paket.yml` konumuna taşındı, YAML doğrulandı.
+- [x] Hedef platformun Python paket lisans metaverisi tarife eklendi; yerel DXF paketi ve duman testi geçti.
+- [x] Python ortamındaki 18 sürüm için OSV sorgusu: 0 eşleşen bilinen açık (güvenlik garantisi değil).
+- [~] Tam normal test: 1570 geçti, 1 sandbox donanım sorgusu hatası; gerçek pafta metamorfik 4/4 geçti.
+- [ ] Ağ erişimiyle pip-audit; Windows ZIP bağımlılık sürümleri ve çalışma zamanlarını ayrı tarama.
+- [ ] Eski sızıntılı dal/geçmiş temizliği hâlâ açık; yerel ref taraması uzak güncellik garantisi vermez.
+- [ ] Windows gerçek statik dosyanın ilk açılış sorunu: arkadaşın Codex raporu bekleniyor;
+  demolar/katman görünürlüğü denendi, analiz henüz denenmedi. `docs/windows_saha_testi_20261208.md`.
+- [ ] Bu turun özeti/testleri kullanıcıya gösterildikten sonra commit/push kararı; main'e kendiliğinden gönderme.
+
+## Windows ikinci saha raporu — devam durumu (2026-12-09)
+
+- [x] Rapor arşivi ve H02 kanıtı incelendi; tam analizdeki son görünen aşamanın “okuma” olması kaydedildi.
+- [x] Bölge/INSERT kopyalama döngülerinde güvenli iptal kontrolü; ilgili regresyonlar 15/15, tam test 1673/1673 geçti.
+- [ ] Windows R05 gerçek kopyasında aynı kapsam/ayarlarla CPU ve aşama profili, iptal gecikmesi, kapanış ve geçici dosya temizliği tekrar ölçülmeli. R05 paftası Mac'te mevcut değil.
+- [ ] H01 Panel rolü için düşük kesinlikte katman+geometri+etiket+ölçü sinyali ve onay UI’si tasarla; otomatik seçim yapma. R04 raporundaki 26 adayın etiketi 0, ölçü kaynağı varsayılan cm; adayların gerçek perde GT'si yok.
+- [~] H03/H04: kontrast/ekran sınırı/kamera düzeltmeleri mevcut; uzun metin, küçük ekran/DPI ve native Windows doğrulaması açık.
+- [x] H05 günlük klasörü geri bildirimi ve kopyalanabilir yol; H07 sentetik smoke beklentisinin genel dönüşümden ayrılması; DXF kaynak alias engeli yerel testleri. Bunlar native Windows tekrarlarını kapatmaz.
+- [ ] H06 COM yeniden üretimi; H08 cp1254 kök kaynağı; gerçek Windows DWG smoke ve INSERT/ATTRIB/ATTDEF/SB/PB/KZ fixture doğrulaması.
+- [ ] H02/R05 için tam Windows doğrulama yapılmadan iptal gecikmesi çözüldü kabul edilmesin. Commit/push/release ayrıca kullanıcı onayı gerektirir.
+
+Motorun geometri, birim ve tolerans algoritmaları bu turda değiştirilmedi. P001/P008 doğruluk işleri açık kalır.
+
+## Yaşam döngüsü ve stres ölçümü devamı (2026-12-09)
+
+- [x] DXF ön filtre alt sürecine iptal aktarımı, süreç toplama ve kısmi çıktı temizliği; yükleyici GC ve kuyruğa girmiş sonuç için kapanış kontrolü. Yerel odak testleri geçti; native Windows açık.
+- [x] Kaggle Linux x86_64/Python 3.13.18 kullanıcı sonucu PROJECT_STATE'ye harici kanıt olarak kaydedildi; masaüstü/gerçek pafta doğruluğu sayılmadı.
+- [x] 10k/50k/100k/500k sentetik aşama, CPU, RSS ve rapor/kaynak SHA ölçümü; tekrarlar, süreç paralelliği ve GPU adayları. 500k tek tam tekrar; native RSS artışının kaynağı açık. Araç `tools/stress_audit.py`; kanıt ve kalan sınırlar `docs/performans_ve_yasam_dongusu_20261209.md`.
+- [ ] Tekrarlı analizde native RSS artışını allocator tutulumu/native sızıntı olarak ayrıştır. Python heap 8 tekrarda yaklaşık sabit; mevcut macOS allocator relief etkisiz.
+- [x] Kaggle iki test sıra bağımlılığı (§48): paylaşılan INI/pencere geometrisi ölçülerek kanıtlandı, yalnız test modülüne test başına INI fixture'ı eklendi. Minimal 10/10, ters sıra, dosya 11/11 ve tam 1688 test geçti (45.00 s).
+- [ ] Kaggle Python 3.12/Qt 6.12 üzerinde düzeltilmiş test dosyasıyla 16 worker dış doğrulaması. Yerelde xdist kurulmadı; native Linux masaüstü/gerçek pafta kanıtı değildir.
+- [x] (§49) Birim kanıt sayımı: kesin tolerans/predicate ve ilk temsilci sırası korunarak konum hash ön elemesi. 1k/5k/10k/25k eski/yeni tam rapor + birim + kaynak SHA eşit; 25k 374.491→9.631 s (tek eşli yerel koşu). Odak 112, tam 1738 ve gerçek pafta 4 test geçti.
+- [ ] Aynı `tools/birim_benchmark.py` dağılımıyla Kaggle bağımsız önce/sonra ölçümü; yerel hız oranı Linux sonucu sayılmayacak. Yığılmış/aykırı veride karesel en kötü durum ayrıca bilinir.
+
+## v0.2.2-beta.1 (2026-12-10; teknik denetim §66)
+
+- Yapıldı: aday dal, 128 pafta tutarlılık koşusu (125/127 aynı, iki fark açıklandı), 10/80 cm sınır payı ve 199 sınır regresyonu, küçük pencerede sekmeli yan paneller, test mühendisi rehberi ve geri bildirim şablonu, paket iş akışları.
+- Sürüme alınmadı, sıradaki motor işleri: (1) etiket ölçeği değişikliklerinin (SCA-001/002/§58) 11 gerçek paftada öneriyi neden kaldırdığını bulmak; (2) SCA-004 zincir kuralının G01'de güvenilire çevirdiği üç kısa çifti proje sahibiyle doğrulamak.
+- Açık: yerel Windows/macOS tema ve DPI doğrulaması; kod imzası (Windows) ve notarizasyon (macOS); 5,994–5,999 oran bandı (mühendis geri bildirimi bekleniyor, dokunulmadı).
+
