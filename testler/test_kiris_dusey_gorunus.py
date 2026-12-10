@@ -87,3 +87,18 @@ def test_the_same_pairs_in_an_untitled_view_with_level_marks_are_not_plan_beams(
 def test_a_plan_title_keeps_the_pairs():
     guvenilir, guven, _sinif = _siniflar(baslik="1. NORMAL KAT KALIP PLANI")
     assert guven == ["GEOMETRIK"] * 4 and guvenilir == PLAN_KIRISI + 4
+
+
+@pytest.mark.parametrize("aci", [90, 180, 270])
+def test_the_whole_sheet_turned_keeps_both_answers(aci):
+    import math
+    from ezdxf.math import Matrix44
+    sonuc = {}
+    for ad, kw in (("gorunus", dict(baslik=None, kot=True)), ("bos", dict(baslik=None))):
+        doc, _kutu = sahne(**kw)
+        m = Matrix44.z_rotate(math.radians(aci))
+        for e in doc.modelspace():
+            e.transform(m)
+        sonuc[ad] = analiz(doc, (-1e9, -1e9, 1e9, 1e9))[0]
+    assert sonuc["bos"] == PLAN_KIRISI + 4      # no context: the short pairs stay reliable
+    assert sonuc["gorunus"] == PLAN_KIRISI      # level marks turned with the view: held back

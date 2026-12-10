@@ -329,40 +329,55 @@ def _etiketler(msp):
 def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     """Return the best-supported (scale, column layer) or why there is none."""
     msp = doc.modelspace()
-    oneri = _kaynaklardan_oneri(list(_etiketler(msp)), list(_sekiller(msp)), lambda: _cizgi_sekilleri(msp))
+    etiketler, kapali = list(_etiketler(msp)), list(_sekiller(msp))
+    cizgi = []
+
+    def cizgiler():
+        if not cizgi:
+            cizgi.append(list(_cizgi_sekilleri(msp)))
+        return cizgi[0]
+
+    oneri = _kaynaklardan_oneri(etiketler, kapali, cizgiler)
     if oneri.durum == "ONERI":
         try:
             from pafta.cizim_baglam import dusey_gorunus_bolgeleri
-            oneri = _dusey_gorunus_destegini_dus(oneri, dusey_gorunus_bolgeleri(doc))
+            oneri = _dusey_gorunus_disinda_dogrula(oneri, dusey_gorunus_bolgeleri(doc), etiketler, kapali, cizgiler)
         except Exception:  # noqa: BLE001 - context is extra caution; without it the decision stands
             pass
     return oneri
 
 
-def _dusey_gorunus_destegini_dus(oneri: EtiketOlcekOnerisi, bolgeler) -> EtiketOlcekOnerisi:
-    """Matches inside an elevation or section do not support a column scale.
+def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler) -> EtiketOlcekOnerisi:
+    """A suggestion must also stand on the evidence outside elevations and sections.
 
     An opening drawn in an elevation with its tag and size ("P9 90/80") is a
     rectangle with a matching label, exactly like a column in plan; what
-    differs is the drawing it stands in (docs section 74). Such matches are
-    left out of the support and of the calibration references. Conflicts are
-    judged before this on all evidence, so this can only withhold a
-    suggestion, never produce one.
+    differs is the drawing it stands in (docs section 74). The decision has
+    already been taken on all evidence, so every conflict is seen. If any of
+    its matches lies in a vertical view, the decision is taken again without
+    the labels and shapes of those views; the suggestion is kept only when
+    that second decision suggests the same scale, and its matches become the
+    calibration references. This can only withhold a suggestion.
     """
     if oneri.durum != "ONERI" or not bolgeler or not oneri.eslesmeler:
         return oneri
-    disarida = tuple(e for e in oneri.eslesmeler
-                     if not any(b.icinde((e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2) for b in bolgeler))
-    if len(disarida) == len(oneri.eslesmeler):
+
+    def icinde(x, y):
+        return any(b.icinde(x, y) for b in bolgeler)
+
+    if not any(icinde((e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2) for e in oneri.eslesmeler):
         return oneri
-    kimlikler = set()
-    for e in disarida:
-        _boyut, kod = _etiket_anahtari(e)
-        kimlikler.add(kod or _konum(e))
-    if len(kimlikler) < MIN_ESLESME:
-        return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=len(kimlikler))
-    import dataclasses
-    return dataclasses.replace(oneri, eslesmeler=disarida, eslesme_adedi=len(disarida))
+
+    def orta(s):
+        return (s[2] + s[4]) / 2, (s[3] + s[5]) / 2
+
+    disarida = _kaynaklardan_oneri(
+        [e for e in etiketler if not icinde(e[0], e[1])],
+        [s for s in kapali if not icinde(*orta(s))],
+        lambda: [s for s in cizgiler() if not icinde(*orta(s))])
+    if disarida.durum == "ONERI" and disarida.cm_per_birim == oneri.cm_per_birim:
+        return disarida
+    return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=disarida.eslesme_adedi if disarida.durum == "ONERI" else 0)
 
 
 def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOlcekOnerisi:
@@ -648,6 +663,28 @@ def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonRefer
     return refs
 
 
+def kume_oneri_bolgesi(kume, oneri) -> tuple[float, float, float, float]:
+    """The region to offer for a cluster's suggestion.
+
+    A cluster that holds only the plan is offered whole. One that also holds
+    other drawings (titles of another kind inside it: panel edges joined an
+    elevation or a detail to the plan, measured on a real sheet) is narrowed
+    to the shapes that state the scale, widened like a titled plan region
+    (pafta.plan_bolge) and kept inside the cluster. A proposal for the user to
+    check, as every region is.
+    """
+    kutu = (kume.xmin, kume.ymin, kume.xmax, kume.ymax)
+    if kume.tur not in ("KARISIK", "DIGER") or not oneri.eslesmeler:
+        return kutu
+    from pafta.plan_bolge import _PAY
+    x0 = min(e.xmin for e in oneri.eslesmeler)
+    y0 = min(e.ymin for e in oneri.eslesmeler)
+    x1 = max(e.xmax for e in oneri.eslesmeler)
+    y1 = max(e.ymax for e in oneri.eslesmeler)
+    pay = _PAY * max(x1 - x0, y1 - y0)
+    return (max(kume.xmin, x0 - pay), max(kume.ymin, y0 - pay), min(kume.xmax, x1 + pay), min(kume.ymax, y1 + pay))
+
+
 def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
     """(cluster, suggestion) for every drawing cluster that has label matches.
 
@@ -683,7 +720,8 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
             continue
         oneri = _kaynaklardan_oneri(etiketler[kume.no], kapali.get(kume.no, []), lambda no=kume.no: cizgiler(no))
         # Withdrawn, never replaced: an elevation or section states no column scale.
-        oneri = _dusey_gorunus_destegini_dus(oneri, bolgeler)
+        oneri = _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler[kume.no], kapali.get(kume.no, []),
+                                               lambda no=kume.no: cizgiler(no))
         if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:
             cikti.append((kume, oneri))
     return cikti

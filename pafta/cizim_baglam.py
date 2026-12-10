@@ -20,6 +20,7 @@ confidence, never to add any (docs section 74).
 from __future__ import annotations
 
 import itertools
+import math
 import re
 from dataclasses import dataclass
 
@@ -37,6 +38,15 @@ KOT_TOLERANSI_YAZI = 0.25
 # can lie near some line by chance; a building height cannot.
 KOT_EN_AZ_YUKSEKLIK_M = 2.0
 KOT_EN_AZ_ACIKLIK_YAZI = 10.0
+# The line must explain the level marks of the area it covers: among hundreds
+# of slab levels on a large plan some four lie on a line by chance (measured
+# on real sheets), but then most marks between them do not.
+KOT_EN_AZ_ACIKLAMA_PAYI = 0.7
+# Titles are matched to drawings on a finer division of the sheet, in which
+# only pieces shorter than this many cells join: a section merged with an
+# untitled plan through panel edges must not lend the plan its title
+# (measured on a real sheet, docs section 74).
+BASLIK_INCE_UZUN_PARCA_HUCRE = 8.0
 # Pairs tried per cluster when looking for the line.
 _CIFT_SINIRI = 4000
 # Elevation/section words of the title finder (pafta.plan_bolge vocabulary).
@@ -52,9 +62,19 @@ class DuseyGorunusBolgesi:
     kanit: str            # "BASLIK" or "KOT"
     deger_adedi: int = 0  # distinct level values on the line (KOT)
     egim: float | None = None  # drawing units per metre of level (KOT)
+    # Degrees by which the view is turned on the sheet (the baseline direction
+    # of its level marks). The four limits are then in the view's own frame.
+    aci: float = 0.0
 
     def icinde(self, x: float, y: float) -> bool:
+        if self.aci:
+            x, y = _cevir(x, y, -self.aci)
         return self.xmin <= x <= self.xmax and self.ymin <= y <= self.ymax
+
+
+def _cevir(x: float, y: float, derece: float) -> tuple[float, float]:
+    c, s = math.cos(math.radians(derece)), math.sin(math.radians(derece))
+    return x * c - y * s, x * s + y * c
 
 
 def kot_degeri(metin: str) -> float | None:
@@ -77,7 +97,7 @@ def yalniz_gorunus_ya_da_kesit(kume) -> bool:
 
 
 def _kot_yazilari(msp):
-    from pafta.geometri import metin_wcs_noktasi
+    from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
     for e in msp.query("TEXT MTEXT"):
         try:
             metin = e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text
@@ -87,7 +107,9 @@ def _kot_yazilari(msp):
             p = metin_wcs_noktasi(e)
             h = float(e.dxf.get("char_height" if e.dxftype() == "MTEXT" else "height", 0.0) or 0.0)
             if h > 0:
-                yield v, float(p.x), float(p.y), h
+                yon = metin_wcs_yonu(e)
+                aci = round(math.degrees(math.atan2(yon[1], yon[0]))) % 360 if yon else 0
+                yield v, float(p.x), float(p.y), h, aci
         except Exception:  # noqa: BLE001 - one unreadable text never stops the search
             continue
 
@@ -99,7 +121,7 @@ def _dogrular(kotlar):
         if len({round(v, 3) for v, *_ in kalan}) < KOT_EN_AZ_DEGER:
             return
         en_iyi = None
-        for (v1, _x1, y1, _h1), (v2, _x2, y2, _h2) in itertools.islice(itertools.combinations(kalan, 2), _CIFT_SINIRI):
+        for (v1, _x1, y1, *_r1), (v2, _x2, y2, *_r2) in itertools.islice(itertools.combinations(kalan, 2), _CIFT_SINIRI):
             if abs(v1 - v2) < 0.05:
                 continue
             a = (y2 - y1) / (v2 - v1)
@@ -114,6 +136,11 @@ def _dogrular(kotlar):
             ys = [k[2] for k in uyan]
             if (max(vs) - min(vs) < KOT_EN_AZ_YUKSEKLIK_M
                     or max(ys) - min(ys) < KOT_EN_AZ_ACIKLIK_YAZI * max(k[3] for k in uyan)):
+                continue
+            pay = 6.0 * max(k[3] for k in uyan)   # one cell around the marks, as the box itself
+            x0, x1, y0, y1 = min(k[1] for k in uyan) - pay, max(k[1] for k in uyan) + pay, min(ys) - pay, max(ys) + pay
+            alandaki = sum(1 for k in kalan if x0 <= k[1] <= x1 and y0 <= k[2] <= y1)
+            if len(uyan) < KOT_EN_AZ_ACIKLAMA_PAYI * alandaki:
                 continue
             if en_iyi is None or n > en_iyi[0]:
                 en_iyi = (n, a, uyan)
@@ -130,31 +157,43 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[
     msp = doc.modelspace()
     sonuc = kume_sonucu or cizim_kumelerini_bul(doc)
     bolgeler: list[DuseyGorunusBolgesi] = []
-    kumeler = {k.no: k for k in sonuc.kumeler}
-    for kume in sonuc.kumeler:
-        if yalniz_gorunus_ya_da_kesit(kume):
-            bolgeler.append(DuseyGorunusBolgesi(kume.xmin, kume.ymin, kume.xmax, kume.ymax, "BASLIK"))
-    basliktan = {id(b) for b in bolgeler}
+    # TITLE: only where the sheet has such titles at all, on the finer division.
+    if any(yalniz_gorunus_ya_da_kesit(k) or k.tur == "KARISIK" or
+           (k.tur == "DIGER" and any(any(w in _sade_guvenli(m) for w in GORUNUS_KESIT_KELIMELERI) for m, _t in k.basliklar))
+           for k in sonuc.kumeler):
+        ince = cizim_kumelerini_bul(doc, hucre=sonuc.hucre, uzun_parca=BASLIK_INCE_UZUN_PARCA_HUCRE)
+        for kume in ince.kumeler:
+            if yalniz_gorunus_ya_da_kesit(kume):
+                bolgeler.append(DuseyGorunusBolgesi(kume.xmin, kume.ymin, kume.xmax, kume.ymax, "BASLIK"))
+    # LEVELS: marks grouped by drawing cluster; the box is what lies between the marks.
     kume_kotlari: dict[int, list] = {}
     for k in _kot_yazilari(msp):
         no = sonuc.kume_no(k[1], k[2])
         if no is not None:
             kume_kotlari.setdefault(no, []).append(k)
-    for no, kotlar in kume_kotlari.items():
-        kume = kumeler.get(no)
-        if kume is None or any(b.kanit == "BASLIK" and b.xmin == kume.xmin and b.ymin == kume.ymin for b in bolgeler if id(b) in basliktan):
-            continue
-        plan_basligi_var = any(tur == "KALIP" for _m, tur in kume.basliklar)
-        for n, a, uyan in _dogrular(kotlar):
-            pay = sonuc.hucre
-            y0, y1 = min(k[2] for k in uyan) - pay, max(k[2] for k in uyan) + pay
-            if plan_basligi_var:
-                # A plan shares the cluster: only what lies between the marks is the view.
-                x0, x1 = min(k[1] for k in uyan) - pay, max(k[1] for k in uyan) + pay
-            else:
-                x0, x1 = kume.xmin, kume.xmax
-            bolgeler.append(DuseyGorunusBolgesi(x0, y0, x1, y1, "KOT", n, a))
+    pay = sonuc.hucre
+    for kotlar in kume_kotlari.values():
+        # Upright first, with every mark whatever its direction; then each
+        # other direction the marks are written in, in a frame turned so that
+        # those marks read upright: a view turned on the sheet carries its
+        # level marks with it (docs section 74).
+        gruplar = [(0, kotlar)]
+        for aci in sorted({k[4] for k in kotlar} - {0}):
+            gruplar.append((aci, [(k[0], *_cevir(k[1], k[2], -aci), k[3], k[4]) for k in kotlar if k[4] == aci]))
+        for aci, grup in gruplar:
+            for n, a, uyan in _dogrular(grup):
+                bolgeler.append(DuseyGorunusBolgesi(
+                    min(k[1] for k in uyan) - pay, min(k[2] for k in uyan) - pay,
+                    max(k[1] for k in uyan) + pay, max(k[2] for k in uyan) + pay, "KOT", n, a, float(aci)))
     return bolgeler
+
+
+def _sade_guvenli(metin) -> str:
+    try:
+        from pafta.plan_bolge import _sade
+        return _sade(metin)
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def dusey_gorunuste(bolgeler, x: float, y: float) -> bool:
