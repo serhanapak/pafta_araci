@@ -2735,3 +2735,55 @@ Bu bir tutarlılık ölçümüdür; küme sınırlarının ve ölçeklerin doğr
 
 **Sıradaki adım (yapılmadı).** Küme önerilerini karar akışına bağlamak: tüm çizim kuralı durduğunda kullanıcıya “şu bölgeyi seçerseniz ölçek şu” önerisi (arayüz ve yedi dil metni), bölge bulucunun başlıksız paftada kümeleri önermesi, 128 paftada tam hat karşılaştırması.
 
+## §71 Küme önerilerinin birim kapısına ve arayüze bağlanması; tam hat karşılaştırması (2026-12-11; deney dalında, sürümde değil)
+
+**Yapılanlar (yerel `deney/etiket-olcek-ve-sca004`, uç `6aaf42e`; tam pytest 2723 passed / 4 deselected).** Hiçbiri kendiliğinden birim, ölçek ya da kapsam uygulamaz.
+
+| Değişiklik | Dosya | Davranış |
+|---|---|---|
+| Durmada küme listesi | `pafta/kat.py` | Birim belirsiz ve tüm çizim için etiket ölçeği önerisi yoksa hata nesnesi, kendi yazıları bir ölçek gösteren kümeleri taşır (kutu, ölçek, kolon katmanı, eşleşme). Durma aynen sürer. |
+| CLI ipucu | `pafta/cli_olcek.py` | Kümeleri `--bolge` satırları olarak yazar (en çok beş). |
+| Arayüz satırları | `gui/app.py`, yedi dil kataloğu | Sonuç tablosunda “Çizim bölgesi” bilgi satırları (en çok beş, eşleşmesi çok olan önce). Öneri penceresi açılmaz. |
+| Görünüş/kesit başlığı | `pafta/etiket_olcek.py` | Bütün başlıkları görünüş ya da kesit adı olan kümenin önerisi geri çekilir (yerine başka öneri konmaz). |
+| Birim–etiket çelişkisi uyarısı | `pafta/kat.py`, altı motor kataloğu | Birim geometriden otomatik seçildiyse ve yazılar başka ölçek gösteriyorsa `ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR`, birden çok ölçek varsa `ETIKET_OLCEGI_BIRDEN_COK`. Yalnız uyarı; sayılar değişmez. |
+| Karmaşık geometri testleri | `testler/test_cad_geometri_sinirlari.py` | Aşağıdaki tablo. Motor değişmedi. |
+
+**Sentetik doğrulama.**
+- 12 risk ailesi × 1.000: tüm çizim ölçek kararı önceki adayla 12.000/12.000 aynı (`pencere_cok_tip` 1.000 yanlışıyla bilinen açık olarak duruyor).
+- Küme denetimi (500 pafta × 3 boş bant, bölmeli ve bölmesiz): 988/988 plan kendi kümesinden doğru ölçeği aldı, yanlış küme önerisi 0.
+- Görünüş/kesit başlıklı açıklık kümesi (her açıklık ayrı tip kodlu): 5 başlık biçiminde öneri yok. Başlıksız aynı küme hâlâ öneri veriyor; testte bilinen açık olarak sabit.
+- 1/50 ve 1/20 çizilmiş iki planlı pafta: durur, iki kümeyi bildirir, her küme bölge seçilince kendi ölçeği ve kendi kolonlarıyla analiz edilir.
+
+**Gerçek pafta, tam hat (128 kayıt, salt okunur, kaynak SHA-256 aynı; aday dal = main + ölçek ve kümeleme commit'leri, SCA-004 YOK).**
+
+| Ölçüm | Sonuç |
+|---|---:|
+| Yayımlanan motorla (v26) birebir aynı kayıt (eleman sayıları dahil) | 116 / 127 |
+| Tüm çizim önerisi geri çekilen kayıt | 11 |
+| … bunlardan öneri veren kümesi olan | 10 |
+| … küme seçilince dikey eleman sayısı yayımlanan sonuçla aynı (tek planlı paftalar) | 4 (G04, G12, G15, G16) |
+| … küme seçilince yalnız o çizimin elemanları sayılan (çok planlı paftalar) | 6 (G02, P015, P073, P091, P105, P106) |
+| … öneri veren kümesi olmayan | 1 (P095) |
+| Küme listesi ve uyarı eklendikten sonra (v28) v27'ye göre değişen analiz sonucu | 0 / 127 |
+| Toplam süre: v27 / v28 (küme seçimli ek koşular hariç) | 720 s / 706 s |
+
+- G04 ve G15'te küme bölge seçilince birim durmadan otomatik `cm` seçildi; kümenin yazılarının gösterdiği ölçekle (1:1 cm) aynı.
+- Tek planlı dört paftada kiriş sayısı yayımlanan sonuçtan küçüktür (ör. G15 27 / 126): yayımlanan sonuç bütün paftayı, detay ve kesit çizimleriyle birlikte sayıyordu. Hangisinin doğru olduğu için referans işaretleme yok.
+- Yeni uyarı gerçek paftalarda ölçülemedi: 127 kaydın yalnız 2'si birimi otomatik geçiyor; birinde (G06) “birden çok ölçek” uyarısı çıktı. Yanlış alarm oranı bilinmiyor.
+
+**Karmaşık CAD geometrisi (sentetik plan; 15'li listenin 7. maddesi).**
+
+| Durum | Sonuç |
+|---|---|
+| Yerinde 30° döndürme, ayna, 1e7 öteleme | Aynı sayı |
+| Tam ters ekstrüzyon (0, 0, −1) | Aynı sayı |
+| Tek blok: düz, 30° döndürülmüş, aynalı | Aynı sayı |
+| Yuvarlama kalıntılı ekstrüzyon (1,2e-16, 0, −1) | Birim kapısında durur |
+| XCLIP'li blok başvurusu | Blok çözülmez, analiz durur |
+| Kesitler yalnız HATCH (polyline ya da kenar sınırı) | Birim kapısında durur |
+| Kapalı şekil + üstünde HATCH | Aynı sayı |
+
+Kalıntılı ekstrüzyon bulgusu: `pafta/birim.py` ekstrüzyonu tam eşitlikle, `pafta/bolge.py` 1e-12 payla karşılaştırıyor. Sonuç güvenli yöndedir (durma); pay eklemek tolerans kararıdır, proje sahibine bırakıldı. Dinamik blok ölçülmedi.
+
+**Açık kalanlar.** Başlıksız görünüşte ayrı tip kodlu açıklıklar; P095; arayüzde küme satırının çizimde vurgulanması ve tek tıkla bölge seçimi; bölge bulucunun başlıksız paftada kümeleri plan adayı olarak sunması; uyarının yanlış alarm oranı.
+

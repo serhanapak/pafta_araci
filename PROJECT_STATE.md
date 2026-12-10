@@ -175,6 +175,14 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Gerçek 128 kayıt (salt okunur, toplam 35 s): küme önerisi olan 89 paftanın 86'sında küme ölçekleri yayımlanan öneriyle aynı, 3'ünde ek olarak başka ölçekli detay kümesi var, çelişen yok; katı kuralın öneriyi geri çektiği 13 kayıttan 10'unda öneri veren küme var; yayımlanan kuralın sustuğu 36 paftada küme önerisi yok. Küme sınırları için referans işaretleme yok.
 - Açık: karar akışına ve arayüze bağlama; 13 paftada bir kümede birden çok kalıp başlığı; detay grupları ve büyük açıklıklı görünüşler parçalanıyor.
 
+**Küme önerilerinin bağlanması ve tam hat ölçümü (2026-12-11; teknik denetim §71; deney dalında, sürümde değil):**
+- Yerel deney dalı ucu `6aaf42e`; tam pytest 2723 passed / 4 deselected. Ölçüm için yerel `aday/olcek-ve-kume` dalı kuruldu (main + ölçek ve kümeleme commit'leri, SCA-004 yok); gönderilmedi.
+- Birim durmasında, tüm çizim için öneri yoksa, kendi yazıları ölçek gösteren kümeler bildirilir (hata nesnesi, CLI `--bolge` satırları, arayüzde yedi dilde bilgi satırları). Hiçbir şey kendiliğinden uygulanmaz.
+- Görünüş/kesit başlıklı kümenin önerisi geri çekilir. Başlıksız görünüş açık kalır.
+- Otomatik birim yazıların gösterdiği ölçekle çelişirse uyarı bulgusu (`ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR`, `ETIKET_OLCEGI_BIRDEN_COK`); sayılar değişmez. Gerçek paftada yanlış alarm oranı ÖLÇÜLEMEDİ (yalnız 2 kayıt birimi otomatik geçiyor).
+- Gerçek 128 kayıt, tam hat: aday, yayımlanan motorla 116/127 kayıtta birebir aynı; 11 kayıtta tüm çizim önerisi geri çekildi, bunların 10'unda öneri veren küme var (P095'te yok). Tek planlı dört paftada (G04, G12, G15, G16) küme seçilince dikey eleman sayısı yayımlanan sonuçla aynı. Kayıtlar `sonuclar_v27_aday.jsonl`, `sonuclar_v28_aday.jsonl` (özel).
+- Karmaşık geometri (sentetik): döndürme, ayna, blok, tam ters ekstrüzyon aynı sayı; XCLIP'li blok, yalnız HATCH kesit ve yuvarlama kalıntılı ekstrüzyon durur. Bekleyen proje sahibi kararı: `pafta/birim.py` ekstrüzyon karşılaştırmasına 1e-12 pay.
+
 **Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
 
 | # | Başlık | Durum (2026-12-10 gece) |
@@ -182,7 +190,7 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 | 1 | Birim ve ölçek tespiti | Sürüyor: aday kural ve risk denetimi hazır (§68–§69); sürüme alınması tam 128 pafta koşusu ve arayüz metni bekliyor |
 | 2 | Kiriş motoru (paralel, eğik, kısa çift, nervür/kaset, tekrarlı çizgi) | SCA-004 proje sahibinin G01 kararını bekliyor; P001 nervür kirişleri açık |
 | 3 | Kolon ve perde doğruluğu | Perde §60–§63 sürümde; perde için GT yok; 5,994–5,999 bandı mühendis geri bildirimini bekliyor |
-| 4 | Pafta ve analiz bölgesi tespiti | Başlıktan bağımsız kümeleme yazıldı ve ölçüldü (§70, deney dalı `6872b55`); karar akışına ve arayüze bağlanmadı |
+| 4 | Pafta ve analiz bölgesi tespiti | Kümeleme yazıldı (§70); küme önerileri birim durmasına, CLI'a ve arayüze bilgi olarak bağlandı, 128 paftada tam hat ölçüldü (§71, deney dalı `6aaf42e`); tek tıkla bölge seçimi yok |
 | 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |
 | 6 | Bellek | Sentetikte sızıntı ölçülmedi, ~145 MB yazı tipi önbelleği bulundu (§69 madde 5); büyük gerçek pafta ölçülmedi |
 | 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | İlk ölçüm: örnek plan 12 dönüşüm/blok yerleşiminde aynı sonucu verdi (§69 madde 6); ölçekli blokta yazılı ölçü–geometri çelişkisi uyarılmıyor; XCLIP, dinamik blok, OCS ölçülmedi |
