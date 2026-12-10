@@ -28,6 +28,7 @@ from typing import Iterator, Optional
 
 from ezdxf.math import Matrix44, Vec3
 
+from ezdxf.entities import Ellipse as _Ellipse
 from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu
 
 BIRIM = Matrix44()
@@ -42,6 +43,7 @@ class Politika:
     kirpilmisi_atla: bool = True        # XCLIP is not applied: a clipped reference is reported, not read
     azami_hucre: int = 1_000_000        # MINSERT cells of one reference; more is reported, not expanded
     azami_yaprak: int = 20_000_000      # leaves of one walk; the walk stops with a report when exceeded
+    referanslari_bildir: bool = False   # also yield a ``Kap`` for every reference met (inventories count them)
 
 
 VARSAYILAN = Politika()
@@ -59,6 +61,18 @@ class Yaprak:
     matris: Matrix44              # accumulated block-to-WCS matrix
     tekduze: bool                 # accumulated matrix is a similarity (angles and proportions kept)
     aynali: bool                  # accumulated matrix reverses orientation
+    kirpma: Optional[str] = None  # None: no clipped reference on the path; else the worst class of
+                                  # pafta.kirpma over the clipped references (only when they are not skipped)
+
+
+@dataclass(frozen=True)
+class Kap:
+    """A block reference met on the way (only with ``Politika.referanslari_bildir``)."""
+    nesne: object
+    katman: str
+    kaynak_handle: str
+    zincir: tuple
+    yerlesim: tuple
 
 
 @dataclass(frozen=True)
@@ -134,6 +148,14 @@ def _kirpilmis(ref):
         return None
 
 
+def _kirpma_yok(ref) -> bool:
+    """Cheap test for the common case: no extension dictionary, hence no clip."""
+    try:
+        return not ref.has_extension_dict
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _olcek_sonlu(ref) -> bool:
     try:
         degerler = [float(ref.dxf.get(ad, 1.0)) for ad in ("xscale", "yscale", "zscale")]
@@ -182,9 +204,32 @@ def _modelspace(doc, politika):
         yield Yaprak(entity, entity.dxftype(), katman, _handle(entity), (), (), BIRIM, True, False)
 
 
-def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, politika):
+def _kirpma_sinifi(nesne, kirpmalar):
+    """Worst visibility class of a WCS leaf over the clip boundaries on its path."""
+    from pafta import kirpma as k
+
+    if any(c is None for c in kirpmalar):
+        return k.COZULEMEDI
+    try:
+        from ezdxf import bbox
+        kutu = bbox.extents([nesne], fast=True)
+        if not kutu.has_data:
+            return k.COZULEMEDI
+        dort = (kutu.extmin.x, kutu.extmin.y, kutu.extmax.x, kutu.extmax.y)
+    except Exception:  # noqa: BLE001
+        return k.COZULEMEDI
+    siniflar = {k.kutu_durumu(dort, c) for c in kirpmalar}
+    for sinif in (k.DISARIDA, k.COZULEMEDI, k.KISMEN):
+        if sinif in siniflar:
+            return sinif
+    return k.ICERIDE
+
+
+def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, politika, kirpmalar=()):
     kimlik = _handle(ref)
     ad = str(ref.dxf.get("name", ""))
+    if politika.referanslari_bildir:
+        yield Kap(ref, katman, kimlik, zincir, yerlesim)
 
     def atla(neden):
         return Atlanan("INSERT", neden, katman, kimlik, zincir, yerlesim, ref)
@@ -206,6 +251,19 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         if kirpilmis:
             yield atla("xclip_desteklenmiyor")
             return
+    elif not _kirpma_yok(ref):
+        # The clipped reference is read; every leaf below it carries how it lies
+        # to the boundary. The boundary is stored in the space the reference
+        # lives in: the parents' matrix takes it to WCS.
+        from pafta import kirpma as _k
+        durum, cokgen = _k.kirpma_siniri(ref)
+        if durum == _k.COZULEMEDI:
+            kirpmalar = (*kirpmalar, None)
+        elif cokgen is not None:
+            try:
+                kirpmalar = (*kirpmalar, [tuple(ust_matris.transform((x, y, 0.0)).xyz[:2]) for x, y in cokgen])
+            except Exception:  # noqa: BLE001
+                kirpmalar = (*kirpmalar, None)
     blok = ref.block()
     if blok is None:
         yield atla("blok_tanimi_yok")
@@ -237,7 +295,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 cocuk_katmani = katman
             if tur == "INSERT":
                 yield from _referans(cocuk, cocuk_katmani, m, yeni_zincir, yol, (*ad_yigini, ad),
-                                     derinlik + 1, politika)
+                                     derinlik + 1, politika, kirpmalar)
                 continue
             cocuk_kimligi = _handle(cocuk)
             if politika.gorunmezleri_atla and int(cocuk.dxf.get("invisible", 0) or 0):
@@ -268,6 +326,19 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 kopya.transform(m)
             except Exception:  # noqa: BLE001 - e.g. an arc under non-uniform scale: reported, not approximated
                 neden = "donusum_desteklenmiyor" if tekduze else "esit_olmayan_olcekte_donusturulemiyor"
+                if not tekduze and tur in ("CIRCLE", "ARC"):
+                    # A circle under a non-uniform scale IS an ellipse: exact, and
+                    # what ezdxf's own expansion hands over.
+                    try:
+                        elips = _Ellipse.from_arc(cocuk)   # a free entity; to_ellipse() would add one to the source block
+                        elips.set_source_of_copy(kaynak)
+                        elips.transform(m)
+                    except Exception:  # noqa: BLE001
+                        yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                        continue
+                    yield Yaprak(elips, "ELLIPSE", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze,
+                                 aynali, _kirpma_sinifi(elips, kirpmalar) if kirpmalar else None)
+                    continue
                 if tekduze or tur not in ("LWPOLYLINE", "POLYLINE"):
                     yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
                     continue
@@ -284,12 +355,18 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                     try:
                         parca.transform(m)
                     except Exception:  # noqa: BLE001
-                        yield Atlanan(parca.dxftype(), neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, parca)
-                        continue
+                        try:
+                            parca = _Ellipse.from_arc(parca)
+                            parca.set_source_of_copy(kaynak)
+                            parca.transform(m)
+                        except Exception:  # noqa: BLE001
+                            yield Atlanan(parca.dxftype(), neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, parca)
+                            continue
                     yield Yaprak(parca, parca.dxftype(), cocuk_katmani, cocuk_kimligi, yeni_zincir, yol,
-                                 m, tekduze, aynali)
+                                 m, tekduze, aynali, _kirpma_sinifi(parca, kirpmalar) if kirpmalar else None)
                 continue
-            yield Yaprak(kopya, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali)
+            yield Yaprak(kopya, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali,
+                         _kirpma_sinifi(kopya, kirpmalar) if kirpmalar else None)
 
 
 def etiket_metni(etiket):
@@ -335,6 +412,28 @@ def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, te
             yield Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol, attrib)
             continue
         yield Yaprak(kopya, "ATTRIB", etiket_katmani, kimlik, zincir, yol, m, tekduze, aynali)
+
+
+# --- The expansion every consumer of the read-only source drawing shares ------------------
+
+# Everything is read and labelled (clip class on the leaf, references reported);
+# each consumer applies its own rule to the same events. Depth as in the region builder.
+ORTAK = Politika(azami_derinlik=15, gorunmezleri_atla=False, kirpilmisi_atla=False, referanslari_bildir=True)
+
+
+def ortak_olaylar(ref, geo=None):
+    """Walker events of one top-level reference under ``ORTAK``; expanded once
+    per source-geometry table and replayed afterwards (consumers copy before
+    they edit: nothing in the list is ever changed)."""
+    katman = str(ref.dxf.get("layer", "0"))
+    if geo is None or ref.is_virtual:
+        return list(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK))
+    kayit = geo.gezgin.get(id(ref))
+    if kayit is None or kayit[0] is not ref:
+        olaylar = list(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK))
+        kayit = geo.gezgin[id(ref)] = (ref, olaylar)
+        geo.canli.update(id(o.nesne) for o in olaylar if isinstance(o, Yaprak))
+    return kayit[1]
 
 
 # --- Adapters: what each consumer would receive from the walker ---------------------------

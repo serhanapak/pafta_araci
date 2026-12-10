@@ -133,36 +133,90 @@ def test_bolge_zincir_kimligi_ayni():
         assert all(len(z) == 2 for _e, _k, z, _n in yeni)
 
 
-# ---- consumer 2: source inventory -------------------------------------------------------
+# ---- consumer 2: source inventory (CONNECTED 2026-12-11: old reader kept for comparison) ----
 
-def test_envanter_desteklenen_girdide_ayni():
+def _envanter(okuyucu, doc):
+    return [(_imza(r[0]), r[1], r[2], tuple(r[3]), r[4]) for r in okuyucu(doc) if r[0].dxftype() != "INSERT"]
+
+
+def test_envanter_eski_ve_yeni_okuyucu_tekduze_olcekte_ayni():
+    """Nested blocks, oblique rotations, mirrors, layer inheritance; half with a top-level MINSERT."""
     rng = random.Random(84003)
-    for _ in range(150):
+    for _ in range(200):
         doc, ref = _rastgele_cizim(rng, minsert_ust=rng.random() < 0.5)
-        eski = [(_imza(e), k, h, tuple(z), tur) for e, k, h, z, tur in profil._entity_occurrences(doc)
-                if e.dxftype() != "INSERT"]
-        yeni = [(_imza(e), k, h, tuple(z), tur) for e, k, h, z, tur, _yer in bg.envanter_bicimi(doc)]
+        assert _esit(_envanter(profil._entity_occurrences_eski, doc), _envanter(profil._entity_occurrences, doc))
+        kaplar = lambda f: sorted((r[2], tuple(r[3])) for r in f(doc) if r[4] == "INSERT_CONTAINER")  # noqa: E731
+        assert kaplar(profil._entity_occurrences_eski) == kaplar(profil._entity_occurrences)
+
+
+def test_envanter_esit_olmayan_olcekte_tek_seviyede_ayni():
+    """One level under a non-uniform scale (ezdxf is exact there): same geometry, same identity."""
+    rng = random.Random(84013)
+    for _ in range(100):
+        doc, _ref = _rastgele_cizim(rng, derinlik=1, tekduze=False)
+        yeni = [x for x in _envanter(profil._entity_occurrences, doc) if x[0][0] != "ELLIPSE"]
+        eski = [x for x in _envanter(profil._entity_occurrences_eski, doc) if x[0][0] != "ELLIPSE"]
         assert _esit(eski, yeni)
+        say = lambda f: sum(1 for r in f(doc) if r[0].dxftype() == "ELLIPSE")  # noqa: E731
+        assert say(profil._entity_occurrences) == say(profil._entity_occurrences_eski) == 1   # the circle
 
 
-def test_envanterde_yeni_gezgin_hucreleri_ayirir():
+def test_envanter_esit_olmayan_olcekte_ic_ice_blokta_yalniz_yeni_okuyucu_dogru():
+    """Known difference: a rotated child under a non-uniform parent (the old reader inherits ezdxf's wrong INSERT)."""
+    doc = ezdxf.new()
+    doc.blocks.new("B").add_line((0, 0), (1, 0))
+    doc.blocks.new("A").add_blockref("B", (0, 0), dxfattribs={"rotation": 30})
+    doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"xscale": 2, "yscale": 1})
+    uc = lambda f: next((round(r[0].dxf.end.x, 6), round(r[0].dxf.end.y, 6)) for r in f(doc) if r[0].dxftype() == "LINE")  # noqa: E731
+    assert uc(profil._entity_occurrences) == (round(2 * math.cos(math.radians(30)), 6), 0.5)
+    assert uc(profil._entity_occurrences_eski) != uc(profil._entity_occurrences)
+
+
+def test_envanter_dizi_hucreleri_ayri_kimlik_tasir_dizisiz_kayit_ayni_kalir():
     doc = ezdxf.new()
     doc.blocks.new("B").add_line((0, 0), (7, 0), dxfattribs={"layer": "KIRIS"})
     doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"column_count": 3, "column_spacing": 50, "row_count": 1})
-    eski = {(h, tuple(z)) for e, _k, h, z, _t in profil._entity_occurrences(doc) if e.dxftype() == "LINE"}
-    yeni = {(h, tuple(z), yer) for _e, _k, h, z, _t, yer in bg.envanter_bicimi(doc)}
-    assert len(eski) == 1 and len(yeni) == 3
+    doc.modelspace().add_blockref("B", (0, 900))
+    kayitlar = [r for r in profil._entity_occurrences(doc) if r[0].dxftype() == "LINE"]
+    assert sorted(tuple(r[5].get("placement_chain", ())) for r in kayitlar) == [(), ("r1:c1",), ("r1:c2",), ("r1:c3",)]
+    assert len({(r[2], tuple(r[3])) for r in kayitlar}) == 2          # handle + chain alone: as before
 
 
-def test_envanterde_derinlik_on_seviyede_ikisi_de_okur():
-    """The inventory stopped silently at eight levels until 2026-12-11; it now has the region builder's limit."""
+def test_envanter_ic_ice_dizide_hucre_zinciri():
+    doc = ezdxf.new()
+    doc.blocks.new("B").add_line((0, 0), (1, 0))
+    doc.blocks.new("A").add_blockref("B", (0, 0), dxfattribs={"column_count": 2, "column_spacing": 10, "row_count": 1})
+    doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"xscale": 2, "yscale": 2, "zscale": 2})
+    kayitlar = [r for r in profil._entity_occurrences(doc) if r[0].dxftype() == "LINE"]
+    assert sorted((r[0].dxf.start.x, tuple(r[5]["placement_chain"])) for r in kayitlar) == [(0.0, (None, "r1:c1")), (20.0, (None, "r1:c2"))]
+
+
+def test_envanter_kirpilmis_referansin_cocuklari_kirpma_sinifi_tasir():
+    from ezdxf.xclip import XClip
+    doc = ezdxf.new()
+    b = doc.blocks.new("B")
+    b.add_line((0, 0), (10, 0))
+    b.add_line((90, 0), (110, 0))
+    b.add_line((500, 0), (510, 0))
+    doc.blocks.new("DIS").add_blockref("B", (0, 0))
+    XClip(doc.modelspace().add_blockref("B", (0, 0))).set_block_clipping_path([(-10, -10), (100, 100)])
+    XClip(doc.blocks.get("DIS").query("INSERT").first).set_block_clipping_path([(-10, -10), (100, 100)])
+    doc.modelspace().add_blockref("DIS", (0, 1000), dxfattribs={"xscale": 2, "yscale": 2, "zscale": 2})   # nested clip
+    doc.modelspace().add_blockref("B", (0, 5000))                                                           # no clip
+    siniflar = sorted((round(r[0].dxf.start.y), round(r[0].dxf.start.x), r[5].get("clip_state"))
+                      for r in profil._entity_occurrences(doc) if r[0].dxftype() == "LINE")
+    assert siniflar == [(0, 0, "ICERIDE"), (0, 90, "KISMEN"), (0, 500, "DISARIDA"),
+                        (1000, 0, "ICERIDE"), (1000, 180, "KISMEN"), (1000, 1000, "DISARIDA"),
+                        (5000, 0, None), (5000, 90, None), (5000, 500, None)]
+
+
+def test_envanterde_derinlik_on_seviyede_okunur():
     doc = ezdxf.new()
     doc.blocks.new("B0").add_line((0, 0), (7, 0))
     for i in range(1, 10):
         doc.blocks.new(f"B{i}").add_blockref(f"B{i - 1}", (0, 0))
     doc.modelspace().add_blockref("B9", (0, 0))
-    assert sum(1 for e, *_ in profil._entity_occurrences(doc) if e.dxftype() == "LINE") == 1
-    assert sum(1 for _ in bg.envanter_bicimi(doc)) == 1
+    assert sum(1 for r in profil._entity_occurrences(doc) if r[0].dxftype() == "LINE") == 1
 
 
 # ---- consumer 3: cluster ink -------------------------------------------------------------

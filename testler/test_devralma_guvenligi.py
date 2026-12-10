@@ -14,7 +14,7 @@ def test_skipped_block_attribute_keeps_source_identity_and_nested_chain():
     root = doc.modelspace().add_blockref('OUTER', (100, 50))
     records = [r for r in _entity_occurrences(doc) if r[0].dxftype() == 'LINE']
     assert len(records) == 1
-    entity, layer, handle, chain, status = records[0]
+    entity, layer, handle, chain, status, _extra = records[0]
     assert (layer, handle, chain, status) == ('STRUCTURE', line.dxf.handle, [root.dxf.handle, nested.dxf.handle], 'BLOCK_CHILD')
     assert tuple(entity.dxf.start) == (120, 50, 0)
     assert tuple(entity.dxf.end) == (130, 50, 0)

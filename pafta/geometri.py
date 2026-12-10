@@ -734,9 +734,10 @@ class KaynakGeometri:
     in the table is ever changed by a consumer: they copy before they edit.
     """
 
-    __slots__ = ("blok", "kutu", "canli")
+    __slots__ = ("blok", "kutu", "canli", "gezgin")
 
     def __init__(self):
+        self.gezgin = {}    # id(top-level reference) -> (reference, walker events)
         self.blok = {}      # id(reference) -> (reference, events)
         self.kutu = {}      # id(entity) -> ezdxf BoundingBox
         self.canli = set()  # ids of cached children: kept alive by ``blok``

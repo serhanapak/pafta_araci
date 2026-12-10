@@ -232,7 +232,8 @@ def b9_envanterde_minsert_hucre_kimligi(tmp_path):
     doc = ezdxf.new()
     doc.blocks.new("B").add_line((0, 0), (7, 0), dxfattribs={"layer": "KIRIS"})
     doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"column_count": 3, "column_spacing": 50, "row_count": 1})
-    kimlikler = {(h, tuple(z), tur) for e, _k, h, z, tur in profil._entity_occurrences(doc) if e.dxftype() == "LINE"}
+    kimlikler = {(h, tuple(z), tur, tuple(ek.get("placement_chain", ())))
+                 for e, _k, h, z, tur, ek in profil._entity_occurrences(doc) if e.dxftype() == "LINE"}
     return 3, len(kimlikler)
 
 
@@ -276,7 +277,7 @@ BULGULAR = [
     (b6_derinlik_sinirlari_ayni_degil, "DUZELTILDI", None),
     (b7_olcek_esigi_ust_ve_ic, "DUZELTILDI", None),
     (b8_esit_olmayan_olcekte_kaynak_kimligi, "DUZELTILDI", None),
-    (b9_envanterde_minsert_hucre_kimligi, "TUTARSIZLIK", 1),
+    (b9_envanterde_minsert_hucre_kimligi, "DUZELTILDI", None),
     (b10_blok_icindeki_etiket_olcegi, "DESTEKLENMEYEN", "YETERSIZ"),
     (c1_aynali_kolon_birim_ve_motor, "YENIDEN_URETILEMEDI", None),
 ]

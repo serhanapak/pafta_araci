@@ -154,7 +154,7 @@ def test_hicbir_sey_sessiz_dusmez():
     msp = doc.modelspace()
     b = doc.blocks.new("B")
     b.add_line((0, 0), (1, 0), dxfattribs={"invisible": 1})
-    b.add_circle((0, 0), 5)
+    daire = b.add_circle((0, 0), 5)
     sabit = b.add_attdef("SABIT", (0, 0), "S1", dxfattribs={"flags": 2})
     b.add_attdef("SABLON", (0, 0), "x")
     dongu = doc.blocks.new("D")
@@ -167,13 +167,18 @@ def test_hicbir_sey_sessiz_dusmez():
     msp.add_blockref("D", (0, 0))
     msp.add_blockref("B", (0, 0), dxfattribs={"invisible": 1})
     msp.add_line((0, 0), (1, 1), dxfattribs={"invisible": 1})
+    blok_once = [e.dxf.handle for e in b]
     olaylar = list(modelspace_yapraklari(doc))
     yapraklar = [o for o in olaylar if isinstance(o, Yaprak)]
-    # the constant label is read once per usable reference (here: the non-uniform one); nothing else
-    assert [(o.tur, o.nesne.dxf.text, o.kaynak_handle) for o in yapraklar] == [("ATTDEF", "S1", sabit.dxf.handle)]
+    assert [e.dxf.handle for e in b] == blok_once            # the source block is not touched
+    # read once per usable reference (here: the non-uniform one): the constant label, and the
+    # circle as the ellipse it becomes under a non-uniform scale (exact; it keeps the circle's identity)
+    assert sorted((o.tur, o.kaynak_handle) for o in yapraklar) == sorted([("ATTDEF", sabit.dxf.handle), ("ELLIPSE", daire.dxf.handle)])
+    elips = next(o.nesne for o in yapraklar if o.tur == "ELLIPSE")
+    assert (round(elips.dxf.major_axis.magnitude, 9), round(elips.dxf.ratio, 9)) == (10.0, 0.5)
     nedenler = sorted((o.tur, o.neden) for o in olaylar if not isinstance(o, Yaprak))
     assert nedenler == sorted([
-        ("LINE", "gorunmez"), ("CIRCLE", "esit_olmayan_olcekte_donusturulemiyor"),
+        ("LINE", "gorunmez"),
         ("INSERT", "xclip_desteklenmiyor"), ("INSERT", "olcek_gecersiz"), ("INSERT", "dongu_veya_derinlik"),
         ("INSERT", "gorunmez"), ("LINE", "gorunmez")])
     assert all(o.kaynak_handle for o in olaylar)

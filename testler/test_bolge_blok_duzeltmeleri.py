@@ -163,5 +163,6 @@ def test_esit_olmayan_olcekte_yaylı_cerceve_parcalari_kaynagini_tasir():
     doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"xscale": 2, "yscale": 1})
     hedef, rapor = bolge_belgesi_olustur(doc, BIG, KATMAN)
     assert rapor["alinan_turler"] == {"LINE": 3}                     # the three straight sides, exact
-    assert sorted(x["tur"] for x in rapor["izlenebilirlik"]) == ["ARC", "LINE", "LINE", "LINE"]
+    # the arc is handed over as the exact ellipse it becomes (not a supported type: discarded, with the outline's identity)
+    assert sorted(x["tur"] for x in rapor["izlenebilirlik"]) == ["ELLIPSE", "LINE", "LINE", "LINE"]
     assert {x["kaynak_handle"] for x in rapor["izlenebilirlik"]} == {pl.dxf.handle}

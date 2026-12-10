@@ -90,6 +90,55 @@ def _saved_layer_state(doc, layer_name):
 
 
 def _entity_occurrences(doc):
+    """Yield modelspace and block-child observations from the shared block walker.
+
+    ``(entity, layer, source_handle, insert_chain, kind, extra)``: block children
+    come in WCS with the handle of the entity in its block definition, the
+    effective layer and the chain of references; ``extra`` holds
+    ``placement_chain`` when a reference on the path is a MINSERT (one entry
+    per reference: ``"r<row>:c<column>"`` or None) and ``clip_state`` when one
+    is clipped (pafta.kirpma class). Both are absent otherwise, so records of
+    drawings without arrays and clips keep their shape.
+    """
+    from pafta.bolge import EkMetinliKaynakBelge
+    from pafta import blok_gezgini as bg
+
+    try:
+        modelspace = (doc.source_modelspace() if isinstance(doc, EkMetinliKaynakBelge)
+                      else doc.modelspace())
+    except (AttributeError, TypeError):
+        return
+    geo = kaynak_geometrisi(doc)
+    bos = {}
+
+    def ek(olay):
+        if not any(olay.yerlesim) and getattr(olay, "kirpma", None) is None:
+            return bos
+        alan = {}
+        if any(olay.yerlesim):
+            alan["placement_chain"] = [None if h is None else f"r{h[0]}:c{h[1]}" for h in olay.yerlesim]
+        if getattr(olay, "kirpma", None) is not None:
+            alan["clip_state"] = olay.kirpma
+        return alan
+
+    for entity in modelspace:
+        if entity.dxftype() != "INSERT":
+            source = entity.origin_of_copy or entity
+            yield entity, str(entity.dxf.get("layer", "0")), str(source.dxf.get("handle", "")), [], "SOURCE_ENTITY", bos
+            continue
+        try:
+            olaylar = bg.ortak_olaylar(entity, geo)
+        except Exception:  # noqa: BLE001 - the reference stays in the count; a failed expansion is not an empty block
+            yield entity, str(entity.dxf.get("layer", "0")), str(entity.dxf.get("handle", "")), [], "INSERT_CONTAINER", bos
+            continue
+        for olay in olaylar:
+            if isinstance(olay, bg.Kap):
+                yield olay.nesne, olay.katman, olay.kaynak_handle, list(olay.zincir), "INSERT_CONTAINER", ek(olay)
+            elif isinstance(olay, bg.Yaprak) and olay.tur not in ("ATTRIB", "ATTDEF"):
+                yield olay.nesne, olay.katman, olay.kaynak_handle, list(olay.zincir), "BLOCK_CHILD", ek(olay)
+
+
+def _entity_occurrences_eski(doc):
     """Yield modelspace and renderable block-child observations like the GUI.
 
     Child paths are attributed to the child entity's source handle and effective
@@ -1447,7 +1496,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         for role, names in role_layers.items()
     }
 
-    for entity, layer, handle, insert_chain, occurrence_kind in _entity_occurrences(doc):
+    for entity, layer, handle, insert_chain, occurrence_kind, occurrence_extra in _entity_occurrences(doc):
         typ = entity.dxftype()
         if occurrence_kind == "INSERT_CONTAINER":
             renderer_unresolved_insert_count += 1
@@ -1493,7 +1542,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                         "region_relation": relation,
                         "wcs_extent_raw": list(extent) if extent else None,
                         "wcs_geometry_raw": _simple_source_geometry(entity),
-                        "insert_chain": list(insert_chain),
+                        "insert_chain": list(insert_chain), **occurrence_extra,
                         "saved_layer_state": _saved_layer_state(doc, layer),
                         "entity_invisible_flag": entity_invisible,
                         "source_is_gui_render_input": True,
@@ -1516,7 +1565,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                     outside_samples.append({
                         "role": role, "source_handle": handle, "entity_type": typ,
                         "source_layer": layer, "wcs_extent_raw": list(extent) if extent else None,
-                        "insert_chain": list(insert_chain),
+                        "insert_chain": list(insert_chain), **occurrence_extra,
                         "reason": "FULLY_OUTSIDE_SELECTED_ANALYSIS_REGION",
                     })
                 # A source object elsewhere in the drawing is not a missed
@@ -1537,7 +1586,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                         "stage_hypothesis": "BLOK_ICI_KAYNAK_KIMLIGI_ESLESTIRILEMEDI",
                         "wcs_extent_raw": list(extent) if extent else None,
                         "wcs_geometry_raw": None,
-                        "insert_chain": list(insert_chain),
+                        "insert_chain": list(insert_chain), **occurrence_extra,
                         "review_status": "INCELENMEDI",
                         "algorithm_prediction_is_ground_truth": False,
                     })
@@ -1576,7 +1625,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                     "stage_hypothesis": reason,
                     "wcs_extent_raw": list(extent) if extent else None,
                     "wcs_geometry_raw": _simple_source_geometry(entity),
-                    "insert_chain": list(insert_chain),
+                    "insert_chain": list(insert_chain), **occurrence_extra,
                     "saved_layer_state": saved_state,
                     "entity_invisible_flag": entity_invisible,
                     "contextual_source_findings": source_context,
