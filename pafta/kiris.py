@@ -388,6 +388,511 @@ def _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel):
     return len(identities) == 1
 
 
+# A beam boundary may be interrupted at a T-joint. Accept a continuation
+# only when perpendicular source lines attach at both gap ends and form a
+# unique same-side, parallel branch pair across the gap. Their spans may
+# differ when adjacent members terminate them at different stations.
+def _eslestirme_t_birlesiminde_sinir_devami(durum, first_index, second_index):
+    handles = durum.handles
+    ayar = durum.ayar
+    destek_cizgileri = durum.destek_cizgileri
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    groups = durum.groups
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    origin_x = durum.origin_x
+    origin_y = durum.origin_y
+    support_endpoint_grid = durum.support_endpoint_grid
+    support_endpoint_cell = durum.support_endpoint_cell
+    support_lines_by_handle = durum.support_lines_by_handle
+    crossing_width_cache = durum.crossing_width_cache
+    if not cizgi_katmanlari or not destek_cizgileri:
+        return False
+    first_group, second_group = groups[first_index], groups[second_index]
+    first_layer = cizgi_katmanlari[first_group[2][0]]
+    second_layer = cizgi_katmanlari[second_group[2][0]]
+    if not first_layer or first_layer.casefold() != second_layer.casefold():
+        return False
+    rel = _eslestirme_relation(durum, first_group, second_group)
+    if rel is None:
+        return False
+    u, first_length, _, perpendicular_offset, lo, hi = rel
+    # A topological witness at the projected endpoints is only valid if
+    # both candidate fragments lie on the same boundary. Without this
+    # check a branch that belongs to another parallel beam can make a
+    # distant outline appear to continue through the junction.
+    if abs(perpendicular_offset) > tol:
+        return False
+    if lo > first_length + tol:
+        gap_start = (first_group[0][0] + u[0] * first_length,
+                     first_group[0][1] + u[1] * first_length)
+        gap_end = (first_group[0][0] + u[0] * lo,
+                   first_group[0][1] + u[1] * lo)
+    elif hi < -tol:
+        gap_start = (first_group[0][0] + u[0] * hi,
+                     first_group[0][1] + u[1] * hi)
+        gap_end = first_group[0]
+    else:
+        return False
+    gap_width = math.dist(gap_start, gap_end)
+    if not en_min <= gap_width <= en_max:
+        return False
+
+    def attached(point, search_radius=tol):
+        cx = math.floor((point[0] - origin_x) / support_endpoint_cell)
+        cy = math.floor((point[1] - origin_y) / support_endpoint_cell)
+        found = {}
+        for gx in range(cx - 1, cx + 2):
+            for gy in range(cy - 1, cy + 2):
+                for a, b, handle, endpoint_index, layer in support_endpoint_grid.get((gx, gy), ()):
+                    if layer.casefold() != first_layer.casefold():
+                        continue
+                    endpoint = a if endpoint_index == 0 else b
+                    if math.dist(endpoint, point) <= search_radius:
+                        free = b if endpoint_index == 0 else a
+                        found[(handle, endpoint_index)] = (endpoint, free, handle)
+        return tuple(found.values())
+
+    # At a real T joint, the intersecting member can have a different
+    # stated width from the interrupted member. Its two boundary rails
+    # may therefore miss the interrupted rail endpoints by the difference
+    # between those widths. Resolve that bounded allowance only when one
+    # unique source label with a section note is geometrically associated
+    # with both crossing rails. The label remains contextual evidence; it
+    # does not confirm a physical beam or change the unit-safety status.
+    def shared_crossing_section_width(first_handle, second_handle):
+        key = (first_handle, second_handle)
+        if key not in crossing_width_cache:
+            crossing_width_cache[key] = _shared_crossing_section_width(first_handle, second_handle)
+        return crossing_width_cache[key]
+
+    def _shared_crossing_section_width(first_handle, second_handle):
+        first_line = support_lines_by_handle.get(str(first_handle))
+        second_line = support_lines_by_handle.get(str(second_handle))
+        if first_line is None or second_line is None:
+            return None
+        if first_line[2].casefold() != second_line[2].casefold():
+            return None
+
+        first_labels = _eslestirme_section_labels_for_support(durum, first_handle)
+        second_labels = _eslestirme_section_labels_for_support(durum, second_handle)
+        shared = set(first_labels) & set(second_labels)
+        if len(shared) != 1:
+            return None
+        first_width = first_labels[next(iter(shared))]
+        second_width = second_labels[next(iter(shared))]
+        if abs(first_width - second_width) > tol:
+            return None
+        return first_width
+
+    # Query only the local cross-section envelope; exact endpoint distances
+    # are checked below using either the strict tolerance or the unique
+    # label-derived width-difference allowance.
+    search_radius = min(gap_width / 2, ayar.kiris_en_max / 2)
+    first_arms = attached(gap_start, search_radius)
+    second_arms = attached(gap_end, search_radius)
+    if not first_arms or not second_arms:
+        return False
+    normal = (-u[1], u[0])
+    angle_limit = math.sin(math.radians(0.25))
+    candidate_handles = {
+        str(handle) for group_index in (first_index, second_index)
+        for source_index in groups[group_index][2]
+        for handle in handles[source_index] if handle
+    }
+    witnesses = set()
+    parallel_cos = math.cos(math.radians(0.25))
+    # Per second arm, the values that do not depend on the first arm
+    # (same expressions as before, computed once instead of per pair).
+    second_data = []
+    for second_anchor, second_free, second_handle in second_arms:
+        if second_handle in candidate_handles:
+            continue
+        second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
+        second_length = math.hypot(*second_vector)
+        if second_length <= tol:
+            continue
+        second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
+        if abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit:
+            continue
+        depth_b = ((second_free[0] - gap_end[0]) * normal[0]
+                   + (second_free[1] - gap_end[1]) * normal[1])
+        second_data.append((second_anchor, second_free, second_handle, second_length, second_unit, depth_b))
+    for first_anchor, first_free, first_handle in first_arms:
+        if first_handle in candidate_handles:
+            continue
+        first_vector = (first_free[0] - first_anchor[0], first_free[1] - first_anchor[1])
+        first_length = math.hypot(*first_vector)
+        if first_length <= tol:
+            continue
+        first_unit = (first_vector[0] / first_length, first_vector[1] / first_length)
+        if abs(first_unit[0] * u[0] + first_unit[1] * u[1]) > angle_limit:
+            continue
+        depth_a = ((first_free[0] - gap_start[0]) * normal[0]
+                   + (first_free[1] - gap_start[1]) * normal[1])
+        for second_anchor, second_free, second_handle, second_length, second_unit, depth_b in second_data:
+            if second_handle == first_handle:
+                continue
+            # The tests that do not depend on the allowance run first; all
+            # tests are side-effect free conjunctions, so the order does
+            # not change the outcome (only the cost on dense sheets).
+            if (abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
+                    < parallel_cos):
+                continue
+            if depth_a * depth_b <= 0:
+                continue
+            connector_width = shared_crossing_section_width(first_handle, second_handle)
+            endpoint_allowance = tol
+            if connector_width is not None:
+                endpoint_allowance = min(
+                    search_radius,
+                    tol + abs(connector_width - gap_width),
+                )
+            if (math.dist(first_anchor, gap_start) > endpoint_allowance
+                    or math.dist(second_anchor, gap_end) > endpoint_allowance):
+                continue
+            station_a = ((first_free[0] - gap_start[0]) * u[0]
+                         + (first_free[1] - gap_start[1]) * u[1])
+            station_b = ((second_free[0] - gap_start[0]) * u[0]
+                         + (second_free[1] - gap_start[1]) * u[1])
+            if (depth_a * depth_b <= 0
+                    or abs(station_a) > endpoint_allowance
+                    or abs(station_b - gap_width) > endpoint_allowance):
+                continue
+            pair_handles = tuple(sorted((first_handle, second_handle)))
+            # At some beam-to-beam T joints, the continuation boundary is
+            # interrupted by the two boundaries of the crossing beam.
+            # Those boundaries can have different spans because they end
+            # at different adjacent members. Their shared evidence is the
+            # endpoint topology: both meet the same collinear boundary,
+            # are parallel to one another, lie on the same side, and their
+            # separation is exactly the bounded gap. Requiring equal arm
+            # lengths or a shared far cap rejects this valid junction.
+            if min(first_length, second_length) + tol >= gap_width:
+                witnesses.add(pair_handles)
+    return len(witnesses) == 1
+
+
+def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_index):
+    """Do not bridge a T-gap when each span carries a distinct local beam ID.
+
+    This is a conservative split cue: it prevents one boundary rail from
+    joining two separately labelled members. It never creates a beam or
+    upgrades an otherwise uncertain candidate.
+    """
+    ayar = durum.ayar
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    groups = durum.groups
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    origin_x = durum.origin_x
+    origin_y = durum.origin_y
+    local_id_cache = durum.local_id_cache
+    peer_midpoint_grid = durum.peer_midpoint_grid
+    labels = kaynak_kiris_etiketleri or ()
+    if not labels or not cizgi_katmanlari:
+        return False
+
+    def local_ids(group_index):
+        p, q, _ = groups[group_index]
+        layer_index = groups[group_index][2][0]
+        layer = (cizgi_katmanlari[layer_index]
+                 if layer_index < len(cizgi_katmanlari) else "")
+        key = ("id", tuple(p), tuple(q), str(layer).casefold())
+        if key in local_id_cache:
+            return local_id_cache[key]
+        u, length = _eslestirme_geometry(p, q)
+        if u is None:
+            return set()
+        rows, xs, max_height, _ = _eslestirme_labels_for_layer(durum, layer)
+        ids = set()
+        for x, y, identity, height, _ in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
+            dx, dy = x - p[0], y - p[1]
+            station = dx * u[0] + dy * u[1]
+            perpendicular = abs(dx * -u[1] + dy * u[0])
+            # Use the text's own height as the association envelope. A
+            # beam-width-sized search would attach labels from crossing
+            # or adjacent members to unrelated boundary fragments.
+            if (-height <= station <= length + height
+                    and perpendicular <= max(height, tol)):
+                ids.add(identity)
+        local_id_cache[key] = ids
+        return ids
+
+    first_ids, second_ids = local_ids(first_index), local_ids(second_index)
+    same_label_pair = bool(first_ids and first_ids == second_ids)
+    # If one unique source beam identity independently touches both
+    # interrupted spans, retain them as separate geometric segments.
+    # The common label is useful for a later segment relation, but it is
+    # not evidence that the CAD boundary fragments themselves should be
+    # collapsed into one line (notably at T-junctions where stations and
+    # span lengths differ).
+    # At a beam-to-beam T joint, one boundary can be interrupted by the
+    # crossing member while the opposite boundary overlaps. A K/KZ label
+    # with a written section width may still sit between both spans, too
+    # far from one rail for text-height-only anchoring. Use that stated
+    # section width solely to preserve the source fragments as separate
+    # segments; it does not match the label or establish a physical beam.
+    def local_section_ids(group_index):
+        p, q, _ = groups[group_index]
+        u, length = _eslestirme_geometry(p, q)
+        if u is None:
+            return set()
+        layer_index = groups[group_index][2][0]
+        layer = (cizgi_katmanlari[layer_index]
+                 if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
+        key = ("kesit", tuple(p), tuple(q), str(layer).casefold())
+        if key in local_id_cache:
+            return local_id_cache[key]
+        rows, xs, _, max_reach = _eslestirme_labels_for_layer(durum, layer)
+        identities = set()
+        for x, y, identity, _, reach in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
+            if reach <= 0:
+                continue
+            dx, dy = x-p[0], y-p[1]
+            station = dx*u[0] + dy*u[1]
+            lateral = abs(dx*-u[1] + dy*u[0])
+            if -reach <= station <= length+reach and lateral <= reach:
+                identities.add(identity)
+        local_id_cache[key] = identities
+        return identities
+
+    first_section_ids = local_section_ids(first_index)
+    second_section_ids = local_section_ids(second_index)
+    if first_section_ids and first_section_ids == second_section_ids:
+        return True
+    if first_ids and second_ids and first_ids.isdisjoint(second_ids):
+        return True
+
+    # A beam label commonly sits between the two boundary rails. If each
+    # interrupted rail has its own coextensive parallel companion and the
+    # companions carry different local beam IDs, the rail fragments are
+    # separate members even when perpendicular T-joint lines touch only
+    # one side. Require a unique companion on both spans; ambiguous CAD
+    # layouts remain available for manual review.
+    def local_peer_groups(group_index):
+        p, q, _ = groups[group_index]
+        u, length = _eslestirme_geometry(p, q)
+        if u is None:
+            return []
+        midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        cell = max(ayar.kiris_en_max, tol, 1e-12)
+        cx, cy = math.floor((midpoint[0] - origin_x) / cell), math.floor((midpoint[1] - origin_y) / cell)
+        nearby = set()
+        for gx in range(cx - 1, cx + 2):
+            for gy in range(cy - 1, cy + 2):
+                nearby.update(peer_midpoint_grid.get((gx, gy), ()))
+        layer_index = groups[group_index][2][0]
+        layer = (cizgi_katmanlari[layer_index]
+                 if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
+        peers = []
+        for other in nearby:
+            if other == group_index:
+                continue
+            other_layer_index = groups[other][2][0]
+            other_layer = (cizgi_katmanlari[other_layer_index]
+                           if cizgi_katmanlari and other_layer_index < len(cizgi_katmanlari) else "")
+            if not layer or layer.casefold() != other_layer.casefold():
+                continue
+            rel = _eslestirme_relation(durum, groups[group_index], groups[other])
+            if rel is None:
+                continue
+            peer_u, la, lb, offset, lo, hi = rel
+            if (abs(peer_u[0] * u[1] - peer_u[1] * u[0]) > math.sin(math.radians(.25))
+                    or not en_min <= abs(offset) <= en_max):
+                continue
+            overlap = min(la, hi) - max(0.0, lo)
+            if overlap >= .8 * max(la, lb):
+                peers.append(other)
+        return peers
+
+    # A common source label keeps separately pairable beam spans apart
+    # (for example, both sides of a beam-to-beam T joint). If neither
+    # fragment has its own parallel rail, the label alone is not enough
+    # to reject a boundary continuation; transverse topology must still
+    # independently support it in t_birlesiminde_sinir_devami().
+    if same_label_pair and (local_peer_groups(first_index) or local_peer_groups(second_index)):
+        return True
+
+    first_peers, second_peers = local_peer_groups(first_index), local_peer_groups(second_index)
+    if len(first_peers) != 1 or len(second_peers) != 1 or first_peers[0] == second_peers[0]:
+        return False
+    peer_first_ids, peer_second_ids = local_ids(first_peers[0]), local_ids(second_peers[0])
+    return bool(peer_first_ids and peer_second_ids and peer_first_ids.isdisjoint(peer_second_ids))
+
+
+def _eslestirme_witness_groups_near(durum, point, reach):
+    """Indices of groups whose bounding box comes within reach of point."""
+    ayar = durum.ayar
+    groups = durum.groups
+    tol = durum.tol
+    witness_grid_state = durum.witness_grid_state
+    if witness_grid_state.get("groups") is not groups:
+        witness_grid_state.clear()
+        cell = max(4.0 * ayar.kiris_en_max, 4.0 * tol, 1e-12)
+        grid, wide, boxes = {}, [], []
+        for index, (a, b, _) in enumerate(groups):
+            box = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+            boxes.append(box)
+            if not all(math.isfinite(value / cell) for value in box):
+                wide.append(index)
+                continue
+            gx0, gy0 = math.floor(box[0] / cell), math.floor(box[1] / cell)
+            gx1, gy1 = math.floor(box[2] / cell), math.floor(box[3] / cell)
+            if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
+                wide.append(index)
+                continue
+            for gx in range(gx0, gx1 + 1):
+                for gy in range(gy0, gy1 + 1):
+                    grid.setdefault((gx, gy), []).append(index)
+        witness_grid_state.update(groups=groups, cell=cell, grid=grid, wide=wide, boxes=boxes)
+    cell, grid, boxes = witness_grid_state["cell"], witness_grid_state["grid"], witness_grid_state["boxes"]
+    margin = reach + 1e-9 * max(abs(point[0]), abs(point[1]), 1.0)
+    x0, y0, x1, y1 = point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
+    found = set(witness_grid_state["wide"])
+    # A query spanning many cells (huge coordinates) or a non-finite one
+    # scans all boxes; the box test below gives the same answer.
+    if not all(math.isfinite(value / cell) for value in (x0, y0, x1, y1)) or (
+            (math.floor(x1 / cell) - math.floor(x0 / cell) + 1)
+            * (math.floor(y1 / cell) - math.floor(y0 / cell) + 1) > 4096):
+        found = set(range(len(boxes)))
+    else:
+        for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
+            for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
+                found.update(grid.get((gx, gy), ()))
+    return sorted(index for index in found
+                  if boxes[index][0] <= x1 and boxes[index][2] >= x0
+                  and boxes[index][1] <= y1 and boxes[index][3] >= y0)
+
+
+def _eslestirme_section_supported_fragment_continuation(durum, first_index, second_index):
+    """Join a short collinear interruption only when a labelled rail pair proves it.
+
+    This is deliberately stricter than a generic distance merge: the two
+    fragments must lie on one boundary, a second parallel source rail must
+    cover their combined span at a legal section width, and one local
+    section label must agree with that width and corridor.
+    """
+    ayar = durum.ayar
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    groups = durum.groups
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    if not (kaynak_kiris_etiketleri and cizgi_katmanlari):
+        return False
+    first, second = groups[first_index], groups[second_index]
+    first_layer_index, second_layer_index = first[2][0], second[2][0]
+    first_layer = cizgi_katmanlari[first_layer_index]
+    if not first_layer or first_layer.casefold() != cizgi_katmanlari[second_layer_index].casefold():
+        return False
+    rel_fragments = _eslestirme_relation(durum, first, second, allow_fragment_direction_tolerance=True)
+    if rel_fragments is None:
+        return False
+    u, first_length, _, offset, lo, hi = rel_fragments
+    if abs(offset) > tol:
+        return False
+    gap = max(lo - first_length, -hi, 0.0)
+    overlap = min(first_length, hi) - max(0.0, lo)
+    if not tol < gap <= en_max or overlap > tol:
+        return False
+
+    p = first[0]
+    normal = (-u[1], u[0])
+    fragment_stations = [
+        (point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
+        for group in (first, second) for point in group[:2]
+    ]
+    span_low, span_high = min(fragment_stations), max(fragment_stations)
+    span_length = span_high - span_low
+    if span_length <= tol:
+        return False
+
+    witnesses = set()
+    # Every call scanned every group (G02: 64 764 calls, 55 s). A witness
+    # covers the span to within tol and both of its endpoints lie within
+    # kiris_en_max + tol / 2 of the fragment line, so it passes within
+    # kiris_en_max + 2 * tol of the span's first point. Only groups whose
+    # box reaches that neighbourhood are tested; the exact tests below
+    # are unchanged and the witness count does not depend on order.
+    start_point = (p[0] + u[0] * span_low, p[1] + u[1] * span_low)
+    for other_index in _eslestirme_witness_groups_near(durum, start_point, ayar.kiris_en_max + 3 * tol):
+        other = groups[other_index]
+        if other_index in (first_index, second_index):
+            continue
+        other_layer_index = other[2][0]
+        if (other_layer_index >= len(cizgi_katmanlari)
+                or cizgi_katmanlari[other_layer_index].casefold() != first_layer.casefold()):
+            continue
+        first_rel = _eslestirme_relation(durum, first, other, allow_fragment_direction_tolerance=True)
+        second_rel = _eslestirme_relation(durum, second, other, allow_fragment_direction_tolerance=True)
+        if first_rel is None or second_rel is None:
+            continue
+        if not (en_min <= abs(first_rel[3]) <= en_max
+                and en_min <= abs(second_rel[3]) <= en_max
+                and abs(abs(first_rel[3]) - abs(second_rel[3])) <= tol):
+            continue
+        other_u, other_length = _eslestirme_geometry(other[0], other[1])
+        if other_u is None:
+            continue
+        other_stations = [
+            (point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
+            for point in other[:2]
+        ]
+        other_low, other_high = min(other_stations), max(other_stations)
+        covered = max(0.0, min(span_high, other_high) - max(span_low, other_low))
+        if covered < span_length - tol:
+            continue
+
+        # Test the label against the complete fragment envelope, not each
+        # short fragment separately. Text may sit beside the beam end that
+        # caused the CAD boundary to be broken.
+        width = (abs(first_rel[3]) + abs(second_rel[3])) / 2.0
+        identities = set()
+        # The label may sit anywhere along the witness rail, which spans
+        # the whole member: a ribbed slab breaks one boundary at every
+        # rib (P001), so most gaps lie far from the label. The rail must
+        # still carry exactly one section identity, so a rail running
+        # through two labelled members never bridges a gap. The text body
+        # centre is tried as well as the baseline insertion point.
+        rail_low, rail_high = min(span_low, other_low), max(span_high, other_high)
+        for label in kaynak_kiris_etiketleri:
+            if str(label.get("layer", "")).casefold() != first_layer.casefold():
+                continue
+            try:
+                anchors = [tuple(float(value) for value in label.get("wcs", ()))]
+                if label.get("wcs_orta") is not None:
+                    anchors.append(tuple(float(value) for value in label["wcs_orta"]))
+                dimensions = label.get("section_dimensions_ham") or (
+                    label.get("section_width_ham", 0.0),
+                )
+                section_widths = [float(value) for value in dimensions if value is not None]
+                height = max(0.0, float(label.get("height", 0.0) or 0.0))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if (not section_widths
+                    or min(abs(section_width - width) for section_width in section_widths) > tol):
+                continue
+            corridor = max(height / 2.0, tol)
+            for point in anchors:
+                if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]):
+                    continue
+                delta = (point[0] - p[0], point[1] - p[1])
+                station = delta[0] * u[0] + delta[1] * u[1]
+                lateral = delta[0] * normal[0] + delta[1] * normal[1]
+                if (rail_low - width <= station <= rail_high + width
+                        and abs(lateral - first_rel[3] / 2.0) <= corridor):
+                    identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+                    break
+        if len(identities) == 1:
+            witnesses.add(other_index)
+    return len(witnesses) == 1
+
+
 def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
                                destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
                                iptal_kontrol=None, kaynak_kiris_etiketleri=None):
@@ -479,191 +984,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # during pairing); 56 million repeated calls on a dense 10k-entity sheet.
     durum.crossing_width_cache = {}
 
-    # A beam boundary may be interrupted at a T-joint. Accept a continuation
-    # only when perpendicular source lines attach at both gap ends and form a
-    # unique same-side, parallel branch pair across the gap. Their spans may
-    # differ when adjacent members terminate them at different stations.
-    def t_birlesiminde_sinir_devami(first_index, second_index):
-        handles = durum.handles
-        ayar = durum.ayar
-        destek_cizgileri = durum.destek_cizgileri
-        cizgi_katmanlari = durum.cizgi_katmanlari
-        groups = durum.groups
-        tol = durum.tol
-        en_min = durum.en_min
-        en_max = durum.en_max
-        origin_x = durum.origin_x
-        origin_y = durum.origin_y
-        support_endpoint_grid = durum.support_endpoint_grid
-        support_endpoint_cell = durum.support_endpoint_cell
-        support_lines_by_handle = durum.support_lines_by_handle
-        crossing_width_cache = durum.crossing_width_cache
-        if not cizgi_katmanlari or not destek_cizgileri:
-            return False
-        first_group, second_group = groups[first_index], groups[second_index]
-        first_layer = cizgi_katmanlari[first_group[2][0]]
-        second_layer = cizgi_katmanlari[second_group[2][0]]
-        if not first_layer or first_layer.casefold() != second_layer.casefold():
-            return False
-        rel = _eslestirme_relation(durum, first_group, second_group)
-        if rel is None:
-            return False
-        u, first_length, _, perpendicular_offset, lo, hi = rel
-        # A topological witness at the projected endpoints is only valid if
-        # both candidate fragments lie on the same boundary. Without this
-        # check a branch that belongs to another parallel beam can make a
-        # distant outline appear to continue through the junction.
-        if abs(perpendicular_offset) > tol:
-            return False
-        if lo > first_length + tol:
-            gap_start = (first_group[0][0] + u[0] * first_length,
-                         first_group[0][1] + u[1] * first_length)
-            gap_end = (first_group[0][0] + u[0] * lo,
-                       first_group[0][1] + u[1] * lo)
-        elif hi < -tol:
-            gap_start = (first_group[0][0] + u[0] * hi,
-                         first_group[0][1] + u[1] * hi)
-            gap_end = first_group[0]
-        else:
-            return False
-        gap_width = math.dist(gap_start, gap_end)
-        if not en_min <= gap_width <= en_max:
-            return False
-
-        def attached(point, search_radius=tol):
-            cx = math.floor((point[0] - origin_x) / support_endpoint_cell)
-            cy = math.floor((point[1] - origin_y) / support_endpoint_cell)
-            found = {}
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    for a, b, handle, endpoint_index, layer in support_endpoint_grid.get((gx, gy), ()):
-                        if layer.casefold() != first_layer.casefold():
-                            continue
-                        endpoint = a if endpoint_index == 0 else b
-                        if math.dist(endpoint, point) <= search_radius:
-                            free = b if endpoint_index == 0 else a
-                            found[(handle, endpoint_index)] = (endpoint, free, handle)
-            return tuple(found.values())
-
-        # At a real T joint, the intersecting member can have a different
-        # stated width from the interrupted member. Its two boundary rails
-        # may therefore miss the interrupted rail endpoints by the difference
-        # between those widths. Resolve that bounded allowance only when one
-        # unique source label with a section note is geometrically associated
-        # with both crossing rails. The label remains contextual evidence; it
-        # does not confirm a physical beam or change the unit-safety status.
-        def shared_crossing_section_width(first_handle, second_handle):
-            key = (first_handle, second_handle)
-            if key not in crossing_width_cache:
-                crossing_width_cache[key] = _shared_crossing_section_width(first_handle, second_handle)
-            return crossing_width_cache[key]
-
-        def _shared_crossing_section_width(first_handle, second_handle):
-            first_line = support_lines_by_handle.get(str(first_handle))
-            second_line = support_lines_by_handle.get(str(second_handle))
-            if first_line is None or second_line is None:
-                return None
-            if first_line[2].casefold() != second_line[2].casefold():
-                return None
-
-            first_labels = _eslestirme_section_labels_for_support(durum, first_handle)
-            second_labels = _eslestirme_section_labels_for_support(durum, second_handle)
-            shared = set(first_labels) & set(second_labels)
-            if len(shared) != 1:
-                return None
-            first_width = first_labels[next(iter(shared))]
-            second_width = second_labels[next(iter(shared))]
-            if abs(first_width - second_width) > tol:
-                return None
-            return first_width
-
-        # Query only the local cross-section envelope; exact endpoint distances
-        # are checked below using either the strict tolerance or the unique
-        # label-derived width-difference allowance.
-        search_radius = min(gap_width / 2, ayar.kiris_en_max / 2)
-        first_arms = attached(gap_start, search_radius)
-        second_arms = attached(gap_end, search_radius)
-        if not first_arms or not second_arms:
-            return False
-        normal = (-u[1], u[0])
-        angle_limit = math.sin(math.radians(0.25))
-        candidate_handles = {
-            str(handle) for group_index in (first_index, second_index)
-            for source_index in groups[group_index][2]
-            for handle in handles[source_index] if handle
-        }
-        witnesses = set()
-        parallel_cos = math.cos(math.radians(0.25))
-        # Per second arm, the values that do not depend on the first arm
-        # (same expressions as before, computed once instead of per pair).
-        second_data = []
-        for second_anchor, second_free, second_handle in second_arms:
-            if second_handle in candidate_handles:
-                continue
-            second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
-            second_length = math.hypot(*second_vector)
-            if second_length <= tol:
-                continue
-            second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
-            if abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit:
-                continue
-            depth_b = ((second_free[0] - gap_end[0]) * normal[0]
-                       + (second_free[1] - gap_end[1]) * normal[1])
-            second_data.append((second_anchor, second_free, second_handle, second_length, second_unit, depth_b))
-        for first_anchor, first_free, first_handle in first_arms:
-            if first_handle in candidate_handles:
-                continue
-            first_vector = (first_free[0] - first_anchor[0], first_free[1] - first_anchor[1])
-            first_length = math.hypot(*first_vector)
-            if first_length <= tol:
-                continue
-            first_unit = (first_vector[0] / first_length, first_vector[1] / first_length)
-            if abs(first_unit[0] * u[0] + first_unit[1] * u[1]) > angle_limit:
-                continue
-            depth_a = ((first_free[0] - gap_start[0]) * normal[0]
-                       + (first_free[1] - gap_start[1]) * normal[1])
-            for second_anchor, second_free, second_handle, second_length, second_unit, depth_b in second_data:
-                if second_handle == first_handle:
-                    continue
-                # The tests that do not depend on the allowance run first; all
-                # tests are side-effect free conjunctions, so the order does
-                # not change the outcome (only the cost on dense sheets).
-                if (abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
-                        < parallel_cos):
-                    continue
-                if depth_a * depth_b <= 0:
-                    continue
-                connector_width = shared_crossing_section_width(first_handle, second_handle)
-                endpoint_allowance = tol
-                if connector_width is not None:
-                    endpoint_allowance = min(
-                        search_radius,
-                        tol + abs(connector_width - gap_width),
-                    )
-                if (math.dist(first_anchor, gap_start) > endpoint_allowance
-                        or math.dist(second_anchor, gap_end) > endpoint_allowance):
-                    continue
-                station_a = ((first_free[0] - gap_start[0]) * u[0]
-                             + (first_free[1] - gap_start[1]) * u[1])
-                station_b = ((second_free[0] - gap_start[0]) * u[0]
-                             + (second_free[1] - gap_start[1]) * u[1])
-                if (depth_a * depth_b <= 0
-                        or abs(station_a) > endpoint_allowance
-                        or abs(station_b - gap_width) > endpoint_allowance):
-                    continue
-                pair_handles = tuple(sorted((first_handle, second_handle)))
-                # At some beam-to-beam T joints, the continuation boundary is
-                # interrupted by the two boundaries of the crossing beam.
-                # Those boundaries can have different spans because they end
-                # at different adjacent members. Their shared evidence is the
-                # endpoint topology: both meet the same collinear boundary,
-                # are parallel to one another, lie on the same side, and their
-                # separation is exactly the bounded gap. Requiring equal arm
-                # lengths or a shared far cap rejects this valid junction.
-                if min(first_length, second_length) + tol >= gap_width:
-                    witnesses.add(pair_handles)
-        return len(witnesses) == 1
-
     # Source beam labels indexed once per layer and sorted by x. On large
     # sheets (G02) every fragment pair scanned every label, repeatedly for the
     # same fragment: 174 of 197 profiled seconds. The bisect window is only a
@@ -672,323 +992,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     durum.local_id_cache = {}
 
-    def ayri_kiris_etiketi_olan_parcalar(first_index, second_index):
-        """Do not bridge a T-gap when each span carries a distinct local beam ID.
-
-        This is a conservative split cue: it prevents one boundary rail from
-        joining two separately labelled members. It never creates a beam or
-        upgrades an otherwise uncertain candidate.
-        """
-        ayar = durum.ayar
-        cizgi_katmanlari = durum.cizgi_katmanlari
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        groups = durum.groups
-        tol = durum.tol
-        en_min = durum.en_min
-        en_max = durum.en_max
-        origin_x = durum.origin_x
-        origin_y = durum.origin_y
-        local_id_cache = durum.local_id_cache
-        peer_midpoint_grid = durum.peer_midpoint_grid
-        labels = kaynak_kiris_etiketleri or ()
-        if not labels or not cizgi_katmanlari:
-            return False
-
-        def local_ids(group_index):
-            p, q, _ = groups[group_index]
-            layer_index = groups[group_index][2][0]
-            layer = (cizgi_katmanlari[layer_index]
-                     if layer_index < len(cizgi_katmanlari) else "")
-            key = ("id", tuple(p), tuple(q), str(layer).casefold())
-            if key in local_id_cache:
-                return local_id_cache[key]
-            u, length = _eslestirme_geometry(p, q)
-            if u is None:
-                return set()
-            rows, xs, max_height, _ = _eslestirme_labels_for_layer(durum, layer)
-            ids = set()
-            for x, y, identity, height, _ in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
-                dx, dy = x - p[0], y - p[1]
-                station = dx * u[0] + dy * u[1]
-                perpendicular = abs(dx * -u[1] + dy * u[0])
-                # Use the text's own height as the association envelope. A
-                # beam-width-sized search would attach labels from crossing
-                # or adjacent members to unrelated boundary fragments.
-                if (-height <= station <= length + height
-                        and perpendicular <= max(height, tol)):
-                    ids.add(identity)
-            local_id_cache[key] = ids
-            return ids
-
-        first_ids, second_ids = local_ids(first_index), local_ids(second_index)
-        same_label_pair = bool(first_ids and first_ids == second_ids)
-        # If one unique source beam identity independently touches both
-        # interrupted spans, retain them as separate geometric segments.
-        # The common label is useful for a later segment relation, but it is
-        # not evidence that the CAD boundary fragments themselves should be
-        # collapsed into one line (notably at T-junctions where stations and
-        # span lengths differ).
-        # At a beam-to-beam T joint, one boundary can be interrupted by the
-        # crossing member while the opposite boundary overlaps. A K/KZ label
-        # with a written section width may still sit between both spans, too
-        # far from one rail for text-height-only anchoring. Use that stated
-        # section width solely to preserve the source fragments as separate
-        # segments; it does not match the label or establish a physical beam.
-        def local_section_ids(group_index):
-            p, q, _ = groups[group_index]
-            u, length = _eslestirme_geometry(p, q)
-            if u is None:
-                return set()
-            layer_index = groups[group_index][2][0]
-            layer = (cizgi_katmanlari[layer_index]
-                     if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
-            key = ("kesit", tuple(p), tuple(q), str(layer).casefold())
-            if key in local_id_cache:
-                return local_id_cache[key]
-            rows, xs, _, max_reach = _eslestirme_labels_for_layer(durum, layer)
-            identities = set()
-            for x, y, identity, _, reach in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
-                if reach <= 0:
-                    continue
-                dx, dy = x-p[0], y-p[1]
-                station = dx*u[0] + dy*u[1]
-                lateral = abs(dx*-u[1] + dy*u[0])
-                if -reach <= station <= length+reach and lateral <= reach:
-                    identities.add(identity)
-            local_id_cache[key] = identities
-            return identities
-
-        first_section_ids = local_section_ids(first_index)
-        second_section_ids = local_section_ids(second_index)
-        if first_section_ids and first_section_ids == second_section_ids:
-            return True
-        if first_ids and second_ids and first_ids.isdisjoint(second_ids):
-            return True
-
-        # A beam label commonly sits between the two boundary rails. If each
-        # interrupted rail has its own coextensive parallel companion and the
-        # companions carry different local beam IDs, the rail fragments are
-        # separate members even when perpendicular T-joint lines touch only
-        # one side. Require a unique companion on both spans; ambiguous CAD
-        # layouts remain available for manual review.
-        def local_peer_groups(group_index):
-            p, q, _ = groups[group_index]
-            u, length = _eslestirme_geometry(p, q)
-            if u is None:
-                return []
-            midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-            cell = max(ayar.kiris_en_max, tol, 1e-12)
-            cx, cy = math.floor((midpoint[0] - origin_x) / cell), math.floor((midpoint[1] - origin_y) / cell)
-            nearby = set()
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    nearby.update(peer_midpoint_grid.get((gx, gy), ()))
-            layer_index = groups[group_index][2][0]
-            layer = (cizgi_katmanlari[layer_index]
-                     if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
-            peers = []
-            for other in nearby:
-                if other == group_index:
-                    continue
-                other_layer_index = groups[other][2][0]
-                other_layer = (cizgi_katmanlari[other_layer_index]
-                               if cizgi_katmanlari and other_layer_index < len(cizgi_katmanlari) else "")
-                if not layer or layer.casefold() != other_layer.casefold():
-                    continue
-                rel = _eslestirme_relation(durum, groups[group_index], groups[other])
-                if rel is None:
-                    continue
-                peer_u, la, lb, offset, lo, hi = rel
-                if (abs(peer_u[0] * u[1] - peer_u[1] * u[0]) > math.sin(math.radians(.25))
-                        or not en_min <= abs(offset) <= en_max):
-                    continue
-                overlap = min(la, hi) - max(0.0, lo)
-                if overlap >= .8 * max(la, lb):
-                    peers.append(other)
-            return peers
-
-        # A common source label keeps separately pairable beam spans apart
-        # (for example, both sides of a beam-to-beam T joint). If neither
-        # fragment has its own parallel rail, the label alone is not enough
-        # to reject a boundary continuation; transverse topology must still
-        # independently support it in t_birlesiminde_sinir_devami().
-        if same_label_pair and (local_peer_groups(first_index) or local_peer_groups(second_index)):
-            return True
-
-        first_peers, second_peers = local_peer_groups(first_index), local_peer_groups(second_index)
-        if len(first_peers) != 1 or len(second_peers) != 1 or first_peers[0] == second_peers[0]:
-            return False
-        peer_first_ids, peer_second_ids = local_ids(first_peers[0]), local_ids(second_peers[0])
-        return bool(peer_first_ids and peer_second_ids and peer_first_ids.isdisjoint(peer_second_ids))
-
     durum.witness_grid_state = {}
-
-    def witness_groups_near(point, reach):
-        """Indices of groups whose bounding box comes within reach of point."""
-        ayar = durum.ayar
-        groups = durum.groups
-        tol = durum.tol
-        witness_grid_state = durum.witness_grid_state
-        if witness_grid_state.get("groups") is not groups:
-            witness_grid_state.clear()
-            cell = max(4.0 * ayar.kiris_en_max, 4.0 * tol, 1e-12)
-            grid, wide, boxes = {}, [], []
-            for index, (a, b, _) in enumerate(groups):
-                box = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
-                boxes.append(box)
-                if not all(math.isfinite(value / cell) for value in box):
-                    wide.append(index)
-                    continue
-                gx0, gy0 = math.floor(box[0] / cell), math.floor(box[1] / cell)
-                gx1, gy1 = math.floor(box[2] / cell), math.floor(box[3] / cell)
-                if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
-                    wide.append(index)
-                    continue
-                for gx in range(gx0, gx1 + 1):
-                    for gy in range(gy0, gy1 + 1):
-                        grid.setdefault((gx, gy), []).append(index)
-            witness_grid_state.update(groups=groups, cell=cell, grid=grid, wide=wide, boxes=boxes)
-        cell, grid, boxes = witness_grid_state["cell"], witness_grid_state["grid"], witness_grid_state["boxes"]
-        margin = reach + 1e-9 * max(abs(point[0]), abs(point[1]), 1.0)
-        x0, y0, x1, y1 = point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
-        found = set(witness_grid_state["wide"])
-        # A query spanning many cells (huge coordinates) or a non-finite one
-        # scans all boxes; the box test below gives the same answer.
-        if not all(math.isfinite(value / cell) for value in (x0, y0, x1, y1)) or (
-                (math.floor(x1 / cell) - math.floor(x0 / cell) + 1)
-                * (math.floor(y1 / cell) - math.floor(y0 / cell) + 1) > 4096):
-            found = set(range(len(boxes)))
-        else:
-            for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
-                for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
-                    found.update(grid.get((gx, gy), ()))
-        return sorted(index for index in found
-                      if boxes[index][0] <= x1 and boxes[index][2] >= x0
-                      and boxes[index][1] <= y1 and boxes[index][3] >= y0)
-
-    def section_supported_fragment_continuation(first_index, second_index):
-        """Join a short collinear interruption only when a labelled rail pair proves it.
-
-        This is deliberately stricter than a generic distance merge: the two
-        fragments must lie on one boundary, a second parallel source rail must
-        cover their combined span at a legal section width, and one local
-        section label must agree with that width and corridor.
-        """
-        ayar = durum.ayar
-        cizgi_katmanlari = durum.cizgi_katmanlari
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        groups = durum.groups
-        tol = durum.tol
-        en_min = durum.en_min
-        en_max = durum.en_max
-        if not (kaynak_kiris_etiketleri and cizgi_katmanlari):
-            return False
-        first, second = groups[first_index], groups[second_index]
-        first_layer_index, second_layer_index = first[2][0], second[2][0]
-        first_layer = cizgi_katmanlari[first_layer_index]
-        if not first_layer or first_layer.casefold() != cizgi_katmanlari[second_layer_index].casefold():
-            return False
-        rel_fragments = _eslestirme_relation(durum, first, second, allow_fragment_direction_tolerance=True)
-        if rel_fragments is None:
-            return False
-        u, first_length, _, offset, lo, hi = rel_fragments
-        if abs(offset) > tol:
-            return False
-        gap = max(lo - first_length, -hi, 0.0)
-        overlap = min(first_length, hi) - max(0.0, lo)
-        if not tol < gap <= en_max or overlap > tol:
-            return False
-
-        p = first[0]
-        normal = (-u[1], u[0])
-        fragment_stations = [
-            (point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-            for group in (first, second) for point in group[:2]
-        ]
-        span_low, span_high = min(fragment_stations), max(fragment_stations)
-        span_length = span_high - span_low
-        if span_length <= tol:
-            return False
-
-        witnesses = set()
-        # Every call scanned every group (G02: 64 764 calls, 55 s). A witness
-        # covers the span to within tol and both of its endpoints lie within
-        # kiris_en_max + tol / 2 of the fragment line, so it passes within
-        # kiris_en_max + 2 * tol of the span's first point. Only groups whose
-        # box reaches that neighbourhood are tested; the exact tests below
-        # are unchanged and the witness count does not depend on order.
-        start_point = (p[0] + u[0] * span_low, p[1] + u[1] * span_low)
-        for other_index in witness_groups_near(start_point, ayar.kiris_en_max + 3 * tol):
-            other = groups[other_index]
-            if other_index in (first_index, second_index):
-                continue
-            other_layer_index = other[2][0]
-            if (other_layer_index >= len(cizgi_katmanlari)
-                    or cizgi_katmanlari[other_layer_index].casefold() != first_layer.casefold()):
-                continue
-            first_rel = _eslestirme_relation(durum, first, other, allow_fragment_direction_tolerance=True)
-            second_rel = _eslestirme_relation(durum, second, other, allow_fragment_direction_tolerance=True)
-            if first_rel is None or second_rel is None:
-                continue
-            if not (en_min <= abs(first_rel[3]) <= en_max
-                    and en_min <= abs(second_rel[3]) <= en_max
-                    and abs(abs(first_rel[3]) - abs(second_rel[3])) <= tol):
-                continue
-            other_u, other_length = _eslestirme_geometry(other[0], other[1])
-            if other_u is None:
-                continue
-            other_stations = [
-                (point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-                for point in other[:2]
-            ]
-            other_low, other_high = min(other_stations), max(other_stations)
-            covered = max(0.0, min(span_high, other_high) - max(span_low, other_low))
-            if covered < span_length - tol:
-                continue
-
-            # Test the label against the complete fragment envelope, not each
-            # short fragment separately. Text may sit beside the beam end that
-            # caused the CAD boundary to be broken.
-            width = (abs(first_rel[3]) + abs(second_rel[3])) / 2.0
-            identities = set()
-            # The label may sit anywhere along the witness rail, which spans
-            # the whole member: a ribbed slab breaks one boundary at every
-            # rib (P001), so most gaps lie far from the label. The rail must
-            # still carry exactly one section identity, so a rail running
-            # through two labelled members never bridges a gap. The text body
-            # centre is tried as well as the baseline insertion point.
-            rail_low, rail_high = min(span_low, other_low), max(span_high, other_high)
-            for label in kaynak_kiris_etiketleri:
-                if str(label.get("layer", "")).casefold() != first_layer.casefold():
-                    continue
-                try:
-                    anchors = [tuple(float(value) for value in label.get("wcs", ()))]
-                    if label.get("wcs_orta") is not None:
-                        anchors.append(tuple(float(value) for value in label["wcs_orta"]))
-                    dimensions = label.get("section_dimensions_ham") or (
-                        label.get("section_width_ham", 0.0),
-                    )
-                    section_widths = [float(value) for value in dimensions if value is not None]
-                    height = max(0.0, float(label.get("height", 0.0) or 0.0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if (not section_widths
-                        or min(abs(section_width - width) for section_width in section_widths) > tol):
-                    continue
-                corridor = max(height / 2.0, tol)
-                for point in anchors:
-                    if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]):
-                        continue
-                    delta = (point[0] - p[0], point[1] - p[1])
-                    station = delta[0] * u[0] + delta[1] * u[1]
-                    lateral = delta[0] * normal[0] + delta[1] * normal[1]
-                    if (rail_low - width <= station <= rail_high + width
-                            and abs(lateral - first_rel[3] / 2.0) <= corridor):
-                        identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-                        break
-            if len(identities) == 1:
-                witnesses.add(other_index)
-        return len(witnesses) == 1
 
     # The gap search is spatially bounded by the largest admissible physical
     # beam width. Exact angle, offset and topology checks above decide merges.
@@ -1019,9 +1023,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if candidate_index % 128 == 0:
             check_cancel()
         if (find(i) != find(j)
-                and not ayri_kiris_etiketi_olan_parcalar(i, j)
-                and (t_birlesiminde_sinir_devami(i, j)
-                     or section_supported_fragment_continuation(i, j))):
+                and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)
+                and (_eslestirme_t_birlesiminde_sinir_devami(durum, i, j)
+                     or _eslestirme_section_supported_fragment_continuation(durum, i, j))):
             union(i, j)
 
     # A gap bridged above may hold another collinear piece of the same
@@ -1132,7 +1136,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                         and overlap < min(length_a, length_b) - durum.tol
                     )
                     if (coincident and (shared_endpoint or joint_overlap)
-                            and not ayri_kiris_etiketi_olan_parcalar(i, j)):
+                            and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)):
                         union(i, j)
             continue
         if abs(d) > durum.tol or gap > durum.tol:
@@ -1538,7 +1542,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     if durum.kaynak_kiris_etiketleri and durum.cizgi_katmanlari:
         _shared_rail_pairs(durum.groups, durum.handles, durum.analysis_handles, paired, axes, sources,
                            analysis_sources, durum, durum.ayar, durum.tol, durum.cizgi_katmanlari,
-                           durum.kaynak_kiris_etiketleri, witness_groups_near)
+                           durum.kaynak_kiris_etiketleri)
     remaining=[g for i,g in enumerate(durum.groups) if i not in paired]
     if _olcum is not None:
         _olcum["kirs_eslestirme_s"] = time.perf_counter() - pair_started
@@ -1548,7 +1552,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
 
 def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
-                       analysis_sources, durum, ayar, tol, layers, labels, near):
+                       analysis_sources, durum, ayar, tol, layers, labels):
     """Pair an unpaired boundary with the free span of a shared rail (docs §40).
 
     Narrow on purpose: same layer, parallel at a legal beam width, the group
@@ -1614,7 +1618,7 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
         middle = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
         # A rail covering 80 % of the group covers its middle, so it passes
         # within one beam width of that point: only those groups are tried.
-        for r in near(middle, ayar.kiris_en_max + 3 * tol):
+        for r in _eslestirme_witness_groups_near(durum, middle, ayar.kiris_en_max + 3 * tol):
             if r == g or layer_of(r) != layer:
                 continue
             got = stations_on(r, g)
