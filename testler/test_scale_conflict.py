@@ -6,14 +6,29 @@ from pafta.etiket_olcek import etiket_olcek_onerisi, kalibrasyon_referanslari
 
 @pytest.mark.parametrize('kind', ['pline', 'hatch', 'line'])
 @pytest.mark.parametrize('layer', ['COLUMN', 'COLUMN_DET3', 'PENC3'])
-@pytest.mark.parametrize('count', [11, 100])
+@pytest.mark.parametrize('count', [11, 20])
 def test_strong_minority_is_not_outvoted(kind, layer, count):
+    # Five positions against at most twenty: a quarter or more of the leader.
     result = etiket_olcek_onerisi(scenario(kind=kind, layer=layer, count=count))
     assert result.durum == 'CELISKILI'
     assert result.cm_per_birim is None
     assert any(scale == 5000 and n == 5 for _, scale, n in result.rakip)
     with pytest.raises(ValueError):
         kalibrasyon_referanslari(result)
+
+
+@pytest.mark.parametrize('kind', ['pline', 'hatch', 'line'])
+@pytest.mark.parametrize('layer', ['COLUMN', 'COLUMN_DET3', 'PENC3'])
+@pytest.mark.parametrize('count', [21, 100])
+def test_small_second_group_travels_with_the_suggestion(kind, layer, count):
+    # Below a quarter of the leader the second scale no longer withdraws the
+    # suggestion (real sheets carry details next to the plan, docs §67); it
+    # is reported with it.
+    result = etiket_olcek_onerisi(scenario(kind=kind, layer=layer, count=count))
+    assert result.durum == 'ONERI'
+    assert result.cm_per_birim == 2500
+    assert any(scale == 5000 and n == 5 for _, scale, n in result.rakip)
+    assert kalibrasyon_referanslari(result)
 
 
 @pytest.mark.parametrize('kind', ['pline', 'hatch', 'line'])
