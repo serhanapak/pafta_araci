@@ -22,6 +22,19 @@ from pafta.ortak import (
 )
 from pafta.dil import _m, _mf
 from pafta.donusum import referans_gecerli as _referans_gecerli
+from pafta import blok_gezgini as _bg
+
+# Block references are walked by the shared walker: every definition under a
+# reference (no depth limit, as before), invisible entities included, a
+# clipped reference left unopened, every reference announced so that the
+# reader applies its own rules to it (region, axis-layer content, scale).
+_GEZGIN = _bg.Politika(
+    azami_derinlik=10 ** 9, gorunmezleri_atla=False, kirpilmisi_atla=True, referanslari_bildir=True,
+    turler=frozenset({"LINE", "CIRCLE", "TEXT", "MTEXT", "LWPOLYLINE", "POLYLINE", "ARC", "SPLINE", "HATCH"}))
+
+
+class _GezginUyusmazligi(Exception):
+    """The walker and the reader's own expansion would not open the same references."""
 
 
 @dataclass
@@ -710,6 +723,252 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 directions.append(angle)
         return {handle for handle, _ in radial} if len(directions) >= 3 else set()
 
+    def nested_reference(e, layer, matrices, context, insert_chain, placement_id, insert_ancestry, open_cell):
+        """Decide whether a reference met inside a layout is opened and hand over its cells.
+
+        ``open_cell(index, block, matrices, layer, context, chain, placement, symbol_lines, ancestry)``
+        receives every cell of the reference in order.
+        """
+        in_region = region_intersects(e, matrices)
+        if in_region is False:
+            return
+        if in_region is None:
+            warning(
+                "AKS_BOLGE_KAPSAMI_BELIRSIZ",
+                _m("İç içe INSERT'in analiz bölgesiyle ilişkisi hesaplanamadı; geometri dışlandı."),
+                e.dxf.handle,
+                insert_zinciri=list(insert_chain) + [e.dxf.handle],
+                yerlesim_kimligi=placement_id,
+            )
+            return
+        # The modelspace traversal is only for native model entities;
+        # top-level INSERTs are expanded once by the dedicated pass
+        # below so their provenance context is not duplicated.
+        if context[0] == "MODELSPACE":
+            return
+        contains_axis_layer = block_has_selected_geometry(e.dxf.name, layer)
+        if layer.upper() not in selected and not contains_axis_layer:
+            return
+        block_name = str(e.dxf.name)
+        nested_chain = tuple(insert_chain) + (str(e.dxf.get("handle", "")),)
+        if block_name in insert_ancestry:
+            if e.dxf.handle not in reported_nested:
+                reported_nested.add(e.dxf.handle)
+                warning("AKS_INSERT_DONGUSU", _m("Döngüsel INSERT zinciri güvenli biçimde sonlandırıldı."),
+                        e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
+            return
+        try:
+            from ezdxf.xclip import XClip
+            if XClip(e).has_clipping_path:
+                warning("AKS_XCLIP_DESTEKLENMIYOR",
+                        _m("XCLIP içeren INSERT aks geometrisi güvenle çözümlenemedi."),
+                        e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
+                return
+        except (AttributeError, ValueError):
+            warning("AKS_XCLIP_DURUMU_BELIRSIZ",
+                    _m("INSERT kırpma durumu belirlenemedi; iç aks geometrisi dışlandı."),
+                    e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
+            return
+        try:
+            block = doc.blocks.get(block_name)
+            scales = (float(e.dxf.get("xscale", 1)), float(e.dxf.get("yscale", 1)),
+                      float(e.dxf.get("zscale", 1)))
+            if block is None or not all(math.isfinite(value) and abs(value) >= 1e-12
+                                        for value in scales):
+                raise ValueError(_m("missing block or invalid scale"))
+            placements = list(e.multi_insert()) if e.mcount > 1 else [e]
+            for placement_index, placement in enumerate(placements):
+                placement_suffix = f"{e.dxf.handle}:{placement_index}"
+                child_placement = f"{placement_id}/{placement_suffix}" if placement_id else placement_suffix
+                open_cell(placement_index, block, tuple(matrices) + (placement.matrix44(),), layer,
+                          context, nested_chain, child_placement,
+                          balloon_symbol_line_handles(block, layer),
+                          insert_ancestry + (block_name,))
+        except _GezginUyusmazligi:
+            raise
+        except Exception as exc:
+            warning("AKS_NESTED_INSERT_OKUNAMADI",
+                    _m("Nested INSERT dönüşümü çözümlenemedi; kaynak nesne aday olarak dışlandı."),
+                    e.dxf.get("handle"), insert_zinciri=list(nested_chain),
+                    blok=block_name, hata_turu=type(exc).__name__)
+
+    def collect_entity(e, typ, layer, matrices, context, insert_chain, placement_id, symbol_line_handles):
+        """Read one entity that is not a block reference (model space or a block definition)."""
+        if typ not in ("LINE", "CIRCLE", "TEXT", "MTEXT"):
+            if layer.upper() in selected and typ in ("LWPOLYLINE", "POLYLINE", "ARC", "SPLINE", "HATCH"):
+                in_region = region_intersects(e, matrices)
+                if in_region is False:
+                    return
+                if in_region is None:
+                    warning(
+                        "AKS_BOLGE_KAPSAMI_BELIRSIZ",
+                        _m("Desteklenmeyen aks katmanı geometrisinin analiz bölgesiyle ilişkisi hesaplanamadı."),
+                        e.dxf.get("handle"),
+                        kaynak_tur=typ,
+                        kaynak_katman=layer.upper(),
+                        insert_zinciri=list(insert_chain),
+                        yerlesim_kimligi=placement_id,
+                    )
+                    return
+                geometry_candidates.append({
+                    "durum": "AKS_GEOMETRISI_TURU_DESTEKLENMIYOR",
+                    "kaynak_handle": e.dxf.get("handle"),
+                    "kaynak_tur": typ,
+                    "kaynak_katman": layer.upper(),
+                    "kaynak_insert_handle": insert_chain[-1] if insert_chain else "",
+                    "insert_zinciri": list(insert_chain),
+                    "yerlesim_kimligi": placement_id,
+                })
+                warning(
+                    "AKS_GEOMETRISI_TURU_DESTEKLENMIYOR",
+                    _m("Seçili aks katmanındaki çizgi dışı geometri aks olarak yorumlanmadı."),
+                    e.dxf.get("handle"), kaynak_tur=typ, kaynak_katman=layer.upper(),
+                    insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id,
+                )
+            return
+        if isaretli_mi(e, etiket=ISARET_AKS):
+            return
+        handle = str(e.dxf.get("handle", ""))
+        if layer.upper() in selected and handle in section_marker_handles:
+            marker = section_markers_by_handle[handle]
+            geometry_candidates.append({
+                "durum": "KESIT_YONU_SEMBOLU_ADAYI",
+                "kaynak_handle": handle,
+                "kaynak_tur": typ,
+                "kaynak_katman": layer.upper(),
+                "sembol_kaynak_handleleri": list(marker["source_handles"]),
+                "etiket_handle": marker["label_handle"],
+                "etiket": marker["label"],
+                "tepe_wcs_ham": list(marker["vertex_wcs_raw"]),
+                "kanit": list(marker["evidence"]),
+                "kaynak_aksi_degil": True,
+                "geometri_kaynakta_korundu": True,
+                "insan_tarafindan_dogrulandi": False,
+            })
+            return
+        if typ == "LINE":
+            if e.dxf.get("handle") in symbol_line_handles:
+                geometry_candidates.append({
+                    "durum": "AKS_BALON_ISARET_CIZGISI",
+                    "kaynak_handle": e.dxf.get("handle"),
+                    "kaynak_tur": typ,
+                    "kaynak_katman": layer.upper(),
+                    "kaynak_insert_handle": insert_chain[-1] if insert_chain else "",
+                    "insert_zinciri": list(insert_chain),
+                    "yerlesim_kimligi": placement_id,
+                })
+                return
+            if layer.upper() not in selected | context_selected:
+                return
+            a, b = apply_matrices(e.dxf.start, matrices), apply_matrices(e.dxf.end, matrices)
+            if not all(math.isfinite(c) for p in (a, b) for c in p):
+                warning("AKS_KOORDINAT_GECERSIZ", _m("Seçili aks LINE koordinatları sonlu değil; geometri dışlandı."), e.dxf.handle, kaynak_katman=layer.upper(), insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id)
+                return
+            bx0, by0, bx1, by1 = read_region if read_region is not None else (
+                -math.inf, -math.inf, math.inf, math.inf
+            )
+            if not (max(a.x, b.x) < bx0 or min(a.x, b.x) > bx1
+                    or max(a.y, b.y) < by0 or min(a.y, b.y) > by1):
+                context_line_edges.append({
+                    "a": [float(a.x), float(a.y)], "b": [float(b.x), float(b.y)],
+                    "handle": str(e.dxf.get("handle", "")), "layer": layer.upper(),
+                    "context": context, "insert_chain": tuple(insert_chain),
+                    "placement_id": placement_id,
+                })
+            if bolge is not None:
+                xmin, ymin, xmax, ymax = bolge
+                if (max(a.x, b.x) < xmin or min(a.x, b.x) > xmax
+                        or max(a.y, b.y) < ymin or min(a.y, b.y) > ymax):
+                    if baglamsal_bolge is not None:
+                        bx0, by0, bx1, by1 = baglamsal_bolge
+                        context_overlap = not (
+                            max(a.x, b.x) < bx0 or min(a.x, b.x) > bx1
+                            or max(a.y, b.y) < by0 or min(a.y, b.y) > by1
+                        )
+                        dx, dy = b.x-a.x, b.y-a.y
+                        length = math.hypot(dx, dy)
+                        region_span = (ymax-ymin) if abs(dy) >= abs(dx) else (xmax-xmin)
+                        overlap_span = max(
+                            0.0,
+                            min(max(a.y, b.y), ymax)-max(min(a.y, b.y), ymin)
+                            if abs(dy) >= abs(dx)
+                            else min(max(a.x, b.x), xmax)-max(min(a.x, b.x), xmin),
+                        )
+                        if (context_overlap and length > 0 and region_span > 0
+                                and overlap_span / region_span >= 0.5
+                                and not isaretli_mi(e, etiket=ISARET_AKS)):
+                            outside_region_lines.append((e, (a.x, a.y), (b.x, b.y), layer.upper()))
+                    return
+            # Other structural roles may contribute only an out-of-region
+            # context candidate. Their in-region lines are not promoted to
+            # source axes unless the user or automatic role selector also
+            # selected that layer for AKS.
+            if layer.upper() not in selected:
+                return
+            dx, dy = b.x - a.x, b.y - a.y
+            if abs(dx) <= max(abs(dy) * 1e-9, 1e-9) and abs(dy) > 1e-9:
+                segments.append(("D", (a.x+b.x)/2, min(a.y,b.y), max(a.y,b.y),
+                                 context, layer.upper(), e.dxf.handle, insert_chain, placement_id))
+            elif abs(dy) <= max(abs(dx) * 1e-9, 1e-9) and abs(dx) > 1e-9:
+                segments.append(("Y", (a.y+b.y)/2, min(a.x,b.x), max(a.x,b.x),
+                                 context, layer.upper(), e.dxf.handle, insert_chain, placement_id))
+            elif math.hypot(dx, dy) > 1e-9:
+                record = {
+                    "durum": "EGLI_LINE_DESTEKLENMIYOR",
+                    "kaynak_handle": e.dxf.handle,
+                    "kaynak_katman": layer.upper(),
+                    "baslangic_wcs": [a.x, a.y, a.z],
+                    "bitis_wcs": [b.x, b.y, b.z],
+                    "uzunluk_xy_ham": math.hypot(dx, dy),
+                    "aci_derece": math.degrees(math.atan2(dy, dx)) % 180,
+                    "kaynak_insert_handle": insert_chain[-1] if insert_chain else "",
+                    "insert_zinciri": list(insert_chain),
+                    "yerlesim_kimligi": placement_id,
+                }
+                geometry_candidates.append(record)
+                warning(
+                    "AKS_EGIK_GEOMETRI_DESTEKLENMIYOR",
+                    _m("Seçili katmandaki eğik LINE aks olarak sınıflandırılmadı."),
+                    e.dxf.handle,
+                    baslangic_wcs=record["baslangic_wcs"],
+                    bitis_wcs=record["bitis_wcs"],
+                    kaynak_insert_handle=record["kaynak_insert_handle"],
+                    yerlesim_kimligi=placement_id,
+                )
+            else:
+                warning(
+                    "AKS_LINE_DEJENER",
+                    _m("Sıfıra yakın uzunluktaki aks katmanı LINE nesnesi dışlandı."),
+                    e.dxf.handle,
+                    kaynak_katman=layer.upper(),
+                    insert_zinciri=list(insert_chain),
+                    yerlesim_kimligi=placement_id,
+                )
+        elif typ == "CIRCLE":
+            center = apply_matrices(e.ocs().to_wcs(e.dxf.center), matrices)
+            pts = [apply_matrices(p, matrices) for p in e.vertices((0, 90, 180, 270))]
+            lengths = [math.dist((p.x,p.y,p.z),(center.x,center.y,center.z)) for p in pts]
+            if all(math.isfinite(v) for v in (center.x,center.y,center.z,*lengths)) and min(lengths) > 0 and max(lengths)-min(lengths) <= max(lengths)*1e-8 and max(abs(p.z-center.z) for p in pts) <= max(lengths)*1e-8:
+                balloons.append((center.x, center.y, sum(lengths)/4, context,
+                                 layer.upper(), e.dxf.handle, insert_chain, placement_id,
+                                 bool(symbol_line_handles)))
+        else:
+            if typ == "TEXT":
+                value = e.dxf.text.strip()
+                _, pt, _ = e.get_placement()
+                pt = e.ocs().to_wcs(pt)
+            else:
+                value = e.plain_text().strip()
+                pt = e.ocs().to_wcs(e.dxf.insert)
+            if not _is_axis_label(value):
+                return
+            p = apply_matrices(pt, matrices)
+            if all(math.isfinite(v) for v in (p.x,p.y,p.z)):
+                texts.append((p.x,p.y,value,context,layer.upper(),e.dxf.handle,
+                              insert_chain,placement_id))
+                key = (context, tuple(insert_chain), placement_id, str(e.dxf.handle))
+                text_footprints[key] = _text_wcs_bounds(e, matrices, (p.x, p.y))
+
     def collect(layout, matrices, inherited, context, insert_chain=(), placement_id="",
                 symbol_line_handles=None, insert_ancestry=()):
         symbol_line_handles = symbol_line_handles or set()
@@ -719,241 +978,142 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             typ = e.dxftype()
             layer = inherited if e.dxf.layer.upper() == "0" and inherited else e.dxf.layer
             if typ == "INSERT":
-                in_region = region_intersects(e, matrices)
-                if in_region is False:
-                    continue
-                if in_region is None:
-                    warning(
-                        "AKS_BOLGE_KAPSAMI_BELIRSIZ",
-                        _m("İç içe INSERT'in analiz bölgesiyle ilişkisi hesaplanamadı; geometri dışlandı."),
-                        e.dxf.handle,
-                        insert_zinciri=list(insert_chain) + [e.dxf.handle],
-                        yerlesim_kimligi=placement_id,
-                    )
-                    continue
-                # The modelspace traversal is only for native model entities;
-                # top-level INSERTs are expanded once by the dedicated pass
-                # below so their provenance context is not duplicated.
-                if context[0] == "MODELSPACE":
-                    continue
-                contains_axis_layer = block_has_selected_geometry(e.dxf.name, layer)
-                if layer.upper() not in selected and not contains_axis_layer:
-                    continue
-                block_name = str(e.dxf.name)
-                nested_chain = tuple(insert_chain) + (str(e.dxf.get("handle", "")),)
-                if block_name in insert_ancestry:
-                    if e.dxf.handle not in reported_nested:
-                        reported_nested.add(e.dxf.handle)
-                        warning("AKS_INSERT_DONGUSU", _m("Döngüsel INSERT zinciri güvenli biçimde sonlandırıldı."),
-                                e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
-                    continue
-                try:
-                    from ezdxf.xclip import XClip
-                    if XClip(e).has_clipping_path:
-                        warning("AKS_XCLIP_DESTEKLENMIYOR",
-                                _m("XCLIP içeren INSERT aks geometrisi güvenle çözümlenemedi."),
-                                e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
-                        continue
-                except (AttributeError, ValueError):
-                    warning("AKS_XCLIP_DURUMU_BELIRSIZ",
-                            _m("INSERT kırpma durumu belirlenemedi; iç aks geometrisi dışlandı."),
-                            e.dxf.handle, insert_zinciri=list(nested_chain), blok=block_name)
-                    continue
-                try:
-                    block = doc.blocks.get(block_name)
-                    scales = (float(e.dxf.get("xscale", 1)), float(e.dxf.get("yscale", 1)),
-                              float(e.dxf.get("zscale", 1)))
-                    if block is None or not all(math.isfinite(value) and abs(value) >= 1e-12
-                                                for value in scales):
-                        raise ValueError(_m("missing block or invalid scale"))
-                    placements = list(e.multi_insert()) if e.mcount > 1 else [e]
-                    for placement_index, placement in enumerate(placements):
-                        placement_suffix = f"{e.dxf.handle}:{placement_index}"
-                        child_placement = f"{placement_id}/{placement_suffix}" if placement_id else placement_suffix
-                        collect(block, tuple(matrices) + (placement.matrix44(),), layer,
-                                context, nested_chain, child_placement,
-                                balloon_symbol_line_handles(block, layer),
-                                insert_ancestry + (block_name,))
-                except Exception as exc:
-                    warning("AKS_NESTED_INSERT_OKUNAMADI",
-                            _m("Nested INSERT dönüşümü çözümlenemedi; kaynak nesne aday olarak dışlandı."),
-                            e.dxf.get("handle"), insert_zinciri=list(nested_chain),
-                            blok=block_name, hata_turu=type(exc).__name__)
+                nested_reference(e, layer, matrices, context, insert_chain, placement_id, insert_ancestry,
+                                 lambda _index, *cell: collect(*cell))
                 continue
-            if typ not in ("LINE", "CIRCLE", "TEXT", "MTEXT"):
-                if layer.upper() in selected and typ in ("LWPOLYLINE", "POLYLINE", "ARC", "SPLINE", "HATCH"):
-                    in_region = region_intersects(e, matrices)
-                    if in_region is False:
-                        continue
-                    if in_region is None:
-                        warning(
-                            "AKS_BOLGE_KAPSAMI_BELIRSIZ",
-                            _m("Desteklenmeyen aks katmanı geometrisinin analiz bölgesiyle ilişkisi hesaplanamadı."),
-                            e.dxf.get("handle"),
-                            kaynak_tur=typ,
-                            kaynak_katman=layer.upper(),
-                            insert_zinciri=list(insert_chain),
-                            yerlesim_kimligi=placement_id,
-                        )
-                        continue
-                    geometry_candidates.append({
-                        "durum": "AKS_GEOMETRISI_TURU_DESTEKLENMIYOR",
-                        "kaynak_handle": e.dxf.get("handle"),
-                        "kaynak_tur": typ,
-                        "kaynak_katman": layer.upper(),
-                        "kaynak_insert_handle": insert_chain[-1] if insert_chain else "",
-                        "insert_zinciri": list(insert_chain),
-                        "yerlesim_kimligi": placement_id,
-                    })
-                    warning(
-                        "AKS_GEOMETRISI_TURU_DESTEKLENMIYOR",
-                        _m("Seçili aks katmanındaki çizgi dışı geometri aks olarak yorumlanmadı."),
-                        e.dxf.get("handle"), kaynak_tur=typ, kaynak_katman=layer.upper(),
-                        insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id,
-                    )
-                continue
-            if isaretli_mi(e, etiket=ISARET_AKS):
-                continue
-            handle = str(e.dxf.get("handle", ""))
-            if layer.upper() in selected and handle in section_marker_handles:
-                marker = section_markers_by_handle[handle]
-                geometry_candidates.append({
-                    "durum": "KESIT_YONU_SEMBOLU_ADAYI",
-                    "kaynak_handle": handle,
-                    "kaynak_tur": typ,
-                    "kaynak_katman": layer.upper(),
-                    "sembol_kaynak_handleleri": list(marker["source_handles"]),
-                    "etiket_handle": marker["label_handle"],
-                    "etiket": marker["label"],
-                    "tepe_wcs_ham": list(marker["vertex_wcs_raw"]),
-                    "kanit": list(marker["evidence"]),
-                    "kaynak_aksi_degil": True,
-                    "geometri_kaynakta_korundu": True,
-                    "insan_tarafindan_dogrulandi": False,
-                })
-                continue
-            if typ == "LINE":
-                if e.dxf.get("handle") in symbol_line_handles:
-                    geometry_candidates.append({
-                        "durum": "AKS_BALON_ISARET_CIZGISI",
-                        "kaynak_handle": e.dxf.get("handle"),
-                        "kaynak_tur": typ,
-                        "kaynak_katman": layer.upper(),
-                        "kaynak_insert_handle": insert_chain[-1] if insert_chain else "",
-                        "insert_zinciri": list(insert_chain),
-                        "yerlesim_kimligi": placement_id,
-                    })
+            collect_entity(e, typ, layer, matrices, context, insert_chain, placement_id, symbol_line_handles)
+
+    own_entity_blocks = {}
+
+    def own_entities(name):
+        """True when no entity of the block is a copy that still names another
+        entity as its source (the walker would report that entity instead)."""
+        if name not in own_entity_blocks:
+            block = doc.blocks.get(name)
+            own_entity_blocks[name] = block is not None and all(
+                getattr(child, "source_of_copy", None) is None for child in block)
+        return own_entity_blocks[name]
+
+    def walker_events(ins):
+        """Walker events of one top-level reference, or None when the reader's
+        own expansion must read it.
+
+        The walker supplies which entities lie under the reference, in drawing
+        order, with their effective layer, reference chain and array cell. It
+        is used only where that is certain to be what ``collect`` would visit:
+        * every reference on every path has equal scale factors (under unequal
+          factors the walker hands over pieces or ellipses instead of the
+          source entity and loses an outline it cannot split);
+        * no block on the path holds copies that still name their source;
+        * the walker opened every reference it met, except clipped ones (its
+          validity and cycle rules are not the ones this reader applies below
+          the top level; where they would decide, ``collect`` decides).
+        """
+        if ins.doc is not doc:
+            return None
+        try:
+            events = []
+            for event in _bg.blok_yapraklari(ins, _GEZGIN):
+                events.append(event)
+                if isinstance(event, _bg.Kap):
+                    ref = event.nesne
+                    factors = [abs(float(ref.dxf.get(name, 1.0))) for name in ("xscale", "yscale", "zscale")]
+                    if (not (factors[0] == factors[1] == factors[2])
+                            or event.kaynak_handle != str(ref.dxf.get("handle", ""))
+                            or not own_entities(str(ref.dxf.name))):
+                        return None
+                elif isinstance(event, _bg.Atlanan):
+                    if event.tur == "INSERT":
+                        if event.neden != "xclip_desteklenmiyor":
+                            return None
+                    elif event.nesne is None:
+                        return None
+                elif not event.tekduze or getattr(event.nesne, "source_of_copy", None) is None:
+                    return None
+        except Exception:  # noqa: BLE001 - whatever the walker cannot read stays with ``collect``
+            return None
+        return events
+
+    def walker_collect(ins, block, symbol_line_handles):
+        """Read one top-level reference through the shared walker.
+
+        Returns False, with nothing recorded, when the reference has to be read
+        by ``collect``. Coordinates are still computed from the source entity
+        and the stack of reference matrices, one matrix per level, exactly as
+        ``collect`` does: the product the walker accumulates differs from the
+        level-by-level result in the last bits.
+        """
+        events = walker_events(ins)
+        if events is None:
+            return False
+        lists = (segments, geometry_candidates, balloons, texts, context_line_edges, findings,
+                 outside_region_lines)
+        sizes = [len(items) for items in lists]
+        footprint_count = len(text_footprints)
+        top = str(ins.dxf.handle)
+        opened = {}     # (reference chain, array cells) -> how the content of that cell is read
+
+        def open_top():
+            placements = list(ins.multi_insert()) if ins.mcount > 1 else [ins]
+            cells = _bg.hucre_matrisleri(ins, _GEZGIN)
+            if cells is None or len(cells) != len(placements):
+                raise _GezginUyusmazligi()
+            for placement_index, ((cell, _), placement) in enumerate(zip(cells, placements)):
+                opened[((top,), (cell,))] = (
+                    (placement.matrix44(),), ins.dxf.layer, ("INSERT", ins.dxf.handle, placement_index),
+                    f"{ins.dxf.handle}:{placement_index}", symbol_line_handles or set(), ())
+
+        def open_nested(event, parent):
+            ref = event.nesne
+            cells = _bg.hucre_matrisleri(ref, _GEZGIN)
+            count = 0
+
+            def open_cell(placement_index, _block, matrices, layer, context, chain, placement_id,
+                          symbol_lines, ancestry):
+                nonlocal count
+                if cells is None or placement_index >= len(cells) or chain != (*event.zincir, event.kaynak_handle):
+                    raise _GezginUyusmazligi()
+                count += 1
+                opened[(chain, (*event.yerlesim, cells[placement_index][0]))] = (
+                    matrices, layer, context, placement_id, symbol_lines or set(), ancestry)
+
+            matrices, _, context, placement_id, _, ancestry = parent
+            if str(ref.dxf.name) in ancestry:
+                raise _GezginUyusmazligi()      # the cycle rule is collect's
+            nested_reference(ref, event.katman, matrices, context, event.zincir, placement_id, ancestry, open_cell)
+            if count and (cells is None or count != len(cells)):
+                raise _GezginUyusmazligi()
+
+        try:
+            for event_index, event in enumerate(events):
+                if event_index % 128 == 0 and iptal_kontrol is not None and iptal_kontrol():
+                    raise AnalizIptalEdildi(_m("Kaynak akslar okunurken analiz iptal edildi"))
+                if isinstance(event, _bg.Kap):
+                    if not event.zincir:
+                        open_top()
+                    else:
+                        parent = opened.get((event.zincir, event.yerlesim))
+                        if parent is not None:
+                            open_nested(event, parent)
                     continue
-                if layer.upper() not in selected | context_selected:
+                if event.tur in ("INSERT", "ATTRIB", "ATTDEF"):
                     continue
-                a, b = apply_matrices(e.dxf.start, matrices), apply_matrices(e.dxf.end, matrices)
-                if not all(math.isfinite(c) for p in (a, b) for c in p):
-                    warning("AKS_KOORDINAT_GECERSIZ", _m("Seçili aks LINE koordinatları sonlu değil; geometri dışlandı."), e.dxf.handle, kaynak_katman=layer.upper(), insert_zinciri=list(insert_chain), yerlesim_kimligi=placement_id)
-                    continue
-                bx0, by0, bx1, by1 = read_region if read_region is not None else (
-                    -math.inf, -math.inf, math.inf, math.inf
-                )
-                if not (max(a.x, b.x) < bx0 or min(a.x, b.x) > bx1
-                        or max(a.y, b.y) < by0 or min(a.y, b.y) > by1):
-                    context_line_edges.append({
-                        "a": [float(a.x), float(a.y)], "b": [float(b.x), float(b.y)],
-                        "handle": str(e.dxf.get("handle", "")), "layer": layer.upper(),
-                        "context": context, "insert_chain": tuple(insert_chain),
-                        "placement_id": placement_id,
-                    })
-                if bolge is not None:
-                    xmin, ymin, xmax, ymax = bolge
-                    if (max(a.x, b.x) < xmin or min(a.x, b.x) > xmax
-                            or max(a.y, b.y) < ymin or min(a.y, b.y) > ymax):
-                        if baglamsal_bolge is not None:
-                            bx0, by0, bx1, by1 = baglamsal_bolge
-                            context_overlap = not (
-                                max(a.x, b.x) < bx0 or min(a.x, b.x) > bx1
-                                or max(a.y, b.y) < by0 or min(a.y, b.y) > by1
-                            )
-                            dx, dy = b.x-a.x, b.y-a.y
-                            length = math.hypot(dx, dy)
-                            region_span = (ymax-ymin) if abs(dy) >= abs(dx) else (xmax-xmin)
-                            overlap_span = max(
-                                0.0,
-                                min(max(a.y, b.y), ymax)-max(min(a.y, b.y), ymin)
-                                if abs(dy) >= abs(dx)
-                                else min(max(a.x, b.x), xmax)-max(min(a.x, b.x), xmin),
-                            )
-                            if (context_overlap and length > 0 and region_span > 0
-                                    and overlap_span / region_span >= 0.5
-                                    and not isaretli_mi(e, etiket=ISARET_AKS)):
-                                outside_region_lines.append((e, (a.x, a.y), (b.x, b.y), layer.upper()))
-                        continue
-                # Other structural roles may contribute only an out-of-region
-                # context candidate. Their in-region lines are not promoted to
-                # source axes unless the user or automatic role selector also
-                # selected that layer for AKS.
-                if layer.upper() not in selected:
-                    continue
-                dx, dy = b.x - a.x, b.y - a.y
-                if abs(dx) <= max(abs(dy) * 1e-9, 1e-9) and abs(dy) > 1e-9:
-                    segments.append(("D", (a.x+b.x)/2, min(a.y,b.y), max(a.y,b.y),
-                                     context, layer.upper(), e.dxf.handle, insert_chain, placement_id))
-                elif abs(dy) <= max(abs(dx) * 1e-9, 1e-9) and abs(dx) > 1e-9:
-                    segments.append(("Y", (a.y+b.y)/2, min(a.x,b.x), max(a.x,b.x),
-                                     context, layer.upper(), e.dxf.handle, insert_chain, placement_id))
-                elif math.hypot(dx, dy) > 1e-9:
-                    record = {
-                        "durum": "EGLI_LINE_DESTEKLENMIYOR",
-                        "kaynak_handle": e.dxf.handle,
-                        "kaynak_katman": layer.upper(),
-                        "baslangic_wcs": [a.x, a.y, a.z],
-                        "bitis_wcs": [b.x, b.y, b.z],
-                        "uzunluk_xy_ham": math.hypot(dx, dy),
-                        "aci_derece": math.degrees(math.atan2(dy, dx)) % 180,
-                        "kaynak_insert_handle": insert_chain[-1] if insert_chain else "",
-                        "insert_zinciri": list(insert_chain),
-                        "yerlesim_kimligi": placement_id,
-                    }
-                    geometry_candidates.append(record)
-                    warning(
-                        "AKS_EGIK_GEOMETRI_DESTEKLENMIYOR",
-                        _m("Seçili katmandaki eğik LINE aks olarak sınıflandırılmadı."),
-                        e.dxf.handle,
-                        baslangic_wcs=record["baslangic_wcs"],
-                        bitis_wcs=record["bitis_wcs"],
-                        kaynak_insert_handle=record["kaynak_insert_handle"],
-                        yerlesim_kimligi=placement_id,
-                    )
-                else:
-                    warning(
-                        "AKS_LINE_DEJENER",
-                        _m("Sıfıra yakın uzunluktaki aks katmanı LINE nesnesi dışlandı."),
-                        e.dxf.handle,
-                        kaynak_katman=layer.upper(),
-                        insert_zinciri=list(insert_chain),
-                        yerlesim_kimligi=placement_id,
-                    )
-            elif typ == "CIRCLE":
-                center = apply_matrices(e.ocs().to_wcs(e.dxf.center), matrices)
-                pts = [apply_matrices(p, matrices) for p in e.vertices((0, 90, 180, 270))]
-                lengths = [math.dist((p.x,p.y,p.z),(center.x,center.y,center.z)) for p in pts]
-                if all(math.isfinite(v) for v in (center.x,center.y,center.z,*lengths)) and min(lengths) > 0 and max(lengths)-min(lengths) <= max(lengths)*1e-8 and max(abs(p.z-center.z) for p in pts) <= max(lengths)*1e-8:
-                    balloons.append((center.x, center.y, sum(lengths)/4, context,
-                                     layer.upper(), e.dxf.handle, insert_chain, placement_id,
-                                     bool(symbol_line_handles)))
-            else:
-                if typ == "TEXT":
-                    value = e.dxf.text.strip()
-                    _, pt, _ = e.get_placement()
-                    pt = e.ocs().to_wcs(pt)
-                else:
-                    value = e.plain_text().strip()
-                    pt = e.ocs().to_wcs(e.dxf.insert)
-                if not _is_axis_label(value):
-                    continue
-                p = apply_matrices(pt, matrices)
-                if all(math.isfinite(v) for v in (p.x,p.y,p.z)):
-                    texts.append((p.x,p.y,value,context,layer.upper(),e.dxf.handle,
-                                  insert_chain,placement_id))
-                    key = (context, tuple(insert_chain), placement_id, str(e.dxf.handle))
-                    text_footprints[key] = _text_wcs_bounds(e, matrices, (p.x, p.y))
+                cell = opened.get((event.zincir, event.yerlesim))
+                if cell is None:
+                    continue    # under a reference the reader does not open
+                source = getattr(event.nesne, "source_of_copy", None) or event.nesne
+                matrices, _, context, placement_id, symbol_lines, _ = cell
+                collect_entity(source, source.dxftype(), event.katman, matrices, context, event.zincir,
+                               placement_id, symbol_lines)
+        except AnalizIptalEdildi:
+            raise
+        except Exception:  # noqa: BLE001 - collect reads the reference instead and raises what it always raised
+            for items, size in zip(lists, sizes):
+                del items[size:]
+            for key in list(text_footprints)[footprint_count:]:
+                del text_footprints[key]
+            return False
+        return True
 
     collect(msp, (Matrix44(),), None, ("MODELSPACE",))
     for insert_index, ins in enumerate(msp.query("INSERT")):
@@ -1020,6 +1180,8 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 detay={"blok": ins.dxf.name, "katman": insert_layer,
                        "balon_cocuk_handlelari": sorted(symbol_line_handles)},
             ))
+        if walker_collect(ins, block, symbol_line_handles):
+            continue
         for placement_index, ref in enumerate(refs):
             placement_id = f"{ins.dxf.handle}:{placement_index}"
             context = ("INSERT", ins.dxf.handle, placement_index)
