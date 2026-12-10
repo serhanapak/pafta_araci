@@ -677,7 +677,9 @@ def kume_oneri_bolgesi(kume, oneri) -> tuple[float, float, float, float]:
     check, as every region is.
     """
     kutu = (kume.xmin, kume.ymin, kume.xmax, kume.ymax)
-    if kume.tur not in ("KARISIK", "DIGER") or not oneri.eslesmeler:
+    # Only where titles of different kinds prove that the cluster holds several
+    # drawings: narrowing a single plan could cut members beyond its outer columns.
+    if kume.tur != "KARISIK" or not oneri.eslesmeler:
         return kutu
     from pafta.plan_bolge import _PAY
     x0 = min(e.xmin for e in oneri.eslesmeler)
