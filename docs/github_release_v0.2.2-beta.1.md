@@ -73,6 +73,14 @@ No accuracy percentage is claimed. Human ground truth exists for two plans.
   separate line can be missed or reported as uncertain.
 - Rows of short parallel lines are reported as uncertain rather than as beams.
 - Wall candidates with a length/thickness ratio just under 6 are uncertain.
+- The automatic scale suggestion from section labels (e.g. "S12 30/60") has
+  three known weaknesses in this build. It does not read columns drawn at an
+  angle, so such a plan gets no suggestion. It does not check for a second
+  drawing scale: when enlarged details or a second plan outnumber the main
+  plan, the scale of the larger group is suggested. Door and window tags
+  written like section sizes ("P9 90/80") can be taken for column labels, and
+  the window layer suggested as the column layer. The suggestion is never
+  applied silently: check it against a dimension you know before accepting.
 - Large sheets can take minutes and several GB of memory.
 - EN 1998-1 profile is experimental; no European ground truth.
 - Unusual DWG content may be reported as unsupported; save as DXF instead.
@@ -166,6 +174,14 @@ Doğruluk yüzdesi verilmez. İnsan işaretlemesi (ground truth) iki plan için 
   olan kirişler kaçabilir ya da belirsiz çıkabilir.
 - Kısa paralel çizgi dizileri kiriş yerine belirsiz olarak raporlanır.
 - Uzunluk/kalınlık oranı 6'nın hemen altındaki perde adayları belirsiz çıkar.
+- Kesit etiketlerinden (ör. "S12 30/60") üretilen otomatik ölçek önerisinin bu
+  sürümde üç bilinen zayıflığı vardır. Açılı çizilmiş kolonları okumaz; böyle
+  bir planda öneri çıkmaz. İkinci bir çizim ölçeğini sınamaz: büyütülmüş
+  detaylar ya da ikinci bir plan ana plandan kalabalıksa kalabalık grubun
+  ölçeği önerilir. Kesit ölçüsü gibi yazılmış kapı/pencere etiketleri
+  ("P9 90/80") kolon etiketi sanılabilir ve pencere katmanı kolon katmanı diye
+  önerilebilir. Öneri kendiliğinden uygulanmaz: kabul etmeden önce bildiğiniz
+  bir ölçüyle karşılaştırın.
 - Büyük paftalar dakikalar sürebilir ve birkaç GB bellek kullanabilir.
 - EN 1998-1 profili deneyseldir; Avrupa için insan işaretlemesi yoktur.
 - Alışılmadık DWG içeriği desteklenmiyor diye raporlanabilir; DXF kaydedin.

@@ -300,6 +300,14 @@ physical checks run only when the unit and the drawing scope are established.
 
 ## Known limitations
 
+- The automatic scale suggestion from section labels (e.g. "S12 30/60") has
+  three known weaknesses in this build. It does not read columns drawn at an
+  angle, so such a plan gets no suggestion. It does not check for a second
+  drawing scale: when enlarged details or a second plan outnumber the main
+  plan, the scale of the larger group is suggested. Door and window tags
+  written like section sizes ("P9 90/80") can be taken for column labels, and
+  the window layer suggested as the column layer. The suggestion is never
+  applied silently: check it against a dimension you know before accepting.
 - H01 and P047 have plan-specific human checks, including beams; the revised
   GT and P047 development use introduce bias. General accuracy is unmeasured.
 - European support is experimental: no hand-checked European sheet exists yet.

@@ -2570,3 +2570,76 @@ Sentetik aileler (§51–§58) ikinci grubu her zaman bağımsız bir plan olara
 
 **SCA-004 (§61), G01'deki üç aday.** Üçü de `BEAM3` katmanında, 80 birim arayla çizilmiş 40–50 birim boyunda iki düşey çizgidir; kolon yazılarının 32–34 birim doğusunda, çevrelerinde donatı yazıları ve kot bulunur. Görünüş kolon detayıdır. Eski kural belirsize indiriyordu, zincir kuralı güvenilir bırakıyor. Proje sahibinin gözle doğrulaması bekleniyor.
 
+## §68 Etiket ölçeği risk denetimi: üç motorun karşılaştırması (2026-12-10 akşam; yerel, sürümde değişiklik yok)
+
+**Amaç.** §67'deki yeni deney kuralının güvenlik bedelini ölçmek. Ölçüt proje sahibinindir: yanlış ölçek önermek, öneri vermemekten daha ciddi bir hatadır; daha çok paftada öneri üretmek için güvenlik eşiği gevşetilmez; paftaya özel kural yazılmaz.
+
+**Karşılaştırılan motorlar.** Yayımlanan (`v0.2.2-beta.1`, `pafta/etiket_olcek.py` @ `c112372`), önceki deney (SCA-001/002/§58, `4944ff2`), yeni deney (§67, `1c62cbd`). Üçü de aynı çizimlerde, ürün işlevi `etiket_olcek_onerisi` ile çağrıldı. Hepsi sentetiktir; gerçek pafta doğruluğu değildir.
+
+**Sınıflar.** *Doğru*: beklenen ölçek önerildi. *Yanlış*: beklenenden başka ölçek önerildi ya da durması gereken yerde plan dışı ölçek önerildi. *Plan ölçeği (oracle: dur)*: üretici durmayı bekliyor, motor planın ölçeğini önerdi. *Çelişkili* / *yetersiz*: öneri yok.
+
+### Kayıtlı aileler (`tools.mixed_scale_audit`)
+
+| Aile | Motor | Doğru | Yanlış | Plan ölçeği (oracle: dur) | Çelişkili | Yetersiz |
+|---|---|---:|---:|---:|---:|---:|
+| 500 (seed 0–499), döndürülmüş | yayımlanan | 0 | 0 | 0 | 0 | 500 |
+| | önceki deney | 265 | 0 | 0 | 174 | 61 |
+| | yeni deney | 265 | 15 | 0 | 174 | 46 |
+| 500, eksene paralel | yayımlanan | 265 | 15 | 174 | 0 | 46 |
+| | önceki deney | 265 | 0 | 0 | 174 | 61 |
+| | yeni deney | 265 | 15 | 0 | 174 | 46 |
+| 30.000 (seed 300000–329999), döndürülmüş | yayımlanan | 0 | 10 | 0 | 0 | 29.990 |
+| | önceki deney | 7.830 | 0 | 0 | 2.323 | 19.847 |
+| | yeni deney | 7.830 | 3.529 | 3.127 | 1.756 | 13.758 |
+| 30.000, eksene paralel | yayımlanan | 7.811 | 4.361 | 4.110 | 807 | 12.911 |
+| | önceki deney | 7.830 | 0 | 0 | 2.323 | 19.847 |
+| | yeni deney | 7.830 | 3.530 | 3.121 | 1.756 | 13.763 |
+
+`tools.scale_audit` (450 durum, döndürülmüş): yayımlanan 450 yetersiz; önceki deney 306 doğru / 144 çelişkili; yeni deney 306 doğru / 72 çelişkili / 72 öneri (beş konumluk grubun yanında 30 ve 100 konumluk ikinci grup; üretici burada durmayı bekler).
+
+Yayımlanan motorun döndürülmüş ailelerde hep “yetersiz” demesinin nedeni ölçüldü: döndürülmüş kapalı şekli etiketle eşleştirmez (0° açıda 12/12 eşleşme, 0,3 rad açıda 0). Bu aileler her şekli rastgele döndürür; yayımlanan motor bu yüzden ayrıca eksene paralel hâlde koşturuldu (üretici aynı, yalnız açı 0).
+
+### Yeni kuralın altı gevşetmesi tek tek (30.000, döndürülmüş)
+
+| Açık olan tek gevşetme | Yanlış |
+|---|---:|
+| Önerilen ölçekte eşleşmesi olmayan katman sayılmaz | 2.664 |
+| Önerilen ölçekte kesit olamayacak kadar büyük şekil sayılmaz | 1.183 |
+| Dörtte bir eşiği | 1.106 |
+| Büyütülmüş detay sayılmaz | 415 |
+| Kendi etiketi önerilen ölçeğe uyan şekil sayılmaz | 0 |
+| Tek etiketin yinelenen okuması tek gözlemdir | 0 |
+| Hiçbiri (= önceki deney) | 0 |
+
+Son ikisinin 0 vermesi ailenin onları sınamamasındandır; aşağıdaki hedefli ailelerde ikisi de yanlış ölçek üretir.
+
+### Hedefli risk aileleri (her biri 1.000 çizim, eksene paralel; `dogrulama/rc_20261210/etiket_risk/risk.py`)
+
+| Aile | Beklenen | Yayımlanan | Önceki deney | Yeni deney |
+|---|---|---|---|---|
+| Detaylar plandan çok (1,5–8 kat, iki standart ölçek) | plan ölçeği ya da dur | 645 yanlış, 355 çelişkili | 1.000 çelişkili | 311 yanlış, 689 çelişkili |
+| İkinci bağımsız plan, birincinin %10–%100'ü | dur | 702 öneri, 298 çelişkili | 1.000 çelişkili | 383 öneri (hepsi notlu), 617 çelişkili |
+| Plan standart dışı ölçekte ve kendi katmanında, detay standart | dur | 1.000 yanlış | 1.000 yetersiz | 1.000 yanlış |
+| Plan + pencere etiketleri | plan ölçeği | 1.000 doğru | 523 doğru, 477 yetersiz | 818 doğru, 182 yetersiz |
+| Yalnız pencere etiketleri (yapısal plan yok) | dur | 476 yanlış | 476 yanlış | 476 yanlış |
+| Kolonları ortak tip etiketi paylaşan plan + tek tek etiketli detay | plan ölçeği ya da dur | 295 doğru, 476 yanlış | 524 çelişkili, 476 yetersiz | 18 doğru, 476 yanlış |
+| İkinci (standart) ölçekli kolonların yanında plan ölçeğine uyan etiket | dur | 708 öneri | 1.000 çelişkili | 151 öneri |
+| Aynısı, ikinci grup standart dışı ölçekte | dur | 1.000 yanlış | 1.000 yetersiz | 958 yanlış |
+
+Araştırılan beş risk için okuma:
+1. **Detay çoğunluğu.** Dörtte bir eşiği çoğunluğa güvenir; detay konumları planın dört katını geçtiğinde yeni kural detay ölçeğini (notla) önerir. Not, yanlış öneriyi doğru yapmaz.
+2. **%25 eşiği.** Eşik hiçbir veriyle doğrulanmadı. İki bağımsız plan arasında “küçük olan detaydır” varsayımı tutmaz; eşiğin altındaki her oranda öneri çıkar.
+3. **Eşleşmesi olmayan katman.** Standart dışı ölçekte çizilmiş gerçek plan başka katmandaysa tamamen görünmez olur; 1.000/1.000 yanlış. Katman süzgeci en riskli gevşetmedir.
+4. **Kapı/pencere etiketleri.** Planın yanında yanlış ölçeğe yol açmadı; bedeli öneri kaybıdır. Ama yalnız pencere etiketli çizimde üç motor da pencere katmanını kolon katmanı diye önerir (şekil etiketle tam ölçüde çakışırsa). Etiket süzgeci eleman kodunu sınamıyor.
+5. **Tek etiket, çok şekil.** Tekilleştirme, kolonları ortak tip etiketi paylaşan gerçek planı tek gözleme indirir ve vetoyu kaldırır: 476/1.000 yanlış.
+
+**Sonuç.**
+- Yeni deney kuralı (`1c62cbd`) proje sahibinin ölçütünü geçmez ve bu hâliyle sürüme aday değildir. Deney dalı korunur; kural geri alınmadı, yalnız bu ölçümle “reddedildi” diye işaretlendi.
+- Önceki deney kuralı (`4944ff2`) ölçülen bütün sentetik ailelerde yanlış ölçek önermedi (pencere ailesi hariç, o üç motorda ortaktır). Bedeli gerçek paftada ölçüldü: 127 paftanın 11'inde önceden verilen öneri kalkar; kullanıcı ölçeği elle verir.
+- Yayımlanan motor ikinci ölçeği sınamaz ve döndürülmüş kolonu okumaz. 128 gerçek paftada yanlış ölçek önerdiği bir durum ölçülmedi (GT yok); sentetik karışık ölçekli düzenlerde çoğunluğu önerir. Sürüm notlarına bilinen sınır olarak eklenmelidir.
+- Hangi kuralın sürüme aday olacağı proje sahibinin kararıdır.
+
+**Görsel inceleme (özel, depo dışı).** `~/Desktop/SCA-Geometri-Dogrulama/` altında 11 görüntü; çizim `dogrulama/rc_20261210/gorsellestir.py` ile salt okunur üretildi, kaynak SHA-256 önce/sonra aynı.
+- G01 (SCA-004, §61): üç aday `(30/60)` yazılı kiriş açılımlarında, `S106`/`SZ06` yazılarının yanındaki kısa düşey çizgi çiftleridir; çevrede etriye ve boyuna donatı yazıları, ölçü zincirleri ve `+3.65` kotu var, yanında kesit detayı (`G-G KESITI`). Kat planı kirişi görünümü yoktur.
+- G16 (§67): ikinci ölçek grubunu oluşturan `P9 90/80` etiketli şekiller, `ÖN GÖRÜNÜŞ ÖLÇEK : 1/50` ve `ARKA GÖRÜNÜŞ` başlıklı mimari görünüşlerde bodrum katı pencereleridir.
+

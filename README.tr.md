@@ -198,6 +198,17 @@ pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri y
 
 ## Teknik kapsam ve sınırlar
 
+**v0.2.2-beta.1 ölçek önerisinin bilinen sınırları.**
+
+- Kesit etiketlerinden (ör. "S12 30/60") üretilen otomatik ölçek önerisinin bu
+  sürümde üç bilinen zayıflığı vardır. Açılı çizilmiş kolonları okumaz; böyle
+  bir planda öneri çıkmaz. İkinci bir çizim ölçeğini sınamaz: büyütülmüş
+  detaylar ya da ikinci bir plan ana plandan kalabalıksa kalabalık grubun
+  ölçeği önerilir. Kesit ölçüsü gibi yazılmış kapı/pencere etiketleri
+  ("P9 90/80") kolon etiketi sanılabilir ve pencere katmanı kolon katmanı diye
+  önerilebilir. Öneri kendiliğinden uygulanmaz: kabul etmeden önce bildiğiniz
+  bir ölçüyle karşılaştırın.
+
 **Analiz kapsamı.** Fiziksel ölçüler ve TBDY ön taraması yalnızca analiz
 kapsamı doğrulanmışsa üretilir: bir analiz bölgesi seçildiğinde veya dosyanın
 tek bir kat planı olduğu `--tek-plan` / `kapsam_onayli=True` ile beyan

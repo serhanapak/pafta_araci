@@ -98,6 +98,9 @@ results below are not real-drawing accuracy.
   koşuyla tutarlılık sonucu sürüm notlarındadır.
 
 **Bilerek alınmayanlar**
+- Yayın sonrası ölçülen bilinen sınırlar (2026-12-10, teknik denetim §68): etiketten
+  ölçek önerisi açılı çizilmiş kolonu okumaz, ikinci çizim ölçeğini sınamaz ve
+  kesit ölçüsü gibi yazılmış kapı/pencere etiketini kolon etiketi sanabilir.
 - Etiket ölçeği çelişki ve sayısal sınır değişiklikleri (SCA-001/002 ve çapraz
   temsil kuralı): gerçek paftalarda 127 paftanın 11'inde önceden verilen ölçek
   önerisini kaldırdı. Nedeni anlaşılana kadar sürüm dışında.

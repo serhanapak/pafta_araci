@@ -63,6 +63,14 @@ Spanish and Swedish. Press **F1** for the guide.
 
 ### 4. Known limitations
 
+- The automatic scale suggestion from section labels (e.g. "S12 30/60") has
+  three known weaknesses in this build. It does not read columns drawn at an
+  angle, so such a plan gets no suggestion. It does not check for a second
+  drawing scale: when enlarged details or a second plan outnumber the main
+  plan, the scale of the larger group is suggested. Door and window tags
+  written like section sizes ("P9 90/80") can be taken for column labels, and
+  the window layer suggested as the column layer. The suggestion is never
+  applied silently: check it against a dimension you know before accepting.
 - Validation on real drawings is a consistency check (the same decisions as the
   previous version on 128 private sheets), not a measured accuracy. Human
   ground truth exists for two plans only; no accuracy percentage is claimed.
@@ -160,6 +168,14 @@ Arayüz Türkçe, İngilizce, Almanca, Fransızca, İtalyanca, İspanyolca ve
 
 ### 4. Bilinen sınırlamalar
 
+- Kesit etiketlerinden (ör. "S12 30/60") üretilen otomatik ölçek önerisinin bu
+  sürümde üç bilinen zayıflığı vardır. Açılı çizilmiş kolonları okumaz; böyle
+  bir planda öneri çıkmaz. İkinci bir çizim ölçeğini sınamaz: büyütülmüş
+  detaylar ya da ikinci bir plan ana plandan kalabalıksa kalabalık grubun
+  ölçeği önerilir. Kesit ölçüsü gibi yazılmış kapı/pencere etiketleri
+  ("P9 90/80") kolon etiketi sanılabilir ve pencere katmanı kolon katmanı diye
+  önerilebilir. Öneri kendiliğinden uygulanmaz: kabul etmeden önce bildiğiniz
+  bir ölçüyle karşılaştırın.
 - Gerçek paftalardaki doğrulama bir tutarlılık kontrolüdür (128 özel paftada
   önceki sürümle aynı kararlar); ölçülmüş doğruluk değildir. İnsan işaretlemesi
   (ground truth) yalnız iki plan için vardır; doğruluk yüzdesi verilmez.
