@@ -40,6 +40,7 @@ class Politika:
     gorunmezleri_atla: bool = True      # entities with the invisible flag (group 60) are not drawn
     kirpilmisi_atla: bool = True        # XCLIP is not applied: a clipped reference is reported, not read
     azami_hucre: int = 1_000_000        # MINSERT cells of one reference; more is reported, not expanded
+    azami_yaprak: int = 20_000_000      # leaves of one walk; the walk stops with a report when exceeded
 
 
 VARSAYILAN = Politika()
@@ -145,14 +146,32 @@ def blok_yapraklari(ref, politika: Politika = VARSAYILAN, *, ust_katman: Optiona
     katman = str(ref.dxf.get("layer", "0"))
     if katman == "0" and ust_katman:
         katman = ust_katman
-    yield from _referans(ref, katman, ust_matris, (), (), (), 0, politika)
+    yield from _butceli(_referans(ref, katman, ust_matris, (), (), (), 0, politika), politika, ref)
+
+
+def _butceli(olaylar, politika, ref=None):
+    """Stop a walk that produces more leaves than the policy allows, and say so."""
+    kalan = politika.azami_yaprak
+    for olay in olaylar:
+        if isinstance(olay, Yaprak):
+            kalan -= 1
+            if kalan < 0:
+                yield Atlanan("INSERT" if ref is not None else "MODEL", "butce_asildi",
+                              str(ref.dxf.get("layer", "0")) if ref is not None else "",
+                              _handle(ref) if ref is not None else "", (), ())
+                return
+        yield olay
 
 
 def modelspace_yapraklari(doc, politika: Politika = VARSAYILAN) -> Iterator[object]:
     """Every model-space entity: plain entities as they are, references expanded."""
+    yield from _butceli(_modelspace(doc, politika), politika)
+
+
+def _modelspace(doc, politika):
     for entity in doc.modelspace():
         if entity.dxftype() == "INSERT":
-            yield from blok_yapraklari(entity, politika)
+            yield from _referans(entity, str(entity.dxf.get("layer", "0")), BIRIM, (), (), (), 0, politika)
             continue
         katman = str(entity.dxf.get("layer", "0"))
         if politika.gorunmezleri_atla and int(entity.dxf.get("invisible", 0) or 0):
@@ -265,3 +284,56 @@ def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, te
             yield Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol)
             continue
         yield Yaprak(kopya, "ATTRIB", etiket_katmani, kimlik, zincir, yol, m, tekduze, aynali)
+
+
+# --- Adapters: what each consumer would receive from the walker ---------------------------
+#
+# NOT used by the engines. Each adapter gives the walker's answer in the shape
+# of one existing consumer, so old and new can be compared consumer by consumer
+# before anything is connected (docs section 84.4).
+
+def bolge_bicimi(ref, politika: Politika = VARSAYILAN):
+    """(leaves, skipped) in the shape of ``pafta.bolge._yapraklari_ac``:
+    leaves are ``(entity, layer, nested_chain, non_uniform)`` with the chain
+    below the top-level reference; ATTRIBs are left to the annotation path."""
+    yapraklar, atlananlar = [], []
+    for olay in blok_yapraklari(ref, politika):
+        if isinstance(olay, Atlanan):
+            atlananlar.append(olay)
+        elif olay.tur != "ATTRIB":
+            yapraklar.append((olay.nesne, olay.katman, olay.zincir[1:], not olay.tekduze))
+    return yapraklar, atlananlar
+
+
+def envanter_bicimi(doc, politika: Politika = VARSAYILAN):
+    """Occurrences in the shape of ``pafta.profil._entity_occurrences`` plus the
+    placement: ``(entity, layer, source_handle, chain, kind, placement)``."""
+    for olay in modelspace_yapraklari(doc, politika):
+        if isinstance(olay, Yaprak) and olay.tur != "ATTRIB":
+            yield (olay.nesne, olay.katman, olay.kaynak_handle, list(olay.zincir),
+                   "BLOCK_CHILD" if olay.zincir else "SOURCE_ENTITY", olay.yerlesim)
+
+
+def kume_murekkebi(doc, politika: Politika = VARSAYILAN):
+    """Ink pieces in the shape of ``pafta.cizim_kume.cizim_parcalari`` (flat ax, ay, bx, by)."""
+    from array import array
+    from pafta.cizim_kume import _parcalar
+
+    cikti = array("d")
+    for olay in modelspace_yapraklari(doc, politika):
+        if not isinstance(olay, Yaprak):
+            continue
+        for a, b in _parcalar(olay.nesne, None, [1 << 60]):
+            if all(math.isfinite(v) for v in (*a, *b)):
+                cikti.extend((a[0], a[1], b[0], b[1]))
+    return cikti
+
+
+def tasiyici_ayak_izleri(ref, kolon_katmanlari, politika: Politika = VARSAYILAN) -> int:
+    """Disjoint column-layer footprints of one reference over ALL its cells
+    (the container test of ``pafta.bolge.tasiyici_insert_var_mi`` sees the first cell only)."""
+    from pafta.bolge import _kolon_ayak_izi_sayisi
+
+    kolon = {str(k).upper() for k in kolon_katmanlari}
+    return _kolon_ayak_izi_sayisi([o.nesne for o in blok_yapraklari(ref, politika)
+                                   if isinstance(o, Yaprak) and o.tur != "ATTRIB" and o.katman.upper() in kolon])
