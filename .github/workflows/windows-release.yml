@@ -104,8 +104,8 @@ jobs:
           }
           if ($forbidden) { throw "Private/test data found in package: $($forbidden.Name -join ', ')" }
           $signature = Get-AuthenticodeSignature 'dist/SCA/SCA.exe'
-          [pscustomobject]@{version=$info.version; source_sha256=$info.source_sha256; exe_signature=[string]$signature.Status; signed=($signature.Status -eq 'Valid'); public_release=$false} |
-            ConvertTo-Json | Set-Content dist/SCA/field-test-build.json
+          [pscustomobject]@{version=$info.version; source_sha256=$info.source_sha256; exe_signature=[string]$signature.Status; signed=($signature.Status -eq 'Valid'); release='v0.2.2-beta.1'; prerelease=$true} |
+            ConvertTo-Json | Set-Content dist/SCA/beta-build.json
       - name: Create ZIP and SHA-256
         shell: pwsh
         run: |

@@ -22,7 +22,7 @@ def main():
         records[name] = hashlib.sha256((root / name).read_bytes()).hexdigest()
     fingerprint = hashlib.sha256(json.dumps(records,sort_keys=True).encode()).hexdigest()
     result = {'version':tomllib.loads((root/'pyproject.toml').read_text())['project']['version'],
-              'status':'unreleased-local-review', 'source_sha256':fingerprint,
+              'status':'pre-release', 'source_sha256':fingerprint,
               'source_files':records, 'dependencies':sorted([
                   {'name':d.metadata.get('Name'), 'version':d.version,
                    'license':d.metadata.get('License-Expression') or d.metadata.get('License') or 'see bundled notices'}
