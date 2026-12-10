@@ -1306,4 +1306,10 @@ DE = {
     'Preparing workspace…': 'Arbeitsbereich wird vorbereitet…',
     'About SCA': 'Über SCA',
     'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS hat keinen zugänglichen Bildschirm bereitgestellt. Öffnen Sie Structural CAD Analyzer über den Finder in Ihrer normalen Desktop-Sitzung.',
+    'Drawing region':
+        'Zeichnungsbereich',
+    'Scale stated by labels':
+        'Von Beschriftungen angegebener Maßstab',
+    "No scale could be suggested for the whole sheet. In this drawing region the column labels indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis region and run the analysis again; the suggestion applies to that region only. Region corners: {3}":
+        "Für das gesamte Blatt konnte kein Maßstab vorgeschlagen werden. In diesem Zeichnungsbereich zeigen die Stützenbeschriftungen den Maßstab {0} (Stützenlayer '{1}', {2} Treffer). Wählen Sie diesen Bereich als Analysebereich und starten Sie die Analyse erneut; der Vorschlag gilt nur für diesen Bereich. Eckpunkte des Bereichs: {3}",
 }
