@@ -42,7 +42,17 @@ def oneri_ipucu(exc: BaseException) -> str:
     """One line telling the user how to accept a suggestion, if there is one."""
     oneri = getattr(exc, "etiket_olcek_onerisi", None)
     if oneri is None or getattr(oneri, "durum", None) != "ONERI":
-        return ""
+        kumeler = getattr(exc, "kume_olcek_onerileri", None) or []
+        if not kumeler:
+            return ""
+        satirlar = [
+            f"\n  --bolge {k['bolge'][0]:.6g} {k['bolge'][1]:.6g} {k['bolge'][2]:.6g} {k['bolge'][3]:.6g}"
+            f"  ölçek {k['olcek']}, kolon katmanı {k['kolon_katmani']}, {k['eslesme_adedi']} eşleşme"
+            for k in sorted(kumeler, key=lambda k: -k["eslesme_adedi"])[:5]]
+        return ("\nPaftanın tamamı için ölçek önerilemedi; şu çizim bölgelerinde kolon yazıları bir ölçek gösteriyor. "
+                "Bir bölgeyi seçip --etiket-olcegi ile yeniden çalıştırın (öneri yalnız o bölge içindir):"
+                + "".join(satirlar)
+                + (f"\n  (+{len(kumeler) - 5} bölge daha)" if len(kumeler) > 5 else ""))
     return (f"\nÖneri: kolon yazılarına göre ölçek {oneri.olcek_metni}, kolon katmanı "
             f"{oneri.kolon_katmani} ({oneri.eslesme_adedi} eşleşme). Kabul etmek için "
             f"komutu --etiket-olcegi ile yeniden çalıştırın.")
