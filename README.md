@@ -374,6 +374,6 @@ preparation must not be mistaken for a certificate or completed signing setup.
 
 ## Acknowledgements
 
+- **Elif İlayda Soylu** — A heartfelt thank you for her patience, belief in me, encouragement, and unwavering support throughout this journey.
 - **Hasan Yücel** — For his independent Windows testing, detailed performance measurements, bug reports, and valuable technical feedback.
 - **Oğuzhan Okur** — For generously providing access to Claude and supporting the development and technical improvement of Structural CAD Analyzer.
-- **Elif İlayda Soylu** — A heartfelt thank you for her patience, belief in me, encouragement, and unwavering support throughout this journey.
