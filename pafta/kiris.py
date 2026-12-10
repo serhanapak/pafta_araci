@@ -4944,13 +4944,29 @@ def _paralel_cizgi_on_elemesi(source_index, layer, p, u, normal, midpoint, lengt
     return [records[i] for i in index[keep].tolist()]
 
 
-def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance):
+# Steps of one member width looked at to either side of a candidate pair. Six
+# reach the far face of the fourth pair from the outermost pair of a field,
+# which is the smallest field the count thresholds below accept.
+_DOKU_ZINCIR_ADIMI = 6
+
+
+def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance,
+                                        en_buyuk_eleman_genisligi=None):
     """Recognize a repeated parallel-line texture without calling it a beam.
 
     A narrow pair is only separated from the main-beam inventory when many
     same-span parallel source lines form a locally repeated pitch and the
     candidate pair itself has that pitch. The raw geometry remains available
     as a low-confidence context record; no source entity is removed.
+
+    ``en_buyuk_eleman_genisligi`` is the largest admissible member width in
+    raw units (``Ayar.kiris_en_max``). With it the texture is the chain of
+    line positions around the candidate in which every gap could itself be a
+    member: a gap wider than any member separates independent members (four
+    50 cm beams 3 m apart are not a texture), and equal pairs of one regular
+    field get the same answer whether they stand inside it or at its edge
+    (docs §61). Without it the older scale-free window of 16 pair widths is
+    used, which counts across any gap.
     """
     try:
         p, q = candidate.get("geometri", ())
@@ -4989,47 +5005,71 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
         return None
 
     # Only inspect the local source layer and a geometry-derived neighborhood.
-    # The radius scales with the measured pair width rather than drawing units.
-    radius = max(pair_width * 16.0, tolerance * 8.0)
     midpoint = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
-    positions = []
-    for entity, a, b, raw_length in _paralel_cizgi_on_elemesi(
-            source_index, layer, p, (ux, uy), normal, midpoint, length, radius, tolerance):
-        vx, vy = b[0] - a[0], b[1] - a[1]
-        other_length = math.hypot(vx, vy)
-        if other_length <= tolerance:
-            continue
-        ou, ov = vx / other_length, vy / other_length
-        if abs(ux * ov - uy * ou) > math.sin(math.radians(0.25)):
-            continue
-        other_stations = [((point[0] - p[0]) * ux + (point[1] - p[1]) * uy)
-                          for point in (a, b)]
-        low, high = min(other_stations), max(other_stations)
-        overlap = max(0.0, min(length, high) - max(0.0, low))
-        if overlap < 0.85 * length:
-            continue
-        lateral = ((a[0] + b[0]) / 2.0 - midpoint[0]) * normal[0] + (
-            (a[1] + b[1]) / 2.0 - midpoint[1]
-        ) * normal[1]
-        if abs(lateral) <= radius:
-            positions.append((lateral, str(entity.dxf.get("handle", "")), low, high))
 
-    positions.sort()
-    distinct = []
-    for offset, handle, low, high in positions:
-        if not distinct or abs(offset - distinct[-1][0]) > max(tolerance, pair_width * 0.04):
-            distinct.append([offset, {handle} if handle else set(), [(low, high)]])
-        else:
-            if handle:
-                distinct[-1][1].add(handle)
-            distinct[-1][2].append((low, high))
+    def line_positions(reach):
+        positions = []
+        for entity, a, b, raw_length in _paralel_cizgi_on_elemesi(
+                source_index, layer, p, (ux, uy), normal, midpoint, length, reach, tolerance):
+            vx, vy = b[0] - a[0], b[1] - a[1]
+            other_length = math.hypot(vx, vy)
+            if other_length <= tolerance:
+                continue
+            ou, ov = vx / other_length, vy / other_length
+            if abs(ux * ov - uy * ou) > math.sin(math.radians(0.25)):
+                continue
+            other_stations = [((point[0] - p[0]) * ux + (point[1] - p[1]) * uy)
+                              for point in (a, b)]
+            low, high = min(other_stations), max(other_stations)
+            overlap = max(0.0, min(length, high) - max(0.0, low))
+            if overlap < 0.85 * length:
+                continue
+            lateral = ((a[0] + b[0]) / 2.0 - midpoint[0]) * normal[0] + (
+                (a[1] + b[1]) / 2.0 - midpoint[1]
+            ) * normal[1]
+            if abs(lateral) <= reach:
+                positions.append((lateral, str(entity.dxf.get("handle", "")), low, high))
+        positions.sort()
+        grouped = []
+        for offset, handle, low, high in positions:
+            if not grouped or abs(offset - grouped[-1][0]) > max(tolerance, pair_width * 0.04):
+                grouped.append([offset, {handle} if handle else set(), [(low, high)]])
+            else:
+                if handle:
+                    grouped[-1][1].add(handle)
+                grouped[-1][2].append((low, high))
+        return grouped
+
+    candidate_handles = set(handles)
+    chain_gap = None
+    try:
+        member_limit = float(en_buyuk_eleman_genisligi)
+        if math.isfinite(member_limit) and member_limit > 0.0:
+            chain_gap = member_limit + tolerance
+    except (TypeError, ValueError):
+        chain_gap = None
+    if chain_gap is None:
+        # The radius scales with the measured pair width rather than drawing units.
+        distinct = line_positions(max(pair_width * 16.0, tolerance * 8.0))
+    else:
+        # Walk outwards from the candidate's own faces while the next gap
+        # could itself be a member; the first wider gap ends the texture.
+        distinct = line_positions(pair_width / 2.0 + _DOKU_ZINCIR_ADIMI * chain_gap)
+        own = [index for index, group in enumerate(distinct) if candidate_handles & group[1]]
+        if len(own) < 2:
+            return None
+        first, last = min(own), max(own)
+        while first > 0 and distinct[first][0] - distinct[first - 1][0] <= chain_gap:
+            first -= 1
+        while last + 1 < len(distinct) and distinct[last + 1][0] - distinct[last][0] <= chain_gap:
+            last += 1
+        distinct = distinct[first:last + 1]
     if len(distinct) < 8:
         return None
     gaps = [distinct[index + 1][0] - distinct[index][0]
             for index in range(len(distinct) - 1)]
     pitch_tolerance = max(tolerance * 2.0, pair_width * 0.08)
     repeating_pitch = sum(abs(gap - pair_width) <= pitch_tolerance for gap in gaps)
-    candidate_handles = set(handles)
     present = sum(bool(candidate_handles & group[1]) for group in distinct)
     if present < 2 or repeating_pitch < 3:
         return None
@@ -5039,10 +5079,13 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
     # an equal-length/overlap-only pattern would miss the drafting relationship.
     # Record this as contextual support only, never as proof of a physical rib.
     endpoint_trend = None
+    # The trend search below is cubic in the number of positions: it keeps to
+    # the 16 pair widths it always looked at, however far the chain reaches.
+    trend_reach = max(pair_width * 16.0, tolerance * 8.0)
     centers = [
         (group[0], statistics.median(low for low, _ in group[2]),
          statistics.median(high for _, high in group[2]))
-        for group in distinct
+        for group in distinct if abs(group[0]) <= trend_reach
     ]
     for baseline_index, varying_index in ((1, 2), (2, 1)):
         baseline_values = [item[baseline_index] for item in centers]
@@ -5121,6 +5164,10 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
         "aday_kaynak_konum_sayisi": present,
         "tekrarlanan_aralik_ham": pair_width,
         "tekrarlanan_aralik_adedi": repeating_pitch,
+        # Chain rule only: the widest gap inside the chain and the gap that
+        # would have ended it (None = scale-free window rule).
+        "zincir_en_buyuk_bosluk_ham": max(gaps) if chain_gap is not None else None,
+        "zincir_bosluk_siniri_ham": chain_gap,
         "degisken_uzunluklu_egik_sinir_kaniti": endpoint_trend,
         "gerekce": (
             _m("Aday aralığı, aynı analiz katmanında benzer uzunluk/örtüşme taşıyan "
@@ -5345,7 +5392,7 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
     return result
 
 
-def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tolerance, source_handle, olcek_modeli=None, support_centers=None, kaynak_doc=None):
+def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tolerance, source_handle, olcek_modeli=None, support_centers=None, kaynak_doc=None, en_buyuk_eleman_genisligi=None):
     """Attach source-context evidence and retain ambiguous non-beam geometry."""
     source_index = _baglamsal_kaynak_indeksi(
         msp, selected_layers, tolerance, hatch_doc=kaynak_doc,
@@ -5388,7 +5435,7 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             demote.append(candidate)
             continue
         repeated = _tekrarlanan_dar_cizgi_alani_kaniti(
-            candidate, source_index, msp, tolerance,
+            candidate, source_index, msp, tolerance, en_buyuk_eleman_genisligi,
         )
         if repeated:
             tag = candidate.get("kanitlar", {}).get("kaynak_etiket", {})
@@ -6315,6 +6362,7 @@ def kirisleri_isle(
         olcek_modeli=getattr(ayar, "olcek_modeli", None),
         support_centers=merkezler,
         kaynak_doc=kaynak_doc,
+        en_buyuk_eleman_genisligi=ayar.kiris_en_max,
     )
 
     # Contextual classification runs after geometric axes are drawn. Reconcile
