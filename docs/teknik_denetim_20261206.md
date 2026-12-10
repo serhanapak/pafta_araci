@@ -3338,3 +3338,68 @@ Bölme yöntemi (davranış değiştirmeden):
 | 5 | Kiriş fonksiyonu: altın kayıt, sonra taşıma (82.5) | aynı | 1 |
 | 6 | Tüketicilerin gezgine bağlanması (82.2 adım 3) | aynı | 4, tam regresyon |
 | 7 | 17 durumun düzeltilmesi (82.2 adım 4) | DEĞİŞİR | sahibin manuel doğrulaması + onayı |
+
+## §83 Önbellek deposu, yazı tablosu, blok gezgini çekirdeği, üç koordinat düzeltmesi (2026-12-11)
+
+Dal `deney/ortak-geometri`, uç `c46f4b5`. Yalnız sentetik testler: tam paket 3213 passed / 4 deselected / 14 xfailed (≈ 64 s, tek çekirdek). GERÇEK PAFTA KOŞUSU YOK: 83.1–83.2 için 11 paftada rapor SHA eşitliği, 83.4 için 128 pafta eski/yeni karşılaştırması BEKLİYOR. `main`'de motor kodu yok.
+
+### 83.1 Analiz ömürlü önbellek deposu (`pafta/onbellek.py`; davranış koruyan)
+
+Beş önbellek (`kat._KIRIS_KUTU_ONBELLEGI`, `kiris._TASIYICI_KONTUR_ONBELLEK`, `kiris._KAPAK_DIZI_ONBELLEGI`, `profil._BOLGE_ONERI_ONBELLEGI`, `profil._KIRIS_KUTU_ONBELLEGI`) `yuva(ad, varsayılan)` üzerinden okunur. `KatPaftasi.temizle/aks_uret` kendi deposunu `analiz_baglami(depo)` ile etkinleştirir; depo nesneye aittir (temizle → aks geçişinde bölge önerileri yeniden hesaplanmaz) ve `close()` ile boşalır. Depo `ContextVar`'dadır: aynı anda koşan analizler birbirinin girdisini görmez. Analiz bloğu dışında doğrudan çağrılan motor fonksiyonları eski modül sözlüklerini kullanır (davranış aynı).
+
+`testler/test_onbellek_yasam_dongusu.py` (5 test): kapatılan analizin belgesi bellekten çıkar ve modül düzeyinde hiçbir şey kalmaz; iki geçiş aynı depoyu kullanır; hata ve iptalde bağlam kapanır; iç içe blok dış depoyu paylaşır; iki iş parçacığındaki eşzamanlı analiz ayrı depo kullanır ve aynı sonucu verir. §82.4'teki katı `xfail` kalktı.
+
+### 83.2 Ortak yazı tablosu (`geometri.metin_tablosunu_ac`, `metin_sorgusu`, `mtext_duz_metni`; davranış koruyan)
+
+Tablo, aynı çağrıların sonucunun belleğidir: kayıtlı modelspace için `query("TEXT MTEXT")`/`query("TEXT")` listesi ve MTEXT düz metni bir kez üretilir. Her tüketici kendi süzgecini, metin biçimini (ham/düz) ve çapa kuralını korur; çapalar tabloya ALINMADI. Yalnız analizin değiştirmediği çizim kaydedilir: `KatPaftasi`, analiz bir kopya üzerinde çalışıyorsa (`kaynak_doc is not doc`) kaynak çizimi kaydeder; kopya yoksa analiz belgesi kendi kaynağıdır, motorlar onu değiştirir ve tablo açılmaz. Kayıtsız modelspace ve analiz dışı çağrı doğrudan sorgulanır.
+
+Bağlanan tüketiciler: `kiris` (`_ayrik_kesit_notu_adaylarini_bagla`, `_kaynak_etiket_eslesmeleri`, `_kapali_aks_sembolu_cevrimleri`, `_tekrarlanan_acik_cizim_sembolleri`, `kirisleri_isle`, `_etiket_metni`) ve `kat` (`_dikey_semantik_haritasi`, `_geometrik_perde_semantik_bagla`, `_dikey_semantik_etiketleri`). Bağlanmayanlar (analiz belgesini ya da başka zamanda okuyanlar): `baglam`, `cizim_baglam`, `perde`, etiket modülleri, `etiket_olcek`, `plan_bolge`, `olcu_ipucu`.
+
+`testler/test_metin_tablosu.py` (5 test): aynı nesneler aynı sırada, tarama ve düz metin çözümü bir kez; başka çizim tablodan hiç okunmaz; analiz dışında doğrudan okunur; bölgeli iki sentetik analizde tablo açık/kapalı rapor JSON'u aynı; kopya yokken tablo açılmaz. KAZANÇ ÖLÇÜLMEDİ.
+
+### 83.3 Blok gezgini çekirdeği (`pafta/blok_gezgini.py`; motorlara BAĞLI DEĞİL)
+
+`modelspace_yapraklari(doc)`, `blok_yapraklari(ref)`, `hucre_matrisleri(ref)`, `matris_ozeti(m)`, `Politika`, `Yaprak`, `Atlanan`. İç INSERT nesnesi hiç dönüştürülmez; blok TANIMLARI gezilir ve yol başına tek matris biriktirilir: `M(yol) = M(en içteki) @ … @ M(en üstteki)` (ezdxf satır vektörü kuralı). Yaprak bir kez kopyalanır ve bir kez dönüştürülür. MINSERT hücresi = referans matrisi, ardından referansın OCS'sinde dönmüş ama ölçeklenmemiş hücre ötelemesi; üst matris ondan sonra uygulanır. ATTRIB'in ekleme ve hizalama noktası hücreyle birlikte kayar. Tekdüzelik ve ayna, birikmiş matristen okunur (eksen görüntülerinin boyu ve dikliği, yönelim işareti): dönme + eşit olmayan ölçeğin ürettiği kayma “tekdüze değil” olur.
+
+Hiçbir şey sessiz düşmez: görünmez nesne/referans, XCLIP, okunamayan kırpma, geçersiz ölçek (x, y, z tek eşik), döngü/derinlik (16), çok büyük MINSERT ızgarası, sabit ATTDEF, eşit olmayan ölçekte dönüştürülemeyen yay/çember `Atlanan(neden)` olarak ve kaynak kimliğiyle verilir. Her `Yaprak`: etkin katman (“0” mirası her seviyede), tanımdaki nesnenin handle'ı, üstten içe referans handle zinciri, seviye başına (satır, sütun).
+
+Doğrulama (`testler/test_blok_gezgini.py`, 9 test):
+- **Bağımsız hesap:** ezdxf matrisi kullanmayan saf Python karşılaştırıcı, DXF tanımını referans referans uygular (taban noktası, ölçek, Z dönmesi, hücre ötelemesi, ekleme noktası, ±Z ekstrüzyon). 600 rastgele zincir (derinlik 1–4; ölçek 0,01…100, eksi işaretli; eşit ve eşit olmayan; rastgele dönme; (0,0,−1) ekstrüzyon; her seviyede MINSERT olabilir): bütün hücrelerin uç noktaları 1e-9 göreli payla aynı; katman mirası, kimlik zinciri, ayna bayrağı beklenenle aynı.
+- **Yan yana (eski altyapı `bolge._yapraklari_ac`):** tekdüze ölçek ve yalnız üst düzey MINSERT içeren 300 rastgele çizimde çizgiler ve katmanlar aynı. Kanıtlı iki hatada (ölçekli blok içi MINSERT; eşit olmayan ölçekte dönük iç blok) yeni gezgin bağımsız hesapla aynı, eski altyapı farklı.
+- Politika, derinlik sınırı, MINSERT hücre kuralı, hizalı ATTRIB, matris özeti ayrı testlerde.
+
+Sınır: karşılaştırıcı yalnız ±Z ekstrüzyonu kapsar (eğik düzlem sınanmadı); yan yana karşılaştırma LINE üzerindendir (çoklu çizgi, tarama, yazı yaprakları için eski/yeni eşitliği henüz sınanmadı); gezgin hız için ölçülmedi.
+
+### 83.4 Üç yerel koordinat düzeltmesi (DAVRANIŞ DEĞİŞTİRİR; ayrı commit `c46f4b5`)
+
+Sahibin 2026-12-11 izniyle (matematiksel olarak kanıtlı koordinat hataları; taşıyıcı sınıflandırması değişmez):
+- `perde._bilgi_uret` yedek LWPOLYLINE yolu: köşeler OCS'den WCS'ye çevrilir (sınıf yine `BELIRSIZ`).
+- `cizim_kume._parcalar`: TEXT/ATTRIB noktası ve yönü OCS'den WCS'ye çevrilir (MTEXT zaten WCS).
+- `kiris._baglamsal_kaynak_indeksi`: HATCH sınır köşeleri ve kenar uçları OCS'den WCS'ye çevrilir.
+
+Olağan düzlemdeki (ekstrüzyon (0,0,1)) nesnelerde kod yolu aynı sayıları üretir. Üç durum artık olağan regresyon testidir. Gerçek paftalardaki etkisi ÖLÇÜLMEDİ: aynalı blok içi yazılar küme kutularını, dolayısıyla küme ölçek önerilerini değiştirebilir; 128 pafta karşılaştırmasında her fark açıklanmadan kabul edilmez.
+
+DÜZELTİLMEYEN kanıtlı hatalar: ölçekli blok içi MINSERT, eşit olmayan ölçekte dönük iç blok, hizalı ATTRIB, MINSERT küme mürekkebi: çözümleri gezginin tüketicilere bağlanmasıdır (henüz bağlanmadı). Görünmez kolon ve XCLIP dışındaki kolon: sayımı/sınıfı değiştirir, yoruma açık; sahibin kararı bekleniyor. `testler/test_blok_koordinat_bulgulari.py`: 4 geçen, 14 katı `xfail`; yanlış değeri doğru sayan test kalmadı.
+
+### 83.5 `kiris._parcalari_ve_ciftleri_bul` aşamalı geçiş planı (uygulanmadı)
+
+Kural: her adım tek commit, tek tür değişiklik; hiçbir adımda koşul, eşik, sıra ya da yuvarlama değişmez.
+
+| Adım | İş | Kabul ölçütü |
+|---|---|---|
+| 0 | Altın kayıt aracı (`tools/` altında): §82.5'teki 11 aşamayı tetikleyen rastgele sentetik girdiler (paralel çift, parçalı ray, T birleşimi, etiketli/etiketsiz, kesit notlu, ortak raylı; tohumlu, ≥ 2.000 girdi) için beş çıktının SHA-256 özeti dosyaya yazılır | araç iki kez koşunca aynı özet |
+| 1 | `_EslestirmeDurumu` (`slots`): girdiler, `tol`, `en_min`, `en_max`, `groups`, `origin_x/y`, ızgaralar, üç bellek sözlüğü; fonksiyon yerel değişkenlerini bu nesneden okur | altın kayıt aynı; kiriş testleri |
+| 2 | Saf yardımcılar modül düzeyine: `geometry`, `relation(d, …)`, `labels_near`, `connected_caps`, `endpoint_caps` | aynı |
+| 3 | Etiket kanıtları: `label_supports_width`, `section_labels_for_support`, `labels_for_layer`, `section_label_supports_partial_span`, `section_supports_contained_fragment_pair` | aynı |
+| 4 | Vetolar: `t_birlesiminde_sinir_devami`, `ayri_kiris_etiketi_olan_parcalar`, `witness_groups_near`, `section_supported_fragment_continuation` | aynı |
+| 5 | Kapaklar ve adaylar: `t_birlesim_kapagi_destekli`, `cap_tek_kolonla_geometrik_destekli`, `candidate_group_pairs`, `supported_center`, `cap_candidates`, `touching_count` | aynı |
+| 6 | Gövde blokları ayrı fonksiyonlara: parça birleştirme (165–228), boşluk köprüleme (775–950), kenar kurma (1115–1230), çakışma çözümü (1232–1296), tanık seçimi (1298–1398) | aynı + 11 paftada rapor SHA + G02 süresi (yavaşlama > %2 ise sıcak döngüde yerel değişkene alınır) |
+| 7 | Dosya bölme: `kiris_eslestirme.py`; `kiris.py` eski adları yeniden dışa verir | aynı + tam regresyon (aşama sonu) |
+
+Adım 0–5 yalnız sentetik testle yürütülebilir; adım 6'nın sonu ve adım 7 gerçek pafta ölçümü ister. `check_cancel`, `find`, `union` küçük kapanışlar olarak yerinde kalabilir. `_shared_rail_pairs` zaten modül düzeyindedir ve `relation`, `witness_groups_near` kapanışlarını parametre alır; adım 2 ve 4'te imzası güncellenir.
+
+### 83.6 Ağır doğrulama bekleyen noktalar (burada duruldu)
+
+1. 83.1–83.2 (davranış koruyan, commit `91bd9b4`): 11 paftada `esit_kos.py` rapor SHA eşitliği; tam modda bellek tepesi; yazı tablosunun süre etkisi.
+2. 83.4 (davranış değiştiren, commit `c46f4b5`): 128 pafta eski/yeni, her farkın açıklaması; `tools/scale_risk_audit.py` (küme önerileri etkilenebildiği için).
+3. Gezginin tüketicilere bağlanması: önce çoklu çizgi/tarama/yazı yaprakları için yan yana eşitlik, sonra 11 pafta + tam regresyon.
