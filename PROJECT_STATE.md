@@ -158,6 +158,36 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Görsel inceleme: `~/Desktop/SCA-Geometri-Dogrulama/` (depo dışı, özel). G01'deki üç aday bir kiriş açılımındaki kolon kütükleridir; G16'daki ikinci grup mimari görünüşlerdeki bodrum pencereleridir. Kesin karar proje sahibinindir.
 - Karar bekleyen: sürüme aday kural olarak önceki deney kuralı (`4944ff2`; sentetikte 0 yanlış, gerçekte 11 paftada öneri kalkar, hiçbirinde yanlış ölçek ölçülmedi) mi, yayımlanan kural mı kalacak. Araçlar ve ham sonuçlar: `dogrulama/rc_20261210/etiket_risk/` (özel).
 
+**Ölçek çalışması, karar ve sonuç (2026-12-10 gece; teknik denetim §69):**
+- **Proje sahibinin kararı:** sürüm adayı ölçek kuralı önceki deney kuralıdır (SCA-001/002/§58); yanlış ölçek önermektense kullanıcıdan elle ölçek istenir. G01/G16 için kesin karar proje sahibinin görselleri incelemesini bekliyor; SCA-004 beklemede.
+- **Deney dalı** `deney/etiket-olcek-ve-sca004` (yerel, gönderilmedi): `5e9a707` gevşek kuralı geri aldı, `35edc2a` kimlik şartını ekledi. Tam pytest 2681 passed / 4 deselected.
+- **Kapı/pencere etiketleri:** öneri için önerilen ölçekte en az beş AYRI eleman kimliği gerekir; aynı kodlu etiketin yinelenmesi tek tanıklıktır, kodsuz ölçü konumla sayılır. Kural yalnız öneriyi geri çeker, hiçbir çelişkiyi kaldırmaz. Yalnız pencere etiketli sentetik aile 476/1.000 yanlış → 0; 450/500/30.000 denetimleri ve diğer aileler aynı (0 yanlış); 128 gerçek paftada hiçbir pafta değişmedi. **Açık:** her açıklığın ayrı tip kodu ve tam ölçüsü varsa (sentetik 1.000/1.000) etiket ve dikdörtgenle kolon planından ayırt edilemez; bölge/pafta türü sınıflaması gerekir.
+- **Döndürülmüş kolon:** aday kural her açıda okur (9 açı × 3 birim × 2 temsil testte sabit). Yayımlanan betada okunmuyor; README ve sürüm notlarına bilinen sınır olarak yazıldı (`9c1d0d1`, sürüm sayfası güncellendi).
+- **Gerçek paftada öneri kaybı:** aday kural 128 kaydın 12'sinde (yinelenen kayıt dahil) yayımlanan kuralın verdiği öneriyi vermez (10 yetersiz + 2 çelişkili; önceki “11” sayısı tam hat koşusundandı). Güvenli azaltma yolu bulunamadı: ölçülen tek aday, “etiket yazısı adlandırdığı şekilden 40 kat küçük olamaz” sınırı, G12'yi geri kazandırıyor (9.731 gerçek eşleşmede en büyük oran 25,1) ama etiketi çok küçük yazılmış standart dışı ölçekli planda 1.000/1.000 yanlış ölçek veriyor. Adaya ALINMADI; karar proje sahibinindir (dosya: `dogrulama/rc_20261210/etiket_risk/etiket_secenek_okunabilirlik.py`).
+- **Görünüş/kesit/detayın planla karışması, kök neden (128 pafta, salt okunur):** (1) ölçek kanıtı bütün model uzayından toplanır, bölge kullanılmaz; (2) bölge bulucu yalnız başlığa dayanır: 13 paftada başlık yok, 49 paftada hiç bölge önermez; (3) şekil “altındaki yatayda en yakın başlığa” atanır, uzaklık sınırı ve çizim sınırı yoktur; dosyalarda 1.251 detay ve 908 kesit başlığına karşı 249 kalıp planı başlığı var, önerilen ölçekteki konumların 841'i kesit, 263'ü detay başlığına düşüyor; (4) tür sözlüğü ikilidir: kolon aplikasyon planı “diğer”, mimari kat planı “kalıp” sayılır. Önerilen yön (başlanmadı, mimari iş): başlıktan bağımsız, boşluk tabanlı çizim kümeleme + küme başına tür ve ölçek kanıtı.
+- **Bellek (madde 6, sentetik):** aynı çizim tek süreçte 8 kez analiz edildiğinde Python belleği ve canlı nesne sayısı sabit (sızıntı yok). Kalıcı ~145 MB, ezdxf'in yazı ölçümü için yüklediği yazı tipi dosyalarıdır (`kat.py::_tum_cizim_bolgesi` ve `kiris.py::_text_yolu_wcs` üzerinden); yazı kutuları kiriş kararlarına girdiği için dokunulmadı. Büyük gerçek paftada art arda analiz bu turda ölçülmedi.
+- Yeni araç (deney dalında): `tools/scale_risk_audit.py`, 12 sentetik risk ailesi.
+
+**Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
+
+| # | Başlık | Durum (2026-12-10 gece) |
+|---|---|---|
+| 1 | Birim ve ölçek tespiti | Sürüyor: aday kural ve risk denetimi hazır (§68–§69); sürüme alınması tam 128 pafta koşusu ve arayüz metni bekliyor |
+| 2 | Kiriş motoru (paralel, eğik, kısa çift, nervür/kaset, tekrarlı çizgi) | SCA-004 proje sahibinin G01 kararını bekliyor; P001 nervür kirişleri açık |
+| 3 | Kolon ve perde doğruluğu | Perde §60–§63 sürümde; perde için GT yok; 5,994–5,999 bandı mühendis geri bildirimini bekliyor |
+| 4 | Pafta ve analiz bölgesi tespiti | Kök neden ölçüldü (§69 madde 4); kümeleme tasarımı başlanmadı |
+| 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |
+| 6 | Bellek | Sentetikte sızıntı ölçülmedi, ~145 MB yazı tipi önbelleği bulundu (§69 madde 5); büyük gerçek pafta ölçülmedi |
+| 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | Başlanmadı (bu listeyle) |
+| 8 | Gerçek paftada mühendis doğrulaması (GT) | Bağımsız mühendis gerektirir; iki plan dışında GT yok |
+| 9 | Windows/macOS kararlılığı | Windows paketi gerçek masaüstünde denenmedi |
+| 10 | Kod imzalama ve dağıtım | Harici yetki/sertifika gerektirir; paketler imzasız |
+| 11 | Yazılım güvenliği | Önceki fuzz turu dışında yeni iş yok |
+| 12 | Kod mimarisi | Başlanmadı |
+| 13 | Arayüz ve kullanıcı deneyimi | Küçük pencere sürümde; yerel tema/DPI doğrulanmadı |
+| 14 | Uluslararası uyum | Avrupa gerçek paftası ve GT yok |
+| 15 | Test altyapısı | `tools/scale_risk_audit.py` eklendi (deney dalında) |
+
 ### 1. Şimdiki iş (proje sahibinin sırası)
 
 1. **SCA-002 kalan problemi.** Sentetik düzeyde kapatıldı (2026-12-10, §58): karma temsilli ya da yalnız-LINE bağımsız ölçek grubu artık `CELISKILI` veriyor, aynı etiketli büyütülmüş LINE detayı muaf; 500 ailesinde 101 kaçak → 0, mevcut regresyonlar ve 30k aynı. Kalan: (a) değişiklik gerçek paftada ölçülmedi ve commit edilmedi; ilk adım, yalnız etiket ölçeği kararının eski/yeni karşılaştırmasıdır (tam analiz değil; proje sahibi açınca); §37'deki 11 paftada öneri kaybı çıkarsa muafiyet kuralı o veriye göre yeniden değerlendirilir; (b) yalnız-LINE grubun standart dışı ölçeği vetoya girmiyor (beklenen davranış proje sahibince tanımlanmalı); (c) kapalı öneri veren paftada LINE döngü aramasının süresi gerçek paftada ölçülmedi.

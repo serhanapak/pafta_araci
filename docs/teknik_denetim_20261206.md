@@ -2643,3 +2643,42 @@ Araştırılan beş risk için okuma:
 - G01 (SCA-004, §61): üç aday `(30/60)` yazılı kiriş açılımlarında, `S106`/`SZ06` yazılarının yanındaki kısa düşey çizgi çiftleridir; çevrede etriye ve boyuna donatı yazıları, ölçü zincirleri ve `+3.65` kotu var, yanında kesit detayı (`G-G KESITI`). Kat planı kirişi görünümü yoktur.
 - G16 (§67): ikinci ölçek grubunu oluşturan `P9 90/80` etiketli şekiller, `ÖN GÖRÜNÜŞ ÖLÇEK : 1/50` ve `ARKA GÖRÜNÜŞ` başlıklı mimari görünüşlerde bodrum katı pencereleridir.
 
+## §69 Ölçek adayı: kimlik şartı, döndürülmüş kolon, öneri kaybı ve bölge karışmasının kök nedeni (2026-12-10 gece; deney dalında, sürümde değil)
+
+**Karar (proje sahibi).** Sürüm adayı önceki deney kuralıdır (§68). Yanlış ölçek önermektense elle ölçek istenir. §67 kuralı deney dalında geri alındı (`5e9a707`).
+
+**1. Kapı/pencere etiketleri.** Öneri için önerilen ölçekte en az `MIN_ESLESME` ayrı eleman kimliği aranır (`35edc2a`). Kimlik, etiketin ölçü dışındaki kod parçalarıdır (`P9`, `S12`); kodsuz ölçü konumuyla sayılır. Gerekçe: aynı kodlu etiketin her açıklıkta yinelenmesi tek bir tip beyanıdır, bağımsız kanıt değildir; bir planın kolonları ayrı kod taşır, aynı planın katlar boyunca yinelenmesi kimlik sayısını azaltmaz. Kural yalnız öneriyi geri çeker; çelişki ve veto sayımı konumla kalır (§68'deki güvensiz “tekilleştirme” veto tarafındaydı).
+
+| Ölçüm | Önce | Sonra |
+|---|---|---|
+| Yalnız pencere etiketi (1.000) | 476 yanlış | 0 yanlış, 1.000 yetersiz |
+| Diğer on risk ailesi | 0 yanlış | aynı |
+| 450 / 500 / 30.000 denetimleri | 0 yanlış | sınıf sınıf aynı |
+| 128 gerçek pafta (salt okunur) | — | hiçbir paftada değişiklik yok |
+
+Açık kalan: her açıklığın ayrı tip kodu ve tam ölçüsü olan düzen (1.000/1.000). Önerilen ölçek orada doğrudur, yanlış olan kolon katmanıdır; etiket ve dikdörtgenden ayırt edilemez, bölge türü bilgisi gerekir (madde 4).
+
+**2. Döndürülmüş kolon.** Aday kural kenar uzunluklarından okur; 0–333° arası dokuz açı, üç birim, pline ve hatch için aynı öneri testte sabit (`testler/test_etiket_olcek_kimlik_ve_aci.py`). Yayımlanan beta okumaz; belgelere bilinen sınır olarak yazıldı.
+
+**3. Gerçek paftada öneri kaybı.** Aday, 128 kaydın 12'sinde yayımlanan kuralın önerisini vermez (10 yetersiz, 2 çelişkili). Güvenlik eşiği gevşetilmeden azaltma arandı. Ölçülen tek aday bir eşleşme kısıtıdır: etiket yazısı, adlandırdığı şekilden 40 kat küçük olamaz. Gerçek paftalarda önerilen ölçekteki 9.731 eşleşmede şekil boyu / yazı yüksekliği en çok 25,1 (ortanca 5,6); standart dışı ölçek kanıtlarının çoğu 40'ın üstündedir (pafta çerçevesi, oda sınırı). Kısıt bir paftayı (G12) aynı ölçek ve katmanla geri kazandırır, başka pafta değişmez. Ancak kurulan karşı örnekte (etiketi kolonun 1/60'ı boyunda yazılmış standart dışı ölçekli plan + standart detay) 1.000/1.000 yanlış ölçek verir. Kâğıtta okunamayacak yazı gerçekçi değildir, ama ölçüt gereği adaya alınmadı; karar proje sahibinindir.
+
+**4. Görünüş, kesit ve detayın kat planıyla karışması: kök nedenler (128 pafta, salt okunur).**
+
+| Ölçüm | Değer |
+|---|---:|
+| Başlığı bulunamayan pafta | 13 |
+| Bölge bulucunun hiç bölge önermediği pafta | 49 |
+| Tek bölge / birden çok bölge | 43 / 36 |
+| Başlık türleri: detay / kesit / kalıp planı / donatı / aplikasyon | 1.251 / 908 / 249 / 156 / 83 |
+| Önerilen ölçekteki konumlar: kalıp başlığı altında | 3.717 |
+| … kesit / aplikasyon / detay / tablo / görünüş başlığı altında | 841 / 335 / 263 / 135 / 46 |
+
+- Ölçek kanıtı (`pafta/etiket_olcek.py`) bölge kullanmaz; model uzayının tamamındaki etiket–şekil eşleşmelerini tek havuzda sayar. Görünüşteki pencere (G16) ve kiriş açılımındaki kolon kütüğü (G01, §61) bu yüzden plan düzeyindeki kararlara girer.
+- Bölge bulucu (`pafta/plan_bolge.py`) yalnız başlığa dayanır ve kolon katmanı ister; başlıksız ya da tür sözcüğü taşımayan paftada bölge yoktur.
+- Şekil “altındaki, yatayda en yakın başlığa” atanır; uzaklık sınırı ve çizim sınırı yoktur. Bir paftada onlarca kesit/detay başlığı varken plan kolonlarının bir kısmı planın altına yerleştirilmiş kesit başlığına düşer; 841 konumun ne kadarının gerçekten kesitte olduğu bu atamayla ayırt edilemez.
+- Tür sözlüğü ikilidir. Kolon aplikasyon planı (kolon etiketlerinin asıl kaynağı) “diğer” sınıfındadır; “KAT PLANI” mimari planı da kalıp planı sayar.
+
+Önerilen yön (başlanmadı; mimari iştir, proje sahibinin onayıyla): başlıktan bağımsız, nesne kutuları arasındaki boşluğa dayalı çizim kümeleme; her kümeye kendi içindeki başlıkla tür; ölçek kanıtının küme başına toplanması; kullanıcıya küme düzeyinde öneri. Doğrulama için kümelerin elle işaretlendiği küçük bir referans seti gerekir.
+
+**5. Bellek (madde 6; sentetik örnek plan, tek süreçte 8 analiz).** Python belleği 147,9 MB'de, canlı nesne sayısı 181.934–181.937'de sabit: analizler arasında sızıntı ölçülmedi. Kalıcı belleğin ~145 MB'si ezdxf'in yazı ölçümü için yüklediği yazı tipi tablolarıdır (fontTools; çağıranlar `kat.py::_tum_cizim_bolgesi` → `bbox.extents` ve `kiris.py::_text_yolu_wcs` → `text2path`). Yazı kutuları kiriş kararlarına girdiğinden değiştirilmedi. RSS 3. turda 319 → 393 MB'ye çıkıp sabitlendi (ayırıcı tutması). Büyük gerçek paftada art arda analiz bu turda ölçülmedi.
+
