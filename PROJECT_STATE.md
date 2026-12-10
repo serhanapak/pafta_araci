@@ -193,10 +193,19 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Girdi proje sahibinin görsel incelemesidir (bağımsız uzman doğrulaması DEĞİL): G01'deki üç aday kiriş açılımındaki kolon parçaları; G16'daki şekiller cephe pencereleri; G12'nin öneri veren kümesi ağırlıklı görünüş/kesit. Yerel regresyon beklentisi olarak işlendi (özel, Git dışı): 13/13 geçiyor.
 - `pafta/cizim_baglam.py`: paftada kesit/cephe içeren kutular iki kanıttan bulunur; katman adı ve eleman kodu kullanılmaz. (1) Çizimin tanınan bütün başlıkları kesit/görünüş adı ve yakınında plan başlığı yok. (2) En az beş farklı kot değeri, değeriyle orantılı yükseklikte tek doğruda (döndürülmüş görünüş dahil).
 - Ölçek: eşleşmesi düşey görünüş içinde olan öneri, bu görünüşler çıkarılarak yeniden karar verilir; aynı ölçek çıkmazsa geri çekilir (yalnız geri çekebilir). Kiriş: etiketi eşleşmemiş ve tümüyle kutu içinde olan aday kat planı kirişi olarak doğrulanmaz; uzunluk sınırı yok. Başka çizim de içeren kümede sunulan bölge kümenin tamamı değil, ölçeği gösteren şekillerin çevresidir (G12).
-- Yerel deney dalı ucu `e7b0871` (tam pytest 2879 passed / 4 deselected); ölçüm dalı `aday/olcek-ve-kume` ucu `71d4617`. Gerçek pafta kayıt tabanı `sonuclar_v31_aday.jsonl`.
-- 128 pafta tam hat (v28 → v31): 126/127 kayıt birebir aynı; tek fark G01 (güvenilir kiriş 157 → 115, kolon/perde aynı). Ölçek kararı hiçbir paftada değişmedi. Süre +%9.
+- Yerel deney dalı ucu `15e028b` (tam pytest 2880 passed / 4 deselected); ölçüm dalı `aday/olcek-ve-kume` ucu `90b6a97`. Tam kayıt tabanı `sonuclar_v31_aday.jsonl` (başlık kanıtı sınırlanmadan önce); sınırlamadan sonra yalnız 14 pafta ölçüldü (`sonuclar_v33_aday_alt.jsonl`), tam koşu bekliyor.
+- DÜZELTME (§74.1): “126/127 aynı” YANLIŞTI; eski karşılaştırma aracı kaydın bir bölümüne bakıyordu. Bütün analizlerde 12 kayıt farklıydı; P091'de doğru küme önerisi geri çekilmiş ve plan kirişleri tutulmuştu. Başlık kanıtı sınırlandı: ölçekte kullanılmaz (yalnız kot merdiveni), kirişte kutuda etiketli kapalı kesit varsa kullanılmaz. Bundan sonra karşılaştırma `dogrulama/araclar/tam_kars.py` ile yapılır.
+- Bağlam kuralı G01/G02/G16/P091'de toplam ~700 kirişi güvenilirden belirsize indiriyor; yalnız üçü görsel olarak doğrulandı; kiriş GT'si olmadan doğruluk kazancı sayılmaz. Kolon/perde hiçbir paftada değişmedi.
+- SCA-004 zincir kuralı ilk kez gerçek paftada ölçüldü: 128 kayıtta bütün analizlerde 0 fark (sayı düzeyinde).
+- `pencere_cok_tip` kök nedeni: ölçek sayısı doğru, kanıt türü yanlış; ayırmak kod/katman/ölçü istatistiği ister (ilk ikisi yasak, üçüncüsü mühendislik kararı).
 - Kural üç kez gerçek pafta ölçümüyle düzeltildi (sentetik testler her seferinde geçiyordu): G07'de doğru öneri geri çekilmişti, G06'da 12 plan kirişi merdiven kotları yüzünden tutulmuştu. Hafif (kaynak çizim) ölçüm bunları göstermedi; ölçek kararı da artık tam hat üzerinden karşılaştırılır.
 - Açık: hiçbir bağlam kanıtı olmayan başlıksız görünüş (`pencere_cok_tip` ailesi hâlâ 1.000/1.000 yanlış); yalnız dört kotu ya da tek yanında kotu olan görünüş; G01'de düşen 42 adayın 39'u tek tek doğrulanmadı; kümeleme kiriş aşamasında yeniden hesaplanıyor (süre).
+
+**CI ve performans (2026-12-11; teknik denetim §75, §76):**
+- macOS iptalleri: GitHub 15 dk içinde macOS arm64 koşucusu ayıramadı (iş hiç başlamadı). Belge commit'leri artık test/paket tetiklemez; eşzamanlılık grubu, zaman aşımı ve Linux apt yeniden denemesi eklendi (`1d70963`, `dcad8a0`; yedi iş geçti). Belge commit'leri yalnız `main`'e gönderilir.
+- Proje sahibinin yöntem talimatı (2026-12-11): semptom yaması değil kök neden; her küçük değişiklikte tam regresyon YOK (önce hedefli, aşama sonunda tam); doğruluk yalnız doğrulanmış gerçek elemanlarla ölçülür, test sayısı doğruluk diye sunulmaz. Hedefler: tam regresyon 22 dk → 5–8 dk; büyük paftada tek analiz −%50; hedefli doğrulama < 60 s.
+- G02 tek analiz 72,7 s: kiriş 22,2; bölge belgesi 12,3; okuma 10,8; kayıt+doğrulama 10,3; bölge profili 9,4. Tekrarlar: sınır kutusu ≥3 kez, kümeleme iki belgede, çıktı doğrulama için yeniden okuma, sürücüde 107 ek analiz. Henüz hiçbir hedefe ulaşılmadı.
+- Regresyon sürücüsü (özel): `dogrulama/rc_20261210/surucu.py <ağaç> <çıktı> [--hizli] [--paftalar …]`; tam mod korunur.
 
 **Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
 

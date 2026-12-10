@@ -2894,7 +2894,7 @@ Ders: kaynak çizimde yapılan hafif ölçüm tam hattın yerini tutmadı (tam h
 |---|---|
 | Tam pytest (deney dalı `e7b0871`) | 2879 passed / 4 deselected |
 | 12 risk ailesi × 1.000 (`tools.scale_risk_audit`), önceki adayla | 12.000/12.000 aynı karar (beş değer eşiğinden önceki kodla ölçüldü; eşik yalnız kanıtı azaltır) |
-| 128 gerçek pafta TAM HAT, bağlam kuralından önceki koşuyla (v28 → v31; salt okunur, kaynaklar aynı, hata yok) | 126/127 kayıt birebir aynı (ölçek önerisi, kolon/perde/kiriş sayıları); tek fark G01 |
+| 128 gerçek pafta TAM HAT, bağlam kuralından önceki koşuyla (v28 → v31; salt okunur, kaynaklar aynı, hata yok) | ~~126/127 kayıt birebir aynı; tek fark G01~~ — YANLIŞTI, bkz. §74.1: karşılaştırma aracı kaydın yalnız bir bölümüne bakıyordu; gerçekte 12 kayıt farklıydı |
 | G01 | Güvenilir kiriş 157 → 115, belirsiz 913 → 955; kolon/perde aynı. Tutulan adayların hepsi başlık kanıtlı dört kutuda (bütün başlıkları kesit adı olan çizimler); işaretli üç aday bunların içinde |
 | Görsel inceleme regresyonu (G01, G16, G12) | 13/13 beklenti |
 | Süre (128 kayıt toplamı) | 1.061 s → 1.156 s (+%9; kümeleme kiriş aşamasında yeniden hesaplanıyor, paylaşılmadı) |
@@ -2912,3 +2912,55 @@ Dürüst okuma:
 - Kotları yalnız bir yanında olan başlıksız görünüş: kutu kot şerididir, açıklıkları kapsamaz. Kutuyu kümenin tamamına genişletmek gerçek paftalarda plan kolonlarını yuttu.
 - Tanınan tek başlığı görünüş olan çizime yapışmış başlıksız plan öneri alamıyor (temkinli yön).
 - Kiriş açılımları G01'de yalnız başlık kanıtıyla tanındı; başlıksız ve kotları aynı değeri tekrarlayan (üst üste kiriş açılımları) çizimde kot merdiveni oluşmaz.
+
+### 74.1 Düzeltme: eksik karşılaştırma, başlık kanıtının sınırlanması, zincir kuralı ölçümü (2026-12-11)
+
+**Yanlış rapor ve nedeni.** §74'teki “126/127 kayıt birebir aynı” cümlesi yanlıştı. `v_kars.py` her kayıtta yalnız otomatik analizi ve etiket önerisi kabul edilmiş analizi karşılaştırıyordu; birim adayıyla ve küme seçilerek yapılan analizlere ve küme önerisi listesine bakmıyordu. Bütün kayıtlı analizleri karşılaştıran yeni araçla (`tam_kars.py`, özel) bağlam kuralı 128 kayıttan 12'sini değiştirmişti:
+
+| Pafta | Fark (v28 → v31) | Değerlendirme |
+|---|---|---|
+| P091 | Küme önerisi geri çekildi; güvenilir kiriş 59 → 20 | HATA: başlıksız temel planı, başlıklı kesitlerle tek çizim; kural bütününü kesit saydı |
+| G02 | Güvenilir kiriş 1.330 → 716 | Kutular uzun kiriş açılımı şeritleri (G01 ile aynı tür); doğrulanmadı |
+| G16 | Güvenilir kiriş 98 → 84 | 14 aday 1/200 ölçekli küçük bir kesitin içinde; doğrulanmadı |
+| G01 | Güvenilir kiriş 157 → 115 | Üçü proje sahibince görüldü |
+| P013, P014, P104 | Öneri aynı, eşleşme sayısı azaldı | Kesit içindeki etiketli kiriş kesitleri dışarıda bırakıldı |
+| G12, P015, G02, P073, P105, P106 | Sunulan bölge daraldı | G12'de istenen; tek planlı kümelerde gereksiz ve riskli |
+
+**Düzeltme.** Başlık kanıtı bir çizim kümesinin tamamını kapsar ve gerçek paftalarda üç kez doğru sonucu bozdu (G07, P036, P091); ölçek tarafında gerçek paftada hiçbir kazancı ölçülmedi. Bu yüzden:
+
+- Ölçek: başlık kutuları kullanılmaz; yalnız kot merdiveni kullanılır. §71'deki eski kural (bütün başlıkları kesit/görünüş olan küme öneri sunmaz) geri getirildi.
+- Kiriş: başlık kutusunun içinde ölçüsü etiketine standart ölçekte uyan kapalı kesitler varsa (başlıksız planın kolonları ya da etiketli detay kesitleri) kutu içerikle çelişir ve kullanılmaz.
+- Sunulan bölge yalnız farklı türde başlıklar içeren kümede daraltılır; tek planı daraltmak dış kolonların ötesindeki elemanları kesebilir.
+
+Hedefli regresyon (14 pafta, tam mod, 706 s; v28'e göre, bütün analizler): P013, P014, P104, G07, G06 birebir aynı; P091'de küme önerisi geri geldi, güvenilir kiriş 59 → 35 (kalan 24 aday 1/25 donatı detayı kesitlerinde); G01, G02, G16 yukarıdaki gibi; kolon/perde her yerde aynı. Bu ölçümden sonra bölge daraltması bir kez daha sınırlandı (yalnız karışık küme) ve yeniden ölçülmedi. Deney dalı ucu `15e028b`, ölçüm dalı `90b6a97`, tam pytest 2880.
+
+Dürüst durum: bağlam kuralı dört paftada yaklaşık 700 kirişi güvenilirden belirsize indiriyor; yalnız üçü görsel olarak doğrulandı. Kiriş için doğrulanmış eleman verisi olmadığından bu bir doğruluk kazancı olarak sunulamaz. Ayrıca kutular çizimin iki temsili (blokları açılmış analiz belgesi ve kaynak) arasında farklı çıkıyor (sekiz paftanın beşinde kaynak, analiz belgesinin kapsamadığı kutu veriyor): başlık kutuları hücre boyuna duyarlı, kararsız bir kanıt.
+
+**SCA-004 zincir kuralı (§61), ilk gerçek pafta ölçümü.** Zincir kuralı olan deney dalı ile olmayan ölçüm dalı 128 kayıtta, kaydedilen bütün analizlerde aynı sayıları verdi (v31 → v32: 0 fark). Kural gerçek paftalarda sayı düzeyinde hiçbir şeyi değiştirmiyor; aday bazında sınıf karşılaştırması yapılmadı.
+
+**Bağlamsız pencere ailesi (`pencere_cok_tip`, 1.000/1.000) kök nedeni.** Sahnede yalnız kod + ölçü yazılı dikdörtgenler vardır. Önerilen ölçek sayısı 300 örneğin 300'ünde çizimin gerçek ölçeğidir; yanlış olan kanıtın türüdür (pencere, kolon sayılıyor ve kolon katmanı olarak pencere katmanı öneriliyor). Geometride bunu bir kolon çizelgesinden ayıran bilgi yoktur; ayırmak eleman kodu, katman adı ya da ölçü istatistiği gerektirir. İlk ikisi proje sahibince yasaklandı, üçüncüsü mühendislik kararıdır; uygulanmadı. Denetim bu aileyi “yanlış ölçek” diye sayıyor; doğrusu “doğru ölçek, yanlış kanıt türü”dür.
+
+## §75 GitHub Actions: macOS iptalleri ve belge commit'leri (2026-12-11)
+
+- Kesin neden: macOS arm64 işleri hiç başlamadı; GitHub 15 dakika içinde barındırılan koşucu ayıramayınca iptal etti (“The job was not acquired by Runner of type hosted even after multiple attempts”). İptal edilen yedi işin hepsinde süre tam 15 dakika, çalışan adım yok.
+- Katkımız: her belge commit'i `main` ve sürüm adayı dalına gidiyor, iki iş akışını tetikliyordu (commit başına dört macOS işi); eşzamanlılık grubu ve zaman aşımı yoktu.
+- Değişiklik (`1d70963`, `dcad8a0`; yalnız iş akışı dosyaları): `docs/**/*.md` ile kökteki `PROJECT_STATE.md`, `CLAUDE.md`, `AGENTS.md`, `CHANGELOG.md` değişiklikleri test/paket tetiklemez (kılavuzlar, `README.md`, `docs/*.json` tetikler: test ve kurulum bunları okur); aynı dalda yeni commit eski koşuyu iptal eder, etiket derlemeleri iptal edilmez; iş zaman aşımı 20/30 dk; belge commit'leri artık sürüm adayı dalına ayrıca gönderilmez.
+- Yan bulgu: Linux paketleme iki kez `Unable to locate package libegl1` ile düştü (koşucu aynası paket listesini boş döndürdü; aynı görüntü yarım saat önce geçmişti). Adıma üç denemeli yeniden deneme eklendi.
+- Doğrulama: `dcad8a0` için Linux (3.11, 3.14), Windows, macOS testleri ve üç platform paketlemesi geçti. Test kapsamı değişmedi.
+
+## §76 Performans: tek analiz profili ve regresyon sürücüsü (2026-12-11)
+
+**G02, tek analiz, profilsiz duvar saati (ölçüm dalı): 72,7 s.**
+
+| Adım | Süre | Pay | Not |
+|---|---:|---:|---|
+| Kiriş motoru | 22,2 s | %31 | bağlam sınıflandırma 11,0 (düşey görünüş kutuları 6,0; kesit bağlamı 3,7), çift bulma 4,6, etiket eşleme 2,6 |
+| Bölge/düzleştirme belgesi | 12,3 s | %17 | ~680 bin nesne kopyası ve her nesne için sınır kutusu |
+| DWG okuma | 10,8 s | %15 | ezdxf ayrıştırma 6,8 |
+| Güvenli kayıt | 10,3 s | %14 | yazma + çıktıyı yeniden açarak doğrulama (ikinci `readfile`) |
+| Bölge profili | 9,4 s | %13 | her nesne için sınır kutusu yeniden |
+| Perde + kolon | 2,2 s | %3 | |
+
+Tekrar eden işler: (1) aynı nesnelerin sınır kutusu en az üç kez hesaplanıyor (bölge belgesi, bölge profili, çizim kümeleme × iki belge); (2) çizim kümeleme kiriş aşamasında iki belge için ayrı ayrı; (3) çıktı doğrulama için tam yeniden okuma; (4) regresyon sürücüsünde birim durması sonrası her izleme analizi DWG'yi ve düzleştirmeyi baştan yapıyor (128 kayıtta 107 ek analiz). Düşey görünüş adımının yalnız analiz belgesine indirilmesi sonucu değiştirir (kaynak belge farklı kutular veriyor), bu yüzden uygulanmadı.
+
+**Regresyon sürücüsü (özel).** `surucu.py <ağaç> <çıktı> [--hizli] [--paftalar …] [--atla …] [--en-fazla-mb …]`: tam mod eski davranıştır (sürüm kararı ölçütü); hızlı mod birim durmasından sonra en çok bir izleme analizi yapar; pafta süzgeci hedefli koşu içindir. Karşılaştırma `tam_kars.py` (bütün analizler; `--ortak` hızlı/tam karşılaştırması). Ölçülen: 14 ağır pafta tam mod 706 s. Tam regresyon hâlâ ~22 dk; hedef 5–8 dk'ya ulaşılmadı.
