@@ -1429,4 +1429,8 @@ TR = {
         'Yazıların gösterdiği ölçek',
     "No scale could be suggested for the whole sheet. In this drawing region the column labels indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis region and run the analysis again; the suggestion applies to that region only. Region corners: {3}":
         "Paftanın tamamı için ölçek önerilemedi. Bu çizim bölgesinde kolon yazıları {0} ölçeğini gösteriyor (kolon katmanı '{1}', {2} eşleşme). Bu bölgeyi analiz bölgesi olarak seçip analizi yeniden çalıştırın; öneri yalnız o bölge için geçerlidir. Bölge köşeleri: {3}",
+    '{0} drawing regions state a scale — choose…':
+        '{0} çizim bölgesi ölçek gösteriyor — seçin…',
+    'Region · {0} · {1} matches':
+        'Bölge · {0} · {1} eşleşme',
 }
