@@ -39,4 +39,4 @@ def test_profil_kapaliyken_elemanlar_ve_siniflar_ayni(tmp_path):
         assert all(x.get(k) is None for x in kapali[alan] for k in profil_alanlari)
         sade = lambda liste: [{k: v for k, v in x.items() if k not in profil_alanlari} for x in liste]
         assert sade(kapali[alan]) == sade(acik[alan])
-    assert isinstance(kapali["manuel_inceleme_kuyrugu"], list)
+    assert kapali["manuel_inceleme_kuyrugu"]["records"] is not None
