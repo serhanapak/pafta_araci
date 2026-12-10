@@ -3115,3 +3115,45 @@ Referans düzeltilirse: kiriş 53 tekil işaretin 53'ü bulunur (kaçan 0); dü�
 G02 aşamaları: bölge profili 8,5 → 5,9 s; düşey görünüş kutuları 6,0 → 4,0 s; bölge belgesi değişmedi (13 s: kopya ve ilk kutu hesabı burada). Bedel: G02 tepe RSS 2.192 → 2.327 MB (+135 MB; açılmış blok çocukları analiz boyunca tutulur). 128 pafta regresyonu bu dalda henüz koşmadı.
 
 **Hedeflere uzaklık:** G02 tek analiz 72,9 s (oturum başı) → ≈ 66 s (≈ −%9; hedef −%50). Kalan büyük kalemler: bölge belgesi kopyası (9–13 s), DWG okuma zinciri (11–16 s), kayıt + doğrulama (8–10 s, dokunulmayacak), kiriş motoru (10–17 s).
+
+## §80 Dönüşümlü ölçüm, tablo ömrü, DWG dönüşümünün yeniden kullanımı ve tam regresyon (2026-12-11)
+
+Dal `deney/ortak-geometri`, uç `6ad8ddf` (tam pytest 3188 passed / 4 deselected); gönderilmedi, `main`'de motor kodu yok.
+
+### 80.1 Dönüşümlü ölçüm (eski = `deney/etiket-olcek-ve-sca004`, yeni = §79.3 tablosu; her biri 3 koşu, tek tek, medyan)
+
+| Pafta | Analiz süresi (s) | Fark | Tepe RSS (MB) | CPU/duvar | Takasa yazma |
+|---|---|---|---|---|---|
+| G02 | 72,2 → 67,3 | −%7 | 2.087 → 2.197 | 1,01 / 1,01 | 0 |
+| G04 | 75,7 → 67,5 | −%11 | 1.780 → 2.238 | 1,01 / 1,01 | 0 |
+| P073 | 62,2 → 57,7 | −%7 | 1.737 → 1.988 | 1,01 / 1,01 | 0 |
+| G06 | 58,6 → 52,9 | −%10 | 1.688 → 1.901 | 1,01 / 1,01 | 0 |
+
+Her paftada üç koşunun aralığı < 2 s; rapor SHA'sı 24 koşuda aynı. Tek çekirdek tam dolu; kazanç daha az işten gelir. Araç (özel): `dogrulama/rc_20261210/donusumlu_olc.sh`.
+
+§79.3'ten sonraki hızlı regresyonda (v36) kazancın görünmemesinin nedeni bellek baskısı değildir: hızlı modda ağır paftaların çoğu birim kararında durur ve analiz edilmez; tam analiz edilen ikisinde kazanç vardı (G06 57,6 → 52,1 s; G02 analizi 72,6 → 68,7 s).
+
+### 80.2 Tablonun ömrü
+
+Tablo son okuyucusundan (bölge profili) hemen sonra, çıktı yazılıp doğrulama için yeniden okunmadan önce bırakılır (`geometri.kaynak_geometrisini_kapat`). Tek analizde tepe RSS artışı: G04 +458 → +44 MB, G02 +110 → +72 MB; süre kazancı ve rapor aynı. Çıktı doğrulaması değişmedi.
+
+### 80.3 DWG dönüşümünün yeniden kullanımı
+
+Tek analizde okuma zincirinde tekrar yoktur (bir dönüşüm, bir ayrıştırma). Tekrar, birim kararında duran paftanın kullanıcı seçiminden sonra yeniden analizindedir: regresyon sürücüsünde pafta başına beşe kadar dönüşüm. `dwg_okuyucu.donusum_onbellegini_ac(True)` (varsayılan KAPALI): kaynak dosyanın SHA-256'sı aynıysa yan sürecin son çıktısı yeniden kullanılır; tek kayıt tutulur. Yan süreç raporunun çözümlenmesi, envanter protokolü denetimi, ezdxf ayrıştırması ve kaynak/çıktı tür karşılaştırması HER analizde yeniden çalışır (testte sabit: yeniden kullanılan dönüşümde de kayıp tespiti hata verir; farklı baytta yeniden dönüştürülür). Özel regresyon sürücüsünde açıktır (`SCA_DONUSUM_ONBELLEGI=0` kapatır). CLI ve arayüze bağlanmadı.
+
+Hedefli ölçüm (beş pafta, tam mod, aynı dal, kapalı → açık): kayıtlar aynı; 453 → 390 s.
+
+### 80.4 Aşama sonu tam regresyon (128 pafta, tam mod, `--paralel 3`)
+
+| Kayıt | Dal | Duvar saati | Analiz süreleri toplamı | En yüksek tepe RSS |
+|---|---|---|---|---|
+| `sonuclar_v38_deney_tam.jsonl` | `deney/etiket-olcek-ve-sca004` (`e79aceb`) | 1.040 s | 1.116 s | 2.504 MB |
+| `sonuclar_v37_ortak_tam.jsonl` | `deney/ortak-geometri` (`6ad8ddf`) | 896 s | 953 s | 2.822 MB |
+
+`tam_kars.py` (her analiz): 128 kayıtta 0 fark; kaynak dosyalar değişmedi; hata yok. Tam regresyon −%14. Tepe RSS tam modda +318 MB: aynı süreç bir paftayı birkaç kez analiz eder; düşürülmedi. Yeni kayıt tabanı `sonuclar_v38_deney_tam.jsonl` / `sonuclar_v37_ortak_tam.jsonl` (aynı içerik).
+
+**Hedeflere göre:** tam regresyon ≈ 22 dk (önceki oturumlar) → 17 dk 20 s (deney dalı) → 14 dk 56 s (hedef 5–8 dk); G02 tek analiz 72,9 → 67,3 s (hedef −%50); ağır paftada hedefli doğrulama 53–68 s (hedef < 60 s). Ulaşılmadı.
+
+### 80.5 Ayrı takip: H01 referans verisi
+
+Motor işinden bağımsız açık madde (§79.1): bir çift kiriş işareti, aynı noktada iki düşey işaret (çevrede düşey eleman geometrisi yok), kiriş hattı üzerinde üç düşey işaret (kesinleşmedi), değerlendirilmemiş 30 fazla kiriş. Referans dosyası değiştirilmedi; düzeltilmiş kopya proje sahibinin değerlendirmesinden sonra üretilecek. Bu madde kapanana kadar H01 sonuçları “ham referansla” notuyla okunur ve motor bu referansa göre değiştirilmez.
