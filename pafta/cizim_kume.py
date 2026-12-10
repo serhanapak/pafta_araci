@@ -151,14 +151,30 @@ def _parcalar(e, cache, butce, derinlik=0):
         return
 
 
-def _hucreleri_doldur(msp, hucre, uzun_sinir=None):
-    hucreler = set()
+def cizim_parcalari(doc):
+    """Every finite ink piece of the model space as a flat array (ax, ay, bx, by, ...).
+
+    Reading the pieces is the costly part of clustering; a caller that needs
+    two divisions of the same drawing reads them once and passes them on.
+    """
+    from array import array
+    duz = array("d")
     cache = ezbbox.Cache()
     butce = [_BLOK_YAPRAK_BUTCESI]
-    for e in msp:
+    for e in doc.modelspace():
         for (ax, ay), (bx, by) in _parcalar(e, cache, butce):
-            if not all(map(math.isfinite, (ax, ay, bx, by))):
-                continue
+            if all(map(math.isfinite, (ax, ay, bx, by))):
+                duz.extend((ax, ay, bx, by))
+    return duz
+
+
+def _hucreleri_doldur(msp, hucre, uzun_sinir=None, parcalar=None):
+    hucreler = set()
+    if parcalar is None:
+        parcalar = cizim_parcalari(msp.doc)
+    for i4 in range(0, len(parcalar), 4):
+        ax, ay, bx, by = parcalar[i4:i4 + 4]
+        if True:
             boy = math.hypot(bx - ax, by - ay)
             if uzun_sinir is not None and boy > uzun_sinir * hucre:
                 continue
@@ -203,13 +219,14 @@ def hucre_boyu(msp) -> float:
     return HUCRE_YAZI_KATSAYISI * statistics.median(yukseklikler) if yukseklikler else 0.0
 
 
-def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | None = UZUN_PARCA_HUCRE) -> KumeSonucu:
+def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | None = UZUN_PARCA_HUCRE,
+                         parcalar=None) -> KumeSonucu:
     """Clusters of ink separated by empty bands, with the titles inside each."""
     msp = doc.modelspace()
     hucre = hucre_boyu(msp) if hucre is None else float(hucre)
     if not (math.isfinite(hucre) and hucre > 0):
         return KumeSonucu(0.0)
-    bilesenler = _bilesenler(_hucreleri_doldur(msp, hucre, uzun_parca))
+    bilesenler = _bilesenler(_hucreleri_doldur(msp, hucre, uzun_parca, parcalar))
     kutular = [_kutu(u) for u in bilesenler]
 
     # Hollow outlines. One that holds two or more drawings is a sheet frame
