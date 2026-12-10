@@ -2035,6 +2035,50 @@ def _text_yolu_wcs(entity):
     return local.transform(entity.wcs_transformation_matrix())
 
 
+class _NoktaDizisi:
+    """Read-only sequence of (x, y, z) float triples in one flat array of doubles.
+
+    A sheet's texts yield millions of glyph control points (G02: 394 MB as a
+    list of tuples of floats, the largest single item at peak). The values are
+    the same doubles; only the storage differs. Compares equal to any sequence
+    of the same triples.
+    """
+    __slots__ = ("_v",)
+
+    def __init__(self, noktalar):
+        from array import array
+        self._v = array("d")
+        for x, y, z in noktalar:
+            self._v.extend((x, y, z))
+
+    def __len__(self):
+        return len(self._v) // 3
+
+    def __iter__(self):
+        v = self._v
+        return zip(v[0::3], v[1::3], v[2::3])
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return [self[j] for j in range(*i.indices(len(self)))]
+        if i < 0:
+            i += len(self)
+        if not 0 <= i < len(self):
+            raise IndexError(i)
+        return tuple(self._v[3 * i:3 * i + 3])
+
+    def __eq__(self, other):
+        try:
+            return len(self) == len(other) and all(tuple(a) == tuple(b) for a, b in zip(self, other))
+        except TypeError:
+            return NotImplemented
+
+    __hash__ = None
+
+    def __repr__(self):
+        return f"_NoktaDizisi({list(self)!r})"
+
+
 def _text_kontrol_zarfi_wcs(entity):
     """Return an approximate WCS glyph-control envelope for direct TEXT.
 
@@ -2076,7 +2120,7 @@ def _text_kontrol_zarfi_wcs(entity):
         font_face = ezdxf_fonts.get_font_face(entity.font_name())
         resolved_font = ezdxf_fonts.font_manager.find_font_name(font_face)
         return {
-            "kontrol_noktalari_wcs": points,
+            "kontrol_noktalari_wcs": _NoktaDizisi(points),
             "aabb_wcs": [min(xs), min(ys), max(xs), max(ys)],
             "yontem": "EZDXF_TEXTPATH_KONTROL_ZARFI_YAKLASIK",
             "font_adi": str(font_face.filename),
