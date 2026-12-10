@@ -2686,3 +2686,52 @@ Açık kalan: her açıklığın ayrı tip kodu ve tam ölçüsü olan düzen (1
 - Bulgu: blok iki kat büyütülünce kolon 80 × 80 ölçülür, planın kendi yazısı 40/40 der; eşit olmayan ölçekte 40 × 60 ölçülür. Birim yine otomatik “cm” seçilir ve yazılı kesit ölçüsü ile ölçülen geometri arasındaki sistematik fark için bulgu üretilmez (`BOLGE_KATMAN_CAKISMASI`, eşit olmayan ölçekte `BOLGE_DISLANAN` dışında). Öneri (yalnız uyarı, karar değiştirmez): otomatik birim seçildiğinde etiketlerden okunan ölçek onunla çelişiyorsa kullanıcıya bildirilsin.
 - Bu turda ölçülmeyenler: XCLIP, dinamik blok, OCS/extrusion'lı nesneler, HATCH sınır türleri, UCS'li metin.
 
+## §70 Başlıktan bağımsız çizim kümeleme ve küme başına ölçek kanıtı (2026-12-11; deney dalında, karar akışına bağlı değil)
+
+**Amaç.** §69 madde 4'teki kök nedenler: ölçek kanıtı bütün model uzayından toplanıyor, bölge bulucu yalnız başlığa dayanıyor. Proje sahibinin talimatıyla öncelik bu işe verildi. Koşul: yanlış ölçek riskini artıran hiçbir değişiklik kabul edilmez; 40 katlık okunabilirlik kısıtı adaya alınmadı.
+
+**Yöntem (`pafta/cizim_kume.py`, deney dalı `6872b55`).**
+1. Her nesne kare hücrelere işlenir. Hücre kenarı ortanca yazı yüksekliğinin altı katıdır: yazı kâğıtta okunmak için yazıldığından hücre çizim biriminden bağımsız olarak çizim ölçeğini izler (3 mm yazı için yaklaşık 2 cm kâğıt).
+2. Birbirine değen hücreler (8 komşuluk) tek bileşendir; iki çizim, aralarında en az bir hücre genişliğinde boş bant varsa ayrıdır.
+3. 30 hücreden uzun düz parçalar çizimleri birleştirmez (pafta kenarı, pano bölmesi, zemin çizgisi, aks çizgisi bir çizimden ötekine uzanır).
+4. İçinde iki ya da daha çok çizim tutan boş çerçeve pafta çerçevesidir, çizim değildir; yalnız küçük işaret tutan çerçeve çizimdir.
+5. Birkaç hücrelik parçalar (başlık, işaret) bitişik çizime katılır.
+6. Kümenin içine düşen başlıklar türünü verir (`KALIP`, `DIGER`, `KARISIK`, başlıksız).
+
+`pafta/etiket_olcek.py::kume_olcek_onerileri` her kümeyi, değişmemiş ölçek kuralıyla, yalnız o kümeye düşen etiket ve şekillerle değerlendirir. Tüm çizim kararı (`etiket_olcek_onerisi`) aynıdır; refaktör sonrası tam pytest ve 30.000 denetimi sınıf sınıf aynı kaldı.
+
+**Denenip reddedilen.** “Beyaz alanı tek başına geçen çizgi köprüdür” kuralı: çift çizgili bölmeler kuralı aşar, planlar parçalanır (500 sentetik paftada 1.203 bölünme, bölmeli düzende 700'ün üstünde birleşme). Uzunluk kuralına dönüldü.
+
+**Sentetik ölçüm (`tools/region_audit.py`; boşluk başına 500 pafta, 1.980 çizim; plan, detay grubu ve görünüş, her birinin kendi ölçeği, çerçeve ve pafta boyu çift bölmelerle).**
+
+| Boş bant (hücre) | Tek kümede iki çizim | Bölünen plan | Kendi kümesinden doğru ölçek alan plan | Yanlış küme önerisi | Tüm çizim kuralının öneri verdiği pafta |
+|---|---:|---:|---:|---:|---:|
+| 2,5 / 4 / 12, bölmesiz | 0 | 0 | 988 / 988 | 0 | 123 / 500 |
+| 2,5 / 4 / 12, bölmeli | 0 | 0 | 988 / 988 | 0 | 123 / 500 |
+| 2 | 10–17 | 0 | 977 / 988 | 0 | 123 / 500 |
+| 1–1,5 | 358–976 | 0 | 334–732 / 988 | 0 (plan içeren kümede) | 123 / 500 |
+
+- Dar bantta (2 hücrenin altı) çizimler birleşir; sonuç bugünkü tüm çizim davranışına iner, yeni bir yanlış üretmez. Plan içermeyen karışık detay kümelerinde 4–6 öneri kalabalık detay grubunun ölçeğidir (katı kuralın beş konum tabanı, değişmedi).
+- Detay grupları (her detay ayrı küme) ve büyük açıklıklı görünüşler (çerçeve sanılır) parçalanır. Bu yön korumacıdır: küme daha az kanıt taşır, iki çizimin kanıtını taşımaz.
+
+**Gerçek pafta ölçümü (128 kayıt, salt okunur; kaynak SHA-256 önce/sonra aynı; toplam 35 s, en uzun 5,5 s).**
+
+| Ölçüm | Değer |
+|---|---:|
+| Yazısı olmadığı için kümelenemeyen pafta | 2 |
+| Büyük küme sayısı: ortanca / en çok | 3 / 89 |
+| Tek büyük kümesi olan pafta | 12 |
+| Kalıp başlığı olan pafta / bir kümede birden çok kalıp başlığı kalan | 73 / 13 |
+| Küme önerisi olan pafta | 89 |
+| … küme ölçeklerinin hepsi yayımlanan önerinin ölçeği | 86 |
+| … yayımlanan ölçeğin yanında başka ölçekli küme de var (1/50 plan + 1/20 ya da 1/25 detay) | 3 |
+| … küme ölçeği yayımlanan öneriyle çelişen | 0 |
+| Katı kuralın öneriyi geri çektiği 13 kayıttan, öneri veren kümesi olan | 10 |
+| Yayımlanan kuralın öneri vermediği 36 paftada küme önerisi | 0 |
+
+Bu bir tutarlılık ölçümüdür; küme sınırlarının ve ölçeklerin doğruluğu için referans işaretleme yoktur. Görsel örnekler `~/Desktop/SCA-Geometri-Dogrulama/G16_kumeler.png` ve `G12_kumeler.png` (özel): G16'da statik plan mimari planlardan ve görünüşlerden ayrı kümededir ve tek öneri veren kümedir; iki mimari plan ile üç görünüş birer kümede birleşik kalmıştır.
+
+**Sınırlar.** Yazısız çizim kümelenmez. 30 hücreden kısa kenar çizgileri (küçük pafta) değdiği çizimleri birleştirir. Tek blok içine alınmış bütün pafta, blok yaprak bütçesi (300.000) aşılırsa tek kutudur. Her açıklığı ayrı tip kodlu görünüş kümesi (§69) kümelemeyle çözülmez; tür bilgisi başlığa bağlıdır.
+
+**Sıradaki adım (yapılmadı).** Küme önerilerini karar akışına bağlamak: tüm çizim kuralı durduğunda kullanıcıya “şu bölgeyi seçerseniz ölçek şu” önerisi (arayüz ve yedi dil metni), bölge bulucunun başlıksız paftada kümeleri önermesi, 128 paftada tam hat karşılaştırması.
+

@@ -168,6 +168,13 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - **Bellek (madde 6, sentetik):** aynı çizim tek süreçte 8 kez analiz edildiğinde Python belleği ve canlı nesne sayısı sabit (sızıntı yok). Kalıcı ~145 MB, ezdxf'in yazı ölçümü için yüklediği yazı tipi dosyalarıdır (`kat.py::_tum_cizim_bolgesi` ve `kiris.py::_text_yolu_wcs` üzerinden); yazı kutuları kiriş kararlarına girdiği için dokunulmadı. Büyük gerçek paftada art arda analiz bu turda ölçülmedi.
 - Yeni araç (deney dalında): `tools/scale_risk_audit.py`, 12 sentetik risk ailesi.
 
+**Bölge kümeleme (2026-12-11; teknik denetim §70; deney dalında, sürümde değil):**
+- Proje sahibinin talimatı: öncelik bölge kümeleme; 40 katlık okunabilirlik kısıtı adaya ALINMAZ; yanlış ölçek riskini artıran değişiklik kabul edilmez.
+- `pafta/cizim_kume.py` model uzayını başlık kullanmadan çizimlere böler (ortanca yazı yüksekliğinin 6 katı hücre, değen hücreler, 30 hücreden uzun düz parçalar birleştirmez, pafta çerçevesi ayıklanır). `kume_olcek_onerileri` her kümeyi değişmemiş ölçek kuralıyla ayrı değerlendirir; tüm çizim kararı aynıdır. Tam pytest 2695 passed / 4 deselected.
+- Sentetik: 2,5 hücre ve üstü boş bantta iki çizim tek kümeye düşmedi, plan bölünmedi, 988/988 plan kendi kümesinden doğru ölçeği aldı, yanlış küme önerisi 0 (tüm çizim kuralı 500 paftanın 123'ünde öneri verebiliyor).
+- Gerçek 128 kayıt (salt okunur, toplam 35 s): küme önerisi olan 89 paftanın 86'sında küme ölçekleri yayımlanan öneriyle aynı, 3'ünde ek olarak başka ölçekli detay kümesi var, çelişen yok; katı kuralın öneriyi geri çektiği 13 kayıttan 10'unda öneri veren küme var; yayımlanan kuralın sustuğu 36 paftada küme önerisi yok. Küme sınırları için referans işaretleme yok.
+- Açık: karar akışına ve arayüze bağlama; 13 paftada bir kümede birden çok kalıp başlığı; detay grupları ve büyük açıklıklı görünüşler parçalanıyor.
+
 **Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
 
 | # | Başlık | Durum (2026-12-10 gece) |
@@ -175,7 +182,7 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 | 1 | Birim ve ölçek tespiti | Sürüyor: aday kural ve risk denetimi hazır (§68–§69); sürüme alınması tam 128 pafta koşusu ve arayüz metni bekliyor |
 | 2 | Kiriş motoru (paralel, eğik, kısa çift, nervür/kaset, tekrarlı çizgi) | SCA-004 proje sahibinin G01 kararını bekliyor; P001 nervür kirişleri açık |
 | 3 | Kolon ve perde doğruluğu | Perde §60–§63 sürümde; perde için GT yok; 5,994–5,999 bandı mühendis geri bildirimini bekliyor |
-| 4 | Pafta ve analiz bölgesi tespiti | Kök neden ölçüldü (§69 madde 4); kümeleme tasarımı başlanmadı |
+| 4 | Pafta ve analiz bölgesi tespiti | Başlıktan bağımsız kümeleme yazıldı ve ölçüldü (§70, deney dalı `6872b55`); karar akışına ve arayüze bağlanmadı |
 | 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |
 | 6 | Bellek | Sentetikte sızıntı ölçülmedi, ~145 MB yazı tipi önbelleği bulundu (§69 madde 5); büyük gerçek pafta ölçülmedi |
 | 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | İlk ölçüm: örnek plan 12 dönüşüm/blok yerleşiminde aynı sonucu verdi (§69 madde 6); ölçekli blokta yazılı ölçü–geometri çelişkisi uyarılmıyor; XCLIP, dinamik blok, OCS ölçülmedi |
