@@ -1826,6 +1826,36 @@ class KatPaftasi:
             "fiziksel birim bağımsız ölçüyle doğrulanmış değildir.")
         )
         rapor.bulgular.extend(sonuc.bulgular)
+        self._etiket_olcegi_celiskisini_bildir(rapor, sonuc.geometrik_birim_adayi or sonuc.birim)
+
+    def _etiket_olcegi_celiskisini_bildir(self, rapor, birim):
+        """Automatic unit against what the section labels say. Warning only.
+
+        The unit gate judges sizes alone: a plan inserted at twice its size,
+        or two drawings at different scales, still look like plausible
+        sections. The labels written next to the shapes can contradict that;
+        the user is told, nothing is changed (docs section 70).
+        """
+        cm = {"mm": 0.1, "cm": 1.0, "m": 100.0}.get(birim)
+        if cm is None:
+            return
+        try:
+            from pafta.etiket_olcek import etiket_olcek_onerisi
+            oneri = etiket_olcek_onerisi(self.doc)
+        except Exception:  # noqa: BLE001 - a hint must never break the analysis
+            return
+        if oneri.durum == "ONERI" and abs(oneri.cm_per_birim - cm) > 1e-9 * cm:
+            rapor.bulgular.append(Bulgu(
+                "ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR", "UYARI",
+                _mf("Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.", birim, oneri.olcek_metni or f"{oneri.cm_per_birim:g} cm", oneri.eslesme_adedi),
+                detay=oneri.ozet(),
+            ))
+        elif oneri.durum == "CELISKILI":
+            rapor.bulgular.append(Bulgu(
+                "ETIKET_OLCEGI_BIRDEN_COK", "UYARI",
+                _mf("Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.", birim),
+                detay=oneri.ozet(),
+            ))
 
     def _fiziksel_on_kontrol_durumunu_ayarla(self, rapor):
         """Keep geometry analysis available while gating physical prescreens on unit evidence."""

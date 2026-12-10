@@ -872,4 +872,8 @@ ES = {
         "TBDY (Reglamento sísmico turco de edificación)",
     "EN 1998-1":
         "EN 1998-1 (Eurocódigo 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'La unidad se eligió automáticamente a partir de la geometría como {0}, pero las etiquetas de los pilares indican otra escala: {1} ({2} coincidencias). Las medidas pueden no coincidir con las secciones escritas; compruébelo con una cota conocida.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'Las etiquetas de los pilares indican más de una escala de dibujo en este plano. La unidad se eligió automáticamente a partir de la geometría como {0}; las partes dibujadas a otra escala se miden mal. Seleccione una sola planta como zona de análisis.',
 }

@@ -872,4 +872,8 @@ SV = {
         "TBDY (Turkiets jordbävningsföreskrifter för byggnader)",
     "EN 1998-1":
         "EN 1998-1 (Eurokod 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'Enheten valdes automatiskt från geometrin som {0}, men pelarnas etiketter anger en annan skala: {1} ({2} träffar). Måtten kanske inte stämmer med de skrivna tvärsnitten; kontrollera mot ett känt mått.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'Pelarnas etiketter anger mer än en ritningsskala på den här ritningen. Enheten valdes automatiskt från geometrin som {0}; delar ritade i en annan skala mäts fel. Välj en enda plan som analysområde.',
 }
