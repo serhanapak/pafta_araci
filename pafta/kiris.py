@@ -878,15 +878,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 length_a = math.dist(p, q)
                 length_b = math.dist(r, s)
                 if length_a > 0 and length_b > 0:
-                    point_line_distance = lambda point, start, length, direction: abs(
+                    # ``direction`` is a unit vector from geometry(); its
+                    # cross product with the point delta already has length
+                    # units and is the perpendicular distance. Dividing by
+                    # the segment length again collapses distances for long
+                    # lines and can merge the beam's opposite rails.
+                    point_line_distance = lambda point, start, direction: abs(
                         (point[0] - start[0]) * direction[1]
                         - (point[1] - start[1]) * direction[0]
-                    ) / length
+                    )
                     coincident = max(
-                        point_line_distance(r, p, length_a, u),
-                        point_line_distance(s, p, length_a, u),
-                        point_line_distance(p, r, length_b, geometry(r, s)[0]),
-                        point_line_distance(q, r, length_b, geometry(r, s)[0]),
+                        point_line_distance(r, p, u),
+                        point_line_distance(s, p, u),
+                        point_line_distance(p, r, geometry(r, s)[0]),
+                        point_line_distance(q, r, geometry(r, s)[0]),
                     ) <= duplicate_tolerance
                     shared_endpoint = min(
                         math.dist(a, b) for a in (p, q) for b in (r, s)
