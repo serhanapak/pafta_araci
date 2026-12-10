@@ -49,6 +49,40 @@ class KirisAnalizSonucu:
     aks_sembolleri: list[dict] = field(default_factory=list)
 
 
+class _EslestirmeDurumu:
+    """Inputs and shared working state of one _parcalari_ve_ciftleri_bul call.
+
+    The fields after the inputs are filled in by the function in its own
+    order; ``groups`` is replaced once, when fragments have been merged.
+    """
+    __slots__ = (
+        # inputs
+        "cizgiler", "handles", "ayar", "merkezler", "analysis_handles", "destek_cizgileri",
+        "cizgi_katmanlari", "iptal_kontrol", "kaynak_kiris_etiketleri",
+        # tolerances, width limits, fragment groups, grid origin
+        "groups", "tol", "en_min", "en_max", "origin_x", "origin_y",
+        # support line grids and the per-call caches
+        "support_endpoint_grid", "support_endpoint_cell", "support_lines_by_handle",
+        "support_label_cache", "crossing_width_cache", "parsed_width_labels", "label_index",
+        "local_id_cache", "witness_grid_state", "peer_midpoint_grid", "parsed_fragment_labels",
+        # pair edges and the endpoint cap index
+        "pair_edges", "touching", "contained_section_supported_edges",
+        "cap_cell", "cap_grid", "cap_always", "edge_order",
+    )
+
+    def __init__(self, cizgiler, handles, ayar, merkezler, analysis_handles, destek_cizgileri,
+                 cizgi_katmanlari, iptal_kontrol, kaynak_kiris_etiketleri):
+        self.cizgiler = cizgiler
+        self.handles = handles
+        self.ayar = ayar
+        self.merkezler = merkezler
+        self.analysis_handles = analysis_handles
+        self.destek_cizgileri = destek_cizgileri
+        self.cizgi_katmanlari = cizgi_katmanlari
+        self.iptal_kontrol = iptal_kontrol
+        self.kaynak_kiris_etiketleri = kaynak_kiris_etiketleri
+
+
 def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
                                destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
                                iptal_kontrol=None, kaynak_kiris_etiketleri=None):
@@ -58,12 +92,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             raise AnalizIptalEdildi(_m("Kiriş parçaları işlenirken analiz iptal edildi"))
 
     analysis_handles = analysis_handles if analysis_handles is not None else handles
-    groups = [(p, q, [i]) for i, (p, q) in enumerate(cizgiler)]
-    tol = max(ayar.tol_uc, 1e-9)
+    durum = _EslestirmeDurumu(cizgiler, handles, ayar, merkezler, analysis_handles,
+                              destek_cizgileri, cizgi_katmanlari, iptal_kontrol,
+                              kaynak_kiris_etiketleri)
+    durum.groups = [(p, q, [i]) for i, (p, q) in enumerate(durum.cizgiler)]
+    durum.tol = max(durum.ayar.tol_uc, 1e-9)
     # Width limits with a floating-point allowance only (pafta.geometri).
-    en_min, en_max = genislik_sinirlari(
-        ayar.kiris_en_min, ayar.kiris_en_max,
-        koordinat_buyuklugu(point for line in cizgiler for point in line))
+    durum.en_min, durum.en_max = genislik_sinirlari(
+        durum.ayar.kiris_en_min, durum.ayar.kiris_en_max,
+        koordinat_buyuklugu(point for line in durum.cizgiler for point in line))
     merge_started = time.perf_counter() if _olcum is not None else None
     def geometry(p, q):
         length = math.dist(p, q)
@@ -72,6 +109,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         u = ((q[0]-p[0])/length, (q[1]-p[1])/length)
         return u, length
     def relation(a, b, allow_fragment_direction_tolerance=False):
+        tol = durum.tol
         p,q,_=a; r,s,_=b; u, la=geometry(p,q); v,lb=geometry(r,s)
         if u is None or v is None:
             return None
@@ -97,7 +135,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         lo,hi=sorted((t1,t2))
         return u,la,lb,(d1+d2)/2,lo,hi
 
-    parsed_width_labels = {}
+    durum.parsed_width_labels = {}
 
     def label_supports_width(first_index, second_index, rel, width):
         """Allow a measured narrow pair only when local section text confirms it.
@@ -107,6 +145,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         section width encoded by a nearby source label must agree with their
         measured spacing in raw WCS units.
         """
+        cizgi_katmanlari = durum.cizgi_katmanlari
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        groups = durum.groups
+        tol = durum.tol
+        parsed_width_labels = durum.parsed_width_labels
         if not kaynak_kiris_etiketleri or not cizgi_katmanlari:
             return False
         first_sources, second_sources = groups[first_index][2], groups[second_index][2]
@@ -164,7 +207,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # nearby. Index endpoints rather than repeatedly comparing and rebuilding
     # every growing group. A local fallback handles extreme coordinate/tol
     # ratios that cannot be safely represented as finite grid indices.
-    parent = list(range(len(groups)))
+    parent = list(range(len(durum.groups)))
     def find(index):
         while parent[index] != index:
             parent[index] = parent[parent[index]]
@@ -174,15 +217,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         a, b = find(first), find(second)
         if a != b:
             parent[max(a, b)] = min(a, b)
-    origin_x = min((min(p[0], q[0]) for p, q, _ in groups), default=0.0)
-    origin_y = min((min(p[1], q[1]) for p, q, _ in groups), default=0.0)
+    durum.origin_x = min((min(p[0], q[0]) for p, q, _ in durum.groups), default=0.0)
+    durum.origin_y = min((min(p[1], q[1]) for p, q, _ in durum.groups), default=0.0)
     endpoint_grid = {}
     indexed = True
-    for index, (p, q, _) in enumerate(groups):
+    for index, (p, q, _) in enumerate(durum.groups):
         if index % 128 == 0:
             check_cancel()
         for point in (p, q):
-            rx, ry = (point[0] - origin_x) / tol, (point[1] - origin_y) / tol
+            rx, ry = (point[0] - durum.origin_x) / durum.tol, (point[1] - durum.origin_y) / durum.tol
             if not math.isfinite(rx) or not math.isfinite(ry):
                 indexed = False
                 break
@@ -193,44 +236,48 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     candidate_pairs = set()
     if indexed:
-        for index, (p, q, _) in enumerate(groups):
+        for index, (p, q, _) in enumerate(durum.groups):
             if index % 128 == 0:
                 check_cancel()
             for point in (p, q):
-                cx = math.floor((point[0] - origin_x) / tol)
-                cy = math.floor((point[1] - origin_y) / tol)
+                cx = math.floor((point[0] - durum.origin_x) / durum.tol)
+                cy = math.floor((point[1] - durum.origin_y) / durum.tol)
                 for gx in range(cx - 2, cx + 3):
                     for gy in range(cy - 2, cy + 3):
                         for other in endpoint_grid.get((gx, gy), ()):
                             if other > index:
                                 candidate_pairs.add((index, other))
     else:
-        candidate_pairs = {(i, j) for i in range(len(groups)) for j in range(i + 1, len(groups))}
+        candidate_pairs = {(i, j) for i in range(len(durum.groups)) for j in range(i + 1, len(durum.groups))}
 
-    support_endpoint_grid = {}
+    durum.support_endpoint_grid = {}
     # The T-joint search can use a bounded attachment envelope up to half a
     # beam width. A width-sized endpoint grid keeps that query local without
     # changing the exact geometric test applied to each returned endpoint.
-    support_endpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
-    support_lines_by_handle = {}
-    for a, b, handle, layer in destek_cizgileri or ():
+    durum.support_endpoint_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
+    durum.support_lines_by_handle = {}
+    for a, b, handle, layer in durum.destek_cizgileri or ():
         if not handle:
             continue
-        support_lines_by_handle[str(handle)] = (a, b, str(layer))
+        durum.support_lines_by_handle[str(handle)] = (a, b, str(layer))
         for endpoint_index, point in enumerate((a, b)):
             if not all(math.isfinite(float(value)) for value in point[:2]):
                 continue
-            cell = (math.floor((point[0] - origin_x) / support_endpoint_cell),
-                    math.floor((point[1] - origin_y) / support_endpoint_cell))
-            support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
+            cell = (math.floor((point[0] - durum.origin_x) / durum.support_endpoint_cell),
+                    math.floor((point[1] - durum.origin_y) / durum.support_endpoint_cell))
+            durum.support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
 
-    support_label_cache = {}
+    durum.support_label_cache = {}
     # A pure function of two rail handles (rails and labels do not change
     # during pairing); 56 million repeated calls on a dense 10k-entity sheet.
-    crossing_width_cache = {}
+    durum.crossing_width_cache = {}
 
     def section_labels_for_support(handle):
         """Cache section labels whose text corridor touches one source rail."""
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        tol = durum.tol
+        support_lines_by_handle = durum.support_lines_by_handle
+        support_label_cache = durum.support_label_cache
         key = str(handle)
         if key in support_label_cache:
             return support_label_cache[key]
@@ -269,6 +316,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # unique same-side, parallel branch pair across the gap. Their spans may
     # differ when adjacent members terminate them at different stations.
     def t_birlesiminde_sinir_devami(first_index, second_index):
+        handles = durum.handles
+        ayar = durum.ayar
+        destek_cizgileri = durum.destek_cizgileri
+        cizgi_katmanlari = durum.cizgi_katmanlari
+        groups = durum.groups
+        tol = durum.tol
+        en_min = durum.en_min
+        en_max = durum.en_max
+        origin_x = durum.origin_x
+        origin_y = durum.origin_y
+        support_endpoint_grid = durum.support_endpoint_grid
+        support_endpoint_cell = durum.support_endpoint_cell
+        support_lines_by_handle = durum.support_lines_by_handle
+        crossing_width_cache = durum.crossing_width_cache
         if not cizgi_katmanlari or not destek_cizgileri:
             return False
         first_group, second_group = groups[first_index], groups[second_index]
@@ -439,9 +500,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # sheets (G02) every fragment pair scanned every label, repeatedly for the
     # same fragment: 174 of 197 profiled seconds. The bisect window is only a
     # conservative prefilter; each label still passes the original test.
-    label_index = {}
+    durum.label_index = {}
 
     def labels_for_layer(layer):
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        label_index = durum.label_index
         key = str(layer).casefold()
         cached = label_index.get(key)
         if cached is None:
@@ -474,7 +537,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             if y0 <= row[1] <= y1:
                 yield row
 
-    local_id_cache = {}
+    durum.local_id_cache = {}
 
     def ayri_kiris_etiketi_olan_parcalar(first_index, second_index):
         """Do not bridge a T-gap when each span carries a distinct local beam ID.
@@ -483,6 +546,17 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         joining two separately labelled members. It never creates a beam or
         upgrades an otherwise uncertain candidate.
         """
+        ayar = durum.ayar
+        cizgi_katmanlari = durum.cizgi_katmanlari
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        groups = durum.groups
+        tol = durum.tol
+        en_min = durum.en_min
+        en_max = durum.en_max
+        origin_x = durum.origin_x
+        origin_y = durum.origin_y
+        local_id_cache = durum.local_id_cache
+        peer_midpoint_grid = durum.peer_midpoint_grid
         labels = kaynak_kiris_etiketleri or ()
         if not labels or not cizgi_katmanlari:
             return False
@@ -614,10 +688,14 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         peer_first_ids, peer_second_ids = local_ids(first_peers[0]), local_ids(second_peers[0])
         return bool(peer_first_ids and peer_second_ids and peer_first_ids.isdisjoint(peer_second_ids))
 
-    witness_grid_state = {}
+    durum.witness_grid_state = {}
 
     def witness_groups_near(point, reach):
         """Indices of groups whose bounding box comes within reach of point."""
+        ayar = durum.ayar
+        groups = durum.groups
+        tol = durum.tol
+        witness_grid_state = durum.witness_grid_state
         if witness_grid_state.get("groups") is not groups:
             witness_grid_state.clear()
             cell = max(4.0 * ayar.kiris_en_max, 4.0 * tol, 1e-12)
@@ -663,6 +741,13 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         cover their combined span at a legal section width, and one local
         section label must agree with that width and corridor.
         """
+        ayar = durum.ayar
+        cizgi_katmanlari = durum.cizgi_katmanlari
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        groups = durum.groups
+        tol = durum.tol
+        en_min = durum.en_min
+        en_max = durum.en_max
         if not (kaynak_kiris_etiketleri and cizgi_katmanlari):
             return False
         first, second = groups[first_index], groups[second_index]
@@ -774,24 +859,24 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     # The gap search is spatially bounded by the largest admissible physical
     # beam width. Exact angle, offset and topology checks above decide merges.
-    gap_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    gap_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
     gap_grid = {}
-    peer_midpoint_grid = {}
-    for index, (p, q, _) in enumerate(groups):
+    durum.peer_midpoint_grid = {}
+    for index, (p, q, _) in enumerate(durum.groups):
         midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        cell = max(ayar.kiris_en_max, tol, 1e-12)
-        midpoint_cell = (math.floor((midpoint[0] - origin_x) / cell),
-                         math.floor((midpoint[1] - origin_y) / cell))
-        peer_midpoint_grid.setdefault(midpoint_cell, []).append(index)
+        cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
+        midpoint_cell = (math.floor((midpoint[0] - durum.origin_x) / cell),
+                         math.floor((midpoint[1] - durum.origin_y) / cell))
+        durum.peer_midpoint_grid.setdefault(midpoint_cell, []).append(index)
         for endpoint_index, point in enumerate((p, q)):
-            cell = (math.floor((point[0] - origin_x) / gap_cell),
-                    math.floor((point[1] - origin_y) / gap_cell))
+            cell = (math.floor((point[0] - durum.origin_x) / gap_cell),
+                    math.floor((point[1] - durum.origin_y) / gap_cell))
             gap_grid.setdefault(cell, []).append((index, endpoint_index))
     gap_candidates = set()
-    for index, (p, q, _) in enumerate(groups):
+    for index, (p, q, _) in enumerate(durum.groups):
         for point in (p, q):
-            cx = math.floor((point[0] - origin_x) / gap_cell)
-            cy = math.floor((point[1] - origin_y) / gap_cell)
+            cx = math.floor((point[0] - durum.origin_x) / gap_cell)
+            cy = math.floor((point[1] - durum.origin_y) / gap_cell)
             for gx in range(cx - 1, cx + 2):
                 for gy in range(cy - 1, cy + 2):
                     for other, _ in gap_grid.get((gx, gy), ()):
@@ -812,20 +897,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # interleaved chain (P001 KB11). A same-layer piece on the bridged line
     # and inside its span is part of that boundary (docs §40).
     bridged = {}
-    for index in range(len(groups)):
+    for index in range(len(durum.groups)):
         bridged.setdefault(find(index), []).append(index)
-    midpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    midpoint_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
     for members in [m for m in bridged.values() if len(m) > 1]:
-        first = groups[members[0]]
+        first = durum.groups[members[0]]
         u, _ = geometry(first[0], first[1])
-        if u is None or not cizgi_katmanlari:
+        if u is None or not durum.cizgi_katmanlari:
             continue
-        layer = cizgi_katmanlari[first[2][0]]
+        layer = durum.cizgi_katmanlari[first[2][0]]
         if not layer:
             continue
         p = first[0]
         stations = [(point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-                    for index in members for point in groups[index][:2]]
+                    for index in members for point in durum.groups[index][:2]]
         low, high = min(stations), max(stations)
         root = find(members[0])
         steps = max(1, int((high - low) / midpoint_cell) + 1)
@@ -833,20 +918,20 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         for step in range(steps + 1):
             station = low + (high - low) * step / steps
             point = (p[0] + u[0] * station, p[1] + u[1] * station)
-            cx = math.floor((point[0] - origin_x) / midpoint_cell)
-            cy = math.floor((point[1] - origin_y) / midpoint_cell)
+            cx = math.floor((point[0] - durum.origin_x) / midpoint_cell)
+            cy = math.floor((point[1] - durum.origin_y) / midpoint_cell)
             for gx in range(cx - 1, cx + 2):
                 for gy in range(cy - 1, cy + 2):
-                    for other in peer_midpoint_grid.get((gx, gy), ()):
+                    for other in durum.peer_midpoint_grid.get((gx, gy), ()):
                         if other in seen or find(other) == root:
                             continue
                         seen.add(other)
-                        if cizgi_katmanlari[groups[other][2][0]].casefold() != layer.casefold():
+                        if durum.cizgi_katmanlari[durum.groups[other][2][0]].casefold() != layer.casefold():
                             continue
-                        rel = relation(first, groups[other])
-                        if rel is None or abs(rel[3]) > tol:
+                        rel = relation(first, durum.groups[other])
+                        if rel is None or abs(rel[3]) > durum.tol:
                             continue
-                        if rel[4] >= low - tol and rel[5] <= high + tol:
+                        if rel[4] >= low - durum.tol and rel[5] <= high + durum.tol:
                             union(members[0], other)
                             root = find(members[0])
 
@@ -859,13 +944,13 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
-        rel = relation(groups[i], groups[j])
+        rel = relation(durum.groups[i], durum.groups[j])
         if rel is None:
             continue
         u, la, _, d, lo, hi = rel
         gap = max(lo - la, -hi, 0)
         overlap = min(la, hi) - max(0, lo)
-        if overlap > tol:
+        if overlap > durum.tol:
             # Some CAD exports keep a short boundary fragment on top of a
             # longer source LINE. It is a duplicate *boundary observation*,
             # not a second beam rail. Consolidate only a nearly coincident,
@@ -873,15 +958,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             # handle. A section label on each span can still keep genuinely
             # separate members apart. Cross-layer geometry is deliberately
             # excluded here; layer agreement alone is not beam evidence.
-            first_sources, second_sources = groups[i][2], groups[j][2]
-            first_layer = (cizgi_katmanlari[first_sources[0]]
-                           if cizgi_katmanlari and first_sources else "")
-            second_layer = (cizgi_katmanlari[second_sources[0]]
-                            if cizgi_katmanlari and second_sources else "")
-            duplicate_tolerance = max(tol * 0.1, 1e-12)
+            first_sources, second_sources = durum.groups[i][2], durum.groups[j][2]
+            first_layer = (durum.cizgi_katmanlari[first_sources[0]]
+                           if durum.cizgi_katmanlari and first_sources else "")
+            second_layer = (durum.cizgi_katmanlari[second_sources[0]]
+                            if durum.cizgi_katmanlari and second_sources else "")
+            duplicate_tolerance = max(durum.tol * 0.1, 1e-12)
             if first_layer and first_layer.casefold() == second_layer.casefold():
-                p, q, _ = groups[i]
-                r, s, _ = groups[j]
+                p, q, _ = durum.groups[i]
+                r, s, _ = durum.groups[j]
                 length_a = math.dist(p, q)
                 length_b = math.dist(r, s)
                 if length_a > 0 and length_b > 0:
@@ -910,49 +995,53 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     # observations that need other evidence.
                     joint_overlap = (
                         not shared_endpoint
-                        and overlap <= ayar.kiris_en_max + tol
-                        and overlap < min(length_a, length_b) - tol
+                        and overlap <= durum.ayar.kiris_en_max + durum.tol
+                        and overlap < min(length_a, length_b) - durum.tol
                     )
                     if (coincident and (shared_endpoint or joint_overlap)
                             and not ayri_kiris_etiketi_olan_parcalar(i, j)):
                         union(i, j)
             continue
-        if abs(d) > tol or gap > tol:
+        if abs(d) > durum.tol or gap > durum.tol:
             continue
-        joint = groups[i][1] if lo >= la - tol else groups[i][0]
-        if any(math.dist(joint, c) <= ayar.kiris_en_max / 2 + tol for c in merkezler):
+        joint = durum.groups[i][1] if lo >= la - durum.tol else durum.groups[i][0]
+        if any(math.dist(joint, c) <= durum.ayar.kiris_en_max / 2 + durum.tol for c in durum.merkezler):
             continue
         union(i, j)
 
     components = {}
-    for index in range(len(groups)):
+    for index in range(len(durum.groups)):
         if index % 128 == 0:
             check_cancel()
         components.setdefault(find(index), []).append(index)
     merged_groups = []
     for members in components.values():
         members.sort()
-        first = groups[members[0]]
+        first = durum.groups[members[0]]
         u, _ = geometry(first[0], first[1])
         if u is None:
             merged_groups.append(first)
             continue
         p = first[0]
         stations = [((point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1])
-                    for index in members for point in groups[index][:2]]
+                    for index in members for point in durum.groups[index][:2]]
         low, high = min(stations), max(stations)
-        sources = [source for index in members for source in groups[index][2]]
+        sources = [source for index in members for source in durum.groups[index][2]]
         merged_groups.append(((p[0] + low * u[0], p[1] + low * u[1]),
                              (p[0] + high * u[0], p[1] + high * u[1]), sources))
-    groups = merged_groups
+    durum.groups = merged_groups
     if _olcum is not None:
         _olcum["parca_birlestirme_s"] = time.perf_counter() - merge_started
         pair_started = time.perf_counter()
-    options=[[] for _ in groups]
-    pair_edges={}
+    options=[[] for _ in durum.groups]
+    durum.pair_edges={}
 
     def t_birlesim_kapagi_destekli(cap, layer, candidate_handles):
         """Accept an asymmetric beam end only on two distinct joint boundaries."""
+        destek_cizgileri = durum.destek_cizgileri
+        tol = durum.tol
+        en_min = durum.en_min
+        en_max = durum.en_max
         witnesses = set()
         lines = destek_cizgileri or ()
         # A witness needs cap[0] on one line and cap[1] on the other (within
@@ -1033,6 +1122,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     def cap_tek_kolonla_geometrik_destekli(cap):
         """A cap whose two boundary endpoints lie at one detected column."""
+        ayar = durum.ayar
+        merkezler = durum.merkezler
+        tol = durum.tol
         radius = ayar.kiris_en_max / 2 + tol
         matches = {
             tuple(center) for center in merkezler
@@ -1042,6 +1134,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     def candidate_group_pairs():
         """Angle/normal-offset broad phase; exact relation tests remain authoritative."""
+        ayar = durum.ayar
+        groups = durum.groups
+        tol = durum.tol
         angle_step = math.radians(0.25)
         angle_bins = max(1, math.ceil(math.pi / angle_step))
         offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
@@ -1078,6 +1173,12 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     def section_label_supports_partial_span(i, j, rel):
         """Return true for a contained, width-labelled boundary interruption."""
+        cizgi_katmanlari = durum.cizgi_katmanlari
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        groups = durum.groups
+        tol = durum.tol
+        en_min = durum.en_min
+        en_max = durum.en_max
         u, la, lb, signed_width, lo, hi = rel
         width = abs(signed_width)
         overlap = min(la, hi) - max(0.0, lo)
@@ -1117,11 +1218,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     for candidate_index, (i, j) in enumerate(candidate_group_pairs()):
         if candidate_index % 128 == 0:
             check_cancel()
-        fragmented_pair = len(groups[i][2]) > 1 or len(groups[j][2]) > 1
-        rel = relation(groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair)
+        fragmented_pair = len(durum.groups[i][2]) > 1 or len(durum.groups[j][2]) > 1
+        rel = relation(durum.groups[i], durum.groups[j], allow_fragment_direction_tolerance=fragmented_pair)
         if rel is None:
             continue
-        other_u, _ = geometry(groups[j][0], groups[j][1])
+        other_u, _ = geometry(durum.groups[j][0], durum.groups[j][1])
         if (fragmented_pair and other_u is not None
                 and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
                     > math.sin(math.radians(0.25))
@@ -1129,31 +1230,31 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             continue
         u,la,lb,d,lo,hi=rel; width=abs(d)
         overlap=min(la,hi)-max(0,lo)
-        if width > en_max:
+        if width > durum.en_max:
             continue
-        if width < en_min and not label_supports_width(i, j, rel, width):
+        if width < durum.en_min and not label_supports_width(i, j, rel, width):
             continue
-        cap_limit=max(width,tol*2)
+        cap_limit=max(width,durum.tol*2)
         # Rails whose ends are staggered by exactly the beam width sit on the
         # "<=" boundary; float noise (4e-14 relative on K100) decided the pair
         # only after scaling the drawing x10. Same relative band as eksen_uzat.
-        coordinate_scale = max(abs(c) for point in (*groups[i][:2], *groups[j][:2]) for c in point)
+        coordinate_scale = max(abs(c) for point in (*durum.groups[i][:2], *durum.groups[j][:2]) for c in point)
         cap_limit += cap_limit * 1e-4 + math.ulp(coordinate_scale) * 64
         cap_offsets=(abs(lo), abs(hi-la))
         if max(cap_offsets)>cap_limit:
             if min(cap_offsets)>cap_limit:
                 continue
-            p,q,_=groups[i]; r,s,_=groups[j]
+            p,q,_=durum.groups[i]; r,s,_=durum.groups[j]
             tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
             ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
             low,high=(r,s) if tr<=ts else (s,r)
             caps=((p,low),(q,high))
             mismatched=0 if cap_offsets[0]>cap_limit else 1
-            layer = (cizgi_katmanlari[groups[i][2][0]]
-                     if cizgi_katmanlari and groups[i][2][0] < len(cizgi_katmanlari) else "")
+            layer = (durum.cizgi_katmanlari[durum.groups[i][2][0]]
+                     if durum.cizgi_katmanlari and durum.groups[i][2][0] < len(durum.cizgi_katmanlari) else "")
             candidate_handles = {
-                handle for index in groups[i][2] + groups[j][2]
-                for handle in handles[index] if handle
+                handle for index in durum.groups[i][2] + durum.groups[j][2]
+                for handle in durum.handles[index] if handle
             }
             section_cap = section_label_supports_partial_span(i, j, rel)
             if not (t_birlesim_kapagi_destekli(caps[mismatched], layer, candidate_handles)
@@ -1163,8 +1264,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         ratio=overlap/max(la,lb)
         # The exception handles unequal boundary lengths, not partial
         # overlaps: the shorter boundary must be contained within tolerance.
-        if ratio<.8 and overlap<min(la,lb)-tol: continue
-        pair_edges[(i,j)]=(rel,ratio)
+        if ratio<.8 and overlap<min(la,lb)-durum.tol: continue
+        durum.pair_edges[(i,j)]=(rel,ratio)
 
     # A local section note may resolve a competing rail assignment at any
     # otherwise admissible beam width, but only when the note matches the
@@ -1172,11 +1273,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # cannot override a second equally supported edge or validate a physical
     # beam/scale.
     section_supported_edges = {
-        edge for edge, (rel, _) in pair_edges.items()
+        edge for edge, (rel, _) in durum.pair_edges.items()
         if label_supports_width(edge[0], edge[1], rel, abs(rel[3]))
     }
 
-    parsed_fragment_labels = {}
+    durum.parsed_fragment_labels = {}
 
     def section_supports_contained_fragment_pair(i, j, rel):
         """A unique dimensioned tag may support unequal, partially broken rails.
@@ -1186,6 +1287,13 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         one section width of the overlap corridor. This recovers interrupted
         inclined boundaries without accepting arbitrary short parallel lines.
         """
+        cizgi_katmanlari = durum.cizgi_katmanlari
+        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+        groups = durum.groups
+        tol = durum.tol
+        en_min = durum.en_min
+        en_max = durum.en_max
+        parsed_fragment_labels = durum.parsed_fragment_labels
         u, la, lb, signed_width, lo, hi = rel
         width = abs(signed_width)
         overlap = min(la, hi) - max(0.0, lo)
@@ -1231,11 +1339,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
         return len(identities) == 1
 
-    contained_section_supported_edges = {
-        edge for edge, (rel, _) in pair_edges.items()
+    durum.contained_section_supported_edges = {
+        edge for edge, (rel, _) in durum.pair_edges.items()
         if section_supports_contained_fragment_pair(edge[0], edge[1], rel)
     }
-    section_supported_by_group = [[] for _ in groups]
+    section_supported_by_group = [[] for _ in durum.groups]
     for edge in section_supported_edges:
         i, j = edge
         section_supported_by_group[i].append(edge)
@@ -1248,34 +1356,37 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # Number of contained edges touching edge (a, b), by inclusion-exclusion
     # over node degrees: touches(a) + touches(b) - touches(a and b). Same
     # count as summing over all edges, without the edges x edges loop.
-    touching = defaultdict(int)
-    for candidate in contained_section_supported_edges:
+    durum.touching = defaultdict(int)
+    for candidate in durum.contained_section_supported_edges:
         for node in set(candidate):
-            touching[node] += 1
+            durum.touching[node] += 1
     def touching_count(edge):
+        touching = durum.touching
+        contained_section_supported_edges = durum.contained_section_supported_edges
         a, b = edge
         if a == b:
             return touching[a]
         both = sum(1 for candidate in ((a, b), (b, a)) if candidate in contained_section_supported_edges)
         return touching[a] + touching[b] - both
     preferred_fragment_edges = {
-        edge for edge in contained_section_supported_edges
+        edge for edge in durum.contained_section_supported_edges
         if touching_count(edge) == 1
     }
     preferred_section_edges |= preferred_fragment_edges
     preferred_section_groups = {
         index for edge in preferred_section_edges for index in edge
     }
-    for (i, j), (rel, ratio) in pair_edges.items():
+    for (i, j), (rel, ratio) in durum.pair_edges.items():
         if ratio < .8 or i in preferred_section_groups or j in preferred_section_groups:
             continue
         options[i].append((j, rel));options[j].append((i, rel))
     for i, j in preferred_section_edges:
-        rel, ratio = pair_edges[(i, j)]
+        rel, ratio = durum.pair_edges[(i, j)]
         if ratio >= .8 or (i, j) in preferred_fragment_edges:
             options[i].append((j, rel));options[j].append((i, rel))
 
     def endpoint_caps(i,j,rel):
+        groups = durum.groups
         u,la,_,_,_,_=rel
         p,q,_=groups[i]; r,s,_=groups[j]
         tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
@@ -1284,12 +1395,16 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         return ((p,low),(q,high))
 
     def supported_center(cap):
+        ayar = durum.ayar
+        merkezler = durum.merkezler
+        tol = durum.tol
         radius=ayar.kiris_en_max/2+tol
         matches={tuple(c) for c in merkezler
                  if max(math.dist(cap[0],c),math.dist(cap[1],c))<=radius}
         return next(iter(matches)) if len(matches)==1 else None
 
     def connected_caps(a,b):
+        tol = durum.tol
         return min(
             max(math.dist(a[0],b[0]),math.dist(a[1],b[1])),
             max(math.dist(a[0],b[1]),math.dist(a[1],b[0])),
@@ -1297,24 +1412,29 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
     # connection between two endpoint caps independently supported by columns.
-    witnesses={key:set() for key in pair_edges}
+    witnesses={key:set() for key in durum.pair_edges}
     # Spatial index of every edge's endpoint caps. connected_caps needs a
     # point of the other cap within tol of far_cap[0], so only caps with a
     # point in the 3x3 cells around it can connect (cell = tol). Caps with
     # non-finite coordinates are always candidates, and a non-finite query
     # scans every edge, as before. witnesses is a set: order is irrelevant.
-    all_caps={edge:endpoint_caps(edge[0],edge[1],rel) for edge,(rel,_) in pair_edges.items()}
-    cap_cell=tol if tol>0 and math.isfinite(tol) else None
-    cap_grid={}; cap_always=set()
+    all_caps={edge:endpoint_caps(edge[0],edge[1],rel) for edge,(rel,_) in durum.pair_edges.items()}
+    durum.cap_cell=durum.tol if durum.tol>0 and math.isfinite(durum.tol) else None
+    durum.cap_grid={}; durum.cap_always=set()
     for edge,edge_caps in all_caps.items():
         for edge_cap in edge_caps:
             for point in edge_cap:
-                if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
-                    cap_always.add(edge); continue
-                cap_grid.setdefault((math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)),set()).add(edge)
-    edge_order={edge:index for index,edge in enumerate(pair_edges)}
+                if durum.cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+                    durum.cap_always.add(edge); continue
+                durum.cap_grid.setdefault((math.floor(point[0]/durum.cap_cell),math.floor(point[1]/durum.cap_cell)),set()).add(edge)
+    durum.edge_order={edge:index for index,edge in enumerate(durum.pair_edges)}
 
     def cap_candidates(point):
+        pair_edges = durum.pair_edges
+        cap_cell = durum.cap_cell
+        cap_grid = durum.cap_grid
+        cap_always = durum.cap_always
+        edge_order = durum.edge_order
         if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
             return pair_edges
         cx,cy=math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)
@@ -1324,7 +1444,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 found|=cap_grid.get((gx,gy),set())
         return sorted(found,key=edge_order.__getitem__)
 
-    for edge_index, (edge, (rel, _)) in enumerate(pair_edges.items()):
+    for edge_index, (edge, (rel, _)) in enumerate(durum.pair_edges.items()):
         if edge_index % 64 == 0:
             check_cancel()
         i,j=edge; caps=all_caps[edge]; u=rel[0]
@@ -1333,11 +1453,11 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             if near_center is None: continue
             far_cap=caps[1-cap_index]
             for other in cap_candidates(far_cap[0]):
-                other_rel=pair_edges[other][0]
+                other_rel=durum.pair_edges[other][0]
                 if other==edge or set(edge)&set(other): continue
                 k,l=other; v=other_rel[0]
                 if abs(u[0]*v[0]+u[1]*v[1])>math.sin(math.radians(.25)): continue
-                if abs(abs(rel[3])-abs(other_rel[3]))>tol: continue
+                if abs(abs(rel[3])-abs(other_rel[3]))>durum.tol: continue
                 other_caps=all_caps[other]
                 for other_cap_index,other_cap in enumerate(other_caps):
                     if not connected_caps(far_cap,other_cap): continue
@@ -1346,7 +1466,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                         continue
                     witnesses[edge].add((other,cap_index,other_cap_index,near_center,far_center))
 
-    for edge,(rel,ratio) in pair_edges.items():
+    for edge,(rel,ratio) in durum.pair_edges.items():
         if ratio>=.8 or len(witnesses[edge])!=1: continue
         other,cap_index,other_cap_index,near_center,far_center=next(iter(witnesses[edge]))
         reverse=witnesses.get(other,set())
@@ -1361,12 +1481,12 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # and only one fully coextensive partner. Competing equal-span pairs remain
     # ambiguous, and partial pairs still use the reciprocal/support rules.
     coextensive = {}
-    for edge, (rel, _) in pair_edges.items():
+    for edge, (rel, _) in durum.pair_edges.items():
         _, la, lb, _, lo, hi = rel
-        if (abs(la - lb) <= tol and abs(lo) <= tol
-                and abs(hi - la) <= tol):
+        if (abs(la - lb) <= durum.tol and abs(lo) <= durum.tol
+                and abs(hi - la) <= durum.tol):
             coextensive[edge] = rel
-    coextensive_by_group = [[] for _ in groups]
+    coextensive_by_group = [[] for _ in durum.groups]
     for edge, rel in coextensive.items():
         i, j = edge
         coextensive_by_group[i].append((j, rel))
@@ -1381,10 +1501,10 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     paired=set(); axes=[]; sources=[]; analysis_sources=[]
     for i, j, rel in preferred_pairs:
-        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
+        u,la,lb,d,lo,hi=rel; p=durum.groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
         axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
-        sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
-        analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
+        sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.handles[k]])
+        analysis_sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.analysis_handles[k]])
         paired.update((i,j))
     for i, candidates in enumerate(options):
         if i in paired:
@@ -1392,26 +1512,26 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if len(candidates)!=1: continue
         j,rel=candidates[0]
         if j in paired or len(options[j])!=1: continue
-        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
+        u,la,lb,d,lo,hi=rel; p=durum.groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
         axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
-        sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
-        analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
+        sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.handles[k]])
+        analysis_sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.analysis_handles[k]])
         paired.update((i,j))
     # A boundary shared by two beams in line (ribbed slab, P001 KB10/KB11) is
     # one long rail with a partner per beam, but each group takes a single
     # partner above. An unpaired group may still pair with the free part of
     # such a rail when exactly one section label of the gap width sits in the
     # strip between them and the rail's existing partners do not overlap it.
-    if kaynak_kiris_etiketleri and cizgi_katmanlari:
-        _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
-                           analysis_sources, relation, ayar, tol, cizgi_katmanlari,
-                           kaynak_kiris_etiketleri, witness_groups_near)
-    remaining=[g for i,g in enumerate(groups) if i not in paired]
+    if durum.kaynak_kiris_etiketleri and durum.cizgi_katmanlari:
+        _shared_rail_pairs(durum.groups, durum.handles, durum.analysis_handles, paired, axes, sources,
+                           analysis_sources, relation, durum.ayar, durum.tol, durum.cizgi_katmanlari,
+                           durum.kaynak_kiris_etiketleri, witness_groups_near)
+    remaining=[g for i,g in enumerate(durum.groups) if i not in paired]
     if _olcum is not None:
         _olcum["kirs_eslestirme_s"] = time.perf_counter() - pair_started
         _olcum["geometrik_cift_adedi"] = len(axes)
-        _olcum["birlesmis_parca_grubu"] = len(groups)
-    return axes, sources, remaining, sum(len(groups[i][2]) for i in paired), analysis_sources
+        _olcum["birlesmis_parca_grubu"] = len(durum.groups)
+    return axes, sources, remaining, sum(len(durum.groups[i][2]) for i in paired), analysis_sources
 
 
 def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
