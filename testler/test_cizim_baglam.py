@@ -137,10 +137,10 @@ def test_plan_beside_an_elevation_keeps_its_own_cluster_scale(monkeypatch):
     assert len(oneriler) == 1 and oneriler[0].cm_per_birim == 1.0 and oneriler[0].eslesme_adedi == len(noktalar)
 
 
-def _plan_ve_bitisik_gorunus(baslik):
+def _plan_ve_bitisik_gorunus(baslik, plan_basligi="STATIK"):
     doc = ezdxf.new("R2010")
     msp = doc.modelspace()
-    kutu, noktalar = ra._plan(msp, random.Random(2), 0.0, 0.0, 1.0, baslik="STATIK", kirisler_iki_yonde=True)
+    kutu, noktalar = ra._plan(msp, random.Random(2), 0.0, 0.0, 1.0, baslik=plan_basligi, kirisler_iki_yonde=True)
     son = _gorunus(msp, 1.0, x0=kutu[2] + 600.0, yazi=20.0)
     msp.add_text(baslik, dxfattribs={"insert": (kutu[2] + 700.0, -330.0), "height": 40, "layer": "BASLIK"})
     x = kutu[2]
@@ -155,7 +155,7 @@ def test_region_offered_for_a_cluster_shared_with_another_drawing_is_the_plan_pa
     # The level marks bound the elevation; the plan's columns alone carry the suggestion.
     from pafta.etiket_olcek import kume_oneri_bolgesi
     monkeypatch.setattr(ra, "YAZI", 20.0)
-    doc, kutu, noktalar, son = _plan_ve_bitisik_gorunus("CEPHE DETAYI")
+    doc, kutu, noktalar, son = _plan_ve_bitisik_gorunus("CEPHE DETAYI", plan_basligi="ZEMIN KAT KALIP PLANI")
     oneriler = [(k, o) for k, o in kume_olcek_onerileri(doc) if o.durum == "ONERI"]
     assert len(oneriler) == 1
     kume, oneri = oneriler[0]
