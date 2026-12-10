@@ -5223,6 +5223,68 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance,
     }
 
 
+def _ortusen_aralik_bulucu(intervals):
+    """Return ``find(remove_only, lo, hi, out)`` over closed intervals.
+
+    ``find(None, lo, hi, out)`` appends to ``out`` and removes every still
+    present interval ``(a, b)`` with ``max(lo, a) <= min(hi, b)``;
+    ``find(i, lo, hi, None)`` only removes interval ``i``. Each interval is
+    reported once, so all queries together cost O(n log n).
+    """
+    n = len(intervals)
+    order = sorted(range(n), key=lambda i: intervals[i][0])
+    starts = [intervals[i][0] for i in order]
+    position = [0] * n
+    for rank, i in enumerate(order):
+        position[i] = rank
+    size = 1
+    while size < max(n, 1):
+        size *= 2
+    empty = -math.inf
+    tree = [empty] * (2 * size)
+    for rank, i in enumerate(order):
+        tree[size + rank] = intervals[i][1]
+    for node in range(size - 1, 0, -1):
+        tree[node] = max(tree[2 * node], tree[2 * node + 1])
+
+    def remove(rank):
+        node = size + rank
+        tree[node] = empty
+        node //= 2
+        while node:
+            value = max(tree[2 * node], tree[2 * node + 1])
+            if tree[node] == value:
+                break
+            tree[node] = value
+            node //= 2
+
+    def find(only, lo, hi, out):
+        if only is not None:
+            remove(position[only])
+            return
+        # Ranks [0, limit) start at or before ``hi``.
+        limit = bisect_right(starts, hi)
+        if limit == 0:
+            return
+        found = []
+        stack = [(1, 0, size)]
+        while stack:
+            node, left, right = stack.pop()
+            if left >= limit or not tree[node] >= lo:
+                continue
+            if right - left == 1:
+                found.append(left)
+                continue
+            middle = (left + right) // 2
+            stack.append((2 * node, left, middle))
+            stack.append((2 * node + 1, middle, right))
+        for rank in found:
+            remove(rank)
+            out.append(order[rank])
+
+    return find
+
+
 def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_layers):
     """Find detached, repeated parallel candidate groups enclosed by a section title.
 
@@ -5373,19 +5435,30 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         if len(group) >= 3:
             # Partition candidates by a connected overlap of their projected
             # intervals instead of using a drawing-unit distance threshold.
-            remaining = set(range(len(group)))
-            while remaining:
-                stack = [remaining.pop()]
+            # Same traversal as the former scan of every remaining member per
+            # visited member (quadratic: 3.7 s on G02): smallest remaining
+            # index starts a component; the overlapping remaining members are
+            # taken in ascending index order. They are found through a
+            # max-end tree over the members sorted by interval start.
+            intervals = [item["interval"] for item in group]
+            overlapping = _ortusen_aralik_bulucu(intervals)
+            taken = [False] * len(group)
+            for root in range(len(group)):
+                if taken[root]:
+                    continue
+                taken[root] = True
+                overlapping(root, *intervals[root], None)
+                stack = [root]
                 component = []
                 while stack:
                     index = stack.pop()
                     component.append(group[index])
-                    lo, hi = group[index]["interval"]
-                    adjacent = [other for other in remaining
-                                if max(lo, group[other]["interval"][0])
-                                <= min(hi, group[other]["interval"][1])]
+                    lo, hi = intervals[index]
+                    adjacent = []
+                    overlapping(None, lo, hi, adjacent)
+                    adjacent.sort()
                     for other in adjacent:
-                        remaining.remove(other)
+                        taken[other] = True
                         stack.append(other)
                 if len(component) < 3:
                     continue
@@ -5398,9 +5471,18 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         components_by_direction[direction_key] = components
         seed_components.append(components)
 
+    # Seeds of one direction share one component list, and repeating a list
+    # for the same annotation rewrites the same evidence. Each distinct list
+    # is visited once, at the place of its last occurrence, so the evidence
+    # that used to be written last is still written last (annotations x
+    # seeds x components was the cost of this function on G02).
+    last_occurrence = {id(components): index
+                       for index, components in enumerate(seed_components)}
+    distinct_components = [components for index, components in enumerate(seed_components)
+                           if components and last_occurrence[id(components)] == index]
     for annotation, point, text, _context in section_annotations:
         px, py = float(point[0]), float(point[1])
-        for components in seed_components:
+        for components in distinct_components:
             for component, (x0, y0, x1, y1) in components:
                 if not (x0 <= px <= x1 and y0 <= py <= y1):
                     continue
