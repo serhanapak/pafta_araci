@@ -936,6 +936,11 @@ def _bilgi_uret(entity, layer, insert_context=None):
         try:
             raw = list(entity.get_points("xy"))
             pts = [(float(p[0]), float(p[1])) for p in raw]
+            # Vertices are OCS; a mirrored outline has extrusion (0,0,-1).
+            outline_ocs = entity.ocs()
+            if outline_ocs.transform:
+                z = float(entity.dxf.get("elevation", 0.0) or 0.0)
+                pts = [tuple(float(v) for v in outline_ocs.to_wcs((x, y, z)).xyz[:2]) for x, y in pts]
             if len(pts) < 3 or not all(math.isfinite(v) for p in pts for v in p):
                 return None
             m = merkez(pts)

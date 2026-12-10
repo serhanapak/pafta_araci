@@ -132,7 +132,14 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None):
             metin = e.plain_text() if t == "MTEXT" else e.dxf.text
             uzunluk = 0.6 * h * min(len(metin or ""), 60)
             aci = math.radians(float(e.dxf.get("rotation", 0) or 0))
-            yield (p.x, p.y), (p.x + uzunluk * math.cos(aci), p.y + uzunluk * math.sin(aci))
+            yon = (math.cos(aci), math.sin(aci), 0.0)
+            if t != "MTEXT":
+                # TEXT/ATTRIB store the point and the rotation in OCS (mirrored
+                # blocks give extrusion (0,0,-1)); MTEXT stores its point in WCS.
+                ocs = e.ocs()
+                if ocs.transform:
+                    p, yon = ocs.to_wcs(p), ocs.to_wcs(yon)
+            yield (p.x, p.y), (p.x + uzunluk * yon[0], p.y + uzunluk * yon[1])
         elif t == "INSERT":
             if derinlik < 4 and butce[0] > 0:
                 for v in blok_olaylari(e, geo):

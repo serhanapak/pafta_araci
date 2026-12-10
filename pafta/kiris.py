@@ -4071,9 +4071,17 @@ def _baglamsal_kaynak_indeksi(msp, selected_layers, tolerance, hatch_doc=None):
         hatch_msp = hatch_doc.modelspace() if hatch_doc is not None else msp
         for hatch in hatch_msp.query("HATCH"):
             paths = []
+            # Boundary coordinates are OCS; a mirrored hatch has extrusion (0,0,-1).
+            hatch_ocs = hatch.ocs()
+            if hatch_ocs.transform:
+                hatch_z = hatch.dxf.get("elevation", 0.0)
+                hatch_z = float(hatch_z.z if hasattr(hatch_z, "z") else hatch_z)
+                wcs_xy = lambda p: tuple(float(v) for v in hatch_ocs.to_wcs((float(p[0]), float(p[1]), hatch_z)).xyz[:2])  # noqa: E731
+            else:
+                wcs_xy = lambda p: (float(p[0]), float(p[1]))  # noqa: E731
             for path in hatch.paths:
                 if hasattr(path, "vertices"):
-                    vertices = [(float(p[0]), float(p[1])) for p in path.vertices]
+                    vertices = [wcs_xy(p) for p in path.vertices]
                     closed = bool(getattr(path, "is_closed", False))
                     segments = list(zip(vertices, vertices[1:]))
                     if closed and len(vertices) > 2:
@@ -4085,8 +4093,8 @@ def _baglamsal_kaynak_indeksi(msp, selected_layers, tolerance, hatch_doc=None):
                         if str(getattr(getattr(edge, "type", None), "name", "LINE")).upper() != "LINE":
                             continue
                         try:
-                            a = tuple(map(float, tuple(edge.start)[:2]))
-                            b = tuple(map(float, tuple(edge.end)[:2]))
+                            a = wcs_xy(tuple(edge.start))
+                            b = wcs_xy(tuple(edge.end))
                         except (AttributeError, TypeError, ValueError, IndexError):
                             continue
                         segments.append((a, b))

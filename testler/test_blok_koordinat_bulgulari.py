@@ -10,7 +10,8 @@ written (``None``: the engine is right).
 
 Classes: GERCEK_HATA (wrong coordinate/layer/count, silent), TUTARSIZLIK (two
 code paths disagree on the same input), DESTEKLENMEYEN (unsupported geometry:
-acceptable only if reported), YENIDEN_URETILEMEDI (suspected, engine is right).
+acceptable only if reported), YENIDEN_URETILEMEDI (suspected, engine is right),
+DUZELTILDI (was wrong when the case was written; now an ordinary regression test).
 Synthetic only: nothing here measures accuracy on real sheets.
 """
 import math
@@ -261,9 +262,9 @@ BULGULAR = [
      [(0.0, 0.0, 2.0, 0.0, "KIRIS"), (10.0, 0.0, 12.0, 0.0, "KIRIS"), (20.0, 0.0, 22.0, 0.0, "KIRIS")]),
     (a2_esit_olmayan_olcekte_donuk_ic_blok, "GERCEK_HATA", [(0.0, 0.0, 1.9215, 0.5547, "KIRIS")]),
     (a3_gorunmez_kolon, "GERCEK_HATA", 5),
-    (a4_aynali_dikdortgen_olmayan_perde, "GERCEK_HATA", (-16.0, 0.0, -10.0, 4.0)),
-    (a5_aynali_yazi_kume_murekkebi, "GERCEK_HATA", (-100.0, 50.0)),
-    (a6_aynali_tarama_kiris_dizini, "GERCEK_HATA", (-13.0, -10.0)),
+    (a4_aynali_dikdortgen_olmayan_perde, "DUZELTILDI", None),
+    (a5_aynali_yazi_kume_murekkebi, "DUZELTILDI", None),
+    (a6_aynali_tarama_kiris_dizini, "DUZELTILDI", None),
     (a7_kirpilmis_kolon_blogu, "GERCEK_HATA", "5_kolon_bildirimsiz"),
     (b1_sabit_attdef_kaydi, "DESTEKLENMEYEN", False),
     (b2_attrib_hem_dislandi_hem_kullanildi, "TUTARSIZLIK",
