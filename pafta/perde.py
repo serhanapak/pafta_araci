@@ -27,6 +27,7 @@ from pafta.ortak import katmandakiler, merkez
 from pafta.dil import _m, _mf
 from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
 from pafta.donusum import referans_gecerli as _referans_gecerli
+from pafta import blok_gezgini as _bg
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 # TBDY 2018 7.6.1.2: perde, uzun kenarının kalınlığa oranı "en az altı" olan
@@ -681,14 +682,11 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             "kaynak_insert_handle": insert.dxf.handle,
             "insert_zinciri": (insert.dxf.handle,),
         }
-        for ref, row, col in _insert_placements(insert):
+        for row, col, children, skipped, exc in _yerlesim_cocuklari(insert):
             context = dict(base_context)
             if row is not None:
                 context.update(yerlesim_kimligi=f"r{row}:c{col}", yerlesim_satir=row, yerlesim_sutun=col)
-            skipped = []
-            try:
-                children = list(ref.virtual_entities(skipped_entity_callback=lambda entity, reason: skipped.append((entity, reason))))
-            except Exception as exc:
+            if exc is not None:
                 sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", _mf("Ortak katman INSERT geometrisi dönüştürülemedi: {0}", exc), handle=insert.dxf.handle))
                 continue
             if skipped:
@@ -1412,8 +1410,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             sonuc.bulgular.append(Bulgu("PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "UYARI", _m("XCLIP içeren INSERT perde analizi dışında bırakıldı"), handle=insert.dxf.handle))
             continue
         region_context = region_sources.get(insert.dxf.handle)
-        placements = _insert_placements(insert)
-        for placement_index, (ref, row, col) in enumerate(placements):
+        placements = _yerlesim_cocuklari(insert)
+        for placement_index, (row, col, children, nested, exc) in enumerate(placements):
             if placement_index % 32 == 0:
                 check_cancel()
             if region_context:
@@ -1429,12 +1427,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                         yerlesim_satir=row,
                         yerlesim_sutun=col,
                     )
-            nested = []
-            def skipped(child, reason):
-                nested.append((child, reason))
-            try:
-                children = list(ref.virtual_entities(skipped_entity_callback=skipped))
-            except Exception as exc:
+            if exc is not None:
                 sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", _mf("INSERT çocukları güvenle dönüştürülemedi: {0}", exc), handle=insert.dxf.handle))
                 continue
             for child, _reason in nested:
@@ -1597,6 +1590,183 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
     _ortak_katman_adaylarini_ekle(doc, msp, ortak_katmanlar, sonuc, katmanlar)
 
     return sonuc
+
+
+# What the wall engine asks of the shared walker: the reference's own block
+# only (a nested reference is reported by the engine, not read), every type
+# (unsupported children on a wall layer are findings), nothing hidden. The
+# engine has already refused invalid and clipped references by its own rule.
+_BLOK_OKUMA = _bg.Politika(azami_derinlik=0, gorunmezleri_atla=False, kirpilmisi_atla=False)
+
+
+def _ezdxf_cocuklari(ref):
+    """(children, skipped, error) of one placement from ezdxf's own expansion.
+
+    The reading the engine had before it was connected to the shared walker.
+    Kept for the placements where the walker's answer is not what the reports
+    hold today (``_yerlesim_cocuklari`` lists them).
+    """
+    skipped = []
+    try:
+        children = list(ref.virtual_entities(skipped_entity_callback=lambda entity, reason: skipped.append((entity, reason))))
+    except Exception as exc:  # noqa: BLE001 - reported by the caller with the reference's handle
+        return None, None, exc
+    return children, skipped, None
+
+
+def _hucre_baslangici_ayni(insert):
+    """True when a MINSERT cell has bit for bit the same origin from both readers.
+
+    ezdxf moves the insertion point and then subtracts the rotated block base
+    point: (insert + offset) - base. The walker shifts the finished matrix of
+    the first cell: (insert - base) + offset. The two sums round differently,
+    by a few units in the last place, unless the base point is the origin.
+    A tilted extrusion rounds the same two orders apart as well (the offset is
+    turned into WCS with the insertion point there, on its own here).
+    """
+    base = insert.block().block.dxf.base_point
+    if not (base.x == 0.0 and base.y == 0.0 and base.z == 0.0):
+        return False
+    extrusion = insert.dxf.get("extrusion")
+    return extrusion is None or (extrusion.x == 0.0 and extrusion.y == 0.0)
+
+
+def _hucreler_gezginle_ayni(insert):
+    """True when the walker gives the placements of ``_insert_placements``:
+    the same cells under the same ids, at bit for bit the same place.
+
+    The cells differ on broken array attributes only: ezdxf counts a
+    row/column number whose spacing is zero as one, the walker reads the
+    number itself; a count below one is an empty range here and "one" for the
+    walker.
+    """
+    try:
+        # The walker multiplies the reference matrix by its parents' matrix
+        # (the identity here), which turns a negative zero entry into a
+        # positive one. A transformed coordinate can only show that when the
+        # insertion point holds a negative zero or the Z scale is negative.
+        point = insert.dxf.get("insert")
+        if point is not None and any(v == 0.0 and math.copysign(1.0, v) < 0.0 for v in point.xyz):
+            return False
+        if insert.dxf.get("zscale", 1.0) < 0.0:
+            return False
+        rows, columns = insert.dxf.get("row_count", 1), insert.dxf.get("column_count", 1)
+        walker_array = int(rows or 1) > 1 or int(columns or 1) > 1
+        if insert.mcount <= 1:
+            return not walker_array
+        if not (rows >= 1 and columns >= 1):
+            return False
+        return _hucre_baslangici_ayni(insert)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _yerlesim_cocuklari(insert):
+    """Yield ``(row, column, children, skipped, error)`` for every placement of a reference.
+
+    ``children`` are the block's own entities in WCS, in block order, with a
+    nested reference given as its INSERT (the engine reports it, it is not
+    read); ``skipped`` are ``(entity, reason)`` of what could not be
+    transformed; ``error`` is the exception that made the whole placement
+    unreadable (then the two lists are None). Row and column are one-based
+    MINSERT ids, None for a plain reference.
+
+    The geometry comes from the shared block walker (``pafta.blok_gezgini``):
+    one accumulated matrix, layer inheritance, array cells and source identity
+    in one place. A placement is still read by ezdxf's own expansion
+    (``_ezdxf_cocuklari``) where the two do not give the same report today:
+
+    * the walker skipped something (it does not say which error it met, and
+      an unexpected error makes the whole placement unreadable here);
+    * the walker refused the reference or one of its cells (transform validity
+      is judged per cell there, once per reference here);
+    * a piece converted under a non-uniform scale (segments of an outline with
+      arcs, the ellipse of a circle): the walker gives it the identity of its
+      source, ezdxf's piece has none, and the reports hold "none" today;
+    * a nested reference that ezdxf cannot transform as an INSERT: ezdxf
+      explodes it and the engine reads the pieces today;
+    * the placements are not the same cells at bit for bit the same place
+      (``_hucreler_gezginle_ayni``: broken array counts, an array of a block
+      whose base point is not the origin, negative zero).
+    """
+    if not _hucreler_gezginle_ayni(insert):
+        for ref, row, col in _insert_placements(insert):
+            yield (row, col, *_ezdxf_cocuklari(ref))
+        return
+
+    old_refs = None
+
+    def old_reading(cell):
+        nonlocal old_refs
+        if cell is None:
+            return _ezdxf_cocuklari(insert)
+        if old_refs is None:
+            old_refs = {(row, col): ref for ref, row, col in _insert_placements(insert)}
+        return _ezdxf_cocuklari(old_refs[cell])
+
+    def finish(cell, children, matrix, fallback):
+        if not fallback:
+            for child in children:
+                if child.dxftype() != "INSERT":
+                    continue
+                # ezdxf transformed the nested INSERT itself; when it could not,
+                # it handed over the nested block's pieces instead.
+                try:
+                    child.copy().transform(matrix if matrix is not None else cell_matrix(cell))
+                except Exception:  # noqa: BLE001
+                    fallback = True
+                    break
+        row, col = cell if cell is not None else (None, None)
+        if fallback:
+            return (row, col, *old_reading(cell))
+        return row, col, children, [], None
+
+    matrices = None
+
+    def cell_matrix(cell):
+        nonlocal matrices
+        if matrices is None:
+            matrices = dict(_bg.hucre_matrisleri(insert, _BLOK_OKUMA))
+        return matrices[cell]
+
+    done = set()
+    current, children, matrix, fallback, started = None, [], None, False, False
+    whole_reference = False
+    for event in _bg.blok_yapraklari(insert, _BLOK_OKUMA):
+        if isinstance(event, _bg.Atlanan) and not event.zincir and not event.yerlesim:
+            whole_reference = True    # the reference itself was refused, or the walk was cut short
+            break
+        cell = event.yerlesim[0]
+        if started and cell != current:
+            done.add(current)
+            yield finish(current, children, matrix, fallback)
+            children, matrix, fallback = [], None, False
+        current, started = cell, True
+        if isinstance(event, _bg.Atlanan):
+            if not event.zincir:
+                fallback = True                       # this cell was refused
+            elif event.tur == "INSERT":
+                children.append(event.nesne)          # nested reference: reported by the engine
+            elif event.tur not in ("ATTRIB", "ATTDEF"):
+                fallback = True
+            continue
+        if event.tur in ("ATTRIB", "ATTDEF"):
+            continue                                  # ezdxf's expansion never handed these over
+        entity = event.nesne
+        source = getattr(entity, "source_of_copy", None)
+        if source is not None and source.dxftype() != entity.dxftype():
+            fallback = True                           # converted piece
+            continue
+        if matrix is None:
+            matrix = event.matris
+        children.append(entity)
+    if whole_reference:
+        for ref, row, col in _insert_placements(insert):
+            if (None if row is None else (row, col)) not in done:
+                yield (row, col, *_ezdxf_cocuklari(ref))
+        return
+    if started:
+        yield finish(current, children, matrix, fallback)
 
 
 def _insert_placements(insert):
