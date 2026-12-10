@@ -36,6 +36,9 @@ import random
 import sys
 import time
 
+# Run as a script, the tool must still read THIS tree's engine (not an installed copy).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from pafta.birim import Ayar
 from pafta.hata import AnalizIptalEdildi
 from pafta import kiris as _kiris
