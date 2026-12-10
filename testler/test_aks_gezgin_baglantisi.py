@@ -1,0 +1,424 @@
+"""Axis reader: block references read through the shared walker.
+
+``kaynak_akslari_oku`` must give the same answer when the traversal of block
+references moves to ``pafta.blok_gezgini``: same axes, names, candidates,
+findings and order.
+
+``ALTIN`` holds SHA-256 digests of the COMPLETE result object (every field,
+every finding with code, severity, position, handle and detail, in report
+order; floats as ``float.hex()``, so the comparison is bit exact; the
+translated message text is left out) for seeded random drawings, read three
+ways each (whole drawing, analysis region, analysis region with a context
+region and context layers), 20 drawings per digest. They were written by the
+UNMODIFIED reader (commit 2971586, a detached worktree) with
+
+    PYTHONPATH=<reference tree> python testler/test_aks_gezgin_baglantisi.py
+
+Synthetic drawings only: agreement here is not accuracy on real sheets. The
+digests depend on the platform's ``math`` library.
+"""
+import hashlib
+import json
+import math
+import random
+
+import ezdxf
+from ezdxf.xclip import XClip
+
+from pafta import aks, blok_gezgini as bg
+from pafta.aks import kaynak_akslari_oku
+from pafta.birim import Ayar
+
+ADET, DILIM = 480, 20
+TOHUM = 86201
+KATMANLAR = ("0", "AKS", "aks", "DIGER", "KOLON")
+ACILAR = (0.0, 0.0, 0.0, 90.0, 180.0, 270.0, 17.0, 30.0, 137.5)
+ETIKETLER = ("A", "B", "C", "D", "1", "2", "3", "12", "A'", "K101", "not")
+
+
+def _balon(rng, yer, x, y, r, katman):
+    """A circle with a label in it (TEXT or MTEXT), as axis bubbles are drawn."""
+    yer.add_circle((x, y), r, dxfattribs={"layer": katman})
+    etiket = rng.choice(ETIKETLER)
+    if rng.random() < 0.7:
+        metin = yer.add_text(etiket, dxfattribs={"layer": katman, "height": r * 0.8})
+        metin.dxf.insert = (x - r * 0.3, y - r * 0.4)
+    else:
+        yer.add_mtext(etiket, dxfattribs={"layer": katman, "char_height": r * 0.8, "insert": (x - r * 0.3, y + r * 0.4)})
+
+
+def _icerik(rng, yer, olcek=1.0):
+    """Axis lines, bubbles, labels and other axis-layer geometry in one layout."""
+    for _ in range(rng.randint(0, 5)):
+        katman = rng.choice(KATMANLAR)
+        ek = {"layer": katman}
+        if rng.random() < 0.06:
+            ek["invisible"] = 1
+        x, y = rng.uniform(-2000, 2000) * olcek, rng.uniform(-2000, 2000) * olcek
+        boy, r = rng.choice((1500.0, 3000.0, 6000.0)) * olcek, rng.choice((20.0, 35.0)) * olcek
+        tur = rng.choice(("DUSEY", "DUSEY", "YATAY", "YATAY", "DUSEY_BALON", "YATAY_BALON", "EGIK", "SIFIR", "LW",
+                          "LW_BOZUK", "POLY", "ARC", "HATCH", "SPLINE", "ALTIGEN", "METIN", "DAIRE", "ATTDEF"))
+        if tur == "DUSEY":
+            yer.add_line((x, y), (x, y + boy), dxfattribs=ek)
+        elif tur == "YATAY":
+            yer.add_line((x, y), (x + boy, y), dxfattribs=ek)
+        elif tur == "DUSEY_BALON":
+            yer.add_line((x, y), (x, y + boy), dxfattribs=ek)
+            _balon(rng, yer, x, y - r, r, rng.choice((katman, "AKS", "DIGER")))
+            if rng.random() < 0.4:
+                _balon(rng, yer, x, y + boy + r, r, katman)
+        elif tur == "YATAY_BALON":
+            yer.add_line((x, y), (x + boy, y), dxfattribs=ek)
+            _balon(rng, yer, x - r, y, r, rng.choice((katman, "AKS", "DIGER")))
+        elif tur == "EGIK":
+            yer.add_line((x, y), (x + boy, y + boy * rng.choice((0.3, 1.0))), dxfattribs=ek)
+        elif tur == "SIFIR":
+            yer.add_line((x, y), (x, y), dxfattribs=ek)
+        elif tur == "LW":
+            yer.add_lwpolyline([(x, y, 0, 0, rng.choice((0.0, 0.4))), (x + boy, y), (x + boy, y + 50)], dxfattribs=ek)
+        elif tur == "LW_BOZUK":
+            yer.add_lwpolyline([(x, y, 0, 0, 1.0)] * rng.randint(1, 2), dxfattribs=ek)
+        elif tur == "POLY":
+            yer.add_polyline2d([(x, y, 0.5), (x + boy, y, 0.0)][:rng.randint(1, 2)], format="xyb", dxfattribs=ek)
+        elif tur == "ARC":
+            yer.add_arc((x, y), r * 3, 10, 200, dxfattribs=ek)
+        elif tur == "HATCH":
+            yer.add_hatch(dxfattribs=ek).paths.add_polyline_path(
+                [(x, y), (x + 40, y), (x + 40, y + 40), (x, y + 40)], is_closed=True)
+        elif tur == "SPLINE":
+            yer.add_spline([(x, y), (x + 100, y + 50), (x + 200, y), (x + 300, y + 80)], dxfattribs=ek)
+        elif tur == "ALTIGEN":
+            # closed LINE loop with a label inside: a polygon bubble at the end of an axis
+            kose = [(x + r * math.cos(math.radians(60 * i)), y + r * math.sin(math.radians(60 * i))) for i in range(6)]
+            for i in range(6):
+                yer.add_line(kose[i], kose[(i + 1) % 6], dxfattribs={"layer": rng.choice((katman, "DIGER"))})
+            metin = yer.add_text(rng.choice(ETIKETLER), dxfattribs={"layer": katman, "height": r * 0.6})
+            metin.dxf.insert = (x - r * 0.2, y - r * 0.3)
+            yer.add_line((x + r, y), (x + r + boy, y), dxfattribs={"layer": "AKS"})
+        elif tur == "METIN":
+            yer.add_text(rng.choice(ETIKETLER), dxfattribs={**ek, "height": r, "insert": (x, y)})
+        elif tur == "DAIRE":
+            yer.add_circle((x, y), r, dxfattribs=ek)
+        else:
+            yer.add_attdef("AD", (x, y), dxfattribs={**ek, "height": r, "text": "A"})
+
+
+def _izgara(rng, blok):
+    """A small labelled grid: what an axis block usually holds."""
+    r = 30.0
+    for i in range(rng.randint(2, 4)):
+        x = i * rng.choice((400.0, 550.0))
+        blok.add_line((x, 0), (x, 2500), dxfattribs={"layer": rng.choice(("0", "AKS"))})
+        blok.add_circle((x, -r), r, dxfattribs={"layer": "AKS"})
+        blok.add_text(str(i + 1), dxfattribs={"layer": "AKS", "height": 25}).dxf.insert = (x - 8, -r - 10)
+    for j in range(rng.randint(2, 3)):
+        y = j * 600.0 + 100
+        blok.add_line((-200, y), (2200, y), dxfattribs={"layer": "AKS"})
+        blok.add_circle((-200 - r, y), r, dxfattribs={"layer": "AKS"})
+        blok.add_text("ABCD"[j], dxfattribs={"layer": "AKS", "height": 25}).dxf.insert = (-200 - r - 8, y - 10)
+
+
+def _balon_blogu(blok):
+    """Two concentric circles and four radial tick strokes (a bubble symbol), plus an axis line."""
+    blok.add_circle((0, 0), 30, dxfattribs={"layer": "0"})
+    blok.add_circle((0, 0), 24, dxfattribs={"layer": "0"})
+    for aci in (0, 90, 180, 270):
+        c, s = math.cos(math.radians(aci)), math.sin(math.radians(aci))
+        blok.add_line((30 * c, 30 * s), (38 * c, 38 * s), dxfattribs={"layer": "0"})
+    blok.add_text("A", dxfattribs={"layer": "0", "height": 20}).dxf.insert = (-7, -9)
+    blok.add_line((0, 38), (0, 3000), dxfattribs={"layer": "AKS"})
+
+
+def _referans(rng, yer, ad, konum=5000.0, katmanlar=KATMANLAR):
+    s = rng.choice((1.0, 1.0, 1.0, 0.5, 2.0, 10.0))
+    bicim = rng.choice(("tekduze", "tekduze", "tekduze", "tekduze", "aynali", "aynali", "esit_degil", "esit_degil_aynali"))
+    xs, ys = s, s
+    if bicim in ("aynali", "esit_degil_aynali"):
+        xs = -s
+    if bicim in ("esit_degil", "esit_degil_aynali"):
+        ys = s * rng.choice((1.7, 0.6))
+    ek = {"layer": rng.choice(katmanlar), "rotation": rng.choice(ACILAR), "xscale": xs, "yscale": ys, "zscale": s}
+    if rng.random() < 0.22:
+        ek.update(column_count=rng.randint(1, 3), row_count=rng.randint(1, 3),
+                  column_spacing=rng.choice((0.0, 3000.0, 5000.0)), row_spacing=rng.choice((0.0, 4000.0)))
+    if rng.random() < 0.04:
+        ek["invisible"] = 1
+    ref = yer.add_blockref(ad, (rng.uniform(-konum, konum), rng.uniform(-konum, konum)), dxfattribs=ek)
+    zar = rng.random()
+    if zar < 0.10:
+        XClip(ref).set_block_clipping_path([(rng.uniform(-900, 0), rng.uniform(-900, 0)),
+                                            (rng.uniform(10, 2500), rng.uniform(10, 2500))])
+    elif zar < 0.17:
+        # an unusable transformation: a scale the DXF attribute checks would refuse
+        ref.dxf.__dict__[rng.choice(("xscale", "yscale"))] = rng.choice((1e-20, 1e-20, 0.0, 1e-13, 1e-11, math.nan, math.inf))
+    elif zar < 0.20:
+        # tiny but proportionate scale far from the origin
+        for ad_ in ("xscale", "yscale", "zscale"):
+            ref.dxf.__dict__[ad_] = 1e-7
+        ref.dxf.insert = (4e8, 3e8)
+    elif zar < 0.23:
+        ref.dxf.extrusion = (0, 0, -1)
+    return ref
+
+
+def _cizim(rng):
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    yaprak = [f"Y{i}" for i in range(3)]
+    orta = [f"O{i}" for i in range(2)]
+    ust = [f"U{i}" for i in range(2)]
+    for ad in yaprak:
+        blok = doc.blocks.new(ad)
+        (_izgara if rng.random() < 0.35 else _icerik)(rng, blok)
+    _balon_blogu(doc.blocks.new("AKS_BALON"))
+    for ad in orta:
+        blok = doc.blocks.new(ad)
+        _icerik(rng, blok, 0.5)
+        for _ in range(rng.randint(0, 2)):
+            _referans(rng, blok, rng.choice(yaprak + ["AKS_BALON"]), 800.0)
+        _icerik(rng, blok, 0.5)
+    for ad in ust:
+        blok = doc.blocks.new(ad)
+        for _ in range(rng.randint(0, 2)):
+            _referans(rng, blok, rng.choice(orta + yaprak), 800.0)
+        _icerik(rng, blok, 0.5)
+    zar = rng.random()
+    if zar < 0.06:
+        doc.blocks.get(rng.choice(orta)).add_blockref(rng.choice(ust), (10, 10), dxfattribs={"layer": "AKS"})
+    elif zar < 0.10:
+        ad = rng.choice(ust + orta + yaprak)
+        doc.blocks.get(ad).add_blockref(ad, (700, 300), dxfattribs={"layer": "AKS"})
+    elif zar < 0.13:
+        doc.blocks.get(rng.choice(orta)).add_blockref("TANIMSIZ", (0, 0), dxfattribs={"layer": "AKS"})
+    if rng.random() < 0.5:
+        _icerik(rng, msp)
+    for _ in range(rng.randint(1, 6)):
+        _referans(rng, msp, rng.choice(ust + ust + orta + yaprak + yaprak))
+    for _ in range(rng.randint(0, 2)):
+        _referans(rng, msp, "AKS_BALON", katmanlar=("AKS-SYMBOL", "AKS-SYMBOL", "AKS"))
+    if rng.random() < 0.04:
+        msp.add_blockref("TANIMSIZ", (0, 0), dxfattribs={"layer": "AKS"})
+    return doc
+
+
+def _duz(deger):
+    if isinstance(deger, float):
+        return (deger + 0.0).hex() if math.isfinite(deger) else repr(deger)
+    if isinstance(deger, dict):
+        return {str(k): _duz(v) for k, v in deger.items()}
+    if isinstance(deger, (list, tuple)):
+        return [_duz(v) for v in deger]
+    if isinstance(deger, (set, frozenset)):
+        return sorted((_duz(v) for v in deger), key=repr)
+    if isinstance(deger, (str, int, bool, type(None))):
+        return deger
+    if hasattr(deger, "xyz"):
+        return [_duz(float(v)) for v in deger.xyz]
+    return type(deger).__name__
+
+
+def _kayit(sonuc):
+    if sonuc is None:
+        return None
+    kayit = {ad: _duz(getattr(sonuc, ad)) for ad in (
+        "xs", "ys", "aciklik_x", "aciklik_y", "bos_kesisim", "dusey_aks_sayisi", "yatay_aks_sayisi", "kaynak",
+        "kaynak_akslar", "kaynak_aks_adaylari", "tahmini_akslar", "kaynak_cizgi_nesne_sayisi")}
+    kayit["bulgular"] = [[b.kod, b.siddet, _duz(b.konum), _duz(b.handle), _duz(b.detay)] for b in sonuc.bulgular]
+    return kayit
+
+
+def _okumalar(rng):
+    """The three ways every drawing is read; the boxes are drawn before the drawing is read."""
+    x0, y0 = rng.uniform(-6000, 0), rng.uniform(-6000, 0)
+    bolge = (x0, y0, x0 + rng.uniform(3000, 9000), y0 + rng.uniform(3000, 9000))
+    genis = (bolge[0] - 1500, bolge[1] - 1500, bolge[2] + 1500, bolge[3] + 1500)
+    return ({}, {"bolge": bolge}, {"bolge": bolge, "baglamsal_bolge": genis, "baglamsal_katmanlar": ["KOLON"]})
+
+
+def _sonuc(doc, okumalar):
+    kayitlar = []
+    for ek in okumalar:
+        try:
+            kayitlar.append(_kayit(kaynak_akslari_oku(doc, doc.modelspace(), ["AKS"], Ayar.olustur("cm"), **ek)))
+        except Exception as hata:  # noqa: BLE001 - a crash of the old reader is part of the record
+            kayitlar.append({"hata": type(hata).__name__, "metin": str(hata)})
+    return kayitlar
+
+
+def _ozetler():
+    rng = random.Random(TOHUM)
+    ozetler = []
+    sayac = {"aks": 0, "adli_aks": 0, "aday": 0, "bulgu": 0, "hata": 0, "bos": 0}
+    for _ in range(ADET // DILIM):
+        h = hashlib.sha256()
+        for _ in range(DILIM):
+            doc = _cizim(rng)
+            kayitlar = _sonuc(doc, _okumalar(rng))
+            for kayit in kayitlar:
+                if kayit is None:
+                    sayac["bos"] += 1
+                elif "hata" in kayit:
+                    sayac["hata"] += 1
+                else:
+                    sayac["aks"] += len(kayit["kaynak_akslar"])
+                    sayac["adli_aks"] += sum(1 for a in kayit["kaynak_akslar"] if a.get("etiket") or a.get("ad"))
+                    sayac["aday"] += len(kayit["kaynak_aks_adaylari"])
+                    sayac["bulgu"] += len(kayit["bulgular"])
+            h.update(json.dumps(kayitlar, sort_keys=True, ensure_ascii=True).encode())
+        ozetler.append(h.hexdigest())
+    return ozetler, sayac
+
+
+ALTIN = [
+    "cacb2e52823d05f23c474a5f1a90948b43d7e7ccc41f3f5cabfa661c627a8ea1",
+    "81d41129ced6646f84b3066e8f094a154e2a2b61f76af4a11916b4c4e4919e2d",
+    "b848f2cbedd1d292552f9bcc30c659179a192bef0521bdfbc068fc343dcad3c3",
+    "c99a92f859d2a7dc45c448b8cfc4dcfed0f7982d9a5d731e62db117b91f63b94",
+    "1b0fc725b6a3eb2370cf9d345993acad669c2eda9b93d3b5fb57883561665484",
+    "0999bc3cd926ad38b3b4a5a40f69d80580374236399a20f56a97ca7e277d9021",
+    "3056b50b632264dd51119d672dc993470937b88f2241c990d58917a5c48cda98",
+    "f85b8613756198e605f5d932f9ca7b75f2dc133feeb83040549545b1e737a341",
+    "c202a59f58d8a4c3da115441162bdd26b4d83547145333e8837145b56409550a",
+    "cc3fafda35d89f6ac3244ec38bb81ecadc41f65c43f029dccd1a89a09f44218f",
+    "91c0c903d2cbaf41d403ebc140d6dcc94fbb7b7b97971f9476d0bb7da8bbd819",
+    "bce4467eff4fba5514610dbe1f45070a73adddf9e3e67b3fd4dc81126c3993f6",
+    "d2492678c55926855ecf71ee2fcb87fe8f419aee5f64a37808399625eed1bbd1",
+    "0a148e049c06f34d0f9c243ba41bd12c0039caa8cf611622cce6d95eb8fdb558",
+    "8ff178bd89a9753b73a62272ac44c6b3213dec3e4ce70bb1351045e335294592",
+    "8d3d2376f84becaa25aa0cfc2670fe39d9d42281cf434ff7d5c5d6a2976e20c1",
+    "6cb9e92cdfe652eb1f9bad88114fe6c52f9f6b736d0ef14c31c8147524b42544",
+    "4ac140cec789bb5744d2dc5214921478ab7df224bf688ffd365ae08a976bc4f8",
+    "f8e1caabae8addfe9e93d8e2d4c955a4dcf259541c499839d502c39e7648d394",
+    "41b538d2cc1606577b35a033112e3dc673d4ee2c356abcc0426e90d260e3ee54",
+    "be9986865ecdcfb15739dc5d5b88a21c164cfa832dfd3ed8a961e96348e28d09",
+    "c90f77041c7e048a3bf20ae815b0a363901e434188eb312e8da4cca704a080c0",
+    "cd50c962904f01bee6f31cce49ee32946c3ede4617219aa1127e6555fb530094",
+    "90e3a1075bb2297acbca5dd05a5c2b74ab8c0fb9904d07926f0a7e6bc49cd62f",
+]
+ALTIN_SAYAC = {'aks': 3864, 'adli_aks': 946, 'aday': 11805, 'bulgu': 13578, 'hata': 0, 'bos': 67}
+
+
+def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
+    ozetler, sayac = _ozetler()
+    assert sayac == ALTIN_SAYAC
+    farkli = [i for i, (a, b) in enumerate(zip(ALTIN, ozetler)) if a != b]
+    assert len(ozetler) == len(ALTIN) and not farkli, f"slices that differ from the record: {farkli}"
+
+
+class _GezginVekili:
+    """Stands in for ``pafta.blok_gezgini`` inside the reader: counts the references read
+    through the walker, or refuses every walk so that the reader's own expansion reads them."""
+
+    def __init__(self, kapali=False):
+        self.kapali, self.okunan = kapali, 0
+
+    def __getattr__(self, ad):
+        return getattr(bg, ad)
+
+    def blok_yapraklari(self, *a, **k):
+        if self.kapali:
+            raise RuntimeError("walker switched off")
+        return bg.blok_yapraklari(*a, **k)
+
+    def hucre_matrisleri(self, ref, *a, **k):
+        if ref.dxf.owner == ref.doc.modelspace().layout_key:
+            self.okunan += 1
+        return bg.hucre_matrisleri(ref, *a, **k)
+
+
+def test_gezgin_yolu_ile_okuyucunun_kendi_acilimi_bit_bit_ayni(monkeypatch):
+    """The same drawings with the walker path in use and switched off (platform independent)."""
+    rng = random.Random(86202)
+    acik, kapali = _GezginVekili(), _GezginVekili(kapali=True)
+    for _ in range(80):
+        doc = _cizim(rng)
+        okumalar = _okumalar(rng)
+        monkeypatch.setattr(aks, "_bg", acik)
+        yeni = json.dumps(_sonuc(doc, okumalar), sort_keys=True)
+        monkeypatch.setattr(aks, "_bg", kapali)
+        assert yeni == json.dumps(_sonuc(doc, okumalar), sort_keys=True)
+    assert acik.okunan > 250 and kapali.okunan == 0
+
+
+def _tek_okuma(doc):
+    return kaynak_akslari_oku(doc, doc.modelspace(), ["AKS"], Ayar.olustur("cm"))
+
+
+def test_ic_ice_dizi_referansinda_zincir_yerlesim_ve_katman_devri(monkeypatch):
+    """Three levels, an array at two of them, layer "0" inherited twice: identity as the reader always gave it."""
+    vekil = _GezginVekili()
+    monkeypatch.setattr(aks, "_bg", vekil)
+    doc = ezdxf.new("R2010")
+    cizgi = doc.blocks.new("C").add_line((0, 0), (0, 1000), dxfattribs={"layer": "0"})
+    r3 = doc.blocks.new("B").add_blockref("C", (100, 0), dxfattribs={"layer": "0", "column_count": 2, "column_spacing": 300})
+    r2 = doc.blocks.new("A").add_blockref("B", (0, 50), dxfattribs={"layer": "AKS", "xscale": -1})
+    r1 = doc.modelspace().add_blockref("A", (1000, 2000), dxfattribs={
+        "layer": "DIGER", "rotation": 90, "row_count": 2, "row_spacing": 5000})
+    sonuc = _tek_okuma(doc)
+    # mirrored (x -> -x), then rotated 90 degrees: block x becomes -y, so the lines are horizontal
+    assert sorted((a["yon"], round(a["koordinat"], 6), a["yerlesim_kimligi"]) for a in sonuc.kaynak_akslar) == sorted(
+        ("Y", y, f"{r1.dxf.handle}:{i}/{r2.dxf.handle}:0/{r3.dxf.handle}:{j}")
+        for i, y0 in enumerate((2000.0, 2000.0)) for j, y in enumerate((y0 - 100.0, y0 - 400.0)))
+    for a in sonuc.kaynak_akslar:
+        assert a["katman"] == "AKS" and a["kaynak_handlelar"] == [cizgi.dxf.handle]
+        assert a["insert_zinciri"] == [r1.dxf.handle, r2.dxf.handle, r3.dxf.handle]
+    assert vekil.okunan == 1
+
+
+def test_esit_olmayan_olcek_ve_gecersiz_ic_referans_okuyucunun_kendi_aciliminda_kalir(monkeypatch):
+    vekil = _GezginVekili()
+    monkeypatch.setattr(aks, "_bg", vekil)
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("C").add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    ic = doc.blocks.new("A").add_blockref("C", (0, 0), dxfattribs={"layer": "AKS"})
+    doc.blocks.get("A").add_line((500, 0), (500, 1000), dxfattribs={"layer": "AKS"})
+    doc.modelspace().add_blockref("C", (0, 0), dxfattribs={"layer": "AKS", "xscale": 2, "yscale": 3})
+    assert _tek_okuma(doc).dusey_aks_sayisi == 1 and vekil.okunan == 0
+    ic.dxf.__dict__["xscale"] = 1e-20
+    doc.modelspace().add_blockref("A", (3000, 0), dxfattribs={"layer": "AKS"})
+    sonuc = _tek_okuma(doc)
+    assert vekil.okunan == 0 and sonuc.dusey_aks_sayisi == 2
+    assert [b.handle for b in sonuc.bulgular if b.kod == "AKS_NESTED_INSERT_OKUNAMADI"] == [ic.dxf.handle]
+
+
+def test_kopya_nesnede_kopyanin_kendi_kimligi_ve_geometrisi_okunur(monkeypatch):
+    """A block entity made by copying another one, then moved: the copy is read, not its source."""
+    vekil = _GezginVekili()
+    monkeypatch.setattr(aks, "_bg", vekil)
+    doc = ezdxf.new("R2010")
+    asil = doc.blocks.new("KAYNAK").add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    kopya = asil.copy()
+    doc.blocks.new("B").add_entity(kopya)
+    kopya.dxf.start, kopya.dxf.end = (700, 0), (700, 1000)
+    assert kopya.source_of_copy is asil
+    doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"layer": "AKS"})
+    sonuc = _tek_okuma(doc)
+    assert [(a["koordinat"], a["kaynak_handlelar"]) for a in sonuc.kaynak_akslar] == [(700.0, [kopya.dxf.handle])]
+    assert vekil.okunan == 0
+
+
+if __name__ == "__main__":
+    import collections
+    import pafta
+    ozetler, sayac = _ozetler()
+    print("#", pafta.__file__)
+    print("ALTIN = [")
+    for o in ozetler:
+        print(f'    "{o}",')
+    print("]")
+    print("ALTIN_SAYAC =", sayac)
+    # what the record covers (not part of the test)
+    rng = random.Random(TOHUM)
+    kodlar, alanlar = collections.Counter(), collections.Counter()
+    for _ in range(ADET):
+        doc = _cizim(rng)
+        for kayit in _sonuc(doc, _okumalar(rng)):
+            if kayit and "hata" not in kayit:
+                kodlar.update(b[0] for b in kayit["bulgular"])
+                kodlar.update("ADAY:" + str(a.get("durum")) for a in kayit["kaynak_aks_adaylari"])
+                for a in kayit["kaynak_akslar"]:
+                    alanlar.update(k for k, v in a.items() if v not in (None, "", [], {}))
+            elif kayit:
+                kodlar["HATA:" + kayit["hata"]] += 1
+    print("# KAPSAM", dict(kodlar))
+    print("# ALANLAR", dict(alanlar))
