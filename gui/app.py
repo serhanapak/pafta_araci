@@ -2743,8 +2743,44 @@ class MainWindow(QMainWindow):
         self.layer_tree.setColumnWidth(2, 180)
         self._filter_layers(self.layer_filter.text())
 
+    # Below this logical width the two side panels (310 + 245 minimum) leave
+    # almost no room for the drawing, so they share one tabbed column.
+    _COMPACT_WIDTH = 900
+    _docks_compacted = False
+    _props_area_before_compact = Qt.DockWidgetArea.RightDockWidgetArea
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._adapt_docks_to_width()
+
+    def _adapt_docks_to_width(self) -> None:
+        layer, props = getattr(self, "layer_dock", None), getattr(self, "props_dock", None)
+        if layer is None or props is None:
+            return
+        compact = self.width() < self._COMPACT_WIDTH
+        if compact and not self._docks_compacted:
+            if (not layer.isFloating() and not props.isFloating()
+                    and not layer.isHidden() and not props.isHidden()
+                    and self.dockWidgetArea(layer) != self.dockWidgetArea(props)):
+                self._props_area_before_compact = self.dockWidgetArea(props)
+                self.tabifyDockWidget(layer, props)
+                layer.raise_()
+                self._docks_compacted = True
+        elif not compact and self._docks_compacted:
+            self._undo_compact_docks()
+
+    def _undo_compact_docks(self) -> None:
+        # Only undo the arrangement this window made itself; a layout the
+        # user changed meanwhile is left alone.
+        if not self._docks_compacted:
+            return
+        self._docks_compacted = False
+        if not self.props_dock.isFloating() and self.layer_dock in self.tabifiedDockWidgets(self.props_dock):
+            self.addDockWidget(self._props_area_before_compact, self.props_dock)
+
     def showEvent(self, event):
         super().showEvent(event)
+        self._adapt_docks_to_width()
         if self._initial_view_bounds:
             QTimer.singleShot(0, lambda: self.fit_drawing(self._initial_view_bounds))
 
@@ -3194,6 +3230,8 @@ class MainWindow(QMainWindow):
     def _save_window_state(self) -> None:
         try:
             settings = arayuz_dili.ayarlar()
+            # The automatic small-window arrangement is not a user preference.
+            self._undo_compact_docks()
             settings.setValue("arayuz/pencere_geometrisi", self.saveGeometry())
             settings.setValue("arayuz/pencere_durumu", self.saveState())
         except Exception:  # noqa: BLE001

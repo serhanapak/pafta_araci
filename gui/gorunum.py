@@ -719,7 +719,9 @@ class CadView(QGraphicsView):
         font.setPointSizeF(max(font.pointSizeF(), 10.0) * 1.35)
         painter.setFont(font)
         painter.setPen(QColor("#9aa7b4"))
-        painter.drawText(self.viewport().rect().adjusted(40, 40, -40, -40),
+        area = self.viewport().rect()
+        margin = max(4, min(40, area.width() // 10, area.height() // 10))
+        painter.drawText(area.adjusted(margin, margin, -margin, -margin),
                          int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), self.empty_hint)
         painter.restore()
 
