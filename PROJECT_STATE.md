@@ -184,8 +184,8 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Karmaşık geometri (sentetik): döndürme, ayna, blok, tam ters ekstrüzyon aynı sayı; XCLIP'li blok, yalnız HATCH kesit ve yuvarlama kalıntılı ekstrüzyon durur. Bekleyen proje sahibi kararı: `pafta/birim.py` ekstrüzyon karşılaştırmasına 1e-12 pay.
 
 **Arayüz yolu düzeltmesi, plan listesi ve bellek profili (2026-12-11; teknik denetim §71.1, §72; deney dalında, sürümde değil):**
-- Yerel deney dalı ucu `f3eac9c`; tam pytest 2734 passed / 4 deselected. Ölçüm dalı yerel `aday/olcek-ve-kume` ucu `4095b81` (SCA-004 yok).
-- Uçtan uca arayüz testi, küme listesinin arayüzün kullandığı “tüm çizim tek plan” yolunda boş kaldığını buldu; düzeltildi. Bildirilen bölgeler başlıklı plan yoksa plan listesinden seçilebilir; seçim yalnız bölgeyi ayarlar. Arayüz yolu gerçek paftada ayrıca ÖLÇÜLMEDİ.
+- Yerel deney dalı ucu `d53c2d3`; tam pytest 2735 passed / 4 deselected. Ölçüm dalı yerel `aday/olcek-ve-kume` ucu `7ddf8a4` (SCA-004 yok).
+- Uçtan uca arayüz testi, küme listesinin arayüzün kullandığı “tüm çizim tek plan” yolunda boş kaldığını buldu; düzeltildi. Bildirilen bölgeler başlıklı plan yoksa plan listesinden seçilebilir; seçim yalnız bölgeyi ayarlar. İlk düzeltme listeyi kaynak çizimden okuyordu ve taşıyıcı bloklu paftalarda kümeleri bozdu; analiz edilen çizimden okumaya dönüldü (`d53c2d3`). Arayüz yolu 11 gerçek paftada ölçüldü: 11/11 beyansız yolla aynı.
 - Bellek (G02 profili): tepe anındaki Python belleğinin 394 MB'ı kiriş motorunda yazı kontrol noktalarının üçlü listesiydi; düz `double` dizisine alındı. Sekiz gerçek paftada rapor JSON'u bit bit aynı; tepe RSS G02'de 2.156 → 2.030 MB, P073'te 1.925 → 1.884 MB, öbürlerinde değişmedi. Kalan büyük kalem ezdxf belgesi (≈ 640 MB) ve yazı tipi tabloları (≈ 200 MB).
 - Yan bulgu: çıktı DXF'i aynı kodun iki koşusu arasında bayt bayt aynı değil (zaman damgası, GUID, bazen nesne tablosu sırası); karşılaştırma ölçütü rapor JSON'udur.
 

@@ -2789,11 +2789,11 @@ Kalıntılı ekstrüzyon bulgusu: `pafta/birim.py` ekstrüzyonu tam eşitlikle, 
 
 ### 71.1 Ek: plan listesi, arayüz yolu düzeltmesi, blok testleri (2026-12-11; deney dalı)
 
-- **Uçtan uca arayüz testi bir eksik buldu.** Arayüz “tüm çizim tek plan” beyanıyla analiz başlatır; küme listesi yalnız beyansız yolda doluyordu, yani arayüzde hiç görünmeyecekti. Düzeltildi: liste beyanlı tüm çizim analizinde de dolar ve kaynak çizimden okunur; kullanıcının seçtiği bölgede boştur. §71'deki 128 pafta ölçümü beyansız yoldan yapılmıştı; sonuçları geçerlidir, ancak arayüz yolu gerçek paftada ayrıca ölçülmedi.
+- **Uçtan uca arayüz testi bir eksik buldu.** Arayüz “tüm çizim tek plan” beyanıyla analiz başlatır; küme listesi yalnız beyansız yolda doluyordu, yani arayüzde hiç görünmeyecekti. Düzeltildi: liste beyanlı tüm çizim analizinde de dolar; kullanıcının seçtiği bölgede boştur. İlk düzeltme listeyi kaynak çizimden okuyordu; gerçek pafta ölçümü bunun yanlış olduğunu gösterdi (planı taşıyıcı blok içinde olan paftalarda kümeler değişti, G04'te kayboldu), çünkü yazılar ve kesitler yalnız model uzayından okunur. Liste artık analiz edilen (düzleştirilmiş) çizimden okunur (`d53c2d3`, taşıyıcı blok testiyle). Arayüz yolu, öneri geri çekilen 11 gerçek paftada yeniden ölçüldü: küme listesi 11/11 paftada beyansız yoldaki ile aynı, kaynak dosyalar değişmedi.
 - **Plan listesi.** Durmada bildirilen bölgeler, başlıklı plan bulunmadığında araç çubuğundaki mevcut plan listesine konur. Seçim yalnız analiz bölgesini ayarlar; analizi başlatmak ve ölçek sorusunu yanıtlamak kullanıcıdadır. Başlıklı planlar varsa liste onlarda kalır.
 - **Test (sentetik iki ölçekli pafta, pencere içinde):** durma → iki bölge satırı → bölge seçimi → o bölgenin kendi ölçeği (1/50 ve 1/20) ayrı ayrı önerilir; hiçbir şey kendiliğinden uygulanmaz.
 - **Blok testleri:** anonim (`*U`, dinamik blokların yazıldığı biçim) ve iki kat iç içe blok aynı sayıyı verir. Yarı boyda eklenmiş plan için birim–etiket uyarısı çıkar; iki kat büyütülmüş planda çıkmaz, çünkü 0,5 cm/birim standart ölçek listesinde yoktur (bilinen sınır, testte sabit).
-- Bu ekin sonunda deney dalı ucu `cc179a1`; tam pytest 2731 passed / 4 deselected.
+- Deney dalı ucu `d53c2d3`; tam pytest 2735 passed / 4 deselected.
 
 ## §72 Büyük paftada bellek: profil ve ilk adım (2026-12-11; deney dalında, sürümde değil)
 
