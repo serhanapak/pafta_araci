@@ -30,7 +30,7 @@ def sahne(baslik, kot=False, yer="uzak", n=4, boy=50.0, en=30.0):
         msp.add_line((x - 120, y0 + boy), (x + en + 120, y0 + boy), dxfattribs={"layer": "DONATI"})   # the beam soffit they carry
     if baslik: msp.add_text(baslik, dxfattribs={"insert": (x0, y0 - 45), "height": 2 * ra.YAZI, "layer": "BASLIK"})
     if kot:
-        for v in (0.0, 3.2, 6.4, 9.6):
+        for v in (0.0, 3.2, 6.4, 9.6, 12.8):
             for xx in (x0 - 200, x0 + n * 300.0 + 100):
                 msp.add_text(f"{v:+.2f}", dxfattribs={"insert": (xx, y0 + v * 100), "height": ra.YAZI, "layer": "KOT"})
             xx = x0 - 200

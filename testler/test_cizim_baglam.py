@@ -86,7 +86,7 @@ def test_a_few_marks_on_a_line_among_many_scattered_ones_are_not_a_ladder():
     rng = random.Random(1)
     doc = ezdxf.new("R2010")
     msp = doc.modelspace()
-    for v in (-2.6, 0.0, 3.2, 6.4):                       # four on a rising line
+    for v in (-2.6, 0.0, 3.2, 6.4, 9.6):                  # five on a rising line
         msp.add_text(f"{v:+.2f}", dxfattribs={"insert": (500.0, v * 100), "height": 12})
     for _ in range(60):                                   # slab levels all over the same area
         msp.add_text(f"{rng.choice((3.65, 3.5, 0.15, -2.75)):+.2f}",
@@ -119,9 +119,9 @@ def test_levels_listed_downwards_in_a_table_are_not_a_ladder():
     assert dusey_gorunus_bolgeleri(doc) == []
 
 
-def test_three_levels_are_not_enough():
+def test_four_levels_are_not_enough():
     doc = ezdxf.new("R2010")
-    _gorunus(doc.modelspace(), 1.0, kotlar=(0.0, 3.2, 6.4))
+    _gorunus(doc.modelspace(), 1.0, kotlar=(0.0, 3.2, 6.4, 9.6))
     assert dusey_gorunus_bolgeleri(doc) == []
 
 
@@ -220,3 +220,14 @@ def test_plan_title_beside_a_drawing_joined_to_a_section_keeps_the_suggestion(mo
     oneri = etiket_olcek_onerisi(doc)
     assert oneri.durum == "ONERI" and oneri.cm_per_birim == 1.0 and oneri.kolon_katmani == "KOLON"
     assert oneri.eslesme_adedi == len(noktalar)
+
+
+def test_stair_levels_in_a_plan_are_not_a_ladder():
+    # Real sheet: slab top/bottom and landing top/bottom beside a stair in plan, on one line by the
+    # building's own geometry, repeated in every storey's plan.
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    ra._plan(msp, random.Random(7), 0.0, 0.0, 1.0, kirisler_iki_yonde=True)
+    for v, y in ((1.41, 100.0), (1.56, 115.0), (3.35, 303.0), (3.50, 318.0)):
+        msp.add_text(f"{v:+.2f}", dxfattribs={"insert": (300.0, y), "height": ra.YAZI})
+    assert [b for b in dusey_gorunus_bolgeleri(doc) if b.kanit == "KOT"] == []

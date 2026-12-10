@@ -29,8 +29,10 @@ from pafta.cizim_kume import KumeSonucu, cizim_kumelerini_bul
 # A level mark: an explicit sign and a decimal part; an optional short prefix
 # ("KOT", "EL.", "OK") and an optional unit. Plain numbers are dimensions.
 _KOT = re.compile(r"^\s*(?:[^\W\d_]{1,6}\.?\s*){0,2}([+\-±]\s?\d{1,3}[.,]\d{1,3})\s*(?:m|M)?\s*$")
-# Distinct level values that must lie on one line.
-KOT_EN_AZ_DEGER = 4
+# Distinct level values that must lie on one line. Four were not enough on a
+# real sheet: around a stair drawn in plan, the slab and landing levels (two
+# pairs) lay on a line in every storey's plan (docs section 74).
+KOT_EN_AZ_DEGER = 5
 # Allowed distance from the line, in text heights of the mark.
 KOT_TOLERANSI_YAZI = 0.25
 # The marks on the line must span a storey and stand well apart on the sheet:
