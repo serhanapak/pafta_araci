@@ -70,3 +70,24 @@ def test_selected_region_reports_no_clusters(tmp_path, monkeypatch):
     with pytest.raises(BirimBelirsizHatasi) as bilgi:
         KatPaftasi(str(yol), analiz_bolgesi=(-1.0, -1.0, 100.0, 100.0))
     assert bilgi.value.kume_olcek_onerileri == []
+
+
+def test_plans_held_in_one_carrier_block_report_the_same_clusters(tmp_path, monkeypatch):
+    import ezdxf
+    yol, _cizimler = _karisik_sahne(tmp_path, monkeypatch)
+    with pytest.raises(BirimBelirsizHatasi) as duz:
+        KatPaftasi(str(yol), kapsam_onayli=True)
+    doc = ezdxf.readfile(yol)
+    msp = doc.modelspace()
+    blk = doc.blocks.new("TASIYICI")
+    for e in list(msp):
+        msp.unlink_entity(e)
+        blk.add_entity(e)
+    msp.add_blockref("TASIYICI", (0, 0))
+    bloklu = tmp_path / "bloklu.dxf"
+    doc.saveas(bloklu)
+    for kw in ({}, {"kapsam_onayli": True}):
+        with pytest.raises(BirimBelirsizHatasi) as bilgi:
+            KatPaftasi(str(bloklu), **kw)
+        assert ([(k["cm_per_birim"], k["eslesme_adedi"]) for k in bilgi.value.kume_olcek_onerileri]
+                == [(k["cm_per_birim"], k["eslesme_adedi"]) for k in duz.value.kume_olcek_onerileri])
