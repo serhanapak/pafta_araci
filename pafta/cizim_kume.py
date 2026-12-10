@@ -1,0 +1,280 @@
+"""Split modelspace into the separate drawings laid out on it, without titles.
+
+A project file usually holds many drawings side by side: floor plans,
+sections, elevations, details, schedules. ``plan_bolge`` finds them from
+their titles and column layers; a sheet without recognisable titles gets
+nothing, and a shape is given to "the nearest title below it" with no limit.
+
+Here the drawings are found from the ink itself:
+
+* every entity is rasterised into square cells; the cell is a fixed number of
+  median text heights, so the method follows the plotting scale and needs no
+  unit (text is written to be read on paper, whatever the drawing unit is);
+* cells that touch (8-neighbourhood) form one component: two drawings are
+  separate when an empty band at least one cell wide runs between them;
+* a hollow component that encloses others is a sheet frame, not a drawing;
+* a few stray cells (a title, a north arrow) join the nearest drawing.
+
+The result is a list of clusters with the titles found inside each. Nothing
+here decides scope or scale: clusters are evidence for other modules and
+suggestions for the user. Synthetic recovery is not accuracy on real sheets.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import math
+import statistics
+
+from ezdxf import bbox as ezbbox
+
+# Cell edge in median text heights. Text of about 3 mm on paper gives a cell
+# of about 2 cm: narrower than the white band left between two drawings,
+# wider than the gaps inside one (dimension chains, labels next to members).
+HUCRE_YAZI_KATSAYISI = 6.0
+# Leaf entities taken out of block references before falling back to boxes.
+_BLOK_YAPRAK_BUTCESI = 300_000
+_PARCA_ADIM_SINIRI = 4_000
+# A straight piece longer than this many cells does not join drawings: sheet
+# borders, panel dividers, ground lines and axis lines run from one drawing
+# to the next, while the members, labels and dimensions that make up one
+# drawing are short and close together. Borders shorter than this (a small
+# sheet) still join what they touch; the result is then one cluster, which
+# is what the whole-drawing rules already assume. None disables the rule.
+# A rule on lone lines crossing white space was tried and rejected: double
+# border lines defeat it and it tears plans apart (docs section 70).
+UZUN_PARCA_HUCRE = 30.0
+# A component this small is a satellite (title, mark), not a drawing.
+_UYDU_HUCRE = 4
+_UYDU_UZAKLIK = 1
+# Outline: at least this many cells across, with this share of its cells on
+# the edge of its own box (a ring, whatever its size).
+_CERCEVE_EN_AZ = 4
+_HALKA_PAYI = 0.8
+# A sheet frame holds drawings: two or more components that are not marks.
+# An outline holding only marks (an elevation wall with small openings) is a
+# drawing and owns them. An elevation with large openings is taken for a
+# frame and comes apart into its openings: the conservative direction, since
+# a cluster then carries less evidence, never the evidence of two drawings.
+
+
+@dataclass(frozen=True)
+class CizimKumesi:
+    no: int
+    xmin: float
+    ymin: float
+    xmax: float
+    ymax: float
+    hucre_sayisi: int
+    basliklar: tuple = ()          # (text, kind) of titles inside
+    tur: str | None = None         # "KALIP", "DIGER", "KARISIK" or None
+
+    def icinde(self, x: float, y: float) -> bool:
+        return self.xmin <= x <= self.xmax and self.ymin <= y <= self.ymax
+
+
+@dataclass
+class KumeSonucu:
+    hucre: float
+    kumeler: list = field(default_factory=list)
+    cerceveler: list = field(default_factory=list)   # boxes of sheet frames
+    _hucre_kume: dict = field(default_factory=dict, repr=False)
+
+    def kume_no(self, x: float, y: float) -> int | None:
+        """Cluster of a point: its own cell, else an adjacent cell."""
+        if not (math.isfinite(x) and math.isfinite(y)) or self.hucre <= 0:
+            return None
+        gx, gy = math.floor(x / self.hucre), math.floor(y / self.hucre)
+        no = self._hucre_kume.get((gx, gy))
+        if no is not None:
+            return no
+        bulunan = {self._hucre_kume.get((gx + i, gy + j)) for i in (-1, 0, 1) for j in (-1, 0, 1)} - {None}
+        return bulunan.pop() if len(bulunan) == 1 else None
+
+
+def _yazi_yuksekligi(e) -> float:
+    try:
+        h = float(e.dxf.get("char_height" if e.dxftype() == "MTEXT" else "height", 0) or 0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+    return h if math.isfinite(h) and h > 0 else 0.0
+
+
+def _kutu_parcalari(b):
+    (x0, y0), (x1, y1) = (b.extmin.x, b.extmin.y), (b.extmax.x, b.extmax.y)
+    return [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+
+
+def _parcalar(e, cache, butce, derinlik=0):
+    """Line pieces (or single points) that stand for an entity's ink."""
+    t = e.dxftype()
+    try:
+        if t == "LINE":
+            a, b = e.dxf.start, e.dxf.end
+            yield (a.x, a.y), (b.x, b.y)
+        elif t == "LWPOLYLINE":
+            ocs = e.ocs()
+            z = e.dxf.elevation
+            pts = [tuple(ocs.to_wcs((p[0], p[1], z)))[:2] for p in e.get_points("xy")]
+            for a, b in zip(pts, pts[1:] + (pts[:1] if e.closed else [])):
+                yield a, b
+        elif t in ("TEXT", "MTEXT", "ATTRIB"):
+            p = e.dxf.insert
+            h = _yazi_yuksekligi(e)
+            metin = e.plain_text() if t == "MTEXT" else e.dxf.text
+            uzunluk = 0.6 * h * min(len(metin or ""), 60)
+            aci = math.radians(float(e.dxf.get("rotation", 0) or 0))
+            yield (p.x, p.y), (p.x + uzunluk * math.cos(aci), p.y + uzunluk * math.sin(aci))
+        elif t == "INSERT":
+            if derinlik < 4 and butce[0] > 0:
+                for v in e.virtual_entities():
+                    butce[0] -= 1
+                    if butce[0] <= 0:
+                        break
+                    yield from _parcalar(v, cache, butce, derinlik + 1)
+            else:
+                b = ezbbox.extents([e], fast=True, cache=cache)
+                if b.has_data:
+                    yield from _kutu_parcalari(b)
+        elif t == "DIMENSION":
+            pts = [e.dxf.get(a) for a in ("defpoint", "defpoint2", "defpoint3", "text_midpoint")]
+            pts = [(p.x, p.y) for p in pts if p is not None]
+            for a, b in zip(pts, pts[1:]):
+                yield a, b
+        elif t in ("XLINE", "RAY", "VIEWPORT", "IMAGE", "WIPEOUT"):
+            return
+        else:
+            b = ezbbox.extents([e], fast=True, cache=cache)
+            if b.has_data:
+                yield from _kutu_parcalari(b)
+    except Exception:  # noqa: BLE001 - an unreadable entity is no ink
+        return
+
+
+def _hucreleri_doldur(msp, hucre, uzun_sinir=None):
+    hucreler = set()
+    cache = ezbbox.Cache()
+    butce = [_BLOK_YAPRAK_BUTCESI]
+    for e in msp:
+        for (ax, ay), (bx, by) in _parcalar(e, cache, butce):
+            if not all(map(math.isfinite, (ax, ay, bx, by))):
+                continue
+            boy = math.hypot(bx - ax, by - ay)
+            if uzun_sinir is not None and boy > uzun_sinir * hucre:
+                continue
+            adim = min(_PARCA_ADIM_SINIRI, int(boy / (hucre * 0.5)) + 1)
+            for i in range(adim + 1):
+                t = i / adim
+                hucreler.add((math.floor((ax + (bx - ax) * t) / hucre), math.floor((ay + (by - ay) * t) / hucre)))
+    return hucreler
+
+
+def _bilesenler(hucreler):
+    etiket = {}
+    bilesenler = []
+    for baslangic in hucreler:
+        if baslangic in etiket:
+            continue
+        no = len(bilesenler)
+        etiket[baslangic] = no
+        yigin, uyeler = [baslangic], []
+        while yigin:
+            gx, gy = yigin.pop()
+            uyeler.append((gx, gy))
+            for i in (-1, 0, 1):
+                for j in (-1, 0, 1):
+                    k = (gx + i, gy + j)
+                    if k in hucreler and k not in etiket:
+                        etiket[k] = no
+                        yigin.append(k)
+        bilesenler.append(uyeler)
+    return bilesenler
+
+
+def _kutu(uyeler):
+    xs = [g[0] for g in uyeler]
+    ys = [g[1] for g in uyeler]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def hucre_boyu(msp) -> float:
+    """Cell edge: ``HUCRE_YAZI_KATSAYISI`` median text heights, or 0 without text."""
+    yukseklikler = [h for h in (_yazi_yuksekligi(e) for e in msp.query("TEXT MTEXT")) if h > 0]
+    return HUCRE_YAZI_KATSAYISI * statistics.median(yukseklikler) if yukseklikler else 0.0
+
+
+def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | None = UZUN_PARCA_HUCRE) -> KumeSonucu:
+    """Clusters of ink separated by empty bands, with the titles inside each."""
+    msp = doc.modelspace()
+    hucre = hucre_boyu(msp) if hucre is None else float(hucre)
+    if not (math.isfinite(hucre) and hucre > 0):
+        return KumeSonucu(0.0)
+    bilesenler = _bilesenler(_hucreleri_doldur(msp, hucre, uzun_parca))
+    kutular = [_kutu(u) for u in bilesenler]
+
+    # Hollow outlines. One that holds two or more drawings is a sheet frame
+    # and is not a drawing itself; one that holds only small marks (the wall
+    # outline of an elevation with its openings) is a drawing and owns them.
+    def icindekiler(i):
+        x0, y0, x1, y1 = kutular[i]
+        return [j for j, (a, b, c, d) in enumerate(kutular) if j != i and x0 < a and c < x1 and y0 < b and d < y1]
+
+    bos = {}
+    for i, (x0, y0, x1, y1) in enumerate(kutular):
+        if min(x1 - x0, y1 - y0) + 1 < _CERCEVE_EN_AZ:
+            continue
+        kenarda = sum(1 for gx, gy in bilesenler[i] if gx - x0 <= 1 or x1 - gx <= 1 or gy - y0 <= 1 or y1 - gy <= 1)
+        if kenarda >= _HALKA_PAYI * len(bilesenler[i]):
+            bos[i] = icindekiler(i)
+    cerceve = set()
+    for i, ic in bos.items():
+        if sum(1 for j in ic if len(bilesenler[j]) >= _UYDU_HUCRE) >= 2:
+            cerceve.add(i)
+
+    buyuk = [i for i in range(len(bilesenler)) if i not in cerceve and len(bilesenler[i]) >= _UYDU_HUCRE]
+    uydu = [i for i in range(len(bilesenler)) if i not in cerceve and len(bilesenler[i]) < _UYDU_HUCRE]
+    sahip = {i: i for i in buyuk}
+    for i in uydu:
+        x0, y0, x1, y1 = kutular[i]
+        en_iyi = None
+        for j in buyuk:
+            a, b, c, d = kutular[j]
+            uzaklik = max(a - x1, x0 - c, b - y1, y0 - d, 0)
+            if uzaklik <= _UYDU_UZAKLIK and (en_iyi is None or (uzaklik, len(bilesenler[j])) < en_iyi[:2]):
+                en_iyi = (uzaklik, len(bilesenler[j]), j)
+        sahip[i] = en_iyi[2] if en_iyi else i
+    # The smallest outline that is not a frame owns what lies inside it.
+    for i in sorted((i for i in bos if i not in cerceve), key=lambda i: -len(bilesenler[i])):
+        for j in bos[i]:
+            if j not in cerceve:
+                sahip[j] = sahip.get(i, i)
+
+    gruplar: dict[int, list] = {}
+    for i, j in sahip.items():
+        gruplar.setdefault(j, []).extend(bilesenler[i])
+    sonuc = KumeSonucu(hucre)
+    sonuc.cerceveler = [tuple(v * hucre for v in (kutular[i][0], kutular[i][1], kutular[i][2] + 1, kutular[i][3] + 1))
+                        for i in sorted(cerceve)]
+    sirali = sorted(gruplar.values(), key=lambda u: (-len(u), _kutu(u)))
+
+    try:
+        from pafta.plan_bolge import _basliklar
+        basliklar = _basliklar(msp)
+    except Exception:  # noqa: BLE001 - titles are optional evidence
+        basliklar = []
+    for no, uyeler in enumerate(sirali):
+        for g in uyeler:
+            sonuc._hucre_kume[g] = no
+    kume_basliklari: dict[int, list] = {}
+    for x, y, _h, metin, tur in basliklar:
+        no = sonuc.kume_no(x, y)
+        if no is not None:
+            kume_basliklari.setdefault(no, []).append((metin, tur))
+    for no, uyeler in enumerate(sirali):
+        x0, y0, x1, y1 = _kutu(uyeler)
+        bs = tuple(kume_basliklari.get(no, ()))
+        turler = {t for _m, t in bs if t}
+        tur = None if not turler else turler.pop() if len(turler) == 1 else "KARISIK"
+        sonuc.kumeler.append(CizimKumesi(no, x0 * hucre, y0 * hucre, (x1 + 1) * hucre, (y1 + 1) * hucre,
+                                         len(uyeler), bs, tur))
+    return sonuc
