@@ -21,6 +21,7 @@ from pafta.baglam import (
 from pafta.geometri import blok_olaylari, kaynak_geometrisi, metin_wcs_noktasi, ortak_sinir_kutusu, segment_poligon_mesafesi
 from pafta.hata import Bulgu
 from pafta.dil import _m, _mf
+from pafta.onbellek import yuva
 
 
 _GEOMETRY_TYPES = {
@@ -1347,7 +1348,7 @@ def _onbellekli_bolge_onerileri(doc):
         key = (id(doc), len(doc.entitydb), len(doc.modelspace()))
     except (AttributeError, TypeError):
         return _drawing_region_proposals(doc)
-    cached = _BOLGE_ONERI_ONBELLEGI
+    cached = yuva("profil.bolge_oneri", _BOLGE_ONERI_ONBELLEGI)
     ref = cached.get("ref")
     if cached.get("key") == key and ref is not None and ref() is doc:
         return copy.deepcopy(cached["value"])
@@ -1858,8 +1859,9 @@ def _kiris_kutulari(beam_candidates):
     beam that is not a valid finite segment gets an infinite box and is
     left to the exact code path, which skips it as before.
     """
-    if _KIRIS_KUTU_ONBELLEGI[0] is beam_candidates:
-        return _KIRIS_KUTU_ONBELLEGI[1]
+    onbellek = yuva("profil.kiris_kutu", _KIRIS_KUTU_ONBELLEGI, lambda: [None, None])
+    if onbellek[0] is beam_candidates:
+        return onbellek[1]
     import numpy as np
     beams = list(beam_candidates or ())
     boxes = np.empty((len(beams), 5))
@@ -1878,7 +1880,7 @@ def _kiris_kutulari(beam_candidates):
             boxes[index] = row if all(math.isfinite(v) for v in row) else (-np.inf, -np.inf, np.inf, np.inf, 0.0)
         except Exception:  # noqa: BLE001 - anything odd goes to the exact path
             boxes[index] = (-np.inf, -np.inf, np.inf, np.inf, 0.0)
-    _KIRIS_KUTU_ONBELLEGI[:] = [beam_candidates, (beams, boxes)]
+    onbellek[:] = [beam_candidates, (beams, boxes)]
     return beams, boxes
 
 
@@ -2028,7 +2030,7 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
     categories. The resulting confidence is about structural-carrier likelihood
     within the drawing, not a physical or code-compliance determination.
     """
-    _KIRIS_KUTU_ONBELLEGI[:] = [None, None]  # beam boxes are rebuilt per call
+    yuva("profil.kiris_kutu", _KIRIS_KUTU_ONBELLEGI, lambda: [None, None])[:] = [None, None]  # beam boxes are rebuilt per call
     selected_roles = selected_roles or {}
     selected_vertical_layers = {
         str(layer).casefold()

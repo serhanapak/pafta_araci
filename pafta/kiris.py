@@ -26,6 +26,7 @@ from pafta.ortak import (
     EKSEN_KATMAN,
 )
 from pafta.dil import _m, _mf
+from pafta.onbellek import yuva
 from pafta import yonetmelik as _yonetmelik
 
 
@@ -3518,7 +3519,7 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
     # candidate; G02 recomputed them for 10 340 candidates x all carriers
     # (106 s). A point outside an outline's box widened by its tolerance is
     # neither inside nor within tolerance of it, so it is skipped exactly.
-    cache = _TASIYICI_KONTUR_ONBELLEK
+    cache = yuva("kiris.tasiyici_kontur", _TASIYICI_KONTUR_ONBELLEK)
     signature = tuple(id(carrier) for carrier in tasiyicilar or ())
     if cache.get("kaynak") is not tasiyicilar or cache.get("imza") != signature:
         prepared = []
@@ -4916,12 +4917,13 @@ def _kapak_yakini_on_elemesi(lines, cap, margin):
     if not lines:
         return []
     key = id(lines)
-    cached = _KAPAK_DIZI_ONBELLEGI.get(key)
+    onbellek = yuva("kiris.kapak_dizi", _KAPAK_DIZI_ONBELLEGI)
+    cached = onbellek.get(key)
     if cached is None or cached[0] is not lines:
         coords = np.array([(a[0], a[1], b[0], b[1]) for a, b, _h, _l in lines], dtype=float).reshape(-1, 4)
         cached = (lines, coords, ~np.isfinite(coords).all(axis=1))
-        _KAPAK_DIZI_ONBELLEGI.clear()
-        _KAPAK_DIZI_ONBELLEGI[key] = cached
+        onbellek.clear()
+        onbellek[key] = cached
     _lines, coords, nonfinite = cached
     ax, ay, bx, by = coords[:, 0], coords[:, 1], coords[:, 2], coords[:, 3]
     vx, vy = bx - ax, by - ay

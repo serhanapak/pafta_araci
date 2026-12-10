@@ -1,12 +1,12 @@
 """Reproductions of the block/coordinate findings of audit section 81 (A1-A7 and the list after it).
 
 Every case builds a tiny synthetic drawing whose correct answer is known by
-construction and returns ``(expected, found)``. Two tests read the table:
-
-* ``test_bugunku_davranis`` pins what the engine does TODAY (always passes);
-* ``test_beklenen_dogru_sonuc`` asserts the correct answer. Cases the engine
-  gets wrong are strict ``xfail``: the day one is fixed, the test fails until
-  its mark and its pinned value are updated, so no fix goes unnoticed.
+construction and returns ``(expected, found)``. The single test asserts the
+CORRECT answer. Cases the engine still gets wrong are strict ``xfail`` (only an
+``AssertionError`` counts): the wrong value is never accepted as a passing
+result, and the day a case is fixed its mark must be removed. The third column
+of ``BULGULAR`` only documents what the engine returned when the case was
+written (``None``: the engine is right).
 
 Classes: GERCEK_HATA (wrong coordinate/layer/count, silent), TUTARSIZLIK (two
 code paths disagree on the same input), DESTEKLENMEYEN (unsupported geometry:
@@ -255,7 +255,7 @@ def c1_aynali_kolon_birim_ve_motor(tmp_path):
     return (5, 5), (kanit, _analiz(doc, tmp_path, "c1").kolon_sayisi)
 
 
-# case, class, value the engine returns today (None: today's value is the correct one)
+# case, class, wrong value observed on 2026-12-11 (documentation only; None: the engine is right)
 BULGULAR = [
     (a1_olcekli_blok_icinde_minsert, "GERCEK_HATA",
      [(0.0, 0.0, 2.0, 0.0, "KIRIS"), (10.0, 0.0, 12.0, 0.0, "KIRIS"), (20.0, 0.0, 22.0, 0.0, "KIRIS")]),
@@ -278,12 +278,6 @@ BULGULAR = [
     (b10_blok_icindeki_etiket_olcegi, "DESTEKLENMEYEN", "YETERSIZ"),
     (c1_aynali_kolon_birim_ve_motor, "YENIDEN_URETILEMEDI", None),
 ]
-
-
-@pytest.mark.parametrize("durum,sinif,bugun", BULGULAR, ids=[d.__name__ for d, _, _ in BULGULAR])
-def test_bugunku_davranis(durum, sinif, bugun, tmp_path):
-    beklenen, bulunan = durum(tmp_path)
-    assert bulunan == (beklenen if bugun is None else bugun)
 
 
 @pytest.mark.parametrize("durum,sinif,bugun", [

@@ -47,6 +47,7 @@ from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 from pafta.dil import _m, _mf
+from pafta.onbellek import analiz_baglami, yuva
 
 
 # TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6
@@ -662,7 +663,8 @@ def _kiris_kutu_on_elemesi(kiris_adaylari, box, pad):
     import numpy as np
 
     key = id(kiris_adaylari)
-    cached = _KIRIS_KUTU_ONBELLEGI.get(key)
+    onbellek = yuva("kat.kiris_kutu", _KIRIS_KUTU_ONBELLEGI)
+    cached = onbellek.get(key)
     if cached is None or cached[0] is not kiris_adaylari:
         rows, keep_always = [], []
         for candidate in kiris_adaylari:
@@ -683,8 +685,8 @@ def _kiris_kutu_on_elemesi(kiris_adaylari, box, pad):
             rows.append(row)
             keep_always.append(not all(math.isfinite(v) for v in row))
         cached = (kiris_adaylari, np.array(rows, dtype=float).reshape(-1, 5), np.array(keep_always, dtype=bool))
-        _KIRIS_KUTU_ONBELLEGI.clear()
-        _KIRIS_KUTU_ONBELLEGI[key] = cached
+        onbellek.clear()
+        onbellek[key] = cached
     _same, data, keep = cached
     bx0, by0, bx1, by1 = box
     grow = data[:, 4] + pad
@@ -1537,10 +1539,18 @@ class KatPaftasi:
             return None
 
     def close(self):
-        """Release the private temporary DXF created for a DWG input."""
+        """Release the private temporary DXF created for a DWG input and this analysis's caches."""
+        getattr(self, "_onbellek", {}).clear()
         if getattr(self, "_dwg_tempdir", None) is not None:
             self._dwg_tempdir.cleanup()
             self._dwg_tempdir = None
+
+    def _onbellek_deposu(self) -> dict:
+        """Working caches of this drawing's passes (pafta.onbellek); emptied by close()."""
+        depo = getattr(self, "_onbellek", None)
+        if depo is None:
+            depo = self._onbellek = {}
+        return depo
 
     def _ilerle(self, asama: str) -> None:
         """Report a progress stage to the caller; never affects the analysis."""
@@ -2048,7 +2058,7 @@ class KatPaftasi:
             return katman_tani(self.doc, self.secimler)
 
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
-        with yonetmelik.etkin(self.yonetmelik):
+        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
             return self._temizle(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata)
 
     def _temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
@@ -2275,7 +2285,7 @@ class KatPaftasi:
 
     def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
-        with yonetmelik.etkin(self.yonetmelik):
+        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
             return self._aks_uret(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata, tahmini_aks_uret=tahmini_aks_uret)
 
     def _aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
