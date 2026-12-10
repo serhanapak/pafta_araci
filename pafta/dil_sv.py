@@ -876,4 +876,8 @@ SV = {
         'Enheten valdes automatiskt från geometrin som {0}, men pelarnas etiketter anger en annan skala: {1} ({2} träffar). Måtten kanske inte stämmer med de skrivna tvärsnitten; kontrollera mot ett känt mått.',
     'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
         'Pelarnas etiketter anger mer än en ritningsskala på den här ritningen. Enheten valdes automatiskt från geometrin som {0}; delar ritade i en annan skala mäts fel. Välj en enda plan som analysområde.',
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Kandidaten ligger i en ritning vars alla rubriker anger sektioner eller fasader; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Kandidaten ligger i en vertikal vy (sektion eller fasad) vars plushöjder står på höjder som är proportionella mot sina värden; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
 }
