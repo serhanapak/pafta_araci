@@ -3403,3 +3403,81 @@ Adım 0–5 yalnız sentetik testle yürütülebilir; adım 6'nın sonu ve adım
 1. 83.1–83.2 (davranış koruyan, commit `91bd9b4`): 11 paftada `esit_kos.py` rapor SHA eşitliği; tam modda bellek tepesi; yazı tablosunun süre etkisi.
 2. 83.4 (davranış değiştiren, commit `c46f4b5`): 128 pafta eski/yeni, her farkın açıklaması; `tools/scale_risk_audit.py` (küme önerileri etkilenebildiği için).
 3. Gezginin tüketicilere bağlanması: önce çoklu çizgi/tarama/yazı yaprakları için yan yana eşitlik, sonra 11 pafta + tam regresyon.
+
+## §84 Görünmez nesneler, kırpma sınıflandırması, gezgin uyarlayıcıları ve bekleyen hataların takibi (2026-12-11)
+
+Dal `deney/ortak-geometri`, uç `c6b8a23`. Yalnız sentetik testler: tam paket 3244 passed / 4 deselected / 12 xfailed. GERÇEK PAFTA KOŞUSU YOK. `main`'de motor kodu yok.
+
+### 84.1 Görünmez nesneler (sahip kararı; DAVRANIŞ DEĞİŞTİRİR; commit `d157ea6`)
+
+`pafta/gorunmez.py`: grup 60 değeri tam 1 olan nesneler çizim yüklenir yüklenmez modelspace'ten ve blok tanımlarından AYRILIR (silinmez; belge veritabanında kalır) ve birim kanıtı dahil hiçbir motor tarafından okunmaz. Görünmez blok referansı gösterdiği her şeyle birlikte ayrılır; blok tanımındaki görünmez nesne o bloğun bütün referanslarında sayılmaz; görünür referansın görünmez ATTRIB'i ayrılır. Çıktı yazılmadan önce nesneler geri bağlanır (çıktı, kaynağın tuttuğu her şeyi tutar), sonra yeniden ayrılır (temizle → aks geçişi). İşareti okunamayan ya da 0 olan nesne yerinde kalır; katmanın kapalı/dondurulmuş olması bu mekanizma değildir ve dokunulmadı.
+
+Rapor: `GORUNMEZ_NESNE_DISLANDI` bulgusu (adet, tür sayımı, en çok 1.000 kayıt: tür, handle, katman, yer = `MODEL` ya da `BLOK:<ad>`, blok adı). Görünmez nesnesi olmayan çizimde bulgu yoktur ve rapor aynı kalır.
+
+`testler/test_gorunmez_nesneler.py` (7 test): görünmez kolon sayılmaz ve çıktıda görünmez olarak durur; görünmez referansın alt nesneleri sayılmaz, aynı bloğun görünür referansı sayılır; blok tanımındaki görünmez nesne iki referansta da sayılmaz ve sonuç o nesnenin hiç olmadığı çizimle aynıdır; görünmez TEXT/MTEXT/ATTRIB ayrılır, geri konur, işlem yinelenebilir; yalnız kesin işaret dışlar; iki geçiş ve bölge kopyası yolu.
+
+Sınır: çıktıda geri bağlanan nesneler modelspace sonuna eklenir (sıra değişir). AutoCAD'in dinamik blok görünürlük durumlarını bu işaretle sakladığı doğrulanmadı; kural yalnız işaretin kendisine bakar.
+
+### 84.2 Kırpma (XCLIP) altında blok kolonları (sahip kararı; DAVRANIŞ DEĞİŞTİRİR; commit `d157ea6`)
+
+`pafta/kirpma.py`: `kirpma_siniri(ref)` sınırı WCS çokgeni olarak verir ya da `KIRPMA_YOK` (kırpma yok ya da XCLIP kapalı: referans bütün gösterilir) / `COZULEMEDI` (okunamayan süzgeç, ters kırpma, kırpılmış MINSERT, dejenere sınır). `kutu_durumu(kutu, çokgen)`: sınırın hiçbir kenarı elemanın eksen kutusuna (1e-9 göreli payla genişletilmiş) değmiyorsa kutu tümüyle bir yandadır: merkezi içerideyse `ICERIDE`, değilse `DISARIDA`; değiyorsa `KISMEN`. Hata hep “belirsiz” yönündedir (eğik elemanın kutusu sınırı kesiyorsa `KISMEN`).
+
+`kolon._kirpmaya_gore_ayikla` (blok kolon adayları sayılmadan önce): `ICERIDE` sayılır; `DISARIDA` sayılmaz (`KOLON_XCLIP_DISINDA`); `KISMEN` kolon olarak sayılmaz ve belirsiz bildirilir (`KOLON_XCLIP_KISMEN_BELIRSIZ`); `COZULEMEDI` için kesin kolon üretilmez (`KOLON_XCLIP_COZULEMEDI`). Bulgular çocuk ve referans handle'ını taşır. Dört yeni ileti altı dil kataloğuna eklendi.
+
+`testler/test_kirpma.py` (7 test): dikdörtgen sınıra karşı 5.000 rastgele kutuda aralık aritmetiğiyle aynı sınıf; içbükey sınır, değme, sınırı içeren kutu; sınır dönüşümü (taban noktası, ölçek, dönme) elle hesapla aynı; XCLIP kapalı; ters kırpma; pafta düzeyinde dört senaryo.
+
+Kapsam dışı kalanlar: birden çok ayak izi taşıyan (taşıyıcı) blok bölge yoluna gider ve kırpılmış referans orada bütün olarak dışlanır (`xclip_desteklenmiyor`: kesin sonuç yok, raporlu); perde ve aks yolları kırpılmış referansı bildirip atlar; `birim._birim_kanitlari` kırpılmış bloğun ölçülerini kanıt saymayı sürdürür (ölçü gerçektir, görünürlük ayrı konu): değiştirilmedi.
+
+### 84.3 Blok gezgini: eklenenler
+
+`Politika.azami_yaprak` (bir gezide yaprak bütçesi; aşılınca `butce_asildi` bildirilir ve gezi durur). Uyarlayıcılar (motorlara BAĞLI DEĞİL): `bolge_bicimi(ref)`, `envanter_bicimi(doc)`, `kume_murekkebi(doc)`, `tasiyici_ayak_izleri(ref, kolon_katmanlari)`: her biri gezginin cevabını bir tüketicinin bugünkü biçiminde verir.
+
+### 84.4 Tüketici tüketici eski/yeni karşılaştırma (`testler/test_blok_gezgini_tuketiciler.py`, 11 test)
+
+Rastgele çizimler: 1–3 seviye iç içe blok; tabanda LINE, kapalı LWPOLYLINE, CIRCLE, TEXT, HATCH; tekdüze ölçek (0,5…10, eksi işaretli), rastgele dönme, (0,0,−1) ekstrüzyon, “0” ve adlı katmanlar. Karşılaştırma nesnenin WCS'te ÇİZDİĞİ şey üzerindendir (OCS/ekstrüzyon kodlamasından bağımsız).
+
+| Tüketici | Desteklenen girdide | Bilinen fark (hangi yan doğru) |
+|---|---|---|
+| Bölge kurucu yaprakları (`bolge._yapraklari_ac`) | 300 çizimde (yarısı üst düzey MINSERT) beş türde aynı; katman, tekdüzelik bayrağı ve iç zincir kimliği aynı | ölçekli blok içi MINSERT, eşit olmayan ölçekte dönük iç blok: yeni doğru (§83.3) |
+| Kaynak envanteri (`profil._entity_occurrences`) | 150 çizimde tür, katman, kaynak handle, zincir, tür adı aynı | MINSERT hücreleri: eski 1 kimlik, yeni 3; 10 seviye: eski 0, yeni 1 |
+| Küme mürekkebi (`cizim_kume.cizim_parcalari`) | MINSERT'siz 150 çizimde parçalar aynı | 1×3 MINSERT: eski yalnız ilk hücre, yeni üç hücre |
+| Taşıyıcı kararı (`bolge.tasiyici_insert_var_mi`) | MINSERT'siz 150 çizimde ayak izi sayısı aynı | 1×3 MINSERT: eski 1, yeni 3 |
+
+Henüz karşılaştırılmayan tüketiciler: `kolon`, `perde`, `kiris`, `birim`, `aks` (tek seviye açarlar; uyarlayıcıları yazılmadı), ATTRIB okuma görünümü. Eşit olmayan ölçekte eski altyapı yayı elipse çevirip `desteklenmeyen` diye dışlar, yeni gezgin `esit_olmayan_olcekte_donusturulemiyor` diye bildirir: neden kodu farklı, sonuç aynı (nesne okunmaz).
+
+### 84.5 Bekleyen 12 beklenen hata (`testler/test_blok_koordinat_bulgulari.py`; beklentiler DEĞİŞTİRİLMEDİ)
+
+Bu turda dördü gerçek çözümle kapandı (katı `xfail` kendi kendine kırıldı, sonra işaret kaldırıldı): a3 görünmez kolon (§84.1), a7 kırpılmış kolon (§84.2); önceki turda a4, a5, a6 (§83.4).
+
+| Durum | Sınıf | Gezgin düzeyinde çözüm kanıtı | Kapanması için gereken |
+|---|---|---|---|
+| a1 ölçekli blok içi MINSERT | gerçek hata | var (bağımsız hesap + yan yana test) | `bolge` ve `profil`'in gezgine bağlanması |
+| a2 eşit olmayan ölçekte dönük iç blok | gerçek hata | var | aynı |
+| b3 MINSERT'te hizalı ATTRIB | gerçek hata (kütüphane) | var (`test_hizali_attrib_her_hucrede_kaydirilir`) | ATTRIB okuma görünümünün gezgine bağlanması; durum ezdxf'i doğrudan sınadığı için ayrıca yeniden yazılmalı |
+| b5 MINSERT küme mürekkebi | gerçek hata | var | `cizim_kume`'nin gezgine bağlanması (küme önerilerini değiştirebilir) |
+| b4 MINSERT taşıyıcı kararı | tutarsızlık | var | `tasiyici_insert_var_mi`'nin gezgine bağlanması (pafta yolunu değiştirir: taşıyıcı ↔ doğrudan) |
+| b6 derinlik sınırı 16/8 | tutarsızlık | var | `profil`'in gezgine bağlanması |
+| b9 envanterde hücre kimliği | tutarsızlık | var | `profil` + envanter kaydına yerleşim alanı |
+| b7 ölçek eşiği üst/iç | tutarsızlık | gezgin tek eşik (1e-12) kullanır | `bolge` bağlanırken eşiğin SAHİP KARARIYLA seçilmesi (1e-6 mı 1e-12 mi) |
+| b2 ATTRIB çift kayıt | tutarsızlık | yok (rapor kuralı) | `bolge` izlenebilirlik kaydının tek nedene indirilmesi |
+| b1 sabit ATTDEF kayıtsız | desteklenmeyen | gezgin `sabit_attdef_okunmuyor` bildirir | `bolge` bağlanması; okunup okunmayacağı ayrı karar |
+| b8 eşit olmayan ölçekte kaynak kimliği | desteklenmeyen | gezgin kaynak handle'ını korur | `bolge` bağlanması |
+| b10 blok içi etiket ölçeği | desteklenmeyen (belgeli) | yok | `etiket_olcek`'in blok içini okuması: ÖLÇEK ÖNERİSİ ÜRETİMİNİ ARTIRIR, yanlış ölçek riski taşır; sahip kararı ve risk denetimi olmadan yapılmaz |
+
+### 84.6 Tüketicileri bağlama sırası (hazırlık; bağlanmadı)
+
+1. `profil._entity_occurrences` (envanter; tespit kararına girmez): en düşük risk. Ölçüt: 11 paftada rapor SHA; fark çıkarsa yalnız MINSERT/derin blok içeren paftalarda ve açıklanarak.
+2. `bolge` yaprakları ve ATTRIB görünümü: analiz belgesinin içeriğini belirler. Ölçüt: 128 pafta eski/yeni; farklar a1/a2/b1/b8 sınıflarıyla açıklanmalı.
+3. `tasiyici_insert_var_mi`: pafta yolunu değiştirebilir; ayrı ölçüm.
+4. `cizim_kume`: küme önerilerini etkiler; `tools/scale_risk_audit.py` + 128 pafta.
+5. `kolon`, `perde`, `kiris`, `birim`, `aks` tek seviye açıcıları: önce uyarlayıcı ve yan yana test.
+
+Her adım ayrı commit; bir adımın farkları açıklanmadan sonraki başlamaz.
+
+### 84.7 Ağır doğrulama bekleyenler (burada duruldu)
+
+| Commit | İçerik | Gereken |
+|---|---|---|
+| `91bd9b4` | önbellek deposu, yazı tablosu (davranış koruyan) | 11 paftada rapor SHA eşitliği; tam modda bellek |
+| `c46f4b5` | üç aynalı-koordinat düzeltmesi | 128 pafta eski/yeni, ölçek risk denetimi |
+| `d157ea6` | görünmez nesneler, kırpılmış blok kolonları | 128 pafta eski/yeni: kaç paftada görünmez/kırpılmış nesne var, hangi sayılar değişti |
