@@ -83,6 +83,69 @@ class _EslestirmeDurumu:
         self.kaynak_kiris_etiketleri = kaynak_kiris_etiketleri
 
 
+def _eslestirme_geometry(p, q):
+    length = math.dist(p, q)
+    if not math.isfinite(length) or length <= 0:
+        return None, length
+    u = ((q[0]-p[0])/length, (q[1]-p[1])/length)
+    return u, length
+
+
+def _eslestirme_relation(durum, a, b, allow_fragment_direction_tolerance=False):
+    tol = durum.tol
+    p,q,_=a; r,s,_=b; u, la=_eslestirme_geometry(p,q); v,lb=_eslestirme_geometry(r,s)
+    if u is None or v is None:
+        return None
+    # Segmented CAD boundaries can acquire a small direction difference
+    # when endpoints are rounded independently. Bound that allowance by
+    # the physical endpoint tolerance over the shorter compared span;
+    # retain a one-degree ceiling so unrelated crossing/nearby lines do
+    # not become a pair merely because a fragment is short.
+    angular_sine = math.sin(math.radians(0.25))
+    if allow_fragment_direction_tolerance:
+        angular_sine = min(
+            math.sin(math.radians(1.0)),
+            max(angular_sine, min(1.0, 2.0 * tol / max(min(la, lb), tol))),
+        )
+    if abs(u[0]*v[1]-u[1]*v[0]) > angular_sine:
+        return None
+    n=(-u[1],u[0]); perp=lambda t:(t[0]-p[0])*n[0]+(t[1]-p[1])*n[1]
+    d1,d2=perp(r),perp(s)
+    if abs(d1-d2)>tol:
+        return None
+    t1=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
+    t2=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
+    lo,hi=sorted((t1,t2))
+    return u,la,lb,(d1+d2)/2,lo,hi
+
+
+def _eslestirme_labels_near(rows, xs, p, q, envelope):
+    margin = envelope * 1.01 + 1e-9 * max(1.0, abs(p[0]), abs(q[0]), abs(p[1]), abs(q[1]))
+    x0, x1 = min(p[0], q[0]) - margin, max(p[0], q[0]) + margin
+    y0, y1 = min(p[1], q[1]) - margin, max(p[1], q[1]) + margin
+    for row in rows[bisect_left(xs, x0):bisect_right(xs, x1)]:
+        if y0 <= row[1] <= y1:
+            yield row
+
+
+def _eslestirme_endpoint_caps(durum, i,j,rel):
+    groups = durum.groups
+    u,la,_,_,_,_=rel
+    p,q,_=groups[i]; r,s,_=groups[j]
+    tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
+    ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
+    low,high=(r,s) if tr<=ts else (s,r)
+    return ((p,low),(q,high))
+
+
+def _eslestirme_connected_caps(durum, a,b):
+    tol = durum.tol
+    return min(
+        max(math.dist(a[0],b[0]),math.dist(a[1],b[1])),
+        max(math.dist(a[0],b[1]),math.dist(a[1],b[0])),
+    ) <= tol
+
+
 def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
                                destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
                                iptal_kontrol=None, kaynak_kiris_etiketleri=None):
@@ -102,38 +165,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         durum.ayar.kiris_en_min, durum.ayar.kiris_en_max,
         koordinat_buyuklugu(point for line in durum.cizgiler for point in line))
     merge_started = time.perf_counter() if _olcum is not None else None
-    def geometry(p, q):
-        length = math.dist(p, q)
-        if not math.isfinite(length) or length <= 0:
-            return None, length
-        u = ((q[0]-p[0])/length, (q[1]-p[1])/length)
-        return u, length
-    def relation(a, b, allow_fragment_direction_tolerance=False):
-        tol = durum.tol
-        p,q,_=a; r,s,_=b; u, la=geometry(p,q); v,lb=geometry(r,s)
-        if u is None or v is None:
-            return None
-        # Segmented CAD boundaries can acquire a small direction difference
-        # when endpoints are rounded independently. Bound that allowance by
-        # the physical endpoint tolerance over the shorter compared span;
-        # retain a one-degree ceiling so unrelated crossing/nearby lines do
-        # not become a pair merely because a fragment is short.
-        angular_sine = math.sin(math.radians(0.25))
-        if allow_fragment_direction_tolerance:
-            angular_sine = min(
-                math.sin(math.radians(1.0)),
-                max(angular_sine, min(1.0, 2.0 * tol / max(min(la, lb), tol))),
-            )
-        if abs(u[0]*v[1]-u[1]*v[0]) > angular_sine:
-            return None
-        n=(-u[1],u[0]); perp=lambda t:(t[0]-p[0])*n[0]+(t[1]-p[1])*n[1]
-        d1,d2=perp(r),perp(s)
-        if abs(d1-d2)>tol:
-            return None
-        t1=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-        t2=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-        lo,hi=sorted((t1,t2))
-        return u,la,lb,(d1+d2)/2,lo,hi
 
     durum.parsed_width_labels = {}
 
@@ -337,7 +368,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         second_layer = cizgi_katmanlari[second_group[2][0]]
         if not first_layer or first_layer.casefold() != second_layer.casefold():
             return False
-        rel = relation(first_group, second_group)
+        rel = _eslestirme_relation(durum, first_group, second_group)
         if rel is None:
             return False
         u, first_length, _, perpendicular_offset, lo, hi = rel
@@ -529,14 +560,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             label_index[key] = cached
         return cached
 
-    def labels_near(rows, xs, p, q, envelope):
-        margin = envelope * 1.01 + 1e-9 * max(1.0, abs(p[0]), abs(q[0]), abs(p[1]), abs(q[1]))
-        x0, x1 = min(p[0], q[0]) - margin, max(p[0], q[0]) + margin
-        y0, y1 = min(p[1], q[1]) - margin, max(p[1], q[1]) + margin
-        for row in rows[bisect_left(xs, x0):bisect_right(xs, x1)]:
-            if y0 <= row[1] <= y1:
-                yield row
-
     durum.local_id_cache = {}
 
     def ayri_kiris_etiketi_olan_parcalar(first_index, second_index):
@@ -569,12 +592,12 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             key = ("id", tuple(p), tuple(q), str(layer).casefold())
             if key in local_id_cache:
                 return local_id_cache[key]
-            u, length = geometry(p, q)
+            u, length = _eslestirme_geometry(p, q)
             if u is None:
                 return set()
             rows, xs, max_height, _ = labels_for_layer(layer)
             ids = set()
-            for x, y, identity, height, _ in labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
+            for x, y, identity, height, _ in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
                 dx, dy = x - p[0], y - p[1]
                 station = dx * u[0] + dy * u[1]
                 perpendicular = abs(dx * -u[1] + dy * u[0])
@@ -603,7 +626,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         # segments; it does not match the label or establish a physical beam.
         def local_section_ids(group_index):
             p, q, _ = groups[group_index]
-            u, length = geometry(p, q)
+            u, length = _eslestirme_geometry(p, q)
             if u is None:
                 return set()
             layer_index = groups[group_index][2][0]
@@ -614,7 +637,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 return local_id_cache[key]
             rows, xs, _, max_reach = labels_for_layer(layer)
             identities = set()
-            for x, y, identity, _, reach in labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
+            for x, y, identity, _, reach in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
                 if reach <= 0:
                     continue
                 dx, dy = x-p[0], y-p[1]
@@ -640,7 +663,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         # layouts remain available for manual review.
         def local_peer_groups(group_index):
             p, q, _ = groups[group_index]
-            u, length = geometry(p, q)
+            u, length = _eslestirme_geometry(p, q)
             if u is None:
                 return []
             midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
@@ -662,7 +685,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                                if cizgi_katmanlari and other_layer_index < len(cizgi_katmanlari) else "")
                 if not layer or layer.casefold() != other_layer.casefold():
                     continue
-                rel = relation(groups[group_index], groups[other])
+                rel = _eslestirme_relation(durum, groups[group_index], groups[other])
                 if rel is None:
                     continue
                 peer_u, la, lb, offset, lo, hi = rel
@@ -755,7 +778,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         first_layer = cizgi_katmanlari[first_layer_index]
         if not first_layer or first_layer.casefold() != cizgi_katmanlari[second_layer_index].casefold():
             return False
-        rel_fragments = relation(first, second, allow_fragment_direction_tolerance=True)
+        rel_fragments = _eslestirme_relation(durum, first, second, allow_fragment_direction_tolerance=True)
         if rel_fragments is None:
             return False
         u, first_length, _, offset, lo, hi = rel_fragments
@@ -793,15 +816,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             if (other_layer_index >= len(cizgi_katmanlari)
                     or cizgi_katmanlari[other_layer_index].casefold() != first_layer.casefold()):
                 continue
-            first_rel = relation(first, other, allow_fragment_direction_tolerance=True)
-            second_rel = relation(second, other, allow_fragment_direction_tolerance=True)
+            first_rel = _eslestirme_relation(durum, first, other, allow_fragment_direction_tolerance=True)
+            second_rel = _eslestirme_relation(durum, second, other, allow_fragment_direction_tolerance=True)
             if first_rel is None or second_rel is None:
                 continue
             if not (en_min <= abs(first_rel[3]) <= en_max
                     and en_min <= abs(second_rel[3]) <= en_max
                     and abs(abs(first_rel[3]) - abs(second_rel[3])) <= tol):
                 continue
-            other_u, other_length = geometry(other[0], other[1])
+            other_u, other_length = _eslestirme_geometry(other[0], other[1])
             if other_u is None:
                 continue
             other_stations = [
@@ -902,7 +925,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     midpoint_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
     for members in [m for m in bridged.values() if len(m) > 1]:
         first = durum.groups[members[0]]
-        u, _ = geometry(first[0], first[1])
+        u, _ = _eslestirme_geometry(first[0], first[1])
         if u is None or not durum.cizgi_katmanlari:
             continue
         layer = durum.cizgi_katmanlari[first[2][0]]
@@ -928,7 +951,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                         seen.add(other)
                         if durum.cizgi_katmanlari[durum.groups[other][2][0]].casefold() != layer.casefold():
                             continue
-                        rel = relation(first, durum.groups[other])
+                        rel = _eslestirme_relation(durum, first, durum.groups[other])
                         if rel is None or abs(rel[3]) > durum.tol:
                             continue
                         if rel[4] >= low - durum.tol and rel[5] <= high + durum.tol:
@@ -944,7 +967,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
-        rel = relation(durum.groups[i], durum.groups[j])
+        rel = _eslestirme_relation(durum, durum.groups[i], durum.groups[j])
         if rel is None:
             continue
         u, la, _, d, lo, hi = rel
@@ -982,8 +1005,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                     coincident = max(
                         point_line_distance(r, p, u),
                         point_line_distance(s, p, u),
-                        point_line_distance(p, r, geometry(r, s)[0]),
-                        point_line_distance(q, r, geometry(r, s)[0]),
+                        point_line_distance(p, r, _eslestirme_geometry(r, s)[0]),
+                        point_line_distance(q, r, _eslestirme_geometry(r, s)[0]),
                     ) <= duplicate_tolerance
                     shared_endpoint = min(
                         math.dist(a, b) for a in (p, q) for b in (r, s)
@@ -1018,7 +1041,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     for members in components.values():
         members.sort()
         first = durum.groups[members[0]]
-        u, _ = geometry(first[0], first[1])
+        u, _ = _eslestirme_geometry(first[0], first[1])
         if u is None:
             merged_groups.append(first)
             continue
@@ -1142,7 +1165,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
         buckets = {}
         for index, (p, q, _) in enumerate(groups):
-            u, length = geometry(p, q)
+            u, length = _eslestirme_geometry(p, q)
             if u is None or length <= 0:
                 continue
             angle = math.atan2(u[1], u[0]) % math.pi
@@ -1219,10 +1242,10 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if candidate_index % 128 == 0:
             check_cancel()
         fragmented_pair = len(durum.groups[i][2]) > 1 or len(durum.groups[j][2]) > 1
-        rel = relation(durum.groups[i], durum.groups[j], allow_fragment_direction_tolerance=fragmented_pair)
+        rel = _eslestirme_relation(durum, durum.groups[i], durum.groups[j], allow_fragment_direction_tolerance=fragmented_pair)
         if rel is None:
             continue
-        other_u, _ = geometry(durum.groups[j][0], durum.groups[j][1])
+        other_u, _ = _eslestirme_geometry(durum.groups[j][0], durum.groups[j][1])
         if (fragmented_pair and other_u is not None
                 and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
                     > math.sin(math.radians(0.25))
@@ -1385,15 +1408,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if ratio >= .8 or (i, j) in preferred_fragment_edges:
             options[i].append((j, rel));options[j].append((i, rel))
 
-    def endpoint_caps(i,j,rel):
-        groups = durum.groups
-        u,la,_,_,_,_=rel
-        p,q,_=groups[i]; r,s,_=groups[j]
-        tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-        ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-        low,high=(r,s) if tr<=ts else (s,r)
-        return ((p,low),(q,high))
-
     def supported_center(cap):
         ayar = durum.ayar
         merkezler = durum.merkezler
@@ -1403,13 +1417,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                  if max(math.dist(cap[0],c),math.dist(cap[1],c))<=radius}
         return next(iter(matches)) if len(matches)==1 else None
 
-    def connected_caps(a,b):
-        tol = durum.tol
-        return min(
-            max(math.dist(a[0],b[0]),math.dist(a[1],b[1])),
-            max(math.dist(a[0],b[1]),math.dist(a[1],b[0])),
-        ) <= tol
-
     # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
     # connection between two endpoint caps independently supported by columns.
     witnesses={key:set() for key in durum.pair_edges}
@@ -1418,7 +1425,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # point in the 3x3 cells around it can connect (cell = tol). Caps with
     # non-finite coordinates are always candidates, and a non-finite query
     # scans every edge, as before. witnesses is a set: order is irrelevant.
-    all_caps={edge:endpoint_caps(edge[0],edge[1],rel) for edge,(rel,_) in durum.pair_edges.items()}
+    all_caps={edge:_eslestirme_endpoint_caps(durum, edge[0],edge[1],rel) for edge,(rel,_) in durum.pair_edges.items()}
     durum.cap_cell=durum.tol if durum.tol>0 and math.isfinite(durum.tol) else None
     durum.cap_grid={}; durum.cap_always=set()
     for edge,edge_caps in all_caps.items():
@@ -1460,7 +1467,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 if abs(abs(rel[3])-abs(other_rel[3]))>durum.tol: continue
                 other_caps=all_caps[other]
                 for other_cap_index,other_cap in enumerate(other_caps):
-                    if not connected_caps(far_cap,other_cap): continue
+                    if not _eslestirme_connected_caps(durum, far_cap,other_cap): continue
                     far_center=supported_center(other_caps[1-other_cap_index])
                     if far_center is None or math.dist(near_center,far_center)<=max(abs(rel[3]),abs(other_rel[3])):
                         continue
@@ -1524,7 +1531,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # strip between them and the rail's existing partners do not overlap it.
     if durum.kaynak_kiris_etiketleri and durum.cizgi_katmanlari:
         _shared_rail_pairs(durum.groups, durum.handles, durum.analysis_handles, paired, axes, sources,
-                           analysis_sources, relation, durum.ayar, durum.tol, durum.cizgi_katmanlari,
+                           analysis_sources, durum, durum.ayar, durum.tol, durum.cizgi_katmanlari,
                            durum.kaynak_kiris_etiketleri, witness_groups_near)
     remaining=[g for i,g in enumerate(durum.groups) if i not in paired]
     if _olcum is not None:
@@ -1535,7 +1542,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
 
 def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
-                       analysis_sources, relation, ayar, tol, layers, labels, near):
+                       analysis_sources, durum, ayar, tol, layers, labels, near):
     """Pair an unpaired boundary with the free span of a shared rail (docs §40).
 
     Narrow on purpose: same layer, parallel at a legal beam width, the group
@@ -1552,7 +1559,7 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
         return layers[k].casefold() if k < len(layers) and layers[k] else ""
 
     def stations_on(rail, other):
-        rel = relation(groups[rail], groups[other], allow_fragment_direction_tolerance=True)
+        rel = _eslestirme_relation(durum, groups[rail], groups[other], allow_fragment_direction_tolerance=True)
         if rel is None:
             return None
         u, la, lb, d, lo, hi = rel
