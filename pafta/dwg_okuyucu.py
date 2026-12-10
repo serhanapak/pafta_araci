@@ -70,6 +70,67 @@ def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=N
     return owner, output, report
 
 
+# Opt-in reuse of the sidecar's output for a source file with the same bytes
+# (docs section 80). A sheet that stops at the unit decision is analysed
+# again after the user's choice, and each analysis converted the same DWG
+# anew. Only the conversion is reused: its report, the inventory checks, the
+# parse and the source/output comparison all run again on the same bytes.
+_DONUSUM_ONBELLEGI = {"acik": False, "dizin": None, "sha": None, "kayit": None}
+
+
+def donusum_onbellegini_ac(acik: bool = True) -> None:
+    """Reuse the last DWG conversion within this process when the source bytes are identical."""
+    _DONUSUM_ONBELLEGI["acik"] = bool(acik)
+    if not acik:
+        _donusum_onbellegini_bosalt()
+
+
+def _donusum_onbellegini_bosalt() -> None:
+    dizin = _DONUSUM_ONBELLEGI["dizin"]
+    _DONUSUM_ONBELLEGI.update(dizin=None, sha=None, kayit=None)
+    if dizin is not None:
+        dizin.cleanup()
+
+
+def _donusum_anahtari(source: Path) -> str:
+    import hashlib
+    ozet = hashlib.sha256()
+    with source.open("rb") as f:
+        for parca in iter(lambda: f.read(1 << 20), b""):
+            ozet.update(parca)
+    return ozet.hexdigest()
+
+
+class _SaklananSurec:
+    def __init__(self, stdout, stderr, returncode):
+        self.stdout, self.stderr, self.returncode = stdout, stderr, returncode
+
+
+def _onbellekten_donusum(kaynak_sha, output: Path):
+    if kaynak_sha is None or _DONUSUM_ONBELLEGI["sha"] != kaynak_sha:
+        return None
+    saklanan = Path(_DONUSUM_ONBELLEGI["dizin"].name) / "converted.dxf"
+    try:
+        shutil.copyfile(saklanan, output)
+    except OSError:
+        return None
+    return _SaklananSurec(*_DONUSUM_ONBELLEGI["kayit"])
+
+
+def _donusumu_sakla(kaynak_sha, process, output: Path) -> None:
+    if (kaynak_sha is None or isinstance(process, _SaklananSurec) or process.returncode != 0
+            or not output.is_file() or output.stat().st_size == 0):
+        return
+    _donusum_onbellegini_bosalt()       # one sheet at a time: bounded disk use
+    try:
+        dizin = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-onbellek-")
+        shutil.copyfile(output, Path(dizin.name) / "converted.dxf")
+    except OSError:
+        return
+    _DONUSUM_ONBELLEGI.update(dizin=dizin, sha=kaynak_sha,
+                              kayit=(process.stdout, process.stderr, process.returncode))
+
+
 def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=None):
     """Like :func:`acadsharp_dxf_hazirla`, also returning the parsed document.
 
@@ -83,8 +144,12 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
     owner = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
     output = Path(owner.name) / "converted.dxf"
     command = [*_acadsharp_command(), "convert", str(source), str(output)]
+    kaynak_sha = _donusum_anahtari(source) if _DONUSUM_ONBELLEGI["acik"] else None
+    process = _onbellekten_donusum(kaynak_sha, output)
     try:
-        if cancel_event is None:
+        if process is not None:
+            pass
+        elif cancel_event is None:
             process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
                                      **pencere_secenekleri())
         else:
@@ -94,6 +159,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
         if isinstance(exc, DwgDonusumHatasi):
             raise
         raise DwgDonusumHatasi(_mf("ACadSharp yan süreci çalıştırılamadı: {0}", exc)) from exc
+    _donusumu_sakla(kaynak_sha, process, output)
 
     try:
         result = json.loads(process.stdout)
