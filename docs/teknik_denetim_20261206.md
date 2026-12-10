@@ -2541,3 +2541,32 @@ elemesi ve iptal aktarımı + arayüz iptal/tema + SCA-003 + küçük pencere ye
 paylaşır: 700×500'de çizim alanı 145 → 384 piksel. Pencere genişleyince ve yerleşim kaydedilmeden
 önce geri alınır; kullanıcının kendi yerleşimine dokunulmaz. Yalnız ekransız Qt testiyle doğrulandı.
 
+## §67 Etiket ölçeği: ikinci ölçek kurallarının gerçek paftadaki kök nedeni ve yeni kural (2026-12-10; DENEY DALINDA, sürümde değil)
+
+**Soru.** §66 madde 3: SCA-001/002 değişiklikleri 127 paftanın 11'inde önceden verilen ölçek önerisini neden kaldırıyor?
+
+**Bulgu.** Kod hatası yok; kuralların dayandığı varsayım gerçek paftada tutmuyor. İki kural (“standart dışı ölçekte beş bağımsız gözlem öneriyi durdurur” ve “beş konumda desteklenen ikinci standart ölçek, çoğunluğa bakılmadan çelişkidir”) ikinci ölçeği belirsizlik sayar. Etkilenen paftalardan sekizi şekil şekil izlendi; “ikinci ölçek” kanıtının kaynakları:
+- **Büyütülmüş detaylar.** İki paftada şekil etiketin tam iki katı (120×60 şekil, 60/30 etiket; 548 konumlu öneri 8 detay yüzünden durdu), bir paftada 1,5 katı (179 konuma karşı 7).
+- **Komşunun etiketi.** 80/40 kolonun yanındaki 60/30 etiketi en-boy oranı aynı (2:1) olduğu için kolona bağlanıyor. Eşleşme “oranı tutan en yakın etiket”i seçer; şeklin kendi etiketinin de yakında olup olmadığına bakılmıyordu.
+- **Dev kapalı şekiller.** 3000×2073'lük çerçeve, 3–5 kenar boyu uzaktaki 220/150 etiketiyle eşleşti: arama yarıçapı şekil boyunun 8 katıdır.
+- **Tek etiket, çok şekil.** Bir 260/240 etiketi iç içe yedi çerçeveye bağlanıp yedi gözlem sayıldı.
+- **Kapı/pencere etiketleri.** Cam, sıva ve tefriş katmanlarındaki kapalı şekiller `P9 90/80`, `K2 130/210` gibi etiketlerle eşleşti; etiket süzgeci yalnız dört harf ve üstü sözcükleri eler.
+
+Sentetik aileler (§51–§58) ikinci grubu her zaman bağımsız bir plan olarak üretiyordu; bu beş örüntünün hiçbiri onlarda yoktu. 500/500 ve 30.000/30.000 sonuçları bu yüzden gerçek paftadaki davranışı öngörmedi.
+
+**Yeni kural (proje sahibinin onayıyla, deney dalında).**
+- İkinci grup öneriyi yalnız `MIN_ESLESME` (5) konumda VE önerilen ölçeğin konum sayısının dörtte biri (`_RAKIP_ORANI = 0,25`) kadar destek bulursa durdurur. Daha küçük grup öneriyle birlikte `rakip` alanında bildirilir. Öneri zaten kullanıcı onayı ister; bilgi kaybolmaz.
+- İkinci ölçek kanıtı sayılmayanlar: kendi etiketi önerilen ölçeğe uyan şekil; önerilen şekillerin taşıdığı kesit ölçüsünün büyütülmüş detayı; standart dışı ölçek sınamasında ayrıca önerilen ölçekte kesit olamayacak kadar büyük şekil, önerilen ölçekte hiç eşleşme vermeyen katmandaki şekil ve aynı etiketin yinelenen okumaları.
+- Dörtte bir eşiği veriyle ayarlanmadı: ölçülen gruplar ya çok küçüktü (%1–%4) ya da aşağıdaki tek paftadaki gibi eşiğin üstünde kaldı.
+
+**Ölçüm (128 pafta, salt okunur, yayımlanan modüle karşı).** Durum, ölçek ve kolon katmanı 127 paftada aynı (91 `ONERI`, 36 `YETERSIZ`). Bir paftada (G16) öneri hâlâ kalkıyor: plan eşleşmesi de veren genel katmanlardaki altı pencere etiketi, on yedi konuma karşı (%35). Üç paftada öneri notla geliyor (8, 7 ve 7+8 konumluk ikinci gruplar). Kaynak dosya değişmedi. Bu bir tutarlılık ölçümüdür; önerilen ölçeğin doğruluğu ayrıca ölçülmedi.
+
+**Sentetik.** `testler/test_etiket_olcek_gercek_oruntuler.py` beş örüntüyü ve kalan güvenlik durdurmasını sabitler (beşi önceki kuralda başarısız, yeni kuralda geçer). Eski “çoğunluğa bakmadan dur” testleri yeni eşiğe göre güncellendi: 5'e karşı 20'ye kadar `CELISKILI`, 21 ve üstünde notlu `ONERI`. Deney dalında tam pytest 2622 passed / 4 deselected.
+
+**Bilinen bedeller ve açıklar.**
+- Planın azınlıkta kaldığı paftada (detay konumları planın dört katından fazla) yanlış ölçek notla birlikte önerilir; kullanıcı reddetmek zorundadır. Yayımlanan modül aynı durumda notsuz önerir.
+- Önerilen ölçekte eşleşmesi olmayan bir katmandaki standart dışı grup artık görülmez (kayıtlı bir sentetik seed bu yüzden `YETERSIZ` → `ONERI` oldu).
+- Arayüz `rakip` notunu henüz göstermiyor; 500/30k denetim araçları yeni kuralla koşturulmadı; G16 için ek kural yazılmadı (aynı metnin altı kez yinelenmesi tür etiketi işaretidir, ama kodsuz kesit etiketlerini de eler).
+
+**SCA-004 (§61), G01'deki üç aday.** Üçü de `BEAM3` katmanında, 80 birim arayla çizilmiş 40–50 birim boyunda iki düşey çizgidir; kolon yazılarının 32–34 birim doğusunda, çevrelerinde donatı yazıları ve kot bulunur. Görünüş kolon detayıdır. Eski kural belirsize indiriyordu, zincir kuralı güvenilir bırakıyor. Proje sahibinin gözle doğrulaması bekleniyor.
+
