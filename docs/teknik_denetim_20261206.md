@@ -3157,3 +3157,82 @@ Hedefli ölçüm (beş pafta, tam mod, aynı dal, kapalı → açık): kayıtlar
 ### 80.5 Ayrı takip: H01 referans verisi
 
 Motor işinden bağımsız açık madde (§79.1): bir çift kiriş işareti, aynı noktada iki düşey işaret (çevrede düşey eleman geometrisi yok), kiriş hattı üzerinde üç düşey işaret (kesinleşmedi), değerlendirilmemiş 30 fazla kiriş. Referans dosyası değiştirilmedi; düzeltilmiş kopya proje sahibinin değerlendirmesinden sonra üretilecek. Bu madde kapanana kadar H01 sonuçları “ham referansla” notuyla okunur ve motor bu referansa göre değiştirilmez.
+
+## §81 Kod incelemesi: kopyalar, bellek, dönüşüm yeniden kullanımı, tekrar eden geometri, blok eksikleri, bakım (2026-12-11)
+
+Makine düşük güçte olduğu için bu bölüm KOD OKUMASINA ve küçük hedefli testlere dayanır; gerçek pafta koşusu yapılmadı. “Okundu” = kod yolu okunarak görüldü, çalıştırılmadı; “şüphe” = doğrulanmadı. Tespit kuralları değiştirilmedi. Dal `deney/ortak-geometri`, uç `746c4dd` (hedefli 87 test geçti; TAM pytest ve gerçek pafta eşitliği BEKLİYOR).
+
+### 81.1 Önem sırasına göre bulgular
+
+**A. Sessiz yanlış koordinat/katman riski taşıyan blok yolları (okundu; sentetik yeniden üretim yapılmadı)**
+
+| # | Yer | Girdi | Bugünkü davranış |
+|---|---|---|---|
+| A1 | `bolge._yapraklari_ac`, `profil._entity_occurrences.visit`, `aks.py` (iç içe `multi_insert`) | ölçekli blok içinde MINSERT | ezdxf `Insert.transform` satır/sütun aralığını ölçeklemez: 2. hücreden sonrası yanlış konumda |
+| A2 | `geometri.blok_olaylari` → ezdxf `explode` | eşit olmayan ölçekli blok içinde 90° katı olmayan dönük INSERT | ezdxf iç INSERT'i kendisi patlatır: “0” katmanı dış INSERT'ten miras alınır, iç XCLIP/MINSERT/ATTRIB ve zincir kaydı atlanır |
+| A3 | `bolge.add`, dört motor | görünmez (grup 60) nesne, dinamik blok görünürlük durumları | hiçbir yerde süzülmez; gizli geometri gerçek sayılır (AutoCAD'in bu biçimde sakladığı şüphe) |
+| A4 | `perde._bilgi_uret` (yedek LWPOLYLINE yolu) | (0,0,-1) ekstrüzyonlu, dikdörtgen olmayan kapalı çoklu çizgi | ham OCS noktaları: konum x'te aynalı (sınıf `BELIRSIZ`) |
+| A5 | `cizim_kume._parcalar` | aynalı blok içindeki TEXT/ATTRIB | mürekkep −x'e konur; küme kutusu ve küme ölçek önerisi etkilenebilir |
+| A6 | `kiris._baglamsal_kaynak_indeksi` | ekstrüzyonlu HATCH | yol köşeleri `ocs()` olmadan okunur |
+| A7 | `kolon` INSERT döngüsü, `birim._birim_kanitlari`, `profil`, `cizim_kume`, `bolge.tasiyici_insert_var_mi` | XCLIP'li blok, bölge seçilmemiş | kırpılmış geometri bütün okunur; bölge yolu aynı INSERT'i `xclip_desteklenmiyor` diye dışlar (tutarsız) |
+
+Sessiz atlamalar: sabit ATTDEF metni kayıtsız düşer; `bolge` üst düzey ATTRIB'i hem “dışlandı” hem “okuma görünümünde” sayar; sınır kutusu olmayan/bölge dışı ATTRIB kayıtsız atlanır; MINSERT hücrelerinde hizalı ATTRIB'in hizalama noktası kaymaz. Tutarsız sınırlar: iç içe derinlik 16 (`bolge`, raporlu) / 8 (`profil`, sessiz) / 4 (`cizim_kume`, kutuya düşer); ölçek geçerlilik eşiği 1e-6 ↔ 1e-12, tekdüzelik payı 1e-12 ↔ 1e-9; MINSERT ızgarası `tasiyici_insert_var_mi` ve `cizim_kume`'de yalnız ilk hücre. `etiket_olcek._sekiller/_etiketler` yalnız modelspace okur (belgeli sınır).
+
+Bunların hiçbiri bu turda düzeltilmedi: her biri tespit davranışını değiştirir ve sahibin manuel doğrulaması bekleniyor. Önce sentetik yeniden üretim testleri yazılacak (plan 81.3).
+
+**B. Bellek ve nesne ömrü**
+
+- B1 (DÜZELTİLDİ, `kat.KatPaftasi.__init__` birim durması): duran analiz nesnesine çağıran ulaşamaz; istisnanın izlemesi nesneyi, dolayısıyla ortak geometri tablosunu ve DWG'nin geçici dönüşüm dosyasını canlı tutuyordu. Regresyon sürücüsü sonraki 1–3 analizi bu `except` bloğunun içinde yapar. Artık durmadan önce tablo kapatılır, `close()` çağrılır. Tam moddaki +318 MB tepe farkının olası nedeni; GERÇEK PAFTADA ÖLÇÜLMEDİ.
+- B2 (açık): aynı izleme kaynak ve bölge belgelerini de canlı tutar (eski dalda da böyle). Çözüm çağıran taraftadır: gerekli alanları alıp `except` bloğundan çıktıktan sonra yeniden analiz.
+- B3 (açık): tek gözlü modül önbellekleri son paftanın aday listelerini analiz bitince de tutar, kilitsizdir: `kat._KIRIS_KUTU_ONBELLEGI`, `kiris._TASIYICI_KONTUR_ONBELLEK`, `kiris._KAPAK_DIZI_ONBELLEGI`, `profil._KIRIS_KUTU_ONBELLEGI`.
+- B4 (açık): `bolge.add` blok yaprağı başına beş anahtarlı bir sözlük yazar (`_bolge_kaynak_insert`); yerleşim başına paylaşılan kayıt yeter.
+
+**C. Bölge belgesi kopyaları (`bolge.bolge_belgesi_olustur`)**
+
+- C1: blok yaprakları iki kez kopyalanır (ezdxf açarken üretir, `add` yeniden `copy()` eder). Yapraklar artık ortak tabloda paylaşıldığı için doğrudan devralınamaz; devralma ancak tablo yaprağın kendisini değil geometri özetini tutarsa mümkün.
+- C2: `copy()` XDATA/uygulama verisini derin kopyalar; sade nesnede 1,6–4,7 µs, G02'de nesne başına ≈16 µs (fark için ek veri şüphe, ölçülmedi).
+- C3: LINE dışı türlerde sınır iki kez hesaplanır (`_kesin_disarida`, ardından `ortak_sinir_kutusu`).
+- C4: bölge verilmeyen ve taşıyıcı blok olmayan çizimde bölge belgesi hiç kurulmaz (doğru); kurulduğunda her nesne koşulsuz kopyalanır.
+
+**D. DWG dönüşümünün yeniden kullanımı (denetlendi, dört açık kapatıldı)**
+
+Anahtar artık kaynak baytları + okuyucu komutu; saklanan dosyanın SHA-256'sı her kullanımdan önce doğrulanır, uyuşmazsa kayıt silinir ve yeniden dönüştürülür; dönüşüm sırasında kaynak değiştiyse sonuç saklanmaz; kayıt kilitlidir; kapatılınca geçici klasör silinir (testte sabit). Çıktı denetimleri her analizde çalışmayı sürdürür. Kalan sınır: süreç zorla öldürülürse geçici klasör kalır (dönüşümün kendi klasörüyle aynı davranış). Varsayılan kapalı; CLI/arayüze bağlı değil.
+
+**E. Motorlarda tekrar eden geometri (okundu; kazançlar tahmin, ölçülmedi)**
+
+1. TEXT/MTEXT taraması analiz başına 10+ kez (`kiris.kirisleri_isle`, `_kapali_aks_sembolu_cevrimleri`, `_tekrarlanan_acik_cizim_sembolleri`, `_kaynak_etiket_eslesmeleri`, `_ayrik_kesit_notu_adaylarini_bagla`; `kat._dikey_semantik_haritasi` (iki kez), `_geometrik_perde_semantik_bagla`, `_dikey_semantik_etiketleri`; `baglam`, `cizim_baglam`; `perde._perde_etiketleri`, `perde_etiket._etiketler`, `kiris_etiket._etiketler`). Öneri: belgeye bağlı `geometri.metin_tablosu`; her tüketici kendi konum/metin okuma biçimini korumalı (üç farklı çapa kuralı var).
+2. Kiriş etiketi kutuları etiket başına 2–4 kez (`_text_aabb_wcs`, `_text_yonlu_kutu_wcs`, `_text_kontrol_zarfi_wcs`); `_WcsKaynakCozucu` iki kez kurulur.
+3. Aday sınır çizgileri beş kanıt fonksiyonunda yeniden çözülür (`_donati_detayi_baglam_kaniti`, `_merdiven_baglam_kaniti`, `_dis_cevre_kontur_kaniti`, `_beam_candidate_width`, `_tekrarlanan_dar_cizgi_alani_kaniti`); süzgeçleri farklıdır, yalnız ham okuma ortaklaşabilir.
+4. `kat._dikey_semantik_haritasi` aynı kaynakta iki kez (`_geometrik_perde_semantik_bagla`, `_dikey_siniflandir`).
+5. Kiriş–düşey kontur yakınlığı iki yerde (`kat._dikey_kiris_baglantilari`, `profil._beam_polygon_links`); `geometri.segment_poligon_mesafesi` her çağrıda halkayı yeniden hazırlar.
+6. LINE uç topolojisi dört yerde (`kolon._dikdortgen_line_donguleri`, `perde._line_kapali_donguleri`, kirişteki iki sembol fonksiyonu).
+7. Kapalı sınır çıkarımı aynı nesnede 2–4 kez (`perde._duz_kapali_noktalari`, `_hatch_geometry`).
+8. `kirisleri_isle` aynı çoklu çizgi sorgusunu art arda iki kez yapar.
+9. Bit bit aynı nokta–parça uzaklığı ve içinde-mi yardımcıları üç yerde tanımlı (yalnız bakım).
+10. `kolonlari_isle` arayüz yolunda iki kez (`_temizle`, `_aks_uret`); ikincisi düzeltilmiş belgeyi görür, eşitliği kanıtlanmadan birleştirilemez.
+
+**F. Bakım**
+
+- `kiris.py` 6.608 satır (motorun %22'si); `_parcalari_ve_ciftleri_bul` 1.363 satır, 31 iç fonksiyon; `_kaynak_etiket_eslesmeleri` 864; `kirisleri_isle` 743 satır, 14 parametre. `aks.kaynak_akslari_oku` 999, `kolon.kolonlari_isle` 639, `profil._drawing_region_proposals` 615, `kat._dikey_siniflandir` 415, `KatPaftasi.__init__` 289 satır/15 parametre (birim kapısı ve öneriler kurucunun içinde).
+- Fonksiyon içi içe aktarmayla gizlenen döngü: `etiket_olcek` ↔ `plan_bolge` ↔ `cizim_baglam` ↔ `cizim_kume`.
+- Özel adlar fiilen ortak arayüz: `kolon._hatch_kolon_olculeri`, `kolon._dikdortgen_line_donguleri`, `katman._siniflandir`, `perde._duz_kapali_noktalari`, `plan_bolge._basliklar/_sade/_PAY`.
+- Ölçek/durma karar yolunda sessiz geniş istisna yakalama: `kat.py` (öneri blokları), `etiket_olcek.py`, `kiris.py` düşey görünüş bağlamı. Programlama hatası “öneri yok” gibi görünür. Toplam 83 geniş yakalama, 55'i kayıtsız.
+- Hiç başvurulmayan adaylar (ad eşleşmesiyle): `cizim_baglam.dusey_gorunuste`, `etiket_olcek._desteklenmeyen_kapali_olcek_destegi`, `kolon.kolon_cakisik_mi`, `ortak.kiris_ciftle`, `profil._point_on_segment/_point_in_ring/_segments_intersect`. Silinmedi.
+- `pafta/` → `gui/` bağımlılığı yok; `gui/` özel ad kullanmıyor.
+
+**G. Referans verisi (hafif kontrol)**
+
+P047 düzeltilmiş referansında çift işaret yok. G09 referansında (kapsam dışı pafta) bir olası çift kiriş işareti: 0,60 m ve 0,66 m'lik iki işaret, eksen kayması 5,7 cm. Dosya değiştirilmedi. H01 maddesi §80.5'te.
+
+### 81.2 Bu turda yapılan küçük düzeltmeler (yalnız deney dalı)
+
+B1 ve D. Hedefli testler: `test_kaynak_geometri_tablosu.py`, `test_dwg_okuyucu.py` (iki yeni test) ve ilgili beş dosya, 87 geçti.
+
+### 81.3 Büyük işler için plan (uygulanmadı)
+
+1. Blok eksikleri (A1–A7): her biri için önce beklenen WCS koordinatını elle hesaplayan sentetik test; sonra tek bir ortak blok gezgini (`geometri.blok_olaylari` üstünde: derinlik/döngü, XCLIP, MINSERT, görünmezlik, tekdüzelik kuralları tek yerde). Güvenli yön: bilinmeyen durumda raporlu dışlama. Tespit davranışını değiştirir → manuel doğrulamadan sonra, 128 pafta eski/yeni ile.
+2. Metin tablosu (E1, E2, E4): davranış koruyan; ölçüt rapor SHA eşitliği (11 pafta), sonra tam regresyon.
+3. Aday sınır çizgisi ve halka hazırlığı (E3, E5): aynı ölçüt.
+4. Bölge belgesi (C1–C3, B4): tablo yaprak yerine özet tutacak biçimde değişirse çift kopya kalkar; önce G02 üzerinde ek veri payı ölçülür.
+5. Bellek (B2, B3): sürücüde yeniden analizin `except` dışına alınması; analiz sonunda önbellek sıfırlama.
+6. Bakım: `_parcalari_ve_ciftleri_bul` iç fonksiyonlarının durum nesnesiyle modül düzeyine çıkarılması; özel ortak adların açık arayüze taşınması; sessiz yakalamaların rapora not düşmesi. Hepsi rapor eşitliğiyle.
