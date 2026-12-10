@@ -893,6 +893,180 @@ def _eslestirme_section_supported_fragment_continuation(durum, first_index, seco
     return len(witnesses) == 1
 
 
+def _eslestirme_t_birlesim_kapagi_destekli(durum, cap, layer, candidate_handles):
+    """Accept an asymmetric beam end only on two distinct joint boundaries."""
+    destek_cizgileri = durum.destek_cizgileri
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    witnesses = set()
+    lines = destek_cizgileri or ()
+    # A witness needs cap[0] on one line and cap[1] on the other (within
+    # tol along and across), so only lines within sqrt(2)*tol of a cap
+    # point can take part. Checking all line pairs was O(N^2) per call
+    # (13.5 s each on G02); the exact tests below are unchanged.
+    margin = 1.5 * tol + 1e-9 * max(1.0, *(abs(c) for point in cap for c in point))
+
+    def near_cap(start, end):
+        vx, vy = end[0]-start[0], end[1]-start[1]
+        length2 = vx*vx + vy*vy
+        for point in cap:
+            px, py = point[0]-start[0], point[1]-start[1]
+            t = 0.0 if length2 <= 0 else max(0.0, min(1.0, (px*vx + py*vy) / length2))
+            if math.hypot(px - t*vx, py - t*vy) <= margin:
+                return True
+        return False
+
+    nearby = [index for index in _kapak_yakini_on_elemesi(lines, cap, margin)
+              if near_cap(lines[index][0], lines[index][1])]
+    for position, first_index in enumerate(nearby):
+        first = lines[first_index]
+        a, b, first_handle, first_layer = first
+        if first_layer.casefold() != layer.casefold() or first_handle in candidate_handles:
+            continue
+        first_vector = (b[0]-a[0], b[1]-a[1])
+        first_length = math.hypot(*first_vector)
+        if first_length <= tol:
+            continue
+        first_unit = (first_vector[0]/first_length, first_vector[1]/first_length)
+        first_normal = (-first_unit[1], first_unit[0])
+        for second in (lines[index] for index in nearby[position+1:]):
+            c, d, second_handle, second_layer = second
+            if (second_layer.casefold() != layer.casefold()
+                    or second_handle in candidate_handles or first_handle == second_handle):
+                continue
+            second_vector = (d[0]-c[0], d[1]-c[1])
+            second_length = math.hypot(*second_vector)
+            if second_length <= tol:
+                continue
+            second_unit = (second_vector[0]/second_length, second_vector[1]/second_length)
+            if abs(first_unit[0]*second_unit[0] + first_unit[1]*second_unit[1]) < math.cos(math.radians(.25)):
+                continue
+            # Align endpoint correspondence before comparing the two
+            # boundary spacings. DXF LINE direction is arbitrary; a
+            # reversed host segment must not invalidate the same T joint.
+            if first_unit[0]*second_unit[0] + first_unit[1]*second_unit[1] < 0:
+                c, d = d, c
+                second_vector = (d[0]-c[0], d[1]-c[1])
+                second_unit = (-second_unit[0], -second_unit[1])
+            spacing = abs((c[0]-a[0])*first_normal[0] + (c[1]-a[1])*first_normal[1])
+            endpoint_spacing = abs((d[0]-b[0])*first_normal[0] + (d[1]-b[1])*first_normal[1])
+            if (not en_min <= spacing <= en_max
+                    or abs(spacing-endpoint_spacing) > tol):
+                continue
+            host_vector = second_vector
+            host_length2 = host_vector[0]**2 + host_vector[1]**2
+            if host_length2 <= tol*tol:
+                continue
+            def on_segment(point, start, end, vector, length2):
+                rel = (point[0]-start[0], point[1]-start[1])
+                station = (rel[0]*vector[0] + rel[1]*vector[1]) / length2
+                projection = (start[0]+station*vector[0], start[1]+station*vector[1])
+                return (-tol <= station*math.sqrt(length2) <= math.sqrt(length2)+tol
+                        and math.dist(point, projection) <= tol)
+            first_hit = all(on_segment(point, a, b, first_vector, first_length**2) for point in cap)
+            second_hit = all(on_segment(point, c, d, host_vector, host_length2) for point in cap)
+            split_hit = (
+                on_segment(cap[0], a, b, first_vector, first_length**2)
+                and on_segment(cap[1], c, d, host_vector, host_length2)
+            ) or (
+                on_segment(cap[1], a, b, first_vector, first_length**2)
+                and on_segment(cap[0], c, d, host_vector, host_length2)
+            )
+            if split_hit and not (first_hit or second_hit):
+                witnesses.add(tuple(sorted((first_handle, second_handle))))
+    return len(witnesses) == 1
+
+
+def _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, cap):
+    """A cap whose two boundary endpoints lie at one detected column."""
+    ayar = durum.ayar
+    merkezler = durum.merkezler
+    tol = durum.tol
+    radius = ayar.kiris_en_max / 2 + tol
+    matches = {
+        tuple(center) for center in merkezler
+        if max(math.dist(cap[0], center), math.dist(cap[1], center)) <= radius
+    }
+    return len(matches) == 1
+
+
+def _eslestirme_candidate_group_pairs(durum):
+    """Angle/normal-offset broad phase; exact relation tests remain authoritative."""
+    ayar = durum.ayar
+    groups = durum.groups
+    tol = durum.tol
+    angle_step = math.radians(0.25)
+    angle_bins = max(1, math.ceil(math.pi / angle_step))
+    offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
+    buckets = {}
+    for index, (p, q, _) in enumerate(groups):
+        u, length = _eslestirme_geometry(p, q)
+        if u is None or length <= 0:
+            continue
+        angle = math.atan2(u[1], u[0]) % math.pi
+        angle_bin = min(angle_bins - 1, int(angle / angle_step))
+        normal = (-u[1], u[0])
+        midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        # The normal is sign-ambiguous because a CAD line is unoriented.
+        # Absolute projection gives both endpoint orders the same bucket
+        # without a tolerance that can flip at near-horizontal/vertical
+        # slopes. Exact signed distance is still checked by relation().
+        offset = abs(midpoint[0] * normal[0] + midpoint[1] * normal[1])
+        offset_bin = math.floor(offset / offset_step)
+        # Keep the established ±0.25° neighborhood for ordinary lines.
+        # Fragment groups may inspect a wider broad-phase band, but they
+        # still need the endpoint-tolerance angular test, section spacing,
+        # overlap and label evidence before they can pair.
+        for angle_neighbor in {(angle_bin + delta) % angle_bins for delta in range(-4, 5)}:
+            for offset_neighbor in range(offset_bin - 2, offset_bin + 3):
+                for other in buckets.get((angle_neighbor, offset_neighbor), ()):
+                    angle_distance = abs(angle_neighbor - angle_bin)
+                    angle_distance = min(angle_distance, angle_bins - angle_distance)
+                    if (angle_distance > 1
+                            and len(groups[other][2]) == 1
+                            and len(groups[index][2]) == 1):
+                        continue
+                    yield other, index
+        buckets.setdefault((angle_bin, offset_bin), []).append(index)
+
+
+def _eslestirme_touching_count(durum, edge):
+    touching = durum.touching
+    contained_section_supported_edges = durum.contained_section_supported_edges
+    a, b = edge
+    if a == b:
+        return touching[a]
+    both = sum(1 for candidate in ((a, b), (b, a)) if candidate in contained_section_supported_edges)
+    return touching[a] + touching[b] - both
+
+
+def _eslestirme_supported_center(durum, cap):
+    ayar = durum.ayar
+    merkezler = durum.merkezler
+    tol = durum.tol
+    radius=ayar.kiris_en_max/2+tol
+    matches={tuple(c) for c in merkezler
+             if max(math.dist(cap[0],c),math.dist(cap[1],c))<=radius}
+    return next(iter(matches)) if len(matches)==1 else None
+
+
+def _eslestirme_cap_candidates(durum, point):
+    pair_edges = durum.pair_edges
+    cap_cell = durum.cap_cell
+    cap_grid = durum.cap_grid
+    cap_always = durum.cap_always
+    edge_order = durum.edge_order
+    if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+        return pair_edges
+    cx,cy=math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)
+    found=set(cap_always)
+    for gx in (cx-1,cx,cx+1):
+        for gy in (cy-1,cy,cy+1):
+            found|=cap_grid.get((gx,gy),set())
+    return sorted(found,key=edge_order.__getitem__)
+
+
 def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
                                destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
                                iptal_kontrol=None, kaynak_kiris_etiketleri=None):
@@ -1173,142 +1347,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     options=[[] for _ in durum.groups]
     durum.pair_edges={}
 
-    def t_birlesim_kapagi_destekli(cap, layer, candidate_handles):
-        """Accept an asymmetric beam end only on two distinct joint boundaries."""
-        destek_cizgileri = durum.destek_cizgileri
-        tol = durum.tol
-        en_min = durum.en_min
-        en_max = durum.en_max
-        witnesses = set()
-        lines = destek_cizgileri or ()
-        # A witness needs cap[0] on one line and cap[1] on the other (within
-        # tol along and across), so only lines within sqrt(2)*tol of a cap
-        # point can take part. Checking all line pairs was O(N^2) per call
-        # (13.5 s each on G02); the exact tests below are unchanged.
-        margin = 1.5 * tol + 1e-9 * max(1.0, *(abs(c) for point in cap for c in point))
-
-        def near_cap(start, end):
-            vx, vy = end[0]-start[0], end[1]-start[1]
-            length2 = vx*vx + vy*vy
-            for point in cap:
-                px, py = point[0]-start[0], point[1]-start[1]
-                t = 0.0 if length2 <= 0 else max(0.0, min(1.0, (px*vx + py*vy) / length2))
-                if math.hypot(px - t*vx, py - t*vy) <= margin:
-                    return True
-            return False
-
-        nearby = [index for index in _kapak_yakini_on_elemesi(lines, cap, margin)
-                  if near_cap(lines[index][0], lines[index][1])]
-        for position, first_index in enumerate(nearby):
-            first = lines[first_index]
-            a, b, first_handle, first_layer = first
-            if first_layer.casefold() != layer.casefold() or first_handle in candidate_handles:
-                continue
-            first_vector = (b[0]-a[0], b[1]-a[1])
-            first_length = math.hypot(*first_vector)
-            if first_length <= tol:
-                continue
-            first_unit = (first_vector[0]/first_length, first_vector[1]/first_length)
-            first_normal = (-first_unit[1], first_unit[0])
-            for second in (lines[index] for index in nearby[position+1:]):
-                c, d, second_handle, second_layer = second
-                if (second_layer.casefold() != layer.casefold()
-                        or second_handle in candidate_handles or first_handle == second_handle):
-                    continue
-                second_vector = (d[0]-c[0], d[1]-c[1])
-                second_length = math.hypot(*second_vector)
-                if second_length <= tol:
-                    continue
-                second_unit = (second_vector[0]/second_length, second_vector[1]/second_length)
-                if abs(first_unit[0]*second_unit[0] + first_unit[1]*second_unit[1]) < math.cos(math.radians(.25)):
-                    continue
-                # Align endpoint correspondence before comparing the two
-                # boundary spacings. DXF LINE direction is arbitrary; a
-                # reversed host segment must not invalidate the same T joint.
-                if first_unit[0]*second_unit[0] + first_unit[1]*second_unit[1] < 0:
-                    c, d = d, c
-                    second_vector = (d[0]-c[0], d[1]-c[1])
-                    second_unit = (-second_unit[0], -second_unit[1])
-                spacing = abs((c[0]-a[0])*first_normal[0] + (c[1]-a[1])*first_normal[1])
-                endpoint_spacing = abs((d[0]-b[0])*first_normal[0] + (d[1]-b[1])*first_normal[1])
-                if (not en_min <= spacing <= en_max
-                        or abs(spacing-endpoint_spacing) > tol):
-                    continue
-                host_vector = second_vector
-                host_length2 = host_vector[0]**2 + host_vector[1]**2
-                if host_length2 <= tol*tol:
-                    continue
-                def on_segment(point, start, end, vector, length2):
-                    rel = (point[0]-start[0], point[1]-start[1])
-                    station = (rel[0]*vector[0] + rel[1]*vector[1]) / length2
-                    projection = (start[0]+station*vector[0], start[1]+station*vector[1])
-                    return (-tol <= station*math.sqrt(length2) <= math.sqrt(length2)+tol
-                            and math.dist(point, projection) <= tol)
-                first_hit = all(on_segment(point, a, b, first_vector, first_length**2) for point in cap)
-                second_hit = all(on_segment(point, c, d, host_vector, host_length2) for point in cap)
-                split_hit = (
-                    on_segment(cap[0], a, b, first_vector, first_length**2)
-                    and on_segment(cap[1], c, d, host_vector, host_length2)
-                ) or (
-                    on_segment(cap[1], a, b, first_vector, first_length**2)
-                    and on_segment(cap[0], c, d, host_vector, host_length2)
-                )
-                if split_hit and not (first_hit or second_hit):
-                    witnesses.add(tuple(sorted((first_handle, second_handle))))
-        return len(witnesses) == 1
-
-    def cap_tek_kolonla_geometrik_destekli(cap):
-        """A cap whose two boundary endpoints lie at one detected column."""
-        ayar = durum.ayar
-        merkezler = durum.merkezler
-        tol = durum.tol
-        radius = ayar.kiris_en_max / 2 + tol
-        matches = {
-            tuple(center) for center in merkezler
-            if max(math.dist(cap[0], center), math.dist(cap[1], center)) <= radius
-        }
-        return len(matches) == 1
-
-    def candidate_group_pairs():
-        """Angle/normal-offset broad phase; exact relation tests remain authoritative."""
-        ayar = durum.ayar
-        groups = durum.groups
-        tol = durum.tol
-        angle_step = math.radians(0.25)
-        angle_bins = max(1, math.ceil(math.pi / angle_step))
-        offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
-        buckets = {}
-        for index, (p, q, _) in enumerate(groups):
-            u, length = _eslestirme_geometry(p, q)
-            if u is None or length <= 0:
-                continue
-            angle = math.atan2(u[1], u[0]) % math.pi
-            angle_bin = min(angle_bins - 1, int(angle / angle_step))
-            normal = (-u[1], u[0])
-            midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-            # The normal is sign-ambiguous because a CAD line is unoriented.
-            # Absolute projection gives both endpoint orders the same bucket
-            # without a tolerance that can flip at near-horizontal/vertical
-            # slopes. Exact signed distance is still checked by relation().
-            offset = abs(midpoint[0] * normal[0] + midpoint[1] * normal[1])
-            offset_bin = math.floor(offset / offset_step)
-            # Keep the established ±0.25° neighborhood for ordinary lines.
-            # Fragment groups may inspect a wider broad-phase band, but they
-            # still need the endpoint-tolerance angular test, section spacing,
-            # overlap and label evidence before they can pair.
-            for angle_neighbor in {(angle_bin + delta) % angle_bins for delta in range(-4, 5)}:
-                for offset_neighbor in range(offset_bin - 2, offset_bin + 3):
-                    for other in buckets.get((angle_neighbor, offset_neighbor), ()):
-                        angle_distance = abs(angle_neighbor - angle_bin)
-                        angle_distance = min(angle_distance, angle_bins - angle_distance)
-                        if (angle_distance > 1
-                                and len(groups[other][2]) == 1
-                                and len(groups[index][2]) == 1):
-                            continue
-                        yield other, index
-            buckets.setdefault((angle_bin, offset_bin), []).append(index)
-
-    for candidate_index, (i, j) in enumerate(candidate_group_pairs()):
+    for candidate_index, (i, j) in enumerate(_eslestirme_candidate_group_pairs(durum)):
         if candidate_index % 128 == 0:
             check_cancel()
         fragmented_pair = len(durum.groups[i][2]) > 1 or len(durum.groups[j][2]) > 1
@@ -1350,8 +1389,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 for handle in durum.handles[index] if handle
             }
             section_cap = _eslestirme_section_label_supports_partial_span(durum, i, j, rel)
-            if not (t_birlesim_kapagi_destekli(caps[mismatched], layer, candidate_handles)
-                    or cap_tek_kolonla_geometrik_destekli(caps[mismatched])
+            if not (_eslestirme_t_birlesim_kapagi_destekli(durum, caps[mismatched], layer, candidate_handles)
+                    or _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, caps[mismatched])
                     or section_cap):
                 continue
         ratio=overlap/max(la,lb)
@@ -1393,17 +1432,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     for candidate in durum.contained_section_supported_edges:
         for node in set(candidate):
             durum.touching[node] += 1
-    def touching_count(edge):
-        touching = durum.touching
-        contained_section_supported_edges = durum.contained_section_supported_edges
-        a, b = edge
-        if a == b:
-            return touching[a]
-        both = sum(1 for candidate in ((a, b), (b, a)) if candidate in contained_section_supported_edges)
-        return touching[a] + touching[b] - both
     preferred_fragment_edges = {
         edge for edge in durum.contained_section_supported_edges
-        if touching_count(edge) == 1
+        if _eslestirme_touching_count(durum, edge) == 1
     }
     preferred_section_edges |= preferred_fragment_edges
     preferred_section_groups = {
@@ -1417,15 +1448,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         rel, ratio = durum.pair_edges[(i, j)]
         if ratio >= .8 or (i, j) in preferred_fragment_edges:
             options[i].append((j, rel));options[j].append((i, rel))
-
-    def supported_center(cap):
-        ayar = durum.ayar
-        merkezler = durum.merkezler
-        tol = durum.tol
-        radius=ayar.kiris_en_max/2+tol
-        matches={tuple(c) for c in merkezler
-                 if max(math.dist(cap[0],c),math.dist(cap[1],c))<=radius}
-        return next(iter(matches)) if len(matches)==1 else None
 
     # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
     # connection between two endpoint caps independently supported by columns.
@@ -1446,30 +1468,15 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 durum.cap_grid.setdefault((math.floor(point[0]/durum.cap_cell),math.floor(point[1]/durum.cap_cell)),set()).add(edge)
     durum.edge_order={edge:index for index,edge in enumerate(durum.pair_edges)}
 
-    def cap_candidates(point):
-        pair_edges = durum.pair_edges
-        cap_cell = durum.cap_cell
-        cap_grid = durum.cap_grid
-        cap_always = durum.cap_always
-        edge_order = durum.edge_order
-        if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
-            return pair_edges
-        cx,cy=math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)
-        found=set(cap_always)
-        for gx in (cx-1,cx,cx+1):
-            for gy in (cy-1,cy,cy+1):
-                found|=cap_grid.get((gx,gy),set())
-        return sorted(found,key=edge_order.__getitem__)
-
     for edge_index, (edge, (rel, _)) in enumerate(durum.pair_edges.items()):
         if edge_index % 64 == 0:
             check_cancel()
         i,j=edge; caps=all_caps[edge]; u=rel[0]
         for cap_index,cap in enumerate(caps):
-            near_center=supported_center(cap)
+            near_center=_eslestirme_supported_center(durum, cap)
             if near_center is None: continue
             far_cap=caps[1-cap_index]
-            for other in cap_candidates(far_cap[0]):
+            for other in _eslestirme_cap_candidates(durum, far_cap[0]):
                 other_rel=durum.pair_edges[other][0]
                 if other==edge or set(edge)&set(other): continue
                 k,l=other; v=other_rel[0]
@@ -1478,7 +1485,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 other_caps=all_caps[other]
                 for other_cap_index,other_cap in enumerate(other_caps):
                     if not _eslestirme_connected_caps(durum, far_cap,other_cap): continue
-                    far_center=supported_center(other_caps[1-other_cap_index])
+                    far_center=_eslestirme_supported_center(durum, other_caps[1-other_cap_index])
                     if far_center is None or math.dist(near_center,far_center)<=max(abs(rel[3]),abs(other_rel[3])):
                         continue
                     witnesses[edge].add((other,cap_index,other_cap_index,near_center,far_center))
