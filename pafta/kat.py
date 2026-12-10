@@ -2254,6 +2254,9 @@ class KatPaftasi:
         else:
             from pafta.profil import build_manual_review_queue
             rapor.manuel_inceleme_kuyrugu = build_manual_review_queue(rapor)
+        # The profile is the last reader of the shared source geometry.
+        from pafta.geometri import kaynak_geometrisini_kapat
+        kaynak_geometrisini_kapat(self.kaynak_doc)
 
         self._cizim_ici_olculeri_ekle(rapor)
         self._ilerle("kayit")
@@ -2443,6 +2446,9 @@ class KatPaftasi:
         else:
             from pafta.profil import build_manual_review_queue
             rapor.manuel_inceleme_kuyrugu = build_manual_review_queue(rapor)
+        # The profile is the last reader of the shared source geometry.
+        from pafta.geometri import kaynak_geometrisini_kapat
+        kaynak_geometrisini_kapat(self.kaynak_doc)
 
         if gorsel_hata:
             hatalari_ciz(self.doc, self.msp, rapor.bulgular, self.ayar)

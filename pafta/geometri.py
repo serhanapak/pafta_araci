@@ -751,6 +751,19 @@ def kaynak_geometrisini_ac(doc) -> None:
         pass
 
 
+def kaynak_geometrisini_kapat(doc) -> None:
+    """Drop the table: its last consumer is done, the expanded children are not needed again.
+
+    Called before the output is written and read back for verification, so
+    that the children are not held while that second document is in memory.
+    """
+    try:
+        if getattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None) is not None:
+            setattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None)
+    except (AttributeError, TypeError):
+        pass
+
+
 def kaynak_geometrisi(doc):
     """The table of ``doc`` (or of the document a source view wraps), or None."""
     return getattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None)
