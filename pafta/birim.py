@@ -304,6 +304,53 @@ def _birim_kanitlari(msp, katmanlar=None):
 
 
 def _kanit_sayilari(kanitlar):
+    """Keep the original greedy groups, pruning only impossible matches.
+
+    Equal point sets must have nearby minimum x/y coordinates, regardless
+    of corner order. A call-local grid uses twice the largest possible pair
+    tolerance; the unchanged predicate still decides every candidate match.
+    """
+    kanitlar = list(kanitlar)
+    if not kanitlar:
+        return 0, 0
+    # Non-finite/degenerate evidence keeps the original comparison behaviour
+    # (including its exceptions), rather than acquiring new hash semantics.
+    if any(not math.isfinite(k.olcu) or k.olcu <= 0 or not k.geometri
+           or any(len(p) != 2 or not all(math.isfinite(c) for c in p) for p in k.geometri)
+           for k in kanitlar):
+        return _kanit_sayilari_dogrusal(kanitlar)
+    cell = 2.0 * (max(k.olcu for k in kanitlar) * 1e-8 + 1e-10)
+    numerator, denominator = cell.as_integer_ratio()
+
+    def coordinate(value):
+        # Exact floor avoids losing neighbouring cells at very large WCS
+        # coordinates or on negative/positive cell boundaries.
+        n, d = float(value).as_integer_ratio()
+        return (n * denominator) // (d * numerator)
+
+    fiziksel = []
+    grid = {}
+    for k in kanitlar:
+        kind = (k.tur, len(k.geometri))
+        x = coordinate(min(p[0] for p in k.geometri))
+        y = coordinate(min(p[1] for p in k.geometri))
+        # Hash traversal order must not change the first matching group:
+        # tolerance-based equivalence need not be transitive.
+        candidates = sorted(i for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                            for i in grid.get((kind, x + dx, y + dy), ()))
+        grup = next((fiziksel[i] for i in candidates
+                     if _ayni_fiziksel_geometri(k, fiziksel[i][0])), None)
+        if grup is None:
+            grup = [k, set()]
+            grid.setdefault((kind, x, y), []).append(len(fiziksel))
+            fiziksel.append(grup)
+        grup[1].add(k.kaynak)
+    model = sum("model" in kaynaklar for _, kaynaklar in fiziksel)
+    insert_var = any("insert" in kaynaklar for _, kaynaklar in fiziksel)
+    return len(fiziksel), model if model else int(insert_var)
+
+
+def _kanit_sayilari_dogrusal(kanitlar):
     # Model geometrileri ayrı çizilmiş kaynaklar olarak ele alınır. Aynı
     # fiziksel sınır farklı türlerde tekrar edilirse bir kez sayılır.
     fiziksel = []

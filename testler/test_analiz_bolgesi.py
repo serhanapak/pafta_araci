@@ -285,3 +285,34 @@ def test_hizli_disarida_testi_ayna_ocs_metni_kaybetmez():
     assert not _kesin_disarida(yay, "ARC", *bolge)
     _, bilgi = bolge_belgesi_olustur(doc, bolge)
     assert bilgi["alinan_turler"].get("TEXT") == 1 and bilgi["alinan_turler"].get("ARC") == 1
+
+
+def test_bolge_kopyalama_iptali_blok_yaprak_taramasinda_hizlica_doner():
+    import time
+
+    from pafta.bolge import bolge_belgesi_olustur
+    from pafta.hata import AnalizIptalEdildi
+
+    doc = ezdxf.new()
+    block = doc.blocks.new("LARGE_PLAN")
+    for index in range(10_000):
+        x = index * 2.0
+        block.add_line((x, 0), (x + 1, 0), dxfattribs={"layer": "KOLON"})
+    doc.modelspace().add_blockref("LARGE_PLAN", (0, 0))
+    before = (len(doc.modelspace()), len(block))
+    checks = 0
+
+    def cancel_after_first_block_checkpoint():
+        nonlocal checks
+        checks += 1
+        return checks >= 4
+
+    started = time.monotonic()
+    with pytest.raises(AnalizIptalEdildi):
+        bolge_belgesi_olustur(
+            doc, (-1, -1, 30_000, 1), {"KOLON": ["KOLON"]},
+            iptal_kontrol=cancel_after_first_block_checkpoint,
+        )
+    assert checks <= 5
+    assert time.monotonic() - started < 1.0
+    assert (len(doc.modelspace()), len(block)) == before

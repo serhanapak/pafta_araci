@@ -78,6 +78,21 @@ def test_processor_score_is_positive():
     assert D.islemci_olcumu(0.02) > 0
 
 
+def test_subprocess_probe_uses_loss_tolerant_utf8(monkeypatch):
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured.update(kwargs)
+        class Result:
+            stdout = "probe output"
+        return Result()
+
+    monkeypatch.setattr(D.subprocess, "run", fake_run)
+    assert D._calistir("fixture-command") == "probe output"
+    assert captured["encoding"] == "utf-8"
+    assert captured["errors"] == "replace"
+
+
 @pytest.fixture(scope="module")
 def qapp():
     from PySide6.QtWidgets import QApplication

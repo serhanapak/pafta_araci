@@ -259,3 +259,43 @@ def test_invalid_reader_json_shape_is_controlled_and_cleaned(tmp_path, monkeypat
         dwg_mod.acadsharp_belge_hazirla(source)
     assert owner.cleaned
     assert source.read_bytes() == b'unchanged synthetic source'
+
+
+def test_reader_process_is_terminated_and_tempdir_cleaned_on_cancel(tmp_path, monkeypatch):
+    import sys
+    import threading
+    import time
+
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"synthetic source")
+    real_tempdir = dwg_mod.tempfile.TemporaryDirectory
+    owners = []
+
+    def tempdir(**kwargs):
+        owner = real_tempdir(dir=tmp_path, **kwargs)
+        owners.append(owner)
+        return owner
+
+    monkeypatch.setattr(dwg_mod.tempfile, "TemporaryDirectory", tempdir)
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: [
+        sys.executable, "-c", "import time; time.sleep(30)"
+    ])
+    cancelled = threading.Event()
+    errors = []
+
+    def convert():
+        try:
+            dwg_mod.acadsharp_belge_hazirla(source, timeout=10, cancel_event=cancelled)
+        except Exception as exc:
+            errors.append(exc)
+
+    started = time.monotonic()
+    thread = threading.Thread(target=convert)
+    thread.start()
+    time.sleep(0.15)
+    cancelled.set()
+    thread.join(2)
+    assert not thread.is_alive()
+    assert errors and "iptal edildi" in str(errors[0])
+    assert time.monotonic() - started < 2
+    assert owners and all(not __import__("pathlib").Path(owner.name).exists() for owner in owners)

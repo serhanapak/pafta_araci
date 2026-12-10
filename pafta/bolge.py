@@ -7,6 +7,7 @@ import ezdxf
 from ezdxf import bbox
 from ezdxf.addons import Importer
 from pafta.dil import _m, _mf
+from pafta.hata import AnalizIptalEdildi
 
 
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
@@ -16,7 +17,7 @@ AZAMI_INSERT_DERINLIGI = 16
 
 
 def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
-                   skipped, discard, depth=0, annotation_out=None):
+                   skipped, discard, depth=0, annotation_out=None, iptal_kontrol=None):
     """Expand an INSERT to WCS leaf entities, resolving nested INSERTs.
 
     Appends ``(leaf, effective_layer, nested_chain, non_uniform)``. Layer ``0``
@@ -32,7 +33,9 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
         from ezdxf.explode import IGNORE_FROM_ATTRIB
         # Attached attributes are already WCS at this reference level. Never
         # call attrib_to_text(): that function binds into the source database.
-        for attrib in ref.attribs:
+        for attrib_index, attrib in enumerate(ref.attribs):
+            if attrib_index % 64 == 0:
+                _iptal_kontrol_et(iptal_kontrol)
             if attrib.is_invisible:
                 continue
             try:
@@ -49,7 +52,9 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
             except Exception:
                 discard(attrib, "insert_donusumu_desteklenmiyor", chain)
 
-    for child in ref.virtual_entities(skipped_entity_callback=skipped):
+    for child_index, child in enumerate(ref.virtual_entities(skipped_entity_callback=skipped)):
+        if child_index % 64 == 0:
+            _iptal_kontrol_et(iptal_kontrol)
         layer = child.dxf.layer if child.dxf.layer != "0" else parent_layer
         if child.dxftype() != "INSERT":
             out.append((child, layer, chain, non_uniform))
@@ -76,13 +81,20 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
         for nested in refs:
             _yapraklari_ac(nested, layer, (*chain, handle), nested_non_uniform,
                            (*name_stack, name), out, skipped, discard, depth + 1,
-                           annotation_out=annotation_out)
+                           annotation_out=annotation_out, iptal_kontrol=iptal_kontrol)
 
 
-def _kolon_ayak_izi_sayisi(entities):
+def _iptal_kontrol_et(iptal_kontrol):
+    if iptal_kontrol is not None and iptal_kontrol():
+        raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
+
+
+def _kolon_ayak_izi_sayisi(entities, iptal_kontrol=None):
     """Count spatially disjoint footprints (bbox overlap groups) of entities."""
     boxes = []
-    for entity in entities:
+    for index, entity in enumerate(entities):
+        if index % 128 == 0:
+            _iptal_kontrol_et(iptal_kontrol)
         try:
             b = bbox.extents([entity], fast=True)
         except Exception:
@@ -104,7 +116,9 @@ def _kolon_ayak_izi_sayisi(entities):
 
     order = sorted(range(len(boxes)), key=lambda i: boxes[i][0])
     active = []
-    for i in order:
+    for order_index, i in enumerate(order):
+        if order_index % 128 == 0:
+            _iptal_kontrol_et(iptal_kontrol)
         x0, y0, x1, y1 = boxes[i]
         active = [j for j in active if boxes[j][2] >= x0 - tol]
         for j in active:
@@ -304,8 +318,9 @@ class _Nokta:
         self.x, self.y = x, y
 
 
-def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
+def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
     """Tam içerme: kesişen, hesaplanamayan ve desteklenmeyen nesneler dışlanır."""
+    _iptal_kontrol_et(iptal_kontrol)
     xmin, ymin, xmax, ymax = bolge
     target = ezdxf.new(doc.dxfversion if doc.dxfversion >= "AC1015" else "AC1015")
     handle_uzayini_ayir(doc, target)
@@ -376,6 +391,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
         record(entity, reason, parent, placement=placement)
 
     def add(entity, layout, source_layer=None, parent=None, placement=None, chain=None):
+        _iptal_kontrol_et(iptal_kontrol)
         typ = entity.dxftype()
         if typ not in DESTEKLENEN:
             discard(entity, "desteklenmeyen", parent)
@@ -450,7 +466,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             leaves = []
             try:
                 _yapraklari_ac(ref, "0", (), False, (str(name),), leaves,
-                               lambda e, reason: None, lambda e, reason, zincir: None)
+                               lambda e, reason: None, lambda e, reason, zincir: None,
+                               iptal_kontrol=iptal_kontrol)
+            except AnalizIptalEdildi:
+                raise
             except Exception:
                 blok_yaprak_turleri[name] = None
             else:
@@ -492,7 +511,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             return False
         return max(xs) < xmin or min(xs) > xmax or max(ys) < ymin or min(ys) > ymax
 
-    for entity in doc.modelspace():
+    for entity_index, entity in enumerate(doc.modelspace()):
+        if entity_index % 32 == 0:
+            _iptal_kontrol_et(iptal_kontrol)
         if entity.dxftype() != "INSERT":
             add(entity, target.modelspace())
             continue
@@ -506,7 +527,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             continue
         # ATTRIB konumları INSERT'e bağlıdır; dizi ve dönüşüm durumlarında
         # güvenilir şekilde eşlenemediklerinden sessizce atmak yerine bildir.
-        for attrib in entity.attribs:
+        for attrib_index, attrib in enumerate(entity.attribs):
+            if attrib_index % 64 == 0:
+                _iptal_kontrol_et(iptal_kontrol)
             discard(attrib, 'attrib_donusumu_desteklenmiyor', entity)
         refs = iter(entity.multi_insert()) if entity.mcount > 1 else iter((entity,))
         seen_offsets = set()
@@ -514,6 +537,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
         if entity.mcount > 1:
             for row in range(entity.dxf.row_count):
                 for col in range(entity.dxf.column_count):
+                    if (row * entity.dxf.column_count + col) % 64 == 0:
+                        _iptal_kontrol_et(iptal_kontrol)
                     offset = (col * entity.dxf.column_spacing, row * entity.dxf.row_spacing)
                     if offset in seen_offsets:
                         continue
@@ -524,7 +549,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                         break
         else:
             placements.append((entity, None, None))
-        for ref, row, col in placements:
+        for placement_index, (ref, row, col) in enumerate(placements):
+            if placement_index % 32 == 0:
+                _iptal_kontrol_et(iptal_kontrol)
             placement = {
                 "yerlesim_kimligi": f"r{row}:c{col}" if row is not None else "",
                 "yerlesim_satir": row,
@@ -550,7 +577,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
                 _yapraklari_ac(ref, str(entity.dxf.layer), (), non_uniform,
                                (str(entity.dxf.name),), leaves, skipped,
                                lambda e, reason, zincir: discard(e, reason, entity, placement),
-                               annotation_out=attributes)
+                               annotation_out=attributes, iptal_kontrol=iptal_kontrol)
+            except AnalizIptalEdildi:
+                raise
             except Exception:
                 discard(entity, "insert_donusumu_desteklenmiyor", entity, placement)
                 continue
@@ -560,11 +589,13 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             # like modelspace geometry (labels included). Single-footprint
             # symbol blocks keep the established block-column path.
             container = _kolon_ayak_izi_sayisi(
-                [leaf for leaf, layer, _, _ in leaves if layer.upper() in kolon]
+                [leaf for leaf, layer, _, _ in leaves if layer.upper() in kolon], iptal_kontrol
             ) >= 2
             if container:
                 warnings['tasiyici_blok_duzlestirildi'] += 1
-            for child, layer, zincir, leaf_non_uniform in leaves:
+            for child_index, (child, layer, zincir, leaf_non_uniform) in enumerate(leaves):
+                if child_index % 64 == 0:
+                    _iptal_kontrol_et(iptal_kontrol)
                 # ezdxf, eşit olmayan ölçekli INSERT metinlerinde yanlış
                 # dönüşüm olabileceğini belirtir; etiketi tahmin etme.
                 if child.dxftype() in ("TEXT", "MTEXT", "ATTRIB") and leaf_non_uniform:
@@ -583,7 +614,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None):
             # Attribute labels belong only to the read-only annotation view.
             # Putting them into a symbol block would change its geometric
             # bounds and could affect column dimensions or unit evidence.
-            for text, layer, zincir, attr_non_uniform in attributes:
+            for attribute_index, (text, layer, zincir, attr_non_uniform) in enumerate(attributes):
+                if attribute_index % 64 == 0:
+                    _iptal_kontrol_et(iptal_kontrol)
                 if attr_non_uniform:
                     discard(text, "insert_metin_olcegi_belirsiz", entity, placement)
                     continue
