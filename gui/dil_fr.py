@@ -1312,4 +1312,8 @@ FR = {
         'Échelle indiquée par les étiquettes',
     "No scale could be suggested for the whole sheet. In this drawing region the column labels indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis region and run the analysis again; the suggestion applies to that region only. Region corners: {3}":
         "Aucune échelle n'a pu être proposée pour toute la feuille. Dans cette zone de dessin, les étiquettes des poteaux indiquent l'échelle {0} (calque des poteaux '{1}', {2} correspondances). Sélectionnez cette zone comme zone d'analyse et relancez l'analyse ; la proposition ne vaut que pour cette zone. Coins de la zone : {3}",
+    '{0} drawing regions state a scale — choose…':
+        '{0} zones de dessin indiquent une échelle — choisir…',
+    'Region · {0} · {1} matches':
+        'Zone · {0} · {1} correspondances',
 }

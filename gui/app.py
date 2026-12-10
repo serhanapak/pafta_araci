@@ -1660,6 +1660,26 @@ class MainWindow(QMainWindow):
             self.plan_combo.addItem(f"{title} · {plan.kolon_adedi} col.", index)
         self._plan_combo_action.setVisible(True)
 
+    def _set_cluster_choices(self, clusters):
+        """Offer drawing regions whose own labels state a scale (docs section 71).
+
+        Choosing one only sets the analysis region, like a titled plan; the
+        user still starts the analysis and answers the scale question.
+        """
+        from types import SimpleNamespace
+        self._plan_regions = [
+            SimpleNamespace(bolge=tuple(float(v) for v in k["bolge"]),
+                            baslik=k["olcek"] or f"{k['cm_per_birim']:g} cm", kolon_adedi=k["eslesme_adedi"])
+            for k in clusters]
+        self.plan_combo.clear()
+        if not self._plan_regions:
+            self._plan_combo_action.setVisible(False)
+            return
+        self.plan_combo.addItem(_tf("{0} drawing regions state a scale — choose…", len(self._plan_regions)), None)
+        for index, plan in enumerate(self._plan_regions):
+            self.plan_combo.addItem(_tf("Region · {0} · {1} matches", plan.baslik, plan.kolon_adedi), index)
+        self._plan_combo_action.setVisible(True)
+
     def _plan_chosen(self, combo_index):
         index = self.plan_combo.itemData(combo_index)
         if index is None:
@@ -2011,6 +2031,9 @@ class MainWindow(QMainWindow):
                 # Information only: nothing is applied (docs section 70).
                 clusters = sorted(getattr(self._analysis_worker, "cluster_scale_suggestions", None) or [],
                                   key=lambda k: -k["eslesme_adedi"])
+                # Titled plans found at load time keep the list; clusters fill it only when it is empty.
+                if clusters and not self._plan_combo_action.isVisible():
+                    self._set_cluster_choices(clusters[:5])
                 for k in clusters[:5]:
                     corners = "({0:.6g}, {1:.6g}) – ({2:.6g}, {3:.6g})".format(*k["bolge"])
                     self._append_result_row(_t("Drawing region"), _t("Scale stated by labels"), "INFO", "", _tf(
