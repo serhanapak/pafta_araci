@@ -183,6 +183,12 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Gerçek 128 kayıt, tam hat: aday, yayımlanan motorla 116/127 kayıtta birebir aynı; 11 kayıtta tüm çizim önerisi geri çekildi, bunların 10'unda öneri veren küme var (P095'te yok). Tek planlı dört paftada (G04, G12, G15, G16) küme seçilince dikey eleman sayısı yayımlanan sonuçla aynı. Kayıtlar `sonuclar_v27_aday.jsonl`, `sonuclar_v28_aday.jsonl` (özel).
 - Karmaşık geometri (sentetik): döndürme, ayna, blok, tam ters ekstrüzyon aynı sayı; XCLIP'li blok, yalnız HATCH kesit ve yuvarlama kalıntılı ekstrüzyon durur. Bekleyen proje sahibi kararı: `pafta/birim.py` ekstrüzyon karşılaştırmasına 1e-12 pay.
 
+**Arayüz yolu düzeltmesi, plan listesi ve bellek profili (2026-12-11; teknik denetim §71.1, §72; deney dalında, sürümde değil):**
+- Yerel deney dalı ucu `f3eac9c`; tam pytest 2734 passed / 4 deselected. Ölçüm dalı yerel `aday/olcek-ve-kume` ucu `4095b81` (SCA-004 yok).
+- Uçtan uca arayüz testi, küme listesinin arayüzün kullandığı “tüm çizim tek plan” yolunda boş kaldığını buldu; düzeltildi. Bildirilen bölgeler başlıklı plan yoksa plan listesinden seçilebilir; seçim yalnız bölgeyi ayarlar. Arayüz yolu gerçek paftada ayrıca ÖLÇÜLMEDİ.
+- Bellek (G02 profili): tepe anındaki Python belleğinin 394 MB'ı kiriş motorunda yazı kontrol noktalarının üçlü listesiydi; düz `double` dizisine alındı. Sekiz gerçek paftada rapor JSON'u bit bit aynı; tepe RSS G02'de 2.156 → 2.030 MB, P073'te 1.925 → 1.884 MB, öbürlerinde değişmedi. Kalan büyük kalem ezdxf belgesi (≈ 640 MB) ve yazı tipi tabloları (≈ 200 MB).
+- Yan bulgu: çıktı DXF'i aynı kodun iki koşusu arasında bayt bayt aynı değil (zaman damgası, GUID, bazen nesne tablosu sırası); karşılaştırma ölçütü rapor JSON'udur.
+
 **Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
 
 | # | Başlık | Durum (2026-12-10 gece) |
@@ -192,8 +198,8 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 | 3 | Kolon ve perde doğruluğu | Perde §60–§63 sürümde; perde için GT yok; 5,994–5,999 bandı mühendis geri bildirimini bekliyor |
 | 4 | Pafta ve analiz bölgesi tespiti | Kümeleme yazıldı (§70); küme önerileri birim durmasına, CLI'a ve arayüze bilgi olarak bağlandı, 128 paftada tam hat ölçüldü (§71, deney dalı `6aaf42e`); tek tıkla bölge seçimi yok |
 | 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |
-| 6 | Bellek | Sentetikte sızıntı ölçülmedi, ~145 MB yazı tipi önbelleği bulundu (§69 madde 5); büyük gerçek pafta ölçülmedi |
-| 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | İlk ölçüm: örnek plan 12 dönüşüm/blok yerleşiminde aynı sonucu verdi (§69 madde 6); ölçekli blokta yazılı ölçü–geometri çelişkisi uyarılmıyor; XCLIP, dinamik blok, OCS ölçülmedi |
+| 6 | Bellek | G02 profili çıkarıldı (§72): en büyük tek kalem (394 MB) düz diziye alındı, tepe RSS 2.156 → 2.030 MB, rapor aynı; kalan büyük kalem ezdxf belgesi; deney dalında |
+| 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | Döndürme, ayna, iç içe ve anonim blok, tam ters ekstrüzyon aynı sayı; XCLIP, yalnız HATCH ve kalıntılı ekstrüzyon güvenli biçimde durur (§71, testte sabit); yarı boy blok uyarılır, iki kat blok uyarılmaz; deney dalında |
 | 8 | Gerçek paftada mühendis doğrulaması (GT) | Bağımsız mühendis gerektirir; iki plan dışında GT yok |
 | 9 | Windows/macOS kararlılığı | Windows paketi gerçek masaüstünde denenmedi |
 | 10 | Kod imzalama ve dağıtım | Harici yetki/sertifika gerektirir; paketler imzasız |

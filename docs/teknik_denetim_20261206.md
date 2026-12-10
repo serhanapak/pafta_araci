@@ -2787,3 +2787,46 @@ Kalıntılı ekstrüzyon bulgusu: `pafta/birim.py` ekstrüzyonu tam eşitlikle, 
 
 **Açık kalanlar.** Başlıksız görünüşte ayrı tip kodlu açıklıklar; P095; arayüzde küme satırının çizimde vurgulanması ve tek tıkla bölge seçimi; bölge bulucunun başlıksız paftada kümeleri plan adayı olarak sunması; uyarının yanlış alarm oranı.
 
+### 71.1 Ek: plan listesi, arayüz yolu düzeltmesi, blok testleri (2026-12-11; deney dalı)
+
+- **Uçtan uca arayüz testi bir eksik buldu.** Arayüz “tüm çizim tek plan” beyanıyla analiz başlatır; küme listesi yalnız beyansız yolda doluyordu, yani arayüzde hiç görünmeyecekti. Düzeltildi: liste beyanlı tüm çizim analizinde de dolar ve kaynak çizimden okunur; kullanıcının seçtiği bölgede boştur. §71'deki 128 pafta ölçümü beyansız yoldan yapılmıştı; sonuçları geçerlidir, ancak arayüz yolu gerçek paftada ayrıca ölçülmedi.
+- **Plan listesi.** Durmada bildirilen bölgeler, başlıklı plan bulunmadığında araç çubuğundaki mevcut plan listesine konur. Seçim yalnız analiz bölgesini ayarlar; analizi başlatmak ve ölçek sorusunu yanıtlamak kullanıcıdadır. Başlıklı planlar varsa liste onlarda kalır.
+- **Test (sentetik iki ölçekli pafta, pencere içinde):** durma → iki bölge satırı → bölge seçimi → o bölgenin kendi ölçeği (1/50 ve 1/20) ayrı ayrı önerilir; hiçbir şey kendiliğinden uygulanmaz.
+- **Blok testleri:** anonim (`*U`, dinamik blokların yazıldığı biçim) ve iki kat iç içe blok aynı sayıyı verir. Yarı boyda eklenmiş plan için birim–etiket uyarısı çıkar; iki kat büyütülmüş planda çıkmaz, çünkü 0,5 cm/birim standart ölçek listesinde yoktur (bilinen sınır, testte sabit).
+- Bu ekin sonunda deney dalı ucu `cc179a1`; tam pytest 2731 passed / 4 deselected.
+
+## §72 Büyük paftada bellek: profil ve ilk adım (2026-12-11; deney dalında, sürümde değil)
+
+**Ölçüm.** En ağır gerçek pafta (G02, birim `cm` verilerek, salt okunur, kaynak SHA-256 aynı) `tracemalloc` altında analiz edildi; izleme analizi 71 s'den 530 s'ye uzatır, bellek dağılımını değiştirmez.
+
+| Tepe anındaki Python belleği (izlenen 1.372 MB) | MB | Nesne |
+|---|---:|---:|
+| `pafta/kiris.py`, tek satır: yazıların harf dış hattı kontrol noktaları (üçlü listesi) | 394 | 10,8 milyon |
+| `pafta/kiris.py`, kalan | 90 | 1,2 milyon |
+| ezdxf belge nesneleri (`entities`, `lldxf`, `path`, `entitydb`) | ≈ 640 | ≈ 9 milyon |
+| fontTools yazı tipi tabloları | ≈ 200 | 0,8 milyon |
+| `pafta/bolge.py` | 24 | 0,2 milyon |
+
+İşlem tepe belleği (RSS) izlenen değerin yaklaşık 1,5 katıdır; fark bellek ayırıcının parçalanmasıdır ve bu ölçümle ayrıştırılamaz.
+
+**İlk adım (`pafta/kiris.py::_NoktaDizisi`, deney dalı `f3eac9c`).** Kontrol noktaları aynı değer ve sırayla düz bir `double` dizisinde saklanır; okuyan dört yer yalnız sırayla dolaşır, noktalar rapora yazılmaz. Sentetik: 200 rastgele izdüşümde aralıklar bit bit aynı; tam pytest 2734 passed / 4 deselected.
+
+**Gerçek pafta, eski/yeni (aynı dal, yalnız bu commit farkı; tam rapor JSON'unun SHA-256'sı karşılaştırıldı).**
+
+| Pafta | Rapor | Süre (s) | Tepe RSS (MB) |
+|---|---|---:|---:|
+| G02 | aynı | 71,4 → 70,8 | 2.156 → 2.030 |
+| P073 | aynı | 56,6 → 56,7 | 1.925 → 1.884 |
+| G04 | aynı | 63,2 → 63,3 | 1.756 → 1.758 |
+| G01 | aynı | 28,9 → 28,7 | 1.107 → 1.103 |
+| G06 | aynı | 50,7 → 50,5 | 1.682 → 1.693 |
+| G16 | aynı | 15,2 → 15,1 | 924 → 925 |
+| P001 | aynı | 1,3 → 1,3 | 282 → 281 |
+| P047 | aynı | 0,6 → 0,6 | 270 → 270 |
+
+Kazanç yalnız yazısı çok olan iki paftada görülür (G02 %6, P073 %2); öbürlerinde ölçüm gürültüsü içindedir. Tepe belleğin büyük kısmı ezdxf belgesinin kendisidir; onu küçültmek okuma katmanında değişiklik ister (bu gece başlatılmadı).
+
+**Yan bulgu: çıktı DXF'i koşudan koşuya bayt bayt aynı değil.** G16'da aynı kod art arda çalıştırıldığında çıktı dosyaları 6 satırda (başlıktaki iki zaman damgası ve iki GUID) ayrışır; bazı koşularda nesne sınıfı tablosunun sırası ve buna bağlı tutamaç başvuruları da değişir (482 satır). Altı koşunun ikili karşılaştırması bunun kod sürümüne değil koşuya bağlı olduğunu gösterdi. Rapor JSON'u bütün koşularda aynıdır. Çıktı dosyası için bayt eşitliği ölçütü bu yüzden kullanılamaz; karşılaştırma ölçütü rapor JSON'udur. Kök neden araştırılmadı.
+
+**Açık.** Etiket sözlüklerinde her yazı için zarfın önceden hesaplanması (yalnız danışılan etiketler için tembel hesap); ezdxf belgesinin bölge kopyası; yazı tipi tablolarının (≈ 200 MB) analiz sonunda bırakılması.
+
