@@ -29,6 +29,15 @@ from pafta.ortak import (
 from pafta.dil import _m, _mf
 from pafta.onbellek import yuva
 from pafta import yonetmelik as _yonetmelik
+from pafta import blok_gezgini as _bg
+
+# Block report of the direct path (KIRIS_INSERT_TEMSILI_INCELENMEDI): every
+# definition under a reference is walked (no depth limit, as before), nothing
+# is left out for being invisible or clipped, and every reference is announced
+# so that its own scale factors can be read.
+_BLOK_RAPORU = _bg.Politika(azami_derinlik=10 ** 9, gorunmezleri_atla=False, kirpilmisi_atla=False,
+                            referanslari_bildir=True,
+                            turler=frozenset({"LINE", "LWPOLYLINE", "POLYLINE", "HATCH"}))
 
 
 @dataclass
@@ -6458,9 +6467,72 @@ def kirisleri_isle(
                                   "insert_zinciri": list(chain)})
             return found
 
+        own_entity_blocks = {}
+
+        def walker_block_sources(insert):
+            """The same report read through the shared block walker, or None.
+
+            The walker owns the traversal, layer inheritance, cycle rule and
+            source identity. It is used when it has walked every definition
+            under the reference; None hands the reference to the direct
+            enumeration above, which never needed a transformation:
+            * a reference the walker did not open (unusable or unreadable
+              transformation, missing definition, oversized array, leaf
+              budget): the report still names the sources below it;
+            * a chain with unequal scale factors: a bulged outline the walker
+              cannot transform there (and cannot split into pieces) would be
+              missing from its events;
+            * a block holding copies that still name another entity as their
+              source: the walker would report that entity's handle.
+            """
+            if insert.doc is not doc:
+                return None
+            found, last = [], None
+            try:
+                for event in _bg.blok_yapraklari(insert, _BLOK_RAPORU):
+                    if isinstance(event, _bg.Kap):
+                        scales = [abs(float(event.nesne.dxf.get(name, 1.0))) for name in ("xscale", "yscale", "zscale")]
+                        if not (scales[0] == scales[1] == scales[2]):
+                            return None
+                        name = str(event.nesne.dxf.name)
+                        if name not in own_entity_blocks:
+                            block = doc.blocks.get(name)
+                            own_entity_blocks[name] = block is not None and all(
+                                getattr(child, "source_of_copy", None) is None for child in block)
+                        if (not own_entity_blocks[name]
+                                or event.kaynak_handle != str(event.nesne.dxf.get("handle", ""))):
+                            return None
+                        continue
+                    if isinstance(event, _bg.Atlanan):
+                        if event.tur == "INSERT":
+                            if event.neden != "dongu_veya_derinlik":
+                                return None
+                            continue
+                        if event.nesne is None:
+                            return None
+                    elif not event.tekduze:
+                        return None
+                    # one record per source entity: the first cell of every array on the path
+                    if any(cell is not None and cell != (1, 1) for cell in event.yerlesim):
+                        continue
+                    source = getattr(event.nesne, "source_of_copy", None) or event.nesne
+                    kind = source.dxftype()
+                    key = (event.kaynak_handle, event.zincir)
+                    if kind not in _BLOK_RAPORU.turler or key == last:
+                        continue
+                    last = key
+                    if event.katman.casefold() in selected_layers:
+                        found.append({"handle": event.kaynak_handle, "entity_turu": kind,
+                                      "katman": event.katman, "insert_zinciri": list(event.zincir)})
+            except Exception:  # noqa: BLE001 - anything the walker cannot read stays on the direct enumeration
+                return None
+            return found
+
         for insert in msp.query("INSERT"):
-            contents = beam_block_sources(insert.dxf.name, str(insert.dxf.layer),
-                                           (str(insert.dxf.handle),))
+            contents = walker_block_sources(insert)
+            if contents is None:
+                contents = beam_block_sources(insert.dxf.name, str(insert.dxf.layer),
+                                              (str(insert.dxf.handle),))
             if contents:
                 sonuc.bulgular.append(Bulgu(
                     "KIRIS_INSERT_TEMSILI_INCELENMEDI", "UYARI",
