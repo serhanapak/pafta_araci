@@ -22,7 +22,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pafta.cizim_kume import KumeSonucu, cizim_kumelerini_bul
 
@@ -72,6 +72,11 @@ class DuseyGorunusBolgesi:
     # Degrees by which the view is turned on the sheet (the baseline direction
     # of its level marks). The four limits are then in the view's own frame.
     aci: float = 0.0
+    # Title evidence contradicted by content: the box also holds closed shapes
+    # whose size labels match them at a standard scale (columns of an untitled
+    # plan joined to the titled section, or labelled sections of a detail).
+    # Measured on real sheets (docs section 74): such a box is not used.
+    celiskili: bool = False
 
     def icinde(self, x: float, y: float) -> bool:
         if self.aci:
@@ -159,8 +164,11 @@ def _dogrular(kotlar):
         kalan = [k for k in kalan if id(k) not in secili]
 
 
-def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[DuseyGorunusBolgesi]:
-    """Boxes of the sheet that hold a vertical view, with the evidence for each."""
+def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None, baslik: bool = True) -> list[DuseyGorunusBolgesi]:
+    """Boxes of the sheet that hold a vertical view, with the evidence for each.
+
+    ``baslik=False`` returns only the level-ladder boxes (no title evidence).
+    """
     msp = doc.modelspace()
     parcalar = None
     if kume_sonucu is None:
@@ -169,7 +177,7 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[
     sonuc = kume_sonucu or cizim_kumelerini_bul(doc, parcalar=parcalar)
     bolgeler: list[DuseyGorunusBolgesi] = []
     # TITLE: only where the sheet has such titles at all, on the finer division.
-    if any(yalniz_gorunus_ya_da_kesit(k) or k.tur == "KARISIK" or
+    if baslik and any(yalniz_gorunus_ya_da_kesit(k) or k.tur == "KARISIK" or
            (k.tur == "DIGER" and any(any(w in _sade_guvenli(m) for w in GORUNUS_KESIT_KELIMELERI) for m, _t in k.basliklar))
            for k in sonuc.kumeler):
         ince = cizim_kumelerini_bul(doc, hucre=sonuc.hucre, uzun_parca=BASLIK_INCE_UZUN_PARCA_HUCRE, parcalar=parcalar)
@@ -184,6 +192,8 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[
                     kume.xmin - yakin <= x <= kume.xmax + yakin and kume.ymin - yakin <= y <= kume.ymax + yakin
                     for x, y in plan_basliklari):
                 bolgeler.append(DuseyGorunusBolgesi(kume.xmin, kume.ymin, kume.xmax, kume.ymax, "BASLIK"))
+    if bolgeler:
+        _baslik_celiskilerini_isaretle(msp, bolgeler)
     # LEVELS: marks grouped by drawing cluster; the box is what lies between the marks.
     kume_kotlari: dict[int, list] = {}
     for k in _kot_yazilari(msp):
@@ -205,6 +215,22 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[
                     min(k[1] for k in uyan) - pay, min(k[2] for k in uyan) - pay,
                     max(k[1] for k in uyan) + pay, max(k[2] for k in uyan) + pay, "KOT", n, a, float(aci)))
     return bolgeler
+
+
+def _baslik_celiskilerini_isaretle(msp, bolgeler) -> None:
+    """Mark title boxes that hold size-labelled closed shapes at a standard scale."""
+    try:
+        from pafta import etiket_olcek as A
+        etiketler, sekiller = list(A._etiketler(msp)), list(A._sekiller(msp))
+        for i, b in enumerate(bolgeler):
+            e_ic = [e for e in etiketler if b.icinde(e[0], e[1])]
+            if len(e_ic) < A.MIN_ESLESME:
+                continue
+            s_ic = [s for s in sekiller if b.icinde((s[2] + s[4]) / 2, (s[3] + s[5]) / 2)]
+            if s_ic and A._kaynaklardan_oneri(e_ic, s_ic, lambda: []).durum in ("ONERI", "CELISKILI"):
+                bolgeler[i] = replace(b, celiskili=True)
+    except Exception:  # noqa: BLE001 - without the check the boxes stay as found
+        return
 
 
 def _sade_guvenli(metin) -> str:

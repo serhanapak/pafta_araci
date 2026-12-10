@@ -341,7 +341,10 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     if oneri.durum == "ONERI":
         try:
             from pafta.cizim_baglam import dusey_gorunus_bolgeleri
-            oneri = _dusey_gorunus_disinda_dogrula(oneri, dusey_gorunus_bolgeleri(doc), etiketler, kapali, cizgiler)
+            # Level-ladder boxes only: title evidence covers a whole drawing cluster and
+            # withdrew correct suggestions on real sheets (docs section 74).
+            oneri = _dusey_gorunus_disinda_dogrula(oneri, dusey_gorunus_bolgeleri(doc, baslik=False),
+                                                   etiketler, kapali, cizgiler)
         except Exception:  # noqa: BLE001 - context is extra caution; without it the decision stands
             pass
     return oneri
@@ -698,8 +701,8 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
     sonuc = kume_sonucu or cizim_kumelerini_bul(doc)
     if not sonuc.kumeler:
         return []
-    from pafta.cizim_baglam import dusey_gorunus_bolgeleri
-    bolgeler = dusey_gorunus_bolgeleri(doc, sonuc)
+    from pafta.cizim_baglam import dusey_gorunus_bolgeleri, yalniz_gorunus_ya_da_kesit
+    bolgeler = dusey_gorunus_bolgeleri(doc, sonuc, baslik=False)
     etiketler, kapali, cizgi = {}, {}, {}
     for e in _etiketler(msp):
         etiketler.setdefault(sonuc.kume_no(e[0], e[1]), []).append(e)
@@ -720,6 +723,8 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
             continue
         oneri = _kaynaklardan_oneri(etiketler[kume.no], kapali.get(kume.no, []), lambda no=kume.no: cizgiler(no))
         # Withdrawn, never replaced: an elevation or section states no column scale.
+        if oneri.durum == "ONERI" and yalniz_gorunus_ya_da_kesit(kume):
+            oneri = EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=oneri.eslesme_adedi)
         oneri = _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler[kume.no], kapali.get(kume.no, []),
                                                lambda no=kume.no: cizgiler(no))
         if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:

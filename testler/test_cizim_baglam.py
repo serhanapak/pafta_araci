@@ -168,12 +168,14 @@ def test_region_offered_for_a_cluster_shared_with_another_drawing_is_the_plan_pa
     assert tum.durum == "ONERI" and tum.kolon_katmani == "KOLON" and tum.eslesme_adedi == len(noktalar)
 
 
-def test_known_limit_untitled_plan_joined_to_a_titled_elevation_gets_no_suggestion(monkeypatch):
-    # The only recognised title of the joined drawing names an elevation, so the whole of it
-    # counts as one. Conservative (no suggestion, never a wrong one). Pinned, not accepted.
+def test_untitled_plan_joined_to_a_titled_elevation_keeps_the_whole_drawing_suggestion(monkeypatch):
+    # Title evidence covers a whole drawing cluster and withdrew correct suggestions on real
+    # sheets; the whole-drawing decision uses the level ladder only. The cluster itself, whose
+    # only title names an elevation, still offers nothing (earlier rule, docs section 71).
     monkeypatch.setattr(ra, "YAZI", 20.0)
-    doc, _kutu, _noktalar, _son = _plan_ve_bitisik_gorunus("ON GORUNUS")
-    assert etiket_olcek_onerisi(doc).durum != "ONERI"
+    doc, _kutu, noktalar, _son = _plan_ve_bitisik_gorunus("ON GORUNUS")
+    oneri = etiket_olcek_onerisi(doc)
+    assert oneri.durum == "ONERI" and oneri.kolon_katmani == "KOLON" and oneri.eslesme_adedi == len(noktalar)
     assert all(o.durum != "ONERI" for _k, o in kume_olcek_onerileri(doc))
 
 
