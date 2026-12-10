@@ -73,3 +73,20 @@ def test_kiris_gt_yoksa_kesinlik_sifir_raporlanmaz(tmp_path):
     s = benchmark.calistir(_args(path))
     assert "precision" not in s["kiris_geometrik"] and s["kiris_geometrik"]["olculmedi"]
     assert s["dikey"]["eslesen_sca_sinif_dagilimi"] == {"KOLON": 6}
+
+
+def test_referans_tutarlilik_uyarilari():
+    """Marks placed twice are reported; separate elements are not (docs §79)."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("bench_tutarlilik", Path(__file__).resolve().parents[1] / "tools" / "benchmark.py")
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    dikey = [{"xy": (0.0, 0.0), "tur": "KOLON", "handle": "A"}, {"xy": (0.0, 0.5), "tur": "KOLON", "handle": "B"},
+             {"xy": (400.0, 0.0), "tur": "KOLON", "handle": "C"}]
+    kiris = [{"p": (0.0, 0.0), "q": (0.0, 470.0), "handle": "K1"}, {"p": (11.0, 9.0), "q": (11.0, 464.0), "handle": "K2"},
+             {"p": (300.0, 0.0), "q": (300.0, 470.0), "handle": "K3"}, {"p": (0.0, 480.0), "q": (0.0, 900.0), "handle": "K4"},
+             {"p": (0.0, 0.0), "q": (470.0, 0.0), "handle": "K5"}]
+    u = bench.gt_tutarlilik_uyarilari(dikey, kiris, 1.0)
+    assert [(x["tur"], x["handle"]) for x in u] == [("CIFT_DIKEY_ISARET", ["A", "B"]), ("CIFT_KIRIS_ISARETI", ["K1", "K2"])]
+    assert bench.gt_tutarlilik_uyarilari(dikey[1:], kiris[1:], 1.0) == []

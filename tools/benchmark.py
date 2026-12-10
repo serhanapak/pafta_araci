@@ -72,6 +72,37 @@ def _gt_oku(doc):
     return regions, verticals, beams
 
 
+def gt_tutarlilik_uyarilari(verticals, beams, ham_per_cm):
+    """Reference marks that contradict each other; the scores are not changed.
+
+    Two vertical marks within 1 cm are one element marked twice. Two beam
+    lines that satisfy this tool's own beam matching rule against each other
+    (angle <= 5 deg, axis offset <= 30 cm, overlap >= 50 % of the shorter)
+    mark one beam twice: the engine can match only one of them, so the other
+    is counted as a miss that is not one.
+    """
+    uyarilar = []
+    for i, a in enumerate(verticals):
+        for b in verticals[i + 1:]:
+            if math.dist(a["xy"], b["xy"]) <= 1.0 * ham_per_cm:
+                uyarilar.append({"tur": "CIFT_DIKEY_ISARET", "handle": [a["handle"], b["handle"]]})
+    for i, a in enumerate(beams):
+        for b in beams[i + 1:]:
+            ux, uy = a["q"][0] - a["p"][0], a["q"][1] - a["p"][1]
+            vx, vy = b["q"][0] - b["p"][0], b["q"][1] - b["p"][1]
+            la, lb = math.hypot(ux, uy), math.hypot(vx, vy)
+            if la == 0 or lb == 0 or abs(ux * vy - uy * vx) / (la * lb) > math.sin(math.radians(5.0)):
+                continue
+            ux, uy = ux / la, uy / la
+            kayma = abs((b["p"][0] - a["p"][0]) * -uy + (b["p"][1] - a["p"][1]) * ux)
+            s = sorted(((b["p"][0] - a["p"][0]) * ux + (b["p"][1] - a["p"][1]) * uy,
+                        (b["q"][0] - a["p"][0]) * ux + (b["q"][1] - a["p"][1]) * uy))
+            ortusme = min(la, s[1]) - max(0.0, s[0])
+            if kayma <= 30.0 * ham_per_cm and ortusme >= 0.5 * min(la, lb):
+                uyarilar.append({"tur": "CIFT_KIRIS_ISARETI", "handle": [a["handle"], b["handle"]]})
+    return uyarilar
+
+
 def _icinde(pt, poly):
     x, y = pt
     inside = False
@@ -210,8 +241,11 @@ def calistir(args):
                         "genislik": None, "guven": x["guven"], "handle": x["kaynak_handle"]})
         return out
 
+    gt_uyarilari = gt_tutarlilik_uyarilari(gt_v, gt_b, ham_per_cm)
+    for u in gt_uyarilari:
+        print(f"UYARI: referans tutarsız ({u['tur']}): {' '.join(u['handle'])}; sonuçlar bu işaretlerle hesaplandı")
     sonuc = {
-        "dosya": Path(args.gt).name, "bolge": region, "birim": args.birim,
+        "dosya": Path(args.gt).name, "bolge": region, "birim": args.birim, "gt_uyarilari": gt_uyarilari,
         "sure_s": round(sure, 2), "tepe_rss_mb": None if tepe_mb is None else round(tepe_mb, 1),
         "dikey": {**_metrik(len(gt_v), len(det_v), len(vm)),
                   "sinif_dogru_eslesen_icinde": sinif_dogru,
