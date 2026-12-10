@@ -94,3 +94,50 @@ def test_sections_drawn_only_as_hatch_do_not_set_the_unit(tmp_path):
         msp.delete_entity(e)
     with pytest.raises(BirimBelirsizHatasi):
         _dikey(doc, tmp_path)
+
+
+def _rapor(doc, tmp_path):
+    yol = tmp_path / "p.dxf"
+    doc.saveas(yol)
+    with KatPaftasi(str(yol), kapsam_onayli=True) as p:
+        return p.temizle(str(tmp_path / "o.dxf"))
+
+
+def test_anonymous_block_as_written_for_dynamic_blocks_gives_the_same_count(tmp_path):
+    # A dynamic block reference is stored as an anonymous *U block holding the resolved geometry.
+    doc, n = _plan()
+    msp = doc.modelspace()
+    blk = doc.blocks.new_anonymous_block(type_char="U")
+    for e in list(msp):
+        msp.unlink_entity(e)
+        blk.add_entity(e)
+    msp.add_blockref(blk.name, (0, 0))
+    assert _dikey(doc, tmp_path) == n
+
+
+def test_two_level_nested_block_gives_the_same_count(tmp_path):
+    doc, n = _plan()
+    _bloga_al(doc)
+    msp = doc.modelspace()
+    ic = msp.query("INSERT").first
+    ust = doc.blocks.new("UST")
+    msp.unlink_entity(ic)
+    ust.add_entity(ic)
+    msp.add_blockref("UST", (5000, 3000), dxfattribs={"rotation": 45})
+    assert _dikey(doc, tmp_path) == n
+
+
+def test_block_inserted_at_half_size_is_warned_about(tmp_path):
+    # Sizes alone still look like sections; the labels say every section is twice as large.
+    doc, _n = _plan()
+    _bloga_al(doc, xscale=0.5, yscale=0.5, zscale=0.5)
+    rapor = _rapor(doc, tmp_path)
+    assert "ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR" in {b.kod for b in rapor.bulgular}
+
+
+def test_known_limit_block_inserted_at_double_size_is_not_warned_about(tmp_path):
+    # 0.5 cm per unit is not a standard scale: the label rule has no suggestion, so no warning.
+    doc, _n = _plan()
+    _bloga_al(doc, xscale=2, yscale=2, zscale=2)
+    rapor = _rapor(doc, tmp_path)
+    assert not {b.kod for b in rapor.bulgular} & {"ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR", "ETIKET_OLCEGI_BIRDEN_COK"}
