@@ -178,7 +178,7 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 | 4 | Pafta ve analiz bölgesi tespiti | Kök neden ölçüldü (§69 madde 4); kümeleme tasarımı başlanmadı |
 | 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |
 | 6 | Bellek | Sentetikte sızıntı ölçülmedi, ~145 MB yazı tipi önbelleği bulundu (§69 madde 5); büyük gerçek pafta ölçülmedi |
-| 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | Başlanmadı (bu listeyle) |
+| 7 | Karmaşık CAD geometrisi (aynalı/iç içe/dinamik blok, XCLIP, HATCH, UCS) | İlk ölçüm: örnek plan 12 dönüşüm/blok yerleşiminde aynı sonucu verdi (§69 madde 6); ölçekli blokta yazılı ölçü–geometri çelişkisi uyarılmıyor; XCLIP, dinamik blok, OCS ölçülmedi |
 | 8 | Gerçek paftada mühendis doğrulaması (GT) | Bağımsız mühendis gerektirir; iki plan dışında GT yok |
 | 9 | Windows/macOS kararlılığı | Windows paketi gerçek masaüstünde denenmedi |
 | 10 | Kod imzalama ve dağıtım | Harici yetki/sertifika gerektirir; paketler imzasız |
