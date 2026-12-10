@@ -16,7 +16,8 @@ from ezdxf.fonts.font_manager import FontNotFoundError
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
 from pafta.geometri import (
-    genislik_sinirlari, koordinat_buyuklugu, metin_wcs_noktasi, ortogonal_poligon_ozellikleri)
+    genislik_sinirlari, koordinat_buyuklugu, metin_sorgusu, metin_wcs_noktasi, mtext_duz_metni,
+    ortogonal_poligon_ozellikleri)
 from pafta.baglam import source_text_context
 from pafta.ortak import (
     katmandakiler,
@@ -1785,7 +1786,7 @@ def _etiket_acisi(entity):
 
 def _etiket_metni(entity):
     try:
-        return entity.plain_text() if entity.dxftype() == "MTEXT" else str(entity.dxf.text)
+        return mtext_duz_metni(entity) if entity.dxftype() == "MTEXT" else str(entity.dxf.text)
     except (AttributeError, TypeError):
         return ""
 
@@ -2158,7 +2159,7 @@ def _ayrik_kesit_notu_adaylarini_bagla(candidates, source_doc, frames, widths, o
     notes = []
     beam_labels = []
     try:
-        entities = source_doc.modelspace().query("TEXT")
+        entities = metin_sorgusu(source_doc.modelspace(), "TEXT")
     except (AttributeError, TypeError):
         return
     for entity in entities:
@@ -2629,7 +2630,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
 
     labels = []
     if source_msp is not None:
-        for entity in source_msp.query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_msp):
             text = _etiket_metni(entity)
             match = _KZ_ETIKETI.search(text)
             if not match:
@@ -3690,7 +3691,7 @@ def _kapali_aks_sembolu_cevrimleri(source_doc, katmanlar, analiz_bolgesi=None):
 
     texts = []
     try:
-        for entity in source_msp.query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_msp):
             value = _etiket_metni(entity).strip()
             # Grid labels may contain a prime suffix (for example 4'). Keep
             # these source annotations eligible for the closed-cycle symbol
@@ -3865,7 +3866,7 @@ def _tekrarlanan_acik_cizim_sembolleri(source_doc, katmanlar, analiz_bolgesi=Non
     region = tuple(float(value) for value in analiz_bolgesi) if analiz_bolgesi is not None else None
     k_label_anchors = []
     try:
-        for entity in source_doc.modelspace().query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_doc.modelspace()):
             if str(entity.dxf.get("layer", "")).upper() not in layers:
                 continue
             label = _etiket_metni(entity).strip()
@@ -6238,7 +6239,7 @@ def kirisleri_isle(
     source_beam_labels = []
     source_doc_for_labels = kaynak_doc if kaynak_doc is not None else doc
     try:
-        for entity in source_doc_for_labels.modelspace().query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_doc_for_labels.modelspace()):
             label_text = _etiket_metni(entity)
             match = _KZ_ETIKETI.search(label_text)
             point = _etiket_konumu(entity)

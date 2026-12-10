@@ -35,7 +35,7 @@ from pafta.bolge import (
     tasiyici_insert_var_mi,
 )
 from pafta.geometri import (
-    metin_wcs_noktasi,
+    metin_wcs_noktasi, metin_sorgusu, metin_tablosunu_ac, mtext_duz_metni,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
     segment_poligon_mesafesi,
 )
@@ -219,7 +219,7 @@ def _dikey_semantik_haritasi(source_doc):
     if source_doc is None:
         return headings
     code_pattern = re.compile(r'\b([A-Z]{1,5}\s*\d{1,5})\b')
-    for entity in source_doc.modelspace().query('TEXT MTEXT'):
+    for entity in metin_sorgusu(source_doc.modelspace()):
         text = entity.dxf.text if entity.dxftype() == 'TEXT' else entity.text
         normalized = ' '.join(str(text).upper().replace('\\P', ' ').split())
         if 'DETAY' not in normalized and 'DETAIL' not in normalized:
@@ -378,8 +378,8 @@ def _geometrik_perde_semantik_bagla(source_doc, candidates, region):
     texts = []
     pattern = re.compile(r"^([A-Z]{1,5}\s*\d{1,5})(?:\b|\s*\()")
     beam_tag = re.compile(r"^K(?:Z\s*)?-?\s*\d+(?:\b|\s*\()")
-    for entity in source_doc.modelspace().query("TEXT MTEXT"):
-        raw = entity.dxf.text if entity.dxftype() == "TEXT" else entity.plain_text()
+    for entity in metin_sorgusu(source_doc.modelspace()):
+        raw = entity.dxf.text if entity.dxftype() == "TEXT" else mtext_duz_metni(entity)
         normalized = " ".join(str(raw).upper().replace("\\P", " ").split())
         # Beam IDs near a shared vertical outline are competing nearby text,
         # not column/wall identity labels. Keep their source data available to
@@ -494,7 +494,7 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
     xmin, ymin, xmax, ymax = region if region is not None else (-math.inf, -math.inf, math.inf, math.inf)
     labels = []
     code_pattern = re.compile(r'([A-Z]{1,5}\s*\d{1,5})')
-    for entity in source_doc.modelspace().query('TEXT MTEXT'):
+    for entity in metin_sorgusu(source_doc.modelspace()):
         source_handle = str(getattr(entity, '_sca_annotation_source_handle', None) or entity.dxf.get('handle', ''))
         # A source annotation already linked to a beam axis is not a second,
         # competing vertical-element label merely because it lies near a
@@ -1545,6 +1545,15 @@ class KatPaftasi:
             self._dwg_tempdir.cleanup()
             self._dwg_tempdir = None
 
+    def _kaynak_metin_tablosunu_ac(self) -> None:
+        """Share the text scans of the source drawing, only when the analysis works on a copy of it.
+
+        When there is no separate copy the analysis document is its own source
+        and is modified by the engines; its texts are then read directly.
+        """
+        if getattr(self, "kaynak_doc", None) is not None and self.kaynak_doc is not self.doc:
+            metin_tablosunu_ac(self.kaynak_doc)
+
     def _onbellek_deposu(self) -> dict:
         """Working caches of this drawing's passes (pafta.onbellek); emptied by close()."""
         depo = getattr(self, "_onbellek", None)
@@ -2063,6 +2072,7 @@ class KatPaftasi:
 
     def _temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
+        self._kaynak_metin_tablosunu_ac()
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
         rapor = AnalizRaporu(
@@ -2291,6 +2301,7 @@ class KatPaftasi:
     def _aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
+        self._kaynak_metin_tablosunu_ac()
         self._ilerle("aks")
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)

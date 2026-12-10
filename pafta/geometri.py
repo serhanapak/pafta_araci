@@ -816,3 +816,84 @@ def ortak_sinir_kutusu(entity, geo):
     if kutu is None:
         kutu = geo.kutu[id(entity)] = bbox.extents([entity], fast=True)
     return kutu
+
+
+# --- Shared text table of the read-only source drawing (docs section 83.2) ---------------
+#
+# One analysis scans the source drawing's TEXT/MTEXT a dozen times (beam labels,
+# grid symbols, vertical-element tags, headings ...). The table keeps, for the
+# model space the caller registered, the entity lists of those scans and the
+# plain text of each MTEXT, so they are produced once. It is a cache of what the
+# same calls return anyway: every consumer keeps its own filters, text flavour
+# (raw or plain) and anchor rule. It lives in the analysis's cache store
+# (pafta.onbellek) and exists only for a drawing that the analysis does not
+# modify; any other model space is queried directly, as before.
+
+class _MetinTablosu:
+    __slots__ = ("msp", "sorgular", "duz", "canli")
+
+    def __init__(self, msp):
+        self.msp = msp
+        self.sorgular = {}     # query string -> tuple of entities, in model-space order
+        self.duz = {}          # id(MTEXT) -> plain text
+        self.canli = set()     # ids of the entities held by ``sorgular``
+
+
+def metin_tablosunu_ac(doc) -> None:
+    """Register ``doc``'s model space as read-only for this analysis (no effect outside one)."""
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if depo is None:
+        return
+    try:
+        msp = doc.modelspace()
+    except (AttributeError, TypeError):
+        return
+    depo[id(msp)] = _MetinTablosu(msp)
+
+
+def metin_tablosunu_kapat(doc) -> None:
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if depo:
+        depo.clear()
+
+
+def _metin_tablosu(msp):
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if not depo:
+        return None
+    tablo = depo.get(id(msp))
+    return tablo if tablo is not None and tablo.msp is msp else None
+
+
+def metin_sorgusu(msp, sorgu="TEXT MTEXT"):
+    """``msp.query(sorgu)`` for a text query; produced once for a registered model space."""
+    tablo = _metin_tablosu(msp)
+    if tablo is None:
+        return msp.query(sorgu)
+    sonuc = tablo.sorgular.get(sorgu)
+    if sonuc is None:
+        sonuc = tablo.sorgular[sorgu] = tuple(msp.query(sorgu))
+        tablo.canli.update(id(e) for e in sonuc)
+    return sonuc
+
+
+def mtext_duz_metni(entity, msp=None):
+    """``entity.plain_text()``; parsed once for an MTEXT of a registered model space."""
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if depo:
+        kimlik = id(entity)
+        for tablo in depo.values():
+            if kimlik in tablo.canli:
+                metin = tablo.duz.get(kimlik)
+                if metin is None:
+                    metin = tablo.duz[kimlik] = entity.plain_text()
+                return metin
+    return entity.plain_text()
