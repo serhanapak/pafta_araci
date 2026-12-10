@@ -112,3 +112,37 @@ def test_known_limit_a_plan_held_together_only_by_long_lines_comes_apart():
     _kutu, noktalar = ra._plan(doc2.modelspace(), random.Random(1), 0.0, 0.0, 0.25, kirisler_iki_yonde=True)
     sonuc2 = cizim_kumelerini_bul(doc2)
     assert len({sonuc2.kume_no(x, y) for x, y in noktalar}) == 1
+
+
+def _acikliklar(msp, baslik):
+    # Every opening has its own type code and its exact size: reads like ten column labels.
+    x = -40.0
+    for i, (w, h) in enumerate(((90, 80), (130, 150), (180, 260), (70, 45), (200, 260), (90, 210), (100, 220), (120, 140))):
+        x += 40.0   # closer than one cell: one drawing
+        msp.add_lwpolyline([(x, 0), (x + w, 0), (x + w, h), (x, h)], close=True, dxfattribs={"layer": "CAM"})
+        msp.add_text(f"P{i + 1} {w}/{h}", dxfattribs={"insert": (x, h + 15), "height": 10})
+        x += w
+    if baslik:
+        msp.add_text(baslik, dxfattribs={"insert": (0, -60), "height": 20})
+
+
+@pytest.mark.parametrize("baslik", ["ON GORUNUS", "ARKA GÖRÜNÜŞ ÖLÇEK : 1/50", "A-A KESITI", "SCHNITT B-B", "ALZADO NORTE"])
+def test_cluster_titled_as_elevation_or_section_states_no_scale(baslik):
+    doc = ezdxf.new("R2010")
+    _acikliklar(doc.modelspace(), baslik)
+    assert all(o.durum != "ONERI" for _k, o in kume_olcek_onerileri(doc))
+
+
+def test_known_open_untitled_openings_with_own_type_codes_still_suggest():
+    # Without a title nothing tells these from columns (docs section 69). Pinned, not accepted.
+    doc = ezdxf.new("R2010")
+    _acikliklar(doc.modelspace(), None)
+    assert any(o.durum == "ONERI" for _k, o in kume_olcek_onerileri(doc))
+
+
+def test_detail_and_plan_titles_keep_their_cluster_scale():
+    import random
+    for baslik in ("ZEMIN KAT KALIP PLANI", "KOLON DETAYLARI"):
+        doc = ezdxf.new("R2010")
+        ra._plan(doc.modelspace(), random.Random(3), 0.0, 0.0, 1.0, baslik=baslik, kirisler_iki_yonde=True)
+        assert any(o.durum == "ONERI" and o.cm_per_birim == 1.0 for _k, o in kume_olcek_onerileri(doc))
