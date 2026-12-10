@@ -537,7 +537,7 @@ def _blok_okuma_politikasi(turler):
     politika = _BLOK_OKUMA.get(turler)
     if politika is None:
         politika = _BLOK_OKUMA[turler] = _bg.Politika(
-            azami_derinlik=0, gorunmezleri_atla=False, kirpilmisi_atla=False, turler=turler)
+            azami_derinlik=0, gorunmezleri_atla=False, kirpilmisi_atla=False, turler=turler, kopyasiz=True)
     return politika
 
 

@@ -46,6 +46,10 @@ class Politika:
     referanslari_bildir: bool = False   # also yield a ``Kap`` for every reference met (inventories count them)
     turler: Optional[frozenset] = None  # only these entity types are copied and yielded (references are always
                                         # followed); None: everything. An engine that reads one type pays for one.
+    kopyasiz: bool = False              # hand over the DEFINITION entity with the accumulated matrix instead of a
+                                        # transformed copy (for engines that measure in block space and in WCS
+                                        # themselves). Below a clipped reference copies are still made: the clip
+                                        # class needs the transformed box.
 
 
 VARSAYILAN = Politika()
@@ -307,6 +311,9 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 yield Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
                 continue
             kaynak = getattr(cocuk, "source_of_copy", None) or cocuk
+            if politika.kopyasiz and not kirpmalar and tur != "ATTDEF":
+                yield Yaprak(cocuk, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali)
+                continue
             if tur == "ATTDEF":
                 # A constant definition is drawn with every reference (once per
                 # reference and cell: one physical label each); any other
