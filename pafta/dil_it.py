@@ -876,4 +876,8 @@ IT = {
         "L'unità è stata scelta automaticamente dalla geometria come {0}, ma le etichette dei pilastri indicano un'altra scala: {1} ({2} corrispondenze). Le misure potrebbero non concordare con le sezioni scritte; verificate con una quota nota.",
     'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
         "Le etichette dei pilastri indicano più di una scala di disegno in questa tavola. L'unità è stata scelta automaticamente dalla geometria come {0}; le parti disegnate in un'altra scala vengono misurate in modo errato. Selezionate una sola pianta come area di analisi.",
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Il candidato si trova in un disegno i cui titoli indicano solo sezioni o prospetti; non è stato confermato come trave della pianta. La geometria sorgente non è stata rimossa.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Il candidato si trova in una vista verticale (sezione o prospetto) le cui quote di livello sono poste ad altezze proporzionali ai loro valori; non è stato confermato come trave della pianta. La geometria sorgente non è stata rimossa.',
 }

@@ -329,7 +329,40 @@ def _etiketler(msp):
 def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     """Return the best-supported (scale, column layer) or why there is none."""
     msp = doc.modelspace()
-    return _kaynaklardan_oneri(list(_etiketler(msp)), list(_sekiller(msp)), lambda: _cizgi_sekilleri(msp))
+    oneri = _kaynaklardan_oneri(list(_etiketler(msp)), list(_sekiller(msp)), lambda: _cizgi_sekilleri(msp))
+    if oneri.durum == "ONERI":
+        try:
+            from pafta.cizim_baglam import dusey_gorunus_bolgeleri
+            oneri = _dusey_gorunus_destegini_dus(oneri, dusey_gorunus_bolgeleri(doc))
+        except Exception:  # noqa: BLE001 - context is extra caution; without it the decision stands
+            pass
+    return oneri
+
+
+def _dusey_gorunus_destegini_dus(oneri: EtiketOlcekOnerisi, bolgeler) -> EtiketOlcekOnerisi:
+    """Matches inside an elevation or section do not support a column scale.
+
+    An opening drawn in an elevation with its tag and size ("P9 90/80") is a
+    rectangle with a matching label, exactly like a column in plan; what
+    differs is the drawing it stands in (docs section 74). Such matches are
+    left out of the support and of the calibration references. Conflicts are
+    judged before this on all evidence, so this can only withhold a
+    suggestion, never produce one.
+    """
+    if oneri.durum != "ONERI" or not bolgeler or not oneri.eslesmeler:
+        return oneri
+    disarida = tuple(e for e in oneri.eslesmeler
+                     if not any(b.icinde((e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2) for b in bolgeler))
+    if len(disarida) == len(oneri.eslesmeler):
+        return oneri
+    kimlikler = set()
+    for e in disarida:
+        _boyut, kod = _etiket_anahtari(e)
+        kimlikler.add(kod or _konum(e))
+    if len(kimlikler) < MIN_ESLESME:
+        return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=len(kimlikler))
+    import dataclasses
+    return dataclasses.replace(oneri, eslesmeler=disarida, eslesme_adedi=len(disarida))
 
 
 def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOlcekOnerisi:
@@ -615,20 +648,6 @@ def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonRefer
     return refs
 
 
-# Title words of drawings that show no column sections in plan: elevations and
-# sections. Opening tags there ("P3 90/210") read like section labels (docs
-# section 69, family pencere_cok_tip). Same vocabulary as the title finder.
-_GORUNUS_KESIT_KELIMELERI = ("GORUNUS", "KESIT", "SECTION", "ALZADO", "SECCION", "SEZIONE", "SCHNITT", "COUPE")
-
-
-def _yalniz_gorunus_ya_da_kesit(kume) -> bool:
-    """Every title inside the cluster names an elevation or a section."""
-    from pafta.plan_bolge import _sade
-    if kume.tur != "DIGER" or not kume.basliklar:
-        return False
-    return all(any(k in _sade(metin) for k in _GORUNUS_KESIT_KELIMELERI) for metin, _tur in kume.basliklar)
-
-
 def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
     """(cluster, suggestion) for every drawing cluster that has label matches.
 
@@ -642,6 +661,8 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
     sonuc = kume_sonucu or cizim_kumelerini_bul(doc)
     if not sonuc.kumeler:
         return []
+    from pafta.cizim_baglam import dusey_gorunus_bolgeleri
+    bolgeler = dusey_gorunus_bolgeleri(doc, sonuc)
     etiketler, kapali, cizgi = {}, {}, {}
     for e in _etiketler(msp):
         etiketler.setdefault(sonuc.kume_no(e[0], e[1]), []).append(e)
@@ -661,9 +682,8 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
         if kume.no not in etiketler:
             continue
         oneri = _kaynaklardan_oneri(etiketler[kume.no], kapali.get(kume.no, []), lambda no=kume.no: cizgiler(no))
-        if oneri.durum == "ONERI" and _yalniz_gorunus_ya_da_kesit(kume):
-            # Withdrawn, never replaced: an elevation or section states no column scale.
-            oneri = EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=oneri.eslesme_adedi)
+        # Withdrawn, never replaced: an elevation or section states no column scale.
+        oneri = _dusey_gorunus_destegini_dus(oneri, bolgeler)
         if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:
             cikti.append((kume, oneri))
     return cikti

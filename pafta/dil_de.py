@@ -876,4 +876,8 @@ DE = {
         'Die Einheit wurde automatisch aus der Geometrie als {0} gewählt, die Stützenbeschriftungen zeigen jedoch einen anderen Maßstab: {1} ({2} Treffer). Die Maße stimmen möglicherweise nicht mit den beschrifteten Querschnitten überein; prüfen Sie sie an einem bekannten Maß.',
     'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
         'Die Stützenbeschriftungen zeigen auf diesem Blatt mehr als einen Zeichnungsmaßstab. Die Einheit wurde automatisch aus der Geometrie als {0} gewählt; in einem anderen Maßstab gezeichnete Teile werden falsch gemessen. Wählen Sie einen einzelnen Grundriss als Analysebereich.',
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Der Kandidat liegt in einer Zeichnung, deren Titel ausschließlich Schnitte oder Ansichten benennen; er wurde nicht als Balken des Grundrisses bestätigt. Die Quellgeometrie wurde nicht entfernt.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Der Kandidat liegt in einer vertikalen Darstellung (Schnitt oder Ansicht), deren Höhenkoten proportional zu ihren Werten stehen; er wurde nicht als Balken des Grundrisses bestätigt. Die Quellgeometrie wurde nicht entfernt.',
 }

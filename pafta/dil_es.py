@@ -876,4 +876,8 @@ ES = {
         'La unidad se eligió automáticamente a partir de la geometría como {0}, pero las etiquetas de los pilares indican otra escala: {1} ({2} coincidencias). Las medidas pueden no coincidir con las secciones escritas; compruébelo con una cota conocida.',
     'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
         'Las etiquetas de los pilares indican más de una escala de dibujo en este plano. La unidad se eligió automáticamente a partir de la geometría como {0}; las partes dibujadas a otra escala se miden mal. Seleccione una sola planta como zona de análisis.',
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'El candidato está dentro de un dibujo cuyos títulos solo nombran secciones o alzados; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'El candidato está dentro de una vista vertical (sección o alzado) cuyas cotas de nivel se sitúan a alturas proporcionales a sus valores; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
 }

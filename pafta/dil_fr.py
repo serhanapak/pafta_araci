@@ -876,4 +876,8 @@ FR = {
         "L'unité a été choisie automatiquement d'après la géométrie : {0}, mais les étiquettes des poteaux indiquent une autre échelle : {1} ({2} correspondances). Les dimensions peuvent ne pas concorder avec les sections écrites ; vérifiez avec une cote connue.",
     'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
         "Les étiquettes des poteaux indiquent plusieurs échelles de dessin sur cette feuille. L'unité a été choisie automatiquement d'après la géométrie : {0} ; les parties dessinées à une autre échelle sont mal mesurées. Sélectionnez un seul plan comme zone d'analyse.",
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        "Le candidat se trouve dans un dessin dont tous les titres désignent une coupe ou une élévation ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        "Le candidat se trouve dans une vue verticale (coupe ou élévation) dont les cotes de niveau sont placées à des hauteurs proportionnelles à leurs valeurs ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
 }

@@ -5436,6 +5436,50 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
     return result
 
 
+def _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc):
+    """Vertical-view boxes of the analysed drawing and of the whole source sheet (docs section 74)."""
+    from pafta.cizim_baglam import dusey_gorunus_bolgeleri
+    bolgeler = []
+    belgeler = [getattr(msp, "doc", None)]
+    kaynak = getattr(kaynak_doc, "_doc", kaynak_doc)
+    if kaynak is not None and kaynak is not belgeler[0]:
+        belgeler.append(kaynak)
+    for belge in belgeler:
+        if belge is None:
+            continue
+        try:
+            bolgeler.extend(dusey_gorunus_bolgeleri(belge))
+        except Exception:  # noqa: BLE001 - context only lowers confidence; without it nothing changes
+            continue
+    return bolgeler
+
+
+def _dusey_gorunus_baglam_kaniti(candidate, bolgeler):
+    """The candidate lies wholly inside an elevation or section drawing.
+
+    Column stubs in a beam elevation are two short parallel lines a member
+    width apart, exactly like a short beam in plan (docs section 59, 74).
+    Length says nothing; the drawing they stand in does. Both ends and the
+    middle must be inside the same box.
+    """
+    try:
+        p, q = candidate.get("geometri", ())
+        noktalar = ((p[0], p[1]), (q[0], q[1]), ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
+    except (TypeError, ValueError, IndexError):
+        return None
+    for b in bolgeler:
+        if all(b.icinde(x, y) for x, y in noktalar):
+            return {
+                "durum": "DUSEY_GORUNUS_ICINDE",
+                "kanit": b.kanit,
+                "bolge_wcs": [b.xmin, b.ymin, b.xmax, b.ymax],
+                "kot_deger_adedi": b.deger_adedi,
+                "algorithm_prediction_is_ground_truth": False,
+                "gerekce": (_m("Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.") if b.kanit == "BASLIK" else _m("Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.")),
+            }
+    return None
+
+
 def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tolerance, source_handle, olcek_modeli=None, support_centers=None, kaynak_doc=None, en_buyuk_eleman_genisligi=None):
     """Attach source-context evidence and retain ambiguous non-beam geometry."""
     source_index = _baglamsal_kaynak_indeksi(
@@ -5446,9 +5490,28 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
         candidates, source_index, support_centers or (), selected_layers,
     )
     junctions_by_candidate = _kiris_kirise_baglanti_kanitlari(candidates, msp, tolerance)
+    dusey_bolgeler = _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc) if candidates else []
     demote = []
     for candidate in candidates:
         if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI":
+            continue
+        dusey = _dusey_gorunus_baglam_kaniti(candidate, dusey_bolgeler) if dusey_bolgeler else None
+        if dusey and candidate.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") not in (
+                "KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI"):
+            # A beam with its own matched tag keeps its class, as in the
+            # repeated-line rule: the context lowers confidence in untagged
+            # geometry only.
+            candidate.setdefault("kanitlar", {})["dusey_gorunus_baglami"] = dusey
+            candidate["geometri_turu"] = "KESIT_CIZIMI_GEOMETRISI_BELIRSIZ"
+            candidate["baglamsal_sinif"] = "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL"
+            candidate["baglamsal_gerekce"] = dusey["gerekce"]
+            candidate["siniflandirma_belirsizlik_gerekcesi"] = dusey["gerekce"]
+            candidate["ana_plan_kirisi_adayi"] = False
+            candidate["fiziksel_tur"] = "BELIRSIZ"
+            candidate["fiziksel_kiris_dogrulandi"] = False
+            candidate["algorithm_prediction_is_ground_truth"] = False
+            candidate["guven"] = "BELIRSIZ"
+            demote.append(candidate)
             continue
         section_evidence = section_context.get(id(candidate))
         if section_evidence:
