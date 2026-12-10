@@ -72,7 +72,9 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
             discard(child, "ic_ice_insert_kirpma_belirsiz", chain)
             continue
         sx, sy = float(child.dxf.get("xscale", 1)), float(child.dxf.get("yscale", 1))
-        if not all(math.isfinite(v) and abs(v) >= 1e-12 for v in (sx, sy)):
+        # The virtual child already carries its parents' transformation, so the
+        # shared rule sees the accumulated matrix (pafta.donusum).
+        if not _referans_olcegi_gecerli(child, ref.doc):
             discard(child, "ic_ice_insert_olcegi_gecersiz", chain)
             continue
         nested_non_uniform = non_uniform or not math.isclose(abs(sx), abs(sy), rel_tol=1e-9)
@@ -83,6 +85,17 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
             _yapraklari_ac(nested, layer, (*chain, handle), nested_non_uniform,
                            (*name_stack, name), out, skipped, discard, depth + 1,
                            annotation_out=annotation_out, iptal_kontrol=iptal_kontrol, geo=geo)
+
+
+def _referans_olcegi_gecerli(ref, doc) -> bool:
+    """Shared validity rule (pafta.donusum) for a real or virtual reference."""
+    from pafta import donusum
+
+    try:
+        blok = (doc or ref.doc).blocks.get(ref.dxf.name)
+        return donusum.donusum_durumu(ref.matrix44(), donusum.blok_icerik_kutusu(blok)) == donusum.GECERLI
+    except Exception:  # noqa: BLE001 - unreadable: not usable
+        return False
 
 
 def _iptal_kontrol_et(iptal_kontrol):
@@ -520,7 +533,7 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             add(entity, target.modelspace())
             continue
         xs, ys = entity.dxf.get("xscale", 1), entity.dxf.get("yscale", 1)
-        if not all(math.isfinite(v) and abs(v) >= 1e-6 for v in (xs, ys)):
+        if not _referans_olcegi_gecerli(entity, doc):
             discard(entity, "gecersiz_insert")
             continue
         from ezdxf.xclip import XClip

@@ -13,6 +13,7 @@ from pafta.ortak import (
     merkez,
 )
 from pafta.dil import _m, _mf
+from pafta.donusum import referans_gecerli
 
 
 class KolonOlcuDurumu(str, Enum):
@@ -1023,7 +1024,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
 
         xs = ins.dxf.get("xscale", 1.0)
         ys = ins.dxf.get("yscale", 1.0)
-        if abs(xs) < 1e-6 or abs(ys) < 1e-6:
+        if not referans_gecerli(ins):
             sonuc.sifir_olcek_sayisi += 1
             sonuc.bulgular.append(
                 Bulgu(

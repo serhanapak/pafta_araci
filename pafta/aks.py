@@ -21,6 +21,7 @@ from pafta.ortak import (
     YAZI_H,
 )
 from pafta.dil import _m, _mf
+from pafta.donusum import referans_gecerli as _referans_gecerli
 
 
 @dataclass
@@ -981,7 +982,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             warning("AKS_INSERT_BLOK_BULUNAMADI", _m("Aks içerebilecek INSERT bloğu bulunamadı."), ins.dxf.handle, blok=ins.dxf.name)
             continue
         scales = (ins.dxf.get("xscale", 1), ins.dxf.get("yscale", 1), ins.dxf.get("zscale", 1))
-        if not all(math.isfinite(v) and abs(v) >= 1e-6 for v in scales):
+        if not _referans_gecerli(ins):
             warning(
                 "AKS_INSERT_DONUSUMU_GECERSIZ",
                 _m("Aks içerebilecek INSERT geçersiz veya sıfıra yakın ölçek nedeniyle okunmadı."),

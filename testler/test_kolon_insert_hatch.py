@@ -53,7 +53,7 @@ def test_coklu_sinir_ve_sifir_olcek():
     hatch.paths.add_polyline_path([(10, 10), (20, 10), (20, 20), (10, 20)], is_closed=True)
     doc.modelspace().add_blockref("B", (0, 0))
     ins = doc.modelspace().add_blockref("B", (1000, 0))
-    ins.dxf.xscale = 1e-7
+    ins.dxf.__dict__["xscale"] = 1e-20      # below the resolution of its position (pafta.donusum); 1e-7 is a valid sliver
     result = _sonuc(doc)
     assert result.kolonlar == []
     assert result.sifir_olcek_sayisi == 1
@@ -426,7 +426,7 @@ def test_dizide_sifira_yakin_olcek_ve_egik_hatch_reddedilir():
     ins = doc.modelspace().add_blockref("B", (0, 0), dxfattribs={
         "row_count": 2, "column_count": 3, "row_spacing": 500, "column_spacing": 500,
     })
-    ins.dxf.xscale = 1e-7
+    ins.dxf.__dict__["xscale"] = 1e-20      # below the resolution of its position (pafta.donusum); 1e-7 is a valid sliver
     result = _sonuc(doc)
     assert not result.kolonlar
     assert result.sifir_olcek_sayisi == 1

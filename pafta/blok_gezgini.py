@@ -28,6 +28,8 @@ from typing import Iterator, Optional
 
 from ezdxf.math import Matrix44, Vec3
 
+from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu
+
 BIRIM = Matrix44()
 
 
@@ -35,7 +37,6 @@ BIRIM = Matrix44()
 class Politika:
     """Rules applied at every nesting level (one place instead of ten)."""
     azami_derinlik: int = 16            # nested references below the top one
-    olcek_alt_siniri: float = 1e-12     # |scale| below this (any axis) is not a usable reference
     tekduzelik_payi: float = 1e-9       # relative tolerance of "uniform" for the accumulated matrix
     gorunmezleri_atla: bool = True      # entities with the invisible flag (group 60) are not drawn
     kirpilmisi_atla: bool = True        # XCLIP is not applied: a clipped reference is reported, not read
@@ -132,12 +133,12 @@ def _kirpilmis(ref):
         return None
 
 
-def _olcek_gecerli(ref, alt_sinir: float) -> bool:
+def _olcek_sonlu(ref) -> bool:
     try:
         degerler = [float(ref.dxf.get(ad, 1.0)) for ad in ("xscale", "yscale", "zscale")]
     except (TypeError, ValueError):
         return False
-    return all(math.isfinite(v) and abs(v) >= alt_sinir for v in degerler)
+    return all(math.isfinite(v) for v in degerler)
 
 
 def blok_yapraklari(ref, politika: Politika = VARSAYILAN, *, ust_katman: Optional[str] = None,
@@ -193,7 +194,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     if derinlik > politika.azami_derinlik or ad in ad_yigini:
         yield atla("dongu_veya_derinlik")
         return
-    if not _olcek_gecerli(ref, politika.olcek_alt_siniri):
+    if not _olcek_sonlu(ref):
         yield atla("olcek_gecersiz")
         return
     if politika.kirpilmisi_atla:
@@ -217,11 +218,13 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         yield atla("minsert_izgarasi_cok_buyuk")
         return
     yeni_zincir = (*zincir, kimlik)
+    icerik = blok_icerik_kutusu(blok)
     for hucre, yerel in hucreler:
         m = yerel @ ust_matris
         tekduze, aynali, kullanilir = matris_ozeti(m, politika.tekduzelik_payi)
         yol = (*yerlesim, hucre)
-        if not kullanilir:
+        # One rule at every level, on the ACCUMULATED matrix (pafta.donusum).
+        if not kullanilir or donusum_durumu(m, icerik) != GECERLI:
             yield Atlanan("INSERT", "olcek_gecersiz", katman, kimlik, zincir, yol)
             continue
         yield from _etiketler(ref, hucre, yerel, hucreler[0][1], ust_matris, katman, yeni_zincir, yol,

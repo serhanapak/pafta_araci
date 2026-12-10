@@ -26,6 +26,7 @@ from pafta.geometri import (
 from pafta.ortak import katmandakiler, merkez
 from pafta.dil import _m, _mf
 from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
+from pafta.donusum import referans_gecerli as _referans_gecerli
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 # TBDY 2018 7.6.1.2: perde, uzun kenarının kalınlığa oranı "en az altı" olan
@@ -670,7 +671,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
         except (AttributeError, KeyError, TypeError):
             continue
         scale = (float(insert.dxf.get("xscale", 1.0)), float(insert.dxf.get("yscale", 1.0)), float(insert.dxf.get("zscale", 1.0)))
-        if not all(math.isfinite(value) and abs(value) >= 1e-12 for value in scale):
+        if not all(math.isfinite(value) for value in scale) or not _referans_gecerli(insert):
             sonuc.bulgular.append(Bulgu("PERDE_INSERT_GECERSIZ", "UYARI", _m("Ortak katman geometrisi geçersiz INSERT ölçeği nedeniyle değerlendirilmedi"), handle=insert.dxf.handle))
             continue
         if XClip(insert).has_clipping_path:
@@ -1403,7 +1404,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             check_cancel()
         if not block_relevant(insert.dxf.name, insert.dxf.layer):
             continue
-        if not math.isfinite(insert.dxf.get("xscale", 1.0)) or not math.isfinite(insert.dxf.get("yscale", 1.0)) or abs(insert.dxf.get("xscale", 1.0)) < 1e-6 or abs(insert.dxf.get("yscale", 1.0)) < 1e-6:
+        if not _referans_gecerli(insert):
             sonuc.bulgular.append(Bulgu("PERDE_INSERT_GECERSIZ", "UYARI", _m("Sıfır veya geçersiz ölçekli INSERT perde geometrisine dönüştürülmedi"), handle=insert.dxf.handle))
             continue
         from ezdxf.xclip import XClip

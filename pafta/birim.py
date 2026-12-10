@@ -6,6 +6,7 @@ from pafta.geometri import dikdortgen_kenar_olculeri
 from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
 from pafta.yonetmelik import YonetmelikProfili, profil_al
 from pafta.dil import _m, _mf
+from pafta.donusum import referans_gecerli as _referans_gecerli
 
 CM_KARSILIGI = {"mm": 0.1, "cm": 1.0, "m": 100.0}
 BASLIK = {4: "mm", 5: "cm", 6: "m"}
@@ -269,7 +270,7 @@ def _birim_kanitlari(msp, katmanlar=None):
     for ins in msp.query("INSERT"):
         xs = ins.dxf.get("xscale", 1.0)
         ys = ins.dxf.get("yscale", 1.0)
-        if not all(math.isfinite(v) and abs(v) >= 1e-6 for v in (xs, ys)):
+        if not _referans_gecerli(ins):
             continue
         block = msp.doc.blocks.get(ins.dxf.name)
         if block is None:

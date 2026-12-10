@@ -273,7 +273,7 @@ BULGULAR = [
     (b4_minsert_tasiyici_karari, "TUTARSIZLIK", (3, False)),
     (b5_minsert_kume_murekkebi, "GERCEK_HATA", 30.0),
     (b6_derinlik_sinirlari_ayni_degil, "TUTARSIZLIK", (1, 0)),
-    (b7_olcek_esigi_ust_ve_ic, "TUTARSIZLIK", False),
+    (b7_olcek_esigi_ust_ve_ic, "DUZELTILDI", None),
     (b8_esit_olmayan_olcekte_kaynak_kimligi, "DESTEKLENMEYEN", {None}),
     (b9_envanterde_minsert_hucre_kimligi, "TUTARSIZLIK", 1),
     (b10_blok_icindeki_etiket_olcegi, "DESTEKLENMEYEN", "YETERSIZ"),

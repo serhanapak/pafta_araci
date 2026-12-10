@@ -163,7 +163,7 @@ def test_hicbir_sey_sessiz_dusmez():
     kirpik = msp.add_blockref("B", (0, 0))
     XClip(kirpik).set_block_clipping_path([(0, 0), (1, 1)])
     kucuk = msp.add_blockref("B", (0, 0))
-    kucuk.dxf.__dict__["xscale"] = 1e-20     # ezdxf's attribute validator replaces such a value; a file can hold it
+    kucuk.dxf.__dict__["xscale"] = 0.0       # singular (ezdxf replaces such a value on creation; a file can hold it)
     msp.add_blockref("D", (0, 0))
     msp.add_blockref("B", (0, 0), dxfattribs={"invisible": 1})
     msp.add_line((0, 0), (1, 1), dxfattribs={"invisible": 1})
