@@ -615,6 +615,20 @@ def kalibrasyon_referanslari(oneri: EtiketOlcekOnerisi) -> list[KalibrasyonRefer
     return refs
 
 
+# Title words of drawings that show no column sections in plan: elevations and
+# sections. Opening tags there ("P3 90/210") read like section labels (docs
+# section 69, family pencere_cok_tip). Same vocabulary as the title finder.
+_GORUNUS_KESIT_KELIMELERI = ("GORUNUS", "KESIT", "SECTION", "ALZADO", "SECCION", "SEZIONE", "SCHNITT", "COUPE")
+
+
+def _yalniz_gorunus_ya_da_kesit(kume) -> bool:
+    """Every title inside the cluster names an elevation or a section."""
+    from pafta.plan_bolge import _sade
+    if kume.tur != "DIGER" or not kume.basliklar:
+        return False
+    return all(any(k in _sade(metin) for k in _GORUNUS_KESIT_KELIMELERI) for metin, _tur in kume.basliklar)
+
+
 def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
     """(cluster, suggestion) for every drawing cluster that has label matches.
 
@@ -647,6 +661,9 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
         if kume.no not in etiketler:
             continue
         oneri = _kaynaklardan_oneri(etiketler[kume.no], kapali.get(kume.no, []), lambda no=kume.no: cizgiler(no))
+        if oneri.durum == "ONERI" and _yalniz_gorunus_ya_da_kesit(kume):
+            # Withdrawn, never replaced: an elevation or section states no column scale.
+            oneri = EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=oneri.eslesme_adedi)
         if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:
             cikti.append((kume, oneri))
     return cikti
