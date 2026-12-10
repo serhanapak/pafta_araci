@@ -113,8 +113,11 @@ def _kutu_al(e, cache, geo):
     return ezbbox.extents([e], fast=True, cache=cache)
 
 
-def _parcalar(e, cache, butce, derinlik=0, geo=None):
-    """Line pieces (or single points) that stand for an entity's ink."""
+def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
+    """Line pieces (or single points) that stand for an entity's ink.
+
+    ``ust``: the reference whose expansion produced ``e`` (None at the top).
+    """
     t = e.dxftype()
     try:
         if t == "LINE":
@@ -142,11 +145,15 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None):
             yield (p.x, p.y), (p.x + uzunluk * yon[0], p.y + uzunluk * yon[1])
         elif t == "INSERT":
             if derinlik < 4 and butce[0] > 0:
+                if e.mcount > 1:
+                    # Every cell of an array is ink, not only the first one.
+                    yield from _dizi_parcalari(e, cache, butce, derinlik, geo, ust)
+                    return
                 for v in blok_olaylari(e, geo):
                     butce[0] -= 1
                     if butce[0] <= 0:
                         break
-                    yield from _parcalar(v, cache, butce, derinlik + 1, geo)
+                    yield from _parcalar(v, cache, butce, derinlik + 1, geo, e)
             else:
                 b = _kutu_al(e, cache, geo)
                 if b.has_data:
@@ -164,6 +171,35 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None):
                 yield from _kutu_parcalari(b)
     except Exception:  # noqa: BLE001 - an unreadable entity is no ink
         return
+
+
+def _dizi_parcalari(e, cache, butce, derinlik, geo, ust):
+    """Ink of all cells of a MINSERT.
+
+    At the top level the cells are ezdxf's own single references. Inside a
+    block the cell spacing scales with the parents, which ezdxf does not apply
+    to the transformed reference: the cells are placed from the definition with
+    the parent's matrix (pafta.blok_gezgini), exactly as the region builder does.
+    """
+    kaynak = getattr(e, "source_of_copy", None)
+    if ust is None or kaynak is None:
+        for hucre in e.multi_insert():
+            for v in blok_olaylari(hucre, geo):
+                butce[0] -= 1
+                if butce[0] <= 0:
+                    return
+                yield from _parcalar(v, cache, butce, derinlik + 1, geo, hucre)
+        return
+    from pafta import blok_gezgini as bg
+
+    politika = bg.Politika(azami_derinlik=3 - derinlik, gorunmezleri_atla=False, kirpilmisi_atla=False)
+    for olay in bg._referans(kaynak, str(e.dxf.get("layer", "0")), ust.matrix44(), (), (), (), 0, politika):
+        if not isinstance(olay, bg.Yaprak):
+            continue
+        butce[0] -= 1
+        if butce[0] <= 0:
+            return
+        yield from _parcalar(olay.nesne, cache, butce, 4, geo, None)
 
 
 def cizim_parcalari(doc):

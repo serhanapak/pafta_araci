@@ -96,7 +96,7 @@ def _entity_occurrences(doc):
     layer. A virtual entity with no reliable source child mapping is explicitly
     marked as such rather than inventing an identity.
     """
-    from pafta.bolge import EkMetinliKaynakBelge
+    from pafta.bolge import AZAMI_INSERT_DERINLIGI, EkMetinliKaynakBelge
 
     try:
         # The annotation view adds WCS lookup copies of existing block texts.
@@ -119,7 +119,9 @@ def _entity_occurrences(doc):
             yield entity, layer, handle, list(chain), "SOURCE_ENTITY"
             return
         yield entity, layer, handle, list(chain), "INSERT_CONTAINER"
-        if depth >= 8:
+        # The same nesting limit as the region builder: the inventory must not
+        # stop (silently) at a depth the analysis still reads.
+        if depth >= AZAMI_INSERT_DERINLIGI:
             return
         try:
             block_name = str(entity.dxf.name)

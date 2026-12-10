@@ -154,13 +154,14 @@ def test_envanterde_yeni_gezgin_hucreleri_ayirir():
     assert len(eski) == 1 and len(yeni) == 3
 
 
-def test_envanterde_derinlik_dokuz_seviyede_yalniz_yeni_gezgin_okur():
+def test_envanterde_derinlik_on_seviyede_ikisi_de_okur():
+    """The inventory stopped silently at eight levels until 2026-12-11; it now has the region builder's limit."""
     doc = ezdxf.new()
     doc.blocks.new("B0").add_line((0, 0), (7, 0))
     for i in range(1, 10):
         doc.blocks.new(f"B{i}").add_blockref(f"B{i - 1}", (0, 0))
     doc.modelspace().add_blockref("B9", (0, 0))
-    assert sum(1 for e, *_ in profil._entity_occurrences(doc) if e.dxftype() == "LINE") == 0
+    assert sum(1 for e, *_ in profil._entity_occurrences(doc) if e.dxftype() == "LINE") == 1
     assert sum(1 for _ in bg.envanter_bicimi(doc)) == 1
 
 
@@ -181,20 +182,30 @@ def _parca_esit(eski, yeni):
 
 
 def test_kume_murekkebi_desteklenen_girdide_ayni():
-    """No MINSERT (the old reader takes its first cell only) and depth <= 3 (its limit is 4)."""
+    """Depth <= 3 (the ink reader's limit is 4); half of the drawings hold a top-level MINSERT."""
     rng = random.Random(84004)
     for _ in range(150):
-        doc, _ref = _rastgele_cizim(rng)
+        doc, _ref = _rastgele_cizim(rng, minsert_ust=rng.random() < 0.5)
         assert _parca_esit(_parcalar(cizim_kume.cizim_parcalari(doc)), _parcalar(bg.kume_murekkebi(doc)))
 
 
-def test_kume_murekkebi_coklu_yerlesimde_yalniz_yeni_gezgin_tam():
+def test_kume_murekkebi_coklu_yerlesimde_ikisi_de_tam():
+    """The ink reader took the first cell only until 2026-12-11."""
     doc = ezdxf.new()
     doc.blocks.new("B").add_lwpolyline([(0, 0), (30, 0), (30, 30), (0, 30)], close=True)
     doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"column_count": 3, "column_spacing": 500, "row_count": 1})
     eski, yeni = cizim_kume.cizim_parcalari(doc), bg.kume_murekkebi(doc)
-    assert max(eski[0::4] + eski[2::4]) == 30.0          # first cell only
-    assert max(yeni[0::4] + yeni[2::4]) == 1030.0 and len(yeni) == 3 * len(eski)
+    assert max(eski[0::4] + eski[2::4]) == 1030.0 == max(yeni[0::4] + yeni[2::4]) and len(yeni) == len(eski)
+
+
+def test_kume_murekkebi_ic_ice_dizi_ust_blokla_olceklenir():
+    """A 1x3 array (spacing 10) inside a block inserted at scale 2: ink reaches x = 40 + 2."""
+    doc = ezdxf.new()
+    doc.blocks.new("B").add_line((0, 0), (1, 0))
+    doc.blocks.new("A").add_blockref("B", (0, 0), dxfattribs={"column_count": 3, "column_spacing": 10, "row_count": 1})
+    doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"xscale": 2, "yscale": 2, "zscale": 2})
+    eski, yeni = cizim_kume.cizim_parcalari(doc), bg.kume_murekkebi(doc)
+    assert sorted(eski[0::4]) == [0.0, 20.0, 40.0] == sorted(yeni[0::4]) and max(eski[2::4]) == 42.0
 
 
 # ---- consumer 4: container decision ------------------------------------------------------
