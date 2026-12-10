@@ -1480,14 +1480,17 @@ class KatPaftasi:
                     if kaynak_geneli:
                         hata.args = (hata.args[0] + _m(" Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor."),)
                 else:
-                    if self.analiz_bolgesi is None:
+                    # Whole drawing, also when declared as one plan (the interface's
+                    # whole-drawing analysis); never inside a user-selected region.
+                    if self.analiz_bolgesi is None or self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
                         try:
                             from pafta.etiket_olcek import kume_olcek_onerileri
+                            kume_belgesi = getattr(self.kaynak_doc, "_doc", self.kaynak_doc) or self.doc
                             hata.kume_olcek_onerileri = [
                                 {"bolge": (kume.xmin, kume.ymin, kume.xmax, kume.ymax), "tur": kume.tur,
                                  "cm_per_birim": o.cm_per_birim, "olcek": o.olcek_metni,
                                  "kolon_katmani": o.kolon_katmani, "eslesme_adedi": o.eslesme_adedi}
-                                for kume, o in kume_olcek_onerileri(self.doc) if o.durum == "ONERI"]
+                                for kume, o in kume_olcek_onerileri(kume_belgesi) if o.durum == "ONERI"]
                         except Exception:  # noqa: BLE001 - a hint must never hide the stop
                             hata.kume_olcek_onerileri = []
                     ipucu = self._pafta_turu_ipucu()

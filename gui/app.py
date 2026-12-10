@@ -2036,11 +2036,14 @@ class MainWindow(QMainWindow):
                     self._set_cluster_choices(clusters[:5])
                 for k in clusters[:5]:
                     corners = "({0:.6g}, {1:.6g}) – ({2:.6g}, {3:.6g})".format(*k["bolge"])
-                    self._append_result_row(_t("Drawing region"), _t("Scale stated by labels"), "INFO", "", _tf(
+                    olcek = k["olcek"] or f"{k['cm_per_birim']:g} cm"
+                    # The scale is in the narrow Result column too: the details cell is elided.
+                    self._append_result_row(_t("Drawing region"), _tf("Region · {0} · {1} matches", olcek, k["eslesme_adedi"]),
+                                            _t("Scale stated by labels"), "", _tf(
                         "No scale could be suggested for the whole sheet. In this drawing region the column labels "
                         "indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis "
                         "region and run the analysis again; the suggestion applies to that region only. "
-                        "Region corners: {3}", k["olcek"] or f"{k['cm_per_birim']:g} cm", k["kolon_katmani"],
+                        "Region corners: {3}", olcek, k["kolon_katmani"],
                         k["eslesme_adedi"], corners))
             if suggestion is not None:
                 self.results_dock.show()

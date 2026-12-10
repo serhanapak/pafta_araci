@@ -55,3 +55,18 @@ def test_selected_cluster_region_is_analysed_with_its_scale(tmp_path, monkeypatc
             k["bolge"][0] <= x <= k["bolge"][2] and k["bolge"][1] <= y <= k["bolge"][3] for x, y in c["noktalar"]))
         dikey = sum((sonuc.dikey_sinif_sayilari or {}).values())
         assert dikey == beklenen, (k, sonuc.dikey_sinif_sayilari)
+
+
+def test_whole_drawing_declared_as_one_plan_also_reports_clusters(tmp_path, monkeypatch):
+    # The interface's whole-drawing analysis passes this declaration.
+    yol, _cizimler = _karisik_sahne(tmp_path, monkeypatch)
+    with pytest.raises(BirimBelirsizHatasi) as bilgi:
+        KatPaftasi(str(yol), kapsam_onayli=True)
+    assert len(bilgi.value.kume_olcek_onerileri) == 2
+
+
+def test_selected_region_reports_no_clusters(tmp_path, monkeypatch):
+    yol, _cizimler = _karisik_sahne(tmp_path, monkeypatch)
+    with pytest.raises(BirimBelirsizHatasi) as bilgi:
+        KatPaftasi(str(yol), analiz_bolgesi=(-1.0, -1.0, 100.0, 100.0))
+    assert bilgi.value.kume_olcek_onerileri == []
