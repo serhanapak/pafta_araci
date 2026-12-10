@@ -1,6 +1,7 @@
 import math
 import statistics
 from dataclasses import dataclass
+from pafta import blok_gezgini as _bg
 from pafta.hata import Bulgu
 from pafta.geometri import dikdortgen_kenar_olculeri
 from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
@@ -237,6 +238,11 @@ def _ayni_fiziksel_geometri(a, b):
     )
 
 
+_BLOK_TARAMASI = _bg.Politika(azami_derinlik=0, gorunmezleri_atla=False, kirpilmisi_atla=False,
+                              turler=frozenset({"HATCH"}))
+_BIRIM_MATRIS = _bg.BIRIM
+
+
 def _birim_kanitlari(msp, katmanlar=None):
     """Her geçerli ölçümü konumu ve bilinebilen kaynak türüyle topla."""
     kat = {k.upper() for k in katmanlar} if katmanlar else None
@@ -268,33 +274,22 @@ def _birim_kanitlari(msp, katmanlar=None):
             cx = -center.x if extrusion == (0, 0, -1) else center.x
             kanitlar.append(_BirimKaniti(2.0 * radius, "circle",
                 ((cx, center.y), (cx + radius, center.y)), "model"))
+    # Block hatches come from the shared walker: one rule for transform
+    # validity, layer inheritance, array cells and clipping. Only the
+    # reference's own block is read (a nested block is not independent
+    # evidence here). A clipped reference (XCLIP) shows only what lies inside
+    # its boundary: geometry that is not certainly visible (wholly outside,
+    # crossing the boundary, or a boundary that cannot be resolved) is no
+    # evidence of the drawing unit.
     for ins in msp.query("INSERT"):
-        xs = ins.dxf.get("xscale", 1.0)
-        ys = ins.dxf.get("yscale", 1.0)
-        if not _referans_gecerli(ins):
-            continue
-        block = msp.doc.blocks.get(ins.dxf.name)
-        if block is None:
-            continue
-        # A clipped reference (XCLIP) shows only what lies inside its boundary.
-        # Geometry that is not certainly visible is no evidence of the drawing
-        # unit: wholly outside, crossing the boundary, or a boundary that
-        # cannot be resolved (pafta.kirpma) all leave the evidence out.
-        kirpma_durumu, kirpma_cokgeni = kirpma.kirpma_siniri(ins)
-        if kirpma_durumu == kirpma.COZULEMEDI:
-            continue
-        for yerlesim in ins.multi_insert() if ins.mcount > 1 else (ins,):
-            matrix = yerlesim.matrix44()
-            for hatch in block.query("HATCH"):
-                if kat is not None and _insert_etkin_katman(hatch, ins).upper() not in kat:
-                    continue
-                olcu = _hatch_kolon_olculeri(hatch, matrix)
-                if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
-                    if kirpma_cokgeni is not None:
-                        xs, ys = [p[0] for p in olcu[0]], [p[1] for p in olcu[0]]
-                        if kirpma.kutu_durumu((min(xs), min(ys), max(xs), max(ys)), kirpma_cokgeni) != kirpma.ICERIDE:
-                            continue
-                    kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
+        for olay in _bg.blok_yapraklari(ins, _BLOK_TARAMASI):
+            if not isinstance(olay, _bg.Yaprak) or (kat is not None and olay.katman.upper() not in kat):
+                continue
+            if olay.kirpma is not None and olay.kirpma != kirpma.ICERIDE:
+                continue
+            olcu = _hatch_kolon_olculeri(olay.nesne, _BIRIM_MATRIS)
+            if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
+                kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
     # A region or container-flattened document holds block HATCHes as
     # modelspace copies already in WCS. They keep the conservative "insert"
     # provenance: one block is not several independent drawing sources.

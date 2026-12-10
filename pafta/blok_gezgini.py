@@ -44,6 +44,8 @@ class Politika:
     azami_hucre: int = 1_000_000        # MINSERT cells of one reference; more is reported, not expanded
     azami_yaprak: int = 20_000_000      # leaves of one walk; the walk stops with a report when exceeded
     referanslari_bildir: bool = False   # also yield a ``Kap`` for every reference met (inventories count them)
+    turler: Optional[frozenset] = None  # only these entity types are copied and yielded (references are always
+                                        # followed); None: everything. An engine that reads one type pays for one.
 
 
 VARSAYILAN = Politika()
@@ -297,6 +299,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
             if tur == "INSERT":
                 yield from _referans(cocuk, cocuk_katmani, m, yeni_zincir, yol, (*ad_yigini, ad),
                                      derinlik + 1, politika, kirpmalar)
+                continue
+            if politika.turler is not None and tur not in politika.turler:
                 continue
             cocuk_kimligi = _handle(cocuk)
             if politika.gorunmezleri_atla and int(cocuk.dxf.get("invisible", 0) or 0):
