@@ -872,4 +872,8 @@ DE = {
         "TBDY (Türkische Erdbebenvorschrift für Gebäude)",
     "EN 1998-1":
         "EN 1998-1 (Eurocode 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'Die Einheit wurde automatisch aus der Geometrie als {0} gewählt, die Stützenbeschriftungen zeigen jedoch einen anderen Maßstab: {1} ({2} Treffer). Die Maße stimmen möglicherweise nicht mit den beschrifteten Querschnitten überein; prüfen Sie sie an einem bekannten Maß.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'Die Stützenbeschriftungen zeigen auf diesem Blatt mehr als einen Zeichnungsmaßstab. Die Einheit wurde automatisch aus der Geometrie als {0} gewählt; in einem anderen Maßstab gezeichnete Teile werden falsch gemessen. Wählen Sie einen einzelnen Grundriss als Analysebereich.',
 }

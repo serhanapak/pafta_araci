@@ -872,4 +872,8 @@ FR = {
         "TBDY (Règlement parasismique turc des bâtiments)",
     "EN 1998-1":
         "EN 1998-1 (Eurocode 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        "L'unité a été choisie automatiquement d'après la géométrie : {0}, mais les étiquettes des poteaux indiquent une autre échelle : {1} ({2} correspondances). Les dimensions peuvent ne pas concorder avec les sections écrites ; vérifiez avec une cote connue.",
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        "Les étiquettes des poteaux indiquent plusieurs échelles de dessin sur cette feuille. L'unité a été choisie automatiquement d'après la géométrie : {0} ; les parties dessinées à une autre échelle sont mal mesurées. Sélectionnez un seul plan comme zone d'analyse.",
 }

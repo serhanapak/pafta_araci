@@ -871,4 +871,8 @@ EN = {
         "TBDY (Turkish Building Earthquake Code)",
     "EN 1998-1":
         "EN 1998-1 (Eurocode 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'The unit was chosen automatically from geometry as {0}, but the column labels indicate a different scale: {1} ({2} matches). Sizes may not agree with the written sections; check against a dimension you know.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'The column labels show more than one drawing scale on this sheet. The unit was chosen automatically from geometry as {0}; parts drawn at another scale are measured wrongly. Select a single plan as the analysis region.',
 }
