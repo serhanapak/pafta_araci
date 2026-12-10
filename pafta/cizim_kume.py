@@ -113,7 +113,7 @@ def _kutu_al(e, cache, geo):
     return ezbbox.extents([e], fast=True, cache=cache)
 
 
-def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
+def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None, kirpma_bakildi=False):
     """Line pieces (or single points) that stand for an entity's ink.
 
     ``ust``: the reference whose expansion produced ``e`` (None at the top).
@@ -144,6 +144,19 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
                     p, yon = ocs.to_wcs(p), ocs.to_wcs(yon)
             yield (p.x, p.y), (p.x + uzunluk * yon[0], p.y + uzunluk * yon[1])
         elif t == "INSERT":
+            if derinlik == 0 and not kirpma_bakildi and not _kirpma_yok(e):
+                # A clipped reference draws only what lies inside its boundary:
+                # ink that is certainly outside is not on the sheet. Ink that
+                # crosses the boundary is kept whole, and an unresolvable
+                # boundary keeps everything (clusters may only grow from it).
+                from pafta import kirpma
+                durum, cokgen = kirpma.kirpma_siniri(e)
+                for a, b in _parcalar(e, cache, butce, 0, geo, ust, True):
+                    if cokgen is not None and kirpma.kutu_durumu(
+                            (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), cokgen) == kirpma.DISARIDA:
+                        continue
+                    yield a, b
+                return
             if derinlik < 4 and butce[0] > 0:
                 if e.mcount > 1:
                     # Every cell of an array is ink, not only the first one.
@@ -171,6 +184,14 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
                 yield from _kutu_parcalari(b)
     except Exception:  # noqa: BLE001 - an unreadable entity is no ink
         return
+
+
+def _kirpma_yok(ref) -> bool:
+    """Cheap test for the common case: the reference carries no extension dictionary at all."""
+    try:
+        return not ref.has_extension_dict
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _dizi_parcalari(e, cache, butce, derinlik, geo, ust):

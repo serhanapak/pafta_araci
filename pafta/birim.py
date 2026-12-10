@@ -7,6 +7,7 @@ from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
 from pafta.yonetmelik import YonetmelikProfili, profil_al
 from pafta.dil import _m, _mf
 from pafta.donusum import referans_gecerli as _referans_gecerli
+from pafta import kirpma
 
 CM_KARSILIGI = {"mm": 0.1, "cm": 1.0, "m": 100.0}
 BASLIK = {4: "mm", 5: "cm", 6: "m"}
@@ -275,6 +276,13 @@ def _birim_kanitlari(msp, katmanlar=None):
         block = msp.doc.blocks.get(ins.dxf.name)
         if block is None:
             continue
+        # A clipped reference (XCLIP) shows only what lies inside its boundary.
+        # Geometry that is not certainly visible is no evidence of the drawing
+        # unit: wholly outside, crossing the boundary, or a boundary that
+        # cannot be resolved (pafta.kirpma) all leave the evidence out.
+        kirpma_durumu, kirpma_cokgeni = kirpma.kirpma_siniri(ins)
+        if kirpma_durumu == kirpma.COZULEMEDI:
+            continue
         for yerlesim in ins.multi_insert() if ins.mcount > 1 else (ins,):
             matrix = yerlesim.matrix44()
             for hatch in block.query("HATCH"):
@@ -282,6 +290,10 @@ def _birim_kanitlari(msp, katmanlar=None):
                     continue
                 olcu = _hatch_kolon_olculeri(hatch, matrix)
                 if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
+                    if kirpma_cokgeni is not None:
+                        xs, ys = [p[0] for p in olcu[0]], [p[1] for p in olcu[0]]
+                        if kirpma.kutu_durumu((min(xs), min(ys), max(xs), max(ys)), kirpma_cokgeni) != kirpma.ICERIDE:
+                            continue
                     kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
     # A region or container-flattened document holds block HATCHes as
     # modelspace copies already in WCS. They keep the conservative "insert"

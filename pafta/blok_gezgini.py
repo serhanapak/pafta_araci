@@ -389,3 +389,80 @@ def tasiyici_ayak_izleri(ref, kolon_katmanlari, politika: Politika = VARSAYILAN)
     return _kolon_ayak_izi_sayisi([o.nesne for o in blok_yapraklari(ref, politika)
                                    if isinstance(o, Yaprak) and o.tur not in ("ATTRIB", "ATTDEF")
                                    and o.katman.upper() in kolon])
+
+
+# --- Engine adapters (docs section 85.5): what one engine takes from a reference ----------
+
+def tuketici_girdisi(ref, turler, katmanlar=None, *, tek_seviye=True, politika: Politika = VARSAYILAN):
+    """(taken, reported) for an engine that reads entity types ``turler`` on ``katmanlar``.
+
+    ``tek_seviye``: the engine opens only the reference's own block; matching
+    geometry further down is *reported* (the engines raise a "nested INSERT not
+    resolved" finding for it), never taken. Everything the walker skipped is
+    reported as well, so nothing the engine would want disappears silently.
+    """
+    secili = None if katmanlar is None else {str(k).upper() for k in katmanlar}
+    alinan, bildirilen = [], []
+    for olay in blok_yapraklari(ref, politika):
+        if isinstance(olay, Atlanan):
+            bildirilen.append(olay)
+            continue
+        if olay.tur not in turler or (secili is not None and olay.katman.upper() not in secili):
+            continue
+        (bildirilen if tek_seviye and len(olay.zincir) > 1 else alinan).append(olay)
+    return alinan, bildirilen
+
+
+def kolon_girdisi(ref, katmanlar, politika: Politika = VARSAYILAN):
+    """Column engine: hatches and outlines of the reference's own block, per cell."""
+    return tuketici_girdisi(ref, ("HATCH", "LWPOLYLINE", "LINE", "CIRCLE"), katmanlar, politika=politika)
+
+
+def perde_girdisi(ref, katmanlar, politika: Politika = VARSAYILAN):
+    """Wall engine: closed outlines and hatches of the reference's own block."""
+    return tuketici_girdisi(ref, ("LWPOLYLINE", "HATCH"), katmanlar, politika=politika)
+
+
+def birim_girdisi(ref, katmanlar, politika: Politika = VARSAYILAN):
+    """Unit evidence: column hatches of the reference's own block, per cell."""
+    return tuketici_girdisi(ref, ("HATCH",), katmanlar, politika=politika)
+
+
+def kiris_girdisi(ref, katmanlar, politika: Politika = VARSAYILAN):
+    """Beam engine: its source geometry at any depth (today it is only reported, with its chain)."""
+    return tuketici_girdisi(ref, ("LINE", "LWPOLYLINE", "POLYLINE", "HATCH"), katmanlar, tek_seviye=False,
+                            politika=politika)
+
+
+def aks_girdisi(ref, katmanlar, politika: Politika = VARSAYILAN):
+    """Axis reader: lines on the axis layers at any depth."""
+    return tuketici_girdisi(ref, ("LINE",), katmanlar, tek_seviye=False, politika=politika)
+
+
+def duzlestirilmis_kopya(doc, politika: Politika = VARSAYILAN):
+    """A new drawing holding every leaf of ``doc`` as a model-space entity in WCS
+    (for comparing an engine on block input with the same engine on walker output).
+    Returns (drawing, {new handle: Yaprak})."""
+    import ezdxf
+
+    hedef = ezdxf.new(doc.dxfversion)
+    for ad in ("$INSUNITS", "$MEASUREMENT"):
+        if ad in doc.header:
+            hedef.header[ad] = doc.header[ad]
+    for katman in doc.layers:
+        if katman.dxf.name not in hedef.layers:
+            hedef.layers.add(katman.dxf.name)
+    msp, kaynak = hedef.modelspace(), {}
+    for olay in modelspace_yapraklari(doc, politika):
+        if not isinstance(olay, Yaprak):
+            continue
+        kopya = olay.nesne.copy() if not olay.zincir else olay.nesne
+        if olay.tur in ("ATTRIB",):
+            kopya = etiket_metni(kopya)
+        kopya.dxf.layer = olay.katman
+        try:
+            msp.add_foreign_entity(kopya, copy=False)
+        except Exception:  # noqa: BLE001
+            continue
+        kaynak[kopya.dxf.handle] = olay
+    return hedef, kaynak

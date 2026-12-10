@@ -130,3 +130,66 @@ def test_kirpma_kapaliysa_hepsi_sayilir(tmp_path):
     doc, _refs, _c = _plan([IC, KISMI, DIS], kapali=True)
     rapor = _analiz(doc, tmp_path)
     assert rapor.kolon_sayisi == 7 and not _kodlar(rapor)
+
+
+# ---- the same rule in the other consumers (docs section 85.4) ------------------------------
+
+def _tarama_blogu(sinir=None, ters=False, **ref):
+    doc = ezdxf.new()
+    h = doc.blocks.new("B").add_hatch(dxfattribs={"layer": "KOLON"})
+    h.paths.add_polyline_path([(0, 0), (40, 0), (40, 60), (0, 60)], is_closed=True)
+    r = doc.modelspace().add_blockref("B", (1000, 500), dxfattribs={"layer": "KOLON", **ref})
+    if sinir is not None:
+        XClip(r).set_block_clipping_path(sinir)
+        if ters:
+            XClip(r).invert_clipping_path(ignore_acad_compatibility=True)
+    return doc
+
+
+@pytest.mark.parametrize("sinir, ters, beklenen", [
+    (None, False, 1), (IC, False, 1), (KISMI, False, 0), (DIS, False, 0), (IC, True, 0),
+])
+def test_birim_kaniti_yalniz_kesin_gorunen_blok_geometrisinden(sinir, ters, beklenen):
+    from pafta import birim
+    doc = _tarama_blogu(sinir, ters)
+    assert len(birim._birim_kanitlari(doc.modelspace(), ["KOLON"])) == beklenen
+
+
+def test_birim_kaniti_kirpilmis_dizide_uretilmez_kirpmasiz_dizide_uretilir():
+    from pafta import birim
+    dizi = {"column_count": 3, "column_spacing": 500, "row_count": 1}
+    assert len(birim._birim_kanitlari(_tarama_blogu(None, **dizi).modelspace(), ["KOLON"])) == 3
+    assert len(birim._birim_kanitlari(_tarama_blogu(IC, **dizi).modelspace(), ["KOLON"])) == 0
+
+
+def test_birim_karari_kirpilip_gizlenen_kolonlardan_etkilenmez():
+    """Six visible 40x60 cm columns decide the unit; twenty clipped-away 4x6 ones must not vote."""
+    from pafta import birim
+
+    def kur(gizli):
+        doc = ezdxf.new()
+        b = doc.blocks.new("B")
+        b.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_polyline_path([(0, 0), (40, 0), (40, 60), (0, 60)], is_closed=True)
+        k = doc.blocks.new("K")
+        k.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_polyline_path([(0, 0), (4, 0), (4, 6), (0, 6)], is_closed=True)
+        for i in range(6):
+            doc.modelspace().add_blockref("B", (i * 500, 0), dxfattribs={"layer": "KOLON"})
+        for i in range(20 if gizli else 0):
+            XClip(doc.modelspace().add_blockref("K", (i * 50, 2000), dxfattribs={"layer": "KOLON"})).set_block_clipping_path(DIS)
+        return [round(x.olcu, 6) for x in birim._birim_kanitlari(doc.modelspace(), ["KOLON"])]
+    assert kur(True) == kur(False) and len(kur(True)) == 6
+
+
+def test_kume_murekkebi_kirpma_disini_saymaz():
+    from pafta import cizim_kume
+    doc = ezdxf.new()
+    b = doc.blocks.new("B")
+    b.add_line((0, 0), (10, 0))
+    b.add_line((5000, 0), (5010, 0))
+    ref = doc.modelspace().add_blockref("B", (0, 0))
+    tam = list(cizim_kume.cizim_parcalari(doc))
+    XClip(ref).set_block_clipping_path([(-10, -10), (100, 100)])
+    kirpik = list(cizim_kume.cizim_parcalari(doc))
+    assert max(tam[0::4]) == 5000.0 and max(kirpik[0::4] + kirpik[2::4]) == 10.0
+    XClip(ref).invert_clipping_path(ignore_acad_compatibility=True)
+    assert list(cizim_kume.cizim_parcalari(doc)) == tam          # unresolved: nothing is dropped
