@@ -3635,3 +3635,40 @@ Araç: `esit_kos.py` (tam rapor JSON özeti) + `/usr/bin/time -l` (tepe bellek) 
 Bu 11 paftada `ab3b985` (bütün davranış değiştiren commit'ler dahil) raporu `e79aceb` raporuyla da AYNIDIR: görünmez nesne, kırpma, ölçek kuralı, bölge kurucu düzeltmeleri bu paftaların sonucunu değiştirmedi. Bu, 128 pafta karşılaştırmasının yerine geçmez (§85.8 adım 2–6 bekliyor); 11 pafta bu değişikliklerin dokunduğu durumları içermiyor olabilir.
 
 G02'nin tepe belleği koşudan koşuya 1.857–2.164 MB arasında değişti; bellek kazancı iddiası için dönüşümlü çok turlu ölçüm gerekir. Performans hedeflerine ulaşılmadı (G02 tek analiz 62–71 s).
+
+## §87 128 pafta doğrulaması, gezginin dört tüketiciye bağlanması, iki gerçek hata (2026-12-11)
+
+### 87.1 128 pafta, tam mod (`e79aceb` ↔ `ab3b985`)
+
+128 kaydın 127'si aynı, hata yok, kaynak dosyaların SHA-256 değeri değişmedi. Tek fark G09: 526 görünmez nesnenin dışlandığını bildiren bir uyarı. Aynı pafta ara commit'lerde koşturuldu: `c46f4b5` raporu eski motorla bayt eşit, `d157ea6` raporu yeni uçla bayt eşit; fark görünmez nesne kararından gelir. Aynalı koordinat, kırpma, ölçek kuralı ve bölge kurucu commit'leri 128 paftanın raporunda fark üretmedi.
+
+Regresyon kaydı sayıları ve özetleri tutar. G09'da eleman sayıları aynı kalırken bölge profili kümeleri ve kiriş adaylarının bölge önerisi değişti; bu yüzden 127 paftanın TAM raporu iki motorla üretilip alan alan karşılaştırıldı: 125 bayt eşit, G09 (yukarıdaki), P036 (87.3).
+
+### 87.2 Ölçek kuralında yanlış dışlama (gerçek hata, düzeltildi)
+
+Eski ve yeni envanter okuyucusu 127 paftada karşılaştırıldı. G09'da yeni okuyucu 125 blok referansını `olcek_gecersiz` diye dışlıyordu. Neden: blok yalnız çocuk referanslardan oluşuyor, yerleşim noktaları tek doğru üzerinde ve aralarında 5e-14 yayılım var (0,2 büyüklüğündeki koordinatlarda). Kural bu yayılımı “içeriğin uzandığı yön” saydı; 1789 konumunda bu yön çözünürlük altında kaldığı için referans geçersiz sayıldı. Düzeltme: bir yön ancak bloğun KENDİ koordinatlarında aynı 12 bit payını aşıyorsa yön sayılır. Düzeltmeden sonra 127 paftanın hepsinde iki okuyucu aynı sayıları verir; hiçbir referans ölçek nedeniyle dışlanmaz. Bu hata `7012e42`'den beri vardı; motorların rapor sayılarına yansımadığı için 128 koşusunda görünmedi.
+
+### 87.3 Koşudan koşuya değişen sıra (gerçek hata, düzeltildi)
+
+P036'da perde katmanı oylamasında iki katman eşit oy alıyor; sıraları aynı motorla koşudan koşuya değişti. Neden: katman adları bir kümeden okunuyordu, küme sırası dize karmasına bağlı. `perde_etiket` ve `kiris_etiket` artık eşit oyda ada göre sıralar. Test altı farklı karma tohumuyla alt süreçte koşar; düzeltmesiz kodda kırılır.
+
+### 87.4 Gezginin bağlanan tüketicileri
+
+| Tüketici | Bağlantı | Eski/yeni ölçümü |
+|---|---|---|
+| Kaynak envanteri | `blok_gezgini.ortak_olaylar` (kaynak tablosunda paylaşılır) | 300 rastgele çizim + 127 gerçek pafta: sayılar aynı |
+| Bölge kurucu | üst düzey referans hücreleri gezgin olaylarından | mevcut bölge testleri + 127 pafta |
+| Küme geometrisi | aynı olaylar; her düzeyde kırpma | iç içe kırpma testi + 127 pafta |
+| Birim kanıtı | tür süzgeçli gezgin (yalnız tarama kopyalanır) | 600 rastgele çizim eski döngüyle aynı + 127 pafta |
+
+Eklenenler: referans olayı (`Kap`), yaprakta kırpma sınıfı, eşit olmayan ölçekte dairenin tam elipsi, tür süzgeci. b9 (dizi hücresi kimliği) çözüldü: `placement_chain` ve `clip_state` yalnız dizi ya da kırpma varsa kayda eklenir; öbür kayıtların biçimi değişmez.
+
+`ab3b985` ↔ `434fc65`, 127 pafta tam rapor: 120 bayt eşit; G11, P037, G07, G15, G05, G04'te yalnız envanter koordinatlarının son basamağı farklı (birikimli matris ile ezdxf'in adım adım dönüşümü); P036 yalnız 87.3. Eleman, sınıf, sayı farkı yok.
+
+### 87.5 Kiriş eşleştirme fonksiyonunun bölünmesi
+
+§83.5 adım 0–6 uygulandı (adım 7 yapılmadı). Altın kayıt 3.000 tohumlu sentetik girdi; her adımda fark 0. Gerçek paftada: birleşik uç 127 paftada bölme öncesi uçla aynı (yukarıdaki karşılaştırmanın içinde). Kapsam notu: özgün fonksiyonun 24 satırına hiçbir altın girdi ulaşmıyor. Bildirilen, DEĞİŞTİRİLMEYEN gözlemler: `_eslestirme_labels_for_layer` sayısal olmayan etiket yüksekliğinde `ValueError` fırlatır (öbür okuyucular etiketi atlar); sonlu olmayan koordinat `math.floor` hatası verir; ölçüm anahtarı `kirs_eslestirme_s` yazım hatalı.
+
+### 87.6 Süre
+
+128 tam mod: önceki kayıt 1.040 s (tek tek), bugün dört pafta birden 306 s. Bu kazanç paralellikten gelir. Paralel koşuların pafta süreleri ölçüm DEĞİLDİR. Gezgin bağlantısının tek pafta süresine etkisi ölçülmedi; yalıtılmış dönüşümlü ölçüm bekliyor.
