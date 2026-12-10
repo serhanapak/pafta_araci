@@ -193,3 +193,22 @@ def test_kume_murekkebi_kirpma_disini_saymaz():
     assert max(tam[0::4]) == 5000.0 and max(kirpik[0::4] + kirpik[2::4]) == 10.0
     XClip(ref).invert_clipping_path(ignore_acad_compatibility=True)
     assert list(cizim_kume.cizim_parcalari(doc)) == tam          # unresolved: nothing is dropped
+
+
+def test_kume_murekkebi_ic_ice_kirpilmis_referansta_disarida_kalan_sayilmaz():
+    """Nested clipped reference (was read whole): ink certainly outside the boundary is not on the sheet."""
+    import ezdxf
+    from ezdxf.xclip import XClip
+    from pafta.cizim_kume import cizim_parcalari
+
+    doc = ezdxf.new()
+    b = doc.blocks.new("B")
+    b.add_line((0, 0), (10, 0))
+    b.add_line((90, 0), (110, 0))        # crosses the boundary: kept whole
+    b.add_line((500, 0), (510, 0))       # outside
+    dis = doc.blocks.new("DIS")
+    XClip(dis.add_blockref("B", (0, 0))).set_block_clipping_path([(-10, -10), (100, 100)])
+    doc.modelspace().add_blockref("DIS", (0, 1000), dxfattribs={"rotation": 90, "xscale": 2, "yscale": 2, "zscale": 2})
+    duz = list(cizim_parcalari(doc))
+    parcalar = sorted((round(duz[i]), round(duz[i + 1]), round(duz[i + 2]), round(duz[i + 3])) for i in range(0, len(duz), 4))
+    assert parcalar == [(0, 1000, 0, 1020), (0, 1180, 0, 1220)]
