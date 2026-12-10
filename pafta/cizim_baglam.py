@@ -47,6 +47,11 @@ KOT_EN_AZ_ACIKLAMA_PAYI = 0.7
 # untitled plan through panel edges must not lend the plan its title
 # (measured on a real sheet, docs section 74).
 BASLIK_INCE_UZUN_PARCA_HUCRE = 8.0
+# A plan title standing inside the box of a drawing, or within this many cells
+# of it, may belong to it even when the title's own cell is not connected to
+# the drawing (measured on a real sheet: a plan joined to a section, its own
+# title a few cells away). Such a drawing is not "only elevations/sections".
+BASLIK_PLAN_YAKINLIK_HUCRE = 3.0
 # Pairs tried per cluster when looking for the line.
 _CIFT_SINIRI = 4000
 # Elevation/section words of the title finder (pafta.plan_bolge vocabulary).
@@ -162,8 +167,16 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None) -> list[
            (k.tur == "DIGER" and any(any(w in _sade_guvenli(m) for w in GORUNUS_KESIT_KELIMELERI) for m, _t in k.basliklar))
            for k in sonuc.kumeler):
         ince = cizim_kumelerini_bul(doc, hucre=sonuc.hucre, uzun_parca=BASLIK_INCE_UZUN_PARCA_HUCRE)
+        try:
+            from pafta.plan_bolge import _basliklar
+            plan_basliklari = [(x, y) for x, y, _h, _metin, tur in _basliklar(msp) if tur not in (None, "DIGER")]
+        except Exception:  # noqa: BLE001
+            plan_basliklari = []
+        yakin = BASLIK_PLAN_YAKINLIK_HUCRE * sonuc.hucre
         for kume in ince.kumeler:
-            if yalniz_gorunus_ya_da_kesit(kume):
+            if yalniz_gorunus_ya_da_kesit(kume) and not any(
+                    kume.xmin - yakin <= x <= kume.xmax + yakin and kume.ymin - yakin <= y <= kume.ymax + yakin
+                    for x, y in plan_basliklari):
                 bolgeler.append(DuseyGorunusBolgesi(kume.xmin, kume.ymin, kume.xmax, kume.ymax, "BASLIK"))
     # LEVELS: marks grouped by drawing cluster; the box is what lies between the marks.
     kume_kotlari: dict[int, list] = {}

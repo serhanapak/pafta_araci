@@ -208,3 +208,15 @@ def test_plan_turned_on_the_sheet_with_slab_levels_has_no_ladder(aci):
     for e in msp:
         e.transform(m)
     assert [b for b in dusey_gorunus_bolgeleri(doc) if b.kanit == "KOT"] == []
+
+
+def test_plan_title_beside_a_drawing_joined_to_a_section_keeps_the_suggestion(monkeypatch):
+    # Real sheet (docs section 74): a plan joined to a titled elevation, the plan's own
+    # title standing apart below it. The drawing is then not "only elevations".
+    monkeypatch.setattr(ra, "YAZI", 20.0)
+    doc, kutu, noktalar, _son = _plan_ve_bitisik_gorunus("ON GORUNUS")
+    doc.modelspace().add_text("ZEMIN KAT KALIP PLANI (1/50)",
+                              dxfattribs={"insert": (kutu[0], kutu[1] - 200.0), "height": 40, "layer": "BASLIK"})
+    oneri = etiket_olcek_onerisi(doc)
+    assert oneri.durum == "ONERI" and oneri.cm_per_birim == 1.0 and oneri.kolon_katmani == "KOLON"
+    assert oneri.eslesme_adedi == len(noktalar)
