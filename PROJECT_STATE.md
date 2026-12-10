@@ -189,12 +189,21 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Ayrıntı ve sayılar tekni
 - Bellek (G02 profili): tepe anındaki Python belleğinin 394 MB'ı kiriş motorunda yazı kontrol noktalarının üçlü listesiydi; düz `double` dizisine alındı. Sekiz gerçek paftada rapor JSON'u bit bit aynı; tepe RSS G02'de 2.156 → 2.030 MB, P073'te 1.925 → 1.884 MB, öbürlerinde değişmedi. Kalan büyük kalem ezdxf belgesi (≈ 640 MB) ve yazı tipi tabloları (≈ 200 MB).
 - Yan bulgu: çıktı DXF'i aynı kodun iki koşusu arasında bayt bayt aynı değil (zaman damgası, GUID, bazen nesne tablosu sırası); karşılaştırma ölçütü rapor JSON'udur.
 
+**Çizim bağlamı: düşey görünüş kanıtı (2026-12-11; teknik denetim §74; deney dalında, sürümde değil):**
+- Girdi proje sahibinin görsel incelemesidir (bağımsız uzman doğrulaması DEĞİL): G01'deki üç aday kiriş açılımındaki kolon parçaları; G16'daki şekiller cephe pencereleri; G12'nin öneri veren kümesi ağırlıklı görünüş/kesit. Yerel regresyon beklentisi olarak işlendi (özel, Git dışı): 13/13 geçiyor.
+- `pafta/cizim_baglam.py`: paftada kesit/cephe içeren kutular iki kanıttan bulunur; katman adı ve eleman kodu kullanılmaz. (1) Çizimin tanınan bütün başlıkları kesit/görünüş adı ve yakınında plan başlığı yok. (2) En az beş farklı kot değeri, değeriyle orantılı yükseklikte tek doğruda (döndürülmüş görünüş dahil).
+- Ölçek: eşleşmesi düşey görünüş içinde olan öneri, bu görünüşler çıkarılarak yeniden karar verilir; aynı ölçek çıkmazsa geri çekilir (yalnız geri çekebilir). Kiriş: etiketi eşleşmemiş ve tümüyle kutu içinde olan aday kat planı kirişi olarak doğrulanmaz; uzunluk sınırı yok. Başka çizim de içeren kümede sunulan bölge kümenin tamamı değil, ölçeği gösteren şekillerin çevresidir (G12).
+- Yerel deney dalı ucu `e7b0871` (tam pytest 2879 passed / 4 deselected); ölçüm dalı `aday/olcek-ve-kume` ucu `71d4617`. Gerçek pafta kayıt tabanı `sonuclar_v31_aday.jsonl`.
+- 128 pafta tam hat (v28 → v31): 126/127 kayıt birebir aynı; tek fark G01 (güvenilir kiriş 157 → 115, kolon/perde aynı). Ölçek kararı hiçbir paftada değişmedi. Süre +%9.
+- Kural üç kez gerçek pafta ölçümüyle düzeltildi (sentetik testler her seferinde geçiyordu): G07'de doğru öneri geri çekilmişti, G06'da 12 plan kirişi merdiven kotları yüzünden tutulmuştu. Hafif (kaynak çizim) ölçüm bunları göstermedi; ölçek kararı da artık tam hat üzerinden karşılaştırılır.
+- Açık: hiçbir bağlam kanıtı olmayan başlıksız görünüş (`pencere_cok_tip` ailesi hâlâ 1.000/1.000 yanlış); yalnız dört kotu ya da tek yanında kotu olan görünüş; G01'de düşen 42 adayın 39'u tek tek doğrulanmadı; kümeleme kiriş aşamasında yeniden hesaplanıyor (süre).
+
 **Geliştirme öncelik listesi (proje sahibi, 2026-12-10; ilk sekiz madde mühendislik kalitesi için kritik):**
 
 | # | Başlık | Durum (2026-12-10 gece) |
 |---|---|---|
-| 1 | Birim ve ölçek tespiti | Sürüyor: aday kural ve risk denetimi hazır (§68–§69); sürüme alınması tam 128 pafta koşusu ve arayüz metni bekliyor |
-| 2 | Kiriş motoru (paralel, eğik, kısa çift, nervür/kaset, tekrarlı çizgi) | SCA-004 proje sahibinin G01 kararını bekliyor; P001 nervür kirişleri açık |
+| 1 | Birim ve ölçek tespiti | Sürüyor: aday kural ve risk denetimi hazır (§68–§69); düşey görünüş kanıtı eklendi, 128 paftada ölçek kararı değişmedi (§74); bağlamsız başlıksız görünüş açık; sürüme alınması proje sahibi kararı bekliyor |
+| 2 | Kiriş motoru (paralel, eğik, kısa çift, nervür/kaset, tekrarlı çizgi) | SCA-004: G01 görsel incelemesi geldi; kesit/görünüş içindeki etiketsiz aday artık doğrulanmıyor, uzunluk sınırı yok (§74, deney dalı); zincir kuralının (§61) gerçek pafta karşılaştırması hâlâ yapılmadı; P001 nervür kirişleri açık |
 | 3 | Kolon ve perde doğruluğu | Perde §60–§63 sürümde; perde için GT yok; 5,994–5,999 bandı mühendis geri bildirimini bekliyor |
 | 4 | Pafta ve analiz bölgesi tespiti | Kümeleme yazıldı (§70); küme önerileri birim durmasına, CLI'a ve arayüze bilgi olarak bağlandı, 128 paftada tam hat ölçüldü (§71, deney dalı `6aaf42e`); tek tıkla bölge seçimi yok |
 | 5 | Performans | Birim ön elemesi sürümde; kiriş motoru ve düşey ilişkilendirme darboğazları açık |

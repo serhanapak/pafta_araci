@@ -2852,3 +2852,63 @@ Yani ölçüt başlık sayısını sayıyordu, plan sayısını değil; gerçek 
 
 Sınır düştükçe planlar kendi içinde parçalanıyor ve öneri veremiyor. Yanlış öneri üretmediği hâlde ayar DEĞİŞTİRİLMEDİ: kazanç yalnız ölçülen paftalara göre ayar yapmak olurdu, kayıp sentetikte ölçülü ve büyük. Yan yana planları ayırmak için çizgi uzunluğu yerine başka bir kanıt (ör. küme içindeki başlıkların konumu) gerekir; yapılmadı.
 
+
+## §74 Çizim bağlamı: düşey görünüş (kesit/cephe) kanıtı — ölçek ve kiriş (2026-12-11; deney dalı)
+
+**Girdi: proje sahibinin görsel incelemesi.** Üç pafta için yerelde üretilen görsellere proje sahibi baktı. Bu, bağımsız uzman mühendis doğrulaması DEĞİLDİR; yerel regresyon beklentisi olarak işlendi (özel kayıt ve denetim betiği Git dışında).
+
+| Pafta | Konu | Görsel inceleme sonucu |
+|---|---|---|
+| G01 | SCA-004 | İşaretlenen üç aday kat planı kirişi değil: betonarme kiriş donatı açılımındaki kolon parçaları (koparma çizgileri, donatı, kat kotları, kolon etiketleri arasında) |
+| G16 | Ölçek | İşaretlenen şekiller kolon değil: mimari cephe görünüşündeki bodrum pencereleri (kod + en/boy yazısıyla) |
+| G12 | Küme | Öneri veren karışık küme ağırlıklı olarak mimari görünüş ve kesit içeriyor |
+
+Proje sahibinin kısıtları: bütün kısa kirişleri reddeden uzunluk sınırı yok; yalnız bir harfe, katman adına ya da etiket tekrarına dayalı çözüm yok; uluslararası kolon/perde adları korunur.
+
+**Ortak kök neden.** Kat planındaki kısa kiriş ile kiriş açılımındaki kolon parçası aynı geometridir (eleman genişliğinde iki kısa paralel çizgi); plandaki kolon ile cephedeki pencere de aynıdır (etiketi ölçüsüne uyan dikdörtgen). Ayıran şey şeklin kendisi değil, içinde durduğu çizimdir.
+
+**Yöntem (`pafta/cizim_baglam.py`).** Paftada düşey görünüş (kesit ya da cephe) içeren kutular iki bağımsız kanıttan bulunur; katman adı ve eleman kodu kullanılmaz:
+
+1. **Başlık:** çizim kümesinin tanınan bütün başlıkları kesit ya da görünüş adıdır (TR/EN/DE/FR/IT/ES sözcükleri). Eşleme, pafta daha ince bölünerek yapılır (yalnız 8 hücreden kısa parçalar birleştirir); böylece pano kenarıyla plana yapışmış bir kesit, başlığını plana vermez. Kutusunun içinde ya da üç hücre yakınında plan başlığı bulunan çizim “yalnız kesit/görünüş” sayılmaz.
+2. **Kot merdiveni:** en az beş farklı kot değeri, değeriyle orantılı yükseklikte tek bir yükselen doğru üzerindedir (plan kotları dağınıktır; görünüşte kot, kâğıttaki yüksekliktir). Koşullar: en az 2 m değer aralığı, en az on yazı yüksekliği açıklık, 0,25 yazı yüksekliği tolerans, doğrunun kapladığı alandaki kot yazılarının en az %70'ini açıklaması. Kutu, kotların arasında kalan alandır. Kotlar ayrıca kendi yazı yönlerinin çerçevesinde de okunur: paftada döndürülmüş görünüş tanınır.
+
+**Kullanım.**
+
+- *Ölçek (`pafta/etiket_olcek.py`):* önerinin eşleşmelerinden biri düşey görünüş içindeyse karar, bu görünüşlerin etiket ve şekilleri çıkarılarak yeniden verilir; öneri yalnız ikinci karar da aynı ölçeği verirse korunur. Çelişkiler önce bütün kanıtla değerlendirildiği için kural yalnız öneriyi geri çekebilir.
+- *Kiriş (`pafta/kiris.py`):* etiketi eşleşmemiş ve iki ucu ile ortası aynı kutunun içinde olan aday, kat planı kirişi olarak doğrulanmaz (mevcut `KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL` sınıfı, `BELIRSIZ`). Uzunluk sınırı yoktur; kendi etiketi eşleşen kiriş sınıfını korur; kaynak geometri silinmez.
+- *Sunulan bölge:* başka türden başlık da içeren kümede kullanıcıya sunulan bölge kümenin tamamı değil, ölçeği gösteren şekillerin çevresidir (G12 kök nedeni: pano kenarları 30 hücreden kısa olduğu için altı görünüş/kesit planla tek kümede; öneri doğru plandan geliyor, kutu fazla genişti).
+
+**Gerçek paftada görülen ve düzeltilen hatalar (dört tur).** Kural sentetik testleri her turda geçiyordu; hataların hepsini gerçek pafta ölçümü buldu.
+
+| Tur | Ölçüm | Bulunan hata | Düzeltme |
+|---|---|---|---|
+| 1 | 128 pafta, kaynak çizimde ölçek kararı | Bir paftanın doğru önerisi geri çekildi; 16 paftada gerçek kolon eşleşmeleri görünüş içinde sayıldı (büyük planlardaki yüzlerce döşeme kotundan dördü rastlantıyla tek doğruda; başlıksız plan bitişik kesitin başlığını aldı) | Açıklama payı, kotlar arası kutu, ince bölme |
+| 2 | 128 pafta, tam hat | G07'de doğru öneri (19 eşleşme) geri çekildi: plan bir kesit ve bir görünüşle birleşmiş, kendi başlığı birkaç hücre ötede | Yakınında plan başlığı olan çizim görünüş sayılmaz |
+| 3 | 128 pafta, tam hat | G06'da 12 plan kirişi tutuldu: planda merdiven çevresindeki döşeme ve sahanlık kotları (iki çift, dört değer) her katın planında tek doğruda | En az beş farklı kot değeri |
+
+Ders: kaynak çizimde yapılan hafif ölçüm tam hattın yerini tutmadı (tam hat blokları açılmış çizimi analiz eder); ölçek kararı da artık tam hat üzerinden karşılaştırılır. Beş değer eşiğinin bedeli: G06'da yalnız dört kotu olan üç gerçek cephe artık kot kanıtıyla tanınmıyor.
+
+**Ölçüm (son kod).**
+
+| Denetim | Sonuç |
+|---|---|
+| Tam pytest (deney dalı `e7b0871`) | 2879 passed / 4 deselected |
+| 12 risk ailesi × 1.000 (`tools.scale_risk_audit`), önceki adayla | 12.000/12.000 aynı karar (beş değer eşiğinden önceki kodla ölçüldü; eşik yalnız kanıtı azaltır) |
+| 128 gerçek pafta TAM HAT, bağlam kuralından önceki koşuyla (v28 → v31; salt okunur, kaynaklar aynı, hata yok) | 126/127 kayıt birebir aynı (ölçek önerisi, kolon/perde/kiriş sayıları); tek fark G01 |
+| G01 | Güvenilir kiriş 157 → 115, belirsiz 913 → 955; kolon/perde aynı. Tutulan adayların hepsi başlık kanıtlı dört kutuda (bütün başlıkları kesit adı olan çizimler); işaretli üç aday bunların içinde |
+| Görsel inceleme regresyonu (G01, G16, G12) | 13/13 beklenti |
+| Süre (128 kayıt toplamı) | 1.061 s → 1.156 s (+%9; kümeleme kiriş aşamasında yeniden hesaplanıyor, paylaşılmadı) |
+
+Dürüst okuma:
+
+- Ölçek tarafında kural gerçek paftalarda hiçbir kararı değiştirmedi (G16'nın pencere önerisini §68'deki kimlik şartı zaten durduruyordu). Kazanç yalnız sentetikte ölçülüdür: kot merdivenli başlıksız görünüş altı kod/katman bileşimi × beş ölçekte ve sekiz dönüş açısında ölçek önermiyor.
+- Kiriş tarafında gerçek etki tek paftadadır (G01). Güvenilirden düşen 42 adaydan yalnız üçü proje sahibince görülmüştür; kalan 39'u aynı kesit çizimlerinin içindedir ama tek tek doğrulanmadı. Kiriş için GT olmadığından bu bir doğruluk ölçümü değildir.
+
+**Sentetik testler (`testler/test_cizim_baglam.py`, `testler/test_kiris_dusey_gorunus.py`).** Aynı kısa çizgi çifti: plan içinde ve bağlamsız çizimin yanında güvenilir (üç boy); dokuz başlık biçimiyle kesit/görünüşte ve kot merdivenli başlıksız görünüşte belirsiz; plandaki kirişlerin hepsi sınıfını koruyor; pafta 90/180/270° döndürülünce iki cevap da aynı. Dağınık döşeme kotlu plan (döndürülmüş dahil) merdiven sayılmıyor.
+
+**Sabitlenen bilinen sınırlar (kabul değil).**
+
+- Hiçbir bağlam kanıtı (başlık, kot) olmayan başlıksız görünüş ayırt edilemiyor; `pencere_cok_tip` risk ailesi hâlâ 1.000/1.000 yanlış öneri.
+- Kotları yalnız bir yanında olan başlıksız görünüş: kutu kot şerididir, açıklıkları kapsamaz. Kutuyu kümenin tamamına genişletmek gerçek paftalarda plan kolonlarını yuttu.
+- Tanınan tek başlığı görünüş olan çizime yapışmış başlıksız plan öneri alamıyor (temkinli yön).
+- Kiriş açılımları G01'de yalnız başlık kanıtıyla tanındı; başlıksız ve kotları aynı değeri tekrarlayan (üst üste kiriş açılımları) çizimde kot merdiveni oluşmaz.
