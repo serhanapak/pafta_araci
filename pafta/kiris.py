@@ -36,7 +36,7 @@ from pafta import blok_gezgini as _bg
 # is left out for being invisible or clipped, and every reference is announced
 # so that its own scale factors can be read.
 _BLOK_RAPORU = _bg.Politika(azami_derinlik=10 ** 9, gorunmezleri_atla=False, kirpilmisi_atla=False,
-                            referanslari_bildir=True,
+                            referanslari_bildir=True, kopyasiz=True,
                             turler=frozenset({"LINE", "LWPOLYLINE", "POLYLINE", "HATCH"}))
 
 

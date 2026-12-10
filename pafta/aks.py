@@ -30,6 +30,7 @@ from pafta import blok_gezgini as _bg
 # reader applies its own rules to it (region, axis-layer content, scale).
 _GEZGIN = _bg.Politika(
     azami_derinlik=10 ** 9, gorunmezleri_atla=False, kirpilmisi_atla=True, referanslari_bildir=True,
+    kopyasiz=True,   # identity, layer, chain and cell only: coordinates are computed by the reader itself
     turler=frozenset({"LINE", "CIRCLE", "TEXT", "MTEXT", "LWPOLYLINE", "POLYLINE", "ARC", "SPLINE", "HATCH"}))
 
 
@@ -1028,7 +1029,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                             return None
                     elif event.nesne is None:
                         return None
-                elif not event.tekduze or getattr(event.nesne, "source_of_copy", None) is None:
+                elif not event.tekduze:
                     return None
         except Exception:  # noqa: BLE001 - whatever the walker cannot read stays with ``collect``
             return None
