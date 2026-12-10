@@ -1067,6 +1067,488 @@ def _eslestirme_cap_candidates(durum, point):
     return sorted(found,key=edge_order.__getitem__)
 
 
+def _eslestirme_endpoint_candidates(durum, check_cancel):
+    """Index pairs whose endpoints lie within the endpoint tolerance grid."""
+    groups = durum.groups
+    tol = durum.tol
+    origin_x = durum.origin_x
+    origin_y = durum.origin_y
+    endpoint_grid = {}
+    indexed = True
+    for index, (p, q, _) in enumerate(groups):
+        if index % 128 == 0:
+            check_cancel()
+        for point in (p, q):
+            rx, ry = (point[0] - origin_x) / tol, (point[1] - origin_y) / tol
+            if not math.isfinite(rx) or not math.isfinite(ry):
+                indexed = False
+                break
+            cell = (math.floor(rx), math.floor(ry))
+            endpoint_grid.setdefault(cell, []).append(index)
+        if not indexed:
+            break
+
+    candidate_pairs = set()
+    if indexed:
+        for index, (p, q, _) in enumerate(groups):
+            if index % 128 == 0:
+                check_cancel()
+            for point in (p, q):
+                cx = math.floor((point[0] - origin_x) / tol)
+                cy = math.floor((point[1] - origin_y) / tol)
+                for gx in range(cx - 2, cx + 3):
+                    for gy in range(cy - 2, cy + 3):
+                        for other in endpoint_grid.get((gx, gy), ()):
+                            if other > index:
+                                candidate_pairs.add((index, other))
+    else:
+        candidate_pairs = {(i, j) for i in range(len(groups)) for j in range(i + 1, len(groups))}
+    return candidate_pairs
+
+
+def _eslestirme_index_support_lines(durum):
+    """Fill the support line table and its beam-width endpoint grid."""
+    ayar = durum.ayar
+    destek_cizgileri = durum.destek_cizgileri
+    tol = durum.tol
+    origin_x = durum.origin_x
+    origin_y = durum.origin_y
+    support_endpoint_grid = durum.support_endpoint_grid = {}
+    # The T-joint search can use a bounded attachment envelope up to half a
+    # beam width. A width-sized endpoint grid keeps that query local without
+    # changing the exact geometric test applied to each returned endpoint.
+    support_endpoint_cell = durum.support_endpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    support_lines_by_handle = durum.support_lines_by_handle = {}
+    for a, b, handle, layer in destek_cizgileri or ():
+        if not handle:
+            continue
+        support_lines_by_handle[str(handle)] = (a, b, str(layer))
+        for endpoint_index, point in enumerate((a, b)):
+            if not all(math.isfinite(float(value)) for value in point[:2]):
+                continue
+            cell = (math.floor((point[0] - origin_x) / support_endpoint_cell),
+                    math.floor((point[1] - origin_y) / support_endpoint_cell))
+            support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
+
+
+def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
+    """Join fragments across evidenced gaps; return the beam-width endpoint pairs tried."""
+    ayar = durum.ayar
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    groups = durum.groups
+    tol = durum.tol
+    origin_x = durum.origin_x
+    origin_y = durum.origin_y
+    # The gap search is spatially bounded by the largest admissible physical
+    # beam width. Exact angle, offset and topology checks above decide merges.
+    gap_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    gap_grid = {}
+    peer_midpoint_grid = durum.peer_midpoint_grid = {}
+    for index, (p, q, _) in enumerate(groups):
+        midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        cell = max(ayar.kiris_en_max, tol, 1e-12)
+        midpoint_cell = (math.floor((midpoint[0] - origin_x) / cell),
+                         math.floor((midpoint[1] - origin_y) / cell))
+        peer_midpoint_grid.setdefault(midpoint_cell, []).append(index)
+        for endpoint_index, point in enumerate((p, q)):
+            cell = (math.floor((point[0] - origin_x) / gap_cell),
+                    math.floor((point[1] - origin_y) / gap_cell))
+            gap_grid.setdefault(cell, []).append((index, endpoint_index))
+    gap_candidates = set()
+    for index, (p, q, _) in enumerate(groups):
+        for point in (p, q):
+            cx = math.floor((point[0] - origin_x) / gap_cell)
+            cy = math.floor((point[1] - origin_y) / gap_cell)
+            for gx in range(cx - 1, cx + 2):
+                for gy in range(cy - 1, cy + 2):
+                    for other, _ in gap_grid.get((gx, gy), ()):
+                        if other > index:
+                            gap_candidates.add((index, other))
+    for candidate_index, (i, j) in enumerate(sorted(gap_candidates)):
+        if candidate_index % 128 == 0:
+            check_cancel()
+        if (find(i) != find(j)
+                and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)
+                and (_eslestirme_t_birlesiminde_sinir_devami(durum, i, j)
+                     or _eslestirme_section_supported_fragment_continuation(durum, i, j))):
+            union(i, j)
+
+    # A gap bridged above may hold another collinear piece of the same
+    # boundary: at a ribbed slab the T-joint rule joins every second pocket
+    # end across the rib walls, leaving the ones between as a second,
+    # interleaved chain (P001 KB11). A same-layer piece on the bridged line
+    # and inside its span is part of that boundary (docs §40).
+    bridged = {}
+    for index in range(len(groups)):
+        bridged.setdefault(find(index), []).append(index)
+    midpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
+    for members in [m for m in bridged.values() if len(m) > 1]:
+        first = groups[members[0]]
+        u, _ = _eslestirme_geometry(first[0], first[1])
+        if u is None or not cizgi_katmanlari:
+            continue
+        layer = cizgi_katmanlari[first[2][0]]
+        if not layer:
+            continue
+        p = first[0]
+        stations = [(point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
+                    for index in members for point in groups[index][:2]]
+        low, high = min(stations), max(stations)
+        root = find(members[0])
+        steps = max(1, int((high - low) / midpoint_cell) + 1)
+        seen = set()
+        for step in range(steps + 1):
+            station = low + (high - low) * step / steps
+            point = (p[0] + u[0] * station, p[1] + u[1] * station)
+            cx = math.floor((point[0] - origin_x) / midpoint_cell)
+            cy = math.floor((point[1] - origin_y) / midpoint_cell)
+            for gx in range(cx - 1, cx + 2):
+                for gy in range(cy - 1, cy + 2):
+                    for other in peer_midpoint_grid.get((gx, gy), ()):
+                        if other in seen or find(other) == root:
+                            continue
+                        seen.add(other)
+                        if cizgi_katmanlari[groups[other][2][0]].casefold() != layer.casefold():
+                            continue
+                        rel = _eslestirme_relation(durum, first, groups[other])
+                        if rel is None or abs(rel[3]) > tol:
+                            continue
+                        if rel[4] >= low - tol and rel[5] <= high + tol:
+                            union(members[0], other)
+                            root = find(members[0])
+    return gap_candidates
+
+
+def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, union, check_cancel):
+    """Join touching and duplicate fragments; return one group per joined component."""
+    ayar = durum.ayar
+    merkezler = durum.merkezler
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    groups = durum.groups
+    tol = durum.tol
+    # Overlapping rails are found through the beam-width endpoint grid too:
+    # at a T joint the rail opposite the crossing member is often drawn as
+    # two LINEs that overlap by the crossing width, so their endpoints are a
+    # beam width apart rather than coincident (P047). The exact tests below
+    # still decide; for touching or gapped pairs nothing changes because they
+    # require gap <= tol, which the tolerance grid already found.
+    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
+        if candidate_index % 128 == 0:
+            check_cancel()
+        rel = _eslestirme_relation(durum, groups[i], groups[j])
+        if rel is None:
+            continue
+        u, la, _, d, lo, hi = rel
+        gap = max(lo - la, -hi, 0)
+        overlap = min(la, hi) - max(0, lo)
+        if overlap > tol:
+            # Some CAD exports keep a short boundary fragment on top of a
+            # longer source LINE. It is a duplicate *boundary observation*,
+            # not a second beam rail. Consolidate only a nearly coincident,
+            # same-layer overlap with a shared endpoint; retain every source
+            # handle. A section label on each span can still keep genuinely
+            # separate members apart. Cross-layer geometry is deliberately
+            # excluded here; layer agreement alone is not beam evidence.
+            first_sources, second_sources = groups[i][2], groups[j][2]
+            first_layer = (cizgi_katmanlari[first_sources[0]]
+                           if cizgi_katmanlari and first_sources else "")
+            second_layer = (cizgi_katmanlari[second_sources[0]]
+                            if cizgi_katmanlari and second_sources else "")
+            duplicate_tolerance = max(tol * 0.1, 1e-12)
+            if first_layer and first_layer.casefold() == second_layer.casefold():
+                p, q, _ = groups[i]
+                r, s, _ = groups[j]
+                length_a = math.dist(p, q)
+                length_b = math.dist(r, s)
+                if length_a > 0 and length_b > 0:
+                    # ``direction`` is a unit vector from geometry(); its
+                    # cross product with the point delta already has length
+                    # units and is the perpendicular distance. Dividing by
+                    # the segment length again collapses distances for long
+                    # lines and can merge the beam's opposite rails.
+                    point_line_distance = lambda point, start, direction: abs(
+                        (point[0] - start[0]) * direction[1]
+                        - (point[1] - start[1]) * direction[0]
+                    )
+                    coincident = max(
+                        point_line_distance(r, p, u),
+                        point_line_distance(s, p, u),
+                        point_line_distance(p, r, _eslestirme_geometry(r, s)[0]),
+                        point_line_distance(q, r, _eslestirme_geometry(r, s)[0]),
+                    ) <= duplicate_tolerance
+                    shared_endpoint = min(
+                        math.dist(a, b) for a in (p, q) for b in (r, s)
+                    ) <= duplicate_tolerance
+                    # Coincident rails overlapping by at most one beam width
+                    # without a shared endpoint are the far rail of a T
+                    # joint, split where the crossing member frames in. A
+                    # longer partial overlap stays as it was: two separate
+                    # observations that need other evidence.
+                    joint_overlap = (
+                        not shared_endpoint
+                        and overlap <= ayar.kiris_en_max + tol
+                        and overlap < min(length_a, length_b) - tol
+                    )
+                    if (coincident and (shared_endpoint or joint_overlap)
+                            and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)):
+                        union(i, j)
+            continue
+        if abs(d) > tol or gap > tol:
+            continue
+        joint = groups[i][1] if lo >= la - tol else groups[i][0]
+        if any(math.dist(joint, c) <= ayar.kiris_en_max / 2 + tol for c in merkezler):
+            continue
+        union(i, j)
+
+    components = {}
+    for index in range(len(groups)):
+        if index % 128 == 0:
+            check_cancel()
+        components.setdefault(find(index), []).append(index)
+    merged_groups = []
+    for members in components.values():
+        members.sort()
+        first = groups[members[0]]
+        u, _ = _eslestirme_geometry(first[0], first[1])
+        if u is None:
+            merged_groups.append(first)
+            continue
+        p = first[0]
+        stations = [((point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1])
+                    for index in members for point in groups[index][:2]]
+        low, high = min(stations), max(stations)
+        sources = [source for index in members for source in groups[index][2]]
+        merged_groups.append(((p[0] + low * u[0], p[1] + low * u[1]),
+                             (p[0] + high * u[0], p[1] + high * u[1]), sources))
+    return merged_groups
+
+
+def _eslestirme_build_pair_edges(durum, check_cancel):
+    """Fill pair_edges with every admissible parallel pair of merged groups."""
+    handles = durum.handles
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    groups = durum.groups
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    pair_edges = durum.pair_edges
+    for candidate_index, (i, j) in enumerate(_eslestirme_candidate_group_pairs(durum)):
+        if candidate_index % 128 == 0:
+            check_cancel()
+        fragmented_pair = len(groups[i][2]) > 1 or len(groups[j][2]) > 1
+        rel = _eslestirme_relation(durum, groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair)
+        if rel is None:
+            continue
+        other_u, _ = _eslestirme_geometry(groups[j][0], groups[j][1])
+        if (fragmented_pair and other_u is not None
+                and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
+                    > math.sin(math.radians(0.25))
+                and not _eslestirme_section_label_supports_partial_span(durum, i, j, rel)):
+            continue
+        u,la,lb,d,lo,hi=rel; width=abs(d)
+        overlap=min(la,hi)-max(0,lo)
+        if width > en_max:
+            continue
+        if width < en_min and not _eslestirme_label_supports_width(durum, i, j, rel, width):
+            continue
+        cap_limit=max(width,tol*2)
+        # Rails whose ends are staggered by exactly the beam width sit on the
+        # "<=" boundary; float noise (4e-14 relative on K100) decided the pair
+        # only after scaling the drawing x10. Same relative band as eksen_uzat.
+        coordinate_scale = max(abs(c) for point in (*groups[i][:2], *groups[j][:2]) for c in point)
+        cap_limit += cap_limit * 1e-4 + math.ulp(coordinate_scale) * 64
+        cap_offsets=(abs(lo), abs(hi-la))
+        if max(cap_offsets)>cap_limit:
+            if min(cap_offsets)>cap_limit:
+                continue
+            p,q,_=groups[i]; r,s,_=groups[j]
+            tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
+            ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
+            low,high=(r,s) if tr<=ts else (s,r)
+            caps=((p,low),(q,high))
+            mismatched=0 if cap_offsets[0]>cap_limit else 1
+            layer = (cizgi_katmanlari[groups[i][2][0]]
+                     if cizgi_katmanlari and groups[i][2][0] < len(cizgi_katmanlari) else "")
+            candidate_handles = {
+                handle for index in groups[i][2] + groups[j][2]
+                for handle in handles[index] if handle
+            }
+            section_cap = _eslestirme_section_label_supports_partial_span(durum, i, j, rel)
+            if not (_eslestirme_t_birlesim_kapagi_destekli(durum, caps[mismatched], layer, candidate_handles)
+                    or _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, caps[mismatched])
+                    or section_cap):
+                continue
+        ratio=overlap/max(la,lb)
+        # The exception handles unequal boundary lengths, not partial
+        # overlaps: the shorter boundary must be contained within tolerance.
+        if ratio<.8 and overlap<min(la,lb)-tol: continue
+        pair_edges[(i,j)]=(rel,ratio)
+
+
+def _eslestirme_resolve_conflicts(durum, options):
+    """Add each group's pairing options; return the groups claimed by section evidence."""
+    groups = durum.groups
+    pair_edges = durum.pair_edges
+    # A local section note may resolve a competing rail assignment at any
+    # otherwise admissible beam width, but only when the note matches the
+    # measured spacing and its anchor lies inside that strip. This evidence
+    # cannot override a second equally supported edge or validate a physical
+    # beam/scale.
+    section_supported_edges = {
+        edge for edge, (rel, _) in pair_edges.items()
+        if _eslestirme_label_supports_width(durum, edge[0], edge[1], rel, abs(rel[3]))
+    }
+
+    durum.parsed_fragment_labels = {}
+
+    contained_section_supported_edges = durum.contained_section_supported_edges = {
+        edge for edge, (rel, _) in pair_edges.items()
+        if _eslestirme_section_supports_contained_fragment_pair(durum, edge[0], edge[1], rel)
+    }
+    section_supported_by_group = [[] for _ in groups]
+    for edge in section_supported_edges:
+        i, j = edge
+        section_supported_by_group[i].append(edge)
+        section_supported_by_group[j].append(edge)
+    preferred_section_edges = {
+        edge for edge in section_supported_edges
+        if (len(section_supported_by_group[edge[0]]) == 1
+            and len(section_supported_by_group[edge[1]]) == 1)
+    }
+    # Number of contained edges touching edge (a, b), by inclusion-exclusion
+    # over node degrees: touches(a) + touches(b) - touches(a and b). Same
+    # count as summing over all edges, without the edges x edges loop.
+    touching = durum.touching = defaultdict(int)
+    for candidate in contained_section_supported_edges:
+        for node in set(candidate):
+            touching[node] += 1
+    preferred_fragment_edges = {
+        edge for edge in contained_section_supported_edges
+        if _eslestirme_touching_count(durum, edge) == 1
+    }
+    preferred_section_edges |= preferred_fragment_edges
+    preferred_section_groups = {
+        index for edge in preferred_section_edges for index in edge
+    }
+    for (i, j), (rel, ratio) in pair_edges.items():
+        if ratio < .8 or i in preferred_section_groups or j in preferred_section_groups:
+            continue
+        options[i].append((j, rel));options[j].append((i, rel))
+    for i, j in preferred_section_edges:
+        rel, ratio = pair_edges[(i, j)]
+        if ratio >= .8 or (i, j) in preferred_fragment_edges:
+            options[i].append((j, rel));options[j].append((i, rel))
+    return preferred_section_groups
+
+
+def _eslestirme_add_reciprocal_cap_options(durum, options, check_cancel):
+    """Add the under-80 % pairs joined reciprocally between two column-supported caps."""
+    tol = durum.tol
+    pair_edges = durum.pair_edges
+    # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
+    # connection between two endpoint caps independently supported by columns.
+    witnesses={key:set() for key in pair_edges}
+    # Spatial index of every edge's endpoint caps. connected_caps needs a
+    # point of the other cap within tol of far_cap[0], so only caps with a
+    # point in the 3x3 cells around it can connect (cell = tol). Caps with
+    # non-finite coordinates are always candidates, and a non-finite query
+    # scans every edge, as before. witnesses is a set: order is irrelevant.
+    all_caps={edge:_eslestirme_endpoint_caps(durum, edge[0],edge[1],rel) for edge,(rel,_) in pair_edges.items()}
+    cap_cell=durum.cap_cell=tol if tol>0 and math.isfinite(tol) else None
+    cap_grid=durum.cap_grid={}; cap_always=durum.cap_always=set()
+    for edge,edge_caps in all_caps.items():
+        for edge_cap in edge_caps:
+            for point in edge_cap:
+                if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
+                    cap_always.add(edge); continue
+                cap_grid.setdefault((math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)),set()).add(edge)
+    edge_order=durum.edge_order={edge:index for index,edge in enumerate(pair_edges)}
+
+    for edge_index, (edge, (rel, _)) in enumerate(pair_edges.items()):
+        if edge_index % 64 == 0:
+            check_cancel()
+        i,j=edge; caps=all_caps[edge]; u=rel[0]
+        for cap_index,cap in enumerate(caps):
+            near_center=_eslestirme_supported_center(durum, cap)
+            if near_center is None: continue
+            far_cap=caps[1-cap_index]
+            for other in _eslestirme_cap_candidates(durum, far_cap[0]):
+                other_rel=pair_edges[other][0]
+                if other==edge or set(edge)&set(other): continue
+                k,l=other; v=other_rel[0]
+                if abs(u[0]*v[0]+u[1]*v[1])>math.sin(math.radians(.25)): continue
+                if abs(abs(rel[3])-abs(other_rel[3]))>tol: continue
+                other_caps=all_caps[other]
+                for other_cap_index,other_cap in enumerate(other_caps):
+                    if not _eslestirme_connected_caps(durum, far_cap,other_cap): continue
+                    far_center=_eslestirme_supported_center(durum, other_caps[1-other_cap_index])
+                    if far_center is None or math.dist(near_center,far_center)<=max(abs(rel[3]),abs(other_rel[3])):
+                        continue
+                    witnesses[edge].add((other,cap_index,other_cap_index,near_center,far_center))
+
+    for edge,(rel,ratio) in pair_edges.items():
+        if ratio>=.8 or len(witnesses[edge])!=1: continue
+        other,cap_index,other_cap_index,near_center,far_center=next(iter(witnesses[edge]))
+        reverse=witnesses.get(other,set())
+        reverse_witness=next(iter(reverse)) if len(reverse)==1 else None
+        if (reverse_witness is not None and reverse_witness[0]==edge
+                and reverse_witness[3]==far_center and reverse_witness[4]==near_center):
+            i,j=edge
+            options[i].append((j,rel));options[j].append((i,rel))
+
+
+def _eslestirme_select_pairs(durum, options, preferred_section_groups):
+    """Choose the pairs and build their axes and source handle lists."""
+    handles = durum.handles
+    analysis_handles = durum.analysis_handles
+    groups = durum.groups
+    tol = durum.tol
+    pair_edges = durum.pair_edges
+    # A complete, equal-span boundary pair is stronger than partial-overlap
+    # alternatives that merely happen to fall inside the beam-width band.
+    # Keep this preference deliberately narrow: both endpoints must have one
+    # and only one fully coextensive partner. Competing equal-span pairs remain
+    # ambiguous, and partial pairs still use the reciprocal/support rules.
+    coextensive = {}
+    for edge, (rel, _) in pair_edges.items():
+        _, la, lb, _, lo, hi = rel
+        if (abs(la - lb) <= tol and abs(lo) <= tol
+                and abs(hi - la) <= tol):
+            coextensive[edge] = rel
+    coextensive_by_group = [[] for _ in groups]
+    for edge, rel in coextensive.items():
+        i, j = edge
+        coextensive_by_group[i].append((j, rel))
+        coextensive_by_group[j].append((i, rel))
+    preferred_pairs = []
+    for (i, j), rel in coextensive.items():
+        if (len(coextensive_by_group[i]) == 1
+                and len(coextensive_by_group[j]) == 1
+                and i not in preferred_section_groups
+                and j not in preferred_section_groups):
+            preferred_pairs.append((i, j, rel))
+
+    paired=set(); axes=[]; sources=[]; analysis_sources=[]
+    for i, j, rel in preferred_pairs:
+        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
+        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
+        sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
+        analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
+        paired.update((i,j))
+    for i, candidates in enumerate(options):
+        if i in paired:
+            continue
+        if len(candidates)!=1: continue
+        j,rel=candidates[0]
+        if j in paired or len(options[j])!=1: continue
+        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
+        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
+        sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
+        analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
+        paired.update((i,j))
+    return paired, axes, sources, analysis_sources
+
+
 def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
                                destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
                                iptal_kontrol=None, kaynak_kiris_etiketleri=None):
@@ -1105,53 +1587,9 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             parent[max(a, b)] = min(a, b)
     durum.origin_x = min((min(p[0], q[0]) for p, q, _ in durum.groups), default=0.0)
     durum.origin_y = min((min(p[1], q[1]) for p, q, _ in durum.groups), default=0.0)
-    endpoint_grid = {}
-    indexed = True
-    for index, (p, q, _) in enumerate(durum.groups):
-        if index % 128 == 0:
-            check_cancel()
-        for point in (p, q):
-            rx, ry = (point[0] - durum.origin_x) / durum.tol, (point[1] - durum.origin_y) / durum.tol
-            if not math.isfinite(rx) or not math.isfinite(ry):
-                indexed = False
-                break
-            cell = (math.floor(rx), math.floor(ry))
-            endpoint_grid.setdefault(cell, []).append(index)
-        if not indexed:
-            break
+    candidate_pairs = _eslestirme_endpoint_candidates(durum, check_cancel)
 
-    candidate_pairs = set()
-    if indexed:
-        for index, (p, q, _) in enumerate(durum.groups):
-            if index % 128 == 0:
-                check_cancel()
-            for point in (p, q):
-                cx = math.floor((point[0] - durum.origin_x) / durum.tol)
-                cy = math.floor((point[1] - durum.origin_y) / durum.tol)
-                for gx in range(cx - 2, cx + 3):
-                    for gy in range(cy - 2, cy + 3):
-                        for other in endpoint_grid.get((gx, gy), ()):
-                            if other > index:
-                                candidate_pairs.add((index, other))
-    else:
-        candidate_pairs = {(i, j) for i in range(len(durum.groups)) for j in range(i + 1, len(durum.groups))}
-
-    durum.support_endpoint_grid = {}
-    # The T-joint search can use a bounded attachment envelope up to half a
-    # beam width. A width-sized endpoint grid keeps that query local without
-    # changing the exact geometric test applied to each returned endpoint.
-    durum.support_endpoint_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
-    durum.support_lines_by_handle = {}
-    for a, b, handle, layer in durum.destek_cizgileri or ():
-        if not handle:
-            continue
-        durum.support_lines_by_handle[str(handle)] = (a, b, str(layer))
-        for endpoint_index, point in enumerate((a, b)):
-            if not all(math.isfinite(float(value)) for value in point[:2]):
-                continue
-            cell = (math.floor((point[0] - durum.origin_x) / durum.support_endpoint_cell),
-                    math.floor((point[1] - durum.origin_y) / durum.support_endpoint_cell))
-            durum.support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
+    _eslestirme_index_support_lines(durum)
 
     durum.support_label_cache = {}
     # A pure function of two rail handles (rails and labels do not change
@@ -1168,178 +1606,10 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     durum.witness_grid_state = {}
 
-    # The gap search is spatially bounded by the largest admissible physical
-    # beam width. Exact angle, offset and topology checks above decide merges.
-    gap_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
-    gap_grid = {}
-    durum.peer_midpoint_grid = {}
-    for index, (p, q, _) in enumerate(durum.groups):
-        midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
-        midpoint_cell = (math.floor((midpoint[0] - durum.origin_x) / cell),
-                         math.floor((midpoint[1] - durum.origin_y) / cell))
-        durum.peer_midpoint_grid.setdefault(midpoint_cell, []).append(index)
-        for endpoint_index, point in enumerate((p, q)):
-            cell = (math.floor((point[0] - durum.origin_x) / gap_cell),
-                    math.floor((point[1] - durum.origin_y) / gap_cell))
-            gap_grid.setdefault(cell, []).append((index, endpoint_index))
-    gap_candidates = set()
-    for index, (p, q, _) in enumerate(durum.groups):
-        for point in (p, q):
-            cx = math.floor((point[0] - durum.origin_x) / gap_cell)
-            cy = math.floor((point[1] - durum.origin_y) / gap_cell)
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    for other, _ in gap_grid.get((gx, gy), ()):
-                        if other > index:
-                            gap_candidates.add((index, other))
-    for candidate_index, (i, j) in enumerate(sorted(gap_candidates)):
-        if candidate_index % 128 == 0:
-            check_cancel()
-        if (find(i) != find(j)
-                and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)
-                and (_eslestirme_t_birlesiminde_sinir_devami(durum, i, j)
-                     or _eslestirme_section_supported_fragment_continuation(durum, i, j))):
-            union(i, j)
+    gap_candidates = _eslestirme_bridge_gaps(durum, find, union, check_cancel)
 
-    # A gap bridged above may hold another collinear piece of the same
-    # boundary: at a ribbed slab the T-joint rule joins every second pocket
-    # end across the rib walls, leaving the ones between as a second,
-    # interleaved chain (P001 KB11). A same-layer piece on the bridged line
-    # and inside its span is part of that boundary (docs §40).
-    bridged = {}
-    for index in range(len(durum.groups)):
-        bridged.setdefault(find(index), []).append(index)
-    midpoint_cell = max(durum.ayar.kiris_en_max, durum.tol, 1e-12)
-    for members in [m for m in bridged.values() if len(m) > 1]:
-        first = durum.groups[members[0]]
-        u, _ = _eslestirme_geometry(first[0], first[1])
-        if u is None or not durum.cizgi_katmanlari:
-            continue
-        layer = durum.cizgi_katmanlari[first[2][0]]
-        if not layer:
-            continue
-        p = first[0]
-        stations = [(point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-                    for index in members for point in durum.groups[index][:2]]
-        low, high = min(stations), max(stations)
-        root = find(members[0])
-        steps = max(1, int((high - low) / midpoint_cell) + 1)
-        seen = set()
-        for step in range(steps + 1):
-            station = low + (high - low) * step / steps
-            point = (p[0] + u[0] * station, p[1] + u[1] * station)
-            cx = math.floor((point[0] - durum.origin_x) / midpoint_cell)
-            cy = math.floor((point[1] - durum.origin_y) / midpoint_cell)
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    for other in durum.peer_midpoint_grid.get((gx, gy), ()):
-                        if other in seen or find(other) == root:
-                            continue
-                        seen.add(other)
-                        if durum.cizgi_katmanlari[durum.groups[other][2][0]].casefold() != layer.casefold():
-                            continue
-                        rel = _eslestirme_relation(durum, first, durum.groups[other])
-                        if rel is None or abs(rel[3]) > durum.tol:
-                            continue
-                        if rel[4] >= low - durum.tol and rel[5] <= high + durum.tol:
-                            union(members[0], other)
-                            root = find(members[0])
-
-    # Overlapping rails are found through the beam-width endpoint grid too:
-    # at a T joint the rail opposite the crossing member is often drawn as
-    # two LINEs that overlap by the crossing width, so their endpoints are a
-    # beam width apart rather than coincident (P047). The exact tests below
-    # still decide; for touching or gapped pairs nothing changes because they
-    # require gap <= tol, which the tolerance grid already found.
-    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
-        if candidate_index % 128 == 0:
-            check_cancel()
-        rel = _eslestirme_relation(durum, durum.groups[i], durum.groups[j])
-        if rel is None:
-            continue
-        u, la, _, d, lo, hi = rel
-        gap = max(lo - la, -hi, 0)
-        overlap = min(la, hi) - max(0, lo)
-        if overlap > durum.tol:
-            # Some CAD exports keep a short boundary fragment on top of a
-            # longer source LINE. It is a duplicate *boundary observation*,
-            # not a second beam rail. Consolidate only a nearly coincident,
-            # same-layer overlap with a shared endpoint; retain every source
-            # handle. A section label on each span can still keep genuinely
-            # separate members apart. Cross-layer geometry is deliberately
-            # excluded here; layer agreement alone is not beam evidence.
-            first_sources, second_sources = durum.groups[i][2], durum.groups[j][2]
-            first_layer = (durum.cizgi_katmanlari[first_sources[0]]
-                           if durum.cizgi_katmanlari and first_sources else "")
-            second_layer = (durum.cizgi_katmanlari[second_sources[0]]
-                            if durum.cizgi_katmanlari and second_sources else "")
-            duplicate_tolerance = max(durum.tol * 0.1, 1e-12)
-            if first_layer and first_layer.casefold() == second_layer.casefold():
-                p, q, _ = durum.groups[i]
-                r, s, _ = durum.groups[j]
-                length_a = math.dist(p, q)
-                length_b = math.dist(r, s)
-                if length_a > 0 and length_b > 0:
-                    # ``direction`` is a unit vector from geometry(); its
-                    # cross product with the point delta already has length
-                    # units and is the perpendicular distance. Dividing by
-                    # the segment length again collapses distances for long
-                    # lines and can merge the beam's opposite rails.
-                    point_line_distance = lambda point, start, direction: abs(
-                        (point[0] - start[0]) * direction[1]
-                        - (point[1] - start[1]) * direction[0]
-                    )
-                    coincident = max(
-                        point_line_distance(r, p, u),
-                        point_line_distance(s, p, u),
-                        point_line_distance(p, r, _eslestirme_geometry(r, s)[0]),
-                        point_line_distance(q, r, _eslestirme_geometry(r, s)[0]),
-                    ) <= duplicate_tolerance
-                    shared_endpoint = min(
-                        math.dist(a, b) for a in (p, q) for b in (r, s)
-                    ) <= duplicate_tolerance
-                    # Coincident rails overlapping by at most one beam width
-                    # without a shared endpoint are the far rail of a T
-                    # joint, split where the crossing member frames in. A
-                    # longer partial overlap stays as it was: two separate
-                    # observations that need other evidence.
-                    joint_overlap = (
-                        not shared_endpoint
-                        and overlap <= durum.ayar.kiris_en_max + durum.tol
-                        and overlap < min(length_a, length_b) - durum.tol
-                    )
-                    if (coincident and (shared_endpoint or joint_overlap)
-                            and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)):
-                        union(i, j)
-            continue
-        if abs(d) > durum.tol or gap > durum.tol:
-            continue
-        joint = durum.groups[i][1] if lo >= la - durum.tol else durum.groups[i][0]
-        if any(math.dist(joint, c) <= durum.ayar.kiris_en_max / 2 + durum.tol for c in durum.merkezler):
-            continue
-        union(i, j)
-
-    components = {}
-    for index in range(len(durum.groups)):
-        if index % 128 == 0:
-            check_cancel()
-        components.setdefault(find(index), []).append(index)
-    merged_groups = []
-    for members in components.values():
-        members.sort()
-        first = durum.groups[members[0]]
-        u, _ = _eslestirme_geometry(first[0], first[1])
-        if u is None:
-            merged_groups.append(first)
-            continue
-        p = first[0]
-        stations = [((point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1])
-                    for index in members for point in durum.groups[index][:2]]
-        low, high = min(stations), max(stations)
-        sources = [source for index in members for source in durum.groups[index][2]]
-        merged_groups.append(((p[0] + low * u[0], p[1] + low * u[1]),
-                             (p[0] + high * u[0], p[1] + high * u[1]), sources))
+    merged_groups = _eslestirme_merge_fragments(
+        durum, candidate_pairs, gap_candidates, find, union, check_cancel)
     durum.groups = merged_groups
     if _olcum is not None:
         _olcum["parca_birlestirme_s"] = time.perf_counter() - merge_started
@@ -1347,200 +1617,14 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     options=[[] for _ in durum.groups]
     durum.pair_edges={}
 
-    for candidate_index, (i, j) in enumerate(_eslestirme_candidate_group_pairs(durum)):
-        if candidate_index % 128 == 0:
-            check_cancel()
-        fragmented_pair = len(durum.groups[i][2]) > 1 or len(durum.groups[j][2]) > 1
-        rel = _eslestirme_relation(durum, durum.groups[i], durum.groups[j], allow_fragment_direction_tolerance=fragmented_pair)
-        if rel is None:
-            continue
-        other_u, _ = _eslestirme_geometry(durum.groups[j][0], durum.groups[j][1])
-        if (fragmented_pair and other_u is not None
-                and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
-                    > math.sin(math.radians(0.25))
-                and not _eslestirme_section_label_supports_partial_span(durum, i, j, rel)):
-            continue
-        u,la,lb,d,lo,hi=rel; width=abs(d)
-        overlap=min(la,hi)-max(0,lo)
-        if width > durum.en_max:
-            continue
-        if width < durum.en_min and not _eslestirme_label_supports_width(durum, i, j, rel, width):
-            continue
-        cap_limit=max(width,durum.tol*2)
-        # Rails whose ends are staggered by exactly the beam width sit on the
-        # "<=" boundary; float noise (4e-14 relative on K100) decided the pair
-        # only after scaling the drawing x10. Same relative band as eksen_uzat.
-        coordinate_scale = max(abs(c) for point in (*durum.groups[i][:2], *durum.groups[j][:2]) for c in point)
-        cap_limit += cap_limit * 1e-4 + math.ulp(coordinate_scale) * 64
-        cap_offsets=(abs(lo), abs(hi-la))
-        if max(cap_offsets)>cap_limit:
-            if min(cap_offsets)>cap_limit:
-                continue
-            p,q,_=durum.groups[i]; r,s,_=durum.groups[j]
-            tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-            ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-            low,high=(r,s) if tr<=ts else (s,r)
-            caps=((p,low),(q,high))
-            mismatched=0 if cap_offsets[0]>cap_limit else 1
-            layer = (durum.cizgi_katmanlari[durum.groups[i][2][0]]
-                     if durum.cizgi_katmanlari and durum.groups[i][2][0] < len(durum.cizgi_katmanlari) else "")
-            candidate_handles = {
-                handle for index in durum.groups[i][2] + durum.groups[j][2]
-                for handle in durum.handles[index] if handle
-            }
-            section_cap = _eslestirme_section_label_supports_partial_span(durum, i, j, rel)
-            if not (_eslestirme_t_birlesim_kapagi_destekli(durum, caps[mismatched], layer, candidate_handles)
-                    or _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, caps[mismatched])
-                    or section_cap):
-                continue
-        ratio=overlap/max(la,lb)
-        # The exception handles unequal boundary lengths, not partial
-        # overlaps: the shorter boundary must be contained within tolerance.
-        if ratio<.8 and overlap<min(la,lb)-durum.tol: continue
-        durum.pair_edges[(i,j)]=(rel,ratio)
+    _eslestirme_build_pair_edges(durum, check_cancel)
 
-    # A local section note may resolve a competing rail assignment at any
-    # otherwise admissible beam width, but only when the note matches the
-    # measured spacing and its anchor lies inside that strip. This evidence
-    # cannot override a second equally supported edge or validate a physical
-    # beam/scale.
-    section_supported_edges = {
-        edge for edge, (rel, _) in durum.pair_edges.items()
-        if _eslestirme_label_supports_width(durum, edge[0], edge[1], rel, abs(rel[3]))
-    }
+    preferred_section_groups = _eslestirme_resolve_conflicts(durum, options)
 
-    durum.parsed_fragment_labels = {}
+    _eslestirme_add_reciprocal_cap_options(durum, options, check_cancel)
 
-    durum.contained_section_supported_edges = {
-        edge for edge, (rel, _) in durum.pair_edges.items()
-        if _eslestirme_section_supports_contained_fragment_pair(durum, edge[0], edge[1], rel)
-    }
-    section_supported_by_group = [[] for _ in durum.groups]
-    for edge in section_supported_edges:
-        i, j = edge
-        section_supported_by_group[i].append(edge)
-        section_supported_by_group[j].append(edge)
-    preferred_section_edges = {
-        edge for edge in section_supported_edges
-        if (len(section_supported_by_group[edge[0]]) == 1
-            and len(section_supported_by_group[edge[1]]) == 1)
-    }
-    # Number of contained edges touching edge (a, b), by inclusion-exclusion
-    # over node degrees: touches(a) + touches(b) - touches(a and b). Same
-    # count as summing over all edges, without the edges x edges loop.
-    durum.touching = defaultdict(int)
-    for candidate in durum.contained_section_supported_edges:
-        for node in set(candidate):
-            durum.touching[node] += 1
-    preferred_fragment_edges = {
-        edge for edge in durum.contained_section_supported_edges
-        if _eslestirme_touching_count(durum, edge) == 1
-    }
-    preferred_section_edges |= preferred_fragment_edges
-    preferred_section_groups = {
-        index for edge in preferred_section_edges for index in edge
-    }
-    for (i, j), (rel, ratio) in durum.pair_edges.items():
-        if ratio < .8 or i in preferred_section_groups or j in preferred_section_groups:
-            continue
-        options[i].append((j, rel));options[j].append((i, rel))
-    for i, j in preferred_section_edges:
-        rel, ratio = durum.pair_edges[(i, j)]
-        if ratio >= .8 or (i, j) in preferred_fragment_edges:
-            options[i].append((j, rel));options[j].append((i, rel))
-
-    # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
-    # connection between two endpoint caps independently supported by columns.
-    witnesses={key:set() for key in durum.pair_edges}
-    # Spatial index of every edge's endpoint caps. connected_caps needs a
-    # point of the other cap within tol of far_cap[0], so only caps with a
-    # point in the 3x3 cells around it can connect (cell = tol). Caps with
-    # non-finite coordinates are always candidates, and a non-finite query
-    # scans every edge, as before. witnesses is a set: order is irrelevant.
-    all_caps={edge:_eslestirme_endpoint_caps(durum, edge[0],edge[1],rel) for edge,(rel,_) in durum.pair_edges.items()}
-    durum.cap_cell=durum.tol if durum.tol>0 and math.isfinite(durum.tol) else None
-    durum.cap_grid={}; durum.cap_always=set()
-    for edge,edge_caps in all_caps.items():
-        for edge_cap in edge_caps:
-            for point in edge_cap:
-                if durum.cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
-                    durum.cap_always.add(edge); continue
-                durum.cap_grid.setdefault((math.floor(point[0]/durum.cap_cell),math.floor(point[1]/durum.cap_cell)),set()).add(edge)
-    durum.edge_order={edge:index for index,edge in enumerate(durum.pair_edges)}
-
-    for edge_index, (edge, (rel, _)) in enumerate(durum.pair_edges.items()):
-        if edge_index % 64 == 0:
-            check_cancel()
-        i,j=edge; caps=all_caps[edge]; u=rel[0]
-        for cap_index,cap in enumerate(caps):
-            near_center=_eslestirme_supported_center(durum, cap)
-            if near_center is None: continue
-            far_cap=caps[1-cap_index]
-            for other in _eslestirme_cap_candidates(durum, far_cap[0]):
-                other_rel=durum.pair_edges[other][0]
-                if other==edge or set(edge)&set(other): continue
-                k,l=other; v=other_rel[0]
-                if abs(u[0]*v[0]+u[1]*v[1])>math.sin(math.radians(.25)): continue
-                if abs(abs(rel[3])-abs(other_rel[3]))>durum.tol: continue
-                other_caps=all_caps[other]
-                for other_cap_index,other_cap in enumerate(other_caps):
-                    if not _eslestirme_connected_caps(durum, far_cap,other_cap): continue
-                    far_center=_eslestirme_supported_center(durum, other_caps[1-other_cap_index])
-                    if far_center is None or math.dist(near_center,far_center)<=max(abs(rel[3]),abs(other_rel[3])):
-                        continue
-                    witnesses[edge].add((other,cap_index,other_cap_index,near_center,far_center))
-
-    for edge,(rel,ratio) in durum.pair_edges.items():
-        if ratio>=.8 or len(witnesses[edge])!=1: continue
-        other,cap_index,other_cap_index,near_center,far_center=next(iter(witnesses[edge]))
-        reverse=witnesses.get(other,set())
-        reverse_witness=next(iter(reverse)) if len(reverse)==1 else None
-        if (reverse_witness is not None and reverse_witness[0]==edge
-                and reverse_witness[3]==far_center and reverse_witness[4]==near_center):
-            i,j=edge
-            options[i].append((j,rel));options[j].append((i,rel))
-    # A complete, equal-span boundary pair is stronger than partial-overlap
-    # alternatives that merely happen to fall inside the beam-width band.
-    # Keep this preference deliberately narrow: both endpoints must have one
-    # and only one fully coextensive partner. Competing equal-span pairs remain
-    # ambiguous, and partial pairs still use the reciprocal/support rules.
-    coextensive = {}
-    for edge, (rel, _) in durum.pair_edges.items():
-        _, la, lb, _, lo, hi = rel
-        if (abs(la - lb) <= durum.tol and abs(lo) <= durum.tol
-                and abs(hi - la) <= durum.tol):
-            coextensive[edge] = rel
-    coextensive_by_group = [[] for _ in durum.groups]
-    for edge, rel in coextensive.items():
-        i, j = edge
-        coextensive_by_group[i].append((j, rel))
-        coextensive_by_group[j].append((i, rel))
-    preferred_pairs = []
-    for (i, j), rel in coextensive.items():
-        if (len(coextensive_by_group[i]) == 1
-                and len(coextensive_by_group[j]) == 1
-                and i not in preferred_section_groups
-                and j not in preferred_section_groups):
-            preferred_pairs.append((i, j, rel))
-
-    paired=set(); axes=[]; sources=[]; analysis_sources=[]
-    for i, j, rel in preferred_pairs:
-        u,la,lb,d,lo,hi=rel; p=durum.groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
-        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
-        sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.handles[k]])
-        analysis_sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.analysis_handles[k]])
-        paired.update((i,j))
-    for i, candidates in enumerate(options):
-        if i in paired:
-            continue
-        if len(candidates)!=1: continue
-        j,rel=candidates[0]
-        if j in paired or len(options[j])!=1: continue
-        u,la,lb,d,lo,hi=rel; p=durum.groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
-        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
-        sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.handles[k]])
-        analysis_sources.append([h for k in durum.groups[i][2]+durum.groups[j][2] for h in durum.analysis_handles[k]])
-        paired.update((i,j))
+    paired, axes, sources, analysis_sources = _eslestirme_select_pairs(
+        durum, options, preferred_section_groups)
     # A boundary shared by two beams in line (ribbed slab, P001 KB10/KB11) is
     # one long rail with a partner per beam, but each group takes a single
     # partner above. An unpaired group may still pair with the free part of
