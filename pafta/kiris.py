@@ -146,6 +146,248 @@ def _eslestirme_connected_caps(durum, a,b):
     ) <= tol
 
 
+def _eslestirme_label_supports_width(durum, first_index, second_index, rel, width):
+    """Allow a measured narrow pair only when local section text confirms it.
+
+    This does not promote an NB/KB/K label to a beam by itself. The two
+    source rails must already form a unique parallel pair, and the
+    section width encoded by a nearby source label must agree with their
+    measured spacing in raw WCS units.
+    """
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    groups = durum.groups
+    tol = durum.tol
+    parsed_width_labels = durum.parsed_width_labels
+    if not kaynak_kiris_etiketleri or not cizgi_katmanlari:
+        return False
+    first_sources, second_sources = groups[first_index][2], groups[second_index][2]
+    if not first_sources or not second_sources:
+        return False
+    first_layer = cizgi_katmanlari[first_sources[0]]
+    second_layer = cizgi_katmanlari[second_sources[0]]
+    if not first_layer or first_layer.casefold() != second_layer.casefold():
+        return False
+    u, first_length, _, signed_offset, lo, hi = rel
+    run_start, run_end = max(0.0, lo), min(first_length, hi)
+    if run_end <= run_start:
+        return False
+    p = groups[first_index][0]
+    normal = (-u[1], u[0])
+    center_offset = signed_offset / 2.0
+    # The label fields below depend on the label only: parsed once and
+    # grouped by layer (G02: 279 741 calls re-parsed every label).
+    if not parsed_width_labels:
+        for label in kaynak_kiris_etiketleri:
+            layer_key = str(label.get("layer", "")).casefold()
+            try:
+                point = tuple(float(value) for value in label.get("wcs", ()))
+                dimensions = label.get("section_dimensions_ham") or (
+                    label.get("section_width_ham", 0.0),
+                )
+                section_widths = tuple(float(value) for value in dimensions if value is not None)
+                text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
+                    or not section_widths or not all(math.isfinite(value) and value > 0
+                                                     for value in section_widths)):
+                continue
+            parsed_width_labels.setdefault(layer_key, []).append(
+                (label, point, section_widths, text_height))
+        parsed_width_labels.setdefault(None, [])  # marks the cache as built
+    for label, point, section_widths, text_height in parsed_width_labels.get(first_layer.casefold(), ()):
+        if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
+            continue
+        reach = max(text_height / 2.0, tol)
+        noktalar = [point]
+        orta = label.get("wcs_orta")
+        if orta is not None and len(orta) >= 2 and all(math.isfinite(float(v)) for v in orta[:2]):
+            noktalar.append((float(orta[0]), float(orta[1])))
+        for q in noktalar:
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            station = dx * u[0] + dy * u[1]
+            lateral = dx * normal[0] + dy * normal[1]
+            if (run_start - reach <= station <= run_end + reach
+                    and abs(lateral - center_offset) <= reach):
+                return True
+    return False
+
+
+def _eslestirme_section_labels_for_support(durum, handle):
+    """Cache section labels whose text corridor touches one source rail."""
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    tol = durum.tol
+    support_lines_by_handle = durum.support_lines_by_handle
+    support_label_cache = durum.support_label_cache
+    key = str(handle)
+    if key in support_label_cache:
+        return support_label_cache[key]
+    line = support_lines_by_handle.get(key)
+    found = {}
+    if line is not None:
+        start, end, layer = line
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        length = math.hypot(dx, dy)
+        if length > tol:
+            ux, uy = dx / length, dy / length
+            for item in kaynak_kiris_etiketleri or ():
+                if str(item.get("layer", "")).casefold() != layer.casefold():
+                    continue
+                point, identity = item.get("wcs"), item.get("identity")
+                try:
+                    width = float(item.get("section_width_ham", 0.0) or 0.0)
+                    height = max(0.0, float(item.get("height", 0.0) or 0.0))
+                    point = (float(point[0]), float(point[1])) if point else None
+                except (TypeError, ValueError, IndexError, OverflowError):
+                    continue
+                if (not identity or point is None or not math.isfinite(width)
+                        or width <= 0 or not all(math.isfinite(value) for value in point)):
+                    continue
+                vx, vy = point[0] - start[0], point[1] - start[1]
+                station = vx * ux + vy * uy
+                lateral = abs(vx * -uy + vy * ux)
+                reach = max(width, height, tol)
+                if -reach <= station <= length + reach and lateral <= reach:
+                    found[str(identity).casefold()] = width
+    support_label_cache[key] = found
+    return found
+
+
+def _eslestirme_labels_for_layer(durum, layer):
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    label_index = durum.label_index
+    key = str(layer).casefold()
+    cached = label_index.get(key)
+    if cached is None:
+        rows = []
+        for item in kaynak_kiris_etiketleri or ():
+            if str(item.get("layer", "")).casefold() != key:
+                continue
+            point, identity = item.get("wcs"), item.get("identity")
+            if not point or not identity:
+                continue
+            rows.append((
+                point[0], point[1], str(identity).casefold(),
+                max(0.0, float(item.get("height", 0.0) or 0.0)),
+                float(item.get("section_width_ham", 0.0) or 0.0),
+            ))
+        rows.sort(key=lambda row: row[0])
+        cached = (
+            rows, [row[0] for row in rows],
+            max((row[3] for row in rows), default=0.0),
+            max((row[4] for row in rows), default=0.0),
+        )
+        label_index[key] = cached
+    return cached
+
+
+def _eslestirme_section_label_supports_partial_span(durum, i, j, rel):
+    """Return true for a contained, width-labelled boundary interruption."""
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    groups = durum.groups
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    u, la, lb, signed_width, lo, hi = rel
+    width = abs(signed_width)
+    overlap = min(la, hi) - max(0.0, lo)
+    if (not en_min <= width <= en_max
+            or overlap < min(la, lb) - tol or not cizgi_katmanlari):
+        return False
+    first_source, second_source = groups[i][2][0], groups[j][2][0]
+    layer = cizgi_katmanlari[first_source]
+    if cizgi_katmanlari[second_source].casefold() != layer.casefold():
+        return False
+    p, normal = groups[i][0], (-u[1], u[0])
+    run_start, run_end = max(0.0, lo), min(la, hi)
+    identities = set()
+    for label in kaynak_kiris_etiketleri or ():
+        if str(label.get("layer", "")).casefold() != layer.casefold():
+            continue
+        try:
+            point = tuple(float(value) for value in label.get("wcs", ()))
+            dimensions = label.get("section_dimensions_ham") or (
+                label.get("section_width_ham", 0.0),
+            )
+            widths = [float(value) for value in dimensions if value is not None]
+            height = max(0.0, float(label.get("height", 0.0) or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
+                or not widths or min(abs(value - width) for value in widths) > tol):
+            continue
+        dx, dy = point[0] - p[0], point[1] - p[1]
+        station = dx * u[0] + dy * u[1]
+        lateral = dx * normal[0] + dy * normal[1]
+        if (run_start - width <= station <= run_end + width
+                and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
+            identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+    return len(identities) == 1
+
+
+def _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel):
+    """A unique dimensioned tag may support unequal, partially broken rails.
+
+    The shorter rail must be fully contained in the longer rail's projected
+    span. The section note must match the rail separation and lie within
+    one section width of the overlap corridor. This recovers interrupted
+    inclined boundaries without accepting arbitrary short parallel lines.
+    """
+    cizgi_katmanlari = durum.cizgi_katmanlari
+    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
+    groups = durum.groups
+    tol = durum.tol
+    en_min = durum.en_min
+    en_max = durum.en_max
+    parsed_fragment_labels = durum.parsed_fragment_labels
+    u, la, lb, signed_width, lo, hi = rel
+    width = abs(signed_width)
+    overlap = min(la, hi) - max(0.0, lo)
+    if (not en_min <= width <= en_max
+            or overlap < min(la, lb) - tol):
+        return False
+    if not cizgi_katmanlari:
+        return False
+    first_source = groups[i][2][0]
+    second_source = groups[j][2][0]
+    if cizgi_katmanlari[first_source].casefold() != cizgi_katmanlari[second_source].casefold():
+        return False
+    layer = cizgi_katmanlari[first_source]
+    p = groups[i][0]
+    normal = (-u[1], u[0])
+    run_start, run_end = max(0.0, lo), min(la, hi)
+    identities = set()
+    # Label fields depend on the label only: parsed once, grouped by layer.
+    if not parsed_fragment_labels:
+        for label in kaynak_kiris_etiketleri or ():
+            layer_key = str(label.get("layer", "")).casefold()
+            try:
+                point = tuple(float(value) for value in label.get("wcs", ()))
+                dimensions = label.get("section_dimensions_ham") or (
+                    label.get("section_width_ham", 0.0),
+                )
+                section_widths = [float(value) for value in dimensions if value is not None]
+                height = max(0.0, float(label.get("height", 0.0) or 0.0))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]) or not section_widths:
+                continue
+            parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
+        parsed_fragment_labels.setdefault(None, [])  # marks the cache as built
+    for label, point, section_widths, height in parsed_fragment_labels.get(layer.casefold(), ()):
+        if min(abs(value - width) for value in section_widths) > tol:
+            continue
+        delta = (point[0] - p[0], point[1] - p[1])
+        station = delta[0] * u[0] + delta[1] * u[1]
+        lateral = delta[0] * normal[0] + delta[1] * normal[1]
+        if (run_start - width <= station <= run_end + width
+                and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
+            identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
+    return len(identities) == 1
+
+
 def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
                                destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
                                iptal_kontrol=None, kaynak_kiris_etiketleri=None):
@@ -168,72 +410,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
 
     durum.parsed_width_labels = {}
 
-    def label_supports_width(first_index, second_index, rel, width):
-        """Allow a measured narrow pair only when local section text confirms it.
-
-        This does not promote an NB/KB/K label to a beam by itself. The two
-        source rails must already form a unique parallel pair, and the
-        section width encoded by a nearby source label must agree with their
-        measured spacing in raw WCS units.
-        """
-        cizgi_katmanlari = durum.cizgi_katmanlari
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        groups = durum.groups
-        tol = durum.tol
-        parsed_width_labels = durum.parsed_width_labels
-        if not kaynak_kiris_etiketleri or not cizgi_katmanlari:
-            return False
-        first_sources, second_sources = groups[first_index][2], groups[second_index][2]
-        if not first_sources or not second_sources:
-            return False
-        first_layer = cizgi_katmanlari[first_sources[0]]
-        second_layer = cizgi_katmanlari[second_sources[0]]
-        if not first_layer or first_layer.casefold() != second_layer.casefold():
-            return False
-        u, first_length, _, signed_offset, lo, hi = rel
-        run_start, run_end = max(0.0, lo), min(first_length, hi)
-        if run_end <= run_start:
-            return False
-        p = groups[first_index][0]
-        normal = (-u[1], u[0])
-        center_offset = signed_offset / 2.0
-        # The label fields below depend on the label only: parsed once and
-        # grouped by layer (G02: 279 741 calls re-parsed every label).
-        if not parsed_width_labels:
-            for label in kaynak_kiris_etiketleri:
-                layer_key = str(label.get("layer", "")).casefold()
-                try:
-                    point = tuple(float(value) for value in label.get("wcs", ()))
-                    dimensions = label.get("section_dimensions_ham") or (
-                        label.get("section_width_ham", 0.0),
-                    )
-                    section_widths = tuple(float(value) for value in dimensions if value is not None)
-                    text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                        or not section_widths or not all(math.isfinite(value) and value > 0
-                                                         for value in section_widths)):
-                    continue
-                parsed_width_labels.setdefault(layer_key, []).append(
-                    (label, point, section_widths, text_height))
-            parsed_width_labels.setdefault(None, [])  # marks the cache as built
-        for label, point, section_widths, text_height in parsed_width_labels.get(first_layer.casefold(), ()):
-            if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
-                continue
-            reach = max(text_height / 2.0, tol)
-            noktalar = [point]
-            orta = label.get("wcs_orta")
-            if orta is not None and len(orta) >= 2 and all(math.isfinite(float(v)) for v in orta[:2]):
-                noktalar.append((float(orta[0]), float(orta[1])))
-            for q in noktalar:
-                dx, dy = q[0] - p[0], q[1] - p[1]
-                station = dx * u[0] + dy * u[1]
-                lateral = dx * normal[0] + dy * normal[1]
-                if (run_start - reach <= station <= run_end + reach
-                        and abs(lateral - center_offset) <= reach):
-                    return True
-        return False
     # Adjacent fragments can only merge when an endpoint of each segment is
     # nearby. Index endpoints rather than repeatedly comparing and rebuilding
     # every growing group. A local fallback handles extreme coordinate/tol
@@ -302,45 +478,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # A pure function of two rail handles (rails and labels do not change
     # during pairing); 56 million repeated calls on a dense 10k-entity sheet.
     durum.crossing_width_cache = {}
-
-    def section_labels_for_support(handle):
-        """Cache section labels whose text corridor touches one source rail."""
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        tol = durum.tol
-        support_lines_by_handle = durum.support_lines_by_handle
-        support_label_cache = durum.support_label_cache
-        key = str(handle)
-        if key in support_label_cache:
-            return support_label_cache[key]
-        line = support_lines_by_handle.get(key)
-        found = {}
-        if line is not None:
-            start, end, layer = line
-            dx, dy = end[0] - start[0], end[1] - start[1]
-            length = math.hypot(dx, dy)
-            if length > tol:
-                ux, uy = dx / length, dy / length
-                for item in kaynak_kiris_etiketleri or ():
-                    if str(item.get("layer", "")).casefold() != layer.casefold():
-                        continue
-                    point, identity = item.get("wcs"), item.get("identity")
-                    try:
-                        width = float(item.get("section_width_ham", 0.0) or 0.0)
-                        height = max(0.0, float(item.get("height", 0.0) or 0.0))
-                        point = (float(point[0]), float(point[1])) if point else None
-                    except (TypeError, ValueError, IndexError, OverflowError):
-                        continue
-                    if (not identity or point is None or not math.isfinite(width)
-                            or width <= 0 or not all(math.isfinite(value) for value in point)):
-                        continue
-                    vx, vy = point[0] - start[0], point[1] - start[1]
-                    station = vx * ux + vy * uy
-                    lateral = abs(vx * -uy + vy * ux)
-                    reach = max(width, height, tol)
-                    if -reach <= station <= length + reach and lateral <= reach:
-                        found[str(identity).casefold()] = width
-        support_label_cache[key] = found
-        return found
 
     # A beam boundary may be interrupted at a T-joint. Accept a continuation
     # only when perpendicular source lines attach at both gap ends and form a
@@ -429,8 +566,8 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             if first_line[2].casefold() != second_line[2].casefold():
                 return None
 
-            first_labels = section_labels_for_support(first_handle)
-            second_labels = section_labels_for_support(second_handle)
+            first_labels = _eslestirme_section_labels_for_support(durum, first_handle)
+            second_labels = _eslestirme_section_labels_for_support(durum, second_handle)
             shared = set(first_labels) & set(second_labels)
             if len(shared) != 1:
                 return None
@@ -533,33 +670,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # conservative prefilter; each label still passes the original test.
     durum.label_index = {}
 
-    def labels_for_layer(layer):
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        label_index = durum.label_index
-        key = str(layer).casefold()
-        cached = label_index.get(key)
-        if cached is None:
-            rows = []
-            for item in kaynak_kiris_etiketleri or ():
-                if str(item.get("layer", "")).casefold() != key:
-                    continue
-                point, identity = item.get("wcs"), item.get("identity")
-                if not point or not identity:
-                    continue
-                rows.append((
-                    point[0], point[1], str(identity).casefold(),
-                    max(0.0, float(item.get("height", 0.0) or 0.0)),
-                    float(item.get("section_width_ham", 0.0) or 0.0),
-                ))
-            rows.sort(key=lambda row: row[0])
-            cached = (
-                rows, [row[0] for row in rows],
-                max((row[3] for row in rows), default=0.0),
-                max((row[4] for row in rows), default=0.0),
-            )
-            label_index[key] = cached
-        return cached
-
     durum.local_id_cache = {}
 
     def ayri_kiris_etiketi_olan_parcalar(first_index, second_index):
@@ -595,7 +705,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             u, length = _eslestirme_geometry(p, q)
             if u is None:
                 return set()
-            rows, xs, max_height, _ = labels_for_layer(layer)
+            rows, xs, max_height, _ = _eslestirme_labels_for_layer(durum, layer)
             ids = set()
             for x, y, identity, height, _ in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
                 dx, dy = x - p[0], y - p[1]
@@ -635,7 +745,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
             key = ("kesit", tuple(p), tuple(q), str(layer).casefold())
             if key in local_id_cache:
                 return local_id_cache[key]
-            rows, xs, _, max_reach = labels_for_layer(layer)
+            rows, xs, _, max_reach = _eslestirme_labels_for_layer(durum, layer)
             identities = set()
             for x, y, identity, _, reach in _eslestirme_labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
                 if reach <= 0:
@@ -1194,50 +1304,6 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                         yield other, index
             buckets.setdefault((angle_bin, offset_bin), []).append(index)
 
-    def section_label_supports_partial_span(i, j, rel):
-        """Return true for a contained, width-labelled boundary interruption."""
-        cizgi_katmanlari = durum.cizgi_katmanlari
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        groups = durum.groups
-        tol = durum.tol
-        en_min = durum.en_min
-        en_max = durum.en_max
-        u, la, lb, signed_width, lo, hi = rel
-        width = abs(signed_width)
-        overlap = min(la, hi) - max(0.0, lo)
-        if (not en_min <= width <= en_max
-                or overlap < min(la, lb) - tol or not cizgi_katmanlari):
-            return False
-        first_source, second_source = groups[i][2][0], groups[j][2][0]
-        layer = cizgi_katmanlari[first_source]
-        if cizgi_katmanlari[second_source].casefold() != layer.casefold():
-            return False
-        p, normal = groups[i][0], (-u[1], u[0])
-        run_start, run_end = max(0.0, lo), min(la, hi)
-        identities = set()
-        for label in kaynak_kiris_etiketleri or ():
-            if str(label.get("layer", "")).casefold() != layer.casefold():
-                continue
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                widths = [float(value) for value in dimensions if value is not None]
-                height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                    or not widths or min(abs(value - width) for value in widths) > tol):
-                continue
-            dx, dy = point[0] - p[0], point[1] - p[1]
-            station = dx * u[0] + dy * u[1]
-            lateral = dx * normal[0] + dy * normal[1]
-            if (run_start - width <= station <= run_end + width
-                    and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
-                identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-        return len(identities) == 1
-
     for candidate_index, (i, j) in enumerate(candidate_group_pairs()):
         if candidate_index % 128 == 0:
             check_cancel()
@@ -1249,13 +1315,13 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
         if (fragmented_pair and other_u is not None
                 and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
                     > math.sin(math.radians(0.25))
-                and not section_label_supports_partial_span(i, j, rel)):
+                and not _eslestirme_section_label_supports_partial_span(durum, i, j, rel)):
             continue
         u,la,lb,d,lo,hi=rel; width=abs(d)
         overlap=min(la,hi)-max(0,lo)
         if width > durum.en_max:
             continue
-        if width < durum.en_min and not label_supports_width(i, j, rel, width):
+        if width < durum.en_min and not _eslestirme_label_supports_width(durum, i, j, rel, width):
             continue
         cap_limit=max(width,durum.tol*2)
         # Rails whose ends are staggered by exactly the beam width sit on the
@@ -1279,7 +1345,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                 handle for index in durum.groups[i][2] + durum.groups[j][2]
                 for handle in durum.handles[index] if handle
             }
-            section_cap = section_label_supports_partial_span(i, j, rel)
+            section_cap = _eslestirme_section_label_supports_partial_span(durum, i, j, rel)
             if not (t_birlesim_kapagi_destekli(caps[mismatched], layer, candidate_handles)
                     or cap_tek_kolonla_geometrik_destekli(caps[mismatched])
                     or section_cap):
@@ -1297,74 +1363,14 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     # beam/scale.
     section_supported_edges = {
         edge for edge, (rel, _) in durum.pair_edges.items()
-        if label_supports_width(edge[0], edge[1], rel, abs(rel[3]))
+        if _eslestirme_label_supports_width(durum, edge[0], edge[1], rel, abs(rel[3]))
     }
 
     durum.parsed_fragment_labels = {}
 
-    def section_supports_contained_fragment_pair(i, j, rel):
-        """A unique dimensioned tag may support unequal, partially broken rails.
-
-        The shorter rail must be fully contained in the longer rail's projected
-        span. The section note must match the rail separation and lie within
-        one section width of the overlap corridor. This recovers interrupted
-        inclined boundaries without accepting arbitrary short parallel lines.
-        """
-        cizgi_katmanlari = durum.cizgi_katmanlari
-        kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-        groups = durum.groups
-        tol = durum.tol
-        en_min = durum.en_min
-        en_max = durum.en_max
-        parsed_fragment_labels = durum.parsed_fragment_labels
-        u, la, lb, signed_width, lo, hi = rel
-        width = abs(signed_width)
-        overlap = min(la, hi) - max(0.0, lo)
-        if (not en_min <= width <= en_max
-                or overlap < min(la, lb) - tol):
-            return False
-        if not cizgi_katmanlari:
-            return False
-        first_source = groups[i][2][0]
-        second_source = groups[j][2][0]
-        if cizgi_katmanlari[first_source].casefold() != cizgi_katmanlari[second_source].casefold():
-            return False
-        layer = cizgi_katmanlari[first_source]
-        p = groups[i][0]
-        normal = (-u[1], u[0])
-        run_start, run_end = max(0.0, lo), min(la, hi)
-        identities = set()
-        # Label fields depend on the label only: parsed once, grouped by layer.
-        if not parsed_fragment_labels:
-            for label in kaynak_kiris_etiketleri or ():
-                layer_key = str(label.get("layer", "")).casefold()
-                try:
-                    point = tuple(float(value) for value in label.get("wcs", ()))
-                    dimensions = label.get("section_dimensions_ham") or (
-                        label.get("section_width_ham", 0.0),
-                    )
-                    section_widths = [float(value) for value in dimensions if value is not None]
-                    height = max(0.0, float(label.get("height", 0.0) or 0.0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]) or not section_widths:
-                    continue
-                parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
-            parsed_fragment_labels.setdefault(None, [])  # marks the cache as built
-        for label, point, section_widths, height in parsed_fragment_labels.get(layer.casefold(), ()):
-            if min(abs(value - width) for value in section_widths) > tol:
-                continue
-            delta = (point[0] - p[0], point[1] - p[1])
-            station = delta[0] * u[0] + delta[1] * u[1]
-            lateral = delta[0] * normal[0] + delta[1] * normal[1]
-            if (run_start - width <= station <= run_end + width
-                    and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
-                identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-        return len(identities) == 1
-
     durum.contained_section_supported_edges = {
         edge for edge, (rel, _) in durum.pair_edges.items()
-        if section_supports_contained_fragment_pair(edge[0], edge[1], rel)
+        if _eslestirme_section_supports_contained_fragment_pair(durum, edge[0], edge[1], rel)
     }
     section_supported_by_group = [[] for _ in durum.groups]
     for edge in section_supported_edges:
