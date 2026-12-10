@@ -1,0 +1,416 @@
+"""The wall engine reads block references through the shared walker (connected 2026-12-11).
+
+Behaviour must not change. The golden file next to this test holds one digest
+of the FULL wall result (walls, axes, findings with codes, handles, details,
+shared-layer candidates, all in report order, every float at full precision)
+per seeded random drawing, recorded from the engine BEFORE the connection:
+
+    SCA_AGAC=<checkout of the starting commit> python testler/test_perde_gezgin_baglantisi.py --yaz
+
+(``SCA_AGAC`` is the tree whose ``pafta`` package is imported; the drawings
+and the digest function always come from this file.) The test asserts that
+the engine of this tree reproduces every digest.
+
+Synthetic drawings only. Agreement here is not real-sheet accuracy.
+"""
+import dataclasses
+import hashlib
+import json
+import math
+import os
+import random
+import sys
+from collections import Counter
+from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.environ.get("SCA_AGAC") or str(Path(__file__).resolve().parent.parent))
+
+import ezdxf
+from ezdxf.xclip import XClip
+
+ALTIN = Path(__file__).with_name("perde_gezgin_altin.json")
+TOHUM_BASI, CIZIM_SAYISI = 880000, 720
+PERDE, ORTAK, DIGER = "PERDE", "DUSEY", "DIGER"
+ACILAR = (0, 0, 0, 17, 30, 90, 137.5, 180, 270)
+
+
+def _dikdortgen(rng, uzun=None):
+    """A long thin rectangle (or a stubby one), rotated inside the block now and then."""
+    kalinlik = rng.choice((20, 25, 30, 40))
+    boy = uzun or kalinlik * rng.choice((1.0, 3.0, 5.9, 5.9985, 6.0, 6.5, 8.0, 12.0))
+    x, y = rng.choice((0.0, 0.0, rng.uniform(-400, 400))), rng.choice((0.0, rng.uniform(-400, 400)))
+    aci = math.radians(rng.choice((0, 0, 0, 90, 17)))
+    c, s = math.cos(aci), math.sin(aci)
+    noktalar = [(x + px * c - py * s, y + px * s + py * c)
+                for px, py in ((0, 0), (boy, 0), (boy, kalinlik), (0, kalinlik))]
+    bas = rng.randrange(4)
+    noktalar = noktalar[bas:] + noktalar[:bas]
+    return noktalar[::-1] if rng.getrandbits(1) else noktalar
+
+
+def _l_sekli(rng):
+    t = rng.choice((25, 30))
+    a, b = t * rng.choice((4, 6, 8)), t * rng.choice((3, 5, 7))
+    x, y = rng.uniform(-300, 300), rng.uniform(-300, 300)
+    return [(x, y), (x + a, y), (x + a, y + t), (x + t, y + t), (x + t, y + b), (x, y + b)]
+
+
+def _blok_doldur(doc, blok, rng, ic_bloklar, katmanlar):
+    """Wall outlines and everything else a real block holds beside them."""
+    son_noktalar = None
+    for _ in range(rng.randint(1, 4)):
+        katman = rng.choice(katmanlar)
+        secim = rng.random()
+        noktalar = _l_sekli(rng) if secim < 0.2 else _dikdortgen(rng)
+        son_noktalar = noktalar
+        tur = rng.random()
+        if tur < 0.45:
+            poly = blok.add_lwpolyline(noktalar, close=rng.random() < 0.93, dxfattribs={"layer": katman})
+            if rng.random() < 0.06:
+                poly.dxf.elevation = rng.choice((0.0, 5.0))
+        elif tur < 0.85:
+            hatch = blok.add_hatch(dxfattribs={"layer": katman})
+            hatch.paths.add_polyline_path(noktalar, is_closed=True)
+            if rng.random() < 0.08:   # a second path: not one closed boundary
+                hatch.paths.add_polyline_path([(p[0] + 1000, p[1]) for p in noktalar], is_closed=True)
+        else:   # the same boundary twice in one block: outline and fill
+            blok.add_lwpolyline(noktalar, close=True, dxfattribs={"layer": katman})
+            hatch = blok.add_hatch(dxfattribs={"layer": rng.choice(katmanlar)})
+            hatch.paths.add_polyline_path(noktalar, is_closed=True)
+    ek = rng.random
+    if ek() < 0.35:
+        blok.add_line((rng.uniform(-200, 200), 0), (rng.uniform(-200, 200), rng.uniform(100, 600)),
+                      dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.2:   # four LINEs closing a loop
+        kose = _dikdortgen(rng)
+        katman = rng.choice(katmanlar)
+        for a, b in zip(kose, kose[1:] + kose[:1]):
+            blok.add_line(a, b, dxfattribs={"layer": katman})
+    if ek() < 0.2:
+        blok.add_circle((rng.uniform(-100, 100), rng.uniform(-100, 100)), rng.choice((15, 40)),
+                        dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.12:
+        blok.add_arc((0, 0), 50, 10, 200, dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.15:   # an outline with an arc segment
+        blok.add_lwpolyline([(0, 0, 0.0), (300, 0, 0.5), (300, 30, 0.0), (0, 30, 0.0)], format="xyb", close=True,
+                            dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.1:
+        blok.add_polyline2d([(0, 0), (240, 0), (240, 30), (0, 30)], close=True,
+                            dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.15:
+        blok.add_text("P1 (30/240)", dxfattribs={"layer": rng.choice(katmanlar), "height": 10,
+                                                 "insert": (rng.uniform(0, 50), rng.uniform(0, 50))})
+    if ek() < 0.08:
+        blok.add_mtext("PERDE", dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.1:
+        blok.add_ellipse((0, 0), (60, 0), 0.5, dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.08:
+        blok.add_point((1, 2), dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.08:
+        blok.add_solid([(0, 0), (30, 0), (0, 200), (30, 200)], dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.06:
+        blok.add_spline([(0, 0), (50, 30), (100, 0), (150, 30)], dxfattribs={"layer": rng.choice(katmanlar)})
+    if ek() < 0.12:
+        attdef = blok.add_attdef("AD", (5, 5), dxfattribs={"layer": rng.choice(katmanlar), "height": 8})
+        if rng.random() < 0.5:
+            attdef.is_const = True
+            attdef.dxf.text = "P2 (25/300)"
+    if ek() < 0.06 and son_noktalar is not None:
+        gizli = blok.add_lwpolyline(son_noktalar, close=True, dxfattribs={"layer": rng.choice(katmanlar)})
+        gizli.dxf.invisible = 1
+    if ic_bloklar and ek() < 0.45:
+        for _ in range(rng.randint(1, 2)):
+            s = rng.choice((1.0, 1.0, 2.0, -1.0))
+            blok.add_blockref(rng.choice(ic_bloklar), (rng.uniform(-200, 200), rng.uniform(-200, 200)), dxfattribs={
+                "layer": rng.choice(katmanlar), "rotation": rng.choice(ACILAR),
+                "xscale": s, "yscale": abs(s) * rng.choice((1.0, 1.0, 1.5)),
+            })
+
+
+def cizim(tohum):
+    """One seeded drawing; the seed's class guarantees every theme is present."""
+    rng = random.Random(tohum)
+    tema = tohum % 12
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    for ad in (PERDE, ORTAK, DIGER):
+        doc.layers.add(ad)
+    katmanlar = ("0", "0", PERDE, PERDE, ORTAK, DIGER)
+    yaprak_adlari = []
+    for i in range(rng.randint(1, 3)):
+        blok = doc.blocks.new(f"Y{i}")
+        if rng.random() < 0.2 or tema == 9:
+            blok.block.dxf.base_point = (rng.choice((0.0, 12.5, -33.3)), rng.choice((7.1, 0.0)), 0.0)
+        _blok_doldur(doc, blok, rng, [], katmanlar)
+        yaprak_adlari.append(blok.name)
+    adlar = list(yaprak_adlari)
+    if tema in (6, 7) or rng.random() < 0.25:   # nested blocks, two levels now and then
+        for i in range(rng.randint(1, 2)):
+            blok = doc.blocks.new(f"D{i}")
+            _blok_doldur(doc, blok, rng, list(adlar), katmanlar)
+            adlar.append(blok.name)
+    if rng.random() < 0.05:
+        doc.blocks.new("BOS")
+        adlar.append("BOS")
+
+    for _ in range(rng.randint(2, 7)):
+        s = rng.choice((1.0, 1.0, 0.5, 2.0, 100.0, 0.01))
+        esit_degil = tema in (1, 7, 10) or rng.random() < 0.15
+        ayna = tema == 2 or rng.random() < 0.2
+        ek = {
+            "layer": rng.choice((PERDE, PERDE, ORTAK, DIGER, "0")),
+            "rotation": rng.choice(ACILAR if tema != 3 else (17, 30, 137.5)),
+            "xscale": -s if ayna else s,
+            "yscale": s * rng.choice((1.7, 0.4, 3.0)) if esit_degil else s,
+            "zscale": s,
+        }
+        if rng.random() < 0.1:
+            ek["yscale"] = -ek["yscale"]
+        if rng.random() < 0.08:
+            ek["extrusion"] = rng.choice(((0, 0, -1), (0, 0, -1), (0.3, 0.1, 0.9)))
+        if tema in (4, 9) or rng.random() < 0.12:
+            ek.update(row_count=rng.choice((1, 2, 3)), column_count=rng.choice((1, 2, 4)),
+                      row_spacing=rng.choice((0.0, 350.0, 500.0, -410.5)),
+                      column_spacing=rng.choice((0.0, 300.0, 777.7)))
+            if rng.random() < 0.06:
+                ek["row_count"] = rng.choice((0, -2))
+        konum = (rng.uniform(-5e3, 5e3), rng.uniform(-5e3, 5e3))
+        if rng.random() < 0.08:
+            konum = rng.choice(((0.0, 0.0), (-0.0, -0.0), (-0.0, 250.0)))
+        ref = msp.add_blockref(rng.choice(adlar), konum, dxfattribs=ek)
+        if rng.random() < 0.08:
+            ref.add_attrib("AD", "P9 (30/400)", konum, dxfattribs={"layer": rng.choice(katmanlar)})
+        if rng.random() < 0.04:
+            ref.dxf.invisible = 1
+        if tema == 5 or rng.random() < 0.06:
+            if rng.random() < 0.7:
+                clip = XClip(ref)
+                clip.set_block_clipping_path([(rng.uniform(-80, 0), rng.uniform(-80, 0)),
+                                              (rng.uniform(10, 400), rng.uniform(10, 400))])
+                if rng.random() < 0.2:
+                    clip.discard_clipping_path()   # extension dictionary stays, the clip is gone
+        if tema == 8 or rng.random() < 0.04:
+            if rng.random() < 0.6:
+                ref.dxf.__dict__[rng.choice(("xscale", "yscale"))] = rng.choice((1e-20, 0.0, 1e-300, math.inf, math.nan))
+            elif rng.random() < 0.5:
+                ref.dxf.__dict__["zscale"] = rng.choice((0.0, math.nan, math.inf, -1.0))
+        if rng.random() < 0.004:
+            ref.dxf.name = "YOK"   # no such block definition
+
+    # Model-space twins: the same boundary as a block already drew (cross
+    # representation), free rectangles, loose lines.
+    if tema == 11 or rng.random() < 0.3:
+        for _ in range(rng.randint(1, 3)):
+            noktalar = _dikdortgen(rng, uzun=rng.choice((240, 300)))
+            katman = rng.choice((PERDE, ORTAK, DIGER, "0"))
+            if rng.getrandbits(1):
+                msp.add_lwpolyline(noktalar, close=True, dxfattribs={"layer": katman})
+            else:
+                msp.add_hatch(dxfattribs={"layer": katman}).paths.add_polyline_path(noktalar, is_closed=True)
+            if rng.random() < 0.5:   # and the same boundary once more inside a block at the identity
+                blok = doc.blocks.new(f"E{len(doc.blocks)}")
+                blok.add_hatch(dxfattribs={"layer": rng.choice(katmanlar)}).paths.add_polyline_path(noktalar, is_closed=True)
+                blok.add_lwpolyline(noktalar, close=True, dxfattribs={"layer": rng.choice(katmanlar)})
+                for _ in range(rng.randint(1, 2)):
+                    msp.add_blockref(blok.name, (0, 0), dxfattribs={"layer": rng.choice((PERDE, ORTAK))})
+    return doc
+
+
+def _sayi(v):
+    return v.hex() if isinstance(v, float) else repr(v)
+
+
+def _duz(deger):
+    """Canonical nested structure: floats bit-exact (hex), -0.0 kept apart from 0.0."""
+    if isinstance(deger, float):
+        return deger.hex()
+    if dataclasses.is_dataclass(deger) and not isinstance(deger, type):
+        return {ad.name: _duz(getattr(deger, ad.name)) for ad in dataclasses.fields(deger)}
+    if isinstance(deger, dict):
+        return {str(k): _duz(v) for k, v in deger.items()}
+    if isinstance(deger, (list, tuple)):
+        return [_duz(v) for v in deger]
+    if deger is None or isinstance(deger, (str, int, bool)):
+        return deger
+    return repr(deger)
+
+
+def sonuc_metni(doc, kosu):
+    from pafta.birim import Ayar
+    from pafta.perde import perdeleri_isle
+
+    perde_katmanlari, ortak_katmanlar = kosu
+    try:
+        sonuc = perdeleri_isle(doc, doc.modelspace(), list(perde_katmanlari), Ayar.olustur("cm"), duzelt=False,
+                               ortak_katmanlar=list(ortak_katmanlar) if ortak_katmanlar else None)
+    except Exception as exc:  # noqa: BLE001 - a crash of the engine is part of today's behaviour too
+        return json.dumps({"hata": type(exc).__name__, "metin": str(exc)}), None
+    return json.dumps({
+        "perdeler": _duz(sonuc.perdeler), "eksenler": _duz(sonuc.eksenler),
+        "bulgular": _duz(sonuc.bulgular), "geometrik_adaylar": _duz(sonuc.geometrik_adaylar),
+    }, sort_keys=True, ensure_ascii=False), sonuc
+
+
+KOSULAR = (((PERDE,), ()), ((), (ORTAK,)), ((PERDE,), (ORTAK, PERDE)))
+
+
+def ozetler(tohum, sayac=None):
+    """Digest of each run of one drawing (a fresh drawing per run: nothing is shared)."""
+    cikti = []
+    for kosu in KOSULAR:
+        metin, sonuc = sonuc_metni(cizim(tohum), kosu)
+        cikti.append(hashlib.sha256(metin.encode("utf-8")).hexdigest()[:20])
+        if sayac is not None:
+            if sonuc is None:
+                sayac["motor_hatasi"] += 1
+                continue
+            sayac["perde"] += len(sonuc.perdeler)
+            sayac["blok_perdesi"] += sum(1 for p in sonuc.perdeler if p.insert_zinciri)
+            sayac["dogrulanmis_blok_perdesi"] += sum(1 for p in sonuc.perdeler if p.insert_zinciri and p.geometri_dogrulandi)
+            sayac["hucreli"] += sum(1 for p in sonuc.perdeler if p.yerlesim_kimligi)
+            sayac["ortak_aday"] += len(sonuc.geometrik_adaylar)
+            sayac["blok_ortak_aday"] += sum(1 for a in sonuc.geometrik_adaylar
+                                            if any(r.get("kaynak_insert_handle") for r in a["kaynak_iliskileri"]))
+            for bulgu in sonuc.bulgular:
+                sayac[bulgu.kod] += 1
+    return cikti
+
+
+def test_motor_baglantidan_onceki_sonucu_aynen_verir():
+    altin = json.loads(ALTIN.read_text(encoding="utf-8"))
+    assert altin["cizim_sayisi"] == CIZIM_SAYISI >= 600 and altin["tohum_basi"] == TOHUM_BASI
+    sayac = Counter()
+    farkli = []
+    for sira in range(CIZIM_SAYISI):
+        tohum = TOHUM_BASI + sira
+        if ozetler(tohum, sayac) != altin["ozetler"][str(tohum)]:
+            farkli.append(tohum)
+    assert not farkli, f"{len(farkli)} drawings differ from the recorded result, first seeds: {farkli[:10]}"
+    # The corpus really exercises the block paths (counts of the recorded engine).
+    assert dict(sayac) == altin["sayac"]
+    for anahtar in ("dogrulanmis_blok_perdesi", "hucreli", "blok_ortak_aday", "PERDE_INSERT_GECERSIZ",
+                    "PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "PERDE_IC_ICE_INSERT_DESTEKLENMIYOR",
+                    "PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "PERDE_HATCH_GECERSIZ"):
+        assert sayac[anahtar] > 20, anahtar
+
+
+def _sayarak(monkeypatch):
+    """Count the placements read and those still read by ezdxf's own expansion."""
+    from pafta import perde
+
+    sayac = Counter()
+    eski_okuma, uretec = perde._ezdxf_cocuklari, perde._yerlesim_cocuklari
+
+    def sayan_eski(ref):
+        sayac["ezdxf"] += 1
+        return eski_okuma(ref)
+
+    def sayan_uretec(insert):
+        for kayit in uretec(insert):
+            sayac["yerlesim"] += 1
+            yield kayit
+
+    monkeypatch.setattr(perde, "_ezdxf_cocuklari", sayan_eski)
+    monkeypatch.setattr(perde, "_yerlesim_cocuklari", sayan_uretec)
+    return sayac
+
+
+def test_yerlesimlerin_cogu_gezginden_okunur(monkeypatch):
+    """The connection is real: most placements of the corpus come from the walker,
+    and the exceptions listed in ``_yerlesim_cocuklari`` do occur in it."""
+    sayac = _sayarak(monkeypatch)
+    for tohum in range(TOHUM_BASI, TOHUM_BASI + 240):
+        ozetler(tohum)
+    assert sayac["yerlesim"] > 2000
+    assert 0 < sayac["ezdxf"] < 0.45 * sayac["yerlesim"]
+
+
+def test_tekduze_yalin_cizimde_her_yerlesim_gezginden(monkeypatch):
+    """Plain case (uniform scale, oblique rotation, mirror, array, base point at
+    the origin, nothing unsupported in the block): nothing is left to ezdxf."""
+    sayac = _sayarak(monkeypatch)
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    doc.layers.add(PERDE)
+    blok = doc.blocks.new("P")
+    blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": "0"})
+    blok.add_hatch(dxfattribs={"layer": PERDE}).paths.add_polyline_path([(0, 100), (240, 100), (240, 125), (0, 125)], is_closed=True)
+    blok.add_line((0, 0), (0, 500), dxfattribs={"layer": PERDE})
+    for i, aci in enumerate((0, 17, 30, 137.5)):
+        msp.add_blockref("P", (i * 2000.0, 55.5), dxfattribs={"layer": PERDE, "rotation": aci, "xscale": -2.0 if i % 2 else 2.0,
+                                                              "yscale": 2.0, "zscale": 2.0})
+    msp.add_blockref("P", (0, 9000), dxfattribs={"layer": PERDE, "rotation": 30, "row_count": 2, "column_count": 3,
+                                                 "row_spacing": 700, "column_spacing": 900})
+    metin, sonuc = sonuc_metni(doc, ((PERDE,), (PERDE,)))
+    assert sonuc is not None and len(sonuc.perdeler) == 10 * 3
+    assert sum(1 for p in sonuc.perdeler if p.yerlesim_kimligi) == 6 * 3
+    assert sayac["yerlesim"] == 2 * 10 and sayac["ezdxf"] == 0
+
+
+def test_gezgin_yuruyusu_yarida_kesilirse_kalan_yerlesimler_eski_okumayla_tamamlanir(monkeypatch):
+    """A walk cut short by the walker's leaf budget loses nothing: same result as recorded."""
+    from pafta import perde
+
+    altin = json.loads(ALTIN.read_text(encoding="utf-8"))
+    monkeypatch.setattr(perde, "_BLOK_OKUMA", dataclasses.replace(perde._BLOK_OKUMA, azami_yaprak=3))
+    sayac = _sayarak(monkeypatch)
+    for tohum in range(TOHUM_BASI, TOHUM_BASI + 120):
+        assert ozetler(tohum) == altin["ozetler"][str(tohum)], tohum
+    assert sayac["ezdxf"] > 0.3 * sayac["yerlesim"]
+
+
+def test_ezdxf_in_parcaladigi_ic_ice_referans_bugunku_gibi_okunur(monkeypatch):
+    """A nested reference with a tilted extrusion under a non-uniform scale cannot
+    be transformed as an INSERT: ezdxf hands over the nested block's pieces and
+    the engine reads them today. That placement stays on ezdxf's expansion."""
+    from ezdxf.entities import Insert
+    from ezdxf.math.transformtools import InsertTransformationError
+    from pafta import perde
+
+    def kur():
+        doc = ezdxf.new("R2010")
+        doc.layers.add(PERDE)
+        doc.blocks.new("IC").add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+        dis = doc.blocks.new("DIS")
+        dis.add_blockref("IC", (100, 50), dxfattribs={"layer": PERDE, "extrusion": (0.3, 0.1, 0.9)})
+        dis.add_lwpolyline([(0, 0), (240, 0), (240, 25), (0, 25)], close=True, dxfattribs={"layer": PERDE})
+        doc.modelspace().add_blockref("DIS", (1000, 2000), dxfattribs={"layer": PERDE, "xscale": 1, "yscale": 2})
+        return doc
+
+    hatalar = []
+    asil = Insert.transform
+
+    def izleyen(self, m):
+        try:
+            return asil(self, m)
+        except InsertTransformationError:
+            hatalar.append(self.dxf.name)
+            raise
+
+    monkeypatch.setattr(Insert, "transform", izleyen)
+    yeni = sonuc_metni(kur(), KOSULAR[2])[0]
+    assert "IC" in hatalar
+
+    def yalniz_ezdxf(insert):
+        for ref, satir, sutun in perde._insert_placements(insert):
+            yield (satir, sutun, *perde._ezdxf_cocuklari(ref))
+
+    monkeypatch.setattr(perde, "_yerlesim_cocuklari", yalniz_ezdxf)
+    assert sonuc_metni(kur(), KOSULAR[2])[0] == yeni
+
+
+if __name__ == "__main__":
+    if "--yaz" in sys.argv:
+        import pafta
+        sayac = Counter()
+        kayit = {"agac": "starting commit (see docstring)", "tohum_basi": TOHUM_BASI, "cizim_sayisi": CIZIM_SAYISI,
+                 "ozetler": {str(TOHUM_BASI + i): ozetler(TOHUM_BASI + i, sayac) for i in range(CIZIM_SAYISI)}}
+        kayit["sayac"] = dict(sayac)
+        ALTIN.write_text(json.dumps(kayit, indent=0, sort_keys=True) + "\n", encoding="utf-8")
+        print("engine:", pafta.__file__)
+        print(json.dumps(dict(sorted(sayac.items())), indent=1))
+    else:
+        altin = json.loads(ALTIN.read_text(encoding="utf-8"))
+        farkli = [t for t in range(TOHUM_BASI, TOHUM_BASI + CIZIM_SAYISI) if ozetler(t) != altin["ozetler"][str(t)]]
+        print("different:", len(farkli), farkli[:40])
