@@ -74,3 +74,30 @@ def test_skipped_entities_are_reported_in_place_on_every_replay():
         for c in blok_olaylari(ref, geo, lambda e, n: olay.append(("atlandi", e, n))):
             olay.append(("cocuk", c))
         assert olay == [("cocuk", "a"), ("atlandi", "x", "neden"), ("cocuk", "b")]
+
+
+def test_unit_stop_releases_shared_geometry_and_private_conversion(tmp_path, monkeypatch):
+    """The stopped analysis object is unreachable for the caller: it must release its own resources."""
+    import ezdxf
+    import pytest
+    import pafta.geometri as geo_mod
+    from pafta.birim import BirimBelirsizHatasi
+    from pafta.kat import KatPaftasi
+
+    doc = ezdxf.new(); doc.header['$INSUNITS'] = 4
+    for i in range(5):
+        x = i * 1000
+        doc.modelspace().add_lwpolyline([(x, 0), (x + 300, 0), (x + 300, 300), (x, 300)], close=True,
+                                        dxfattribs={'layer': 'KOLON'})
+    source = tmp_path / 'birim.dxf'; doc.saveas(source)
+    olaylar = []
+    asil_kapat = geo_mod.kaynak_geometrisini_kapat
+    monkeypatch.setattr(geo_mod, "kaynak_geometrisini_kapat",
+                        lambda d: (olaylar.append(("geo", geo_mod.kaynak_geometrisi(d) is not None)), asil_kapat(d))[1])
+    asil_close = KatPaftasi.close
+    monkeypatch.setattr(KatPaftasi, "close", lambda self: (olaylar.append(("close",)), asil_close(self))[1])
+    with pytest.raises(BirimBelirsizHatasi) as bilgi:
+        KatPaftasi(source, analiz_bolgesi=(-1, -1, 400, 400))
+    assert ("geo", True) in olaylar or ("geo", False) in olaylar
+    assert ("close",) in olaylar
+    assert bilgi.value.birim_sonucu is not None      # the evidence for the caller is kept

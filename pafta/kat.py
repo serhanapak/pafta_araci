@@ -1518,6 +1518,14 @@ class KatPaftasi:
                         hata.args = (hata.args[0] + (
                             _mf(" Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.", ipucu['ornek_basliklar'][0])
                         ),)
+                # The constructor never returns this object, so nobody can close
+                # it; the exception's traceback keeps it alive while the caller
+                # handles the stop (and often starts the next analysis). Release
+                # what is only this analysis's: the shared source geometry and
+                # the private converted DXF of a DWG input.
+                from pafta.geometri import kaynak_geometrisini_kapat
+                kaynak_geometrisini_kapat(self.kaynak_doc)
+                self.close()
                 raise hata
             self.ayar = Ayar.olustur(secilen_birim, yonetmelik=self.yonetmelik)
 

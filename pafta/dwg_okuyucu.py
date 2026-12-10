@@ -10,6 +10,7 @@ import platform
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 
 import ezdxf
@@ -75,30 +76,41 @@ def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=N
 # again after the user's choice, and each analysis converted the same DWG
 # anew. Only the conversion is reused: its report, the inventory checks, the
 # parse and the source/output comparison all run again on the same bytes.
-_DONUSUM_ONBELLEGI = {"acik": False, "dizin": None, "sha": None, "kayit": None}
+# Validity of a stored conversion (docs section 81.3): same source bytes AND same reader
+# command; the stored file's own digest is checked again before each reuse; nothing is
+# stored when the source changed while the reader was running. One entry; a lock guards
+# the bookkeeping because analyses may run on worker threads.
+_DONUSUM_ONBELLEGI = {"acik": False, "dizin": None, "sha": None, "kayit": None, "cikti_sha": None}
+_DONUSUM_KILIDI = threading.Lock()
 
 
 def donusum_onbellegini_ac(acik: bool = True) -> None:
     """Reuse the last DWG conversion within this process when the source bytes are identical."""
-    _DONUSUM_ONBELLEGI["acik"] = bool(acik)
-    if not acik:
-        _donusum_onbellegini_bosalt()
+    with _DONUSUM_KILIDI:
+        _DONUSUM_ONBELLEGI["acik"] = bool(acik)
+        if not acik:
+            _donusum_onbellegini_bosalt()
 
 
 def _donusum_onbellegini_bosalt() -> None:
     dizin = _DONUSUM_ONBELLEGI["dizin"]
-    _DONUSUM_ONBELLEGI.update(dizin=None, sha=None, kayit=None)
+    _DONUSUM_ONBELLEGI.update(dizin=None, sha=None, kayit=None, cikti_sha=None)
     if dizin is not None:
         dizin.cleanup()
 
 
-def _donusum_anahtari(source: Path) -> str:
+def _dosya_ozeti(yol: Path, on_ek: bytes = b"") -> str:
     import hashlib
-    ozet = hashlib.sha256()
-    with source.open("rb") as f:
+    ozet = hashlib.sha256(on_ek)
+    with yol.open("rb") as f:
         for parca in iter(lambda: f.read(1 << 20), b""):
             ozet.update(parca)
     return ozet.hexdigest()
+
+
+def _donusum_anahtari(source: Path, command=()) -> str:
+    """Source bytes plus the reader command (without the per-call paths)."""
+    return _dosya_ozeti(source, json.dumps(list(command)).encode("utf-8") + b"\0")
 
 
 class _SaklananSurec:
@@ -107,28 +119,46 @@ class _SaklananSurec:
 
 
 def _onbellekten_donusum(kaynak_sha, output: Path):
-    if kaynak_sha is None or _DONUSUM_ONBELLEGI["sha"] != kaynak_sha:
+    if kaynak_sha is None:
         return None
-    saklanan = Path(_DONUSUM_ONBELLEGI["dizin"].name) / "converted.dxf"
-    try:
-        shutil.copyfile(saklanan, output)
-    except OSError:
-        return None
-    return _SaklananSurec(*_DONUSUM_ONBELLEGI["kayit"])
+    with _DONUSUM_KILIDI:
+        if _DONUSUM_ONBELLEGI["sha"] != kaynak_sha:
+            return None
+        saklanan = Path(_DONUSUM_ONBELLEGI["dizin"].name) / "converted.dxf"
+        try:
+            shutil.copyfile(saklanan, output)
+            # A stored file that no longer is what the reader wrote is never used.
+            if _dosya_ozeti(output) != _DONUSUM_ONBELLEGI["cikti_sha"]:
+                output.unlink()
+                _donusum_onbellegini_bosalt()
+                return None
+        except OSError:
+            return None
+        return _SaklananSurec(*_DONUSUM_ONBELLEGI["kayit"])
 
 
-def _donusumu_sakla(kaynak_sha, process, output: Path) -> None:
+def _donusumu_sakla(kaynak_sha, process, output: Path, source: Path = None, command=()) -> None:
     if (kaynak_sha is None or isinstance(process, _SaklananSurec) or process.returncode != 0
             or not output.is_file() or output.stat().st_size == 0):
         return
-    _donusum_onbellegini_bosalt()       # one sheet at a time: bounded disk use
     try:
+        # The key was taken before the reader ran: a source rewritten meanwhile
+        # would bind old bytes to a conversion of new ones.
+        if source is not None and _donusum_anahtari(source, command) != kaynak_sha:
+            return
         dizin = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-onbellek-")
-        shutil.copyfile(output, Path(dizin.name) / "converted.dxf")
+        hedef = Path(dizin.name) / "converted.dxf"
+        shutil.copyfile(output, hedef)
+        cikti_sha = _dosya_ozeti(hedef)
     except OSError:
         return
-    _DONUSUM_ONBELLEGI.update(dizin=dizin, sha=kaynak_sha,
-                              kayit=(process.stdout, process.stderr, process.returncode))
+    with _DONUSUM_KILIDI:
+        if not _DONUSUM_ONBELLEGI["acik"]:
+            dizin.cleanup()
+            return
+        _donusum_onbellegini_bosalt()       # one sheet at a time: bounded disk use
+        _DONUSUM_ONBELLEGI.update(dizin=dizin, sha=kaynak_sha, cikti_sha=cikti_sha,
+                                  kayit=(process.stdout, process.stderr, process.returncode))
 
 
 def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=None):
@@ -144,7 +174,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
     owner = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
     output = Path(owner.name) / "converted.dxf"
     command = [*_acadsharp_command(), "convert", str(source), str(output)]
-    kaynak_sha = _donusum_anahtari(source) if _DONUSUM_ONBELLEGI["acik"] else None
+    kaynak_sha = _donusum_anahtari(source, command[:-2]) if _DONUSUM_ONBELLEGI["acik"] else None
     process = _onbellekten_donusum(kaynak_sha, output)
     try:
         if process is not None:
@@ -159,7 +189,7 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
         if isinstance(exc, DwgDonusumHatasi):
             raise
         raise DwgDonusumHatasi(_mf("ACadSharp yan süreci çalıştırılamadı: {0}", exc)) from exc
-    _donusumu_sakla(kaynak_sha, process, output)
+    _donusumu_sakla(kaynak_sha, process, output, source, command[:-2])
 
     try:
         result = json.loads(process.stdout)

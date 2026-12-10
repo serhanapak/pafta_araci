@@ -339,3 +339,48 @@ def test_conversion_is_reused_only_for_identical_source_bytes_and_checks_still_r
     finally:
         dwg_mod.donusum_onbellegini_ac(False)
     assert dwg_mod._DONUSUM_ONBELLEGI["dizin"] is None
+
+
+def test_stored_conversion_is_dropped_when_tampered_reader_changes_or_source_races(tmp_path, monkeypatch):
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"first")
+    _mock_acadsharp_conversion(monkeypatch, ["LINE"], {"LINE": 1})
+    asil = dwg_mod.subprocess.run
+    cagri = []
+    yaris = {"acik": False}
+
+    def run(command, **kw):
+        cagri.append(command[0])
+        if yaris["acik"]:
+            source.write_bytes(b"rewritten while the reader ran")
+        return asil(command, **kw)
+    monkeypatch.setattr(dwg_mod.subprocess, "run", run)
+
+    def oku():
+        owner, _out, _rep = dwg_mod.acadsharp_dxf_hazirla(source)
+        owner.cleanup()
+
+    dwg_mod.donusum_onbellegini_ac(True)
+    try:
+        oku(); oku()
+        assert len(cagri) == 1
+        saklanan = Path(dwg_mod._DONUSUM_ONBELLEGI["dizin"].name)
+        with (saklanan / "converted.dxf").open("ab") as f:      # stored file altered on disk
+            f.write(b"\n")
+        oku()
+        assert len(cagri) == 2 and not saklanan.exists()          # converted again, old store removed
+        monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["other-reader"])
+        oku()
+        assert cagri[-1] == "other-reader" and len(cagri) == 3    # another reader never reuses
+        yaris["acik"] = True
+        source.write_bytes(b"second")
+        oku()
+        assert len(cagri) == 4
+        assert dwg_mod._DONUSUM_ONBELLEGI["sha"] != dwg_mod._donusum_anahtari(source, ["other-reader", "convert"])
+        yaris["acik"] = False
+        oku()
+        assert len(cagri) == 5                                    # the raced conversion was not stored
+        son = Path(dwg_mod._DONUSUM_ONBELLEGI["dizin"].name)
+    finally:
+        dwg_mod.donusum_onbellegini_ac(False)
+    assert not son.exists() and dwg_mod._DONUSUM_ONBELLEGI["dizin"] is None
