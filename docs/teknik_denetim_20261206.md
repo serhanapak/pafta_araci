@@ -3036,3 +3036,34 @@ Proje sahibi gerçek paftaların görsel doğrulamasını kendisi yapacak. Yerel
 | P091 | 24 | 14 | aynı |
 
 Dört paftada sınıfı değişen adayların tamamı GEOMETRIK → BELIRSIZ yönündedir; aday kümesi iki motorda aynıdır (yalnız birinde bulunan aday yok). Her kalem numaralı, kırmızı işaretli yakın ve geniş görsele, grup görseline, kaynak tutamaçlarına ve `degerlendirme_tablosu.csv` içinde doğru/yanlış/belirsiz sütununa sahiptir. Sonuç gelene kadar bu 694 adayın hiçbiri doğrulanmış sayılmaz; görseller hazırlanırken yapılan gözlemler doğrulama değildir.
+
+## §78 Performans: bölge önerisi, düşey görünüş ön koşulu ve hızlı regresyon (2026-12-11)
+
+Yerel deney dalı, uç `27e05b2` (tam pytest 3181 passed / 4 deselected); `main`'de değil.
+
+**Üç ağır paftada aşama süreleri (tek koşu, s):**
+
+| Aşama | G02 | P073 | G06 |
+|---|---|---|---|
+| DWG okuma (yan süreç + ezdxf) | 11,3 | 15,9 | 12,0 |
+| Bölge belgesi | 12,9 | 8,8 | 9,6 |
+| Kiriş motoru | 18,9 | 12,2 | 10,0 |
+| içinde: düşey görünüş kutuları | 6,0 | 5,0 | 6,9 |
+| Bölge profili | 9,7 | 7,2 | 10,1 |
+| içinde: bölge önerileri | 5,9 | 4,7 | 6,1 |
+| Kayıt + yeniden okuyarak doğrulama | 10,5 | 7,9 | 8,9 |
+| Toplam | 71,2 | 59,6 | 57,6 |
+
+Düşey görünüş kutuları (§74 kuralı) her ağır paftada sürenin %8–12'sidir: bu maliyeti çizim bağlamı kuralı getirdi.
+
+**Yapılanlar:**
+1. Bölge önerilerinde yazının sınır kutusu yalnız yazı kayda geçecekse hesaplanır (kutu yalnız “atla” kararında kullanılıyordu; okunamayan yazıda eski atlama davranışı korunur). G02'de adım 5,92 → 4,66 s. Yedi gerçek paftada tam rapor aynı.
+2. Düşey görünüş araması için ön koşul (`cizim_baglam._kutu_olabilir`): paftada beş farklı kot değeri yoksa ve kesit/görünüş adı taşıyan başlık yoksa kutu çıkamaz; bütün çizim parçalarının okunması ve kümeleme atlanır. Rastgele 60 çizimde tam aramayla aynı sonuç (test).
+3. Başarısız: parça okumada üst düzey çizgi için kısa yol (3,74 → 3,71 s), geri alındı; maliyet yay/daire kutuları (≈1,1 s), blok açma ve yazılardadır.
+
+**Hızlı regresyon (128 pafta, `--hizli --paralel 3`), kayıt `sonuclar_v35_deney_hizli.jsonl`:** `tam_kars.py --ortak` ile `v34` kaydına göre 128 kayıtta 0 fark; kaynak dosyalar değişmedi, hata yok. Duvar saati 596 → 584 s; analiz sürelerinin toplamı 969 → 937 s (≈ %3). Bu karşılaştırma aynı zamanda zincir kuralının (deney dalı) aday dalına göre sayı düzeyinde fark üretmediğini yeniden gösterir.
+
+**Hedeflere uzaklık:** tek analiz G02'de 72,9 → ≈ 69 s (hedef ≈ 36 s); hızlı regresyon 584 s (hedef 300–480 s, tam modda); hedefli doğrulama ağır paftada ≈ 70 s (hedef < 60 s). Davranışı koruyan küçük düzeltmelerin her biri ≈ %1–4 veriyor. Kalan büyük kalemler ve neden beklediği:
+- Kayıt sonrası çıktının yeniden okunarak doğrulanması (≈ 4–6 s): güvenlik denetimidir; daha hafif bir denetimle değiştirmek proje sahibi kararıdır.
+- Bölge belgesi kopyası (9–13 s) ve DWG → DXF → ezdxf okuma zinciri (11–16 s): analiz akışını değiştiren mimari iş.
+- Bölge profili (7–10 s): rapora eklenen inceleme yardımcısıdır; isteğe bağlı ya da sonradan hesaplanır yapılması ürün kararıdır.
