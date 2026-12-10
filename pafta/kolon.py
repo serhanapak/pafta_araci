@@ -14,6 +14,7 @@ from pafta.ortak import (
 )
 from pafta.dil import _m, _mf
 from pafta.donusum import referans_gecerli
+from pafta import blok_gezgini as _bg
 
 
 class KolonOlcuDurumu(str, Enum):
@@ -522,12 +523,127 @@ def _plan_kolon_kanitlari(block, katmanlar):
     return (bulunan, katman_bulunan) if bulunan else None
 
 
-def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle):
+# What the column engine takes from the shared block walker: the drawable
+# children of the reference's OWN block (a nested reference is reported by the
+# engine, never read), invisible ones included as before, with the clip class
+# of every leaf of a clipped reference. The walker copies and transforms every
+# child of the types asked for, so each reference asks only for the types that
+# have a child on a selected layer.
+_BLOK_TURLERI = ("HATCH", "LWPOLYLINE", "POLYLINE", "CIRCLE", "LINE")
+_BLOK_OKUMA: dict = {}
+
+
+def _blok_okuma_politikasi(turler):
+    politika = _BLOK_OKUMA.get(turler)
+    if politika is None:
+        politika = _BLOK_OKUMA[turler] = _bg.Politika(
+            azami_derinlik=0, gorunmezleri_atla=False, kirpilmisi_atla=False, turler=turler)
+    return politika
+
+
+def _blok_kimlik_tablosu(blk, tablolar):
+    """(source identity -> definition entity, {type: [count, layers]}) of a block, or None.
+
+    The walker names a leaf by the entity it was copied from. A definition
+    entity that is itself an in-memory copy is named by ITS source, so the
+    table is keyed the same way; when two children share one source the
+    leaves cannot be told apart and the block is not read through the walker.
+    """
+    kayit = tablolar.get(id(blk))
+    if kayit is not None and kayit[0] is blk:
+        return kayit[1]
+    tablo, turler, acik = {}, {}, True
+    for cocuk in blk:
+        tur = cocuk.dxftype()
+        if tur not in _BLOK_TURLERI:
+            continue
+        anahtar = id(getattr(cocuk, "source_of_copy", None) or cocuk)
+        if anahtar in tablo:
+            acik = False
+            break
+        tablo[anahtar] = cocuk
+        bilgi = turler.setdefault(tur, [0, set()])
+        bilgi[0] += 1
+        bilgi[1].add(cocuk.dxf.layer.upper())
+    sonuc = (tablo, turler) if acik else None
+    tablolar[id(blk)] = (blk, sonuc)
+    return sonuc
+
+
+def _gezgin_hucreleri(ins, doc, blk, tablolar, secili_katmanlar, dis_katman_secili):
+    """Cells of one reference as the shared walker hands them over, or None.
+
+    Each cell is ``(matrix, row, column, children)``; a child is ``(definition
+    entity, effective layer, clip class)``. Only types with a child on a
+    selected layer are asked for. The matrix is the walker's accumulated
+    block-to-WCS matrix and the engine measures the DEFINITION entity with it,
+    so the arithmetic is the one used before the connection. The clip class is
+    the walker's when the child came through as one whole leaf, else None (the
+    engine then classifies the measured points itself).
+
+    None means "read this reference the previous way": an array reference
+    (the walker composes the cell matrix as reference matrix times cell shift,
+    ezdxf's virtual cell reference adds the shift to the insertion point
+    first: the two differ in the last bits; and an array whose cells coincide
+    is a plain reference without row/column for the engine), a reference of
+    another document, a reference or cell the walker refuses although the
+    engine's own validity test accepted it, and a block whose children cannot
+    be matched to the walker's leaves one to one.
+    """
+    if blk is None:
+        return []
+    if ins.doc is not doc or ins.mcount != 1 or int(ins.dxf.get("row_count", 1) or 1) != 1 \
+            or int(ins.dxf.get("column_count", 1) or 1) != 1:
+        return None
+    kimlik = _blok_kimlik_tablosu(blk, tablolar)
+    if kimlik is None:
+        return None
+    tablo, tur_bilgisi = kimlik
+    turler = frozenset(
+        tur for tur, (_, katmanlar) in tur_bilgisi.items()
+        if not katmanlar.isdisjoint(secili_katmanlar) or (dis_katman_secili and "0" in katmanlar))
+    if not turler:
+        return []
+    adet = sum(tur_bilgisi[tur][0] for tur in turler)
+    hucreler = {}
+    for olay in _bg.blok_yapraklari(ins, _blok_okuma_politikasi(turler)):
+        if not olay.zincir:
+            return None                      # the reference itself (or one of its cells) was not handed over
+        if olay.tur == "INSERT" and isinstance(olay, _bg.Atlanan):
+            continue                         # nested reference: reported by the caller, not read
+        nesne = olay.nesne
+        cocuk = tablo.get(id(getattr(nesne, "source_of_copy", None) or nesne))
+        if cocuk is None:
+            return None
+        hucre = hucreler.setdefault(olay.yerlesim[-1], [None, {}])
+        butun = isinstance(olay, _bg.Yaprak)
+        if butun:
+            hucre[0] = olay.matris
+        onceki = hucre[1].get(id(cocuk))
+        if onceki is None:
+            hucre[1][id(cocuk)] = [cocuk, olay.katman,
+                                   olay.kirpma if butun and olay.tur == cocuk.dxftype() else None]
+        else:
+            onceki[2] = None                 # handed over in pieces: no single class for the whole child
+    sonuc = []
+    for yerlesim, (matris, cocuklar) in hucreler.items():
+        if matris is None or len(cocuklar) != adet:
+            return None                      # a child without any leaf: the walker gave no matrix or dropped it
+        row, col = yerlesim if yerlesim is not None else (None, None)
+        sonuc.append((matris, row, col, [tuple(c) for c in cocuklar.values()]))
+    return sonuc
+
+
+def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, siniflar=None):
     """Keep only block column candidates that are certainly visible under the reference's XCLIP.
 
     Wholly outside the clip boundary: not visible, not counted. Crossing the
     boundary, or a boundary that cannot be read reliably: no definite column
     is produced. Each case is reported with the child's handle (pafta.kirpma).
+
+    ``siniflar`` holds, per candidate, the class the shared block walker gave
+    the leaf the candidate was measured from (None: classify the candidate's
+    own points here).
     """
     from pafta import kirpma
 
@@ -535,10 +651,12 @@ def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle):
     if durum == kirpma.KIRPMA_YOK or not adaylar:
         return adaylar
     kalan = []
-    for aday in adaylar:
+    for sira, aday in enumerate(adaylar):
         bm, pts, _sides, katman, shape, child_handle, row, col = aday
         noktalar = (shape[1] if shape is not None else None) or pts
-        sinif = kirpma.eleman_durumu(ins, noktalar) if noktalar else kirpma.COZULEMEDI
+        sinif = siniflar[sira] if siniflar is not None else None
+        if sinif is None:
+            sinif = kirpma.eleman_durumu(ins, noktalar) if noktalar else kirpma.COZULEMEDI
         if sinif == kirpma.ICERIDE:
             kalan.append(aday)
             continue
@@ -979,6 +1097,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
 
     plan_kanitlari = {}
     genel_katmanlar = set()
+    kimlik_tablolari = {}
     for entity_index, referans in enumerate(msp.query("INSERT")):
         if entity_index % 32 == 0:
             check_cancel()
@@ -1037,6 +1156,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             continue
 
         adaylar = []
+        aday_siniflari = []
         for hatch in hatchler:
             if _hatch_kolon_olculeri(hatch, Matrix44()) is None:
                 sonuc.bulgular.append(Bulgu(
@@ -1047,19 +1167,53 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                            "cocuk_handle": str(hatch.dxf.get("handle", "")),
                            "katman": _insert_etkin_katman(hatch, ins)},
                 ))
-        for yerlesim, row, col in _minsert_yerlesimleri(ins):
-            matrix = yerlesim.matrix44()
-            for hatch in hatchler:
+        # Per cell: the selected hatches, the selected outlines and the other
+        # selected geometry of the reference's own block, each with its
+        # effective layer. They come from the shared block walker; a reference
+        # the walker path does not cover (see _gezgin_hucreleri) is read from
+        # its definition as before.
+        hucreler = _gezgin_hucreleri(ins, doc, blk, kimlik_tablolari, secili_katmanlar, dis_katman_secili)
+        if hucreler is None:
+            desteklenen = {id(entity) for entity in eskiler} | {id(entity) for entity in hatchler}
+            hucre_hatchleri = [(e, _insert_etkin_katman(e, ins), None) for e in hatchler]
+            hucre_eskileri = [(e, _insert_etkin_katman(e, ins), None) for e in eskiler]
+            hucre_digerleri = [
+                (child, _insert_etkin_katman(child, ins)) for child in blk or ()
+                if id(child) not in desteklenen and child.dxftype() != "INSERT"
+                and _insert_etkin_katman(child, ins).upper() in secili_katmanlar
+                and child.dxftype() in ("LINE", "HATCH", "LWPOLYLINE", "POLYLINE", "CIRCLE")
+            ]
+            hucreler = [(yerlesim.matrix44(), row, col, hucre_hatchleri, hucre_eskileri, hucre_digerleri)
+                        for yerlesim, row, col in _minsert_yerlesimleri(ins)]
+        else:
+            ayrilmis = []
+            for matrix, row, col, cocuklar in hucreler:
+                hucre_hatchleri, hucre_eskileri, hucre_digerleri = [], [], []
+                for cocuk, cocuk_katmani, sinif in cocuklar:
+                    tur = cocuk.dxftype()
+                    if tur == "HATCH" and cocuk_katmani.upper() in secili_katmanlar:
+                        hucre_hatchleri.append((cocuk, cocuk_katmani, sinif))
+                    elif tur in ("LWPOLYLINE", "POLYLINE", "CIRCLE") and (
+                            cocuk.dxf.layer.upper() in secili_katmanlar
+                            or (cocuk.dxf.layer.upper() == "0" and dis_katman_secili)):
+                        hucre_eskileri.append((cocuk, cocuk_katmani, sinif))
+                    elif cocuk_katmani.upper() in secili_katmanlar:
+                        hucre_digerleri.append((cocuk, cocuk_katmani))
+                ayrilmis.append((matrix, row, col, hucre_hatchleri, hucre_eskileri, hucre_digerleri))
+            hucreler = ayrilmis
+        for matrix, row, col, hucre_hatchleri, hucre_eskileri, hucre_digerleri in hucreler:
+            for hatch, hatch_katmani, yaprak_sinifi in hucre_hatchleri:
                 olcu = _hatch_kolon_olculeri(hatch, matrix)
                 if olcu is not None:
                     pts, sides = olcu
                     bm = (sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4)
                     z = matrix.transform(hatch.ocs().to_wcs((0, 0, hatch.dxf.elevation.z))).z
                     shape = ("rect", tuple((x, y, z) for x, y in pts))
-                    adaylar.append((bm, pts, sides, _insert_etkin_katman(hatch, ins), shape,
+                    adaylar.append((bm, pts, sides, hatch_katmani, shape,
                                     hatch.dxf.get("handle", ""), row, col))
-            for entity in eskiler:
-                etkin_katman = _insert_etkin_katman(entity, ins).upper()
+                    aday_siniflari.append(yaprak_sinifi)
+            for entity, entity_katmani, yaprak_sinifi in hucre_eskileri:
+                etkin_katman = entity_katmani.upper()
                 if etkin_katman in genel_katmanlar:
                     if entity.dxftype() != "LWPOLYLINE" or entity.dxf.handle not in plan_kanitlari.get(ins.dxf.name, set()):
                         sonuc.bulgular.append(Bulgu(
@@ -1082,11 +1236,12 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                             if sides is not None:
                                 adaylar.append((bm, [(p[0], p[1]) for p in points3], sides, entity.dxf.layer, shape,
                                                 entity.dxf.get("handle", ""), row, col))
+                                aday_siniflari.append(yaprak_sinifi if shape[0] == "rect" else None)
                     continue
                 aday = _eski_blok_adayi(entity, matrix)
                 if aday is not None:
                     bm, shape = aday
-                    katman = ins.dxf.layer if entity.dxf.layer == "0" else entity.dxf.layer
+                    katman = entity_katmani
                     points = None
                     sides = None
                     if shape is not None and shape[0] == "rect":
@@ -1104,6 +1259,11 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                                    "entity_turu": entity.dxftype(), "katman": etkin_katman},
                         ))
                     adaylar.append((bm, points, sides, katman, shape, entity.dxf.get("handle", ""), row, col))
+                    # The walker classifies the leaf's own box. That is the box of
+                    # the measured points only for a rectangle; a circle keeps the
+                    # engine's four-point test and an unmeasured outline stays
+                    # unresolved, exactly as before.
+                    aday_siniflari.append(yaprak_sinifi if shape is not None and shape[0] == "rect" else None)
                 else:
                     sonuc.bulgular.append(Bulgu(
                         "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
@@ -1114,22 +1274,17 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                                "entity_turu": entity.dxftype(), "katman": etkin_katman},
                     ))
 
-            supported_children = {id(entity) for entity in eskiler} | {id(entity) for entity in hatchler}
-            for child in blk or ():
-                if id(child) in supported_children or child.dxftype() == "INSERT":
-                    continue
-                child_layer = _insert_etkin_katman(child, ins)
-                if child_layer.upper() in secili_katmanlar and child.dxftype() in ("LINE", "HATCH", "LWPOLYLINE", "POLYLINE", "CIRCLE"):
-                    sonuc.bulgular.append(Bulgu(
-                        "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
-                        _m("INSERT içindeki seçili katman geometrisi bu analiz yolunda bağımsız kolon sınırı olarak çözümlenmedi."),
-                        handle=str(child.dxf.get("handle", "") or handle),
-                        detay={"ebeveyn_insert_handle": handle,
-                               "cocuk_handle": str(child.dxf.get("handle", "")),
-                               "entity_turu": child.dxftype(), "katman": child_layer},
-                    ))
+            for child, child_layer in hucre_digerleri:
+                sonuc.bulgular.append(Bulgu(
+                    "KOLON_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI",
+                    _m("INSERT içindeki seçili katman geometrisi bu analiz yolunda bağımsız kolon sınırı olarak çözümlenmedi."),
+                    handle=str(child.dxf.get("handle", "") or handle),
+                    detay={"ebeveyn_insert_handle": handle,
+                           "cocuk_handle": str(child.dxf.get("handle", "")),
+                           "entity_turu": child.dxftype(), "katman": child_layer},
+                ))
 
-        adaylar = _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle)
+        adaylar = _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, aday_siniflari)
         for bm, pts, sides, katman, shape, child_handle, row, col in adaylar:
             placement_id = f"r{row}:c{col}" if row is not None else ""
             relation = {
