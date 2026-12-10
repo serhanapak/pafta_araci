@@ -1,0 +1,18 @@
+# Code signing policy
+
+PREPARATION ONLY — do not paste this as a signed-release announcement yet.
+SCA has not been accepted into the SignPath Foundation programme. Current
+published Windows test binaries remain unsigned by this integration.
+
+After acceptance AND a verified production signing run, replace this paragraph
+with the actual source commit, workflow run, signed scope, signing request ID,
+certificate verification evidence and final ZIP SHA-256. State clearly whether
+the DWG helper and upstream runtime libraries are signed or unsigned.
+
+Link the published policy:
+https://github.com/serhanapak/pafta_araci/blob/main/CODE_SIGNING_POLICY.md
+
+Only after activation, include the attribution specified in that policy.
+Do not describe a checksum file as a code signature. Do not promise that code
+signing removes all Windows security/reputation warnings. Never ask users to
+disable Defender or SmartScreen.

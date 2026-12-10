@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pafta-araci"
-version = "0.2.1"
+version = "0.2.2b1"
 description = "Yapısal CAD (DXF) Kat Planı Kalite Kontrol, Temizleme ve Otomatik Aks Üretim Aracı"
 readme = "README.md"
 license = "MIT"

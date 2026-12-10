@@ -63,7 +63,8 @@ def kontrol(dizin: str) -> int:
             assert version.VerQueryValueW(data, ctypes.c_wchar_p("\\"), ctypes.byref(pointer), ctypes.byref(length))
             fixed = ctypes.cast(pointer, ctypes.POINTER(ctypes.c_uint32))
             actual = [fixed[2] >> 16, fixed[2] & 65535, fixed[3] >> 16, fixed[3] & 65535]
-            assert actual == [int(p) for p in surum().split(".")] + [0]
+            import re
+            assert actual == [int(p) for p in re.match(r"(\d+)\.(\d+)\.(\d+)", surum()).groups()] + [0]
             evidence["exe_file_version"] = actual
         evidence["status"] = "passed"
     except Exception as exc:

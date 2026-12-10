@@ -1,4 +1,4 @@
-name: Windows x64 v0.2.1 field-test package
+name: Windows x64 beta package
 
 on:
   workflow_dispatch: {}
@@ -94,9 +94,9 @@ jobs:
           Copy-Item paketleme/WINDOWS-OKU.txt dist/SCA/OKU.txt
           Copy-Item paketleme/windows-ikinci-test.ps1 dist/SCA/
           Copy-Item "$env:RUNNER_TEMP/synthetic.dwg" dist/SCA/sentetik_okuma_testi.dwg
-          Copy-Item docs/windows_ikinci_bagimsiz_test.md dist/SCA/TEST-TALIMATI.md
+          Copy-Item docs/beta_test_rehberi.md dist/SCA/BETA-TEST-GUIDE.md
           $info = Get-Content dist/SCA/build-info.json -Raw | ConvertFrom-Json
-          if ($info.version -ne '0.2.1') { throw "Unexpected package version: $($info.version)" }
+          if ($info.version -ne '0.2.2b1') { throw "Unexpected package version: $($info.version)" }
           $forbidden = Get-ChildItem dist/SCA -Recurse -File | Where-Object {
             $_.FullName -match '[\\/](dogrulama|test_verileri|raporlar?)[\\/]' -or
             ($_.Extension -eq '.dwg' -and $_.Name -ne 'sentetik_okuma_testi.dwg') -or
@@ -109,14 +109,14 @@ jobs:
       - name: Create ZIP and SHA-256
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/SCA -DestinationPath dist/SCA-win-x64-v0.2.1-field-test.zip
-          $hash = (Get-FileHash dist/SCA-win-x64-v0.2.1-field-test.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  SCA-win-x64-v0.2.1-field-test.zip" | Set-Content -Encoding ascii dist/SCA-win-x64-v0.2.1-field-test.zip.sha256
+          Compress-Archive -Path dist/SCA -DestinationPath dist/SCA-v0.2.2-beta.1-win-x64.zip
+          $hash = (Get-FileHash dist/SCA-v0.2.2-beta.1-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SCA-v0.2.2-beta.1-win-x64.zip" | Set-Content -Encoding ascii dist/SCA-v0.2.2-beta.1-win-x64.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: SCA-win-x64-v0.2.1-field-test
+          name: SCA-v0.2.2-beta.1-win-x64
           path: |
-            dist/SCA-win-x64-v0.2.1-field-test.zip
-            dist/SCA-win-x64-v0.2.1-field-test.zip.sha256
+            dist/SCA-v0.2.2-beta.1-win-x64.zip
+            dist/SCA-v0.2.2-beta.1-win-x64.zip.sha256
             ${{ runner.temp }}/sca-evidence
           retention-days: 14

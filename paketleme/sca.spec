@@ -73,7 +73,9 @@ version_info = None
 if sys.platform == "win32":
     from PyInstaller.utils.win32.versioninfo import (
         VSVersionInfo, FixedFileInfo, StringFileInfo, StringTable, StringStruct, VarFileInfo, VarStruct)
-    numeric = tuple(int(part) for part in surum.split(".")[:3]) + (0,)
+    # Pre-release versions such as 0.2.2b1 keep only the numeric release part here.
+    import re
+    numeric = tuple(int(part) for part in re.match(r"(\d+)\.(\d+)\.(\d+)", surum).groups()) + (0,)
     version_info = VSVersionInfo(
         ffi=FixedFileInfo(filevers=numeric, prodvers=numeric, mask=0x3f,
                          flags=0, OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
