@@ -102,3 +102,17 @@ def test_the_whole_sheet_turned_keeps_both_answers(aci):
         sonuc[ad] = analiz(doc, (-1e9, -1e9, 1e9, 1e9))[0]
     assert sonuc["bos"] == PLAN_KIRISI + 4      # no context: the short pairs stay reliable
     assert sonuc["gorunus"] == PLAN_KIRISI      # level marks turned with the view: held back
+
+
+def test_title_box_that_also_holds_labelled_columns_is_not_used():
+    # Real sheet (docs section 74): an untitled plan joined to titled sections. Closed shapes
+    # whose size labels match them contradict the title; the short pairs keep their class.
+    doc, kutu = sahne(baslik="A-A KESITI")
+    msp = doc.modelspace()
+    for i, (a, b) in enumerate(((30, 60), (40, 40), (25, 50), (30, 70), (50, 50), (30, 80))):
+        x, y = kutu[0] + 150.0 + i * 180.0, kutu[1] + 150.0
+        msp.add_lwpolyline([(x, y), (x + a, y), (x + a, y + b), (x, y + b)], close=True, dxfattribs={"layer": "KOLON"})
+        msp.add_text(f"S{i + 1} {a}/{b}", dxfattribs={"insert": (x + a + 8, y + b / 2), "height": ra.YAZI, "layer": "YAZI"})
+        msp.add_line((x - 60, y - 30), (x + 120, y - 30), dxfattribs={"layer": "DONATI"})
+    _guvenilir, _belirsiz, icerdekiler = analiz(doc, kutu)
+    assert [g for g, _s in icerdekiler] == ["GEOMETRIK"] * 4

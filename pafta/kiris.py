@@ -5468,7 +5468,7 @@ def _dusey_gorunus_baglam_kaniti(candidate, bolgeler):
     except (TypeError, ValueError, IndexError):
         return None
     for b in bolgeler:
-        if all(b.icinde(x, y) for x, y in noktalar):
+        if not b.celiskili and all(b.icinde(x, y) for x, y in noktalar):
             return {
                 "durum": "DUSEY_GORUNUS_ICINDE",
                 "kanit": b.kanit,
