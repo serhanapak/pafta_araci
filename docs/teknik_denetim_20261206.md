@@ -2964,3 +2964,16 @@ Dürüst durum: bağlam kuralı dört paftada yaklaşık 700 kirişi güvenilird
 Tekrar eden işler: (1) aynı nesnelerin sınır kutusu en az üç kez hesaplanıyor (bölge belgesi, bölge profili, çizim kümeleme × iki belge); (2) çizim kümeleme kiriş aşamasında iki belge için ayrı ayrı; (3) çıktı doğrulama için tam yeniden okuma; (4) regresyon sürücüsünde birim durması sonrası her izleme analizi DWG'yi ve düzleştirmeyi baştan yapıyor (128 kayıtta 107 ek analiz). Düşey görünüş adımının yalnız analiz belgesine indirilmesi sonucu değiştirir (kaynak belge farklı kutular veriyor), bu yüzden uygulanmadı.
 
 **Regresyon sürücüsü (özel).** `surucu.py <ağaç> <çıktı> [--hizli] [--paftalar …] [--atla …] [--en-fazla-mb …]`: tam mod eski davranıştır (sürüm kararı ölçütü); hızlı mod birim durmasından sonra en çok bir izleme analizi yapar; pafta süzgeci hedefli koşu içindir. Karşılaştırma `tam_kars.py` (bütün analizler; `--ortak` hızlı/tam karşılaştırması). Ölçülen: 14 ağır pafta tam mod 706 s. Tam regresyon hâlâ ~22 dk; hedef 5–8 dk'ya ulaşılmadı.
+
+### 76.1 Hızlı regresyon ölçümü ve G01'de düşen 42 adayın dökümü (2026-12-11)
+
+**Hızlı regresyon.** 128 pafta, hızlı mod (birim durmasından sonra en çok bir izleme analizi), 3 MB'tan küçük 110 pafta üçer üçer, ağır paftalar tek tek: duvar saati 596 s (yaklaşık 10 dk; tam mod yaklaşık 22 dk). Hedef 5–8 dk'ya ulaşılmadı. Son kuralla (ölçüm dalı `90b6a97`) v28'e göre ortak analizlerde 8 kayıt farklı, 120 aynı; kaynak değişmedi, hata yok:
+
+| Pafta | Fark |
+|---|---|
+| G01, G02, G16, P091 | Güvenilir kiriş 157 → 115, 1.330 → 716, 98 → 84, 59 → 35 (bağlam kuralı) |
+| G12, G02, P073, P105, P106 | Farklı türde başlık içeren kümede sunulan bölge daraldı |
+
+Hızlı mod küme seçilerek yapılan analizi içermez; sürüm kararı için tam mod ölçüttür.
+
+**G01'de güvenilirden belirsize düşen 42 aday (eski ve yeni motorun aday bazında dökümü; görsel doğrulama DEĞİL).** İki motorda aday kümesi aynı (1.070); sınıfı değişen 894 adayın 852'si zaten belirsizdi (yalnız gerekçe değişti), 42'si güvenilirdi. Bu 42 adayın boyları 114 (30 aday), 84 (6), 50 (2) ve 40 (4) çizim birimi. 35'inin en yakın dört yazısından biri kolon etiketi (S…/SZ…); kalan 7'sinin en yakın yazıları yalnız donatı açılımı notları ve kiriş adı. Hiçbirinin çevresinde kat planı içeriği görülmedi. Bu, proje sahibinin üç adayda gördüğü türle (kiriş donatı açılımındaki kolon parçaları) tutarlıdır; ancak 39 aday tek tek görülmedi ve kiriş GT'si yoktur.
