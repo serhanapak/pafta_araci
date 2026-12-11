@@ -211,7 +211,7 @@ def segment_poligon_mesafesi(segment, poligon):
 DIKDORTGEN_BAGIL_TOLERANSI = 2e-4
 
 
-def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
+def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=False):
     """Describe a simple straight-edged orthogonal polygon in its local frame.
 
     The returned dimensions describe raw CAD geometry only. They do not
@@ -232,6 +232,10 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
         max(point[0] for point in points) - min(point[0] for point in points),
         max(point[1] for point in points) - min(point[1] for point in points),
     )
+    if yerel_olcek:
+        # Before the local frame exists use an intrinsic length for cleanup.
+        # The final alignment test below uses the actual local extents.
+        extent = max(math.dist(a, b) for a, b in zip(points, points[1:] + points[:1]))
     coordinate_scale = max(1.0, *(abs(value) for point in points for value in point))
     tolerance = max(extent * 1e-10, math.ulp(coordinate_scale) * 8)
     if extent <= tolerance:
@@ -295,6 +299,10 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
          (point[0] - origin[0]) * v[0] + (point[1] - origin[1]) * v[1])
         for point in normalized
     ]
+    if yerel_olcek:
+        # The WCS bounding box of a rotated beam changes even under a rigid
+        # rotation. Measure its span in the fitted frame instead.
+        extent = max(max(axis) - min(axis) for axis in zip(*local))
     edges = []
     for index, point in enumerate(local):
         following = local[(index + 1) % len(local)]

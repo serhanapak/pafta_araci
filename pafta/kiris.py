@@ -46,6 +46,7 @@ from pafta.kiris_eslestirme import (  # noqa: F401
     _eslestirme_endpoint_candidates,
     _eslestirme_endpoint_caps,
     _eslestirme_geometry,
+    _uzunluk_hatasi,
     _eslestirme_index_support_lines,
     _eslestirme_label_supports_width,
     _eslestirme_labels_for_layer,
@@ -141,7 +142,7 @@ def _kapali_dikdortgen_poliline_ekseni(entity):
         if max(point.z for point in points3) - min(point.z for point in points3) > extent * 1e-10:
             return None
         points = [(float(point.x), float(point.y)) for point in points3]
-        shape = ortogonal_poligon_ozellikleri(points, kapali=True)
+        shape = ortogonal_poligon_ozellikleri(points, kapali=True, yerel_olcek=True)
         if shape is None or shape["sekil"] != "DIKDORTGEN":
             return None
         u_size, v_size = shape["yerel_boyutlar"]
@@ -2214,7 +2215,7 @@ def _en_yakin_nokta(pt, izgara, boyut, max_mesafe):
         for dy in (-1, 0, 1):
             for c in izgara.get((gx + dx, gy + dy), ()):
                 d = math.dist(c, pt)
-                if d <= en_d:
+                if d <= en_d or (en_iyi is None and d <= max_mesafe + _uzunluk_hatasi(pt, c)):
                     en_d = d
                     en_iyi = c
     return en_iyi
@@ -4553,7 +4554,8 @@ def kirisleri_isle(
     if not math.isfinite(tol_cakisma) or tol_cakisma <= 0:
         raise ValueError(_m("Kiriş çakışma toleransı sonlu ve pozitif olmalıdır"))
 
-    merkez_boyut = max(tol_uc, 1e-3)
+    # Keep even a boundary point within the neighbouring-cell search.
+    merkez_boyut = max(2 * tol_uc, 1e-3)
     merkez_izgara = _izgara_kur(merkezler, merkez_boyut) if merkezler else {}
 
     def yakala(p):
@@ -4565,6 +4567,7 @@ def kirisleri_isle(
     # A broad-phase grid only; derive its cell size from the same raw length.
     cizgi_boyut = tol_cakisma * 4.0
     gorulen_izgara = {}
+    copies = defaultdict(list)
     cizgiler = []
     cizgi_handle = []
     cizgi_analiz_handle = []
@@ -4647,7 +4650,7 @@ def kirisleri_isle(
                 ))
             continue
 
-        if 0.0 < raw_length <= tol_uc:
+        if 0.0 < raw_length <= tol_uc + _uzunluk_hatasi(s0, e0):
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_KISA_CIZGI_BELIRSIZ", "UYARI",
                 _mf("LINE uzunluğu ({0:.12g} ham birim) uç yakalama toleransından küçük/eşit; sıfır boy kabul edilmedi ve kaynak çizgi korundu.", raw_length),
@@ -4697,8 +4700,9 @@ def kirisleri_isle(
                         continue
                     d_duz = math.dist(s, ms) + math.dist(e, me)
                     d_ters = math.dist(s, me) + math.dist(e, ms)
-                    if min(d_duz, d_ters) <= tol_cakisma * 2:
+                    if min(d_duz, d_ters) <= tol_cakisma * 2 + _uzunluk_hatasi(s, e, ms, me):
                         cakisik = True
+                        copies[existing].append((s, e) if d_duz <= d_ters else (e, s))
                         original_handle = source_handle(handle)
                         cizgi_handle[existing].append(original_handle)
                         cizgi_analiz_handle[existing].append(handle)
@@ -4814,8 +4818,9 @@ def kirisleri_isle(
                         continue
                     direct = math.dist(start, old_start) + math.dist(end, old_end)
                     reverse = math.dist(start, old_end) + math.dist(end, old_start)
-                    if min(direct, reverse) <= tol_cakisma * 2:
+                    if min(direct, reverse) <= tol_cakisma * 2 + _uzunluk_hatasi(start, end, old_start, old_end):
                         duplicate = old_index
+                        copies[old_index].append((start, end) if direct <= reverse else (end, start))
                         break
                 if duplicate is not None:
                     break
@@ -4842,6 +4847,16 @@ def kirisleri_isle(
         cizgi_analiz_handle.append([handle])
         cizgi_katmanlari.append(layer)
         gorulen_izgara.setdefault((gx, gy), []).append((start, end, line_index, layer))
+
+    # Duplicate observations may differ slightly. Measure from their
+    # aligned mean, not whichever one happened to occur first in the file.
+    # This representative exists only in the pairing input.
+    for index, duplicates in copies.items():
+        observations = [cizgiler[index], *duplicates]
+        cizgiler[index] = tuple(
+            tuple(math.fsum(axis) / len(observations) for axis in zip(*ends))
+            for ends in zip(*observations)
+        )
 
     # --- Kapalı 4 Köşeli LWPOLYLINE Kirişler ---
     poly_eksenler = []
@@ -5198,7 +5213,7 @@ def kirisleri_isle(
                 # lines as an ambiguous candidate, but do not draw/report it
                 # as GEOMETRIC. This also rejects near-zero CAD float slivers.
                 axis_valid = (math.isfinite(axis_length)
-                              and axis_length > max(numeric_floor, tol_uc))
+                              and axis_length > max(numeric_floor, tol_uc + _uzunluk_hatasi(p, q)))
         except (TypeError, ValueError, IndexError, OverflowError):
             axis_valid = False
         if index < len(kaynaklar):

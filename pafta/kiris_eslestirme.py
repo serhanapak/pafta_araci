@@ -113,7 +113,27 @@ def _eslestirme_geometry(p, q):
     return u, length
 
 
-def _eslestirme_relation(durum, a, b, allow_fragment_direction_tolerance=False):
+_PROJECTION_ULPS = 16
+
+def _uzunluk_hatasi(*points):
+    """Local floating-point budget in drawing units, never a sheet-wide tolerance.
+
+    Endpoints are stored as doubles. Subtraction, normalisation and the two
+    products of a projection contribute several more roundings. Use the
+    same 16-ULP envelope as genislik_sinirlari, at this pair's scale.
+    """
+    return _PROJECTION_ULPS * math.ulp(max(abs(c) for point in points for c in point))
+
+
+def _ortusme_orani(overlap, span, noise):
+    # Test the inclusive 4/5 boundary in length units, before division.
+    # All later selection stages must see the same decision.
+    if abs(5 * overlap - 4 * span) <= 5 * noise:
+        return 0.8
+    return overlap / span
+
+
+def _eslestirme_relation(durum, a, b, allow_fragment_direction_tolerance=False, *, pair=False):
     tol = durum.tol
     p,q,_=a; r,s,_=b; u, la=_eslestirme_geometry(p,q); v,lb=_eslestirme_geometry(r,s)
     if u is None or v is None:
@@ -129,16 +149,48 @@ def _eslestirme_relation(durum, a, b, allow_fragment_direction_tolerance=False):
             math.sin(math.radians(1.0)),
             max(angular_sine, min(1.0, 2.0 * tol / max(min(la, lb), tol))),
         )
-    if abs(u[0]*v[1]-u[1]*v[0]) > angular_sine:
+    noise = _uzunluk_hatasi(p, q, r, s)
+    sine = abs(u[0]*v[1]-u[1]*v[0])
+    # Direction uncertainty scales inversely with the shorter segment.
+    if sine * min(la, lb) > angular_sine * min(la, lb) + noise:
         return None
+    if pair:
+        # A boundary pair is unordered. Its end spread must pass in BOTH
+        # reference frames (length times |sin delta|). Fragment/rail queries
+        # below deliberately measure a particular span on a particular rail.
+        if sine * max(la, lb) > tol + noise:
+            return None
+        if sine > 0:
+            # Align directions before taking the internal bisector. Project
+            # both spans onto it. The difference of the two face midpoints
+            # is formed from local differences, without adding large WCS values.
+            if u[0]*v[0] + u[1]*v[1] < 0:
+                r, s = s, r
+                v = -v[0], -v[1]
+            x, y = u[0]+v[0], u[1]+v[1]
+            norm = math.hypot(x, y)
+            x, y = x/norm, y/norm
+            dx, dy = r[0]-p[0], r[1]-p[1]
+            ex, ey = s[0]-q[0], s[1]-q[1]
+            width = ((dy+ey)*x - (dx+ex)*y) / 2
+            a_len = (q[0]-p[0])*x + (q[1]-p[1])*y
+            b_len = (s[0]-r[0])*x + (s[1]-r[1])*y
+            return (x, y), a_len, b_len, width, dx*x + dy*y, a_len + ex*x + ey*y
     n=(-u[1],u[0]); perp=lambda t:(t[0]-p[0])*n[0]+(t[1]-p[1])*n[1]
     d1,d2=perp(r),perp(s)
-    if abs(d1-d2)>tol:
+    if abs(d1 - d2) > tol + noise:
         return None
     t1=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
     t2=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
     lo,hi=sorted((t1,t2))
     return u,la,lb,(d1+d2)/2,lo,hi
+
+
+def _cift_baslangici(group, u):
+    """Foot of the first endpoint on the line through its midpoint parallel to u."""
+    p, q, _ = group
+    shift = ((q[1]-p[1])*u[0] - (q[0]-p[0])*u[1]) / 2
+    return p[0]-shift*u[1], p[1]+shift*u[0]
 
 
 def _eslestirme_labels_near(rows, xs, p, q, envelope):
@@ -252,7 +304,7 @@ def _eslestirme_label_supports_width(durum, first_index, second_index, rel, widt
     run_start, run_end = max(0.0, lo), min(first_length, hi)
     if run_end <= run_start:
         return False
-    p = groups[first_index][0]
+    p = _cift_baslangici(groups[first_index], u)
     normal = (-u[1], u[0])
     center_offset = signed_offset / 2.0
     # The label fields below depend on the label only: parsed once and
@@ -400,7 +452,7 @@ def _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel):
     if cizgi_katmanlari[first_source].casefold() != cizgi_katmanlari[second_source].casefold():
         return False
     layer = cizgi_katmanlari[first_source]
-    p = groups[i][0]
+    p = _cift_baslangici(groups[i], u)
     normal = (-u[1], u[0])
     run_start, run_end = max(0.0, lo), min(la, hi)
     identities = set()
@@ -494,6 +546,10 @@ def _eslestirme_t_birlesiminde_sinir_devami(durum, first_index, second_index):
                     endpoint = a if endpoint_index == 0 else b
                     if math.dist(endpoint, point) <= search_radius:
                         free = b if endpoint_index == 0 else a
+                        # A finite anchor does not make an infinite direction
+                        # a witness. Neither it nor its ULP is a length.
+                        if not all(math.isfinite(value) for value in free[:2]):
+                            continue
                         found[(handle, endpoint_index)] = (endpoint, free, handle)
         return tuple(found.values())
 
@@ -532,7 +588,7 @@ def _eslestirme_t_birlesiminde_sinir_devami(durum, first_index, second_index):
     # Query only the local cross-section envelope; exact endpoint distances
     # are checked below using either the strict tolerance or the unique
     # label-derived width-difference allowance.
-    search_radius = min(gap_width / 2, ayar.kiris_en_max / 2)
+    search_radius = min(gap_width / 2, ayar.kiris_en_max / 2) + _uzunluk_hatasi(gap_start, gap_end)
     first_arms = attached(gap_start, search_radius)
     second_arms = attached(gap_end, search_radius)
     if not first_arms or not second_arms:
@@ -592,6 +648,7 @@ def _eslestirme_t_birlesiminde_sinir_devami(durum, first_index, second_index):
                     search_radius,
                     tol + abs(connector_width - gap_width),
                 )
+            endpoint_allowance += _uzunluk_hatasi(gap_start, gap_end, first_free, second_free)
             if (math.dist(first_anchor, gap_start) > endpoint_allowance
                     or math.dist(second_anchor, gap_end) > endpoint_allowance):
                 continue
@@ -659,8 +716,9 @@ def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_inde
             # Use the text's own height as the association envelope. A
             # beam-width-sized search would attach labels from crossing
             # or adjacent members to unrelated boundary fragments.
-            if (-height <= station <= length + height
-                    and perpendicular <= max(height, tol)):
+            noise = _uzunluk_hatasi(p, q, (x, y))
+            if (-height - noise <= station <= length + height + noise
+                    and perpendicular <= max(height, tol) + noise):
                 ids.add(identity)
         local_id_cache[key] = ids
         return ids
@@ -698,6 +756,7 @@ def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_inde
             dx, dy = x-p[0], y-p[1]
             station = dx*u[0] + dy*u[1]
             lateral = abs(dx*-u[1] + dy*u[0])
+            reach += _uzunluk_hatasi(p, q, (x, y))
             if -reach <= station <= length+reach and lateral <= reach:
                 identities.add(identity)
         local_id_cache[key] = identities
@@ -748,7 +807,8 @@ def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_inde
                     or not en_min <= abs(offset) <= en_max):
                 continue
             overlap = min(la, hi) - max(0.0, lo)
-            if overlap >= .8 * max(la, lb):
+            noise = _uzunluk_hatasi(*groups[group_index][:2], *groups[other][:2])
+            if _ortusme_orani(overlap, max(la, lb), noise) >= .8:
                 peers.append(other)
         return peers
 
@@ -1060,8 +1120,10 @@ def _eslestirme_candidate_group_pairs(durum):
     ayar = durum.ayar
     groups = durum.groups
     tol = durum.tol
-    angle_step = math.radians(0.25)
-    angle_bins = max(1, math.ceil(math.pi / angle_step))
+    # A bin exactly as wide as the inclusive limit can skip a pair when
+    # angles round to opposite sides of two consecutive bin boundaries.
+    angle_bins = math.ceil(math.pi / math.radians(0.25)) - 1
+    angle_step = math.pi / angle_bins
     offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
     bin_normals = {}
 
@@ -1254,6 +1316,10 @@ def _eslestirme_index_support_lines(durum):
             support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
 
 
+def _parca_boyu(group):
+    return math.dist(group[0], group[1])
+
+
 def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
     """Join fragments across evidenced gaps; return the beam-width endpoint pairs tried."""
     ayar = durum.ayar
@@ -1293,6 +1359,10 @@ def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
             check_cancel()
         if find(i) == find(j):
             continue
+        # Use the longer observed baseline for the gap and its witnesses.
+        # Extrapolating the shorter fragment amplifies CAD rounding error.
+        if _parca_boyu(groups[i]) < _parca_boyu(groups[j]):
+            i, j = j, i
         if not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j):
             # Same short-circuit order as the one condition it was; split only
             # so the trace can name the rule that joined the pieces.
@@ -1329,7 +1399,7 @@ def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
         bridged.setdefault(find(index), []).append(index)
     midpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
     for members in [m for m in bridged.values() if len(m) > 1]:
-        first = groups[members[0]]
+        first = max((groups[k] for k in members), key=_parca_boyu)
         u, _ = _eslestirme_geometry(first[0], first[1])
         if u is None or not cizgi_katmanlari:
             continue
@@ -1390,6 +1460,8 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
     for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
+        if _parca_boyu(groups[i]) < _parca_boyu(groups[j]):
+            i, j = j, i
         rel = _eslestirme_relation(durum, groups[i], groups[j])
         if rel is None:
             if iz_ is not None:
@@ -1402,7 +1474,8 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
         u, la, _, d, lo, hi = rel
         gap = max(lo - la, -hi, 0)
         overlap = min(la, hi) - max(0, lo)
-        if overlap > tol:
+        noise = _uzunluk_hatasi(*groups[i][:2], *groups[j][:2])
+        if overlap > tol + noise:
             # Some CAD exports keep a short boundary fragment on top of a
             # longer source LINE. It is a duplicate *boundary observation*,
             # not a second beam rail. Consolidate only a nearly coincident,
@@ -1415,7 +1488,7 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
                            if cizgi_katmanlari and first_sources else "")
             second_layer = (cizgi_katmanlari[second_sources[0]]
                             if cizgi_katmanlari and second_sources else "")
-            duplicate_tolerance = max(tol * 0.1, 1e-12)
+            duplicate_tolerance = max(tol * 0.1, 1e-12) + noise
             if first_layer and first_layer.casefold() == second_layer.casefold():
                 p, q, _ = groups[i]
                 r, s, _ = groups[j]
@@ -1481,7 +1554,7 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
                                kosul="örtüşen parçalar aynı katmanda ve boyları > 0", olculen={"ortusme": overlap},
                                esik={"tol": tol}, neden="ORTUSEN_PARCA_FARKLI_KATMAN_VEYA_SIFIR_BOY")
             continue
-        if abs(d) > tol or gap > tol:
+        if abs(d) > tol + noise or gap > tol + noise:
             if iz_ is not None:
                 hs, pts = _iz_grup(durum, i, j)
                 if iz_.ilgili("kiris", hs, pts):
@@ -1489,8 +1562,10 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
                                kosul="|ofset| <= tol ve uç boşluğu <= tol", olculen={"ofset": d, "bosluk": gap},
                                esik={"tol": tol}, neden="UC_UCA_DEGIL")
             continue
-        joint = groups[i][1] if lo >= la - tol else groups[i][0]
-        if any(math.dist(joint, c) <= ayar.kiris_en_max / 2 + tol for c in merkezler):
+        # The physical joint is at the nearer cap even when a sub-tolerance
+        # fragment falls entirely inside the longer boundary.
+        joint = groups[i][1] if abs(lo - la) < abs(hi) else groups[i][0]
+        if any(math.dist(joint, c) <= ayar.kiris_en_max / 2 + tol + noise for c in merkezler):
             if iz_ is not None:
                 hs, pts = _iz_grup(durum, i, j)
                 if iz_.ilgili("kiris", hs, pts):
@@ -1516,7 +1591,7 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
     merged_groups = []
     for members in components.values():
         members.sort()
-        first = groups[members[0]]
+        first = max((groups[k] for k in members), key=_parca_boyu)
         u, _ = _eslestirme_geometry(first[0], first[1])
         if u is None:
             merged_groups.append(first)
@@ -1544,20 +1619,16 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
     cizgi_katmanlari = durum.cizgi_katmanlari
     groups = durum.groups
     tol = durum.tol
-    en_min = durum.en_min
     en_max = durum.en_max
     pair_edges = durum.pair_edges
-    # Speed only. The broad phase pairs every two groups on nearby parallel
-    # lines, wherever they lie along them, and most candidates end at one of
-    # the "continue" statements below: no relation, wider than a beam, or both
-    # caps staggered beyond the cap limit. The pre-check computes the offsets
-    # and stations exactly as _eslestirme_relation does and skips a candidate
-    # only when one of those exits is certain: both ends farther than en_max
-    # on one side, or both cap offsets above the largest cap limit any pair
-    # can have (largest width, largest coordinate). Nothing between here and
-    # those exits has an effect other than filling caches.
+    # Conservative first-face prefilter. The final frame can differ by
+    # half the inter-face angle. Leave room for the allowed end spread
+    # and the projection of a cap (at most 1 degree of relative tilt).
+    margin = 2 * tol + en_max * math.sin(math.radians(1.0))
+    outer_width = en_max + margin
     geometries = [_eslestirme_geometry(p, q) for p, q, _ in groups]
-    largest_coordinate = max((abs(c) for p, q, _ in groups for point in (p, q) for c in point), default=0.0)
+    magnitudes = [max(abs(p[0]), abs(p[1]), abs(q[0]), abs(q[1])) for p, q, _ in groups]
+    largest_coordinate = max(magnitudes, default=0.0)
     widest_cap_limit = max(en_max, tol*2)
     widest_cap_limit += widest_cap_limit * 1e-4 + math.ulp(largest_coordinate) * 64
     iz_ = _iz.etkin()
@@ -1573,24 +1644,41 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
         if candidate_index % 128 == 0:
             check_cancel()
         u, la = geometries[i]
-        if u is not None:
-            p = groups[i][0]; r = groups[j][0]; s = groups[j][1]
-            rx = r[0]-p[0]; ry = r[1]-p[1]; sx = s[0]-p[0]; sy = s[1]-p[1]
-            d1 = rx*-u[1]+ry*u[0]; d2 = sx*-u[1]+sy*u[0]
-            if (d1 > en_max and d2 > en_max) or (d1 < -en_max and d2 < -en_max):
-                if iz_ is not None:
-                    red(i, j, "en az bir ucun dik uzaklığı <= en_max (ön eleme)", "GENISLIK_UST_SINIRI_ASILDI",
-                        {"uc_ofsetleri": [d1, d2]}, {"en_max": en_max})
-                continue
-            t1 = rx*u[0]+ry*u[1]; t2 = sx*u[0]+sy*u[1]
-            lo, hi = (t1, t2) if t1 <= t2 else (t2, t1)
-            if abs(lo) > widest_cap_limit and abs(hi-la) > widest_cap_limit:
-                if iz_ is not None:
-                    red(i, j, "en az bir uç kaydırması <= en geniş kapak sınırı (ön eleme)", "UCLAR_KAYDIRILMIS",
-                        {"uc_kaydirmalari": [abs(lo), abs(hi - la)]}, {"en_genis_kapak_siniri": widest_cap_limit})
-                continue
+        other_u, lb = geometries[j]
+        if u is None or other_u is None:
+            continue
+        # Below 4/5 a shorter face cannot cover the longer one. These
+        # supported partial spans have an intrinsic reference: the long
+        # rail. Measure only the observed short span on it, never extrapolate
+        # the slope of a short fragment across a much longer common rail.
+        coordinate_scale = max(magnitudes[i], magnitudes[j])
+        noise = _PROJECTION_ULPS * math.ulp(coordinate_scale)
+        partial = _ortusme_orani(min(la, lb), max(la, lb), noise) < 0.8
+        if partial and la < lb:
+            i, j = j, i
+            u, other_u = other_u, u
+            la, lb = lb, la
+        sine = abs(u[0]*other_u[1] - u[1]*other_u[0])
+        pre_width = outer_width if sine and not partial else durum.en_max
+        pre_cap = widest_cap_limit + (margin if sine and not partial else 0)
+        p = groups[i][0]; r = groups[j][0]; s = groups[j][1]
+        rx = r[0]-p[0]; ry = r[1]-p[1]; sx = s[0]-p[0]; sy = s[1]-p[1]
+        d1 = rx*-u[1]+ry*u[0]; d2 = sx*-u[1]+sy*u[0]
+        if (d1 > pre_width and d2 > pre_width) or (d1 < -pre_width and d2 < -pre_width):
+            if iz_ is not None:
+                red(i, j, "en az bir ucun dik uzaklığı <= en_max (ön eleme)", "GENISLIK_UST_SINIRI_ASILDI",
+                    {"uc_ofsetleri": [d1, d2]}, {"en_max": pre_width})
+            continue
+        t1 = rx*u[0]+ry*u[1]; t2 = sx*u[0]+sy*u[1]
+        lo, hi = (t1, t2) if t1 <= t2 else (t2, t1)
+        if abs(lo) > pre_cap and abs(hi-la) > pre_cap:
+            if iz_ is not None:
+                red(i, j, "en az bir uç kaydırması <= en geniş kapak sınırı (ön eleme)", "UCLAR_KAYDIRILMIS",
+                    {"uc_kaydirmalari": [abs(lo), abs(hi - la)]}, {"en_genis_kapak_siniri": pre_cap})
+            continue
         fragmented_pair = len(groups[i][2]) > 1 or len(groups[j][2]) > 1
-        rel = _eslestirme_relation(durum, groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair)
+        rel = _eslestirme_relation(
+            durum, groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair, pair=not partial)
         if rel is None:
             if iz_ is not None:
                 a, b = _eslestirme_geometry(groups[i][0], groups[i][1])[0], _eslestirme_geometry(groups[j][0], groups[j][1])[0]
@@ -1602,22 +1690,22 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
                 red(i, j, "|sin(açı farkı)| <= sin(0,25°) (parçalı çiftte <= 1°'ye kadar uç toleransı) ve iki ucun dik uzaklık farkı <= tol",
                     "PARALEL_DEGIL",
                     {"aci_farki_derece": math.degrees(math.asin(min(1.0, capraz))) if capraz is not None else None,
-                     "uc_ofsetleri": ofset},
+                     "uc_ofsetleri": ofset, "yanal_fark": sine * (lb if partial else max(la, lb))},
                     {"aci_derece": 0.25, "parcali_cift": fragmented_pair, "tol": tol})
             continue
-        other_u, _ = _eslestirme_geometry(groups[j][0], groups[j][1])
-        if (fragmented_pair and other_u is not None
-                and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
-                    > math.sin(math.radians(0.25))
+        if (fragmented_pair
+                and sine * min(la, lb) > math.sin(math.radians(0.25)) * min(la, lb) + noise
                 and not _eslestirme_section_label_supports_partial_span(durum, i, j, rel)):
             if iz_ is not None:
                 red(i, j, "parçalı çiftte açı farkı <= 0,25° veya kesit notu kısmi açıklığı destekliyor",
                     "PARCALI_CIFT_ACI_KESIT_NOTUSUZ",
-                    {"aci_farki_derece": math.degrees(math.asin(min(1.0, abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0]))))},
+                    {"aci_farki_derece": math.degrees(math.asin(min(1.0, sine)))},
                     {"aci_derece": 0.25})
             continue
         u,la,lb,d,lo,hi=rel; width=abs(d)
         overlap=min(la,hi)-max(0,lo)
+        # An unrelated distant entity must not widen this pair's limits.
+        en_min, en_max = genislik_sinirlari(durum.ayar.kiris_en_min, durum.ayar.kiris_en_max, coordinate_scale)
         if width > en_max:
             if iz_ is not None:
                 red(i, j, "genislik <= kiris_en_max", "GENISLIK_UST_SINIRI_ASILDI",
@@ -1632,7 +1720,6 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
         # Rails whose ends are staggered by exactly the beam width sit on the
         # "<=" boundary; float noise (4e-14 relative on K100) decided the pair
         # only after scaling the drawing x10. Same relative band as eksen_uzat.
-        coordinate_scale = max(abs(c) for point in (*groups[i][:2], *groups[j][:2]) for c in point)
         cap_limit += cap_limit * 1e-4 + math.ulp(coordinate_scale) * 64
         cap_offsets=(abs(lo), abs(hi-la))
         if max(cap_offsets)>cap_limit:
@@ -1659,10 +1746,10 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
                         "KAYDIRILMIS_UC_DESTEKSIZ", {"uc_kaydirmalari": list(cap_offsets), "genislik": width},
                         {"kapak_siniri": cap_limit})
                 continue
-        ratio=overlap/max(la,lb)
+        ratio = _ortusme_orani(overlap, max(la, lb), noise)
         # The exception handles unequal boundary lengths, not partial
         # overlaps: the shorter boundary must be contained within tolerance.
-        if ratio<.8 and overlap<min(la,lb)-tol:
+        if ratio < .8 and overlap < min(la, lb) - tol - noise:
             if iz_ is not None:
                 red(i, j, "ortusme/max(boy) >= 0,8 veya kısa sınır uzun sınırın içinde",
                     "ORTUSME_YETERSIZ", {"ortusme_orani": ratio, "ortusme": overlap, "boylar": [la, lb]},
@@ -1825,6 +1912,16 @@ def _eslestirme_add_reciprocal_cap_options(durum, options, check_cancel):
                                neden="KARSILIKLI_KOLON_KAPAGI")
 
 
+def _cift_ekseni(first, rel):
+    """Use the face that defined the stations even if selection visits its mate first."""
+    u, length, _, d, lo, hi = rel
+    p = _cift_baslangici(first, u)
+
+    def point(t):
+        return p[0]+u[0]*t-u[1]*d/2, p[1]+u[1]*t+u[0]*d/2
+    return point(max(0, lo)), point(min(length, hi))
+
+
 def _eslestirme_select_pairs(durum, options, preferred_section_groups):
     """Choose the pairs and build their axes and source handle lists."""
     handles = durum.handles
@@ -1840,8 +1937,8 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
     coextensive = {}
     for edge, (rel, _) in pair_edges.items():
         _, la, lb, _, lo, hi = rel
-        if (abs(la - lb) <= tol and abs(lo) <= tol
-                and abs(hi - la) <= tol):
+        limit = tol + _uzunluk_hatasi(*groups[edge[0]][:2], *groups[edge[1]][:2])
+        if max(abs(la - lb), abs(lo), abs(hi - la)) <= limit:
             coextensive[edge] = rel
     coextensive_by_group = [[] for _ in groups]
     for edge, rel in coextensive.items():
@@ -1865,8 +1962,7 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
 
     paired=set(); axes=[]; sources=[]; analysis_sources=[]
     for i, j, rel in preferred_pairs:
-        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
-        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
+        axes.append(_cift_ekseni(groups[i], rel))
         sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
         paired.update((i,j))
@@ -1875,7 +1971,7 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
             if iz_.ilgili("kiris", hs, pts):
                 iz_.kaydet("kiris", "cift_secimi", "eslesti", handles=hs, geometri=list(axes[-1]),
                            kosul="iki sınır boyca tam örtüşüyor ve her birinin tek tam örtüşen eşi var",
-                           olculen={"genislik": abs(d)}, neden="TAM_ORTUSEN_TEKIL_CIFT",
+                           olculen={"genislik": abs(rel[3])}, neden="TAM_ORTUSEN_TEKIL_CIFT",
                            ek={"secenekler_i": alternatives(i), "secenekler_j": alternatives(j)})
     for i, candidates in enumerate(options):
         if i in paired:
@@ -1901,8 +1997,7 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
                                neden="ES_BASKA_CIFTTE" if j in paired else "ESIN_BIRDEN_FAZLA_SECENEGI",
                                ek={"es_secenekleri": alternatives(j)})
             continue
-        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
-        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
+        axes.append(_cift_ekseni(groups[i] if (i, j) in pair_edges else groups[j], rel))
         sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
         paired.update((i,j))
@@ -1910,7 +2005,7 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
             hs, pts = _iz_grup(durum, i, j)
             if iz_.ilgili("kiris", hs, pts):
                 iz_.kaydet("kiris", "cift_secimi", "eslesti", handles=hs, geometri=list(axes[-1]),
-                           kosul="iki grubun da tek seçeneği birbiri", olculen={"genislik": abs(d)},
+                           kosul="iki grubun da tek seçeneği birbiri", olculen={"genislik": abs(rel[3])},
                            neden="TEKIL_KARSILIKLI_SECENEK")
     return paired, axes, sources, analysis_sources
 
@@ -2032,10 +2127,6 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
     partners do not overlap that span, and exactly one section label whose
     width matches sits in the strip between them. Exactly one such rail.
     """
-    en_min, en_max = genislik_sinirlari(
-        ayar.kiris_en_min, ayar.kiris_en_max,
-        koordinat_buyuklugu(point for group in groups for point in group[:2]))
-
     def layer_of(index):
         k = groups[index][2][0]
         return layers[k].casefold() if k < len(layers) and layers[k] else ""
@@ -2105,10 +2196,12 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
                 continue
             rel, g_lo, g_hi = got
             u, la, lb, d, lo, hi = rel
+            en_min, en_max = genislik_sinirlari(
+                ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu((a, b, *groups[r][:2])))
             if not en_min <= abs(d) <= en_max:
                 continue
             start, end = max(0.0, g_lo), min(la, g_hi)
-            if end - start < 0.8 * lb:
+            if _ortusme_orani(end - start, lb, _uzunluk_hatasi(a, b, *groups[r][:2])) < 0.8:
                 continue
             blocked = False
             for other in partner_spans.get(r, ()):
@@ -2155,14 +2248,31 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
                                ek={"raylar": [_iz_grup(durum, item[0])[0] for item in found]})
             continue
         new_pairs.append((g, *found[0]))
-    used = set()
-    rail_spans = {}
+    # A span claimed by two different partners has no unique assignment.
+    # Resolve the whole set before emitting anything: a first-wins loop
+    # silently selects a different beam when the file order is reversed.
+    rail_spans = defaultdict(list)
+    for g, r, _, start, end in new_pairs:
+        rail_spans[r].append((start, end, g))
+    conflicts = set()
+    for r, spans in rail_spans.items():
+        limit = tol + _uzunluk_hatasi(*groups[r][:2])
+        furthest = None
+        for start, end, g in sorted(spans):
+            if end - start <= limit:
+                continue
+            if furthest is not None and furthest[0] - start > limit:
+                conflicts.update((g, furthest[1]))
+            if furthest is None or end > furthest[0]:
+                furthest = end, g
     for g, r, rel, start, end in new_pairs:
-        # Two new partners never share one stretch of the same rail.
-        if g in used or any(min(end, b) - max(start, a) > tol for a, b in rail_spans.get(r, ())):
+        if g in conflicts:
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, r, g)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "ortak_ray", "cift_secilmedi", handles=hs, geometri=pts,
+                               neden="ORTAK_RAY_CAKISAN_ACIKLIK", olculen={"aciklik": [start, end]})
             continue
-        used.add(g)
-        rail_spans.setdefault(r, []).append((start, end))
         u, la, lb, d, lo, hi = rel
         p = groups[r][0]
         n = (-u[1], u[0])
@@ -2174,6 +2284,8 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
         if iz_ is not None:
             hs, pts = _iz_grup(durum, r, g)
             if iz_.ilgili("kiris", hs, pts):
+                en_min, en_max = genislik_sinirlari(
+                    ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu((*groups[g][:2], *groups[r][:2])))
                 iz_.kaydet("kiris", "ortak_ray", "eslesti", handles=hs, geometri=list(axes[-1]),
                            kosul="eşsiz grup, ortak rayın serbest açıklığıyla; şeritte genişliği tutan tek kesit notu",
                            olculen={"genislik": abs(d), "aciklik": [start, end]}, esik={"en_min": en_min, "en_max": en_max},

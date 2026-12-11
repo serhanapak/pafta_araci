@@ -2541,3 +2541,28 @@ elemesi ve iptal aktarımı + arayüz iptal/tema + SCA-003 + küçük pencere ye
 paylaşır: 700×500'de çizim alanı 145 → 384 piksel. Pencere genişleyince ve yerleşim kaydedilmeden
 önce geri alınır; kullanıcının kendi yerleşimine dokunulmaz. Yalnız ekransız Qt testiyle doğrulandı.
 
+
+## Astra K1 — Kiriş sınır çiftlerinde dönüşüm tutarlılığı (yerel deney)
+
+Commit öncesi ölçümler, başlangıç e951350. Önceki genişlik ve kova düzeltmeleri korundu. İlk kenarı
+referans almak, uç sapmasını sıra değişince L₂|sin δ| yerine L₁|sin δ|
+yapıyordu. Olağan çiftlerde iki yön sınanır, izdüşümler ortak açıortayda
+ölçülür. Kısa parçanın uzun kenarı %80 örtemediği durumda referans uzun
+kenardır. Örtüşme 5O ile 4L karşılaştırılarak sınanır. Sayısal pay yalnız
+ilgili koordinatlara bağlandı. Çakışan ortak ray taleplerine sıra ile öncelik
+verilmez. Kapalı kirişlerin boyu yerel eksenlerinde ölçülür.
+
+- Fiziksel sınır deneyinde 22 × 108 gösterimde 268 → 0 sapma. Bunların 53'ü
+  iki yönde de uç sınırını arama tercihine bağlı. 2.921 geçerli üretici
+  girdisinde kaynak grubu farkı sıra/yön için 28 → 0, bileşik dönüşümde 36 → 0.
+  Bu deneylerin doğruluk referansları farklıdır.
+- G01 iki bölgede, K100 ve H01'de güvenilir kaynaklar değişmedi. K100'de
+  belirsiz sayısı 111 → 79. Çıkan 32 çizgi ham DXF'te sekiz aks balonuna ait.
+  H01'de onaylı 77 kiriş bulundu, altı fazla adayın doğruluğu belirsiz.
+- Altı yeni test eskide başarısız, adayda başarılı. Altı mevcut kiriş xfail
+  işareti kaldırıldı. Tam pakette aynı sonlu olmayan destek ucu için iki hata
+  görüldü. Sonlu uç kontrolü sonrası hedefli paket 342 passed, 3 xfailed.
+  Tam paket tekrarlanmadı. Gerçek pafta regresyonu istek üzerine durduruldu.
+  Bu ilk karşılaştırmalar sonlu uç kontrolünden önce yapıldı.
+- İzole eşleştirme ölçümü iki sentetik grupta yaklaşık %13 ve %23 yavaşladı.
+  Tam doğrulama ve belirsiz eşleştirme tercihlerinin incelemesi açık.

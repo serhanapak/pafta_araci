@@ -1,6 +1,6 @@
 """Same physical drawing, different decision: unit, position or rotation decides (docs/esik_haritasi.md).
 
-Every case here is a strict ``xfail`` (only ``AssertionError``): the assertion
+Unresolved cases are marked with a strict ``xfail`` (only ``AssertionError``): the assertion
 states the invariance the code documents for itself (geometri.genislik_sinirlari:
 "a rotated or shifted copy of the same drawing then gave a different answer"
 was a defect and got a float allowance). When a fix lands, the case passes,
@@ -34,8 +34,8 @@ def test_paralel_olmayan_kenar_cifti_orijinden_uzakta_kaybolur(v):
     assert ek.kiris_aci(0.05, v) == (1, 0, 0)
 
 
-# 2. Rectangle check (geometri.ortogonal_poligon_ozellikleri, also
-#    kiris._kapali_dikdortgen_poliline_ekseni): the allowance is
+# 2. The beam path now opts into the local frame. The default in
+#    geometri.ortogonal_poligon_ozellikleri still uses
 #    DIKDORTGEN_BAGIL_TOLERANSI x the AXIS-ALIGNED extent, documented as "of
 #    its size". Rotating the outline changes the axis-aligned extent (300 x 30
 #    at 45 deg: 233 instead of 300), so the same skewed outline is a
@@ -50,17 +50,13 @@ def test_dikdortgen_toleransi_donuse_bagli():
     assert len(set(sekiller)) == 1, sekiller
 
 
-@XF
 def test_kiris_dikdortgen_cevresi_donuse_bagli():
     assert ek.dikdortgen_carpikligi(0.09, V("cm")) == ek.dikdortgen_carpikligi(0.09, V("cm", 0.0, 45.0))
 
 
-# 3. Limits compared with no float allowance: a value drawn exactly on the
-#    limit is decided by the rounding of its coordinates, so the unit, the
-#    rotation or the position picks the side. Each pair below is the same
-#    physical drawing; the first variant decides one way, the second the
-#    other. (Beam width, cap stagger and axis extension carry an allowance
-#    and are consistent: test_sinir_esik_noktalari.)
+# 3. Each pair used to straddle an inclusive limit solely due to rounding.
+#    Beam comparisons now account for numerical error. The two unit-window
+#    cases remain strict expected failures.
 
 ESIT_DEGER = [
     # probe, physical value (cm), variant A, variant B
@@ -79,7 +75,9 @@ def _sonuc(ad, deger, v):
     return r if ad != "birim_kisa_kenar" else (r is not None)
 
 
-@XF
-@pytest.mark.parametrize("ad,deger,a,b", ESIT_DEGER, ids=[f"{c[0]}={c[1]:g}" for c in ESIT_DEGER])
+@pytest.mark.parametrize("ad,deger,a,b", [
+    pytest.param(*c, marks=XF if c[0] == "birim_kisa_kenar" else (), id=f"{c[0]}={c[1]:g}")
+    for c in ESIT_DEGER
+])
 def test_bantsiz_esik_tam_degerde_yuvarlamaya_kalir(ad, deger, a, b):
     assert _sonuc(ad, deger, a) == _sonuc(ad, deger, b)
