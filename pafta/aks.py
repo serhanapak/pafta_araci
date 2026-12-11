@@ -785,7 +785,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                           context, nested_chain, child_placement,
                           balloon_symbol_line_handles(block, layer),
                           insert_ancestry + (block_name,))
-        except _GezginUyusmazligi:
+        except (AnalizIptalEdildi, _GezginUyusmazligi):
+            # A cancellation asked for while the nested block is read is not a
+            # reading error of this reference: it ends the whole read.
             raise
         except Exception as exc:
             warning("AKS_NESTED_INSERT_OKUNAMADI",
