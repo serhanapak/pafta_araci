@@ -108,6 +108,21 @@ def kars(a, b, yol="", sonuc=None):
         if len(sonuc["ornek"][tur]) < 12:
             sonuc["ornek"][tur].append({"yol": yol, **ayrinti})
 
+    # The golden helpers write floats as float.hex() text; compare them as floats.
+    # The golden helpers write floats as float.hex() or repr() text (numpy
+    # values as "np.float64(...)"); compare them as floats.
+    if isinstance(a, str) and isinstance(b, str) and a != b:
+        def sayi(s):
+            s = s.strip()
+            if s.startswith("np.float64(") and s.endswith(")"):
+                s = s[11:-1]
+            try:
+                return float.fromhex(s) if "0x" in s else float(s)
+            except ValueError:
+                return None
+        x, y = sayi(a), sayi(b)
+        if x is not None and y is not None:
+            a, b = x, y
     if isinstance(a, float) and isinstance(b, float):
         if a == b:
             return sonuc

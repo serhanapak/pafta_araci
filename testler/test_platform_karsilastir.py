@@ -14,3 +14,15 @@ def test_alan_turune_gore_siniflandirir():
     assert s["kimlik"] == 1 and s["siniflandirma"] == 1 and s["aday_sayisi"] == 1
     assert "fiziksel" not in s
     assert kars({"x": 1.0}, {"x": 1.001})["sayim"]["fiziksel"] == 1
+
+
+def test_onaltilik_metin_kayan_nokta_olarak_karsilastirilir():
+    x = 1234.5
+    s = kars({"p": x.hex()}, {"p": (x + 2 * math.ulp(x)).hex()})["sayim"]
+    assert s == {"gosterim": 1}
+
+
+def test_ondalik_ve_numpy_metni_kayan_nokta_olarak_karsilastirilir():
+    s = kars({"p": "2499.999999999998", "q": "np.float64(1.0)", "ad": "K1"},
+             {"p": "2500.0", "q": "np.float64(1.0000000000000002)", "ad": "K1"})["sayim"]
+    assert s == {"gosterim": 2}
