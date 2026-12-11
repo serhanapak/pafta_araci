@@ -16,6 +16,12 @@ drawings with a reference to an undefined block crashed then (TypeError). They
 were re-recorded with the crash fix (``TANIMSIZ_TOHUMLAR`` below, and the test
 that pins what their new result is); the counters are those of the fixed engine.
 
+Second exception: 571 runs of 388 drawings were re-recorded when a false
+warning was removed: on a shared layer a HATCH whose boundary resolved to a
+rectangle below the wall ratio was reported as PERDE_HATCH_SINIRI_DESTEKLENMIYOR.
+The only difference to the earlier record is those 2,304 findings removed
+(counter 2,414 -> 110); every other field of every run was compared equal.
+
 Synthetic drawings only. Agreement here is not real-sheet accuracy.
 """
 from testler.altin_platformu import yalniz_kayit_platformunda

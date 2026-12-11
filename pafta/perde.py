@@ -606,8 +606,7 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                          kosul="ortak katmandaki dikdörtgen perde oranında (değilse kolon motorunun işi; burada aday yok)",
                          olculen={"kalinlik": short, "uzunluk": long, "oran": long / short if short else None},
                          esik=_iz_oran_esigi(),
-                         ek={"bulgu": ("PERDE_HATCH_SINIRI_DESTEKLENMIYOR"
-                                       if entity.dxftype() == "HATCH" and str(layer).upper() in selected else "yok")})
+                         ek={"bulgu": "yok"})
             if rectangle_class is not None:
                 rel = relation(entity, layer, context)
                 existing, sade = same_boundary(shape, [rel])
@@ -656,7 +655,10 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
                           "PERDE_BILESIK_SINIR_DESTEKLENMIYOR" if shape is None else "SEKIL_DESTEKLENMIYOR"),
                          points or (), iz_ek_h,
                          kosul="sınır çözülebilen kapalı ortogonal/basit kontur")
-            if entity.dxftype() == "HATCH" and str(layer).upper() in selected:
+            # Like the LWPOLYLINE branch: only a boundary that really could not
+            # be resolved is reported. A resolved rectangle below the wall
+            # ratio is left to the column engine without a finding.
+            if entity.dxftype() == "HATCH" and str(layer).upper() in selected and shape is None:
                 code = "PERDE_HATCH_COKLU_SINIR_DESTEKLENMIYOR" if len(entity.paths) != 1 else "PERDE_HATCH_SINIRI_DESTEKLENMIYOR"
                 message = _m("HATCH çoklu path/iç boşluk içeriyor; birleşik kesit sınırı olarak yorumlanmadı") if len(entity.paths) != 1 else _m("HATCH sınırı tek kapalı, düzlemsel ve düz kenarlı ortogonal kontur olarak çözülemedi")
                 sonuc.bulgular.append(Bulgu(code, "UYARI", message, handle=entity.dxf.get("handle", "")))

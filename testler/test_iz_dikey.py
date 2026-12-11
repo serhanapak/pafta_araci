@@ -412,14 +412,11 @@ def test_iz_kapaliyken_kayit_yok_ve_sonuclar_ayni():
     assert len(sonuc.perdeler) == 1
 
 
-# ------------------------------------------------------------- known bug
+# ------------------------------------------------------------- fixed bug (was a strict xfail)
 
-@pytest.mark.xfail(strict=True, reason=(
-    "BUG (found by the trace, not fixed): on a shared column/wall layer a valid rectangular HATCH "
-    "below the wall ratio (a column hatch) falls into the 'boundary could not be resolved' branch of "
-    "perde._ortak_katman_adaylarini_ekle.add and is reported as PERDE_HATCH_SINIRI_DESTEKLENMIYOR; "
-    "the same rectangle as an LWPOLYLINE gets no finding. kat.py passes the column layers as "
-    "ortak_katmanlar, so every such column hatch carries a false warning."))
+# On a shared column/wall layer a valid rectangular HATCH below the wall ratio
+# (a column hatch) was reported as PERDE_HATCH_SINIRI_DESTEKLENMIYOR although
+# its boundary was resolved; the same rectangle as an LWPOLYLINE got no finding.
 def test_hata_ortak_katmanda_kolon_taramasi_cozulemedi_denmez():
     doc = ezdxf.new()
     msp = doc.modelspace()

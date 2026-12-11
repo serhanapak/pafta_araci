@@ -1057,3 +1057,114 @@ def test_detay_basligi_olmayan_bolge_etiketi_kaydedilir_sinif_belirsiz_kalir(tmp
     assert item["sinif"] == "BELIRSIZ"
     assert item["kaynak_semantik_kaniti"]["etiket_handle"] == label.dxf.handle
     assert item["kaynak_semantik_kaniti"]["durum"] == "DETAY_BULUNAMADI"
+
+
+# --- Shared layer: a HATCH is warned about only when its boundary is unresolved.
+
+def _ortak_hatch_sonucu(ekle):
+    from pafta.birim import Ayar
+    from pafta.perde import perdeleri_isle
+
+    doc = ezdxf.new()
+    doc.layers.add("KOLON")
+    ekle(doc.modelspace())
+    return perdeleri_isle(doc, doc.modelspace(), [], Ayar.olustur("cm"), duzelt=False,
+                          ortak_katmanlar=["KOLON"])
+
+
+@pytest.mark.parametrize("noktalar", [
+    [(0, 0), (40, 0), (40, 60), (0, 60)],                       # oran 1,5
+    [(0, 0), (30, 0), (30, 170), (0, 170)],                     # oran 5,67 (perde oranının altı)
+    [(10, 10), (10 + 40 * 0.6, 10 + 40 * 0.8), (10 + 40 * 0.6 - 60 * 0.8, 10 + 40 * 0.8 + 60 * 0.6),
+     (10 - 60 * 0.8, 10 + 60 * 0.6)],                           # döndürülmüş 40/60
+])
+@pytest.mark.parametrize("tur", ["polyline_path", "edge_path"])
+def test_ortak_katmanda_cozulen_kolon_taramasi_uyari_almaz(noktalar, tur):
+    def ekle(msp):
+        hatch = msp.add_hatch(dxfattribs={"layer": "KOLON"})
+        if tur == "polyline_path":
+            hatch.paths.add_polyline_path(noktalar, is_closed=True)
+        else:
+            path = hatch.paths.add_edge_path()
+            for i, p in enumerate(noktalar):
+                path.add_line(p, noktalar[(i + 1) % len(noktalar)])
+
+    sonuc = _ortak_hatch_sonucu(ekle)
+    assert sonuc.bulgular == []
+    assert sonuc.geometrik_adaylar == []      # still left to the column engine
+
+
+def test_ortak_katmanda_ayni_dikdortgen_lwpolyline_kontrolu():
+    sonuc = _ortak_hatch_sonucu(lambda msp: msp.add_lwpolyline(
+        [(0, 0), (40, 0), (40, 60), (0, 60)], close=True, dxfattribs={"layer": "KOLON"}))
+    assert sonuc.bulgular == [] and sonuc.geometrik_adaylar == []
+
+
+def test_ortak_katmanda_kendini_kesen_lwpolyline_hala_uyarilir():
+    sonuc = _ortak_hatch_sonucu(lambda msp: msp.add_lwpolyline(
+        [(0, 0), (40, 60), (40, 0), (0, 60)], close=True, dxfattribs={"layer": "KOLON"}))
+    assert [b.kod for b in sonuc.bulgular] == ["PERDE_BILESIK_SINIR_DESTEKLENMIYOR"]
+
+
+def _spline_kenarli(msp):
+    path = msp.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_edge_path()
+    path.add_line((0, 0), (40, 0))
+    path.add_line((40, 0), (40, 60))
+    path.add_spline(fit_points=[(40, 60), (20, 70), (0, 60)])
+    path.add_line((0, 60), (0, 0))
+
+
+def _elips_kenarli(msp):
+    path = msp.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_edge_path()
+    path.add_line((0, 0), (40, 0))
+    path.add_line((40, 0), (40, 60))
+    path.add_ellipse((20, 60), major_axis=(-20, 0), ratio=0.5, start_angle=0, end_angle=180)
+    path.add_line((0, 60), (0, 0))
+
+
+def _kendini_kesen(msp):
+    msp.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_polyline_path(
+        [(0, 0), (40, 60), (40, 0), (0, 60)], is_closed=True)
+
+
+def _acik_kenar_zinciri(msp):
+    path = msp.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_edge_path()
+    for a, b in (((0, 0), (40, 0)), ((40, 0), (40, 60)), ((40, 60), (0, 60)), ((0, 60), (0, 5))):
+        path.add_line(a, b)
+
+
+@pytest.mark.parametrize("ekle", [_spline_kenarli, _elips_kenarli, _kendini_kesen, _acik_kenar_zinciri])
+def test_ortak_katmanda_cozulemeyen_tarama_siniri_hala_uyarilir(ekle):
+    sonuc = _ortak_hatch_sonucu(ekle)
+    assert [b.kod for b in sonuc.bulgular] == ["PERDE_HATCH_SINIRI_DESTEKLENMIYOR"]
+    assert sonuc.geometrik_adaylar == []
+
+
+def test_ortak_katmanda_coklu_yollu_kolon_taramasi_hala_uyarilir():
+    def ekle(msp):
+        hatch = msp.add_hatch(dxfattribs={"layer": "KOLON"})
+        hatch.paths.add_polyline_path([(0, 0), (40, 0), (40, 60), (0, 60)], is_closed=True)
+        hatch.paths.add_polyline_path([(100, 0), (140, 0), (140, 60), (100, 60)], is_closed=True)
+
+    assert [b.kod for b in _ortak_hatch_sonucu(ekle).bulgular] == ["PERDE_HATCH_COKLU_SINIR_DESTEKLENMIYOR"]
+
+
+@pytest.mark.parametrize("noktalar,sekil", [
+    ([(0, 0), (150, 0), (150, 25), (25, 25), (25, 125), (0, 125)], "L"),
+    ([(0, 0), (150, 0), (150, 120), (125, 120), (125, 25), (25, 25), (25, 120), (0, 120)], "U"),
+    ([(0, 0), (150, 0), (150, 25), (87.5, 25), (87.5, 150), (62.5, 150), (62.5, 25), (0, 25)], "T"),
+])
+def test_ortak_katmanda_l_u_t_taramasi_degismez(noktalar, sekil):
+    sonuc = _ortak_hatch_sonucu(
+        lambda msp: msp.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_polyline_path(noktalar, is_closed=True))
+    assert sonuc.bulgular == []
+    assert [a["sekil"] for a in sonuc.geometrik_adaylar] == [sekil]
+    assert sonuc.geometrik_adaylar[0]["entity_turu"] == "HATCH"
+
+
+def test_ortak_katmanda_perde_oranli_dikdortgen_tarama_degismez():
+    sonuc = _ortak_hatch_sonucu(
+        lambda msp: msp.add_hatch(dxfattribs={"layer": "KOLON"}).paths.add_polyline_path(
+            [(0, 0), (25, 0), (25, 300), (0, 300)], is_closed=True))
+    assert sonuc.bulgular == []
+    assert [a["aday_turu"] for a in sonuc.geometrik_adaylar] == ["ORTAK_DUSEY_KATMAN_DIKDORTGEN_PERDE_GEOMETRISI"]
