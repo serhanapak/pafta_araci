@@ -16,6 +16,7 @@ the circle clip box fix (which concerns readable boundaries) does not enter.
 
 SYNTHETIC drawings only: no real sheet with array references was measured.
 """
+from testler.altin_platformu import yalniz_kayit_platformunda
 import hashlib
 import json
 import math
@@ -138,6 +139,7 @@ def _altin():
         return json.load(dosya)
 
 
+@yalniz_kayit_platformunda
 def test_dizi_kolonlari_baglantidan_onceki_motorla_ayni():
     kayit = _altin()
     assert kayit["commit"] == "d57413d" and len(kayit["ozetler"]) == TOHUM_SAYISI

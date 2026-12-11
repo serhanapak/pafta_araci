@@ -18,6 +18,7 @@ that pins what their new result is); the counters are those of the fixed engine.
 
 Synthetic drawings only. Agreement here is not real-sheet accuracy.
 """
+from testler.altin_platformu import yalniz_kayit_platformunda
 import dataclasses
 import hashlib
 import json
@@ -283,6 +284,7 @@ def ozetler(tohum, sayac=None):
     return cikti
 
 
+@yalniz_kayit_platformunda
 def test_motor_baglantidan_onceki_sonucu_aynen_verir():
     altin = json.loads(ALTIN.read_text(encoding="utf-8"))
     assert altin["cizim_sayisi"] == CIZIM_SAYISI >= 600 and altin["tohum_basi"] == TOHUM_BASI
@@ -539,6 +541,7 @@ def test_kopyalanamayan_nesnenin_parcalari_baska_katmanda_olsa_da_okunur(monkeyp
     assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
 
 
+@yalniz_kayit_platformunda
 def test_gezgin_yuruyusu_yarida_kesilirse_kalan_yerlesimler_eski_okumayla_tamamlanir(monkeypatch):
     """A walk cut short by the walker's leaf budget loses nothing: same result as recorded."""
     from pafta import perde

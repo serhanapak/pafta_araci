@@ -22,6 +22,7 @@ produced either way; only the finding code changes. The reference digests of
 the two drawings are kept in the file and are still reproduced with the
 four-point box (``test_daire_kutusu_duzeltmesi_yalniz_iki_cizimi_degistirir``).
 """
+from testler.altin_platformu import yalniz_kayit_platformunda
 import hashlib
 import json
 import math
@@ -226,12 +227,14 @@ def test_altin_kayit_baslangic_commitinden():
     assert kayit["commit"] == "2971586" and len(kayit["ozetler"]) == TOHUM_SAYISI
 
 
+@yalniz_kayit_platformunda
 def test_blok_kolonlari_baglantidan_onceki_motorla_ayni():
     kayit = _altin()
     farkli = [t for t in range(TOHUM_SAYISI) if parmak_izi(88000 + t) != kayit["ozetler"][t]]
     assert farkli == []
 
 
+@yalniz_kayit_platformunda
 def test_daire_kutusu_duzeltmesi_yalniz_iki_cizimi_degistirir(monkeypatch):
     """With the four-point box put back, the reference engine's digests of the two replaced
     drawings come out again: the circle box is the only difference to commit 2971586."""

@@ -52,6 +52,7 @@ Digests of these slices before the fix (reader of d57413d):
 Synthetic drawings only: agreement here is not accuracy on real sheets. The
 digests depend on the platform's ``math`` library.
 """
+from testler.altin_platformu import yalniz_kayit_platformunda
 import hashlib
 import json
 import math
@@ -416,6 +417,7 @@ ALTIN_EK = [
 ALTIN_EK_SAYAC = {'aks': 2854, 'adli_aks': 386, 'aday': 10003, 'bulgu': 10589, 'hata': 0, 'bos': 42}
 
 
+@yalniz_kayit_platformunda
 def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
     ozetler, sayac = _ozetler(bellek=True)
     assert sayac == ALTIN_SAYAC
@@ -423,6 +425,7 @@ def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
     assert len(ozetler) == len(ALTIN) and not farkli, f"slices that differ from the record: {farkli}"
 
 
+@yalniz_kayit_platformunda
 def test_ek_cizimlerde_aks_okumasi_kayit_ile_ayni():
     """Non-zero block base points, tilted extrusions and arrays at every nesting level."""
     ozetler, sayac = _ozetler(EK_TOHUM, EK_ADET, _ek_cizim, bellek=True)
