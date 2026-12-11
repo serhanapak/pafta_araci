@@ -9,6 +9,7 @@ from pafta.yonetmelik import YonetmelikProfili, profil_al
 from pafta.dil import _m, _mf
 from pafta.donusum import referans_gecerli as _referans_gecerli
 from pafta import kirpma
+from pafta import iz as _iz
 
 CM_KARSILIGI = {"mm": 0.1, "cm": 1.0, "m": 100.0}
 BASLIK = {4: "mm", 5: "cm", 6: "m"}
@@ -247,12 +248,19 @@ def _birim_kanitlari(msp, katmanlar=None):
     """Her geçerli ölçümü konumu ve bilinebilen kaynak türüyle topla."""
     kat = {k.upper() for k in katmanlar} if katmanlar else None
     kanitlar = []
+    izl = _iz.etkin()
     for e in msp.query("LWPOLYLINE"):
         if kat is not None and e.dxf.layer.upper() not in kat:
             continue
         olculer = dikdortgen_kenar_olculeri(e)
         extrusion = e.dxf.get("extrusion", (0, 0, 1))
         if olculer is None or extrusion not in ((0, 0, 1), (0, 0, -1)):
+            if izl is not None:
+                izl.kaydet("birim", "kanit", "elendi", handles=(e.dxf.handle,),
+                           kosul="dogrulanmis dikdortgen ve extrusion (0,0,+-1)",
+                           olculen={"dikdortgen": olculer is not None, "extrusion": list(extrusion)},
+                           neden="DIKDORTGEN_DEGIL" if olculer is None else "EXTRUSION",
+                           ek={"tur": "LWPOLYLINE", "katman": e.dxf.layer})
             continue
         # A mirrored plan stores (0,0,-1) outlines: same size, OCS x flipped
         # (arbitrary axis algorithm). Points are taken to WCS either way.
@@ -262,6 +270,13 @@ def _birim_kanitlari(msp, katmanlar=None):
             pts.pop()
         if len(pts) == 4 and all(math.isfinite(c) for p in pts for c in p):
             kanitlar.append(_BirimKaniti(olculer[0], "rect", tuple(pts), "model"))
+            if izl is not None:
+                izl.kaydet("birim", "kanit", "aday", handles=(e.dxf.handle,), geometri=pts,
+                           olculen=olculer[0], neden="MODEL_DIKDORTGEN",
+                           ek={"tur": "LWPOLYLINE", "katman": e.dxf.layer, "kaynak": "model", "kenarlar": olculer})
+        elif izl is not None:
+            izl.kaydet("birim", "kanit", "elendi", handles=(e.dxf.handle,), kosul="dort sonlu kose",
+                       olculen=len(pts), esik=4, neden="KOSE_SAYISI", ek={"katman": e.dxf.layer})
     for circle in msp.query("CIRCLE"):
         if kat is not None and circle.dxf.layer.upper() not in kat:
             continue
@@ -274,6 +289,15 @@ def _birim_kanitlari(msp, katmanlar=None):
             cx = -center.x if extrusion == (0, 0, -1) else center.x
             kanitlar.append(_BirimKaniti(2.0 * radius, "circle",
                 ((cx, center.y), (cx + radius, center.y)), "model"))
+            if izl is not None:
+                izl.kaydet("birim", "kanit", "aday", handles=(circle.dxf.handle,), geometri=(cx, center.y),
+                           olculen=2.0 * radius, neden="MODEL_DAIRE_CAPI",
+                           ek={"katman": circle.dxf.layer, "kaynak": "model"})
+        elif izl is not None:
+            izl.kaydet("birim", "kanit", "elendi", handles=(circle.dxf.handle,),
+                       kosul="yaricap > 0, merkez sonlu, extrusion (0,0,+-1)",
+                       olculen={"yaricap": radius, "extrusion": list(extrusion)}, neden="DAIRE_GECERSIZ",
+                       ek={"katman": circle.dxf.layer})
     # Block hatches come from the shared walker: one rule for transform
     # validity, layer inheritance, array cells and clipping. Only the
     # reference's own block is read (a nested block is not independent
@@ -287,10 +311,24 @@ def _birim_kanitlari(msp, katmanlar=None):
                     or (kat is not None and olay.katman.upper() not in kat)):
                 continue
             if olay.kirpma is not None and olay.kirpma != kirpma.ICERIDE:
+                if izl is not None:
+                    izl.kaydet("birim", "kanit", "elendi", handles=(olay.kaynak_handle, *olay.zincir),
+                               zincir=olay.zincir, kosul="kirpilmis referans altinda kesin gorunur (ICERIDE)",
+                               olculen=olay.kirpma, esik=kirpma.ICERIDE, neden="KIRPMA",
+                               ek={"tur": "HATCH", "katman": olay.katman, "yerlesim": olay.yerlesim})
                 continue
             olcu = _hatch_kolon_olculeri(olay.nesne, _BIRIM_MATRIS)
             if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
                 kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
+                if izl is not None:
+                    izl.kaydet("birim", "kanit", "aday", handles=(olay.kaynak_handle, *olay.zincir),
+                               zincir=olay.zincir, geometri=olcu[0], olculen=olcu[1][0], neden="BLOK_TARAMASI",
+                               ek={"katman": olay.katman, "kaynak": "insert", "yerlesim": olay.yerlesim})
+            elif izl is not None:
+                izl.kaydet("birim", "kanit", "elendi", handles=(olay.kaynak_handle, *olay.zincir),
+                           zincir=olay.zincir, kosul="tarama dikdortgen kolon olcusu verir (kisa kenar > 0, sonlu)",
+                           olculen=None if olcu is None else olcu[1][0], neden="TARAMA_OLCULEMEDI",
+                           ek={"katman": olay.katman, "yerlesim": olay.yerlesim})
     # A region or container-flattened document holds block HATCHes as
     # modelspace copies already in WCS. They keep the conservative "insert"
     # provenance: one block is not several independent drawing sources.
@@ -309,6 +347,10 @@ def _birim_kanitlari(msp, katmanlar=None):
             olcu = _hatch_kolon_olculeri(hatch, identity)
             if olcu is not None and math.isfinite(olcu[1][0]) and olcu[1][0] > 0:
                 kanitlar.append(_BirimKaniti(olcu[1][0], "rect", tuple(olcu[0]), "insert"))
+                if izl is not None:
+                    izl.kaydet("birim", "kanit", "aday", handles=(hatch.dxf.handle,), geometri=olcu[0],
+                               olculen=olcu[1][0], neden="BOLGE_BELGESI_BLOK_TARAMASI",
+                               ek={"katman": hatch.dxf.layer, "kaynak": "insert"})
     return kanitlar
 
 
@@ -412,6 +454,11 @@ def birim_tahmin(doc, katmanlar=None):
     kod = _insunits_kodu(doc)
     baslik = INSUNITS_ADLARI.get(kod)
     kanitlar = _birim_kanitlari(doc.modelspace(), katmanlar)
+    izl = _iz.etkin()
+    if izl is not None:
+        izl.kaydet("birim", "baslik", "okundu", kosul="$INSUNITS in (0, 4, 5, 6)", olculen=kod,
+                   esik=sorted(DESTEKLENEN_INSUNITS), neden=baslik,
+                   ek={"kanit_sayisi": len(kanitlar), "katmanlar": sorted(katmanlar) if katmanlar else None})
 
     if kod not in (None, 0, *DESTEKLENEN_INSUNITS):
         # Real Turkish sheets often keep AutoCAD's imperial template header
@@ -420,6 +467,10 @@ def birim_tahmin(doc, katmanlar=None):
         # but the geometric hypothesis is evaluated with the same strict rules
         # so the user is told what the drawing measures.
         geometri = _kanitlardan_tahmin(None, kanitlar)
+        if izl is not None:
+            izl.kaydet("birim", "karar", "durdu", kosul="$INSUNITS desteklenen (0/yok, mm, cm, m)", olculen=kod,
+                       esik=sorted(DESTEKLENEN_INSUNITS), neden="BIRIM_BASLIK_DESTEKLENMIYOR",
+                       ek={"geometrik_birim_adayi": geometri.birim})
         kisa = [k.olcu for k in kanitlar]
         fiziksel_adet, bagimsiz_adet = _kanit_sayilari(kanitlar)
         return _belirsiz_sonuc(
@@ -431,6 +482,10 @@ def birim_tahmin(doc, katmanlar=None):
     if not kanitlar and katmanlar:
         cizgi = _cizgi_dongusu_sonucu(doc.modelspace(), katmanlar, baslik)
         if cizgi is not None:
+            if izl is not None:
+                izl.kaydet("birim", "karar", "durdu",
+                           kosul="kolon katmanlarinda yalniz dort-LINE dikdortgen: birim secilmez",
+                           olculen={"adet": cizgi.adet, "medyan": cizgi.medyan}, neden="BIRIM_YALNIZ_CIZGI_KOLON")
             return cizgi
     return _kanitlardan_tahmin(baslik, kanitlar)
 
@@ -479,8 +534,22 @@ def _kanitlardan_tahmin(baslik, kanitlar):
     dikdortgen_adedi = sum(k.tur == "rect" for k in kanitlar)
     fiziksel_adet, bagimsiz_adet = _kanit_sayilari(kanitlar)
     bulgular = []
+    izl = _iz.etkin()
+
+    def izle(karar, neden, kosul, olculen=None, esik=None, **ek):
+        izl.kaydet("birim", "karar", karar, kosul=kosul, olculen=olculen, esik=esik, neden=neden,
+                   ek={"baslik": baslik, "ornek": len(kisa), "dikdortgen": dikdortgen_adedi,
+                       "fiziksel": fiziksel_adet, "bagimsiz": bagimsiz_adet, **ek})
+
+    if izl is not None:
+        izl.kaydet("birim", "sayim", "sayildi",
+                   kosul="ayni fiziksel geometri bir kez; model kaynaklari bagimsiz, bloklar tek kaynak",
+                   olculen={"ornek": len(kisa), "fiziksel": fiziksel_adet, "bagimsiz": bagimsiz_adet,
+                            "dikdortgen": dikdortgen_adedi})
 
     if not kisa:
+        if izl is not None:
+            izle("durdu", "BIRIM_BELIRSIZ", "en az bir dogrulanmis ornek", 0, 1)
         return _belirsiz_sonuc(
             baslik, None, 0, bulgular,
             _m("doğrulanmış dikdörtgen veya daire çapı örneği yok"), fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
@@ -488,6 +557,9 @@ def _kanitlardan_tahmin(baslik, kanitlar):
 
     med = statistics.median(kisa)
     if bagimsiz_adet < MIN_ORNEK or dikdortgen_adedi == 0:
+        if izl is not None:
+            izle("durdu", "BIRIM_BELIRSIZ", "bagimsiz kaynak >= MIN_ORNEK ve en az bir dikdortgen",
+                 {"bagimsiz": bagimsiz_adet, "dikdortgen": dikdortgen_adedi}, {"MIN_ORNEK": MIN_ORNEK}, medyan=med)
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
             _mf("Yalnızca {0} geometrik örnek var (en az {1} bağımsız kaynak ve bir doğrulanmış dikdörtgen gerekli)", bagimsiz_adet, MIN_ORNEK),
@@ -496,7 +568,17 @@ def _kanitlardan_tahmin(baslik, kanitlar):
 
     adaylar = [_geometrik_aday(deger) for deger in kisa]
     bulunanlar = {aday for aday in adaylar if aday is not None}
+    if izl is not None:
+        dagilim = {}
+        for aday in adaylar:
+            dagilim[str(aday)] = dagilim.get(str(aday), 0) + 1
+        izl.kaydet("birim", "aday", "aday",
+                   kosul="kisa kenar * cm_karsiligi KISA_KENAR_CM araliginda tek birim",
+                   olculen={"dagilim": dagilim, "medyan": med}, esik={"KISA_KENAR_CM": KISA_KENAR_CM,
+                                                                      "CM_KARSILIGI": CM_KARSILIGI})
     if len(bulunanlar) > 1:
+        if izl is not None:
+            izle("durdu", "BIRIM_GEO_TUTARSIZ", "tum olculer tek birim araligina duser", sorted(bulunanlar), 1)
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
             _m("doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı"),
@@ -504,6 +586,9 @@ def _kanitlardan_tahmin(baslik, kanitlar):
         )
 
     if not bulunanlar:
+        if izl is not None:
+            izle("durdu", "BIRIM_BELIRSIZ", "olculer KISA_KENAR_CM araligina en az bir birimde uyar", med,
+                 KISA_KENAR_CM)
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
             _mf("doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})", med), fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
@@ -511,6 +596,9 @@ def _kanitlardan_tahmin(baslik, kanitlar):
 
     birim = next(iter(bulunanlar))
     if any(aday is None for aday in adaylar):
+        if izl is not None:
+            izle("durdu", "BIRIM_GEO_TUTARSIZ", "her olcu ayni birimi destekler",
+                 {"desteksiz": sum(a is None for a in adaylar), "birim": birim}, 0)
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
             _m("geometrik ölçüler tutarlı bir birim aralığını desteklemiyor; otomatik seçim yapılmadı"),
@@ -518,6 +606,8 @@ def _kanitlardan_tahmin(baslik, kanitlar):
         )
 
     if baslik and baslik != birim:
+        if izl is not None:
+            izle("durdu", "BIRIM_BASLIK_UYUSMUYOR", "baslik birimi == geometrik birim", birim, baslik)
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
             _mf("yeterli geometri {0} birimini destekliyor; başlıkla çelişki otomatik çözülemedi", birim),
@@ -525,6 +615,9 @@ def _kanitlardan_tahmin(baslik, kanitlar):
             bagimsiz=bagimsiz_adet, geometrik_birim_adayi=birim,
         )
 
+    if izl is not None:
+        izle("secildi", birim, "yeterli bagimsiz ornek, tek birim araligi, baslikla celiski yok", birim,
+             medyan=med)
     return BirimSonuc(
         birim, baslik, med, len(kisa), bulgular, fiziksel_adet,
         bagimsiz_adet, geometrik_birim_adayi=birim,

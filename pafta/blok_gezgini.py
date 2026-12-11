@@ -30,6 +30,7 @@ from ezdxf.math import Matrix44, Vec3
 
 from ezdxf.entities import Ellipse as _Ellipse
 from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu
+from pafta import iz as _iz
 
 BIRIM = Matrix44()
 
@@ -92,6 +93,31 @@ class Atlanan:
     zincir: tuple
     yerlesim: tuple
     nesne: object = None          # the source entity (for the consumer's own traceability record)
+
+
+def _atlanan_kaydet(izl, olay, kosul=None, olculen=None, esik=None, noktalar=(), ek=None):
+    """Trace record of one ``Atlanan`` (called only with an active tracer, on skip paths)."""
+    izl.kaydet("gezgin", "butce" if olay.neden == "butce_asildi" else "atlanan", "elendi",
+               handles=(olay.kaynak_handle, *olay.zincir), noktalar=noktalar, zincir=olay.zincir,
+               kosul=kosul, olculen=olculen, esik=esik, neden=olay.neden,
+               ek={"tur": olay.tur, "katman": olay.katman, "yerlesim": olay.yerlesim, **(ek or {})})
+
+
+def _bildir(olay, kosul, tekduze=None):
+    """``olay`` unchanged; recorded when a tracer is active (leaf skip paths only)."""
+    izl = _iz.etkin()
+    if izl is not None:
+        _atlanan_kaydet(izl, olay, kosul=kosul, olculen=None if tekduze is None else {"tekduze": tekduze})
+    return olay
+
+
+def _ref_noktasi(ref, ust_matris):
+    """WCS insertion point of a reference (for box targeting; traced paths only)."""
+    try:
+        p = ust_matris.transform(Vec3(ref.dxf.get("insert", (0, 0, 0))))
+        return ((p.x, p.y),)
+    except Exception:  # noqa: BLE001
+        return ()
 
 
 def matris_ozeti(m: Matrix44, pay: float = 1e-9):
@@ -195,9 +221,14 @@ def _butceli(olaylar, politika, ref=None):
         if isinstance(olay, Yaprak):
             kalan -= 1
             if kalan < 0:
-                yield Atlanan("INSERT" if ref is not None else "MODEL", "butce_asildi",
-                              str(ref.dxf.get("layer", "0")) if ref is not None else "",
-                              _handle(ref) if ref is not None else "", (), (), ref)
+                olay = Atlanan("INSERT" if ref is not None else "MODEL", "butce_asildi",
+                               str(ref.dxf.get("layer", "0")) if ref is not None else "",
+                               _handle(ref) if ref is not None else "", (), (), ref)
+                izl = _iz.etkin()
+                if izl is not None:
+                    _atlanan_kaydet(izl, olay, kosul="yaprak_sayisi <= azami_yaprak",
+                                    olculen=politika.azami_yaprak + 1, esik=politika.azami_yaprak)
+                yield olay
                 return
         yield olay
 
@@ -214,7 +245,11 @@ def _modelspace(doc, politika):
             continue
         katman = str(entity.dxf.get("layer", "0"))
         if politika.gorunmezleri_atla and int(entity.dxf.get("invisible", 0) or 0):
-            yield Atlanan(entity.dxftype(), "gorunmez", katman, _handle(entity), (), ())
+            olay = Atlanan(entity.dxftype(), "gorunmez", katman, _handle(entity), (), ())
+            izl = _iz.etkin()
+            if izl is not None:
+                _atlanan_kaydet(izl, olay, kosul="gorunmez bayragi (grup 60) == 0", olculen=1, esik=0)
+            yield olay
             continue
         yield Yaprak(entity, entity.dxftype(), katman, _handle(entity), (), (), BIRIM, True, False)
 
@@ -246,25 +281,39 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     if politika.referanslari_bildir:
         yield Kap(ref, katman, kimlik, zincir, yerlesim, False if _kirpma_yok(ref) else _kirpilmis(ref))
 
-    def atla(neden):
-        return Atlanan("INSERT", neden, katman, kimlik, zincir, yerlesim, ref)
+    def atla(neden, bilgi=None, yol=None):
+        # ``bilgi``: a callable giving the trace fields; evaluated only with an active tracer.
+        olay = Atlanan("INSERT", neden, katman, kimlik, zincir, yerlesim if yol is None else yol, ref)
+        izl = _iz.etkin()
+        if izl is not None:
+            _atlanan_kaydet(izl, olay, noktalar=_ref_noktasi(ref, ust_matris),
+                            **({"ek": {"blok": ad}} if bilgi is None else {"ek": {"blok": ad}, **bilgi()}))
+        return olay
 
     if politika.gorunmezleri_atla and int(ref.dxf.get("invisible", 0) or 0):
-        yield atla("gorunmez")
+        yield atla("gorunmez", lambda: {"kosul": "gorunmez bayragi (grup 60) == 0", "olculen": 1, "esik": 0})
         return
     if derinlik > politika.azami_derinlik or ad.casefold() in ad_yigini:
-        yield atla("dongu_veya_derinlik")
+        yield atla("dongu_veya_derinlik", lambda: {
+            "kosul": "derinlik <= azami_derinlik ve blok adi ust zincirde yok",
+            "olculen": {"derinlik": derinlik, "dongu": ad.casefold() in ad_yigini},
+            "esik": politika.azami_derinlik,
+            "ek": {"blok": ad, "ust_bloklar": list(ad_yigini),
+                   "ayrim": "dongu" if ad.casefold() in ad_yigini else "derinlik"}})
         return
     if not _olcek_sonlu(ref):
-        yield atla("olcek_gecersiz")
+        yield atla("olcek_gecersiz", lambda: {
+            "kosul": "xscale, yscale, zscale sonlu",
+            "olculen": [ref.dxf.get(a, 1.0) for a in ("xscale", "yscale", "zscale")]})
         return
     if politika.kirpilmisi_atla:
         kirpilmis = _kirpilmis(ref)
         if kirpilmis is None:
-            yield atla("kirpma_belirsiz")
+            yield atla("kirpma_belirsiz", lambda: {"kosul": "XCLIP durumu okunabilir"})
             return
         if kirpilmis:
-            yield atla("xclip_desteklenmiyor")
+            yield atla("xclip_desteklenmiyor", lambda: {
+                "kosul": "kirpilmisi_atla: XCLIP'li referans okunmaz", "olculen": True})
             return
     elif not _kirpma_yok(ref):
         # The clipped reference is read; every leaf below it carries how it lies
@@ -281,18 +330,24 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 kirpmalar = (*kirpmalar, None)
     blok = ref.block()
     if blok is None:
-        yield atla("blok_tanimi_yok")
+        yield atla("blok_tanimi_yok", lambda: {"kosul": "blok tanimi var"})
         return
     try:
         hucreler = hucre_matrisleri(ref, politika)
-    except Exception:  # noqa: BLE001 - reported with the reference's identity
-        yield atla("donusum_desteklenmiyor")
+    except Exception as hata:  # noqa: BLE001 - reported with the reference's identity
+        yield atla("donusum_desteklenmiyor", lambda: {"kosul": "hucre matrisleri hesaplanabilir",
+                                                       "ek": {"blok": ad, "hata": type(hata).__name__}})
         return
     if hucreler is None:
-        yield atla("minsert_izgarasi_cok_buyuk")
+        yield atla("minsert_izgarasi_cok_buyuk", lambda: {
+            "kosul": "satir * sutun <= azami_hucre",
+            "olculen": int(ref.dxf.row_count) * int(ref.dxf.column_count), "esik": politika.azami_hucre})
         return
     if not hucreler:
-        yield atla("donusum_desteklenmiyor")      # counts that describe no cell: reported, never silent
+        # counts that describe no cell: reported, never silent
+        yield atla("donusum_desteklenmiyor", lambda: {
+            "kosul": "en az bir hucre",
+            "olculen": [ref.dxf.get("row_count"), ref.dxf.get("column_count")], "esik": 1})
         return
     yeni_zincir = (*zincir, kimlik)
     icerik = blok_icerik_kutusu(blok)
@@ -304,7 +359,11 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         yol = (*yerlesim, hucre)
         # One rule at every level, on the ACCUMULATED matrix (pafta.donusum).
         if not kullanilir or donusum_durumu(m, icerik) != GECERLI:
-            yield Atlanan("INSERT", "olcek_gecersiz", katman, kimlik, zincir, yol, ref)
+            yield atla("olcek_gecersiz", lambda: {
+                "kosul": "birikimli matris kullanilir ve donusum_durumu == GECERLI",
+                "olculen": {"kullanilir": kullanilir,
+                            "donusum_durumu": donusum_durumu(m, icerik) if kullanilir else None},
+                "esik": GECERLI}, yol)
             continue
         if politika.turler is None or "ATTRIB" in politika.turler:
             yield from _etiketler(ref, hucre, yerel, hucreler[0][1], ust_matris, katman, yeni_zincir, yol,
@@ -322,7 +381,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 continue
             cocuk_kimligi = _handle(cocuk)
             if politika.gorunmezleri_atla and int(cocuk.dxf.get("invisible", 0) or 0):
-                yield Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                yield _bildir(Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
+                              "gorunmez bayragi (grup 60) == 0")
                 continue
             kaynak = getattr(cocuk, "source_of_copy", None) or cocuk
             if politika.kopyasiz and not kirpmalar and tur != "ATTDEF":
@@ -335,14 +395,16 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 if not getattr(cocuk, "is_const", False):
                     continue
                 if getattr(cocuk, "is_invisible", False):
-                    yield Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    yield _bildir(Atlanan(tur, "gorunmez", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
+                                  "sabit ATTDEF gorunur")
                     continue
                 try:
                     metin = etiket_metni(cocuk)
                     metin.set_source_of_copy(kaynak)
                     metin.transform(m)
                 except Exception:  # noqa: BLE001
-                    yield Atlanan(tur, "donusum_desteklenmiyor", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    yield _bildir(Atlanan(tur, "donusum_desteklenmiyor", cocuk_katmani, cocuk_kimligi, yeni_zincir,
+                                          yol, cocuk), "sabit ATTDEF metne cevrilip donusturulebilir", tekduze)
                     continue
                 yield Yaprak(metin, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali)
                 continue
@@ -360,13 +422,15 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                         elips.set_source_of_copy(kaynak)
                         elips.transform(m)
                     except Exception:  # noqa: BLE001
-                        yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                        yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
+                                      "daire/yay esit olmayan olcekte elipse cevrilebilir", tekduze)
                         continue
                     yield Yaprak(elips, "ELLIPSE", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze,
                                  aynali, _kirpma_sinifi(elips, kirpmalar) if kirpmalar else None)
                     continue
                 if tekduze or tur not in ("LWPOLYLINE", "POLYLINE"):
-                    yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
+                                  "kopya birikimli matrisle donusturulebilir", tekduze)
                     continue
                 # A bulged outline under non-uniform scale: its straight pieces are
                 # exact, its arcs are not circular any more. Every piece keeps the
@@ -374,11 +438,13 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 try:
                     parcalar = list(cocuk.virtual_entities())
                 except Exception:  # noqa: BLE001
-                    yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
+                                  "yayli cizgi parcalara ayrilabilir", tekduze)
                     continue
                 if not parcalar:
                     # e.g. a single bulged vertex: no piece at all. Reported, never lost silently.
-                    yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
+                                  "yayli cizgi en az bir parca verir", tekduze)
                     continue
                 for parca in parcalar:
                     parca.set_source_of_copy(kaynak)
@@ -390,7 +456,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                             parca.set_source_of_copy(kaynak)
                             parca.transform(m)
                         except Exception:  # noqa: BLE001
-                            yield Atlanan(parca.dxftype(), neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, parca)
+                            yield _bildir(Atlanan(parca.dxftype(), neden, cocuk_katmani, cocuk_kimligi, yeni_zincir,
+                                                  yol, parca), "parca donusturulebilir", tekduze)
                             continue
                     yield Yaprak(parca, parca.dxftype(), cocuk_katmani, cocuk_kimligi, yeni_zincir, yol,
                                  m, tekduze, aynali, _kirpma_sinifi(parca, kirpmalar) if kirpmalar else None)
@@ -432,14 +499,16 @@ def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, te
         kimlik = _handle(attrib)
         if getattr(attrib, "is_invisible", False) or (
                 politika.gorunmezleri_atla and int(attrib.dxf.get("invisible", 0) or 0)):
-            yield Atlanan("ATTRIB", "gorunmez", etiket_katmani, kimlik, zincir, yol, attrib)
+            yield _bildir(Atlanan("ATTRIB", "gorunmez", etiket_katmani, kimlik, zincir, yol, attrib),
+                          "ATTRIB gorunur")
             continue
         try:
             kopya = attrib.copy()
             kopya.set_source_of_copy(getattr(attrib, "source_of_copy", None) or attrib)
             kopya.transform(m)
         except Exception:  # noqa: BLE001
-            yield Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol, attrib)
+            yield _bildir(Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol, attrib),
+                          "ATTRIB kopyasi donusturulebilir", tekduze)
             continue
         yield Yaprak(kopya, "ATTRIB", etiket_katmani, kimlik, zincir, yol, m, tekduze, aynali)
 

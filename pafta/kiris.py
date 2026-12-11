@@ -29,6 +29,7 @@ from pafta.dil import _m, _mf
 from pafta.onbellek import yuva
 from pafta import yonetmelik as _yonetmelik
 from pafta import blok_gezgini as _bg
+from pafta import iz as _iz
 # Beam pairing lives in pafta/kiris_eslestirme.py (section 83.5, step 7); the
 # old names stay importable from here.
 from pafta.kiris_eslestirme import (  # noqa: F401
@@ -4162,10 +4163,24 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
     junctions_by_candidate = _kiris_kirise_baglanti_kanitlari(candidates, msp, tolerance)
     dusey_bolgeler = _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc) if candidates else []
     demote = []
+    iz_ = _iz.etkin()
+
+    def iz_baglam(candidate, karar, asama_alt, kosul, neden, kanit, **alanlar):
+        # tracing only: the context rule that decided (or did not decide) this candidate
+        _iz_aday_kaydet(iz_, "baglamsal_siniflandirma", karar, candidate, kosul=kosul, neden=neden,
+                        ek={"kural": asama_alt, "onceki_guven": alanlar.pop("onceki_guven", None),
+                            "kanit": kanit}, **alanlar)
+
     for candidate in candidates:
         if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI":
             continue
+        onceki_guven = candidate.get("guven") if iz_ is not None else None
         dusey = _dusey_gorunus_baglam_kaniti(candidate, dusey_bolgeler) if dusey_bolgeler else None
+        if dusey and iz_ is not None and candidate.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") in (
+                "KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI"):
+            iz_baglam(candidate, "gecti", "dusey_gorunus_bolgesi",
+                      "aday kesit/görünüş bölgesinde (cizim_baglam) ama tekil kaynak etiketi eşleşmiş: sınıf korunur",
+                      "ETIKETLI_KIRIS_DUSEY_GORUNUS_MUAF", dusey, onceki_guven=onceki_guven)
         if dusey and candidate.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") not in (
                 "KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI"):
             # A beam with its own matched tag keeps its class, as in the
@@ -4182,6 +4197,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["algorithm_prediction_is_ground_truth"] = False
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "dusey_gorunus_bolgesi",
+                          "aday düşey görünüş/kesit bölgesi (cizim_baglam) dışında veya tekil kaynak etiketi eşleşmiş",
+                          "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL", dusey, onceki_guven=onceki_guven)
             continue
         section_evidence = section_context.get(id(candidate))
         if section_evidence:
@@ -4194,6 +4213,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["algorithm_prediction_is_ground_truth"] = False
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "kesit_baglam_kumesi",
+                          "aday kesit çizimi kümesinde değil (kot merdiveni / kesit başlığı bağlamı)",
+                          "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL", section_evidence, onceki_guven=onceki_guven)
             continue
         detail = _donati_detayi_baglam_kaniti(
             msp, candidate, source_index, tolerance, source_handle,
@@ -4210,6 +4233,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["guven"] = "BELIRSIZ"
             candidate["algorithm_prediction_is_ground_truth"] = False
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "donati_detayi",
+                          "aday donatı/boşluk detayı bağlamında değil",
+                          "BOSLUK_VEYA_DONATI_DETAYI_HIPOTEZI", detail, onceki_guven=onceki_guven)
             continue
         repeated = _tekrarlanan_dar_cizgi_alani_kaniti(
             candidate, source_index, msp, tolerance, en_buyuk_eleman_genisligi,
@@ -4240,7 +4267,15 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
                 candidate["guven"] = "BELIRSIZ"
                 candidate["algorithm_prediction_is_ground_truth"] = False
                 demote.append(candidate)
+                if iz_ is not None:
+                    iz_baglam(candidate, "elendi", "tekrarlanan_dar_cizgi_alani",
+                              "aday tekrarlanan dar çizgi alanında değil (SCA-004 zincir kuralı) veya tekil kaynak etiketi eşleşmiş",
+                              candidate["baglamsal_sinif"], repeated, onceki_guven=onceki_guven)
                 continue
+            if iz_ is not None:
+                iz_baglam(candidate, "gecti", "tekrarlanan_dar_cizgi_alani",
+                          "tekrarlanan dar çizgi alanında ama tekil kaynak etiketi eşleşmiş: sınıf korunur",
+                          "ETIKETLI_KIRIS_TEKRAR_ALANI_MUAF", repeated, onceki_guven=onceki_guven)
         hatil = _hatil_baglam_kaniti(candidate, source_index, olcek_modeli, source_handle)
         if hatil:
             candidate.setdefault("kanitlar", {})["hatil_baglam"] = hatil
@@ -4252,6 +4287,9 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["fiziksel_tur"] = "BELIRSIZ"
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "hatil", "aday hatıl bağlamında değil",
+                          "HATIL_ADAYI_NORMAL_KAT_KIRISINDEN_AYRI", hatil, onceki_guven=onceki_guven)
             continue
         # Build labelled beam-to-beam junction evidence before applying an
         # external-contour hint. At an L joint, the two member boundaries can
@@ -4275,6 +4313,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
                 uncertain.remove(candidate)
             if candidate not in reliable:
                 reliable.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "siniflandi", "kiris_kirise_L_baglanti",
+                          "etiketli iki kirişin L birleşimi: aday güvenilir sayılır",
+                          "KIRIS_KIRISE_L_GEOMETRIK_BAGLANTI", l_connections, onceki_guven=onceki_guven)
             continue
         if candidate_junctions:
             candidate.setdefault("kanitlar", {})["kiris_kirise_baglanti"] = list(candidate_junctions)
@@ -4286,6 +4328,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             msp, candidate, selected_layers, tolerance, source_handle, source_index
         )
         if stair is None and contour is None:
+            if iz_ is not None:
+                iz_baglam(candidate, "gecti", "baglam_yok",
+                          "düşey görünüş, kesit kümesi, donatı detayı, tekrar alanı, hatıl, merdiven, dış çevre bağlamı yok",
+                          None, None, onceki_guven=onceki_guven)
             continue
         evidence = stair or contour
         candidate.setdefault("kanitlar", {})["baglamsal_geometri"] = evidence
@@ -4306,7 +4352,16 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
                 "KIRIS_ADAYI_DIS_CEVRE_KONTURUNDA"
             )
             candidate["baglamsal_gerekce"] = evidence.get("gerekce", "")
+            if iz_ is not None:
+                iz_baglam(candidate, "gecti", "merdiven" if stair else "dis_cevre_konturu",
+                          "merdiven/dış çevre bağlamında ama kaynak etiketi (veya etiket gövdesi + kesit notu) eşleşmiş",
+                          candidate["baglamsal_sinif"], evidence, onceki_guven=onceki_guven)
             continue
+        if iz_ is not None:
+            iz_baglam(candidate, "elendi", "merdiven" if stair else "dis_cevre_konturu",
+                      "aday merdiven / dış çevre konturu bağlamında değil veya kaynak etiketi eşleşmiş",
+                      "MERDIVEN_ILISKILI_BELIRSIZ" if stair else "DIS_CEVRE_KONTURU_BELIRSIZ", evidence,
+                      onceki_guven=onceki_guven)
         if stair:
             candidate["geometri_turu"] = "MERDIVEN_ILISKILI_BELIRSIZ"
             candidate["siniflandirma_belirsizlik_gerekcesi"] = evidence["gerekce"]
@@ -4450,6 +4505,23 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
     return accepted
 
 
+def _iz_aday(candidate):
+    """Source and analysis handles and axis points of a beam candidate (tracing only)."""
+    handles = []
+    for h in (*candidate.get("kaynak_handle", ()), *candidate.get("analiz_handle", ())):
+        if h and str(h) not in handles:
+            handles.append(str(h))
+    geometry = candidate.get("geometri")
+    return handles, (list(geometry) if geometry else [])
+
+
+def _iz_aday_kaydet(iz_, asama, karar, candidate, **alanlar):
+    """Record about one candidate when it is targeted (tracing only)."""
+    handles, points = _iz_aday(candidate)
+    if iz_.ilgili("kiris", handles, points):
+        iz_.kaydet("kiris", asama, karar, handles=handles, geometri=points, **alanlar)
+
+
 def kirisleri_isle(
     doc,
     msp,
@@ -4471,6 +4543,7 @@ def kirisleri_isle(
             raise AnalizIptalEdildi(_m("Kiriş analizi kullanıcı tarafından iptal edildi"))
 
     sonuc = KirisAnalizSonucu()
+    iz_ = _iz.etkin()
     tol_uc = ayar.tol_uc
     # ``tol_uc`` is already a raw-WCS length derived by Ayar from the central
     # OlcekModeli. Keep duplicate-line suppression in that same physical-scale
@@ -4505,6 +4578,25 @@ def kirisleri_isle(
             return str(source_mapping.get(handle) or '')
         return '' if isolated else handle
 
+    if iz_ is not None:
+        insert_records = getattr(doc, '_bolge_kaynak_insert', {})
+        iz_esik = {"birim": getattr(ayar, "birim", None), "tol_uc": tol_uc, "tol_cakisma": tol_cakisma,
+                   "kiris_en_min": ayar.kiris_en_min, "kiris_en_max": ayar.kiris_en_max}
+
+        def iz_kaynak(asama, karar, analysis_handle, layer, geometri, **alanlar):
+            # tracing only: one source entity of the beam layers, by analysis and source handle
+            analysis_handle = str(analysis_handle or "")
+            handles = [h for h in dict.fromkeys((analysis_handle, source_handle(analysis_handle))) if h]
+            if not iz_.ilgili("kiris", handles, geometri or ()):
+                return
+            record = insert_records.get(analysis_handle)
+            ek = {"katman": layer, "analiz_handle": analysis_handle, "kaynak_handle": source_handle(analysis_handle)}
+            if record:
+                ek["yerlesim"] = {k: v for k, v in record.items() if k != "insert_zinciri"}
+            ek.update(alanlar.pop("ek", None) or {})
+            iz_.kaydet("kiris", asama, karar, handles=handles, geometri=geometri,
+                       zincir=list(record.get("insert_zinciri", ())) if record else None, ek=ek, **alanlar)
+
     for entity_index, l in enumerate(katmandakiler(msp, "LINE", katmanlar)):
         if entity_index % 128 == 0:
             check_cancel()
@@ -4520,12 +4612,24 @@ def kirisleri_isle(
                 _m("Sonlu olmayan koordinat içeren LINE kiriş analizi dışında bırakıldı."),
                 handle=handle,
             ))
+            if iz_ is not None:
+                iz_kaynak("cizgi_okuma", "elendi", handle, str(l.dxf.layer), None,
+                          kosul="koordinatlar sonlu", olculen={"bas": raw_start, "son": raw_end},
+                          neden="KIRIS_KOORDINAT_GECERSIZ")
             continue
 
         destek_cizgileri.append((raw_start[:2], raw_end[:2], source_handle(str(handle)), str(l.dxf.layer)))
 
         raw_length = math.dist(s0, e0)
+        if iz_ is not None:
+            iz_kaynak("cizgi_okuma", "aday", handle, str(l.dxf.layer), [s0, e0],
+                      kosul="seçili kiriş katmanında LINE", olculen={"uzunluk": raw_length,
+                      "z": [raw_start[2], raw_end[2]]}, esik=iz_esik)
         if s0 == e0:
+            if iz_ is not None:
+                iz_kaynak("cizgi_okuma", "elendi", handle, str(l.dxf.layer), [s0, e0],
+                          kosul="XY plan izdüşümü uzunluğu > 0", olculen={"uzunluk": 0.0},
+                          neden="KIRIS_SIFIR_BOY" if raw_start == raw_end else "KIRIS_PLAN_PROJEKSIYONU_SIFIR")
             if raw_start == raw_end:
                 if duzelt:
                     msp.delete_entity(l)
@@ -4567,6 +4671,11 @@ def kirisleri_isle(
                 )
             )
 
+        if iz_ is not None and (s_yakalandi or e_yakalandi):
+            iz_kaynak("uc_yakalama", "duzeltildi", handle, str(l.dxf.layer), [s0, e0],
+                      kosul="uç kolon merkezine <= tol_uc", olculen={"bas_fark": math.dist(s, s0),
+                      "son_fark": math.dist(e, e0), "yeni": [s, e]}, esik={"tol_uc": tol_uc},
+                      neden="KIRIS_UC_YAKALANDI")
         if s == e and s0 != e0:
             # Endpoint normalization must not erase a real short source line.
             # Revert only the analysis coordinates and retain it as ambiguous.
@@ -4600,6 +4709,13 @@ def kirisleri_isle(
                 break
 
         if cakisik:
+            if iz_ is not None:
+                iz_kaynak("cizgi_okuma", "birlesti", handle, str(l.dxf.layer), [s, e],
+                          kosul="aynı katmanda başka çizgiyle uç uzaklıkları toplamı <= 2 * tol_cakisma",
+                          olculen={"uc_uzakliklari_toplami": min(d_duz, d_ters),
+                                   "esdeger_cizgi_kaynak_handlelari": list(cizgi_handle[existing])},
+                          esik={"sinir": tol_cakisma * 2}, neden="KIRIS_CAKISIK",
+                          ek={"not": "çakışık kopya; handle eşdeğer çizginin kaynaklarına eklendi"})
             if duzelt:
                 msp.delete_entity(l)
             sonuc.cakisik_silinen_sayisi += 1
@@ -4644,6 +4760,10 @@ def kirisleri_isle(
         cizgi_handle.append([source_handle(handle)])
         cizgi_analiz_handle.append([handle])
         cizgi_katmanlari.append(str(l.dxf.layer))
+        if iz_ is not None:
+            iz_kaynak("cizgi_okuma", "gecti", handle, str(l.dxf.layer), [s, e],
+                      olculen={"aci_derece": aci, "egik": yatay_fark > 1.0 and dusey_fark > 1.0},
+                      esik={"egiklik_derece": 1.0}, ek={"cizgi_sirasi": len(cizgiler) - 1})
 
     # Open two-vertex LWPOLYLINE/POLYLINE edges are a supported source form.
     # Keep their coordinates and attributes untouched; only the paired-axis
@@ -4660,6 +4780,10 @@ def kirisleri_isle(
             continue
         segment = _acik_iki_nokta_poliline_wcs(polyline)
         if segment is None:
+            if iz_ is not None:
+                iz_kaynak("acik_poliline_okuma", "elendi", polyline.dxf.get("handle", ""), layer, None,
+                          kosul="açık polyline iki noktalı, düzlemsel ve düz",
+                          neden="KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", ek={"entity_turu": polyline.dxftype()})
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
                 _m("Seçili kiriş katmanındaki açık polyline iki noktalı, düzlemsel ve düz bir sınır olarak çözülemedi; kaynak geometri korundu."),
@@ -4697,6 +4821,12 @@ def kirisleri_isle(
                     break
             if duplicate is not None:
                 break
+        if iz_ is not None:
+            iz_kaynak("acik_poliline_okuma", "birlesti" if duplicate is not None else "gecti", handle, layer,
+                      [start, end], kosul="aynı katmanda çakışık çizgi yok",
+                      esik={"sinir": tol_cakisma * 2}, ek={"entity_turu": polyline.dxftype(),
+                      "esdeger_cizgi_sirasi": duplicate, "cizgi_sirasi": None if duplicate is not None else len(cizgiler)},
+                      neden="KIRIS_CAKISIK" if duplicate is not None else None)
         if duplicate is not None:
             if mapped and mapped not in cizgi_handle[duplicate]:
                 cizgi_handle[duplicate].append(mapped)
@@ -4722,6 +4852,9 @@ def kirisleri_isle(
         if str(pl.dxf.get("layer", "")).casefold() not in selected_layers:
             continue
         if pl.dxftype() == "POLYLINE" and not pl.is_2d_polyline:
+            if iz_ is not None:
+                iz_kaynak("kapali_poliline_okuma", "elendi", pl.dxf.get("handle", ""), str(pl.dxf.get("layer", "")),
+                          None, kosul="2B polyline", neden="KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR")
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
                 _m("3D POLYLINE kiriş sınırı bu analizde güvenle ölçülmedi; kaynak geometri korundu."),
@@ -4730,6 +4863,10 @@ def kirisleri_isle(
             ))
             continue
         geometry = _kapali_dikdortgen_poliline_ekseni(pl)
+        if geometry is None and iz_ is not None and (
+                pl.closed if pl.dxftype() == "LWPOLYLINE" else getattr(pl, "is_closed", False)):
+            iz_kaynak("kapali_poliline_okuma", "elendi", pl.dxf.get("handle", ""), str(pl.dxf.get("layer", "")),
+                      None, kosul="kapalı, düz kenarlı dikdörtgen", neden="KAPALI_DIKDORTGEN_DEGIL")
         if geometry is None:
             # Retain a traceable warning for four-or-more point outlines that
             # resemble a beam-width envelope but fail the closed-rectangle
@@ -4761,6 +4898,12 @@ def kirisleri_isle(
         kisa, uzun = geometry["genislik_ham"], geometry["uzunluk_ham"]
         en_min, en_max = genislik_sinirlari(
             ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu(geometry["eksen"]))
+        if iz_ is not None:
+            iz_kaynak("kapali_poliline_okuma", "gecti" if en_min <= kisa <= en_max and uzun > kisa else "elendi",
+                      pl.dxf.handle, str(pl.dxf.get("layer", "")), geometry["geometri_noktalari"],
+                      kosul="en_min <= kisa_kenar <= en_max ve uzun_kenar > kisa_kenar",
+                      olculen={"kisa_kenar": kisa, "uzun_kenar": uzun}, esik={"en_min": en_min, "en_max": en_max},
+                      neden=None if en_min <= kisa <= en_max and uzun > kisa else "DIKDORTGEN_GENISLIGI_KIRIS_DISI")
         if en_min <= kisa <= en_max and uzun > kisa:
             p, q = geometry["eksen"]
             p, q = yakala(p), yakala(q)
@@ -4770,6 +4913,9 @@ def kirisleri_isle(
             poly_geometrileri.append(geometry)
 
     for hatch in katmandakiler(msp, "HATCH", katmanlar):
+        if iz_ is not None:
+            iz_kaynak("hatch_okuma", "elendi", hatch.dxf.get("handle", ""), str(hatch.dxf.get("layer", "")), None,
+                      kosul="HATCH kiriş adayı üretmez", neden="KIRIS_HATCH_TEMSILI_INCELENMEDI")
         sonuc.bulgular.append(Bulgu(
             "KIRIS_HATCH_TEMSILI_INCELENMEDI", "UYARI",
             _m("Seçili kiriş katmanındaki HATCH sınırı otomatik olarak kiriş kabul edilmedi; çevrim, boşluk ve sınır ilişkisinin insan incelemesi gerekir."),
@@ -4874,9 +5020,20 @@ def kirisleri_isle(
 
         for insert in msp.query("INSERT"):
             contents = walker_block_sources(insert)
+            walker_used = contents is not None
             if contents is None:
                 contents = beam_block_sources(insert.dxf.name, str(insert.dxf.layer),
                                               (str(insert.dxf.handle),))
+            if contents and iz_ is not None:
+                for item in contents:
+                    handles = [h for h in (item["handle"], str(insert.dxf.handle)) if h]
+                    if iz_.ilgili("kiris", handles):
+                        iz_.kaydet("kiris", "blok_kaynaklari", "elendi", handles=handles,
+                                   zincir=list(item["insert_zinciri"]),
+                                   kosul="bölge belgesi (blok açılımı) bu çağrıya verildi",
+                                   neden="KIRIS_INSERT_TEMSILI_INCELENMEDI",
+                                   ek={"entity_turu": item["entity_turu"], "katman": item["katman"],
+                                       "okuma_yolu": "blok_gezgini" if walker_used else "dogrudan_tanim"})
             if contents:
                 sonuc.bulgular.append(Bulgu(
                     "KIRIS_INSERT_TEMSILI_INCELENMEDI", "UYARI",
@@ -4939,6 +5096,15 @@ def kirisleri_isle(
                     "section_width_ham": section_width_ham,
                     "section_dimensions_ham": section_dimensions_ham,
                 })
+                if iz_ is not None:
+                    label = source_beam_labels[-1]
+                    if iz_.ilgili("kiris", (label["handle"],), (label["wcs"],)):
+                        iz_.kaydet("kiris", "etiket_okuma", "aday", handles=(label["handle"],),
+                                   geometri=label["wcs"], olculen={"metin": label_text,
+                                   "kesit_genisligi_ham": section_width_ham,
+                                   "kesit_olculeri_ham": section_dimensions_ham, "yukseklik": height},
+                                   ek={"kimlik": label["label_identity"], "parca_kimligi": label["identity"],
+                                       "katman": label["layer"], "govde_ortasi": label["wcs_orta"]})
     except (AttributeError, TypeError, ValueError, OverflowError):
         # An unreadable annotation must not influence the topology decision.
         source_beam_labels = []
@@ -4973,6 +5139,11 @@ def kirisleri_isle(
             kept_sources.append(source_handles)
             kept_analysis_sources.append(analysis_handles)
             continue
+        if iz_ is not None:
+            _iz_aday_kaydet(iz_, "aks_sembolu", "elendi",
+                            {"kaynak_handle": source_handles, "analiz_handle": analysis_handles, "geometri": axis},
+                            kosul="kaynak çift, tekrar eden aks etiketi taşıyan kapalı sembol çevriminin parçası değil",
+                            neden="KIRIS_KAPALI_AKS_SEMBOLU", ek={"kanit": evidence})
         symbol_candidates.append({
             "geometri": axis,
             "kaynak_handle": source_handles,
@@ -5077,6 +5248,25 @@ def kirisleri_isle(
                 'geometri_noktalari': geometry['geometri_noktalari'],
             })
         (sonuc.guvenilir_adaylar if aday['guven'] == 'GEOMETRIK' else sonuc.belirsiz_adaylar).append(aday)
+        if iz_ is not None:
+            raw_axis = tum_eksenler[index]
+            _iz_aday_kaydet(
+                iz_, "eksen_ve_uclar", "gecti" if axis_valid else "elendi", aday,
+                kosul="eksen sonlu ve uzunluk > max(sayısal taban, tol_uc); uçlar kolon/perde yüzüne uzatıldı",
+                olculen={"cift_ekseni": raw_axis, "uzatilmis_eksen": (p, q) if axis_valid else None},
+                esik={"tol_uc": tol_uc, "yuz_max": ayar.yuz_max, "tol_eksen": ayar.tol_eksen},
+                neden=None if axis_valid else "KIRIS_EKSEN_GEOMETRISI_GECERSIZ",
+                ek={"kaynak": "kapali_dikdortgen_poliline" if index >= len(kaynaklar) else "sinir_cifti"})
+            _iz_aday_kaydet(
+                iz_, "ilk_sinif", "siniflandi" if aday['guven'] == 'GEOMETRIK' else "elendi", aday,
+                kosul="geçerli eksen, sınır çiftinden ve tekrar eden açık çizim motifi değil",
+                olculen={"guven": aday['guven'], "acik_motif": open_motif is not None,
+                         "kaynak_handle_guveni": aday['kaynak_handle_guveni']},
+                neden=(None if aday['guven'] == 'GEOMETRIK' else
+                       "KIRIS_EKSEN_GEOMETRISI_GECERSIZ" if not axis_valid else
+                       "KIRIS_TEKRAR_EDEN_ACIK_CEVRIM_BELIRSIZ" if open_motif is not None else
+                       "KIRIS_POLIGON_BELIRSIZ"),
+                ek={"topoloji_kaniti": open_motif} if open_motif is not None else None)
         if open_motif is not None:
             sonuc.bulgular.append(Bulgu(
                 'KIRIS_TEKRAR_EDEN_ACIK_CEVRIM_BELIRSIZ', 'UYARI',
@@ -5103,6 +5293,10 @@ def kirisleri_isle(
                                        'analiz_handle':ahs,
                                        'kaynak_handle_guveni':'DOGRULANDI' if source_ok else 'BELIRSIZ',
                                        'guven': 'BELIRSIZ'})
+        if iz_ is not None:
+            _iz_aday_kaydet(iz_, "ilk_sinif", "siniflandi", sonuc.belirsiz_adaylar[-1],
+                            olculen={"guven": "BELIRSIZ"}, neden="KIRIS_TEK_CIZGI_BELIRSIZ",
+                            ek={"not": "eşsiz sınır grubu tek çizgi adayı olarak korundu"})
         if not source_ok:
             sonuc.bulgular.append(Bulgu('KAYNAK_HANDLE_BELIRSIZ', 'UYARI', _m('Kiriş adayı kaynak handle ile güvenilir biçimde eşleştirilemedi.'), konum=p, detay={'analiz_handle':ahs}))
         sonuc.bulgular.append(Bulgu('KIRIS_TEK_CIZGI_BELIRSIZ', 'UYARI', _m('Tek çizginin kiriş olduğu doğrulanamadı; aday olarak korundu.'), konum=p, handle=hs[0] if hs else '', detay={'kaynak_handle': hs}))
@@ -5141,6 +5335,12 @@ def kirisleri_isle(
         analysis_doc=doc,
     )
     for old, candidate in shared_candidates:
+        if iz_ is not None:
+            _iz_aday_kaydet(iz_, "ortak_aks_siniri", "siniflandi", candidate,
+                            kosul="tek kaynak LINE + aks LINE: yasal genişlik, iki ayrı taşıyıcı kontur teması, "
+                                  "tekil kaynak etiketi ve kesit notu genişliği",
+                            olculen={"genislik": candidate["ortak_aks_siniri"]["genislik_ham"]},
+                            neden="ORTAK_AKS_SINIRI_GEOMETRIK", ek={"onceki_handles": _iz_aday(old)[0]})
         sonuc.belirsiz_adaylar.remove(old)
         sonuc.guvenilir_adaylar.append(candidate)
         sonuc.bulgular = [b for b in sonuc.bulgular if not (
@@ -5192,6 +5392,11 @@ def kirisleri_isle(
             },
             "fiziksel_kiris_dogrulandi": False,
         }
+        if iz_ is not None:
+            support = candidate["kanitlar"]["uc_destegi"]
+            _iz_aday_kaydet(iz_, "kolon_perde_iliskisi", "gozlem", candidate,
+                            olculen={k: v for k, v in support.items() if k != "kontur_temas_semantigi"},
+                            neden=support.get("durum"))
     _kaynak_etiket_eslesmeleri(
         adaylar,
         kaynak_doc if kaynak_doc is not None else doc,
@@ -5202,6 +5407,22 @@ def kirisleri_isle(
         geometric_tolerance=max(tol_uc, 1e-12),
         analysis_doc=doc,
     )
+    if iz_ is not None:
+        for candidate in adaylar:
+            evidence = candidate.get("kanitlar", {})
+            tag = evidence.get("kaynak_etiket", {})
+            matched = tag.get("durum") in ("KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI")
+            _iz_aday_kaydet(
+                iz_, "etiket_eslestirme", "eslesti" if matched else "eslesmedi", candidate,
+                kosul="kaynak etiketi aynı katmanda, kiriş yönünde, şeritte/uç aralığında ve tekil (bire bir)",
+                olculen={"etiket": tag.get("etiket"), "etiket_handle": tag.get("kaynak_handle"),
+                         "olasi_etiket_handlelari": tag.get("olasi_kaynak_handlelar")},
+                neden=tag.get("durum"),
+                ek={"ret_nedenleri": tag.get("ret_nedenleri"), "gerekce": tag.get("gerekce"),
+                    "kesit_notu": evidence.get("kesit_notu"),
+                    "kaynak_etiket_adayi": evidence.get("kaynak_etiket_adayi"),
+                    "ikinci_asama": tag.get("ikinci_asama"),
+                    "segment_grubu": tag.get("segment_grubu_adayi")})
     _baglamsal_kiris_siniflandir(
         msp, sonuc.guvenilir_adaylar, sonuc.belirsiz_adaylar,
         katmanlar, max(tol_uc, 1e-12), source_handle,
@@ -5252,6 +5473,18 @@ def kirisleri_isle(
         sonuc.eksenler = [axis for axis in sonuc.eksenler if not is_demoted_axis(axis)]
         sonuc.nihai_kirisler = sonuc.eksenler + sonuc.tek_cizgiler
 
+    if iz_ is not None:
+        for candidate in sonuc.guvenilir_adaylar + sonuc.belirsiz_adaylar:
+            reliable = candidate.get("guven") == "GEOMETRIK"
+            _iz_aday_kaydet(
+                iz_, "nihai_sinif", "siniflandi", candidate,
+                olculen={"guven": candidate.get("guven"), "geometri_turu": candidate.get("geometri_turu"),
+                         "baglamsal_sinif": candidate.get("baglamsal_sinif"),
+                         "ana_plan_kirisi_adayi": candidate.get("ana_plan_kirisi_adayi")},
+                neden="GUVENILIR" if reliable else "BELIRSIZ",
+                ek={"gerekce": candidate.get("siniflandirma_belirsizlik_gerekcesi") or candidate.get("baglamsal_gerekce"),
+                    "eksen_cizimden_kaldirildi": (not reliable and emitted_axes_by_source.get(
+                        tuple(sorted(str(h) for h in candidate.get("kaynak_handle", []) if h))) is not None)})
     if kolon_disi > 0:
         sonuc.bulgular.append(
             Bulgu(

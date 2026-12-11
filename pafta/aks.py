@@ -23,6 +23,7 @@ from pafta.ortak import (
 from pafta.dil import _m, _mf
 from pafta.donusum import referans_gecerli as _referans_gecerli
 from pafta import blok_gezgini as _bg
+from pafta import iz as _iz
 
 # Block references are walked by the shared walker: every definition under a
 # reference (no depth limit, as before), invisible entities included, a
@@ -36,6 +37,17 @@ _GEZGIN = _bg.Politika(
 
 class _GezginUyusmazligi(Exception):
     """The walker and the reader's own expansion would not open the same references."""
+
+
+# Trace stage of each finding code of the source-axis reader (``iz`` records only).
+_AKS_IZ_ASAMALARI = {
+    "AKS_BOLGE_KAPSAMI_BELIRSIZ": "bolge",
+    "AKS_INSERT_DONGUSU": "referans", "AKS_XCLIP_DESTEKLENMIYOR": "referans",
+    "AKS_XCLIP_DURUMU_BELIRSIZ": "referans", "AKS_NESTED_INSERT_OKUNAMADI": "referans",
+    "AKS_INSERT_BLOK_BULUNAMADI": "referans", "AKS_INSERT_DONUSUMU_GECERSIZ": "referans",
+    "AKS_GEOMETRISI_TURU_DESTEKLENMIYOR": "okuma", "AKS_KOORDINAT_GECERSIZ": "cizgi",
+    "AKS_EGIK_GEOMETRI_DESTEKLENMIYOR": "cizgi", "AKS_LINE_DEJENER": "cizgi",
+}
 
 
 @dataclass
@@ -627,8 +639,19 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         for handle in marker.get("source_handles", ())
     }
 
+    izl = _iz.etkin()
+
     def warning(code, message, handle=None, **detail):
         findings.append(Bulgu(code, "UYARI", message, handle=handle, detay=detail))
+        if izl is not None:
+            izl.kaydet("aks", _AKS_IZ_ASAMALARI.get(code, "okuma"), "elendi",
+                       handles=tuple(str(h) for h in (handle, *detail.get("insert_zinciri", ())) if h),
+                       zincir=detail.get("insert_zinciri"), neden=code, ek=detail)
+
+    def iz_aday(asama, karar, handle, insert_chain, neden=None, **alanlar):
+        """Trace record of one candidate (only called with an active tracer)."""
+        izl.kaydet("aks", asama, karar, handles=tuple(str(h) for h in (handle, *insert_chain) if h),
+                   zincir=list(insert_chain), neden=neden, **alanlar)
 
     def apply_matrices(point, matrices):
         return _transform_stack_point(point, matrices)
@@ -857,9 +880,15 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 )
             return
         if isaretli_mi(e, etiket=ISARET_AKS):
+            if izl is not None:
+                iz_aday("okuma", "elendi", e.dxf.get("handle"), insert_chain, "SCA_URETIMI",
+                        kosul="SCA'nin urettigi aks isaretli nesne okunmaz")
             return
         handle = str(e.dxf.get("handle", ""))
         if layer.upper() in selected and handle in section_marker_handles:
+            if izl is not None:
+                iz_aday("okuma", "elendi", handle, insert_chain, "KESIT_YONU_SEMBOLU_ADAYI",
+                        kosul="kesit yonu sembolunun parcasi aks degil", ek={"tur": typ, "katman": layer.upper()})
             marker = section_markers_by_handle[handle]
             geometry_candidates.append({
                 "durum": "KESIT_YONU_SEMBOLU_ADAYI",
@@ -878,6 +907,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             return
         if typ == "LINE":
             if e.dxf.get("handle") in symbol_line_handles:
+                if izl is not None:
+                    iz_aday("okuma", "elendi", e.dxf.get("handle"), insert_chain, "AKS_BALON_ISARET_CIZGISI",
+                            kosul="balon blogundaki halka/radyal cizgi anotasyondur", ek={"katman": layer.upper()})
                 geometry_candidates.append({
                     "durum": "AKS_BALON_ISARET_CIZGISI",
                     "kaynak_handle": e.dxf.get("handle"),
@@ -889,6 +921,10 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 })
                 return
             if layer.upper() not in selected | context_selected:
+                if izl is not None:
+                    iz_aday("okuma", "elendi", e.dxf.get("handle"), insert_chain, "KATMAN_SECILI_DEGIL",
+                            kosul="katman aks ya da baglamsal katman listesinde", olculen=layer.upper(),
+                            esik=sorted(selected | context_selected))
                 return
             a, b = apply_matrices(e.dxf.start, matrices), apply_matrices(e.dxf.end, matrices)
             if not all(math.isfinite(c) for p in (a, b) for c in p):
@@ -928,20 +964,49 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                                 and overlap_span / region_span >= 0.5
                                 and not isaretli_mi(e, etiket=ISARET_AKS)):
                             outside_region_lines.append((e, (a.x, a.y), (b.x, b.y), layer.upper()))
+                            if izl is not None:
+                                iz_aday("bolge", "baglam_adayi", e.dxf.get("handle"), insert_chain,
+                                        "AKS_ANALIZ_BOLGESI_DISI_BAGLAM_ADAYI", geometri=((a.x, a.y), (b.x, b.y)),
+                                        kosul="baglam bolgesini kesiyor ve bolge acikliginin >= %50'si boyunca",
+                                        olculen=overlap_span / region_span, esik=0.5)
+                        elif izl is not None:
+                            iz_aday("bolge", "elendi", e.dxf.get("handle"), insert_chain, "BOLGE_DISI",
+                                    geometri=((a.x, a.y), (b.x, b.y)),
+                                    kosul="analiz bolgesi disi; baglam adayi icin baglam bolgesini kesip "
+                                          "bolge acikliginin >= %50'si boyunca uzanmali",
+                                    olculen={"baglam_kesisimi": context_overlap,
+                                             "oran": overlap_span / region_span if region_span > 0 else None},
+                                    esik=0.5)
+                    elif izl is not None:
+                        iz_aday("bolge", "elendi", e.dxf.get("handle"), insert_chain, "BOLGE_DISI",
+                                geometri=((a.x, a.y), (b.x, b.y)), kosul="LINE analiz bolgesini kesiyor",
+                                esik=list(bolge))
                     return
             # Other structural roles may contribute only an out-of-region
             # context candidate. Their in-region lines are not promoted to
             # source axes unless the user or automatic role selector also
             # selected that layer for AKS.
             if layer.upper() not in selected:
+                if izl is not None:
+                    iz_aday("okuma", "elendi", e.dxf.get("handle"), insert_chain, "YALNIZ_BAGLAMSAL_KATMAN",
+                            geometri=((a.x, a.y), (b.x, b.y)), kosul="bolge icindeki cizgi aks katmaninda",
+                            olculen=layer.upper())
                 return
             dx, dy = b.x - a.x, b.y - a.y
             if abs(dx) <= max(abs(dy) * 1e-9, 1e-9) and abs(dy) > 1e-9:
                 segments.append(("D", (a.x+b.x)/2, min(a.y,b.y), max(a.y,b.y),
                                  context, layer.upper(), e.dxf.handle, insert_chain, placement_id))
+                if izl is not None:
+                    iz_aday("cizgi", "aday", e.dxf.handle, insert_chain, "DUSEY",
+                            geometri=((a.x, a.y), (b.x, b.y)), kosul="|dx| <= max(|dy|*1e-9, 1e-9)",
+                            olculen={"dx": dx, "dy": dy}, ek={"katman": layer.upper(), "yerlesim": placement_id})
             elif abs(dy) <= max(abs(dx) * 1e-9, 1e-9) and abs(dx) > 1e-9:
                 segments.append(("Y", (a.y+b.y)/2, min(a.x,b.x), max(a.x,b.x),
                                  context, layer.upper(), e.dxf.handle, insert_chain, placement_id))
+                if izl is not None:
+                    iz_aday("cizgi", "aday", e.dxf.handle, insert_chain, "YATAY",
+                            geometri=((a.x, a.y), (b.x, b.y)), kosul="|dy| <= max(|dx|*1e-9, 1e-9)",
+                            olculen={"dx": dx, "dy": dy}, ek={"katman": layer.upper(), "yerlesim": placement_id})
             elif math.hypot(dx, dy) > 1e-9:
                 record = {
                     "durum": "EGLI_LINE_DESTEKLENMIYOR",
@@ -982,6 +1047,15 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 balloons.append((center.x, center.y, sum(lengths)/4, context,
                                  layer.upper(), e.dxf.handle, insert_chain, placement_id,
                                  bool(symbol_line_handles)))
+                if izl is not None:
+                    iz_aday("balon", "aday", e.dxf.handle, insert_chain, "DAIRE",
+                            geometri=(center.x, center.y), olculen=sum(lengths) / 4,
+                            ek={"katman": layer.upper(), "sembol_blogu": bool(symbol_line_handles),
+                                "yerlesim": placement_id})
+            elif izl is not None:
+                iz_aday("balon", "elendi", e.dxf.handle, insert_chain, "DAIRE_DONUSUMDE_DAIRE_DEGIL",
+                        geometri=(center.x, center.y),
+                        kosul="dort yaricap sonlu, > 0, goreli fark <= 1e-8 ve duzlemsel", olculen=lengths)
         else:
             if typ == "TEXT":
                 value = e.dxf.text.strip()
@@ -996,6 +1070,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             if all(math.isfinite(v) for v in (p.x,p.y,p.z)):
                 texts.append((p.x,p.y,value,context,layer.upper(),e.dxf.handle,
                               insert_chain,placement_id))
+                if izl is not None:
+                    iz_aday("etiket", "aday", e.dxf.handle, insert_chain, "AKS_ETIKETI_BICIMI",
+                            geometri=(p.x, p.y), olculen=value, ek={"katman": layer.upper(), "yerlesim": placement_id})
                 key = (context, tuple(insert_chain), placement_id, str(e.dxf.handle))
                 text_footprints[key] = _text_wcs_bounds(e, matrices, (p.x, p.y), local_bounds)
 
@@ -1065,6 +1142,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         """
         events = walker_events(ins)
         if events is None:
+            if izl is not None:
+                iz_aday("gezgin", "kendi_okuyucusu", ins.dxf.handle, (), "GEZGIN_KULLANILMADI",
+                        kosul="gezgin her referansi acti (kirpilmis/dongu disinda), kopya referans yok")
             return False
         lists = (segments, geometry_candidates, balloons, texts, context_line_edges, findings,
                  outside_region_lines)
@@ -1128,7 +1208,11 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                                placement_id, symbol_lines)
         except AnalizIptalEdildi:
             raise
-        except Exception:  # noqa: BLE001 - collect reads the reference instead and raises what it always raised
+        except Exception as hata:  # noqa: BLE001 - collect reads the reference instead and raises what it always raised
+            if izl is not None:
+                iz_aday("gezgin", "kendi_okuyucusu", ins.dxf.handle, (), "GEZGIN_UYUSMAZLIGI",
+                        kosul="gezgin olaylari okuyucunun actigi hucrelerle uyusur",
+                        ek={"hata": type(hata).__name__, "geri_alinan_kayit": sum(len(i) - n for i, n in zip(lists, sizes))})
             for items, size in zip(lists, sizes):
                 del items[size:]
             for key in list(text_footprints)[footprint_count:]:
@@ -1151,6 +1235,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             continue
         in_region = region_intersects(ins, (Matrix44(),))
         if in_region is False:
+            if izl is not None:
+                iz_aday("bolge", "elendi", ins.dxf.handle, (), "INSERT_BOLGE_DISI",
+                        kosul="INSERT kutusu okuma bolgesini kesiyor", esik=list(read_region))
             continue
         if in_region is None:
             warning(
@@ -1250,6 +1337,13 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 "kaynak_aks": False, "insan_tarafindan_dogrulandi": False,
                 "gerekce": _m("Metin kapsamı birden fazla yakın balonla örtüştüğü için etiket ilişkisi belirsiz bırakıldı."),
             })
+        if izl is not None:
+            izl.kaydet("aks", "poligon_balon", "aday" if len(matching_text) == 1 else "elendi",
+                       handles=tuple(loop["edge_handles"]), geometri=loop["center"],
+                       kosul="kapali LINE dongusunde tek, baska donguyle paylasilmayan aks etiketi",
+                       olculen={"tek": [t[2] for t in matching_text], "paylasilan": [t[2] for t in ambiguous_text]},
+                       esik=1, neden=None if len(matching_text) == 1 else (
+                           "AKS_POLIGON_BALONU_ETIKETI_BELIRSIZ" if matching_text else "ETIKET_YOK"))
         if len(matching_text) != 1:
             if matching_text:
                 geometry_candidates.append({
@@ -1416,6 +1510,11 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         if attached_count == 1 and not segment_has_crossing_peer(index):
             balloon = (attached[0] or attached[1])[0]
             labels = balloon_has_text(balloon)
+            if izl is not None:
+                iz_aday("balon_parca", "elendi", handle, chain, "AKS_BALON_PARCA_BELIRSIZ",
+                        geometri=endpoints, kosul="tek etiketli balona bagli parca baska aks cizgisiyle devam/kesisir",
+                        olculen={"balonlu_uc": attached_count, "devam_kesisim": False}, esik=1,
+                        ek={"balon_handle": balloon[5]})
             geometry_candidates.append({
                 "durum": "AKS_BALON_BAGLANTILI_PARCA_BELIRSIZ",
                 "kaynak_handle": handle, "kaynak_tur": "LINE",
@@ -1437,6 +1536,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             ))
         else:
             retained_segments.append(segment)
+            if izl is not None:
+                iz_aday("balon_parca", "gecti", handle, chain, None, geometri=endpoints,
+                        kosul="balonlu uc sayisi != 1 ya da devam/kesisim var", olculen={"balonlu_uc": attached_count})
     segments = retained_segments
     groups = []
     groups_by_context = {}
@@ -1481,6 +1583,13 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 indexed_groups[1].append(group)
         group['katmanlar'].add(layer)
         group['parts'].append((lo,hi,handle))
+        if izl is not None:
+            iz_aday("birlestirme", "aday" if len(group['parts']) == 1 else "eslesti",
+                    handle, insert_chain, "YENI_GRUP" if len(group['parts']) == 1 else "AYNI_IZ",
+                    geometri=((coord, lo), (coord, hi)) if orient == "D" else ((lo, coord), (hi, coord)),
+                    kosul="koordinat farki <= 1e-12 goreli; ya da ayni katmanda uc uca (<= coor_tol)",
+                    olculen=abs(group['koordinat'] - coord), esik=coor_tol,
+                    ek={"grup_koordinat": group['koordinat'], "grup_parca": len(group['parts'])})
     axes = []
     for group in groups:
         parts = sorted(group['parts'], key=lambda p: (p[0], p[1], p[2]))
@@ -1494,6 +1603,15 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 components[-1][2].append(handle)
             else:
                 components.append([lo,hi,[handle]])
+        if izl is not None:
+            for lo, hi, handles in components:
+                izl.kaydet("aks", "birlestirme", "bilesen", handles=tuple(handles),
+                           kosul="sirali parcalar arasi bosluk <= max(en uzun parca * 0.5, 2*coor_tol)",
+                           olculen=[lo, hi], esik=gap_limit,
+                           neden="KOLLINEER_PARCA_BAGLAMI_BELIRSIZ" if len(components) > 1 else "KAYNAK_GEOMETRI_ADAYI",
+                           geometri=((group['koordinat'], lo), (group['koordinat'], hi)) if group['yon'] == 'D'
+                           else ((lo, group['koordinat']), (hi, group['koordinat'])),
+                           ek={"yon": group['yon'], "bilesen_sayisi": len(components)})
         for lo,hi,handles in components:
             fragmented = len(components) > 1
             source_handles = sorted(set(handles))
@@ -1519,6 +1637,17 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                        "birlesme_yapildi": False},
             ))
 
+    if bolge is not None and izl is not None:
+        xmin, ymin, xmax, ymax = bolge
+        for a in axes:
+            if not ((a['yon'] == 'D' and xmin <= a['koordinat'] <= xmax
+                     and a['bitis'] >= ymin and a['baslangic'] <= ymax)
+                    or (a['yon'] == 'Y' and ymin <= a['koordinat'] <= ymax
+                        and a['bitis'] >= xmin and a['baslangic'] <= xmax)):
+                izl.kaydet("aks", "bolge", "elendi", handles=tuple(a['kaynak_handlelar']), neden="AKS_BOLGE_DISI",
+                           kosul="aks koordinati bolgede ve araligi bolgeyi kesiyor",
+                           olculen=[a['koordinat'], a['baslangic'], a['bitis']], esik=list(bolge),
+                           ek={"yon": a['yon']})
     if bolge is not None:
         xmin, ymin, xmax, ymax = bolge
         axes = [a for a in axes if
@@ -1645,6 +1774,19 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             {"kaynak_handle": h, "insert_zinciri": list(chain), "yerlesim_kimligi": placement}
             for h, chain, placement in label_relations
         ]
+        if izl is not None:
+            izl.kaydet("aks", "etiket_atama", "eslesti" if len(labels) == 1 and not conflict else "elendi",
+                       handles=tuple(axis['kaynak_handlelar']) + tuple(sorted(label_handles)),
+                       geometri=((axis['koordinat'], axis['baslangic']), (axis['koordinat'], axis['bitis']))
+                       if axis['yon'] == 'D' else ((axis['baslangic'], axis['koordinat']), (axis['bitis'], axis['koordinat'])),
+                       kosul="balon aks ucunda (dik <= max(coor_tol, r*0.1), uc <= max(3r, %20 boy)); balonda tek etiket; "
+                             "balon tek aksa ait; yazi baska aksla paylasilmiyor",
+                       olculen={"etiketler": sorted(labels), "celiski": conflict, "balonlar": sorted(balloon_handles),
+                                "paylasilan_yazi": reused_handles},
+                       neden=None if len(labels) == 1 and not conflict else (
+                           "AKS_ETIKET_ESLESMESI_BELIRSIZ" if reused_handles else
+                           "BALON_YOK" if not balloon_handles else "ETIKET_YOK" if not labels else "CELISKI"),
+                       ek={"yon": axis['yon'], "koordinat": axis['koordinat']})
         if len(labels) == 1 and not conflict:
             axis['etiket'] = next(iter(labels))
             axis['etiket_kaynak_handlelar'] = sorted(label_handles)
@@ -1770,7 +1912,10 @@ def akslari_isle(
     iptal_kontrol=None,
 ) -> AksAnalizSonucu:
     sonuc = AksAnalizSonucu()
+    izl = _iz.etkin()
     if not merkezler:
+        if izl is not None:
+            izl.kaydet("aks", "tahmin", "durdu", neden="AKS_KOLON_YOK", kosul="en az bir kolon merkezi", olculen=0)
         sonuc.bulgular.append(
             Bulgu("AKS_KOLON_YOK", "HATA", _m("Aks üretimi için kolon merkezi bulunamadı"))
         )
@@ -1794,6 +1939,9 @@ def akslari_isle(
     ys_groups = _tahmini_aks_kayitlari("Y", [], merkezler, kolonlar, tol_aks, [], iptal_kontrol=iptal_kontrol)
     xs = [float(group["koordinat"]) for group in xs_groups]
     ys = [float(group["koordinat"]) for group in ys_groups]
+    if izl is not None:
+        izl.kaydet("aks", "tahmin", "gruplandi", kosul="kolon merkezleri tol_aks icinde bir tahmini aks",
+                   olculen={"dusey": xs, "yatay": ys, "kolon_merkezi": len(merkezler)}, esik=tol_aks)
 
     sonuc.xs = xs
     sonuc.ys = ys
@@ -1855,6 +2003,9 @@ def akslari_isle(
 
     bos = max(0, len(xs) * len(ys) - len(dolu_kesisimler))
     sonuc.bos_kesisim = bos
+    if izl is not None:
+        izl.kaydet("aks", "tahmin", "kesisim", kosul="kolonsuz kesisim = dusey * yatay - dolu",
+                   olculen={"bos": bos, "dolu": len(dolu_kesisimler)}, esik=tol_aks)
 
     if bos > 0:
         sonuc.bulgular.append(

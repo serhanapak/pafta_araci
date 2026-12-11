@@ -28,6 +28,7 @@ import statistics
 
 from ezdxf import bbox as ezbbox
 from pafta.geometri import kaynak_geometrisi, ortak_sinir_kutusu
+from pafta import iz as _iz
 
 # Cell edge in median text heights. Text of about 3 mm on paper gives a cell
 # of about 2 cm: narrower than the white band left between two drawings,
@@ -154,11 +155,17 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
                 # only grow from it).
                 from pafta import blok_gezgini as bg
                 from pafta.kirpma import DISARIDA
+                izl = _iz.etkin()
                 for olay in bg.ortak_olaylar(e, geo):
                     if isinstance(olay, bg.Atlanan) and not olay.yerlesim and olay.neden != "blok_tanimi_yok":
                         # the reference was not opened (grid above the limit, leaf
                         # budget): its ink is not lost, it is taken as one box
                         b = _kutu_al(e, cache, geo)
+                        if izl is not None:
+                            izl.kaydet("kume", "murekkep", "kutu_olarak", handles=(olay.kaynak_handle,),
+                                       neden=olay.neden, kosul="gezgin referansi acti",
+                                       geometri=((b.extmin.x, b.extmin.y), (b.extmax.x, b.extmax.y))
+                                       if b.has_data else None)
                         if b.has_data:
                             yield from _kutu_parcalari(b)
                         continue
@@ -166,8 +173,17 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
                         continue
                     butce[0] -= 1
                     if butce[0] <= 0:
+                        if izl is not None:
+                            izl.kaydet("kume", "murekkep", "kesildi", handles=(olay.kaynak_handle, *olay.zincir),
+                                       neden="BLOK_YAPRAK_BUTCESI", kosul="blok yapragi butcesi > 0",
+                                       esik=_BLOK_YAPRAK_BUTCESI)
                         break
                     if olay.kirpma == DISARIDA:
+                        if izl is not None:
+                            izl.kaydet("kume", "murekkep", "elendi", handles=(olay.kaynak_handle, *olay.zincir),
+                                       zincir=olay.zincir, neden="KIRPMA_DISARIDA",
+                                       kosul="kirpma sinirinin kesin disindaki murekkep cizimde yok",
+                                       olculen=olay.kirpma)
                         continue
                     yield from _parcalar(olay.nesne, cache, butce, 4, geo, None)
             else:
@@ -211,11 +227,16 @@ def _hucreleri_doldur(msp, hucre, uzun_sinir=None, parcalar=None):
     hucreler = set()
     if parcalar is None:
         parcalar = cizim_parcalari(msp.doc)
+    izl = _iz.etkin()
     for i4 in range(0, len(parcalar), 4):
         ax, ay, bx, by = parcalar[i4:i4 + 4]
         if True:
             boy = math.hypot(bx - ax, by - ay)
             if uzun_sinir is not None and boy > uzun_sinir * hucre:
+                if izl is not None:
+                    izl.kaydet("kume", "uzun_parca", "elendi", geometri=((ax, ay), (bx, by)),
+                               neden="UZUN_PARCA", kosul="parca boyu <= UZUN_PARCA_HUCRE * hucre (cizimleri baglamaz)",
+                               olculen=boy, esik=uzun_sinir * hucre)
                 continue
             adim = min(_PARCA_ADIM_SINIRI, int(boy / (hucre * 0.5)) + 1)
             for i in range(adim + 1):
@@ -262,11 +283,22 @@ def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | No
                          parcalar=None) -> KumeSonucu:
     """Clusters of ink separated by empty bands, with the titles inside each."""
     msp = doc.modelspace()
+    izl = _iz.etkin()
+    verilen = hucre
     hucre = hucre_boyu(msp) if hucre is None else float(hucre)
+    if izl is not None:
+        izl.kaydet("kume", "hucre", "olculdu", neden="VERILDI" if verilen is not None else "YAZI_YUKSEKLIGI",
+                   kosul="hucre = HUCRE_YAZI_KATSAYISI * medyan yazi yuksekligi", olculen=hucre,
+                   esik={"HUCRE_YAZI_KATSAYISI": HUCRE_YAZI_KATSAYISI, "UZUN_PARCA_HUCRE": uzun_parca})
     if not (math.isfinite(hucre) and hucre > 0):
+        if izl is not None:
+            izl.kaydet("kume", "hucre", "durdu", neden="HUCRE_YOK", kosul="hucre sonlu ve > 0", olculen=hucre)
         return KumeSonucu(0.0)
     bilesenler = _bilesenler(_hucreleri_doldur(msp, hucre, uzun_parca, parcalar))
     kutular = [_kutu(u) for u in bilesenler]
+    if izl is not None:
+        izl.kaydet("kume", "bilesen", "bulundu", kosul="8-komsu dolu hucreler bir bilesen",
+                   olculen={"bilesen": len(bilesenler), "dolu_hucre": sum(map(len, bilesenler))})
 
     # Hollow outlines. One that holds two or more drawings is a sheet frame
     # and is not a drawing itself; one that holds only small marks (the wall
@@ -282,10 +314,23 @@ def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | No
         kenarda = sum(1 for gx, gy in bilesenler[i] if gx - x0 <= 1 or x1 - gx <= 1 or gy - y0 <= 1 or y1 - gy <= 1)
         if kenarda >= _HALKA_PAYI * len(bilesenler[i]):
             bos[i] = icindekiler(i)
+        if izl is not None:
+            izl.kaydet("kume", "halka", "halka" if i in bos else "dolu",
+                       geometri=((x0 * hucre, y0 * hucre), ((x1 + 1) * hucre, (y1 + 1) * hucre)),
+                       kosul="kenar bandindaki hucre payi >= _HALKA_PAYI", olculen=kenarda / len(bilesenler[i]),
+                       esik=_HALKA_PAYI, ek={"bilesen": i, "hucre": len(bilesenler[i])})
     cerceve = set()
     for i, ic in bos.items():
         if sum(1 for j in ic if len(bilesenler[j]) >= _UYDU_HUCRE) >= 2:
             cerceve.add(i)
+        if izl is not None:
+            x0, y0, x1, y1 = kutular[i]
+            izl.kaydet("kume", "cerceve", "cerceve_cikarildi" if i in cerceve else "cizim_sahibi",
+                       geometri=((x0 * hucre, y0 * hucre), ((x1 + 1) * hucre, (y1 + 1) * hucre)),
+                       kosul="icinde uydu olmayan (>= _UYDU_HUCRE) en az iki bilesen: pafta cercevesi",
+                       olculen=sum(1 for j in ic if len(bilesenler[j]) >= _UYDU_HUCRE), esik=2,
+                       neden="CERCEVE" if i in cerceve else "ICI_YALNIZ_ISARET",
+                       ek={"bilesen": i, "icindekiler": len(ic)})
 
     buyuk = [i for i in range(len(bilesenler)) if i not in cerceve and len(bilesenler[i]) >= _UYDU_HUCRE]
     uydu = [i for i in range(len(bilesenler)) if i not in cerceve and len(bilesenler[i]) < _UYDU_HUCRE]
@@ -299,11 +344,20 @@ def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | No
             if uzaklik <= _UYDU_UZAKLIK and (en_iyi is None or (uzaklik, len(bilesenler[j])) < en_iyi[:2]):
                 en_iyi = (uzaklik, len(bilesenler[j]), j)
         sahip[i] = en_iyi[2] if en_iyi else i
+        if izl is not None:
+            izl.kaydet("kume", "uydu", "birlesti" if en_iyi else "yalniz",
+                       geometri=((x0 * hucre, y0 * hucre), ((x1 + 1) * hucre, (y1 + 1) * hucre)),
+                       kosul="uydu (< _UYDU_HUCRE hucre) en yakin buyuk bilesene, uzaklik <= _UYDU_UZAKLIK hucre",
+                       olculen=None if en_iyi is None else en_iyi[0], esik=_UYDU_UZAKLIK,
+                       ek={"bilesen": i, "hucre": len(bilesenler[i]), "sahip": sahip[i]})
     # The smallest outline that is not a frame owns what lies inside it.
     for i in sorted((i for i in bos if i not in cerceve), key=lambda i: -len(bilesenler[i])):
         for j in bos[i]:
             if j not in cerceve:
                 sahip[j] = sahip.get(i, i)
+                if izl is not None:
+                    izl.kaydet("kume", "halka_sahipligi", "birlesti", kosul="cerceve olmayan en kucuk halka icini sahiplenir",
+                               ek={"bilesen": j, "halka": i, "sahip": sahip[j]})
 
     gruplar: dict[int, list] = {}
     for i, j in sahip.items():
@@ -333,4 +387,8 @@ def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | No
         tur = None if not turler else turler.pop() if len(turler) == 1 else "KARISIK"
         sonuc.kumeler.append(CizimKumesi(no, x0 * hucre, y0 * hucre, (x1 + 1) * hucre, (y1 + 1) * hucre,
                                          len(uyeler), bs, tur))
+        if izl is not None:
+            izl.kaydet("kume", "kume", "olustu",
+                       geometri=((x0 * hucre, y0 * hucre), ((x1 + 1) * hucre, (y1 + 1) * hucre)),
+                       neden=tur, olculen=len(uyeler), ek={"kume": no, "basliklar": list(bs)})
     return sonuc
