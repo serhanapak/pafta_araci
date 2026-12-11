@@ -146,7 +146,7 @@ def _donusumu_sakla(kaynak_sha, process, output: Path, source: Path = None, comm
         # would bind old bytes to a conversion of new ones.
         if source is not None and _donusum_anahtari(source, command) != kaynak_sha:
             return
-        dizin = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-onbellek-")
+        dizin = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-onbellek-", ignore_cleanup_errors=True)
         hedef = Path(dizin.name) / "converted.dxf"
         shutil.copyfile(output, hedef)
         cikti_sha = _dosya_ozeti(hedef)
@@ -174,7 +174,12 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
     owner = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
     output = Path(owner.name) / "converted.dxf"
     command = [*_acadsharp_command(), "convert", str(source), str(output)]
-    kaynak_sha = _donusum_anahtari(source, command[:-2]) if _DONUSUM_ONBELLEGI["acik"] else None
+    kaynak_sha = None
+    if _DONUSUM_ONBELLEGI["acik"]:
+        try:
+            kaynak_sha = _donusum_anahtari(source, command[:-2])
+        except OSError:
+            kaynak_sha = None       # the source cannot be hashed: convert without the cache
     process = _onbellekten_donusum(kaynak_sha, output)
     try:
         if process is not None:

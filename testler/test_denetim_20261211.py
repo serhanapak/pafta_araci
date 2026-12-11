@@ -78,3 +78,21 @@ def test_paylasilan_belge_analizden_sonra_ayni_kalir(tmp_path):
     bulgu = [[b for b in r["bulgular"] if b["kod"] == "GORUNMEZ_NESNE_DISLANDI"] for r in raporlar]
     assert bulgu[0] and bulgu[0] == bulgu[1]
     assert gizli.dxf.handle in [k["handle"] for k in bulgu[0][0]["detay"]["kayitlar"]]
+
+
+def test_dwg_onbellek_anahtari_okunamazsa_onbelleksiz_donusturulur(monkeypatch, tmp_path):
+    """Audit 2026-12-11: an OSError while hashing the source escaped as a raw error and skipped
+    the temporary directory's cleanup. Now the conversion simply runs without the cache."""
+    from pafta import dwg_okuyucu as d
+    kaynak = tmp_path / "a.dwg"
+    kaynak.write_bytes(b"x")
+    monkeypatch.setitem(d._DONUSUM_ONBELLEGI, "acik", True)
+    monkeypatch.setattr(d, "_acadsharp_command", lambda: ["yok-boyle-bir-okuyucu"])
+
+    def patla(*a, **k):
+        raise PermissionError("kilitli")
+    monkeypatch.setattr(d, "_donusum_anahtari", patla)
+    try:
+        d.acadsharp_belge_hazirla(kaynak, timeout=5)
+    except d.DwgDonusumHatasi:
+        pass                      # the reader does not exist: the product's own error, not PermissionError
