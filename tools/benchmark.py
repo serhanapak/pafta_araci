@@ -22,6 +22,26 @@ Usage:
 
 No accuracy figure is produced without ground truth; counts alone are never
 reported as accuracy.
+
+Reference states (``--referans-durumu state.json``; optional): a reference is
+made by a person and can be wrong. The file sorts marks and detections into
+the states below, from evidence only (owner answers, programmatic checks);
+nothing is moved by guess:
+
+  {"referans_hatasi":   {"<GT handle>": "reason"},   # mark is wrong: left out of GT, listed
+   "inceleme_bekliyor": {"<GT handle>": "reason"},   # mark not settled: left out of GT, listed
+   "dogrulanmis_ek":    {"<SCA source handle>": "reason"}}  # detection confirmed real by the owner
+                                                     # although the reference has no mark for it
+
+Unsettled marks and unconfirmed extra detections are never counted as correct.
+Metrics are given twice: against the reference as drawn ("ham") and with the
+states applied ("durumlu"); in the latter a confirmed extra detection is a TP
+of a real element the reference missed (recall is then relative to the
+reference plus the confirmations, not to every element of the sheet).
+
+Errors of matched beams (same one-to-one matching): angle (deg), axis offset
+(cm), length difference (cm) and the end-point distance (cm) of each end;
+reported as median and maximum.
 """
 from __future__ import annotations
 
@@ -164,6 +184,55 @@ def _greedy(pairs):
     return matches
 
 
+def _hata_ozeti(degerler):
+    degerler = sorted(degerler)
+    if not degerler:
+        return None
+    n = len(degerler)
+    orta = degerler[n // 2] if n % 2 else (degerler[n // 2 - 1] + degerler[n // 2]) / 2
+    return {"adet": n, "ortanca": round(orta, 3), "en_buyuk": round(degerler[-1], 3)}
+
+
+def _kiris_hatalari(gt, det, eslesmeler, ham_per_cm):
+    """Geometric errors of matched beam pairs, in degrees and cm."""
+    aci, kayma, boy, uc = [], [], [], []
+    for i, j, _ in eslesmeler:
+        gp, gq, dp, dq = gt[i]["p"], gt[i]["q"], det[j]["p"], det[j]["q"]
+        gl, dl = math.dist(gp, gq), math.dist(dp, dq)
+        u = ((gq[0] - gp[0]) / gl, (gq[1] - gp[1]) / gl)
+        v = ((dq[0] - dp[0]) / dl, (dq[1] - dp[1]) / dl)
+        aci.append(math.degrees(math.asin(min(1.0, abs(u[0] * v[1] - u[1] * v[0])))))
+        n = (-u[1], u[0])
+        mid = ((dp[0] + dq[0]) / 2, (dp[1] + dq[1]) / 2)
+        kayma.append(abs((mid[0] - gp[0]) * n[0] + (mid[1] - gp[1]) * n[1]) / ham_per_cm)
+        boy.append(abs(gl - dl) / ham_per_cm)
+        # ends paired the way that fits (a beam has no direction)
+        d1 = (math.dist(gp, dp), math.dist(gq, dq))
+        d2 = (math.dist(gp, dq), math.dist(gq, dp))
+        uc.extend(x / ham_per_cm for x in (d1 if sum(d1) <= sum(d2) else d2))
+    return {"aci_derece": _hata_ozeti(aci), "eksen_kaymasi_cm": _hata_ozeti(kayma),
+            "boy_farki_cm": _hata_ozeti(boy), "uc_noktasi_uzakligi_cm": _hata_ozeti(uc)}
+
+
+def _handle_parcalari(h):
+    """Source handles of a detection ("A-B", ["A", "B"] or "A"), upper case."""
+    if isinstance(h, (list, tuple, set)):
+        return {str(x).upper() for x in h}
+    return {x.upper() for x in str(h).replace(",", "-").split("-") if x}
+
+
+def _durumlu(ad_metrik, gt_handles_kalan, det_handles, eslesen_det, dogrulanmis_ek):
+    """Metrics with reference states applied (see the module docstring)."""
+    fazla = [h for j, h in enumerate(det_handles) if j not in eslesen_det]
+    onayli = [h for h in fazla if any(k <= _handle_parcalari(h) for k in dogrulanmis_ek)]
+    tp = len(eslesen_det) + len(onayli)
+    n_gt = gt_handles_kalan + len(onayli)
+    sonuc = _metrik(n_gt, len(det_handles), tp)
+    sonuc["sahip_onayli_ek_eleman"] = len(onayli)
+    sonuc["degerlendirilmemis_fazla_tespit"] = [h for h in fazla if h not in onayli]
+    return sonuc
+
+
 def _metrik(n_gt, n_det, n_tp):
     p = n_tp / n_det if n_det else None
     r = n_tp / n_gt if n_gt else None
@@ -183,6 +252,12 @@ def calistir(args):
         source = Path(path)
     doc = ezdxf.readfile(source)
     regions, gt_v, gt_b = _gt_oku(doc)
+    durum = json.loads(Path(args.referans_durumu).read_text(encoding="utf-8")) if getattr(
+        args, "referans_durumu", None) else {}
+    disari = {**durum.get("referans_hatasi", {}), **durum.get("inceleme_bekliyor", {})}
+    disari = {str(h).upper() for h in disari}
+    # a confirmed detection is named by its source handles ("A-B"): all of them must be the detection's
+    dogrulanmis_ek = [frozenset(_handle_parcalari(h)) for h in durum.get("dogrulanmis_ek", {})]
     if len(regions) != 1:
         raise SystemExit(f"GT_BOLGE katmanında tam olarak bir kapalı dikdörtgen olmalı (bulunan: {len(regions)})")
     region = regions[0]
@@ -226,6 +301,9 @@ def calistir(args):
               "source_contour_wcs_raw": x.get("source_contour_wcs_raw"), "sinif": x["sinif"],
               "handle": x.get("kaynak_handle")} for x in rapor["dikey_elemanlar"]]
     vm = _dikey_eslestir(gt_v, det_v, ham_per_cm)
+    # with states: unsettled and wrong marks are not ground truth
+    gt_v_d = [g for g in gt_v if str(g["handle"]).upper() not in disari]
+    vm_d = _dikey_eslestir(gt_v_d, det_v, ham_per_cm)
     sinif_dogru = sum(
         1 for i, j, _ in vm
         if (gt_v[i]["tur"] == "KOLON" and det_v[j]["sinif"] == "KOLON")
@@ -255,6 +333,10 @@ def calistir(args):
                   "FN_gt_handle": [gt_v[i]["handle"] for i in set(range(len(gt_v))) - {i for i, *_ in vm}],
                   "FP_sca_handle": [det_v[j]["handle"] for j in set(range(len(det_v))) - {j for _, j, _ in vm}]},
     }
+    if durum:
+        sonuc["referans_durumu"] = {k: durum.get(k, {}) for k in ("referans_hatasi", "inceleme_bekliyor", "dogrulanmis_ek")}
+        sonuc["dikey_durumlu"] = _durumlu("dikey", len(gt_v_d), [d["handle"] for d in det_v],
+                                          {j for _, j, _ in vm_d}, dogrulanmis_ek)
     for ad, guvenler in (("kiris_geometrik", {"GEOMETRIK"}), ("kiris_tum_adaylar", {"GEOMETRIK", "BELIRSIZ"})):
         if not gt_b:
             # No beam ground truth: precision would be reported as 0, which is false.
@@ -262,7 +344,13 @@ def calistir(args):
             continue
         det_b = beams(guvenler)
         bm = _kiris_eslestir(gt_b, det_b, ham_per_cm)
-        sonuc[ad] = {**_metrik(len(gt_b), len(det_b), len(bm)),
+        if durum:
+            gt_b_d = [g for g in gt_b if str(g["handle"]).upper() not in disari]
+            bm_d = _kiris_eslestir(gt_b_d, det_b, ham_per_cm)
+            sonuc[ad + "_durumlu"] = {
+                **_durumlu(ad, len(gt_b_d), [d["handle"] for d in det_b], {j for _, j, _ in bm_d}, dogrulanmis_ek),
+                "hatalar": _kiris_hatalari(gt_b_d, det_b, bm_d, ham_per_cm)}
+        sonuc[ad] = {**_metrik(len(gt_b), len(det_b), len(bm)), "hatalar": _kiris_hatalari(gt_b, det_b, bm, ham_per_cm),
                      "FN_gt_handle": [gt_b[i]["handle"] for i in set(range(len(gt_b))) - {i for i, *_ in bm}],
                      "FP_sca_handle": [det_b[j]["handle"] for j in set(range(len(det_b))) - {j for _, j, _ in bm}]}
     if tmp_owner is not None:
@@ -283,6 +371,7 @@ def main(argv=None):
     ap.add_argument("--perde", nargs="*")
     ap.add_argument("--aks", nargs="*")
     ap.add_argument("--json")
+    ap.add_argument("--referans-durumu", help="JSON of reference states (see module docstring)")
     args = ap.parse_args(argv)
     sonuc = calistir(args)
     text = json.dumps(sonuc, ensure_ascii=False, indent=2, default=str)
