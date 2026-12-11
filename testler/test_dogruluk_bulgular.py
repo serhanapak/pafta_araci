@@ -82,7 +82,6 @@ def _blokta_perde(tmp_path):
     return _analiz(doc, tmp_path), yatay, dusey
 
 
-@xfail
 def test_insert_ile_yerlesen_perdenin_konturu_wcs(tmp_path):
     """``source_contour_wcs_raw`` of a wall placed by INSERT holds block-local
     coordinates (centred on 0,0) while ``merkez`` is in WCS.
@@ -96,7 +95,6 @@ def test_insert_ile_yerlesen_perdenin_konturu_wcs(tmp_path):
     assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx((587.5, 612.5, -125, 125), abs=1e-6)
 
 
-@xfail
 def test_insert_ile_yerlesen_perdenin_kiris_iliskisi(tmp_path):
     """The INSERT-placed wall lists the vertical beam at x = 0, which is
     600 cm away from it (its local outline around 0,0 contains that beam's

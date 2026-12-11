@@ -1170,6 +1170,14 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             not p.kaynak_insert_handle or bool(source_parent_handle)
         ) and links_complete
         wall_context_notes = context_notes_near(p.kutu) if p.kutu else []
+        # A wall placed by INSERT: its handle names the block-definition
+        # entity, whose vertices are block-local. The outline that produced
+        # ``merkez`` was already resolved through the placement transform;
+        # hand that WCS outline on so later stages don't re-read the
+        # block-local definition. Modelspace walls are unchanged.
+        placed_outline = ([list(point) for point in p.geometri_noktalari]
+                          if (p.kaynak_insert_handle or p.insert_zinciri)
+                          and len(p.geometri_noktalari) >= 3 else None)
         # PerdeBilgi.handle historically identifies the child geometry, so
         # keep that meaning while exposing analysis_handle separately.
         result.append({'handle':source_child_handle,
@@ -1193,7 +1201,8 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        'yerlesim_satir':p.yerlesim_satir,
                        'yerlesim_sutun':p.yerlesim_sutun,
                        'kaynak_iliskileri':wall_links,
-                       'kaynak_baglam_kanitlari':wall_context_notes})
+                       'kaynak_baglam_kanitlari':wall_context_notes,
+                       **({'source_contour_wcs_raw':placed_outline} if placed_outline else {})})
     return result
 
 

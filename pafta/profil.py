@@ -2009,7 +2009,11 @@ def _beam_polygon_links(polygon, beam_candidates):
 
 
 def _record_source_ring(doc, item):
-    direct = item.get("geometri_noktalari") or item.get("koseler") or []
+    # ``source_contour_wcs_raw`` is present before this stage only for a wall
+    # placed by INSERT (pafta/kat.py): its handle names the block-local
+    # definition entity, so the WCS outline must not be re-read from it.
+    direct = (item.get("geometri_noktalari") or item.get("koseler")
+              or item.get("source_contour_wcs_raw") or [])
     if len(direct) >= 3:
         return [(float(point[0]), float(point[1])) for point in direct]
     handles = list(item.get("kaynak_handleleri") or ())
