@@ -31,7 +31,10 @@ from pafta.onbellek import yuva
 
 GECERLI, SONLU_DEGIL, TEKIL, COZUNURLUK_ALTI = "GECERLI", "SONLU_DEGIL", "TEKIL", "COZUNURLUK_ALTI"
 COZUNURLUK_BIT = 12
-_KUTU_ONBELLEGI: dict = {}
+from pafta.onbellek import KimlikDeposu as _KimlikDeposu  # noqa: E402
+
+# Outside an analysis block: weak, so a block (and its drawing) is never kept alive by its box.
+_ZAYIF_KUTULAR = _KimlikDeposu()
 
 
 def _nokta_ekle(kutu, x, y):
@@ -99,10 +102,15 @@ def blok_icerik_kutusu(blok):
     """
     if blok is None:
         return None
-    depo = yuva("donusum.icerik_kutusu", _KUTU_ONBELLEGI)
-    kayit = depo.get(id(blok))
-    if kayit is not None and kayit[0] is blok:
-        return kayit[1]
+    depo = yuva("donusum.icerik_kutusu", None)
+    if depo is None:
+        kayit = _ZAYIF_KUTULAR.al(blok)
+        if kayit is not None:
+            return kayit[0]
+    else:
+        kayit = depo.get(id(blok))
+        if kayit is not None and kayit[0] is blok:
+            return kayit[1]
     kutu = [math.inf, math.inf, -math.inf, -math.inf]
     try:
         for entity in blok:
@@ -113,6 +121,9 @@ def blok_icerik_kutusu(blok):
     except Exception:  # noqa: BLE001
         kutu = None
     sonuc = tuple(kutu) if kutu is not None and all(math.isfinite(v) for v in kutu) else None
+    if depo is None:
+        _ZAYIF_KUTULAR.koy(blok, (sonuc,))
+        return sonuc
     if len(depo) > 4096:
         depo.clear()
     depo[id(blok)] = (blok, sonuc)

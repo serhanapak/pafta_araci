@@ -57,5 +57,39 @@ def yuva(ad: str, varsayilan, uret=dict):
     return kap
 
 
+class KimlikDeposu:
+    """Per-object cache that never keeps its objects alive.
+
+    Outside an analysis block the engines' caches live at module level. A
+    plain dict there holds every block (and through it the whole drawing) of
+    every drawing ever analysed: two documents per analysis stayed in memory
+    after the analysis had ended (measured 2026-12-11). Entries here are keyed
+    weakly by the object itself and vanish with it. Values must not reference the key
+    (or its drawing), or the entry would keep itself alive.
+    """
+
+    def __init__(self):
+        import weakref
+        self._veri = weakref.WeakKeyDictionary()
+
+    def al(self, nesne):
+        try:
+            return self._veri.get(nesne)
+        except TypeError:
+            return None
+
+    def koy(self, nesne, deger):
+        try:
+            self._veri[nesne] = deger
+        except TypeError:            # not weakly referenceable: simply not cached
+            pass
+
+    def __len__(self):
+        return len(self._veri)
+
+    def clear(self):
+        self._veri.clear()
+
+
 def etkin_mi() -> bool:
     return _ETKIN.get() is not None

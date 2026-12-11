@@ -131,7 +131,6 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
                            annotation_out=annotation_out, iptal_kontrol=iptal_kontrol, geo=geo)
 
 
-_SABIT_ETIKET_ONBELLEGI: dict = {}
 _GEZGIN_NEDENLERI = {
     "dongu_veya_derinlik": "ic_ice_insert_dongu_veya_derinlik",
     "xclip_desteklenmiyor": "ic_ice_insert_xclip_desteklenmiyor",
@@ -150,7 +149,12 @@ def _sabit_etiket_tanimlari(ref):
         return ()
     if blok is None:
         return ()
-    depo = yuva("bolge.sabit_etiket", _SABIT_ETIKET_ONBELLEGI)
+    depo = yuva("bolge.sabit_etiket", None)
+    if depo is None:
+        # Outside an analysis block nothing is cached: the entities reference
+        # their drawing, and a module-level entry would keep it alive for good.
+        return tuple(e for e in blok if e.dxftype() == "ATTDEF" and getattr(e, "is_const", False)
+                     and not getattr(e, "is_invisible", False))
     kayit = depo.get(id(blok))
     if kayit is None or kayit[0] is not blok:
         if len(depo) > 4096:
