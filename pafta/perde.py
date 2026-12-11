@@ -1627,53 +1627,6 @@ def _ezdxf_cocuklari(ref):
     return children, skipped, None
 
 
-def _hucre_baslangici_ayni(insert):
-    """True when a MINSERT cell has bit for bit the same origin from both readers.
-
-    ezdxf moves the insertion point and then subtracts the rotated block base
-    point: (insert + offset) - base. The walker shifts the finished matrix of
-    the first cell: (insert - base) + offset. The two sums round differently,
-    by a few units in the last place, unless the base point is the origin.
-    A tilted extrusion rounds the same two orders apart as well (the offset is
-    turned into WCS with the insertion point there, on its own here).
-    """
-    base = insert.block().block.dxf.base_point
-    if not (base.x == 0.0 and base.y == 0.0 and base.z == 0.0):
-        return False
-    extrusion = insert.dxf.get("extrusion")
-    return extrusion is None or (extrusion.x == 0.0 and extrusion.y == 0.0)
-
-
-def _hucreler_gezginle_ayni(insert):
-    """True when the walker gives the placements of ``_insert_placements``:
-    the same cells under the same ids, at bit for bit the same place.
-
-    The cells differ on broken array attributes only: ezdxf counts a
-    row/column number whose spacing is zero as one, the walker reads the
-    number itself; a count below one is an empty range here and "one" for the
-    walker.
-    """
-    try:
-        # The walker multiplies the reference matrix by its parents' matrix
-        # (the identity here), which turns a negative zero entry into a
-        # positive one. A transformed coordinate can only show that when the
-        # insertion point holds a negative zero or the Z scale is negative.
-        point = insert.dxf.get("insert")
-        if point is not None and any(v == 0.0 and math.copysign(1.0, v) < 0.0 for v in point.xyz):
-            return False
-        if insert.dxf.get("zscale", 1.0) < 0.0:
-            return False
-        rows, columns = insert.dxf.get("row_count", 1), insert.dxf.get("column_count", 1)
-        walker_array = int(rows or 1) > 1 or int(columns or 1) > 1
-        if insert.mcount <= 1:
-            return not walker_array
-        if not (rows >= 1 and columns >= 1):
-            return False
-        return _hucre_baslangici_ayni(insert)
-    except Exception:  # noqa: BLE001
-        return False
-
-
 def _yerlesim_cocuklari(insert):
     """Yield ``(row, column, children, skipped, error)`` for every placement of a reference.
 
@@ -1686,27 +1639,26 @@ def _yerlesim_cocuklari(insert):
 
     The geometry comes from the shared block walker (``pafta.blok_gezgini``):
     one accumulated matrix, layer inheritance, array cells and source identity
-    in one place. A placement is still read by ezdxf's own expansion
-    (``_ezdxf_cocuklari``) where the two do not give the same report today:
+    in one place. Its array cells are ezdxf's own (same cells, same ids, same
+    floats, whatever the base point, extrusion or counts), so every reference
+    starts there. A placement is still read by ezdxf's own expansion
+    (``_ezdxf_cocuklari``) where the walker's events cannot give the report
+    the engine makes today:
 
-    * the walker skipped something (it does not say which error it met, and
-      an unexpected error makes the whole placement unreadable here);
-    * the walker refused the reference or one of its cells (transform validity
-      is judged per cell there, once per reference here);
-    * a piece converted under a non-uniform scale (segments of an outline with
-      arcs, the ellipse of a circle): the walker gives it the identity of its
-      source, ezdxf's piece has none, and the reports hold "none" today;
+    * the walker skipped something: it does not say which error it met, and
+      the engine reports an expected one per entity but an unexpected one as
+      the whole placement being unreadable;
+    * the walker refused the reference or one of its cells, or cut the walk
+      short (transform validity is judged per cell there, once per reference
+      by the engine; an oversized array is expanded by ezdxf);
     * a nested reference that ezdxf cannot transform as an INSERT: ezdxf
-      explodes it and the engine reads the pieces today;
-    * the placements are not the same cells at bit for bit the same place
-      (``_hucreler_gezginle_ayni``: broken array counts, an array of a block
-      whose base point is not the origin, negative zero).
-    """
-    if not _hucreler_gezginle_ayni(insert):
-        for ref, row, col in _insert_placements(insert):
-            yield (row, col, *_ezdxf_cocuklari(ref))
-        return
+      explodes it and the engine reads the pieces today.
 
+    A piece converted under a non-uniform scale (segments of an outline with
+    arcs, the ellipse of a circle) is the same entity from both readers; the
+    walker also gives it the identity of its source. The reports hold "no
+    source" for such pieces today, so that identity is taken off here.
+    """
     old_refs = None
 
     def old_reading(cell):
@@ -1768,8 +1720,7 @@ def _yerlesim_cocuklari(insert):
         entity = event.nesne
         source = getattr(entity, "source_of_copy", None)
         if source is not None and source.dxftype() != entity.dxftype():
-            fallback = True                           # converted piece
-            continue
+            entity.set_source_of_copy(None)           # converted piece: reported without a source today
         if matrix is None:
             matrix = event.matris
         children.append(entity)
