@@ -2014,10 +2014,76 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
     )
 
 
-def _uc_destegi_kaniti(p, q, centers):
+def _en_yakin_merkez_dizini(centers):
+    """Column centres on a grid for nearest-distance queries, or None.
+
+    Speed only. None means "measure every centre", which is what happens for
+    a short list and for anything out of the ordinary: a centre that is not
+    a pair of finite numbers, centres on one point, or coordinates too large
+    for the cell size.
+    """
+    if not isinstance(centers, (list, tuple)) or len(centers) < 8:
+        return None
+    largest = 0.0
+    for center in centers:
+        if not (isinstance(center, (tuple, list)) and len(center) == 2
+                and isinstance(center[0], (int, float)) and isinstance(center[1], (int, float))
+                and math.isfinite(center[0]) and math.isfinite(center[1])):
+            return None
+        largest = max(largest, abs(center[0]), abs(center[1]))
+    span = max(max(c[0] for c in centers) - min(c[0] for c in centers),
+               max(c[1] for c in centers) - min(c[1] for c in centers))
+    cell = span / math.sqrt(len(centers))
+    if not (math.isfinite(cell) and cell > 0) or largest >= cell * 2.0 ** 30:
+        return None
+    grid = {}
+    for center in centers:
+        grid.setdefault((math.floor(center[0] / cell), math.floor(center[1] / cell)), []).append(center)
+    return cell, grid
+
+
+def _en_yakin_merkez_mesafesi(endpoint, centers, index):
+    """``min(math.dist(endpoint, center) for center in centers)``, or None without centres.
+
+    With an index only the cells around the endpoint are measured, ring by
+    ring: once a centre at distance ``best`` is known, a nearer one differs by
+    at most ``best`` in x and in y, so it lies within ``floor(best / cell) + 1``
+    cells (one more is scanned for rounding). The distances are computed by
+    the same call on the same values, so the minimum is the same float. A
+    query far from every centre measures all of them, as before.
+    """
+    if (index is not None and len(endpoint) == 2
+            and isinstance(endpoint[0], (int, float)) and isinstance(endpoint[1], (int, float))
+            and math.isfinite(endpoint[0]) and math.isfinite(endpoint[1])):
+        cell, grid = index
+        cx, cy = math.floor(endpoint[0] / cell), math.floor(endpoint[1] / cell)
+        best, ring, last = None, 0, 3
+        while ring <= last:
+            if ring == 0:
+                cells = ((cx, cy),)
+            else:
+                cells = [(cx + dx, cy + dy) for dx in range(-ring, ring + 1) for dy in (-ring, ring)]
+                cells += [(cx + dx, cy + dy) for dy in range(-ring + 1, ring) for dx in (-ring, ring)]
+            for key in cells:
+                for center in grid.get(key, ()):
+                    distance = math.dist(endpoint, center)
+                    if best is None or distance < best:
+                        best = distance
+            if best is not None:
+                if not math.isfinite(best) or best / cell > 6:
+                    best = None
+                    break
+                last = math.floor(best / cell) + 2
+            ring += 1
+        if best is not None:
+            return best
+    return min((math.dist(endpoint, center) for center in centers), default=None)
+
+
+def _uc_destegi_kaniti(p, q, centers, index=None):
     distances = []
     for endpoint in (p, q):
-        nearest = min((math.dist(endpoint, center) for center in centers), default=None)
+        nearest = _en_yakin_merkez_mesafesi(endpoint, centers, index)
         distances.append({"uc": tuple(endpoint), "en_yakin_kolon_merkezi_mesafesi": nearest})
     return {
         "durum": "BELIRSIZ",
@@ -5091,6 +5157,7 @@ def kirisleri_isle(
     if shared_candidates:
         sonuc.nihai_kirisler = sonuc.eksenler + sonuc.tek_cizgiler
     adaylar = sonuc.guvenilir_adaylar + sonuc.belirsiz_adaylar
+    merkez_mesafe_dizini = _en_yakin_merkez_dizini(merkezler)
     for candidate in adaylar:
         p, q = candidate["geometri"]
         topology = candidate.get('kaynak_topoloji_kaniti')
@@ -5114,7 +5181,7 @@ def kirisleri_isle(
             "kesit_notu": {"durum": "UYGULANMAZ" if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else "KONTROL_EDILEMEDI",
                            "gerekce": _m("Kiriş adayı olarak sınıflandırılmadı.") if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else _m("Tekil kaynak KZ etiketi ilişkisi kurulmadığı için kesit notu geometrik genişlikle karşılaştırılmadı.")},
             "uc_destegi": {
-                **_uc_destegi_kaniti(p, q, merkezler),
+                **_uc_destegi_kaniti(p, q, merkezler, merkez_mesafe_dizini),
                 "kontur_temas_adaylari": _tasiyici_kontur_temas_kaniti(
                     p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi
                 ),

@@ -70,6 +70,8 @@ class _EslestirmeDurumu:
         # pair edges and the endpoint cap index
         "pair_edges", "touching", "contained_section_supported_edges",
         "cap_cell", "cap_grid", "cap_always", "edge_order",
+        # speed-only indexes: column centres on a grid, labels parsed with their anchors
+        "center_index", "parsed_anchor_labels", "width_indexes",
     )
 
     def __init__(self, cizgiler, handles, ayar, merkezler, analysis_handles, destek_cizgileri,
@@ -148,6 +150,46 @@ def _eslestirme_label_fields(label):
     return point, section_widths, height
 
 
+def _eslestirme_width_index(rows, widths_at):
+    """Index of label rows by stated width: (sorted widths, their row positions, rows always tried).
+
+    ``widths_at`` is the position of the width list inside a row. A row with
+    a width that is not finite cannot be ordered and is always tried.
+    """
+    pairs, always = [], []
+    for position, row in enumerate(rows):
+        widths = row[widths_at]
+        if all(math.isfinite(value) for value in widths):
+            pairs.extend((value, position) for value in widths)
+        else:
+            always.append(position)
+    pairs.sort()
+    return [value for value, _ in pairs], [position for _, position in pairs], always
+
+
+def _eslestirme_rows_stating_width(indexes, key, rows, target, allowance):
+    """Rows that can state a width within ``allowance`` of ``target``, in their original order.
+
+    Speed only: a superset. The caller still applies its exact width test to
+    every row returned; rows left out state only finite widths farther from
+    the target than the allowance plus a relative margin of 1e-9. The index
+    of ``rows`` (width list at position 2) is kept in ``indexes[key]``; a
+    short list is returned as it is.
+    """
+    if len(rows) < 32 or not (math.isfinite(target) and math.isfinite(allowance)):
+        return rows
+    index = indexes.get(key)
+    if index is None:
+        index = indexes[key] = _eslestirme_width_index(rows, 2)
+    keys, positions, always = index
+    margin = allowance + 1e-9 * max(1.0, abs(target), abs(allowance))
+    found = set(positions[bisect_left(keys, target - margin):bisect_right(keys, target + margin)])
+    found.update(always)
+    if len(found) == len(rows):
+        return rows
+    return [rows[position] for position in sorted(found)]
+
+
 def _eslestirme_endpoint_caps(durum, i,j,rel):
     groups = durum.groups
     u,la,_,_,_,_=rel
@@ -211,7 +253,12 @@ def _eslestirme_label_supports_width(durum, first_index, second_index, rel, widt
             parsed_width_labels.setdefault(layer_key, []).append(
                 (label, point, section_widths, text_height))
         parsed_width_labels.setdefault(None, [])  # marks the cache as built
-    for label, point, section_widths, text_height in parsed_width_labels.get(first_layer.casefold(), ()):
+    # Only labels stating this width can pass (20 million width tests on a
+    # dense synthetic sheet); the exact test below is unchanged.
+    rows = _eslestirme_rows_stating_width(
+        durum.width_indexes, ("width", first_layer.casefold()),
+        parsed_width_labels.get(first_layer.casefold(), ()), width, max(tol, 1e-9))
+    for label, point, section_widths, text_height in rows:
         if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
             continue
         reach = max(text_height / 2.0, tol)
@@ -298,43 +345,13 @@ def _eslestirme_labels_for_layer(durum, layer):
 
 
 def _eslestirme_section_label_supports_partial_span(durum, i, j, rel):
-    """Return true for a contained, width-labelled boundary interruption."""
-    cizgi_katmanlari = durum.cizgi_katmanlari
-    kaynak_kiris_etiketleri = durum.kaynak_kiris_etiketleri
-    groups = durum.groups
-    tol = durum.tol
-    en_min = durum.en_min
-    en_max = durum.en_max
-    u, la, lb, signed_width, lo, hi = rel
-    width = abs(signed_width)
-    overlap = min(la, hi) - max(0.0, lo)
-    if (not en_min <= width <= en_max
-            or overlap < min(la, lb) - tol or not cizgi_katmanlari):
-        return False
-    first_source, second_source = groups[i][2][0], groups[j][2][0]
-    layer = cizgi_katmanlari[first_source]
-    if cizgi_katmanlari[second_source].casefold() != layer.casefold():
-        return False
-    p, normal = groups[i][0], (-u[1], u[0])
-    run_start, run_end = max(0.0, lo), min(la, hi)
-    identities = set()
-    for label in kaynak_kiris_etiketleri or ():
-        if str(label.get("layer", "")).casefold() != layer.casefold():
-            continue
-        fields = _eslestirme_label_fields(label)
-        if fields is None:
-            continue
-        point, widths, height = fields
-        if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                or not widths or min(abs(value - width) for value in widths) > tol):
-            continue
-        dx, dy = point[0] - p[0], point[1] - p[1]
-        station = dx * u[0] + dy * u[1]
-        lateral = dx * normal[0] + dy * normal[1]
-        if (run_start - width <= station <= run_end + width
-                and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
-            identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-    return len(identities) == 1
+    """Return true for a contained, width-labelled boundary interruption.
+
+    The test is the one _eslestirme_section_supports_contained_fragment_pair
+    applies (same width band, containment, layer and label corridor); this
+    function used to repeat it while parsing every label on every call.
+    """
+    return _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel)
 
 
 def _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel):
@@ -381,7 +398,10 @@ def _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel):
                 continue
             parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
         parsed_fragment_labels.setdefault(None, [])  # marks the cache as built
-    for label, point, section_widths, height in parsed_fragment_labels.get(layer.casefold(), ()):
+    rows = _eslestirme_rows_stating_width(
+        durum.width_indexes, ("fragment", layer.casefold()),
+        parsed_fragment_labels.get(layer.casefold(), ()), width, tol)
+    for label, point, section_widths, height in rows:
         if min(abs(value - width) for value in section_widths) > tol:
             continue
         delta = (point[0] - p[0], point[1] - p[1])
@@ -773,6 +793,34 @@ def _eslestirme_witness_groups_near(durum, point, reach):
                   and boxes[index][1] <= y1 and boxes[index][3] >= y0)
 
 
+def _eslestirme_anchor_labels(durum, layer):
+    """Labels of one layer parsed once: (label, anchors, section widths, text height).
+
+    Anchors are the insertion point and, when present, the text body centre.
+    A label whose fields cannot be read, or that states no width, is left
+    out, as the reader below left it out on every call.
+    """
+    parsed = durum.parsed_anchor_labels
+    if parsed is None:
+        parsed = durum.parsed_anchor_labels = {}
+        for label in durum.kaynak_kiris_etiketleri or ():
+            layer_key = str(label.get("layer", "")).casefold()
+            try:
+                anchors = [tuple(float(value) for value in label.get("wcs", ()))]
+                if label.get("wcs_orta") is not None:
+                    anchors.append(tuple(float(value) for value in label["wcs_orta"]))
+                dimensions = label.get("section_dimensions_ham") or (
+                    label.get("section_width_ham", 0.0),
+                )
+                section_widths = [float(value) for value in dimensions if value is not None]
+                height = max(0.0, float(label.get("height", 0.0) or 0.0))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if section_widths:
+                parsed.setdefault(layer_key, []).append((label, anchors, section_widths, height))
+    return parsed.get(str(layer).casefold(), ())
+
+
 def _eslestirme_section_supported_fragment_continuation(durum, first_index, second_index):
     """Join a short collinear interruption only when a labelled rail pair proves it.
 
@@ -865,22 +913,11 @@ def _eslestirme_section_supported_fragment_continuation(durum, first_index, seco
         # through two labelled members never bridges a gap. The text body
         # centre is tried as well as the baseline insertion point.
         rail_low, rail_high = min(span_low, other_low), max(span_high, other_high)
-        for label in kaynak_kiris_etiketleri:
-            if str(label.get("layer", "")).casefold() != first_layer.casefold():
-                continue
-            try:
-                anchors = [tuple(float(value) for value in label.get("wcs", ()))]
-                if label.get("wcs_orta") is not None:
-                    anchors.append(tuple(float(value) for value in label["wcs_orta"]))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = [float(value) for value in dimensions if value is not None]
-                height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (not section_widths
-                    or min(abs(section_width - width) for section_width in section_widths) > tol):
+        rows = _eslestirme_rows_stating_width(
+            durum.width_indexes, ("anchor", first_layer.casefold()),
+            _eslestirme_anchor_labels(durum, first_layer), width, tol)
+        for label, anchors, section_widths, height in rows:
+            if min(abs(section_width - width) for section_width in section_widths) > tol:
                 continue
             corridor = max(height / 2.0, tol)
             for point in anchors:
@@ -1039,12 +1076,63 @@ def _eslestirme_touching_count(durum, edge):
     return touching[a] + touching[b] - both
 
 
+def _eslestirme_center_index(merkezler, radius):
+    """Column centres bucketed in cells of one search radius, or False.
+
+    Speed only. False means "test every centre", which is what happens for
+    anything out of the ordinary: a radius that is not a positive finite
+    number, a centre that is not a pair of finite numbers, or coordinates so
+    large that a cell falls below a millionth of their resolution margin.
+    """
+    if not (math.isfinite(radius) and radius > 0):
+        return False
+    largest = 0.0
+    for center in merkezler:
+        if not (isinstance(center, (tuple, list)) and len(center) == 2
+                and isinstance(center[0], (int, float)) and isinstance(center[1], (int, float))
+                and math.isfinite(center[0]) and math.isfinite(center[1])):
+            return False
+        largest = max(largest, abs(center[0]), abs(center[1]))
+    if largest >= radius * 2.0 ** 30:
+        return False
+    grid = {}
+    for center in merkezler:
+        grid.setdefault((math.floor(center[0] / radius), math.floor(center[1] / radius)), []).append(center)
+    return grid
+
+
+def _eslestirme_centers_near(durum, point, radius):
+    """Centres that can lie within ``radius`` of ``point``: a superset, in no particular order.
+
+    A centre within the radius differs from the point by at most the radius
+    in x and in y, so its cell is at most one cell beyond the cells of
+    point - radius and point + radius (the extra cell absorbs rounding).
+    """
+    merkezler = durum.merkezler
+    index = durum.center_index
+    if index is None:
+        index = durum.center_index = _eslestirme_center_index(merkezler, radius)
+    if (index is False or len(point) != 2
+            or not (math.isfinite(point[0]) and math.isfinite(point[1]))):
+        return merkezler
+    found = []
+    y0, y1 = math.floor((point[1] - radius) / radius) - 1, math.floor((point[1] + radius) / radius) + 1
+    for gx in range(math.floor((point[0] - radius) / radius) - 1, math.floor((point[0] + radius) / radius) + 2):
+        for gy in range(y0, y1 + 1):
+            cell = index.get((gx, gy))
+            if cell:
+                found.extend(cell)
+    return found
+
+
 def _eslestirme_supported_center(durum, cap):
     ayar = durum.ayar
-    merkezler = durum.merkezler
     tol = durum.tol
     radius=ayar.kiris_en_max/2+tol
-    matches={tuple(c) for c in merkezler
+    # Every centre was tested on every call (27 406 calls x 2 659 centres on a
+    # dense synthetic sheet). The exact test below is unchanged; only centres
+    # that cannot pass its first half are left out.
+    matches={tuple(c) for c in _eslestirme_centers_near(durum, cap[0], radius)
              if max(math.dist(cap[0],c),math.dist(cap[1],c))<=radius}
     return next(iter(matches)) if len(matches)==1 else None
 
@@ -1330,9 +1418,33 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
     en_min = durum.en_min
     en_max = durum.en_max
     pair_edges = durum.pair_edges
+    # Speed only. The broad phase pairs every two groups on nearby parallel
+    # lines, wherever they lie along them, and most candidates end at one of
+    # the "continue" statements below: no relation, wider than a beam, or both
+    # caps staggered beyond the cap limit. The pre-check computes the offsets
+    # and stations exactly as _eslestirme_relation does and skips a candidate
+    # only when one of those exits is certain: both ends farther than en_max
+    # on one side, or both cap offsets above the largest cap limit any pair
+    # can have (largest width, largest coordinate). Nothing between here and
+    # those exits has an effect other than filling caches.
+    geometries = [_eslestirme_geometry(p, q) for p, q, _ in groups]
+    largest_coordinate = max((abs(c) for p, q, _ in groups for point in (p, q) for c in point), default=0.0)
+    widest_cap_limit = max(en_max, tol*2)
+    widest_cap_limit += widest_cap_limit * 1e-4 + math.ulp(largest_coordinate) * 64
     for candidate_index, (i, j) in enumerate(_eslestirme_candidate_group_pairs(durum)):
         if candidate_index % 128 == 0:
             check_cancel()
+        u, la = geometries[i]
+        if u is not None:
+            p = groups[i][0]; r = groups[j][0]; s = groups[j][1]
+            rx = r[0]-p[0]; ry = r[1]-p[1]; sx = s[0]-p[0]; sy = s[1]-p[1]
+            d1 = rx*-u[1]+ry*u[0]; d2 = sx*-u[1]+sy*u[0]
+            if (d1 > en_max and d2 > en_max) or (d1 < -en_max and d2 < -en_max):
+                continue
+            t1 = rx*u[0]+ry*u[1]; t2 = sx*u[0]+sy*u[1]
+            lo, hi = (t1, t2) if t1 <= t2 else (t2, t1)
+            if abs(lo) > widest_cap_limit and abs(hi-la) > widest_cap_limit:
+                continue
         fragmented_pair = len(groups[i][2]) > 1 or len(groups[j][2]) > 1
         rel = _eslestirme_relation(durum, groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair)
         if rel is None:
@@ -1392,8 +1504,6 @@ def _eslestirme_resolve_conflicts(durum, options):
         edge for edge, (rel, _) in pair_edges.items()
         if _eslestirme_label_supports_width(durum, edge[0], edge[1], rel, abs(rel[3]))
     }
-
-    durum.parsed_fragment_labels = {}
 
     contained_section_supported_edges = durum.contained_section_supported_edges = {
         edge for edge, (rel, _) in pair_edges.items()
@@ -1564,6 +1674,10 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     merge_started = time.perf_counter() if _olcum is not None else None
 
     durum.parsed_width_labels = {}
+    durum.parsed_fragment_labels = {}
+    durum.parsed_anchor_labels = None
+    durum.width_indexes = {}
+    durum.center_index = None
 
     # Adjacent fragments can only merge when an endpoint of each segment is
     # nearby. Index endpoints rather than repeatedly comparing and rebuilding
@@ -1691,6 +1805,12 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
                                    or label.get("handle") or "").casefold()))
     if not label_rows:
         return
+    # Rows per layer, in their original order, with an index by stated width:
+    # every (group, rail) candidate tested every label of the sheet.
+    rows_by_layer = {}
+    for row in label_rows:
+        rows_by_layer.setdefault(row[0], []).append(row)
+    width_index_by_layer = {}
 
     unpaired = [i for i in range(len(groups)) if i not in paired]
     new_pairs = []
@@ -1730,7 +1850,9 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
             p = groups[r][0]
             normal = (-u[1], u[0])
             ids = set()
-            for lab_layer, anchors, widths, height, ident in label_rows:
+            rows = _eslestirme_rows_stating_width(
+                width_index_by_layer, layer, rows_by_layer.get(layer, ()), abs(d), tol)
+            for lab_layer, anchors, widths, height, ident in rows:
                 if lab_layer != layer or min(abs(w - abs(d)) for w in widths) > tol:
                     continue
                 for point in anchors:

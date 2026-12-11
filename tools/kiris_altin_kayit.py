@@ -23,6 +23,7 @@ and unlabelled, in cm/mm/m drawings, rotated and moved.
     python -m tools.kiris_altin_kayit --yaz            # write the record
     python -m tools.kiris_altin_kayit --karsilastir    # recompute and compare
     python -m tools.kiris_altin_kayit --ek             # the targeted inputs (additional record)
+    python -m tools.kiris_altin_kayit --buyuk          # 200 larger scenes, function and whole engine
 
 No customer drawings are read.
 """
@@ -833,6 +834,73 @@ def buyuk_cizim(index: int, ozellik: int, tohum: int = BUYUK_TOHUM):
     return doc, list(LAYERS), list(scene.centers)
 
 
+# Record of the larger scenes: complete outputs of the pairing function called
+# directly, and of the whole beam engine on the scene as a DXF document. It is
+# written before an optimization and compared after it (old/new equality).
+
+BUYUK_KAYIT = Path(__file__).with_name("kiris_altin_kayit_buyuk.sha256")
+BUYUK_ADET = 200
+
+
+def buyuk_eslestirme_ozeti(index: int):
+    """Digest of the pairing function on larger scene ``index`` (40 to 160 features)."""
+    return _cagri_ozeti(*buyuk_girdi(index, 40 + 30 * (index % 5)))[0]
+
+
+def _motor_kanonik(value):
+    if isinstance(value, float):
+        return value.hex()
+    if isinstance(value, (str, int)) or value is None:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_motor_kanonik(item) for item in value]
+    if isinstance(value, dict):
+        return {str(key): _motor_kanonik(item) for key, item in sorted(value.items(), key=lambda kv: str(kv[0]))}
+    if isinstance(value, (set, frozenset)):
+        return sorted(json.dumps(_motor_kanonik(item), sort_keys=True) for item in value)
+    if hasattr(value, "__dataclass_fields__"):
+        return {name: _motor_kanonik(getattr(value, name)) for name in value.__dataclass_fields__}
+    raise TypeError(type(value).__name__)
+
+
+def buyuk_motor_ozeti(index: int):
+    """Digest of everything ``kirisleri_isle`` returns for larger scene ``index`` (16 to 40 features)."""
+    from pafta.dil import dil_baglami
+
+    doc, layers, centers = buyuk_cizim(index, 16 + 8 * (index % 4))
+    with dil_baglami("tr"):
+        result = _kiris.kirisleri_isle(doc, doc.modelspace(), layers, centers, Ayar.olustur("cm"),
+                                       duzelt=False)
+    text = json.dumps(_motor_kanonik(result), sort_keys=True, ensure_ascii=True, allow_nan=True)
+    return hashlib.sha256(text.encode("ascii")).hexdigest()
+
+
+def buyuk_ozetler(adet: int = BUYUK_ADET):
+    rows = {}
+    for index in range(adet):
+        rows[f"eslestirme-{index}"] = buyuk_eslestirme_ozeti(index)
+        rows[f"motor-{index}"] = buyuk_motor_ozeti(index)
+    return rows
+
+
+def _buyuk_main(yaz: bool, kayit: Path) -> int:
+    started = time.perf_counter()
+    rows = buyuk_ozetler()
+    elapsed = f"{time.perf_counter() - started:.1f} s"
+    if yaz:
+        header = f"# kiris_altin_kayit larger scenes tohum={BUYUK_TOHUM} adet={BUYUK_ADET}\n"
+        kayit.write_text(header + "".join(f"{name} {digest}\n" for name, digest in rows.items()),
+                         encoding="ascii")
+        print(f"{len(rows)} larger-scene digests written to {kayit.name}; {elapsed}")
+        return 0
+    recorded = ek_kayit(kayit)
+    different = [name for name in rows if recorded.get(name) != rows[name]]
+    for name in different[:50]:
+        print(f"larger scene {name}: differs")
+    print(f"{len(rows)} larger-scene digests, {len(different)} differences; {elapsed}")
+    return 1 if different or len(recorded) != len(rows) else 0
+
+
 def hesapla(adet: int = ADET, tohum: int = TOHUM):
     digests, outcomes = [], {}
     for index in range(adet):
@@ -851,8 +919,13 @@ def main(argv=None) -> int:
     mode.add_argument("--ek", action="store_true",
                       help="recompute the targeted inputs and compare with the additional record")
     mode.add_argument("--ek-yaz", action="store_true", help="write the additional record file")
+    mode.add_argument("--buyuk", action="store_true",
+                      help="recompute the larger scenes and compare with their record")
+    mode.add_argument("--buyuk-yaz", action="store_true", help="write the larger-scene record file")
     parser.add_argument("--kayit", type=Path, default=None)
     options = parser.parse_args(argv)
+    if options.buyuk or options.buyuk_yaz:
+        return _buyuk_main(options.buyuk_yaz, options.kayit or BUYUK_KAYIT)
     if options.ek or options.ek_yaz:
         return _ek_main(options.ek_yaz, options.kayit or EK_KAYIT)
     options.kayit = options.kayit or KAYIT
