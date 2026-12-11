@@ -125,7 +125,7 @@ def insert_donusumu(insert=(0, 0, 0), olcek=(1, 1, 1), donme=0.0, ekstruzyon=(0,
     yerel = Afin(RS, (SIFIR, SIFIR, SIFIR))
     satir, sutun = hucre
     rs, cs = kesir(aralik[0]), kesir(aralik[1])
-    off = yerel_off = (sutun * cs, satir * rs, SIFIR)
+    yerel_off = (sutun * cs, satir * rs, SIFIR)
     off = tuple(sum((R[i][j] * yerel_off[j] for j in range(3)), SIFIR) for i in range(3))
     P = _v(insert)
     B = _v(taban)

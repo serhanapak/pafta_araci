@@ -399,3 +399,40 @@ def test_kutu_durumu_sonlu_olmayan_kutuyu_cozmez():
     for kotu in (math.nan, math.inf, -math.inf):
         assert kirpma.kutu_durumu((kotu, 0, 1, 1), kare) == kirpma.COZULEMEDI
         assert kirpma.kutu_durumu((0, 0, kotu, 1), kare) == kirpma.COZULEMEDI
+
+
+def test_cizgi_acisi_paralellik_kahinle_tutarli():
+    """kiris.cizgi_acisi(p, q) = direction of q - p in degrees mod 180. For two segments, the
+    circular difference Delta of their angles must satisfy sin^2(Delta) = exact
+    cross^2 / (|u|^2 |v|^2) (oracle aci_sinus_kare: sin^2 is the parallelism measure, sign and
+    sense free). Error of Delta in radians: the difference vectors carry <= u M per coordinate
+    (angle error <= 2u M / |d| each), atan2/degrees/mod/radians add <= 8u pi; sin^2 moves by
+    <= 2 e + e^2. Also: result in [0, 180] (see below), and reversing a segment does not change it
+    beyond that bound. Seeds 0..399."""
+    from pafta import kiris
+
+    for tohum in TOHUMLAR:
+        rng = random.Random(tohum)
+        ox, oy = ofset(rng)
+        s = rng.choice(BOYUTLAR)
+        a = (ox + rng.uniform(-s, s), oy + rng.uniform(-s, s))
+        t1 = rng.choice((0.0, 90.0, 179.9999, 180.0, 0.25, rng.uniform(0, 360)))
+        t2 = t1 + rng.choice((0.0, 180.0, 0.25, -0.25, 1e-7, rng.uniform(-180, 180)))
+        u = (s * math.cos(math.radians(t1)), s * math.sin(math.radians(t1)))
+        v = (s * math.cos(math.radians(t2)), s * math.sin(math.radians(t2)))
+        b, c = (a[0] + u[0], a[1] + u[1]), (a[0] + v[0], a[1] + v[1])
+        aci1, aci2 = kiris.cizgi_acisi(a, b), kiris.cizgi_acisi(a, c)
+        # [0, 180], not [0, 180): x % 180 of a direction a hair below 0 degrees rounds to 180.0
+        # (seed 357: dy = -tiny). Both callers treat 0 and 180 alike, so this is harmless.
+        assert 0 <= aci1 <= 180 and 0 <= aci2 <= 180, (tohum, aci1, aci2)
+        du, dv = kg.fark(kg.nokta(b), kg.nokta(a)), kg.fark(kg.nokta(c), kg.nokta(a))
+        if not (kg.nokta_carpim(du, du) and kg.nokta_carpim(dv, dv)):
+            continue
+        m = buyukluk(a, b, c)
+        e = 2 * U * m / math.hypot(*map(float, du)) + 2 * U * m / math.hypot(*map(float, dv)) + 8 * U * math.pi
+        sin2 = math.sin(math.radians(aci1 - aci2)) ** 2
+        kesin = kg.aci_sinus_kare(du, dv)
+        assert abs(Fraction(sin2) - kesin) <= Fraction(2 * e + e * e + 4 * U), (tohum, t1, t2, aci1, aci2)
+        ters = kiris.cizgi_acisi(b, a)
+        fark = min(abs(ters - aci1), 180 - abs(ters - aci1))
+        assert math.radians(fark) <= 2 * e, (tohum, aci1, ters)

@@ -173,7 +173,7 @@ def test_gezgin_yapraklari_insert_tanimiyla_ayni(tohum):
                 assert abs(yaricap - kg.mesafe(buyuk2)) <= Fraction(sinir), bilgi
             else:
                 assert not y.tekduze, bilgi
-                a = kg.mesafe(kg.uzaklik_kare((0, 0), (0, 0)) + sum(Fraction(c) ** 2 for c in y.nesne.dxf.major_axis))
+                a = kg.mesafe(sum(Fraction(c) ** 2 for c in y.nesne.dxf.major_axis))
                 b = a * Fraction(y.nesne.dxf.ratio)
                 # ezdxf (math/ellipse.py, ConstructionEllipse.transform) keeps the two transformed
                 # conjugate semi-diameters p, q as axes when |cos(angle)| <= 1e-6 (no Rytz
