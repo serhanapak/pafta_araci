@@ -58,6 +58,7 @@ import math
 import random
 
 import ezdxf
+from ezdxf import bbox as ezdxf_bbox
 from ezdxf.xclip import XClip
 
 from pafta import aks, blok_gezgini as bg
@@ -300,17 +301,48 @@ def _okumalar(rng):
     return ({}, {"bolge": bolge}, {"bolge": bolge, "baglamsal_bolge": genis, "baglamsal_katmanlar": ["KOLON"]})
 
 
-def _sonuc(doc, okumalar):
+class _SinirBellegi:
+    """``ezdxf.bbox`` for the reader, with one answer per entity while ONE drawing is read
+    three times. The reader asks for the extent of the same block reference in every read and
+    under every placement; for a reference to a cyclic block each of those questions ends in a
+    ``RecursionError`` after about 0.4 s, which was two thirds of this test's time. The drawing
+    does not change between the reads, so the first answer (or failure) is the answer. The
+    recorded digests were written WITHOUT this memo: equal digests show it changes nothing."""
+
+    def __init__(self):
+        self.kayit = {}
+
+    def extents(self, nesneler, *, fast):
+        (nesne,) = nesneler
+        kayit = self.kayit.get(id(nesne))
+        if kayit is None or kayit[0] is not nesne or kayit[1] != fast:
+            try:
+                kayit = (nesne, fast, ezdxf_bbox.extents(nesneler, fast=fast), None)
+            except Exception as hata:  # noqa: BLE001 - the failure is the answer; raised again below
+                kayit = (nesne, fast, None, hata)
+            self.kayit[id(nesne)] = kayit
+        if kayit[3] is not None:
+            raise kayit[3]
+        return kayit[2]
+
+
+def _sonuc(doc, okumalar, bellek=False):
     kayitlar = []
-    for ek in okumalar:
-        try:
-            kayitlar.append(_kayit(kaynak_akslari_oku(doc, doc.modelspace(), ["AKS"], Ayar.olustur("cm"), **ek)))
-        except Exception as hata:  # noqa: BLE001 - a crash of the old reader is part of the record
-            kayitlar.append({"hata": type(hata).__name__, "metin": str(hata)})
+    asil = aks.ezdxf_bbox
+    if bellek:
+        aks.ezdxf_bbox = _SinirBellegi()
+    try:
+        for ek in okumalar:
+            try:
+                kayitlar.append(_kayit(kaynak_akslari_oku(doc, doc.modelspace(), ["AKS"], Ayar.olustur("cm"), **ek)))
+            except Exception as hata:  # noqa: BLE001 - a crash of the old reader is part of the record
+                kayitlar.append({"hata": type(hata).__name__, "metin": str(hata)})
+    finally:
+        aks.ezdxf_bbox = asil
     return kayitlar
 
 
-def _ozetler(tohum=TOHUM, adet=ADET, cizim=_cizim):
+def _ozetler(tohum=TOHUM, adet=ADET, cizim=_cizim, bellek=False):
     rng = random.Random(tohum)
     ozetler = []
     sayac = {"aks": 0, "adli_aks": 0, "aday": 0, "bulgu": 0, "hata": 0, "bos": 0}
@@ -318,7 +350,7 @@ def _ozetler(tohum=TOHUM, adet=ADET, cizim=_cizim):
         h = hashlib.sha256()
         for _ in range(DILIM):
             doc = cizim(rng)
-            kayitlar = _sonuc(doc, _okumalar(rng))
+            kayitlar = _sonuc(doc, _okumalar(rng), bellek)
             for kayit in kayitlar:
                 if kayit is None:
                     sayac["bos"] += 1
@@ -383,7 +415,7 @@ ALTIN_EK_SAYAC = {'aks': 2854, 'adli_aks': 386, 'aday': 10003, 'bulgu': 10589, '
 
 
 def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
-    ozetler, sayac = _ozetler()
+    ozetler, sayac = _ozetler(bellek=True)
     assert sayac == ALTIN_SAYAC
     farkli = [i for i, (a, b) in enumerate(zip(ALTIN, ozetler)) if a != b]
     assert len(ozetler) == len(ALTIN) and not farkli, f"slices that differ from the record: {farkli}"
@@ -391,7 +423,7 @@ def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
 
 def test_ek_cizimlerde_aks_okumasi_kayit_ile_ayni():
     """Non-zero block base points, tilted extrusions and arrays at every nesting level."""
-    ozetler, sayac = _ozetler(EK_TOHUM, EK_ADET, _ek_cizim)
+    ozetler, sayac = _ozetler(EK_TOHUM, EK_ADET, _ek_cizim, bellek=True)
     assert sayac == ALTIN_EK_SAYAC
     farkli = [i for i, (a, b) in enumerate(zip(ALTIN_EK, ozetler)) if a != b]
     assert len(ozetler) == len(ALTIN_EK) and not farkli, f"slices that differ from the record: {farkli}"
@@ -643,6 +675,38 @@ def test_dongu_ust_duzeyin_altinda_baslarsa_okuma_degismez(monkeypatch):
     assert [(b.handle, b.detay["insert_zinciri"]) for b in dongu] == [
         (ic.dxf.handle, [ust.dxf.handle, u_a.dxf.handle, ic.dxf.handle])]
     assert gezginden == 1
+
+
+def test_blok_nesnesinin_siniri_okuma_basina_bir_kez_hesaplanir(monkeypatch):
+    """The extent of a block-definition entity (a nested reference tested against the region, a
+    label measured for its bubble) is the same under every placement: asked once per read."""
+    import collections
+
+    doc = ezdxf.new("R2010")
+    y = doc.blocks.new("Y")
+    y.add_line((0, 0), (0, 2500), dxfattribs={"layer": "AKS"})
+    y.add_circle((0, -30), 30, dxfattribs={"layer": "AKS"})
+    etiket = y.add_text("A", dxfattribs={"layer": "AKS", "height": 25})
+    etiket.dxf.insert = (-8, -40)
+    ic = doc.blocks.new("U").add_blockref("Y", (300, 100), dxfattribs={"layer": "AKS"})
+    ust = [doc.modelspace().add_blockref("U", (i * 5000.0, 0), dxfattribs={"layer": "AKS"}) for i in range(6)]
+    sayac = collections.Counter()
+
+    class Sayan:
+        @staticmethod
+        def extents(nesneler, *, fast):
+            sayac[nesneler[0].dxf.handle] += 1
+            return ezdxf_bbox.extents(nesneler, fast=fast)
+
+    bolge = {"bolge": (-1000.0, -1000.0, 40000.0, 5000.0)}
+    beklenen = json.dumps(_sonuc(doc, [bolge]), sort_keys=True)
+    monkeypatch.setattr(aks, "ezdxf_bbox", Sayan)
+    for vekil in (_GezginVekili(), _GezginVekili(kapali=True)):
+        monkeypatch.setattr(aks, "_bg", vekil)
+        sayac.clear()
+        sonuc = kaynak_akslari_oku(doc, doc.modelspace(), ["AKS"], Ayar.olustur("cm"), **bolge)
+        assert json.dumps([_kayit(sonuc)], sort_keys=True) == beklenen
+        assert sayac == {ic.dxf.handle: 1, etiket.dxf.handle: 1, **{r.dxf.handle: 1 for r in ust}}
 
 
 if __name__ == "__main__":

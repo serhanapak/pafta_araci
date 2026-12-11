@@ -199,13 +199,32 @@ def _is_axis_label(value):
     return bool(_AXIS_LABEL_RE.fullmatch(_normalize_axis_label(value)))
 
 
-def _text_wcs_bounds(entity, matrix, anchor):
+def _yerel_sinir(entity, onbellek=None):
+    """Extent of an entity in its own space as ``(lo, hi)``; None when it has none.
+
+    The extent of a block-definition entity does not depend on the reference
+    that places it: with ``onbellek`` (one dictionary per read) it is computed
+    once per entity instead of once per placement. Only results are kept; a
+    failure is raised again at every call, as without the cache.
+    """
+    if onbellek is not None:
+        kayit = onbellek.get(id(entity))
+        if kayit is not None and kayit[0] is entity:
+            return kayit[1]
+    bounds = ezdxf_bbox.extents([entity], fast=True)
+    sinir = (bounds.extmin, bounds.extmax) if bounds.has_data else None
+    if onbellek is not None:
+        onbellek[id(entity)] = (entity, sinir)      # the entity is held so that its id stays its own
+    return sinir
+
+
+def _text_wcs_bounds(entity, matrix, anchor, onbellek=None):
     """Return a conservative transformed text extent; anchor fallback stays explicit."""
     try:
-        bounds = ezdxf_bbox.extents([entity], fast=True)
-        if not bounds.has_data:
+        sinir = _yerel_sinir(entity, onbellek)
+        if sinir is None:
             return (anchor[0], anchor[1], anchor[0], anchor[1])
-        lo, hi = bounds.extmin, bounds.extmax
+        lo, hi = sinir
         matrices = matrix if isinstance(matrix, (tuple, list)) else (matrix,)
         points = [
             _transform_stack_point((x, y, z), matrices)
@@ -618,6 +637,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
     # top-level block pass; its extents (the whole block) dominated the axis
     # read on G02. Same entity, same transform stack: same answer.
     region_cache = {}
+    local_bounds = {}       # entity -> its extent in its own space (the same under every placement)
 
     def region_intersects(entity, matrices):
         if bolge is None:
@@ -629,10 +649,10 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
 
     def _region_intersects(entity, matrices):
         try:
-            bounds = ezdxf_bbox.extents([entity], fast=True)
-            if not bounds.has_data:
+            sinir = _yerel_sinir(entity, local_bounds)
+            if sinir is None:
                 return None
-            lo, hi = bounds.extmin, bounds.extmax
+            lo, hi = sinir
             corners = [
                 apply_matrices((x, y, z), matrices)
                 for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)
@@ -977,7 +997,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 texts.append((p.x,p.y,value,context,layer.upper(),e.dxf.handle,
                               insert_chain,placement_id))
                 key = (context, tuple(insert_chain), placement_id, str(e.dxf.handle))
-                text_footprints[key] = _text_wcs_bounds(e, matrices, (p.x, p.y))
+                text_footprints[key] = _text_wcs_bounds(e, matrices, (p.x, p.y), local_bounds)
 
     def collect(layout, matrices, inherited, context, insert_chain=(), placement_id="",
                 symbol_line_handles=None, insert_ancestry=()):
