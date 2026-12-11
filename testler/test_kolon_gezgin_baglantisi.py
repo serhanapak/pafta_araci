@@ -12,6 +12,15 @@ digest covers the complete column result at full float precision: candidates
 (centre, box, sides, class, layer, handles, array cell, source relations),
 findings (code, severity, handle, position, details), counters, and the order
 of all of them.
+
+Two digests (drawings 369 and 472) were replaced after the circle clip box fix
+(``pafta.kolon._daire_kutusu``): in both a circle under an obliquely rotated,
+clipped reference lies wholly outside a slanted boundary; the box of its four
+quadrant points cleared the boundary (``DISARIDA``) while its exact box
+crosses it (``KISMEN`` by the box rule of ``pafta.kirpma``). No column is
+produced either way; only the finding code changes. The reference digests of
+the two drawings are kept in the file and are still reproduced with the
+four-point box (``test_daire_kutusu_duzeltmesi_yalniz_iki_cizimi_degistirir``).
 """
 import hashlib
 import json
@@ -223,6 +232,32 @@ def test_blok_kolonlari_baglantidan_onceki_motorla_ayni():
     assert farkli == []
 
 
+def test_daire_kutusu_duzeltmesi_yalniz_iki_cizimi_degistirir(monkeypatch):
+    """With the four-point box put back, the reference engine's digests of the two replaced
+    drawings come out again: the circle box is the only difference to commit 2971586."""
+    from pafta import kolon
+
+    kayit = _altin()
+    onceki = kayit["daire_kutusu_duzeltmesi"]["onceki_ozetler"]
+    assert sorted(onceki) == ["369", "472"]
+    for t, eski_ozet in onceki.items():
+        assert kayit["ozetler"][int(t)] != eski_ozet
+        yeni = kos(88000 + int(t))
+        monkeypatch.setattr(kolon, "_daire_kutusu", lambda n: (
+            min(p[0] for p in n), min(p[1] for p in n), max(p[0] for p in n), max(p[1] for p in n)))
+        assert parmak_izi(88000 + int(t)) == eski_ozet
+        eski = kos(88000 + int(t))
+        monkeypatch.undo()
+        assert yeni["kolonlar"] == eski["kolonlar"]
+        farkli = [(a, b) for a, b in zip(eski["bulgular"], yeni["bulgular"]) if a != b]
+        assert len(eski["bulgular"]) == len(yeni["bulgular"]) and len(farkli) == 1
+        a, b = farkli[0]
+        assert (a["kod"], b["kod"]) == ("KOLON_XCLIP_DISINDA", "KOLON_XCLIP_KISMEN_BELIRSIZ")
+        assert a["handle"] == b["handle"] and a["detay"]["cocuk_handle"] == b["detay"]["cocuk_handle"]
+        doc, _ = cizim(88000 + int(t))
+        assert doc.entitydb[b["detay"]["cocuk_handle"]].dxftype() == "CIRCLE"
+
+
 def test_altin_kayit_bos_degil():
     """The reference drawings do exercise the block paths (counts taken from the reference engine)."""
     sayac = {}
@@ -243,12 +278,16 @@ def _yollar(monkeypatch, doc, katmanlar):
     """(result through the walker, result with every reference read the previous way, references per path)."""
     from pafta import kolon
     from pafta.birim import Ayar
+    from pafta.donusum import referans_gecerli
 
     asil, sayac = kolon._gezgin_hucreleri, {"gezgin": 0, "onceki": 0}
 
     def say(ins, *a):
         hucreler = asil(ins, *a)
-        sayac["onceki" if hucreler is None else "gezgin"] += 1
+        # The engine asks the walker before its own validity test; a reference
+        # it then refuses is not read on either path and is not counted.
+        if hucreler is not None or referans_gecerli(ins):
+            sayac["onceki" if hucreler is None else "gezgin"] += 1
         return hucreler
 
     monkeypatch.setattr(kolon, "_gezgin_hucreleri", say)
@@ -259,8 +298,10 @@ def _yollar(monkeypatch, doc, katmanlar):
     return yeni, eski, sayac
 
 
-def test_tek_referanslar_gezginden_dizi_referanslar_onceki_yoldan(monkeypatch):
-    """Which references the walker serves: every plain one; arrays keep the previous reading."""
+def test_tek_ve_dizi_referanslar_gezginden(monkeypatch):
+    """Which references the walker serves: the plain ones and, since the walker's array cells
+    are the floats of ezdxf ``multi_insert()``, the arrays as well (until then the arrays of
+    this corpus, more than 100 in this sample, kept the previous reading)."""
     toplam = {"gezgin": 0, "onceki": 0}
     for t in range(0, TOHUM_SAYISI, 4):
         doc, katmanlar = cizim(88000 + t)
@@ -271,7 +312,7 @@ def test_tek_referanslar_gezginden_dizi_referanslar_onceki_yoldan(monkeypatch):
         assert sayac["onceki"] <= diziler
         for ad in toplam:
             toplam[ad] += sayac[ad]
-    assert toplam["gezgin"] > 500 and toplam["onceki"] > 100
+    assert toplam["gezgin"] > 600 and toplam["onceki"] == 0
 
 
 def test_kopya_olan_blok_cocuklari(monkeypatch):

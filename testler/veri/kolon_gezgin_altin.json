@@ -371,7 +371,7 @@
 "b42bfd818248f27e8e06",
 "2c4a73ae04aedadd3da7",
 "2a7f3d0b9de784dac2dd",
-"b4cb06c6db591c2de7a9",
+"890486dc70ad890893e1",
 "b20886e51e469b95175b",
 "468a62e3c76de50b8559",
 "5c136a36239b1f3cdb29",
@@ -474,7 +474,7 @@
 "d852b94f91c72ad17d8c",
 "fddd18e177fce3052c2b",
 "9b2d68c506bc27005a88",
-"2c379a84328524751a4e",
+"66d4809b75f3969eceab",
 "e1e810b38d322f18a92e",
 "1043a19561b94cfe0b01",
 "4c3eb20a59692adf0db9",
@@ -722,5 +722,12 @@
 "07ab4f2e3e7d66206f2d",
 "2a76eba93666367b4d8f",
 "7bf60e41fdc0885ad029"
-]
+],
+"daire_kutusu_duzeltmesi": {
+"aciklama": "digests of these drawings were replaced after the circle clip box fix; values are the digests of commit 2971586",
+"onceki_ozetler": {
+"369": "b4cb06c6db591c2de7a9",
+"472": "2c379a84328524751a4e"
+}
+}
 }
