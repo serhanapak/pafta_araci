@@ -3672,3 +3672,62 @@ Eklenenler: referans olayı (`Kap`), yaprakta kırpma sınıfı, eşit olmayan �
 ### 87.6 Süre
 
 128 tam mod: önceki kayıt 1.040 s (tek tek), bugün dört pafta birden 306 s. Bu kazanç paralellikten gelir. Paralel koşuların pafta süreleri ölçüm DEĞİLDİR. Gezgin bağlantısının tek pafta süresine etkisi ölçülmedi; yalıtılmış dönüşümlü ölçüm bekliyor.
+
+## §88 Aşama sonu: gezgin sekiz tüketicide, 128 pafta, yalıtılmış süre ve bellek (2026-12-11)
+
+### 88.1 Doğrulama
+
+| Denetim | Sonuç |
+|---|---|
+| Tam sentetik paket (`0328fa0`) | 3342 passed, 4 deselected, 2 xfailed |
+| Kiriş altın kaydı (3.000 girdi) | fark 0 |
+| 128 pafta tam mod, v40 ↔ v39 | 128/128 aynı; hata yok; kaynak SHA-256 değişmedi |
+| 128 pafta tam mod, v40 ↔ v38 (eski motor) | 127 aynı; G09: görünmez nesne uyarısı (§87.1) |
+| 127 pafta TAM rapor, `434fc65` ↔ `e577301` ↔ `0328fa0` | 127/127 bayt eşit |
+| Ölçek risk denetimi (12 aile × 1.000) | eski ve yeni aynı (`etiket_olcek.py` değişmedi); `pencere_cok_tip` ailesi iki motorda da 1.000 yanlış (önceden bilinen) |
+
+Bunlar regresyon eşitliğidir; bağımsız doğruluk ölçümü değildir. 730 adaylık elle değerlendirme bekliyor.
+
+### 88.2 Bağlantıların kapsamı
+
+Tam: envanter, bölge kurucu, küme geometrisi, birim kanıtı. Kısmi (sentetik altın kayıtla birebir; gerisi eski okumada):
+
+| Motor | Gezginden alınan | Eski okumada kalan |
+|---|---|---|
+| Kolon | dizi olmayan referansın çocukları, etkin katman, matris, dikdörtgen adayın kırpma sınıfı | dizi referansları; ilgililik ön süzgeci; iç içe blok bulgusu; sıfır ölçek bulgusu |
+| Perde | yerleşimin çocukları, hücreler, matris, kaynak kimliği | geçerlilik/kırpma ön denetimi; gezginin atladığı ya da parçaladığı yerleşimler; taban noktası sıfır olmayan dizi |
+| Aks | hangi nesnenin hangi referansın altında olduğu, sıra, etkin katman, zincir, hücre | koordinat hesabı; dizi hücre matrisleri; üst düzey ön denetimler; eşit olmayan ölçek zinciri |
+| Kiriş blok raporu | gezinti, katman, döngü kuralı, zincir, kimlik | gezginin açmadığı referanslar; eşit olmayan ölçek; kopya içeren blok |
+
+Kısmi kalmasının nedeni davranışı korumak: gezginin dizi hücre matrisi ezdxf'inkinden birkaç son basamak farklı, geçerlilik hücre başına, döngü ve denetim sırası motorlarınkinden farklı. Bunları tek kurala indirmek rapor çıktısını değiştirir; ayrı karar ister.
+
+Gezgine eklenenler: tür süzgeci (`turler`), kopyasız yaprak (`kopyasiz`: tanım nesnesi + birikimli matris). Kopyasız seçenek kolon bölümündeki yavaşlamayı +%50'den +%10–18'e indirdi (5.000 referansta ≈ 0,1–0,2 s).
+
+Bilinen gezgin eksiği (düzeltilmedi): eşit olmayan ölçekte, `virtual_entities()` sonucu boş olan tek köşeli yaylı çoklu çizgi için ne yaprak ne atlama olayı üretilir.
+
+### 88.3 Süre ve bellek (yalıtılmış, dönüşümlü, iki tur; `e79aceb` ↔ `0328fa0`)
+
+| Pafta | Analiz eski (s) | Analiz yeni (s) | Değişim | Tepe RSS eski (MB) | Tepe RSS yeni (MB) |
+|---|---|---|---|---|---|
+| G02 | 72,3 / 72,0 | 62,1 / 62,2 | −%14 | 2.087 | 2.158 |
+| G04 | 75,1 / 75,1 | 66,5 / 66,6 | −%11 | 1.780 | 1.830 |
+| P073 | 61,4 / 61,6 | 54,3 / 54,4 | −%12 | 1.735 | 1.766 |
+| G06 | 58,2 / 58,2 | 52,6 / 52,5 | −%10 | 1.689 | 1.597 |
+
+Rapor özetleri iki turda aynı; takas yok. Tek pafta kazancı %10–14'tür; −%50 hedefine ulaşılmadı. Tepe bellek üç paftada 30–72 MB arttı, birinde 92 MB azaldı: bellek kazancı yok. Toplu koşu: 128 pafta tam mod, tek tek 1.040 s (önceki kayıt) → altı pafta birden 234 s; bu kazanç paralelliktendir.
+
+G02 profilinde (profil yükü altında) pay sırası: kiriş motoru, çıktının yazılıp doğrulanması, DWG dönüşümü ve DXF okuma, bölge belgesi, bölge profili. Sınır kutusu hesabı toplam ≈ 6 s; ayrı bir hızlandırma yapılmadı.
+
+### 88.4 Bildirilen, değiştirilmeyen eski davranışlar
+
+- Tanımı olmayan blok adına referansta perde motoru (`block_relevant`) ve kiriş blok raporu `TypeError` ile çöker.
+- Aks okuyucuda iç içe blok okumasını saran genel `except`, iptal isteğini de yakalar; iptal bir sonraki yoklamaya kadar gecikir.
+- Kolon motorunda eğik döndürülmüş dairenin kırpma kutusu dört çeyrek noktasından alınır; gerçek kutudan küçüktür, sınırı az geçen daire “içeride” sayılabilir.
+- `row_count = 0` olan dizi: motor tek referans okur, gezgin sütunları açar.
+- Kiriş eşleştirmede sayısal olmayan etiket yüksekliği `ValueError` fırlatır (§87.5).
+
+Bunlar tespit ya da hata davranışını değiştirir; sahibin kararı olmadan düzeltilmedi.
+
+### 88.5 Kalan
+
+b4 (taşıyıcı blok kararı, dizi): 127 paftada üst düzey dizi referansı yok; gerçek paftada etkisi ölçülemez, değiştirilmedi. b10 sahibin kararıyla kapalı. Performans: −%50 için kiriş motoru, çıktı doğrulaması ve okuma paylarına inmek gerekir; çıktı doğrulaması sahibin kararıyla dokunulmazdır.
