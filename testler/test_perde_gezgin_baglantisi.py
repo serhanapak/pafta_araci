@@ -313,8 +313,8 @@ def _sayarak(monkeypatch):
         sayac["ezdxf"] += 1
         return eski_okuma(ref)
 
-    def sayan_uretec(insert):
-        for kayit in uretec(insert):
+    def sayan_uretec(insert, *secim):
+        for kayit in uretec(insert, *secim):
             sayac["yerlesim"] += 1
             yield kayit
 
@@ -360,7 +360,7 @@ def _yalniz_ezdxf_ile(monkeypatch, kur, kosu):
     """Result text of ``kur()`` with every placement read by ezdxf's own expansion."""
     from pafta import perde
 
-    def yalniz_ezdxf(insert):
+    def yalniz_ezdxf(insert, *_secim):
         for ref, satir, sutun in perde._insert_placements(insert):
             yield (satir, sutun, *perde._ezdxf_cocuklari(ref))
 
@@ -467,6 +467,78 @@ def test_gezginin_atladigi_nesnede_yerlesim_ezdxf_ile_okunur(monkeypatch):
     assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
 
 
+def test_okunmayan_katmandaki_nesneler_kopyalanmaz_ve_donusturulmez(monkeypatch):
+    """The engine asks the walker for the definition entities and transforms
+    only those on the layers it reads: text, circles and outlines on other
+    layers are never copied. Same result as ezdxf's expansion of everything."""
+    from ezdxf.entities import Circle, LWPolyline, Text
+
+    def kur():
+        doc = ezdxf.new("R2010")
+        for ad in (PERDE, DIGER):
+            doc.layers.add(ad)
+        blok = doc.blocks.new("P")
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": "0"})
+        blok.add_text("P1", dxfattribs={"layer": DIGER, "height": 10})
+        blok.add_circle((0, 0), 5, dxfattribs={"layer": DIGER})
+        blok.add_lwpolyline([(0, 0, 0.0), (300, 0, 0.5), (300, 30, 0.0)], format="xyb", dxfattribs={"layer": DIGER})
+        msp = doc.modelspace()
+        msp.add_blockref("P", (1000, 2000), dxfattribs={"layer": PERDE, "rotation": 17})
+        msp.add_blockref("P", (5000, 2000), dxfattribs={"layer": PERDE, "xscale": 1.0, "yscale": 1.5})
+        msp.add_blockref("P", (9000, 2000), dxfattribs={"layer": PERDE, "row_count": 2, "column_count": 2,
+                                                        "row_spacing": 900, "column_spacing": 900})
+        return doc
+
+    beklenen = _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
+    donusen = Counter()
+    for sinif in (Text, Circle, LWPolyline):
+        asil = sinif.transform
+
+        def sayan(self, m, _asil=asil, _ad=sinif.__name__):
+            donusen[_ad] += 1
+            return _asil(self, m)
+
+        monkeypatch.setattr(sinif, "transform", sayan)
+    sayac = _sayarak(monkeypatch)
+    metin, sonuc = sonuc_metni(kur(), KOSULAR[0])
+    assert metin == beklenen and len(sonuc.perdeler) == 6
+    assert sayac["ezdxf"] == 0 and sayac["yerlesim"] == 6
+    assert dict(donusen) == {"LWPolyline": 6}      # the wall outline of each placement, nothing else
+
+
+def test_kopyalanamayan_nesnenin_parcalari_baska_katmanda_olsa_da_okunur(monkeypatch):
+    """ezdxf hands over an entity it cannot copy (a proxy entity) as its
+    pieces, and a piece may lie on another layer than the entity. Such an
+    entity is therefore never passed over because of its own layer: the
+    placement is read by ezdxf's expansion, as before."""
+    from ezdxf.entities import LWPolyline, factory
+    from ezdxf.entities.acad_proxy_entity import ACADProxyEntity
+
+    def parcalar(self):
+        parca = LWPolyline.new(dxfattribs={"layer": PERDE})
+        parca.set_points([(0, 500), (240, 500), (240, 525), (0, 525)])
+        parca.close(True)
+        yield parca
+
+    monkeypatch.setattr(ACADProxyEntity, "__virtual_entities__", parcalar)
+
+    def kur():
+        doc = ezdxf.new("R2010")
+        for ad in (PERDE, DIGER):
+            doc.layers.add(ad)
+        blok = doc.blocks.new("P")
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+        blok.add_entity(factory.create_db_entry("ACAD_PROXY_ENTITY", {"layer": DIGER}, doc))
+        doc.modelspace().add_blockref("P", (1000, 2000), dxfattribs={"layer": PERDE, "rotation": 30})
+        return doc
+
+    sayac = _sayarak(monkeypatch)
+    metin, sonuc = sonuc_metni(kur(), KOSULAR[0])
+    assert len(sonuc.perdeler) == 2                 # the block's outline and the proxy's piece
+    assert sayac["yerlesim"] == 1 and sayac["ezdxf"] == 1
+    assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
+
+
 def test_gezgin_yuruyusu_yarida_kesilirse_kalan_yerlesimler_eski_okumayla_tamamlanir(monkeypatch):
     """A walk cut short by the walker's leaf budget loses nothing: same result as recorded."""
     from pafta import perde
@@ -511,7 +583,7 @@ def test_ezdxf_in_parcaladigi_ic_ice_referans_bugunku_gibi_okunur(monkeypatch):
     yeni = sonuc_metni(kur(), KOSULAR[2])[0]
     assert "IC" in hatalar
 
-    def yalniz_ezdxf(insert):
+    def yalniz_ezdxf(insert, *_secim):
         for ref, satir, sutun in perde._insert_placements(insert):
             yield (satir, sutun, *perde._ezdxf_cocuklari(ref))
 
