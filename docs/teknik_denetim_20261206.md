@@ -3731,3 +3731,96 @@ Bunlar tespit ya da hata davranışını değiştirir; sahibin kararı olmadan d
 ### 88.5 Kalan
 
 b4 (taşıyıcı blok kararı, dizi): 127 paftada üst düzey dizi referansı yok; gerçek paftada etkisi ölçülemez, değiştirilmedi. b10 sahibin kararıyla kapalı. Performans: −%50 için kiriş motoru, çıktı doğrulaması ve okuma paylarına inmek gerekir; çıktı doğrulaması sahibin kararıyla dokunulmazdır.
+
+## §89 Kapanış aşaması: hata düzeltmeleri, gezgin entegrasyonu, kiriş bölmesi, son ölçümler, sürüm engelleri (2026-12-11)
+
+Deney dalı `deney/ortak-geometri` ucu `16e883c` (yerel, gönderilmedi; `main`'e motor kodu yok, sürüm yok). Tam sentetik paket (macOS arm64, Python 3.14) 3453 passed / 4 deselected / 3 xfailed. Bu bölümdeki her gerçek pafta sonucu salt okunur, yereldir; sentetik sonuçlar gerçek pafta doğruluğu diye yazılmaz.
+
+### 89.1 Commit sırası (`0328fa0` üstüne)
+
+| Commit | İçerik | Davranış |
+|---|---|---|
+| `d57413d` | gezgin: dizi hücre matrisleri ezdxf `multi_insert()` ile bit bit aynı; hücresiz dizi `donusum_desteklenmiyor`; üst düzeyde birim matrisle çarpılmaz; eşit olmayan ölçekte parçasız yaylı çizgi `Atlanan` | gezgin içi |
+| `33322fc` | bellek sızıntısı: modül düzeyi blok kutusu önbelleği analizden sonra iki çizim belgesini tutuyordu (G01: ikinci analizde 942 → 1.326 MB); zayıf başvurulu depo | sonuç aynı |
+| `d8c2375` | `kapanis/kolon` birleşmesi (89.3) | kolon |
+| `ad793b8` | kod denetiminin sekiz bulgusu (89.2) | bölge, birim, gezgin, geçerlilik |
+| `7fbafbe` | `kapanis/perde` birleşmesi (89.3) | perde |
+| `2ff2067` | `kapanis/aks` birleşmesi (89.3) | aks |
+| `5348a98` | kesin özetli altın kayıt testleri yalnız kayıt platformunda (89.6) | test |
+| `69015d3` | `kapanis/kiris` birleşmesi (89.4) | kiriş |
+| `16e883c` | DWG dönüşüm önbelleği tek başına analizi düşürmez (denetim bulgusu 11) | hata işleme |
+
+### 89.2 Kod denetimi (`git diff e79aceb 33322fc -- pafta tools`; salt okunur yardımcı ajan) ve düzeltmeler
+
+Her bulgu sentetik çizimle yeniden üretildi; `testler/test_denetim_20261211.py` düzeltilmemiş kodda başarısız, düzeltilmişte geçer.
+
+1. Bölge kurucu, kırpılmış iç içe referansın altını alıyordu (önek karşılaştırması uzunlukları karıştırıyordu; süzgeç hiç eşleşmiyordu). Rapor referansı “dışlandı” diyordu. Düzeltildi.
+2. Birim kanıtı, görünür etiketli (ATTRIB) her blokta `AttributeError` ile çöküyordu (gezgin `turler` süzgecine rağmen etiket yaprağı veriyordu). Birim yalnız tarama ölçer; gezgin istenmeyen etiketi üretmez.
+3. GUI'nin paylaşılan belgesinde görünmez nesneler ayrılıp geri konmuyordu: aynı dosyanın ikinci analizi `GORUNMEZ_NESNE_DISLANDI` bulgusunu vermiyordu. Analiz kapanırken nesneler özgün sıralarına geri konur.
+4. Geçerlilik kuralı ince içeriği (1e-7 genişlikte, 500 boyunda çizgi; ulusal ızgara koordinatında birim yerleşim) `COZUNURLUK_ALTI` sayıp referansı dışlıyordu. Kural artık içeriğin kendi en büyük boyutunun 2^-12'sinden ince yönü yön saymaz (ölçek ve birimden bağımsız, sabit eşik yok). Bir sentetik beklenti (`(0, 0, 0.2, 1e-9)` kutusu 1e9'da) bu yanlış dışlamayı doğru sayıyordu; gerekçesiyle değiştirildi.
+5. Gezginin hiç açamadığı üst düzey referans (tanımsız blok, sınırı aşan dizi) bölgede kayıtsız boş blok oluyordu: artık `insert_acilamadi_<neden>` kaydı düşer, küme mürekkebi referansın kutusundan alınır.
+6. Ortak açılımın yaprak bütçesi ve hücre sınırı yoktu (1000×1000 dizi 10,8 s, kesilemez). Bütçe ve sınır bağlandı; aşım `butce_asildi` ile bildirilir.
+7. Blok içerik kutusu yazı yüksekliğini hiç okumuyordu (TEXT'e `char_height` sorulunca hata, geniş `except` yutuyordu): yalnız yazılı blok nokta kutusu alıyor, çözünürlük kuralından kaçıyordu. Düzeltildi; aks altın kaydının 17. dilimi bu yüzden yeniden yazıldı (1e-7 ölçekli, 4e8'deki yalnız yazılı/SPLINE'lı blok artık öbür bloklar gibi reddedilir; aday −2, bulgu −1).
+8. Değişen blok tanımı için önbellekteki kutu yeniden okunmuyordu. Tanımın nesne sayısı kayda girdi.
+9. Döngü denetimi blok adının büyük/küçük harfine duyarlıydı. Düzeltildi.
+11. DWG dönüşüm önbelleği (isteğe bağlı): kaynağın özeti alınamazsa ham `OSError`; Windows'ta geçici klasör silinemezse hata. Düzeltildi (`16e883c`).
+
+Düzeltilmeyen düşük önem: (10) iç içe etiketlerin bazı atlanma durumları izlenebilirlik kaydı almıyor; (12) ezdxf C uzantısı yoksa saf Python matris sınıfı kullanılır ve son bit platforma göre değişebilir. Ölü kod adayları (`profil._entity_occurrences_eski`, `geometri.blok_olaylari` önbellek yarısı, `bolge._yapraklari_ac` ikinci açılım yolu, yalnız testlerin kullandığı gezgin biçimleyicileri) silinmedi.
+
+Doğrulanmış sağlam bulunanlar: kaynak belge parmak izi dört politikada ve bütün tüketicilerde değişmedi; yeni kodda gerçek dosya/kişi adı, kişisel yol, e-posta yok; iptal yutan yeni geniş `except` yok; önbellek kimlikleri yeniden kullanılamaz.
+
+### 89.3 Gezgin entegrasyonu (yardımcı ajanlar; her biri ayrı dal, ayrı çalışma ağacı)
+
+- **Kolon** (`kapanis/kolon`): eğik döndürülmüş dairenin kırpma kutusu artık tam kutu (`C ± sqrt(A²+B²)`); altın kayıtta 720 çizimin 2'si değişti, ikisinde de bulgu `KOLON_XCLIP_DISINDA` → `KOLON_XCLIP_KISMEN_BELIRSIZ` (daire eğik sınırın tamamen dışında değil; kolon sayısı değişmedi). Dizi referansları gezginden; 720 dizilik ek kayıt aynı; geçersiz hücre kolon üretmez, `BLOK_SIFIR_OLCEK` ile bildirilir. Blok başına bilgi bir kez okunur: 5.000 referansta 0,55–0,69 → 0,22–0,28 s; olumsuz durum (3.000 farklı blok) +%9–10.
+- **Perde** (`kapanis/perde`): tanımsız blok çökmesi giderildi (`PERDE_INSERT_DONUSUMU_BASARISIZ`, mevcut ileti); altın kayıtta yalnız önceden çöken 15 çizim değişti (testle kanıtlı). Gereksiz geri dönüşler kaldırıldı (ezdxf okuması 1.815 → 53 yerleşim). Kopyasız yaprak: 4.000 referansta düz 1,93 → 1,79 s (gezgin öncesiyle +%0,4), karışık 2,75 → 1,85 s (gezgin öncesinden −%16). Oran bandına dokunulmadı.
+- **Aks** (`kapanis/aks`): iç içe blokta iptal yutulmuyor; dizi hücreleri, eşit olmayan ölçek zinciri, kopya nesneler gezginden (özetler aynı); kendini içeren blok çift sayılıyordu (bir aks çizgisi iki aks), düzeltildi; altın kayıtta 2.160 okumanın 9'u değişti, hepsi döngülü çizim. Koordinat hesabı bilerek eski aritmetikte (birikimli matris 562 okumada son bitte ayrılıyor). 3.000 referansta tüm çizim 1,99 → 1,65 s.
+- **Kiriş blok raporu** (`kapanis/kiris`): tanımsız blok çökmesi giderildi.
+
+Gerçek paftada dizi referansı yok (127 paftada üst düzey MINSERT 0): dizi davranışı yalnız sentetikte doğrulandı.
+
+### 89.4 Kiriş yeniden yapılandırması (§83.5 adım 7) ve hız
+
+Eşleştirme `pafta/kiris_eslestirme.py` modülüne taşındı (kiris.py −1.808 satır); hiçbir altın girdinin çalıştırmadığı 28 ifade için 17 hedefli girdi ve ek kayıt (`tools/kiris_altin_kayit_ek.sha256`); üç yinelenen blok kaldırıldı. Kiriş ajanı kullanım sınırına takılıp commit etmeden durdu; yarım kalan hız işi (kolon merkezleri ızgarası, etiket genişliği dizini) ana oturumda incelenip doğrulandı: 3.000 girdi 0 fark, 17 hedefli 0 fark, temiz commit'ten yazılan 200 büyük senaryoluk yeni kayıt (eşleştirme + bütün kiriş motoru) 400/400 aynı. Yalıtılmış ölçüm (iki tur): G02 61,4/61,7 → 59,6/59,7 s, P073 54,0 → 53,0/53,1 s; rapor aynı, bellek aynı.
+
+### 89.5 Gerçek pafta doğrulaması (salt okunur)
+
+- 127 pafta tam rapor: `7fbafbe`, `2ff2067`, `69015d3` her biri öncekiyle (zincir `0328fa0`'dan) 127/127 bayt eşit.
+- 128 pafta tam mod **v41** (`69015d3`, 6 paralel, 253 s): v40 ile 128/128 aynı; v38 ile tek fark G09 (görünmez nesne bulgusu). Hata yok, kaynak dosyalar değişmedi.
+- G09 görünmez nesne kararı (sahibin koşulu): kaynakta grup 60 = 1 olan tam 526 nesne var, rapor tam bu 526'yı listeler (eksik/fazla 0); 526'sı da çıktıda aynı handle, görünmezlik bayrağı ve geometriyle durur. Tek fark bir WIPEOUT'un öntanımlı katmanının çıktıda açıkça '0' yazılması (geometri değil).
+- Bellek bırakma (`16e883c`, G01 iki analiz tek süreçte): analizden sonra canlı çizim nesnesi 0; RSS turlar arası 769 → 777 MB (ezdxf/fontTools yazı tipi tabloları, büyümüyor).
+
+### 89.6 Platform
+
+Yerel Windows şişesinde (CrossOver, Windows Python 3.12.10 x86-64, ezdxf 1.4.5 C uzantılı; özel veri kopyalanmadı) motor paketi: 3320 passed, 7 skipped; kalan başarısızlıkların hepsi Qt DLL'inin Wine altında yüklenememesi (ortam; gerçek Windows CI'da Qt testleri daha önce geçiyordu). Kök neden ölçüldü: Windows UCRT `sin`/`cos`/`atan2` girdilerin ≈ %4'ünde macOS'tan son bitte farklı (sin 17/399, cos 18/399, atan2 7/399; `hypot`, `radians`, Matrix44 çarpımı aynı). Bu yüzden motor çıktısını bit bit özetleyen yedi altın kayıt testi yalnız kayıt platformunda (macOS arm64) karşılaştırılır (`testler/altin_platformu.py`, gerekçeli atlama). Eski yol ile gezgin yolunu aynı süreçte karşılaştıran testler her platformda koşar ve Windows'ta geçti. Linux (glibc) ve Python 3.11 yerelde denenmedi.
+
+### 89.7 Süre ve bellek (yalıtılmış, dönüşümlü, iki tur; `e79aceb` ↔ `16e883c`)
+
+| Pafta | Analiz eski (s) | Analiz yeni (s) | Değişim | Tepe RSS eski (MB) | Tepe RSS yeni (MB) |
+|---|---|---|---|---|---|
+| G02 | 70,3 / 71,8 | 59,7 / 60,8 | −%15 | 2.085 | 1.855 |
+| G04 | 74,3 / 76,0 | 65,7 / 67,5 | −%11 | 1.780 | 1.830 |
+| P073 | 60,8 / 61,7 | 53,6 / 54,5 | −%12 | 1.730 | 1.730 |
+| G06 | 58,0 / 60,4 | 52,5 / 53,1 | −%11 | 1.689 | 1.467 |
+
+Rapor özetleri turlar arasında aynı; G04'ün eski/yeni özet farkı §87'deki envanter koordinatı son basamak farkıdır. Takas yok. Eski motorun turlar arası oynaması bu kez 2,4 s'ye kadar çıktı. −%50 hedefine ulaşılmadı (sahip: zorunlu değil). Bellek: G02 −230 MB, G06 −222 MB, G04 +50 MB, P073 aynı.
+
+### 89.8 Sahip kararı bekleyen yeni durumlar
+
+- Perde: ezdxf'in parçaladığı iç içe referansın (eğik extrüzyon + eşit olmayan ölçek) parçaları üst referansın katmanını alıyor; ayna durumda iç referans sessiz düşüyor. Katı `xfail` ile kayıtlı; düzeltme tespit davranışını değiştirir.
+- Kolon: ilk hücresi geçersiz dizinin geçerli hücreleri hâlâ bütünüyle reddediliyor.
+- Gezgin istekleri (yeni özellik sayıldı, yapılmadı): `Atlanan` olayında beklenen/beklenmeyen hata ayrımı; kopya referansın kendi handle'ı.
+
+### 89.9 Gerçekten kalan sürüm engelleri
+
+1. Deney dalı hiç CI'da koşmadı. Ubuntu 3.11/3.14, Windows, macOS işleri ve paket iş akışları için dalın `main` dışı bir uzak dala gönderilmesi gerekir: sahibin onayı.
+2. Sahip doğrulamaları: 730 adaylık manuel değerlendirme, H01 çift işaretler, SCA-004 (G01 üç aday), 5,994–5,999 oran bandı (mühendis geri bildirimi), 89.8'deki iki yeni karar.
+3. Ölçek kuralı farkı: deney dalı yayımlanan betadan farklı ölçek kuralı taşır (sahibin §69 kararı: önceki deney kuralı + kimlik şartı). `main`'deki README “Known limitations” metni yayımlanan motoru anlatır; birleşmede güncellenmesi gerekir.
+4. Gerçek Windows masaüstünde arayüz (küçük pencere, tema, DPI) hâlâ denenmedi; imza yok (Windows Authenticode yok, macOS yalnız ad-hoc, notarize değil).
+
+### 89.10 CI doğrulama planı (onayla)
+
+1. Gönderim öncesi: `gizlilik_tara.py <ağaç> origin/main` (bu uçta: iki bilinen kısaltma, bir yanlış alarm (genel bir fonksiyon adı); commit e-postası `main`'dekiyle aynı), `git diff --name-only origin/main..` içinde `dogrulama/`, `test_verileri/`, çizim veya görsel dosyası yok (bu uçta 0).
+2. Dalı `main` dışı bir adla gönder (`deney/ortak-geometri`); `testler.yml` dört işte koşar. Beklenen: macOS'ta yedi altın kayıt testi koşar, Linux/Windows'ta gerekçeli atlanır; Qt testleri offscreen koşar. Python 3.11'de yeni kodun sürüm uyumu ilk kez sınanır.
+3. `paket.yml` ve `windows-release.yml` iş akışlarını aynı dalda elle tetikle (paket + duman testleri; yayın adımı yok).
+4. Yeşil olursa `main`'e birleştirme ayrı onaydır: önce README/belge çakışmaları, sonra 128 pafta tam mod ile `main` sonrası kayıt (v42).
+
