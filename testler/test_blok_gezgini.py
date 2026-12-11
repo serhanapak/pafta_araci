@@ -278,3 +278,34 @@ def test_yan_yana_kanitli_iki_hatada_ikisi_de_dogru():
     yeni = [(*_cizgi(y), y.katman) for y in modelspace_yapraklari(doc)]
     assert _esit_kumeler(yeni, dogru) and _esit_kumeler(_eski_cizgiler(doc)[0], dogru)
     assert [y.tekduze for y in modelspace_yapraklari(doc)] == [False]
+
+
+def test_dizi_hucre_matrisleri_ezdxf_ile_bit_bit_ayni():
+    """Cells, their order and their floats are ezdxf's own (``multi_insert``), also for a block
+    base point off the origin, tilted extrusions, zero spacings and negative zeros."""
+    import random
+    from pafta.blok_gezgini import hucre_matrisleri
+    rng = random.Random(88001)
+    for _ in range(400):
+        doc = ezdxf.new()
+        doc.blocks.new("B", base_point=(rng.choice((0, 3.3, -7.1)), rng.choice((0, 1e3 / 3)), 0)).add_line((0, 0), (1, 0))
+        ref = doc.modelspace().add_blockref("B", (rng.choice((0.0, -0.0, 1e5 / 7, -123.456)), rng.uniform(-1e4, 1e4)), dxfattribs={
+            "rotation": rng.choice((0, 17, 30, 90, 137.5, 270)), "xscale": rng.choice((1, -1, 0.3, 100)),
+            "yscale": rng.choice((1, 0.3, 2.5)), "zscale": rng.choice((1, -1)),
+            "extrusion": rng.choice(((0, 0, 1), (0, 0, -1), (0.3, 0.1, 0.9))),
+            "row_count": rng.choice((0, 1, 2, 3)), "column_count": rng.choice((1, 2, 4)),
+            "row_spacing": rng.choice((0, 300, 1e3 / 7)), "column_spacing": rng.choice((0, 500, -250.5))})
+        beklenen = [tuple(h.matrix44()) for h in ref.multi_insert()] if ref.mcount > 1 else [tuple(ref.matrix44())]
+        bulunan = hucre_matrisleri(ref)
+        assert [tuple(m) for _h, m in bulunan] == beklenen
+        assert [math.copysign(1, v) for _h, m in bulunan for v in m] == [math.copysign(1, v) for m in beklenen for v in m]
+        assert (bulunan[0][0] is None) == (ref.mcount <= 1) if bulunan else ref.mcount > 1
+
+
+def test_esit_olmayan_olcekte_parcasi_olmayan_yayli_cizgi_bildirilir():
+    doc = ezdxf.new()
+    b = doc.blocks.new("B")
+    tek = b.add_lwpolyline([(0, 0, 0, 0, 1.0)])
+    doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"xscale": 2, "yscale": 3})
+    olaylar = list(modelspace_yapraklari(doc))
+    assert [(type(o).__name__, o.tur, o.kaynak_handle) for o in olaylar] == [("Atlanan", "LWPOLYLINE", tek.dxf.handle)]

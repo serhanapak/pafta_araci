@@ -112,32 +112,40 @@ def matris_ozeti(m: Matrix44, pay: float = 1e-9):
 def hucre_matrisleri(ref, politika: Politika = VARSAYILAN):
     """[(placement, matrix)] of one reference; several entries only for a MINSERT.
 
-    The cell offset is (column * spacing, row * spacing) in the reference's
-    OCS, rotated by the reference's rotation and NOT scaled by its scale
-    factors (DXF reference; ezdxf ``Insert.multi_insert`` uses the same rule).
-    Cells that coincide because a spacing is zero are given once.
-    Returns None when the grid is larger than the policy allows.
+    Exactly ezdxf's own reading, so that every consumer sees the same cells
+    with the same floats as ``Insert.multi_insert()``: a reference is an array
+    only when ``Insert.mcount > 1`` (a count whose spacing is zero is one); the
+    cell offset is (column * spacing, row * spacing) in the reference's OCS,
+    rotated by the reference's rotation and NOT scaled; it is added to the
+    insertion point before the base point is taken off; cells that coincide
+    are given once. Returns None when the grid is larger than the policy
+    allows, and an empty list for counts that describe no cell at all.
     """
     m = ref.matrix44()
     dxf = ref.dxf
-    satir, sutun = int(dxf.get("row_count", 1) or 1), int(dxf.get("column_count", 1) or 1)
-    if satir <= 1 and sutun <= 1:
+    if ref.mcount <= 1:
         return [(None, m)]
+    satir, sutun = int(dxf.row_count), int(dxf.column_count)
     if satir * sutun > politika.azami_hucre:
         return None
     ocs = ref.ocs()
-    donme = float(dxf.get("rotation", 0.0) or 0.0)
-    rs, cs = float(dxf.get("row_spacing", 0.0) or 0.0), float(dxf.get("column_spacing", 0.0) or 0.0)
+    donme = dxf.rotation
+    rs, cs = dxf.row_spacing, dxf.column_spacing
+    nokta = Vec3(dxf.get("insert", (0, 0, 0)))
+    blok = ref.block()
+    taban = m.transform_direction(blok.block.dxf.base_point) if blok is not None else Vec3()
     hucreler, gorulen = [], set()
-    for r in range(max(satir, 1)):
-        for c in range(max(sutun, 1)):
+    for r in range(satir):
+        for c in range(sutun):
             oteleme = Vec3(c * cs, r * rs)
             if oteleme in gorulen:
                 continue
             gorulen.add(oteleme)
             if donme:
                 oteleme = oteleme.rotate_deg(donme)
-            hucreler.append(((r + 1, c + 1), m @ Matrix44.translate(*ocs.to_wcs(oteleme))))
+            hm = m.copy()
+            hm.set_row(3, (ocs.to_wcs(nokta + oteleme) - taban).xyz)
+            hucreler.append(((r + 1, c + 1), hm))
     return hucreler
 
 
@@ -283,10 +291,15 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     if hucreler is None:
         yield atla("minsert_izgarasi_cok_buyuk")
         return
+    if not hucreler:
+        yield atla("donusum_desteklenmiyor")      # counts that describe no cell: reported, never silent
+        return
     yeni_zincir = (*zincir, kimlik)
     icerik = blok_icerik_kutusu(blok)
     for hucre, yerel in hucreler:
-        m = yerel @ ust_matris
+        # At the top level the reference's own matrix is used as it is: a
+        # product with the identity would turn its negative zeros positive.
+        m = yerel if ust_matris is BIRIM else yerel @ ust_matris
         tekduze, aynali, kullanilir = matris_ozeti(m, politika.tekduzelik_payi)
         yol = (*yerlesim, hucre)
         # One rule at every level, on the ACCUMULATED matrix (pafta.donusum).
@@ -360,6 +373,10 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 try:
                     parcalar = list(cocuk.virtual_entities())
                 except Exception:  # noqa: BLE001
+                    yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
+                    continue
+                if not parcalar:
+                    # e.g. a single bulged vertex: no piece at all. Reported, never lost silently.
                     yield Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk)
                     continue
                 for parca in parcalar:
