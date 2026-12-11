@@ -1,6 +1,6 @@
 """One block walker for every consumer (docs sections 82.2 and 83.3).
 
-NOT CONNECTED to the engines yet: it is developed and checked side by side with
+connected to the engines (2026-12-11): it is developed and checked side by side with
 the existing expansion code (``pafta.bolge._yapraklari_ac``).
 
 Why a new walker: the existing code lets ezdxf transform nested INSERT entities
@@ -197,7 +197,7 @@ def _butceli(olaylar, politika, ref=None):
             if kalan < 0:
                 yield Atlanan("INSERT" if ref is not None else "MODEL", "butce_asildi",
                               str(ref.dxf.get("layer", "0")) if ref is not None else "",
-                              _handle(ref) if ref is not None else "", (), ())
+                              _handle(ref) if ref is not None else "", (), (), ref)
                 return
         yield olay
 
@@ -252,7 +252,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     if politika.gorunmezleri_atla and int(ref.dxf.get("invisible", 0) or 0):
         yield atla("gorunmez")
         return
-    if derinlik > politika.azami_derinlik or ad in ad_yigini:
+    if derinlik > politika.azami_derinlik or ad.casefold() in ad_yigini:
         yield atla("dongu_veya_derinlik")
         return
     if not _olcek_sonlu(ref):
@@ -306,15 +306,16 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         if not kullanilir or donusum_durumu(m, icerik) != GECERLI:
             yield Atlanan("INSERT", "olcek_gecersiz", katman, kimlik, zincir, yol, ref)
             continue
-        yield from _etiketler(ref, hucre, yerel, hucreler[0][1], ust_matris, katman, yeni_zincir, yol,
-                              tekduze, aynali, politika)
+        if politika.turler is None or "ATTRIB" in politika.turler:
+            yield from _etiketler(ref, hucre, yerel, hucreler[0][1], ust_matris, katman, yeni_zincir, yol,
+                                  tekduze, aynali, politika)
         for cocuk in blok:
             tur = cocuk.dxftype()
             cocuk_katmani = str(cocuk.dxf.get("layer", "0"))
             if cocuk_katmani == "0":
                 cocuk_katmani = katman
             if tur == "INSERT":
-                yield from _referans(cocuk, cocuk_katmani, m, yeni_zincir, yol, (*ad_yigini, ad),
+                yield from _referans(cocuk, cocuk_katmani, m, yeni_zincir, yol, (*ad_yigini, ad.casefold()),
                                      derinlik + 1, politika, kirpmalar)
                 continue
             if politika.turler is not None and tur not in politika.turler:
@@ -447,7 +448,8 @@ def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, te
 
 # Everything is read and labelled (clip class on the leaf, references reported);
 # each consumer applies its own rule to the same events. Depth as in the region builder.
-ORTAK = Politika(azami_derinlik=15, gorunmezleri_atla=False, kirpilmisi_atla=False, referanslari_bildir=True)
+ORTAK = Politika(azami_derinlik=15, gorunmezleri_atla=False, kirpilmisi_atla=False, referanslari_bildir=True,
+                 azami_hucre=250_000, azami_yaprak=5_000_000)   # one reference; more is reported, never silent
 
 
 def ortak_olaylar(ref, geo=None):
@@ -456,10 +458,10 @@ def ortak_olaylar(ref, geo=None):
     they edit: nothing in the list is ever changed)."""
     katman = str(ref.dxf.get("layer", "0"))
     if geo is None or ref.is_virtual:
-        return list(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK))
+        return list(_butceli(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK), ORTAK, ref))
     kayit = geo.gezgin.get(id(ref))
     if kayit is None or kayit[0] is not ref:
-        olaylar = list(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK))
+        olaylar = list(_butceli(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK), ORTAK, ref))
         kayit = geo.gezgin[id(ref)] = (ref, olaylar)
         geo.canli.update(id(o.nesne) for o in olaylar if isinstance(o, Yaprak))
     return kayit[1]

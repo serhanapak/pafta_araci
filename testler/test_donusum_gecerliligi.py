@@ -132,7 +132,53 @@ def test_kaynakta_gurultu_duzeyindeki_yayilim_yon_sayilmaz():
     kutu = (0.062343145750824114, 0.062343145750414886, 0.21234314575064783, 0.062343145750464846)
     m = Matrix44.scale(-1, 1, 1) @ Matrix44.z_rotate(math.pi) @ Matrix44.translate(1789.423, 634.742, 0)
     assert donusum_durumu(m, kutu) == GECERLI
-    # a spread that IS resolvable in the block's own coordinates still has to survive
-    assert donusum_durumu(Matrix44.translate(1e9, 0, 0), (0.0, 0.0, 0.2, 1e-9)) == COZUNURLUK_ALTI
+    # A direction the content itself resolves still has to survive: an anisotropic squeeze is refused...
+    assert donusum_durumu(Matrix44.scale(1, 1e-12, 1) @ Matrix44.translate(1e9, 0, 0), (0.0, 0.0, 0.2, 0.1)) == COZUNURLUK_ALTI
+    # ...but content thinner than 2^-12 of its own size is a line there: the identity placement is
+    # valid. (This line read COZUNURLUK_ALTI until the 2026-12-11 audit showed it to be a false
+    # exclusion: the same entity drawn in model space is read.)
+    assert donusum_durumu(Matrix44.translate(1e9, 0, 0), (0.0, 0.0, 0.2, 1e-9)) == GECERLI
     # and the long direction of the noisy content is still judged
     assert donusum_durumu(Matrix44.scale(1e-14, 1e-14, 1) @ Matrix44.translate(1789.0, 0, 0), kutu) == COZUNURLUK_ALTI
+
+
+def test_ince_icerik_buyuk_koordinatta_gecerli_kalir():
+    """Audit 2026-12-11: a nearly vertical line (1e-7 wide, 500 long), identity placement at a
+    national-grid coordinate. The reference is valid; a proportionate tiny scale far away is not."""
+    from ezdxf.math import Matrix44
+    from pafta.donusum import COZUNURLUK_ALTI, GECERLI, donusum_durumu
+
+    kutu = (100.0, 0.0, 100.0000001, 500.0)
+    assert donusum_durumu(Matrix44.translate(4e5, 4e6, 0), kutu) == GECERLI
+    assert donusum_durumu(Matrix44.translate(1e5, 0, 0), (0.0, 0.0, 1e-9, 1.0)) == GECERLI
+    # unchanged: content with real width in both directions that a 1e-7 scale crushes at 4e8
+    kutu = (-796.66, -718.04, 766.64, 2019.47)
+    assert donusum_durumu(Matrix44.scale(1e-7, 1e-7, 1e-7) @ Matrix44.translate(4e8, 3e8, 0), kutu) == COZUNURLUK_ALTI
+
+
+def test_yazi_yuksekligi_icerik_kutusuna_girer():
+    """Audit 2026-12-11: asking a TEXT for "char_height" raised and the height was dropped, so a
+    text-only block had a point box and escaped the resolution rule."""
+    import ezdxf
+    from pafta.donusum import blok_icerik_kutusu
+    doc = ezdxf.new()
+    b = doc.blocks.new("T")
+    b.add_text("S1", dxfattribs={"insert": (0, 0), "height": 5})
+    m = doc.blocks.new("M")
+    m.add_mtext("S2", dxfattribs={"insert": (0, 0), "char_height": 7})
+    a = doc.blocks.new("A")
+    a.add_attdef("AD", (0, 0), dxfattribs={"height": 3})
+    assert blok_icerik_kutusu(b) == (0.0, 0.0, 5.0, 5.0)
+    assert blok_icerik_kutusu(m) == (0.0, 0.0, 7.0, 7.0)
+    assert blok_icerik_kutusu(a) == (0.0, 0.0, 3.0, 3.0)
+
+
+def test_icerik_kutusu_degisen_tanimda_yeniden_okunur():
+    import ezdxf
+    from pafta.donusum import blok_icerik_kutusu
+    doc = ezdxf.new()
+    b = doc.blocks.new("B")
+    b.add_line((0, 0), (1, 0))
+    assert blok_icerik_kutusu(b) == (0.0, 0.0, 1.0, 0.0)
+    b.add_line((0, 0), (100, 100))
+    assert blok_icerik_kutusu(b) == (0.0, 0.0, 100.0, 100.0)

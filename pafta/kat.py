@@ -1546,6 +1546,15 @@ class KatPaftasi:
     def close(self):
         """Release the private temporary DXF created for a DWG input and this analysis's caches."""
         getattr(self, "_onbellek", {}).clear()
+        # The hidden entities go back where they were: the document may be the
+        # caller's (the GUI's display copy) and must be left as it was found,
+        # so that a second analysis of it sees and reports the same entities.
+        kayit = getattr(self, "_gorunmezler", None)
+        if kayit:
+            try:
+                kayit.geri_koy()
+            except Exception:  # noqa: BLE001 - closing must not fail; the document is discarded or re-read
+                pass
         if getattr(self, "_dwg_tempdir", None) is not None:
             self._dwg_tempdir.cleanup()
             self._dwg_tempdir = None

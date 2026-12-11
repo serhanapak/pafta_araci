@@ -155,6 +155,13 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
                 from pafta import blok_gezgini as bg
                 from pafta.kirpma import DISARIDA
                 for olay in bg.ortak_olaylar(e, geo):
+                    if isinstance(olay, bg.Atlanan) and not olay.yerlesim and olay.neden != "blok_tanimi_yok":
+                        # the reference was not opened (grid above the limit, leaf
+                        # budget): its ink is not lost, it is taken as one box
+                        b = _kutu_al(e, cache, geo)
+                        if b.has_data:
+                            yield from _kutu_parcalari(b)
+                        continue
                     if not isinstance(olay, bg.Yaprak) or olay.tur in ("ATTRIB", "ATTDEF"):
                         continue
                     butce[0] -= 1

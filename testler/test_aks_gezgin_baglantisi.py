@@ -287,7 +287,8 @@ ALTIN = [
     "8ff178bd89a9753b73a62272ac44c6b3213dec3e4ce70bb1351045e335294592",
     "8d3d2376f84becaa25aa0cfc2670fe39d9d42281cf434ff7d5c5d6a2976e20c1",
     "6cb9e92cdfe652eb1f9bad88114fe6c52f9f6b736d0ef14c31c8147524b42544",
-    "4ac140cec789bb5744d2dc5214921478ab7df224bf688ffd365ae08a976bc4f8",
+    "bae1bde8aab430033e3f9180ec2eeafed39f68777c1b2c8d6a26a7198bc6ee9a",  # re-recorded 2026-12-11: text height now enters the block content box (audit finding 7);
+    # drawing 342 holds a 1e-7 reference at (4e8, 3e8) to a SPLINE+TEXT block, now refused like every other such reference
     "f8e1caabae8addfe9e93d8e2d4c955a4dcf259541c499839d502c39e7648d394",
     "41b538d2cc1606577b35a033112e3dc673d4ee2c356abcc0426e90d260e3ee54",
     "be9986865ecdcfb15739dc5d5b88a21c164cfa832dfd3ed8a961e96348e28d09",
@@ -295,7 +296,7 @@ ALTIN = [
     "cd50c962904f01bee6f31cce49ee32946c3ede4617219aa1127e6555fb530094",
     "90e3a1075bb2297acbca5dd05a5c2b74ab8c0fb9904d07926f0a7e6bc49cd62f",
 ]
-ALTIN_SAYAC = {'aks': 3864, 'adli_aks': 946, 'aday': 11805, 'bulgu': 13578, 'hata': 0, 'bos': 67}
+ALTIN_SAYAC = {'aks': 3864, 'adli_aks': 946, 'aday': 11803, 'bulgu': 13577, 'hata': 0, 'bos': 67}  # was aday 11805, bulgu 13578 (see slice 17)
 
 
 def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():

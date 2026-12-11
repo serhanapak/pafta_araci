@@ -35,6 +35,7 @@ class GorunmezKaydi:
         self.sayim = Counter()      # dxftype -> count (never truncated)
         self._ayrilan = []          # (container, entity); container is a layout or an INSERT (for ATTRIB)
         self._ayrik = False
+        self._siralar = []          # original index of each entity in its container
 
     def __bool__(self):
         return bool(self._ayrilan)
@@ -59,8 +60,9 @@ class GorunmezKaydi:
     def geri_koy(self):
         if not self._ayrik:
             return
-        for kap, entity in self._ayrilan:
-            _ekle(kap, entity)
+        # in the order they were taken out: each lands on its original index
+        for (kap, entity), sira in zip(self._ayrilan, self._siralar):
+            _ekle(kap, entity, sira)
         self._ayrik = False
 
     def ozet(self) -> dict:
@@ -76,12 +78,21 @@ def _cikar(kap, entity):
         kap.unlink_entity(entity)
 
 
-def _ekle(kap, entity):
+def _ekle(kap, entity, sira=None):
+    """Link ``entity`` back, at its original position when that is known."""
     if kap.dxftype() == "INSERT" if hasattr(kap, "dxftype") else False:
         if entity not in kap.attribs:
-            kap.attribs.append(entity)
-    else:
-        kap.add_entity(entity)
+            kap.attribs.insert(len(kap.attribs) if sira is None else min(sira, len(kap.attribs)), entity)
+        return
+    kap.add_entity(entity)
+    if sira is None:
+        return
+    try:
+        liste = kap.entity_space.entities
+        if liste and liste[-1] is entity and sira < len(liste) - 1:
+            liste.insert(sira, liste.pop())
+    except (AttributeError, TypeError):   # an entity space without a plain list: appended, as before
+        pass
 
 
 def gorunmezleri_ayir(doc) -> GorunmezKaydi:
@@ -96,15 +107,17 @@ def gorunmezleri_ayir(doc) -> GorunmezKaydi:
             continue
         yerler.append((f"BLOK:{blok.name}", blok))
     for yer, layout in yerler:
-        for entity in list(layout):
+        for sira, entity in enumerate(list(layout)):
             if _gorunmez_mi(entity):
                 kayit._kaydet(entity, yer)
                 kayit._ayrilan.append((layout, entity))
+                kayit._siralar.append(sira)
                 continue
             if entity.dxftype() == "INSERT":
-                for attrib in list(getattr(entity, "attribs", ()) or ()):
+                for etiket_sirasi, attrib in enumerate(list(getattr(entity, "attribs", ()) or ())):
                     if _gorunmez_mi(attrib):
                         kayit._kaydet(attrib, yer)
                         kayit._ayrilan.append((entity, attrib))
+                        kayit._siralar.append(etiket_sirasi)
     kayit.ayir()
     return kayit

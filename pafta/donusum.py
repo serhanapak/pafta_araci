@@ -67,7 +67,9 @@ def _icerik_noktalari(entity, kutu):
         p = dxf.get("location" if tur == "POINT" else "insert")
         if p is not None:
             _nokta_ekle(kutu, p.x, p.y)
-            h = float(dxf.get("height", dxf.get("char_height", 0.0)) or 0.0) if tur != "INSERT" else 0.0
+            # (asking a TEXT for "char_height" raises: each type has its own attribute)
+            h = (float(dxf.get("char_height" if tur == "MTEXT" else "height", 0.0) or 0.0)
+                 if tur in ("TEXT", "MTEXT", "ATTDEF") else 0.0)
             if h:
                 _nokta_ekle(kutu, p.x + h, p.y + h)
     elif tur == "HATCH":
@@ -105,11 +107,11 @@ def blok_icerik_kutusu(blok):
     depo = yuva("donusum.icerik_kutusu", None)
     if depo is None:
         kayit = _ZAYIF_KUTULAR.al(blok)
-        if kayit is not None:
+        if kayit is not None and kayit[1] == len(blok):     # a definition that changed is read again
             return kayit[0]
     else:
         kayit = depo.get(id(blok))
-        if kayit is not None and kayit[0] is blok:
+        if kayit is not None and kayit[0] is blok and kayit[2] == len(blok):
             return kayit[1]
     kutu = [math.inf, math.inf, -math.inf, -math.inf]
     try:
@@ -122,11 +124,11 @@ def blok_icerik_kutusu(blok):
         kutu = None
     sonuc = tuple(kutu) if kutu is not None and all(math.isfinite(v) for v in kutu) else None
     if depo is None:
-        _ZAYIF_KUTULAR.koy(blok, (sonuc,))
+        _ZAYIF_KUTULAR.koy(blok, (sonuc, len(blok)))
         return sonuc
     if len(depo) > 4096:
         depo.clear()
-    depo[id(blok)] = (blok, sonuc)
+    depo[id(blok)] = (blok, sonuc, len(blok))
     return sonuc
 
 
@@ -168,10 +170,36 @@ def donusum_durumu(m: Matrix44, kutu=None, *, bit: int = COZUNURLUK_BIT, ek_buyu
     # noise, not a direction: child references on one line were stored with a
     # 5e-14 spread at 0.2 on a real sheet, and 125 valid references were
     # excluded because that "height" did not survive at x = 1789.
-    kaynak_esik = math.ldexp(math.ulp(max(abs(x0), abs(y0), abs(x1), abs(y1))), bit)
+    # A direction counts only if the content itself resolves it: wider than the
+    # rounding margin of its own coordinates AND wider than 2^-bit of its own
+    # largest extent. Below that the content is a line (or a point) in that
+    # direction before any placement; losing it at a large WCS coordinate is
+    # what happens to any thin entity there, not a sign of an unusable
+    # transform. (Real sheet: child references on one line with a 5e-14
+    # spread; audit 2026-12-11: a nearly vertical line, 1e-7 wide and 500
+    # long, placed with the identity at (4e5, 4e6) excluded the reference.)
+    # The rule only looks at the content's own proportions: it does not depend
+    # on the drawing unit or on the reference's scale.
+    en_buyuk = max(x1 - x0, y1 - y0)
+    kaynak_esik = max(math.ldexp(math.ulp(max(abs(x0), abs(y0), abs(x1), abs(y1))), bit),
+                      math.ldexp(en_buyuk, -bit))
     if ((x1 - x0 > kaynak_esik and (x1 - x0) * lx <= esik)
             or (y1 - y0 > kaynak_esik and (y1 - y0) * ly <= esik)):
         return COZUNURLUK_ALTI
+    return GECERLI
+    kalan = [ext * l > esik for ext, l in yonler]
+    # The whole content collapses: nothing of it can be told apart any more.
+    if not any(kalan):
+        return COZUNURLUK_ALTI
+    # One direction is lost. That is the TRANSFORM's doing only when the same
+    # extent would have survived under the other axis's scale (an anisotropic
+    # squeeze). A content that is merely thin (a nearly vertical line, 1e-7
+    # wide) loses its thinness at any large coordinate under a plain placement:
+    # the reference is valid, and was wrongly excluded before (audit 2026-12-11).
+    buyuk = max(lx, ly)
+    for (ext, l), kaldi in zip(yonler, kalan):
+        if not kaldi and ext * buyuk > esik:
+            return COZUNURLUK_ALTI
     return GECERLI
 
 

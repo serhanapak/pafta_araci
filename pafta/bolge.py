@@ -211,7 +211,14 @@ def _hucrelere_ayir(entity, geo):
     for olay in bg.ortak_olaylar(entity, geo):
         if olay.yerlesim:
             hucreler.setdefault(olay.yerlesim[0], []).append(olay)
+        elif isinstance(olay, bg.Atlanan):
+            # The walker did not open the reference at all (no definition, a
+            # grid above the limit, an unreadable transform, the leaf budget).
+            hucreler.setdefault(_ACILMADI, []).append(olay)
     return hucreler
+
+
+_ACILMADI = "acilmadi"
 
 
 def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontrol):
@@ -227,7 +234,7 @@ def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontro
     for sira, olay in enumerate(olaylar):
         if sira % 64 == 0:
             _iptal_kontrol_et(iptal_kontrol)
-        if kapali and any(olay.zincir[:len(z)] == z and olay.yerlesim[:len(z)] == y for z, y in kapali):
+        if kapali and any(olay.zincir[:len(z)] == z and olay.yerlesim[:len(y)] == y for z, y in kapali):
             continue
         zincir = olay.zincir[1:]
         if isinstance(olay, bg.Kap):
@@ -781,6 +788,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 # with the inventory and the clustering through the source table.
                 if hucre_olaylari is None:
                     hucre_olaylari = _hucrelere_ayir(entity, geo)
+                    for olay in hucre_olaylari.get(_ACILMADI, ()):
+                        # never an empty block without a record
+                        discard(entity, "insert_acilamadi_" + olay.neden, entity, placement)
                 leaves = []
                 attributes = []
                 _gezgin_hucresi(hucre_olaylari.get((row, col) if row is not None else None, ()), leaves, attributes,

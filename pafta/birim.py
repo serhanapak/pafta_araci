@@ -283,7 +283,8 @@ def _birim_kanitlari(msp, katmanlar=None):
     # evidence of the drawing unit.
     for ins in msp.query("INSERT"):
         for olay in _bg.blok_yapraklari(ins, _BLOK_TARAMASI):
-            if not isinstance(olay, _bg.Yaprak) or (kat is not None and olay.katman.upper() not in kat):
+            if (not isinstance(olay, _bg.Yaprak) or olay.tur != "HATCH"
+                    or (kat is not None and olay.katman.upper() not in kat)):
                 continue
             if olay.kirpma is not None and olay.kirpma != kirpma.ICERIDE:
                 continue
