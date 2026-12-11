@@ -14,6 +14,11 @@ UNMODIFIED reader (commit 2971586, a detached worktree) with
 
     PYTHONPATH=<reference tree> python testler/test_aks_gezgin_baglantisi.py
 
+``ALTIN_EK`` is the same record for a second set of drawings (block base
+points off the origin, tilted extrusions, arrays at every nesting level),
+written the same way by the reader of commit d57413d, before array cells and
+unequal scale factors were read through the walker.
+
 Synthetic drawings only: agreement here is not accuracy on real sheets. The
 digests depend on the platform's ``math`` library.
 """
@@ -201,6 +206,36 @@ def _cizim(rng):
     return doc
 
 
+EK_ADET, EK_TOHUM = 240, 86203
+EGIK = ((0.0, 0.6, 0.8), (0.3, 0.1, 0.9), (0.0, 0.0, -1.0), (-0.48, 0.0, 0.8772684879784524))
+
+
+def _ek_cizim(rng):
+    """A drawing of ``_cizim`` with what ezdxf's array expansion and the walker's cell
+    matrices must agree on: block base points off the origin, tilted extrusions and many
+    more arrays (negative and zero spacings, one-cell counts) at every nesting level."""
+    doc = _cizim(rng)
+    for blok in doc.blocks:
+        if blok.name.startswith("*"):
+            continue
+        if rng.random() < 0.45:
+            blok.block.dxf.base_point = (rng.choice((0.0, 3.3, -250.0, 1e3 / 3)), rng.choice((0.0, -7.1, 400.0)), 0.0)
+    yerler = [doc.modelspace()] + [b for b in doc.blocks if not b.name.startswith("*")]
+    for yer in yerler:
+        for ref in yer.query("INSERT"):
+            zar = rng.random()
+            if zar < 0.45:
+                ref.dxf.column_count = rng.choice((1, 2, 2, 3))
+                ref.dxf.row_count = rng.choice((1, 1, 2, 3))
+                ref.dxf.column_spacing = rng.choice((0.0, 3000.0, -2500.5, 1e4 / 7))
+                ref.dxf.row_spacing = rng.choice((0.0, 4000.0, -1e4 / 3))
+            if rng.random() < 0.25:
+                ref.dxf.extrusion = rng.choice(EGIK)
+            if rng.random() < 0.15:
+                ref.dxf.insert = (rng.choice((0.0, -0.0, 1e5 / 7)), rng.uniform(-3000, 3000), rng.choice((0.0, 0.0, 120.0)))
+    return doc
+
+
 def _duz(deger):
     if isinstance(deger, float):
         return (deger + 0.0).hex() if math.isfinite(deger) else repr(deger)
@@ -245,14 +280,14 @@ def _sonuc(doc, okumalar):
     return kayitlar
 
 
-def _ozetler():
-    rng = random.Random(TOHUM)
+def _ozetler(tohum=TOHUM, adet=ADET, cizim=_cizim):
+    rng = random.Random(tohum)
     ozetler = []
     sayac = {"aks": 0, "adli_aks": 0, "aday": 0, "bulgu": 0, "hata": 0, "bos": 0}
-    for _ in range(ADET // DILIM):
+    for _ in range(adet // DILIM):
         h = hashlib.sha256()
         for _ in range(DILIM):
-            doc = _cizim(rng)
+            doc = cizim(rng)
             kayitlar = _sonuc(doc, _okumalar(rng))
             for kayit in kayitlar:
                 if kayit is None:
@@ -298,11 +333,38 @@ ALTIN = [
 ALTIN_SAYAC = {'aks': 3864, 'adli_aks': 946, 'aday': 11805, 'bulgu': 13578, 'hata': 0, 'bos': 67}
 
 
+# Base points off the origin, tilted extrusions, arrays at every level: written by the
+# reader of commit d57413d (arrays still expanded by ezdxf ``multi_insert``).
+ALTIN_EK = [
+    "3261f5701baf456e63b26983ac8984260e51639fb20b4104964992d83021c5b8",
+    "bbb06c605b23cb139330b5314dfbd8732552ab5b7aad9277ee862bfce5b07981",
+    "f3c3a77731bed6f7a50fd1485bf561beb227e3bf3a49530684c08d373e002aac",
+    "efb6895083c3637ecfaaa44ac99547a0d8ef1804f48a61001c45bb4b1feb74d5",
+    "f824b39553aa862ecd7ce1eeb594fcf5e03a488982a475e35f2c43c31125a481",
+    "87b95342f150103f1c4bdf897daf6dca93b9d302fd467f54d8f893d9fbc95239",
+    "019378a43483a66b7bc2091a6f2100ca0c68cd65faf754e361e7f54294c64608",
+    "5cc70c4ef8765679ebebef0b468c2b5744f4af40d2959b5f356ffbd7dedbd64a",
+    "75f1e4f83632e83f2099aeff33db96732299ea648fa4dd7dcb30f5b2b53d3196",
+    "a099a050c801d16560f1073f7d9e65741426d6b5a0936c7961e2ea2c55edc19d",
+    "9041f6ffcc756f13e6534f9cbc5837ecf31efe4754f1d757d815df39c23eb134",
+    "11e54bd4d1b3f689451f8bca6e1ed6a3c1c7beaab1e6c8e2bfd8a7796fccfa64",
+]
+ALTIN_EK_SAYAC = {'aks': 2855, 'adli_aks': 385, 'aday': 10028, 'bulgu': 10606, 'hata': 0, 'bos': 42}
+
+
 def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
     ozetler, sayac = _ozetler()
     assert sayac == ALTIN_SAYAC
     farkli = [i for i, (a, b) in enumerate(zip(ALTIN, ozetler)) if a != b]
     assert len(ozetler) == len(ALTIN) and not farkli, f"slices that differ from the record: {farkli}"
+
+
+def test_ek_cizimlerde_aks_okumasi_kayit_ile_ayni():
+    """Non-zero block base points, tilted extrusions and arrays at every nesting level."""
+    ozetler, sayac = _ozetler(EK_TOHUM, EK_ADET, _ek_cizim)
+    assert sayac == ALTIN_EK_SAYAC
+    farkli = [i for i, (a, b) in enumerate(zip(ALTIN_EK, ozetler)) if a != b]
+    assert len(ozetler) == len(ALTIN_EK) and not farkli, f"slices that differ from the record: {farkli}"
 
 
 class _GezginVekili:
@@ -365,7 +427,10 @@ def test_ic_ice_dizi_referansinda_zincir_yerlesim_ve_katman_devri(monkeypatch):
     assert vekil.okunan == 1
 
 
-def test_esit_olmayan_olcek_ve_gecersiz_ic_referans_okuyucunun_kendi_aciliminda_kalir(monkeypatch):
+def test_esit_olmayan_olcek_ve_gecersiz_ic_referans_gezgin_yolunda_ayni_sonuc(monkeypatch):
+    """Unequal scale factors are read through the walker (its leaves are the definition
+    entities, nothing is transformed). A nested reference the reader refuses is refused by the
+    reader's own rule on the walker path too: same finding, nothing below it read."""
     vekil = _GezginVekili()
     monkeypatch.setattr(aks, "_bg", vekil)
     doc = ezdxf.new("R2010")
@@ -373,18 +438,50 @@ def test_esit_olmayan_olcek_ve_gecersiz_ic_referans_okuyucunun_kendi_aciliminda_
     ic = doc.blocks.new("A").add_blockref("C", (0, 0), dxfattribs={"layer": "AKS"})
     doc.blocks.get("A").add_line((500, 0), (500, 1000), dxfattribs={"layer": "AKS"})
     doc.modelspace().add_blockref("C", (0, 0), dxfattribs={"layer": "AKS", "xscale": 2, "yscale": 3})
-    assert _tek_okuma(doc).dusey_aks_sayisi == 1 and vekil.okunan == 0
+    assert _tek_okuma(doc).dusey_aks_sayisi == 1 and vekil.okunan == 1
     ic.dxf.__dict__["xscale"] = 1e-20
     doc.modelspace().add_blockref("A", (3000, 0), dxfattribs={"layer": "AKS"})
+    vekil.okunan = 0
     sonuc = _tek_okuma(doc)
-    assert vekil.okunan == 0 and sonuc.dusey_aks_sayisi == 2
+    assert vekil.okunan == 2 and sonuc.dusey_aks_sayisi == 2
     assert [b.handle for b in sonuc.bulgular if b.kod == "AKS_NESTED_INSERT_OKUNAMADI"] == [ic.dxf.handle]
+    monkeypatch.setattr(aks, "_bg", _GezginVekili(kapali=True))
+    assert json.dumps(_kayit(sonuc), sort_keys=True) == json.dumps(_kayit(_tek_okuma(doc)), sort_keys=True)
+
+
+def test_esit_olmayan_olcek_zincirinde_gezgin_yolu_ile_kendi_acilimi_ayni(monkeypatch):
+    """Unequal factors at two levels over everything the walker would have to split or replace
+    when it transforms (bulged outlines, also one without any piece, circles, arcs): the reader
+    takes the definition entities, so both ways give the same record."""
+    doc = ezdxf.new("R2010")
+    ic = doc.blocks.new("IC")
+    ic.add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    ic.add_line((0, 0), (800, 600), dxfattribs={"layer": "AKS"})
+    ic.add_lwpolyline([(0, 0, 0, 0, 0.5), (300, 0), (300, 200)], dxfattribs={"layer": "AKS"})
+    ic.add_lwpolyline([(50, 50, 0, 0, 1.0)], dxfattribs={"layer": "AKS"})
+    ic.add_polyline2d([(0, 0, 0.5), (400, 0, 0.0)], format="xyb", dxfattribs={"layer": "AKS"})
+    ic.add_arc((0, 0), 90, 10, 200, dxfattribs={"layer": "AKS"})
+    ic.add_circle((0, -30), 30, dxfattribs={"layer": "AKS"})
+    ic.add_text("A", dxfattribs={"layer": "AKS", "height": 20}).dxf.insert = (-7, -39)
+    dis = doc.blocks.new("DIS")
+    dis.add_line((0, 100), (2000, 100), dxfattribs={"layer": "0"})
+    dis.add_blockref("IC", (300, 0), dxfattribs={"layer": "0", "xscale": 1.5, "yscale": 0.5, "rotation": 90,
+                                                 "column_count": 2, "column_spacing": 700})
+    doc.modelspace().add_blockref("DIS", (1000, 2000), dxfattribs={"layer": "AKS", "xscale": -2, "yscale": 3})
+    acik, kapali = _GezginVekili(), _GezginVekili(kapali=True)
+    monkeypatch.setattr(aks, "_bg", acik)
+    yeni = _kayit(_tek_okuma(doc))
+    monkeypatch.setattr(aks, "_bg", kapali)
+    assert json.dumps(yeni, sort_keys=True) == json.dumps(_kayit(_tek_okuma(doc)), sort_keys=True)
+    assert acik.okunan == 1 and kapali.okunan == 0
+    kodlar = [b[0] for b in yeni["bulgular"]]
+    assert kodlar.count("AKS_GEOMETRISI_TURU_DESTEKLENMIYOR") == 8      # 4 outlines and arcs in each of 2 cells
+    assert len(yeni["kaynak_akslar"]) == 3      # the block's own line and the inner line in two cells
 
 
 def test_kopya_nesnede_kopyanin_kendi_kimligi_ve_geometrisi_okunur(monkeypatch):
-    """A block entity made by copying another one, then moved: the copy is read, not its source."""
-    vekil = _GezginVekili()
-    monkeypatch.setattr(aks, "_bg", vekil)
+    """A block entity made by copying another one, then moved: the copy is read, not its source,
+    through the walker as well (it hands over the entity of the definition)."""
     doc = ezdxf.new("R2010")
     asil = doc.blocks.new("KAYNAK").add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
     kopya = asil.copy()
@@ -392,9 +489,62 @@ def test_kopya_nesnede_kopyanin_kendi_kimligi_ve_geometrisi_okunur(monkeypatch):
     kopya.dxf.start, kopya.dxf.end = (700, 0), (700, 1000)
     assert kopya.source_of_copy is asil
     doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"layer": "AKS"})
+    for vekil, okunan in ((_GezginVekili(), 1), (_GezginVekili(kapali=True), 0)):
+        monkeypatch.setattr(aks, "_bg", vekil)
+        sonuc = _tek_okuma(doc)
+        assert [(a["koordinat"], a["kaynak_handlelar"]) for a in sonuc.kaynak_akslar] == [(700.0, [kopya.dxf.handle])]
+        assert vekil.okunan == okunan
+
+
+def test_kopya_referans_okuyucunun_kendi_aciliminda_kalir(monkeypatch):
+    """A nested reference that is a copy naming its source: the walker identifies it by the
+    source's handle, the reader by its own. It is read by the reader's own expansion."""
+    vekil = _GezginVekili()
+    monkeypatch.setattr(aks, "_bg", vekil)
+    doc = ezdxf.new("R2010")
+    cizgi = doc.blocks.new("C").add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    a = doc.blocks.new("A")
+    asil = a.add_blockref("C", (0, 0), dxfattribs={"layer": "AKS"})
+    kopya = asil.copy()
+    a.add_entity(kopya)
+    kopya.dxf.insert = (900, 0)
+    assert kopya.source_of_copy is asil and kopya.dxf.handle != asil.dxf.handle
+    ust = doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"layer": "AKS"})
     sonuc = _tek_okuma(doc)
-    assert [(a["koordinat"], a["kaynak_handlelar"]) for a in sonuc.kaynak_akslar] == [(700.0, [kopya.dxf.handle])]
+    assert sorted((x["koordinat"], x["insert_zinciri"], x["kaynak_handlelar"]) for x in sonuc.kaynak_akslar) == [
+        (0.0, [ust.dxf.handle, asil.dxf.handle], [cizgi.dxf.handle]),
+        (900.0, [ust.dxf.handle, kopya.dxf.handle], [cizgi.dxf.handle])]
     assert vekil.okunan == 0
+
+
+def test_birikimli_matris_yalniz_yuvarlamada_ayrilir():
+    """Why the reader keeps computing a point level by level (one reference matrix after the
+    other, as it always did) instead of with the matrix the walker accumulates: both are the same
+    transformation, but they round differently, and reports are compared byte by byte."""
+    rng = random.Random(86204)
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("C")
+    ic = doc.blocks.new("B").add_blockref("C", (0, 0))
+    orta = doc.blocks.new("A").add_blockref("B", (0, 0))
+    ust = doc.modelspace().add_blockref("A", (0, 0))
+    farkli = 0
+    for _ in range(500):
+        for ref in (ic, orta, ust):
+            s = rng.choice((1.0, 0.5, 2.0, 10.0))
+            ref.dxf.insert = (rng.uniform(-5000, 5000), rng.uniform(-5000, 5000))
+            ref.dxf.rotation = rng.choice(ACILAR)
+            ref.dxf.xscale, ref.dxf.yscale, ref.dxf.zscale = rng.choice((s, -s)), s * rng.choice((1.0, 1.0, 1.7)), s
+        nokta = (rng.uniform(-2000, 2000), rng.uniform(-2000, 2000), 0.0)
+        yaprak = next(o for o in bg.blok_yapraklari(ust, bg.Politika(kopyasiz=True)) if isinstance(o, bg.Yaprak)) \
+            if len(doc.blocks.get("C")) else None
+        birikimli = ic.matrix44() @ orta.matrix44() @ ust.matrix44()      # what the walker hands over as Yaprak.matris
+        assert yaprak is None or tuple(yaprak.matris) == tuple(birikimli)
+        a = aks._transform_stack_point(nokta, (ust.matrix44(), orta.matrix44(), ic.matrix44()))
+        b = birikimli.transform(nokta)
+        buyukluk = max(abs(v) for v in (*a.xyz, *b.xyz, 5000.0 * 10 * 10))
+        assert max(abs(x - y) for x, y in zip(a.xyz, b.xyz)) <= 1e-12 * buyukluk
+        farkli += a.xyz != b.xyz
+    assert farkli > 50      # not bit-identical: enough to reorder equal axes and flip ties in a report
 
 
 if __name__ == "__main__":
@@ -407,11 +557,20 @@ if __name__ == "__main__":
         print(f'    "{o}",')
     print("]")
     print("ALTIN_SAYAC =", sayac)
+    ozetler, sayac = _ozetler(EK_TOHUM, EK_ADET, _ek_cizim)
+    print("ALTIN_EK = [")
+    for o in ozetler:
+        print(f'    "{o}",')
+    print("]")
+    print("ALTIN_EK_SAYAC =", sayac)
     # what the record covers (not part of the test)
     rng = random.Random(TOHUM)
     kodlar, alanlar = collections.Counter(), collections.Counter()
-    for _ in range(ADET):
-        doc = _cizim(rng)
+    ek_rng = random.Random(EK_TOHUM)
+    for sira in range(ADET + EK_ADET):
+        doc = _cizim(rng) if sira < ADET else _ek_cizim(ek_rng)
+        if sira >= ADET:
+            rng = ek_rng
         for kayit in _sonuc(doc, _okumalar(rng)):
             if kayit and "hata" not in kayit:
                 kodlar.update(b[0] for b in kayit["bulgular"])

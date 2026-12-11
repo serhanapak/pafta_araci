@@ -724,11 +724,14 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 directions.append(angle)
         return {handle for handle, _ in radial} if len(directions) >= 3 else set()
 
-    def nested_reference(e, layer, matrices, context, insert_chain, placement_id, insert_ancestry, open_cell):
+    def nested_reference(e, layer, matrices, context, insert_chain, placement_id, insert_ancestry, open_cell,
+                         cell_matrices=None):
         """Decide whether a reference met inside a layout is opened and hand over its cells.
 
         ``open_cell(index, block, matrices, layer, context, chain, placement, symbol_lines, ancestry)``
-        receives every cell of the reference in order.
+        receives every cell of the reference in order. ``cell_matrices()`` gives
+        the matrix of every cell (the walker's, which are ezdxf's own bit for
+        bit); without it the cells are expanded by ezdxf ``multi_insert``.
         """
         in_region = region_intersects(e, matrices)
         if in_region is False:
@@ -777,11 +780,15 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             if block is None or not all(math.isfinite(value) and abs(value) >= 1e-12
                                         for value in scales):
                 raise ValueError(_m("missing block or invalid scale"))
-            placements = list(e.multi_insert()) if e.mcount > 1 else [e]
-            for placement_index, placement in enumerate(placements):
+            if cell_matrices is None:
+                placements = list(e.multi_insert()) if e.mcount > 1 else [e]
+                cells = (placement.matrix44() for placement in placements)
+            else:
+                cells = cell_matrices()
+            for placement_index, cell_matrix in enumerate(cells):
                 placement_suffix = f"{e.dxf.handle}:{placement_index}"
                 child_placement = f"{placement_id}/{placement_suffix}" if placement_id else placement_suffix
-                open_cell(placement_index, block, tuple(matrices) + (placement.matrix44(),), layer,
+                open_cell(placement_index, block, tuple(matrices) + (cell_matrix,), layer,
                           context, nested_chain, child_placement,
                           balloon_symbol_line_handles(block, layer),
                           insert_ancestry + (block_name,))
@@ -986,31 +993,20 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 continue
             collect_entity(e, typ, layer, matrices, context, insert_chain, placement_id, symbol_line_handles)
 
-    own_entity_blocks = {}
-
-    def own_entities(name):
-        """True when no entity of the block is a copy that still names another
-        entity as its source (the walker would report that entity instead)."""
-        if name not in own_entity_blocks:
-            block = doc.blocks.get(name)
-            own_entity_blocks[name] = block is not None and all(
-                getattr(child, "source_of_copy", None) is None for child in block)
-        return own_entity_blocks[name]
-
     def walker_events(ins):
         """Walker events of one top-level reference, or None when the reader's
         own expansion must read it.
 
         The walker supplies which entities lie under the reference, in drawing
-        order, with their effective layer, reference chain and array cell. It
-        is used only where that is certain to be what ``collect`` would visit:
-        * every reference on every path has equal scale factors (under unequal
-          factors the walker hands over pieces or ellipses instead of the
-          source entity and loses an outline it cannot split);
-        * no block on the path holds copies that still name their source;
+        order, with their effective layer, reference chain and array cell. Its
+        leaves are the definition entities themselves (``kopyasiz``), so the
+        scale factors on the path do not matter: nothing is transformed, split
+        or replaced. It is used only where it visits what ``collect`` would:
+        * no reference on the path is a copy that still names its source (the
+          walker identifies such a reference by the source's handle);
         * the walker opened every reference it met, except clipped ones (its
-          validity and cycle rules are not the ones this reader applies below
-          the top level; where they would decide, ``collect`` decides).
+          validity rules are not the ones this reader applies below the top
+          level; where they would decide, ``collect`` decides).
         """
         if ins.doc is not doc:
             return None
@@ -1019,20 +1015,14 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             for event in _bg.blok_yapraklari(ins, _GEZGIN):
                 events.append(event)
                 if isinstance(event, _bg.Kap):
-                    ref = event.nesne
-                    factors = [abs(float(ref.dxf.get(name, 1.0))) for name in ("xscale", "yscale", "zscale")]
-                    if (not (factors[0] == factors[1] == factors[2])
-                            or event.kaynak_handle != str(ref.dxf.get("handle", ""))
-                            or not own_entities(str(ref.dxf.name))):
+                    if event.kaynak_handle != str(event.nesne.dxf.get("handle", "")):
                         return None
                 elif isinstance(event, _bg.Atlanan):
-                    if event.tur == "INSERT":
-                        if event.neden != "xclip_desteklenmiyor":
-                            return None
-                    elif event.nesne is None:
+                    if event.tur != "INSERT":
+                        if event.tur != "ATTRIB":
+                            return None     # an entity the walker could not hand over: collect reads it
+                    elif event.neden != "xclip_desteklenmiyor":
                         return None
-                elif not event.tekduze:
-                    return None
         except Exception:  # noqa: BLE001 - whatever the walker cannot read stays with ``collect``
             return None
         return events
@@ -1041,10 +1031,14 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         """Read one top-level reference through the shared walker.
 
         Returns False, with nothing recorded, when the reference has to be read
-        by ``collect``. Coordinates are still computed from the source entity
-        and the stack of reference matrices, one matrix per level, exactly as
-        ``collect`` does: the product the walker accumulates differs from the
-        level-by-level result in the last bits.
+        by ``collect``. Array cells are the walker's (``hucre_matrisleri``: the
+        cells, order and floats of ezdxf ``multi_insert``, without building a
+        reference entity per cell). Coordinates are still computed from the
+        definition entity and the stack of reference matrices, one matrix per
+        level, exactly as ``collect`` does: the product the walker accumulates
+        (``Yaprak.matris``) is the same transformation rounded differently, and
+        reports must stay byte-stable (see
+        testler/test_aks_gezgin_baglantisi.py::test_birikimli_matris_yalniz_yuvarlamada_ayrilir).
         """
         events = walker_events(ins)
         if events is None:
@@ -1056,36 +1050,38 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         top = str(ins.dxf.handle)
         opened = {}     # (reference chain, array cells) -> how the content of that cell is read
 
+        def cells_of(ref):
+            cells = _bg.hucre_matrisleri(ref, _GEZGIN)
+            if not cells:
+                raise _GezginUyusmazligi()      # the walker would not have opened it either
+            return cells
+
         def open_top():
-            placements = list(ins.multi_insert()) if ins.mcount > 1 else [ins]
-            cells = _bg.hucre_matrisleri(ins, _GEZGIN)
-            if cells is None or len(cells) != len(placements):
-                raise _GezginUyusmazligi()
-            for placement_index, ((cell, _), placement) in enumerate(zip(cells, placements)):
+            for placement_index, (cell, matrix) in enumerate(cells_of(ins)):
                 opened[((top,), (cell,))] = (
-                    (placement.matrix44(),), ins.dxf.layer, ("INSERT", ins.dxf.handle, placement_index),
+                    (matrix,), ins.dxf.layer, ("INSERT", ins.dxf.handle, placement_index),
                     f"{ins.dxf.handle}:{placement_index}", symbol_line_handles or set(), ())
 
         def open_nested(event, parent):
             ref = event.nesne
-            cells = _bg.hucre_matrisleri(ref, _GEZGIN)
-            count = 0
+            cells = []
+
+            def cell_matrices():
+                cells.extend(cells_of(ref))
+                return [matrix for _, matrix in cells]
 
             def open_cell(placement_index, _block, matrices, layer, context, chain, placement_id,
                           symbol_lines, ancestry):
-                nonlocal count
-                if cells is None or placement_index >= len(cells) or chain != (*event.zincir, event.kaynak_handle):
+                if chain != (*event.zincir, event.kaynak_handle):
                     raise _GezginUyusmazligi()
-                count += 1
                 opened[(chain, (*event.yerlesim, cells[placement_index][0]))] = (
                     matrices, layer, context, placement_id, symbol_lines or set(), ancestry)
 
             matrices, _, context, placement_id, _, ancestry = parent
             if str(ref.dxf.name) in ancestry:
                 raise _GezginUyusmazligi()      # the cycle rule is collect's
-            nested_reference(ref, event.katman, matrices, context, event.zincir, placement_id, ancestry, open_cell)
-            if count and (cells is None or count != len(cells)):
-                raise _GezginUyusmazligi()
+            nested_reference(ref, event.katman, matrices, context, event.zincir, placement_id, ancestry, open_cell,
+                             cell_matrices)
 
         try:
             for event_index, event in enumerate(events):
@@ -1104,9 +1100,9 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 cell = opened.get((event.zincir, event.yerlesim))
                 if cell is None:
                     continue    # under a reference the reader does not open
-                source = getattr(event.nesne, "source_of_copy", None) or event.nesne
+                # ``kopyasiz``: the leaf is the entity of the block definition itself
                 matrices, _, context, placement_id, symbol_lines, _ = cell
-                collect_entity(source, source.dxftype(), event.katman, matrices, context, event.zincir,
+                collect_entity(event.nesne, event.tur, event.katman, matrices, context, event.zincir,
                                placement_id, symbol_lines)
         except AnalizIptalEdildi:
             raise
