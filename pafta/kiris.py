@@ -3,7 +3,6 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 import re
 import statistics
-import time
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from ezdxf import bbox as ezdxf_bbox
@@ -19,9 +18,9 @@ from pafta.geometri import (
     genislik_sinirlari, koordinat_buyuklugu, metin_sorgusu, metin_wcs_noktasi, mtext_duz_metni,
     ortogonal_poligon_ozellikleri)
 from pafta.baglam import source_text_context
+from pafta.cizim_baglam import dusey_gorunus_bolgeleri
 from pafta.ortak import (
     katmandakiler,
-    kose_listesi,
     kose_listesi_wcs,
     eksen_uzat,
     EKSEN_KATMAN,
@@ -4043,7 +4042,6 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
 
 def _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc):
     """Vertical-view boxes of the analysed drawing and of the whole source sheet (docs section 74)."""
-    from pafta.cizim_baglam import dusey_gorunus_bolgeleri
     bolgeler = []
     belgeler = [getattr(msp, "doc", None)]
     kaynak = getattr(kaynak_doc, "_doc", kaynak_doc)

@@ -130,6 +130,24 @@ def _eslestirme_labels_near(rows, xs, p, q, envelope):
             yield row
 
 
+def _eslestirme_label_fields(label):
+    """Insertion point, section widths and text height of a source label; None if unreadable.
+
+    The parse shared by the three section-note readers below. Each reader
+    applies its own validity test to the result.
+    """
+    try:
+        point = tuple(float(value) for value in label.get("wcs", ()))
+        dimensions = label.get("section_dimensions_ham") or (
+            label.get("section_width_ham", 0.0),
+        )
+        section_widths = [float(value) for value in dimensions if value is not None]
+        height = max(0.0, float(label.get("height", 0.0) or 0.0))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return point, section_widths, height
+
+
 def _eslestirme_endpoint_caps(durum, i,j,rel):
     groups = durum.groups
     u,la,_,_,_,_=rel
@@ -182,15 +200,10 @@ def _eslestirme_label_supports_width(durum, first_index, second_index, rel, widt
     if not parsed_width_labels:
         for label in kaynak_kiris_etiketleri:
             layer_key = str(label.get("layer", "")).casefold()
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = tuple(float(value) for value in dimensions if value is not None)
-                text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
+            fields = _eslestirme_label_fields(label)
+            if fields is None:
                 continue
+            point, section_widths, text_height = fields
             if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
                     or not section_widths or not all(math.isfinite(value) and value > 0
                                                      for value in section_widths)):
@@ -308,15 +321,10 @@ def _eslestirme_section_label_supports_partial_span(durum, i, j, rel):
     for label in kaynak_kiris_etiketleri or ():
         if str(label.get("layer", "")).casefold() != layer.casefold():
             continue
-        try:
-            point = tuple(float(value) for value in label.get("wcs", ()))
-            dimensions = label.get("section_dimensions_ham") or (
-                label.get("section_width_ham", 0.0),
-            )
-            widths = [float(value) for value in dimensions if value is not None]
-            height = max(0.0, float(label.get("height", 0.0) or 0.0))
-        except (TypeError, ValueError, OverflowError):
+        fields = _eslestirme_label_fields(label)
+        if fields is None:
             continue
+        point, widths, height = fields
         if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
                 or not widths or min(abs(value - width) for value in widths) > tol):
             continue
@@ -365,15 +373,10 @@ def _eslestirme_section_supports_contained_fragment_pair(durum, i, j, rel):
     if not parsed_fragment_labels:
         for label in kaynak_kiris_etiketleri or ():
             layer_key = str(label.get("layer", "")).casefold()
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                section_widths = [float(value) for value in dimensions if value is not None]
-                height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
+            fields = _eslestirme_label_fields(label)
+            if fields is None:
                 continue
+            point, section_widths, height = fields
             if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]) or not section_widths:
                 continue
             parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
@@ -982,15 +985,8 @@ def _eslestirme_t_birlesim_kapagi_destekli(durum, cap, layer, candidate_handles)
 
 def _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, cap):
     """A cap whose two boundary endpoints lie at one detected column."""
-    ayar = durum.ayar
-    merkezler = durum.merkezler
-    tol = durum.tol
-    radius = ayar.kiris_en_max / 2 + tol
-    matches = {
-        tuple(center) for center in merkezler
-        if max(math.dist(cap[0], center), math.dist(cap[1], center)) <= radius
-    }
-    return len(matches) == 1
+    # Same single-column test as _eslestirme_supported_center, which returns the column.
+    return _eslestirme_supported_center(durum, cap) is not None
 
 
 def _eslestirme_candidate_group_pairs(durum):
@@ -1363,11 +1359,7 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
         if max(cap_offsets)>cap_limit:
             if min(cap_offsets)>cap_limit:
                 continue
-            p,q,_=groups[i]; r,s,_=groups[j]
-            tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-            ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-            low,high=(r,s) if tr<=ts else (s,r)
-            caps=((p,low),(q,high))
+            caps=_eslestirme_endpoint_caps(durum, i, j, rel)
             mismatched=0 if cap_offsets[0]>cap_limit else 1
             layer = (cizgi_katmanlari[groups[i][2][0]]
                      if cizgi_katmanlari and groups[i][2][0] < len(cizgi_katmanlari) else "")
