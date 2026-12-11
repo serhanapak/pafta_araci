@@ -49,6 +49,7 @@ from pafta.geometri import (
     metin_wcs_noktasi,
 )
 from pafta.dil import _m, _mf
+from pafta import iz as _iz
 
 _BOYUT = re.compile(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,3})(?![\d.,])")
 # Physical section sizes a column label plausibly states, in cm.
@@ -134,6 +135,7 @@ def _sekil(katman, tur, pts, kenarlar):
 
 
 def _sekiller(msp):
+    izl = _iz.etkin()
     for e in msp.query("LWPOLYLINE"):
         pts = dikdortgen_koselerini_normalize_et(e)
         if pts is None or tuple(e.dxf.get("extrusion", (0, 0, 1))) not in ((0, 0, 1), (0, 0, -1)):
@@ -141,6 +143,9 @@ def _sekiller(msp):
         kenarlar = dikdortgen_kenar_olculeri(e)
         ocs = e.ocs()
         pts = [tuple(ocs.to_wcs((x, y, e.dxf.elevation)))[:2] for x, y in pts]
+        if izl is not None:
+            izl.kaydet("etiket", "sekil", "aday", handles=(e.dxf.handle,), geometri=pts, olculen=kenarlar,
+                       ek={"katman": e.dxf.layer, "tur": "pline"})
         yield _sekil(e.dxf.layer, "pline", pts, kenarlar)
     for h in msp.query("HATCH"):
         try:
@@ -148,6 +153,9 @@ def _sekiller(msp):
         except Exception:  # noqa: BLE001 - a malformed hatch is just not evidence
             continue
         if olcu is not None:
+            if izl is not None:
+                izl.kaydet("etiket", "sekil", "aday", handles=(h.dxf.handle,), geometri=olcu[0], olculen=olcu[1],
+                           ek={"katman": h.dxf.layer, "tur": "hatch"})
             yield _sekil(h.dxf.layer, "hatch", *olcu)
 
 
@@ -310,6 +318,7 @@ def _eleman_etiketi_gibi(metin, m) -> bool:
 
 
 def _etiketler(msp):
+    izl = _iz.etkin()
     for t in msp.query("TEXT MTEXT"):
         try:
             metin = t.plain_text() if t.dxftype() == "MTEXT" else t.dxf.text
@@ -320,10 +329,21 @@ def _etiketler(msp):
         if not m:
             continue
         if not _eleman_etiketi_gibi(metin, m):
+            if izl is not None:
+                izl.kaydet("etiket", "etiket", "elendi", handles=(t.dxf.handle,), geometri=(konum.x, konum.y),
+                           kosul="olcu disindaki 4+ harfli kelimeler eleman kelimesi", olculen=metin[:60],
+                           neden="ELEMAN_ETIKETI_DEGIL")
             continue
         a, b = int(m.group(1)), int(m.group(2))
         if _KESIT_CM[0] <= min(a, b) and max(a, b) <= _KESIT_CM[1]:
+            if izl is not None:
+                izl.kaydet("etiket", "etiket", "aday", handles=(t.dxf.handle,), geometri=(konum.x, konum.y),
+                           olculen=[max(a, b), min(a, b)], ek={"metin": metin.strip()[:40]})
             yield float(konum.x), float(konum.y), max(a, b), min(a, b), metin.strip()[:40]
+        elif izl is not None:
+            izl.kaydet("etiket", "etiket", "elendi", handles=(t.dxf.handle,), geometri=(konum.x, konum.y),
+                       kosul="_KESIT_CM[0] <= kisa ve uzun <= _KESIT_CM[1]", olculen=[a, b], esik=list(_KESIT_CM),
+                       neden="KESIT_ARALIK_DISI")
 
 
 def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
@@ -337,6 +357,10 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
             cizgi.append(list(_cizgi_sekilleri(msp)))
         return cizgi[0]
 
+    izl = _iz.etkin()
+    if izl is not None:
+        izl.kaydet("etiket", "baglam", "basladi", neden="TUM_CIZIM",
+                   olculen={"etiket": len(etiketler), "kapali_sekil": len(kapali)})
     oneri = _kaynaklardan_oneri(etiketler, kapali, cizgiler)
     if oneri.durum == "ONERI":
         try:
@@ -345,8 +369,12 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
             # withdrew correct suggestions on real sheets (docs section 74).
             oneri = _dusey_gorunus_disinda_dogrula(oneri, dusey_gorunus_bolgeleri(doc, baslik=False),
                                                    etiketler, kapali, cizgiler)
-        except Exception:  # noqa: BLE001 - context is extra caution; without it the decision stands
-            pass
+        except Exception as hata:  # noqa: BLE001 - context is extra caution; without it the decision stands
+            if izl is not None:
+                izl.kaydet("etiket", "dusey_gorunus", "atlandi", neden="BAGLAM_HATASI",
+                           ek={"hata": type(hata).__name__})
+    if izl is not None:
+        izl.kaydet("etiket", "sonuc", oneri.durum, neden=oneri.durum, olculen=oneri.ozet())
     return oneri
 
 
@@ -370,6 +398,13 @@ def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler)
 
     if not any(icinde((e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2) for e in oneri.eslesmeler):
         return oneri
+    izl = _iz.etkin()
+    if izl is not None:
+        izl.kaydet("etiket", "dusey_gorunus", "yeniden_karar",
+                   kosul="oneri eslesmelerinden biri kot merdiveni kutusunda: karar o kutular disinda yeniden",
+                   olculen=[[(e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2] for e in oneri.eslesmeler
+                            if icinde((e.xmin + e.xmax) / 2, (e.ymin + e.ymax) / 2)],
+                   ek={"kutu_sayisi": len(bolgeler)})
 
     def orta(s):
         return (s[2] + s[4]) / 2, (s[3] + s[5]) / 2
@@ -379,7 +414,15 @@ def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler)
         [s for s in kapali if not icinde(*orta(s))],
         lambda: [s for s in cizgiler() if not icinde(*orta(s))])
     if disarida.durum == "ONERI" and disarida.cm_per_birim == oneri.cm_per_birim:
+        if izl is not None:
+            izl.kaydet("etiket", "dusey_gorunus", "gecti", kosul="disaridaki karar ayni olcegi onerir",
+                       olculen=disarida.cm_per_birim, esik=oneri.cm_per_birim)
         return disarida
+    if izl is not None:
+        izl.kaydet("etiket", "dusey_gorunus", "geri_cekildi", neden="DUSEY_GORUNUS_DISINDA_DESTEK_YOK",
+                   kosul="disaridaki karar ayni olcegi onerir",
+                   olculen={"durum": disarida.durum, "cm_per_birim": disarida.cm_per_birim},
+                   esik=oneri.cm_per_birim)
     return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=disarida.eslesme_adedi if disarida.durum == "ONERI" else 0)
 
 
@@ -396,31 +439,67 @@ def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOl
             cizgi_onbellek.append(list(cizgi_sekilleri()))
         return cizgi_onbellek[0]
 
+    izl = _iz.etkin()
+
+    def izle(karar, neden, temsil, **alanlar):
+        izl.kaydet("etiket", "temsil_karari", karar, neden=neden, ek={"temsil": temsil}, **alanlar)
+
+    if izl is not None:
+        izl.kaydet("etiket", "temsil", "basladi", neden="KAPALI")
     kapali_eslesmeler = _eslesmeleri_bul(kapali_sekiller, etiketler)
     kapali = _karar(kapali_eslesmeler)
     if kapali.durum == "CELISKILI":
+        if izl is not None:
+            izle("CELISKILI", "KAPALI_SEKIL_CELISKISI", "kapali", olculen=[list(r) for r in kapali.rakip])
         return kapali
 
     destek = _desteklenmeyen_destek(kapali_sekiller, etiketler)
     if kapali.durum == "ONERI":
         if destek >= MIN_ESLESME:
+            if izl is not None:
+                izle("YETERSIZ", "STANDART_DISI_OLCEK_DESTEGI", "kapali",
+                     kosul="standart disi olcek destegi < MIN_ESLESME", olculen=destek, esik=MIN_ESLESME)
             return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=destek)
+        if izl is not None:
+            izl.kaydet("etiket", "temsil", "basladi", neden="CIZGI_CAPRAZ")
         cizgi_eslesmeler = _eslesmeleri_bul(cizgiler(), etiketler)
-        return (_capraz_temsil_celiskisi(kapali, kapali_eslesmeler, cizgi_eslesmeler, cizgi_detayi_ayikla=True)
-                or _tekrarlari_tekillestir(kapali))
+        sonuc = (_capraz_temsil_celiskisi(kapali, kapali_eslesmeler, cizgi_eslesmeler, cizgi_detayi_ayikla=True)
+                 or _tekrarlari_tekillestir(kapali))
+        if izl is not None:
+            izle(sonuc.durum, "KAPALI_SEKIL_ONERISI" if sonuc.durum == "ONERI" else "CAPRAZ_TEMSIL_CELISKISI",
+                 "kapali", olculen={"cm_per_birim": sonuc.cm_per_birim, "eslesme": sonuc.eslesme_adedi,
+                                    "referans": len(sonuc.eslesmeler), "rakip": [list(r) for r in sonuc.rakip]},
+                 esik={"standart_disi_destek": destek, "MIN_ESLESME": MIN_ESLESME})
+        return sonuc
 
     # LINE rectangles remain a fallback: when closed shapes already support a
     # scale, independent LINE groups may be enlarged section details. The
     # fallback cannot override a closed-geometry conflict, and repeated
     # unsupported closed evidence blocks a LINE-derived global suggestion.
+    if izl is not None:
+        izl.kaydet("etiket", "temsil", "basladi", neden="CIZGI_YEDEK",
+                   kosul="kapali sekiller oneri vermedi", olculen=kapali.durum)
     cizgi_eslesmeler = _eslesmeleri_bul(cizgiler(), etiketler)
     cizgi = _karar(cizgi_eslesmeler)
     if cizgi.durum == "ONERI":
         if destek >= MIN_ESLESME:
+            if izl is not None:
+                izle("YETERSIZ", "STANDART_DISI_OLCEK_DESTEGI", "cizgi",
+                     kosul="standart disi olcek destegi < MIN_ESLESME", olculen=destek, esik=MIN_ESLESME)
             return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=destek)
-        return (_capraz_temsil_celiskisi(cizgi, cizgi_eslesmeler, kapali_eslesmeler, cizgi_detayi_ayikla=False)
-                or _tekrarlari_tekillestir(cizgi))
-    return cizgi if cizgi.durum != "YETERSIZ" else kapali
+        sonuc = (_capraz_temsil_celiskisi(cizgi, cizgi_eslesmeler, kapali_eslesmeler, cizgi_detayi_ayikla=False)
+                 or _tekrarlari_tekillestir(cizgi))
+        if izl is not None:
+            izle(sonuc.durum, "CIZGI_ONERISI" if sonuc.durum == "ONERI" else "CAPRAZ_TEMSIL_CELISKISI", "cizgi",
+                 olculen={"cm_per_birim": sonuc.cm_per_birim, "eslesme": sonuc.eslesme_adedi,
+                          "referans": len(sonuc.eslesmeler), "rakip": [list(r) for r in sonuc.rakip]})
+        return sonuc
+    sonuc = cizgi if cizgi.durum != "YETERSIZ" else kapali
+    if izl is not None:
+        izle(sonuc.durum, "CIZGI_" + cizgi.durum if cizgi.durum != "YETERSIZ" else "KAPALI_" + kapali.durum,
+             "cizgi" if cizgi.durum != "YETERSIZ" else "kapali",
+             olculen={"kapali": kapali.durum, "cizgi": cizgi.durum, "eslesme": sonuc.eslesme_adedi})
+    return sonuc
 
 
 def _konum(eslesme: EtiketEslesmesi) -> tuple[float, float]:
@@ -483,12 +562,19 @@ def _capraz_temsil_celiskisi(lider, lider_eslesmeleri, diger_eslesmeler, *, cizg
         elif cizgi_detayi_ayikla:
             boyut, kod = _etiket_anahtari(eslesme)
             lider_etiketleri[boyut].add(kod)
+    izl = _iz.etkin()
     for eslesme in diger_eslesmeler:
         if eslesme.cm_per_birim == olcek:
             continue
         if cizgi_detayi_ayikla and eslesme.cm_per_birim < olcek:
             boyut, kod = _etiket_anahtari(eslesme)
             if any(kod <= diger or diger <= kod for diger in lider_etiketleri.get(boyut, ())):
+                if izl is not None:
+                    izl.kaydet("etiket", "capraz_temsil", "elendi", neden="BUYUTULMUS_DETAY",
+                               geometri=((eslesme.xmin, eslesme.ymin), (eslesme.xmax, eslesme.ymax)),
+                               kosul="buyuk cizilmis LINE dikdortgeni onerilen sekille ayni boyut ve kod",
+                               olculen=eslesme.cm_per_birim, esik=olcek,
+                               ek={"etiket": eslesme.etiket, "katman": eslesme.katman})
                 continue
         say(eslesme)
 
@@ -496,6 +582,12 @@ def _capraz_temsil_celiskisi(lider, lider_eslesmeleri, diger_eslesmeler, *, cizg
         ((katmanlar[s].most_common(1)[0][0][0], s, len(k))
          for s, k in konumlar.items() if len(k) >= MIN_ESLESME),
         key=lambda r: (-r[2], r[1], r[0]))
+    if izl is not None:
+        izl.kaydet("etiket", "capraz_temsil", "CELISKILI" if rakip else "gecti",
+                   kosul="onerilen disindaki her olcek iki temsilde birlikte < MIN_ESLESME konum",
+                   olculen={str(s): len(k) for s, k in konumlar.items()}, esik=MIN_ESLESME,
+                   neden="CAPRAZ_TEMSIL_CELISKISI" if rakip else None,
+                   ek={"onerilen": olcek, "cizgi_detayi_ayikla": cizgi_detayi_ayikla})
     if not rakip:
         return None
     return EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=lider.eslesme_adedi, rakip=tuple(rakip))
@@ -540,11 +632,16 @@ def _oneri(msp, kaynak) -> EtiketOlcekOnerisi:
 def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
     """Match each eligible shape with its nearest fitting standard-scale label."""
     sekiller = []
+    izl = _iz.etkin()
     for katman, tur, x0, y0, x1, y1, kenarlar, referans in kaynak:
         w, h = kenarlar
         if (min(w, h) > 0 and all(map(math.isfinite, (x0, y0, x1, y1)))
                 and not _en_boy_siniri_asildi(kenarlar, (x0, y0, x1, y1))):
             sekiller.append((katman, tur, x0, y0, x1, y1, kenarlar, referans))
+        elif izl is not None:
+            izl.kaydet("etiket", "sekil_uygunlugu", "elendi", geometri=((x0, y0), (x1, y1)),
+                       kosul="kisa kenar > 0, sonlu ve uzun/kisa <= 12 (ULP payli)", olculen=list(kenarlar),
+                       esik=_EN_BOY_SINIRI, neden="EN_BOY_VEYA_GECERSIZ", ek={"katman": katman, "tur": tur})
     if not sekiller or not etiketler:
         return []
 
@@ -562,6 +659,10 @@ def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
     eslesmeler = []
     for katman, tur, x0, y0, x1, y1, kenarlar, referans in sekiller:
         if _gorunus_katmani_mi(katman, gorunus):
+            if izl is not None:
+                izl.kaydet("etiket", "sekil_uygunlugu", "elendi", geometri=((x0, y0), (x1, y1)),
+                           kosul="kesit/detay gorunus katmani degil (adinda KOLON yoksa)", olculen=katman,
+                           neden="GORUNUS_KATMANI", ek={"tur": tur})
             continue
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         uzun, kisa = max(kenarlar), min(kenarlar)
@@ -586,6 +687,17 @@ def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
         if en_yakin is not None:
             _, metin, uzun_cm, kisa_cm, olcek = en_yakin
             eslesmeler.append(EtiketEslesmesi(katman, tur, x0, y0, x1, y1, metin, uzun_cm, kisa_cm, olcek, kenarlar, referans))
+            if izl is not None:
+                izl.kaydet("etiket", "eslesme", "eslesti", geometri=((x0, y0), (x1, y1)),
+                           kosul="en yakin etiket, iki yon orani %2 icinde ve standart olcege oturur",
+                           olculen={"uzaklik": en_yakin[0], "oran": [uzun_cm / uzun, kisa_cm / kisa]},
+                           esik={"arama_yaricapi": _ARAMA_KATSAYISI * uzun, "oran_toleransi": _ORAN_TOLERANSI},
+                           ek={"katman": katman, "tur": tur, "etiket": metin, "cm_per_birim": olcek})
+        elif izl is not None:
+            izl.kaydet("etiket", "eslesme", "elendi", geometri=((x0, y0), (x1, y1)), neden="ETIKET_YOK",
+                       kosul="arama yaricapinda iki yon orani tutan ve standart olcege oturan etiket",
+                       esik={"arama_yaricapi": _ARAMA_KATSAYISI * uzun, "oran_toleransi": _ORAN_TOLERANSI},
+                       ek={"katman": katman, "tur": tur})
     return eslesmeler
 
 
@@ -596,7 +708,16 @@ def _karar(eslesmeler) -> EtiketOlcekOnerisi:
     for e in eslesmeler:
         konum_olcek.setdefault(_konum(e), set()).add(e.cm_per_birim)
     olcek_sayisi = Counter(s for olcekler in konum_olcek.values() for s in olcekler)
+    izl = _iz.etkin()
+    if izl is not None:
+        izl.kaydet("etiket", "karar", "sayildi", kosul="konum basina bir gozlem, olcek basina konum sayisi",
+                   olculen={str(s): n for s, n in olcek_sayisi.most_common()}, esik=MIN_ESLESME,
+                   ek={"eslesme": len(eslesmeler)})
     if not olcek_sayisi or olcek_sayisi.most_common(1)[0][1] < MIN_ESLESME:
+        if izl is not None:
+            izl.kaydet("etiket", "karar", "YETERSIZ", neden="MIN_ESLESME",
+                       kosul="en cok desteklenen olcek >= MIN_ESLESME konum",
+                       olculen=max(olcek_sayisi.values(), default=0), esik=MIN_ESLESME)
         return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=max(olcek_sayisi.values(), default=0))
     (en_iyi, adet), *digerleri = olcek_sayisi.most_common()
     katman_sayisi = Counter((e.katman, e.tur) for e in eslesmeler if e.cm_per_birim == en_iyi)
@@ -609,6 +730,10 @@ def _karar(eslesmeler) -> EtiketOlcekOnerisi:
         for (k, _t), _n in Counter((e.katman, e.tur) for e in eslesmeler if e.cm_per_birim == s).most_common(1)
     )
     if rakip:
+        if izl is not None:
+            izl.kaydet("etiket", "karar", "CELISKILI", neden="IKINCI_OLCEK",
+                       kosul="ikinci bir standart olcek < MIN_ESLESME konum", olculen=[list(r) for r in rakip],
+                       esik=MIN_ESLESME, ek={"en_iyi": en_iyi, "adet": adet})
         return EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=adet, rakip=rakip)
 
     # The same coded label repeated on many shapes is one statement about one
@@ -623,6 +748,11 @@ def _karar(eslesmeler) -> EtiketOlcekOnerisi:
             _boyut, kod = _etiket_anahtari(e)
             kimlikler.add(kod or _konum(e))
     if len(kimlikler) < MIN_ESLESME:
+        if izl is not None:
+            izl.kaydet("etiket", "karar", "YETERSIZ", neden="KIMLIK_SARTI",
+                       kosul="farkli eleman kimligi (kod ya da kodsuz konum) >= MIN_ESLESME",
+                       olculen=len(kimlikler), esik=MIN_ESLESME,
+                       ek={"en_iyi": en_iyi, "konum": adet, "kimlikler": sorted(map(repr, kimlikler))[:20]})
         return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=len(kimlikler))
 
     # Prefer a named layer over "0" and outlines over fills when counts tie
@@ -633,6 +763,12 @@ def _karar(eslesmeler) -> EtiketOlcekOnerisi:
 
     (kolon_katmani, _tur), _ = max(katman_sayisi.items(), key=tercih)
     secilen = tuple(e for e in eslesmeler if e.cm_per_birim == en_iyi and e.katman == kolon_katmani)
+    if izl is not None:
+        izl.kaydet("etiket", "karar", "ONERI", neden="ONERI",
+                   kosul="tek standart olcek >= MIN_ESLESME konum ve kimlik; katman: '0' yarim agirlik, pline tercih",
+                   olculen={"cm_per_birim": en_iyi, "konum": adet, "kimlik": len(kimlikler)}, esik=MIN_ESLESME,
+                   ek={"kolon_katmani": kolon_katmani,
+                       "katman_sayilari": [[k, t, n] for (k, t), n in katman_sayisi.most_common()]})
     return EtiketOlcekOnerisi("ONERI", en_iyi, kolon_katmani, adet, secilen)
 
 
@@ -720,15 +856,30 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
         return cizgi.get(no, [])
 
     cikti = []
+    izl = _iz.etkin()
     for kume in sonuc.kumeler:
+        kutu = ((kume.xmin, kume.ymin), (kume.xmax, kume.ymax))
         if kume.no not in etiketler:
+            if izl is not None:
+                izl.kaydet("kume", "olcek_onerisi", "atlandi", geometri=kutu, neden="ETIKET_YOK",
+                           kosul="kumede olcu etiketi var", ek={"kume": kume.no})
             continue
+        if izl is not None:
+            izl.kaydet("etiket", "baglam", "basladi", geometri=kutu, neden="KUME", ek={"kume": kume.no})
         oneri = _kaynaklardan_oneri(etiketler[kume.no], kapali.get(kume.no, []), lambda no=kume.no: cizgiler(no))
         # Withdrawn, never replaced: an elevation or section states no column scale.
         if oneri.durum == "ONERI" and yalniz_gorunus_ya_da_kesit(kume):
+            if izl is not None:
+                izl.kaydet("kume", "olcek_onerisi", "geri_cekildi", geometri=kutu, neden="YALNIZ_GORUNUS_YA_DA_KESIT",
+                           kosul="kume yalniz gorunus/kesit basligi tasimiyor", olculen=list(kume.basliklar),
+                           ek={"kume": kume.no, "cm_per_birim": oneri.cm_per_birim})
             oneri = EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=oneri.eslesme_adedi)
         oneri = _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler[kume.no], kapali.get(kume.no, []),
                                                lambda no=kume.no: cizgiler(no))
+        if izl is not None:
+            izl.kaydet("kume", "olcek_onerisi", oneri.durum, geometri=kutu, neden=oneri.durum,
+                       olculen=oneri.ozet(), ek={"kume": kume.no, "tur": kume.tur,
+                                                 "listede": oneri.durum != "YETERSIZ" or bool(oneri.eslesme_adedi)})
         if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:
             cikti.append((kume, oneri))
     return cikti

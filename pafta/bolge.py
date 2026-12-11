@@ -9,6 +9,7 @@ from pafta.geometri import blok_olaylari, kaynak_geometrisi, ortak_sinir_kutusu
 from ezdxf.addons import Importer
 from pafta.dil import _m, _mf
 from pafta.hata import AnalizIptalEdildi
+from pafta import iz as _iz
 
 
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
@@ -517,6 +518,29 @@ def _kesin_disarida(entity, typ, xmin, ymin, xmax, ymax) -> bool:
     return x1 < xmin or x0 > xmax or y1 < ymin or y0 > ymax
 
 
+# Trace stage of each reason code of the region builder (``iz`` records only).
+_IZ_ASAMALARI = {
+    "desteklenmeyen": "tur",
+    "tamamen_disarida": "kutu", "siniri_kesen": "kutu", "sinir_hesaplanamadi": "kutu", "alindi": "kutu",
+    "aktarilamadi": "aktarim", "blok_aktarilamadi": "aktarim",
+    "gecersiz_insert": "insert", "xclip_desteklenmiyor": "insert", "insert_tamamen_disarida": "insert",
+    "insert_donusumu_desteklenmiyor": "yaprak",
+    "ic_ice_insert_dongu_veya_derinlik": "yaprak", "ic_ice_insert_xclip_desteklenmiyor": "yaprak",
+    "ic_ice_insert_kirpma_belirsiz": "yaprak", "ic_ice_insert_olcegi_gecersiz": "yaprak",
+    "insert_metin_olcegi_belirsiz": "etiket", "attrib_donusumu_desteklenmiyor": "etiket",
+    "sabit_blok_etiketi_okundu": "etiket", "attrib_etiketi_okuma_gorunumunde": "etiket",
+    "etiket_bolge_disinda": "etiket",
+    "motor_kapsami_katman_cakismasi": "katman",
+    "tasiyici_blok_duzlestirildi": "tasiyici", "sembol_blogu": "tasiyici",
+}
+
+
+def _iz_asamasi(neden):
+    if neden.startswith("insert_acilamadi_"):
+        return "insert"
+    return _IZ_ASAMALARI.get(neden, "diger")
+
+
 class _Nokta:
     __slots__ = ("x", "y")
 
@@ -527,6 +551,7 @@ class _Nokta:
 def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
     """Tam içerme: kesişen, hesaplanamayan ve desteklenmeyen nesneler dışlanır."""
     _iptal_kontrol_et(iptal_kontrol)
+    izl = _iz.etkin()
     xmin, ymin, xmax, ymax = bolge
     geo = kaynak_geometrisi(doc)    # shared expansions and boxes, if the caller opened the table
     target = ezdxf.new(doc.dxfversion if doc.dxfversion >= "AC1015" else "AC1015")
@@ -594,19 +619,42 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                         'yerlesim_sutun': placement.get('yerlesim_sutun'),
                         'neden': reason, 'hedef_handle': hedef})
 
-    def discard(entity, reason, parent=None, placement=None):
+    def izle(entity, reason, parent=None, placement=None, karar="elendi", ek=None, **alanlar):
+        """One trace record (called only when ``izl`` is not None)."""
+        source = getattr(entity, 'source_of_copy', None) or entity
+        source_handle = source_aliases.get(source.dxf.get('handle'), source.dxf.get('handle'))
+        parent_handle = (
+            source_insert_aliases.get(parent.dxf.handle, {}).get("kaynak_insert_handle", parent.dxf.handle)
+            if parent is not None else ""
+        )
+        izl.kaydet("bolge", _iz_asamasi(reason), karar,
+                   handles=tuple(h for h in (source_handle, parent_handle) if h),
+                   zincir=[parent_handle] if parent_handle else None, neden=reason,
+                   ek={"tur": entity.dxftype(), "yerlesim": (placement or {}).get("yerlesim_kimligi", ""),
+                       **(ek or {})},
+                   **alanlar)
+
+    def discard(entity, reason, parent=None, placement=None, izli=False):
         omitted[entity.dxftype()] += 1
         details[reason] += 1
         record(entity, reason, parent, placement=placement)
+        if izl is not None and not izli:
+            izle(entity, reason, parent, placement)
 
     def add(entity, layout, source_layer=None, parent=None, placement=None, chain=None):
         _iptal_kontrol_et(iptal_kontrol)
         typ = entity.dxftype()
         if typ not in DESTEKLENEN:
-            discard(entity, "desteklenmeyen", parent)
+            if izl is not None:
+                izle(entity, "desteklenmeyen", parent, placement, kosul="tur in DESTEKLENEN", olculen=typ,
+                     esik=sorted(DESTEKLENEN))
+            discard(entity, "desteklenmeyen", parent, izli=True)
             return
         if _kesin_disarida(entity, typ, xmin, ymin, xmax, ymax):
-            discard(entity, "tamamen_disarida", parent)
+            if izl is not None:
+                izle(entity, "tamamen_disarida", parent, placement,
+                     kosul="genis on kutu bolgeyi kesmiyor (_kesin_disarida)", esik=list(bolge))
+            discard(entity, "tamamen_disarida", parent, izli=True)
             return
         try:
             if typ == "LINE":
@@ -624,7 +672,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
                 raise ValueError(_m("sınır sonlu değil"))
         except Exception:
-            discard(entity, "sinir_hesaplanamadi", parent)
+            if izl is not None:
+                izle(entity, "sinir_hesaplanamadi", parent, placement, kosul="sinir kutusu var ve sonlu")
+            discard(entity, "sinir_hesaplanamadi", parent, izli=True)
             return
         if lo.x >= xmin and lo.y >= ymin and hi.x <= xmax and hi.y <= ymax:
             try:
@@ -657,13 +707,25 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                         target._bolge_ek_metinler.append(clone)
                 included[typ] += 1
                 record(entity, 'alindi', parent, clone.dxf.handle, placement)
+                if izl is not None:
+                    izle(entity, "alindi", parent, placement, karar="gecti",
+                         kosul="kutu tamamen bolgede (tam icerme)", olculen=[lo.x, lo.y, hi.x, hi.y],
+                         esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)),
+                         hedef_handle=clone.dxf.handle, hedef_duzen=str(getattr(layout, "name", "")))
             except Exception:
                 discard(entity, "aktarilamadi", parent, placement)
         else:
             if hi.x < xmin or lo.x > xmax or hi.y < ymin or lo.y > ymax:
-                discard(entity, "tamamen_disarida", parent)
+                if izl is not None:
+                    izle(entity, "tamamen_disarida", parent, placement, kosul="kutu bolgeyi kesmiyor",
+                         olculen=[lo.x, lo.y, hi.x, hi.y], esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)))
+                discard(entity, "tamamen_disarida", parent, izli=True)
             else:
-                discard(entity, "siniri_kesen", parent)
+                if izl is not None:
+                    izle(entity, "siniri_kesen", parent, placement,
+                         kosul="kutu tamamen bolgede (tam icerme); kesen nesne alinmaz",
+                         olculen=[lo.x, lo.y, hi.x, hi.y], esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)))
+                discard(entity, "siniri_kesen", parent, izli=True)
 
     blok_sinirlari = {}
     blok_yaprak_turleri = {}
@@ -732,11 +794,16 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             continue
         xs, ys = entity.dxf.get("xscale", 1), entity.dxf.get("yscale", 1)
         if not _referans_olcegi_gecerli(entity, doc):
-            discard(entity, "gecersiz_insert")
+            if izl is not None:
+                izle(entity, "gecersiz_insert", kosul="donusum_durumu(referans matrisi) == GECERLI (pafta.donusum)",
+                     olculen=[entity.dxf.get(a, 1) for a in ("xscale", "yscale", "zscale")])
+            discard(entity, "gecersiz_insert", izli=True)
             continue
         from ezdxf.xclip import XClip
         if XClip(entity).has_clipping_path:
-            discard(entity, "xclip_desteklenmiyor")
+            if izl is not None:
+                izle(entity, "xclip_desteklenmiyor", kosul="XCLIP'li ust referans bolgede cozulmez", olculen=True)
+            discard(entity, "xclip_desteklenmiyor", izli=True)
             continue
         # Every attached ATTRIB gets exactly ONE traceability record: the one of
         # the reading view when it is read there, otherwise the reason it was
@@ -778,6 +845,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     omitted[typ] += n
                     details["tamamen_disarida" if typ in DESTEKLENEN else "desteklenmeyen"] += n
                 record(ref, "insert_tamamen_disarida", entity, placement=placement)
+                if izl is not None:
+                    izle(ref, "insert_tamamen_disarida", entity, placement,
+                         kosul="blok kutusu (%5 payli) referans matrisiyle bolgeyi kesmiyor",
+                         olculen=dict(turler), esik=list(bolge))
                 continue
             block = target.blocks.new_anonymous_block()
             def skipped(e, reason):
@@ -790,7 +861,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     hucre_olaylari = _hucrelere_ayir(entity, geo)
                     for olay in hucre_olaylari.get(_ACILMADI, ()):
                         # never an empty block without a record
-                        discard(entity, "insert_acilamadi_" + olay.neden, entity, placement)
+                        if izl is not None:
+                            izle(entity, "insert_acilamadi_" + olay.neden, entity, placement,
+                                 kosul="gezgin ust referansi acti", olculen=olay.neden)
+                        discard(entity, "insert_acilamadi_" + olay.neden, entity, placement, izli=True)
                 leaves = []
                 attributes = []
                 _gezgin_hucresi(hucre_olaylari.get((row, col) if row is not None else None, ()), leaves, attributes,
@@ -806,9 +880,14 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             # a whole plan wrapped in a block. Its leaves are analysed exactly
             # like modelspace geometry (labels included). Single-footprint
             # symbol blocks keep the established block-column path.
-            container = _kolon_ayak_izi_sayisi(
+            ayak_izi = _kolon_ayak_izi_sayisi(
                 [leaf for leaf, layer, _, _ in leaves if layer.upper() in kolon], iptal_kontrol
-            ) >= 2
+            )
+            container = ayak_izi >= 2
+            if izl is not None:
+                izle(entity, "tasiyici_blok_duzlestirildi" if container else "sembol_blogu", entity, placement,
+                     karar="siniflandi", kosul="kolon katmanindaki ayrik ayak izi sayisi >= 2: tasiyici blok",
+                     olculen=ayak_izi, esik=2, ek={"yaprak": len(leaves), "etiket": len(attributes)})
             if container:
                 warnings['tasiyici_blok_duzlestirildi'] += 1
             for child_index, (child, layer, zincir, leaf_non_uniform) in enumerate(leaves):
@@ -817,7 +896,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 # ezdxf, eşit olmayan ölçekli INSERT metinlerinde yanlış
                 # dönüşüm olabileceğini belirtir; etiketi tahmin etme.
                 if child.dxftype() in ("TEXT", "MTEXT", "ATTRIB") and leaf_non_uniform:
-                    discard(child, "insert_metin_olcegi_belirsiz", entity, placement)
+                    if izl is not None:
+                        izle(child, "insert_metin_olcegi_belirsiz", entity, placement,
+                             kosul="metin yapragi esit olcekli yolda", olculen={"esit_olmayan": True})
+                    discard(child, "insert_metin_olcegi_belirsiz", entity, placement, izli=True)
                     continue
                 if container:
                     layout = target.modelspace()
@@ -828,6 +910,9 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 if child.dxftype() in ('LINE', 'LWPOLYLINE') and layer.upper() in duz and layer.upper() in kolon:
                     warnings['kolon_kiris_perde_katmani_cakisiyor'] += 1
                     record(child, 'motor_kapsami_katman_cakismasi', entity, placement=placement)
+                    if izl is not None:
+                        izle(child, "motor_kapsami_katman_cakismasi", entity, placement, karar="uyari",
+                             kosul="katman hem kolon hem kiris/perde listesinde", olculen=layer)
                 add(child, layout, layer, entity, placement, chain=zincir)
             # Attribute labels belong only to the read-only annotation view.
             # Putting them into a symbol block would change its geometric
@@ -848,6 +933,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
                         continue
                     if not (lo.x >= xmin and lo.y >= ymin and hi.x <= xmax and hi.y <= ymax):
+                        if izl is not None:
+                            izle(text, "etiket_bolge_disinda", entity, placement,
+                                 kosul="etiket kutusu tamamen bolgede", olculen=[lo.x, lo.y, hi.x, hi.y],
+                                 esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)))
                         continue
                     ele_alinan_etiketler.add(id(etiket_kaynagi))
                     if getattr(text, "_sca_sabit_blok_etiketi", False):
@@ -864,6 +953,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                                 "konum": [round((lo.x + hi.x) / 2, 6), round((lo.y + hi.y) / 2, 6)],
                                 **placement})
                         record(text, "sabit_blok_etiketi_okundu", entity, placement=placement)
+                        if izl is not None:
+                            izle(text, "sabit_blok_etiketi_okundu", entity, placement, karar="gecti",
+                                 kosul="sabit blok etiketi raporlanir, okuma gorunumune konmaz (kanit degil)",
+                                 noktalar=((lo.x, lo.y), (hi.x, hi.y)))
                         continue
                     from ezdxf.entities import factory
                     clone = text.copy()
@@ -883,6 +976,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     }
                     target._bolge_ek_metinler.append(clone)
                     record(text, "attrib_etiketi_okuma_gorunumunde", entity, clone.dxf.handle, placement)
+                    if izl is not None:
+                        izle(text, "attrib_etiketi_okuma_gorunumunde", entity, placement, karar="gecti",
+                             kosul="etiket kutusu tamamen bolgede", olculen=[lo.x, lo.y, hi.x, hi.y],
+                             esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)))
                 except Exception:
                     ele_alinan_etiketler.add(id(etiket_kaynagi))
                     discard(text, "aktarilamadi", entity, placement)
