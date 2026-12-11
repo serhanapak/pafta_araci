@@ -5,12 +5,15 @@ path; it REPORTS the beam-layer sources it finds inside block references
 (``KIRIS_INSERT_TEMSILI_INCELENMEDI``). The report must not change when its
 traversal moves to ``pafta.blok_gezgini``.
 
-``ALTIN`` holds SHA-256 digests of the complete finding list of the engine
+``ALTIN_COKMELI`` holds SHA-256 digests of the complete finding list of the engine
 (code, severity, position, handle, detail, in report order; not the translated message) and of the outcome type for
 seeded random drawings, 25 drawings per digest. They were written by the
 UNMODIFIED engine (commit 2971586, a detached worktree) with
 
     PYTHONPATH=<reference tree> python testler/test_kiris_blok_raporu_gezgin.py
+
+``ALTIN`` is that record with the slices re-recorded after the crash on a
+reference without a block definition was fixed (27 drawings).
 
 Synthetic drawings only: agreement here is not accuracy on real sheets.
 """
@@ -165,13 +168,35 @@ def _blok_raporu(doc):
             if b.kod == "KIRIS_INSERT_TEMSILI_INCELENMEDI"]
 
 
-def _ozetler():
+COKME_KAYDI = {"hata": "TypeError", "metin": "'NoneType' object is not iterable"}
+
+
+def _tanimsiz_referansa_ulasilir(doc):
+    """True when a model-space reference leads, through block definitions, to a reference naming no definition."""
+    def bak(ad, gorulen):
+        if ad in gorulen:
+            return False
+        blok = doc.blocks.get(ad)
+        if blok is None:
+            return True
+        return any(bak(c.dxf.name, gorulen | {ad}) for c in blok if c.dxftype() == "INSERT")
+    return any(bak(ref.dxf.name, frozenset()) for ref in doc.modelspace().query("INSERT"))
+
+
+def _ozetler(eski_cokme=False):
+    """Digests and counters; ``eski_cokme`` puts the old crash record back where a definition is missing."""
     rng = random.Random(TOHUM)
-    ozetler, sayac = [], {"rapor": 0, "kaynak": 0, "hata": 0}
-    for _ in range(ADET // DILIM):
+    ozetler, sayac, tanimsiz = [], {"rapor": 0, "kaynak": 0, "hata": 0}, []
+    for dilim in range(ADET // DILIM):
         h = hashlib.sha256()
         for _ in range(DILIM):
-            kayit = _sonuc(_cizim(rng))
+            doc = _cizim(rng)
+            kayit = _sonuc(doc)
+            if _tanimsiz_referansa_ulasilir(doc):
+                tanimsiz.append(dilim)
+                if eski_cokme:
+                    assert "hata" not in kayit
+                    kayit = dict(COKME_KAYDI)
             if "hata" in kayit:
                 sayac["hata"] += 1
             else:
@@ -180,10 +205,13 @@ def _ozetler():
                 sayac["kaynak"] += sum(len(b[4]["kaynak_geometriler"]) for b in raporlar)
             h.update(json.dumps(kayit, sort_keys=True, ensure_ascii=True).encode())
         ozetler.append(h.hexdigest())
+    sayac["tanimsiz_dilimler"] = tanimsiz
     return ozetler, sayac
 
 
-ALTIN = [
+# Written by the UNMODIFIED engine (commit 2971586): 27 of the 500 drawings crashed there with
+# TypeError because a reference named a block without a definition.
+ALTIN_COKMELI = [
     "2863b99398c35770614b59ddb90621bc4e7979c84a9622e0e91cbbede44ffa5d",
     "d192dfdd94fe21f19aded99763ba244c3679327f06f24fec9ad08920f23f7c26",
     "155890fcabd34769d7859a26bba87e5fd038fcfd136de6abc8b3fea924adc8bb",
@@ -205,14 +233,50 @@ ALTIN = [
     "524499ee768dfeb79aa37bef2381236e6bdeeb4acacb598203ecfc5238706b34",
     "dc282c3f7ad3bb6dbd47bd6ccfa9095df7a5edfeca74f700328202d8d6b59b7f",
 ]
-ALTIN_SAYAC = {'rapor': 1286, 'kaynak': 3505, 'hata': 27}
+ALTIN_COKMELI_SAYAC = {'rapor': 1286, 'kaynak': 3505, 'hata': 27}
+
+# Slices re-recorded after the missing-definition crash was fixed; every other slice is the old digest.
+YENIDEN_KAYIT = {
+    0: "cffdbb6555d202d3b38fe980a00d3006be8c161daddb25b88a8714cc61859fc2",
+    1: "b7bac190b51b7692737501a97310ca3931cca732e88ce4303a7f827e7133a2d9",
+    4: "82ebb8bdfaba1cec8087d2f1c0472bf568594df7a6ba86896cb7a691f2b5fe2d",
+    6: "7fb91a90d0877595b76236b5b9e991c181721c6af555db954946fd0941a7405a",
+    7: "a53e88fe04a7687072ece4aa2182e0d59d2884e94e9ee82d428fbdef5827f038",
+    8: "ba3849c4e586c284a95f118d7c263237b517c6ee3484b4c4732a89be3e24fe9d",
+    9: "1333b362e45c587cc8eb339fd317f5f104ac84aade348648543ea7356114d216",
+    10: "85fde9b29317218895adccf88af68af7887460ba384e24fc0ccec1dcf28f0cf1",
+    13: "c31b30df18a2935600fe715d120fd72ef32dba03f15bd0364133c1a4b3360bbd",
+    14: "05009792eac55d828b4c48e6541cc0b3920d9f2e5290a8b16ec76dff9e2fe3ad",
+    15: "412a5e3bde1c320315abb54e9fdd830491f8baaf6189c7c9a196329dfa127f8c",
+    16: "79b65edf6cba824043ccf00104c3142eb092df5dab29797e46b9711f46ba2929",
+    17: "d3f88ac13a06134503c15b9764084e028301fedec5dc8cd0f2405b2bd6c6f440",
+    18: "1685d5d1ed3f11cf451f0ddda4a27802ec197d676eac7b792cf44a6b70f155bb",
+    19: "7d551d19edef13b453ce419bb74307dd46e6f7f94b37d4b969d36be776830838",
+}
+ALTIN = [YENIDEN_KAYIT.get(i, ozet) for i, ozet in enumerate(ALTIN_COKMELI)]
+ALTIN_SAYAC = {'rapor': 1356, 'kaynak': 3708, 'hata': 0}
+
+
+def _sayilar(sayac):
+    return {ad: sayac[ad] for ad in ("rapor", "kaynak", "hata")}
 
 
 def test_blok_raporu_degismemis_motorun_kaydi_ile_ayni():
     ozetler, sayac = _ozetler()
-    assert sayac == ALTIN_SAYAC
+    assert _sayilar(sayac) == ALTIN_SAYAC
     farkli = [i for i, (a, b) in enumerate(zip(ALTIN, ozetler)) if a != b]
     assert len(ozetler) == len(ALTIN) and not farkli, f"slices that differ from the record: {farkli}"
+    # only slices holding a drawing with a reachable definition-less reference were re-recorded
+    assert sorted(set(sayac["tanimsiz_dilimler"])) == sorted(YENIDEN_KAYIT)
+    assert len(sayac["tanimsiz_dilimler"]) == ALTIN_COKMELI_SAYAC["hata"]
+
+
+def test_yeniden_kayit_yalniz_tanimsiz_referansli_cizimlerde_farkli():
+    """Putting the old crash record back on the 27 drawings that reach a definition-less reference
+    reproduces every digest of the unmodified engine: nothing else changed."""
+    ozetler, sayac = _ozetler(eski_cokme=True)
+    assert _sayilar(sayac) == ALTIN_COKMELI_SAYAC
+    assert ozetler == ALTIN_COKMELI
 
 
 def test_kayit_yeterince_rapor_iceriyor():
@@ -278,6 +342,32 @@ def test_kopya_nesnede_kopyanin_kendi_kimligi_bildirilir():
     assert [g["handle"] for g in rapor.detay["kaynak_geometriler"]] == [kopya.dxf.handle]
 
 
+def test_tanimi_olmayan_blok_referansi_cokertmez():
+    """A top-level reference naming a block without a definition contributes no sources and raises nothing."""
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    msp.add_line((0, 0), (500, 0), dxfattribs={"layer": "KIRIS"})
+    msp.add_line((0, 25), (500, 25), dxfattribs={"layer": "KIRIS"})
+    msp.add_blockref("YOK", (0, 0), dxfattribs={"layer": "KIRIS"})
+    assert _blok_raporu(doc) == []
+    sonuc = kirisleri_isle(doc, msp, ["KIRIS"], [], Ayar.olustur("cm"), duzelt=False)
+    assert len(sonuc.cizgiler) == 2
+
+
+def test_ic_ice_tanimsiz_referans_obur_kaynaklari_gizlemez():
+    """A nested reference without a definition is skipped; the sources beside it are still reported."""
+    doc = ezdxf.new("R2010")
+    blok = doc.blocks.new("B")
+    once = blok.add_line((0, 0), (400, 0), dxfattribs={"layer": "KIRIS"})
+    blok.add_blockref("YOK", (0, 0), dxfattribs={"layer": "KIRIS"})
+    sonra = blok.add_line((0, 25), (400, 25), dxfattribs={"layer": "KIRIS"})
+    ref = doc.modelspace().add_blockref("B", (0, 0))
+    (rapor,) = _blok_raporu(doc)
+    assert rapor.handle == ref.dxf.handle
+    assert [g["handle"] for g in rapor.detay["kaynak_geometriler"]] == [once.dxf.handle, sonra.dxf.handle]
+    assert all(g["insert_zinciri"] == [ref.dxf.handle] for g in rapor.detay["kaynak_geometriler"])
+
+
 if __name__ == "__main__":
     import pafta
     ozetler, sayac = _ozetler()
@@ -286,4 +376,4 @@ if __name__ == "__main__":
     for o in ozetler:
         print(f'    "{o}",')
     print("]")
-    print("ALTIN_SAYAC =", sayac)
+    print("ALTIN_SAYAC =", _sayilar(sayac))

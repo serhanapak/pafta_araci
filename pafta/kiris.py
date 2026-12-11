@@ -6450,6 +6450,11 @@ def kirisleri_isle(
                 block = doc.blocks.get(name)
             except (AttributeError, KeyError, TypeError):
                 return []
+            if block is None:
+                # A reference naming a block without a definition has no
+                # sources to report. The engine has no finding for an
+                # unreadable reference; the sources beside it are still named.
+                return []
             visited = visited | {name}
             found = []
             for child in block:
