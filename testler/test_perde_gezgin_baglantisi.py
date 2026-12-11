@@ -11,6 +11,11 @@ per seeded random drawing, recorded from the engine BEFORE the connection:
 and the digest function always come from this file.) The test asserts that
 the engine of this tree reproduces every digest.
 
+One exception to "recorded before the connection": the 45 runs of the 15
+drawings with a reference to an undefined block crashed then (TypeError). They
+were re-recorded with the crash fix (``TANIMSIZ_TOHUMLAR`` below, and the test
+that pins what their new result is); the counters are those of the fixed engine.
+
 Synthetic drawings only. Agreement here is not real-sheet accuracy.
 """
 import dataclasses
@@ -27,6 +32,7 @@ if __name__ == "__main__":
     sys.path.insert(0, os.environ.get("SCA_AGAC") or str(Path(__file__).resolve().parent.parent))
 
 import ezdxf
+import pytest
 from ezdxf.xclip import XClip
 
 ALTIN = Path(__file__).with_name("perde_gezgin_altin.json")
@@ -289,6 +295,7 @@ def test_motor_baglantidan_onceki_sonucu_aynen_verir():
     assert not farkli, f"{len(farkli)} drawings differ from the recorded result, first seeds: {farkli[:10]}"
     # The corpus really exercises the block paths (counts of the recorded engine).
     assert dict(sayac) == altin["sayac"]
+    assert sayac["motor_hatasi"] == 0
     for anahtar in ("dogrulanmis_blok_perdesi", "hucreli", "blok_ortak_aday", "PERDE_INSERT_GECERSIZ",
                     "PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "PERDE_IC_ICE_INSERT_DESTEKLENMIYOR",
                     "PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "PERDE_HATCH_GECERSIZ"):
@@ -306,8 +313,8 @@ def _sayarak(monkeypatch):
         sayac["ezdxf"] += 1
         return eski_okuma(ref)
 
-    def sayan_uretec(insert):
-        for kayit in uretec(insert):
+    def sayan_uretec(insert, *secim):
+        for kayit in uretec(insert, *secim):
             sayac["yerlesim"] += 1
             yield kayit
 
@@ -317,13 +324,14 @@ def _sayarak(monkeypatch):
 
 
 def test_yerlesimlerin_cogu_gezginden_okunur(monkeypatch):
-    """The connection is real: most placements of the corpus come from the walker,
-    and the exceptions listed in ``_yerlesim_cocuklari`` do occur in it."""
+    """The connection is real: nearly every placement of the corpus comes from the
+    walker (under 1 %: nested references ezdxf explodes, and the error text of
+    references to an undefined block)."""
     sayac = _sayarak(monkeypatch)
     for tohum in range(TOHUM_BASI, TOHUM_BASI + 240):
         ozetler(tohum)
     assert sayac["yerlesim"] > 2000
-    assert 0 < sayac["ezdxf"] < 0.45 * sayac["yerlesim"]
+    assert 0 < sayac["ezdxf"] < 0.01 * sayac["yerlesim"]
 
 
 def test_tekduze_yalin_cizimde_her_yerlesim_gezginden(monkeypatch):
@@ -346,6 +354,189 @@ def test_tekduze_yalin_cizimde_her_yerlesim_gezginden(monkeypatch):
     assert sonuc is not None and len(sonuc.perdeler) == 10 * 3
     assert sum(1 for p in sonuc.perdeler if p.yerlesim_kimligi) == 6 * 3
     assert sayac["yerlesim"] == 2 * 10 and sayac["ezdxf"] == 0
+
+
+def _yalniz_ezdxf_ile(monkeypatch, kur, kosu):
+    """Result text of ``kur()`` with every placement read by ezdxf's own expansion."""
+    from pafta import perde
+
+    def yalniz_ezdxf(insert, *_secim):
+        for ref, satir, sutun in perde._insert_placements(insert):
+            yield (satir, sutun, *perde._ezdxf_cocuklari(ref))
+
+    with monkeypatch.context() as yama:
+        yama.setattr(perde, "_yerlesim_cocuklari", yalniz_ezdxf)
+        return sonuc_metni(kur(), kosu)[0]
+
+
+def test_dizi_hucreleri_taban_noktasi_egik_eksen_ve_bozuk_sayilarla_gezginden(monkeypatch):
+    """Arrays the walker now reads exactly as ezdxf does: block base point off
+    the origin, tilted and flipped extrusion, counts with zero spacing, counts
+    below one, negative-zero insertion point, negative Z scale. No placement is
+    left to ezdxf and the result is bit for bit that of ezdxf's expansion."""
+    def kur():
+        doc = ezdxf.new("R2010")
+        msp = doc.modelspace()
+        doc.layers.add(PERDE)
+        blok = doc.blocks.new("P")
+        blok.block.dxf.base_point = (12.5, 7.1, 0.0)
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": "0"})
+        blok.add_hatch(dxfattribs={"layer": PERDE}).paths.add_polyline_path(
+            [(0, 100), (240, 100), (240, 125), (0, 125)], is_closed=True)
+        dizi = dict(row_count=2, column_count=3, row_spacing=-410.5, column_spacing=777.7)
+        for i, ek in enumerate((
+                dict(dizi, rotation=17),
+                dict(dizi, rotation=137.5, extrusion=(0.3, 0.1, 0.9)),
+                dict(dizi, extrusion=(0, 0, -1), xscale=-2.0, yscale=2.0, zscale=2.0),
+                dict(dizi, row_spacing=0.0),                 # three cells, not six
+                dict(dizi, row_count=3, column_spacing=0.0, column_count=4),
+                dict(dizi, BOZUK=0),                         # a stored count of zero: no array at all
+                dict(dizi, BOZUK=-2, rotation=30),
+                dict(dizi, zscale=-1.0),
+                dict(rotation=90, zscale=-1.0))):
+            bozuk = ek.pop("BOZUK", None)
+            ref = msp.add_blockref("P", (i * 4000.0 + 0.1, 333.3), dxfattribs={"layer": PERDE, **ek})
+            if bozuk is not None:
+                ref.dxf.__dict__["row_count"] = bozuk    # past ezdxf's own correction of the attribute
+                assert ref.dxf.row_count == bozuk
+        msp.add_blockref("P", (-0.0, -0.0), dxfattribs={"layer": PERDE, **dizi})
+        msp.add_blockref("P", (-0.0, 25000.0), dxfattribs={"layer": PERDE, "rotation": 180})
+        return doc
+
+    for kosu in (KOSULAR[0], ((PERDE,), (PERDE,))):
+        sayac = _sayarak(monkeypatch)
+        metin, sonuc = sonuc_metni(kur(), kosu)
+        assert sonuc is not None, metin
+        assert sayac["ezdxf"] == 0 and sayac["yerlesim"] >= 39
+        # two boundaries per cell; the tilted reference gives one per cell (from either reader)
+        assert sum(1 for p in sonuc.perdeler if p.yerlesim_kimligi) == 2 * (6 + 6 + 3 + 3 + 6 + 6) + 6
+        assert sum(1 for p in sonuc.perdeler if not p.yerlesim_kimligi) == 2 * 4
+        assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, kosu)
+
+
+def test_esit_olmayan_olcekte_donusen_parcalar_gezginden_kaynaksiz_okunur(monkeypatch):
+    """Under a non-uniform scale a circle becomes an ellipse and an outline with
+    an arc becomes lines and an elliptic arc. Both readers build the same
+    pieces; the reports name no source for them today (ezdxf's pieces have
+    none), so the walker's piece is handed over without its source identity:
+    same result, and the placement is not read a second time."""
+    def kur():
+        doc = ezdxf.new("R2010")
+        doc.layers.add(PERDE)
+        blok = doc.blocks.new("P")
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+        blok.add_lwpolyline([(0, 200, 0.0), (300, 200, 0.5), (300, 230, 0.0), (0, 230, 0.0)], format="xyb", close=True,
+                            dxfattribs={"layer": PERDE})
+        blok.add_circle((50, 400), 40, dxfattribs={"layer": PERDE})
+        blok.add_arc((0, 600), 50, 10, 200, dxfattribs={"layer": "0"})
+        msp = doc.modelspace()
+        msp.add_blockref("P", (1000, 2000), dxfattribs={"layer": PERDE, "xscale": 1.0, "yscale": 1.7, "rotation": 17})
+        msp.add_blockref("P", (9000, 2000), dxfattribs={"layer": PERDE, "xscale": -2.0, "yscale": 0.8, "row_count": 2,
+                                                        "column_count": 2, "row_spacing": 900, "column_spacing": 900})
+        return doc
+
+    for kosu in (KOSULAR[0], ((PERDE,), (PERDE,))):
+        sayac = _sayarak(monkeypatch)
+        metin, sonuc = sonuc_metni(kur(), kosu)
+        assert sayac["ezdxf"] == 0 and sayac["yerlesim"] >= 5
+        # the pieces did reach the engine: unsupported ELLIPSEs on the wall layer, reported with the reference's handle
+        elipsler = [b for b in sonuc.bulgular if b.kod == "PERDE_INSERT_COCUGU_DESTEKLENMIYOR" and "ELLIPSE" in b.mesaj]
+        assert len(elipsler) == 5 * 3 and all(b.handle == b.detay["insert_handle"] for b in elipsler)
+        assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, kosu)
+
+
+def test_gezginin_atladigi_nesnede_yerlesim_ezdxf_ile_okunur(monkeypatch):
+    """What the walker reports as skipped (here: an outline of one bulged vertex
+    under a non-uniform scale, which has no piece at all) does not say how
+    ezdxf's expansion would have failed, and the engine's report depends on
+    that. Such a placement is read by ezdxf's expansion, as before."""
+    def kur():
+        doc = ezdxf.new("R2010")
+        doc.layers.add(PERDE)
+        blok = doc.blocks.new("P")
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+        blok.add_lwpolyline([(5, 5, 0.5)], format="xyb", dxfattribs={"layer": PERDE})
+        doc.modelspace().add_blockref("P", (1000, 2000), dxfattribs={"layer": PERDE, "xscale": 1.0, "yscale": 1.7})
+        doc.modelspace().add_blockref("P", (5000, 2000), dxfattribs={"layer": PERDE})
+        return doc
+
+    sayac = _sayarak(monkeypatch)
+    metin, sonuc = sonuc_metni(kur(), KOSULAR[0])
+    assert len(sonuc.perdeler) == 2
+    assert sayac["yerlesim"] == 2 and sayac["ezdxf"] == 1
+    assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
+
+
+def test_okunmayan_katmandaki_nesneler_kopyalanmaz_ve_donusturulmez(monkeypatch):
+    """The engine asks the walker for the definition entities and transforms
+    only those on the layers it reads: text, circles and outlines on other
+    layers are never copied. Same result as ezdxf's expansion of everything."""
+    from ezdxf.entities import Circle, LWPolyline, Text
+
+    def kur():
+        doc = ezdxf.new("R2010")
+        for ad in (PERDE, DIGER):
+            doc.layers.add(ad)
+        blok = doc.blocks.new("P")
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": "0"})
+        blok.add_text("P1", dxfattribs={"layer": DIGER, "height": 10})
+        blok.add_circle((0, 0), 5, dxfattribs={"layer": DIGER})
+        blok.add_lwpolyline([(0, 0, 0.0), (300, 0, 0.5), (300, 30, 0.0)], format="xyb", dxfattribs={"layer": DIGER})
+        msp = doc.modelspace()
+        msp.add_blockref("P", (1000, 2000), dxfattribs={"layer": PERDE, "rotation": 17})
+        msp.add_blockref("P", (5000, 2000), dxfattribs={"layer": PERDE, "xscale": 1.0, "yscale": 1.5})
+        msp.add_blockref("P", (9000, 2000), dxfattribs={"layer": PERDE, "row_count": 2, "column_count": 2,
+                                                        "row_spacing": 900, "column_spacing": 900})
+        return doc
+
+    beklenen = _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
+    donusen = Counter()
+    for sinif in (Text, Circle, LWPolyline):
+        asil = sinif.transform
+
+        def sayan(self, m, _asil=asil, _ad=sinif.__name__):
+            donusen[_ad] += 1
+            return _asil(self, m)
+
+        monkeypatch.setattr(sinif, "transform", sayan)
+    sayac = _sayarak(monkeypatch)
+    metin, sonuc = sonuc_metni(kur(), KOSULAR[0])
+    assert metin == beklenen and len(sonuc.perdeler) == 6
+    assert sayac["ezdxf"] == 0 and sayac["yerlesim"] == 6
+    assert dict(donusen) == {"LWPolyline": 6}      # the wall outline of each placement, nothing else
+
+
+def test_kopyalanamayan_nesnenin_parcalari_baska_katmanda_olsa_da_okunur(monkeypatch):
+    """ezdxf hands over an entity it cannot copy (a proxy entity) as its
+    pieces, and a piece may lie on another layer than the entity. Such an
+    entity is therefore never passed over because of its own layer: the
+    placement is read by ezdxf's expansion, as before."""
+    from ezdxf.entities import LWPolyline, factory
+    from ezdxf.entities.acad_proxy_entity import ACADProxyEntity
+
+    def parcalar(self):
+        parca = LWPolyline.new(dxfattribs={"layer": PERDE})
+        parca.set_points([(0, 500), (240, 500), (240, 525), (0, 525)])
+        parca.close(True)
+        yield parca
+
+    monkeypatch.setattr(ACADProxyEntity, "__virtual_entities__", parcalar)
+
+    def kur():
+        doc = ezdxf.new("R2010")
+        for ad in (PERDE, DIGER):
+            doc.layers.add(ad)
+        blok = doc.blocks.new("P")
+        blok.add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+        blok.add_entity(factory.create_db_entry("ACAD_PROXY_ENTITY", {"layer": DIGER}, doc))
+        doc.modelspace().add_blockref("P", (1000, 2000), dxfattribs={"layer": PERDE, "rotation": 30})
+        return doc
+
+    sayac = _sayarak(monkeypatch)
+    metin, sonuc = sonuc_metni(kur(), KOSULAR[0])
+    assert len(sonuc.perdeler) == 2                 # the block's outline and the proxy's piece
+    assert sayac["yerlesim"] == 1 and sayac["ezdxf"] == 1
+    assert metin == _yalniz_ezdxf_ile(monkeypatch, kur, KOSULAR[0])
 
 
 def test_gezgin_yuruyusu_yarida_kesilirse_kalan_yerlesimler_eski_okumayla_tamamlanir(monkeypatch):
@@ -392,12 +583,136 @@ def test_ezdxf_in_parcaladigi_ic_ice_referans_bugunku_gibi_okunur(monkeypatch):
     yeni = sonuc_metni(kur(), KOSULAR[2])[0]
     assert "IC" in hatalar
 
-    def yalniz_ezdxf(insert):
+    def yalniz_ezdxf(insert, *_secim):
         for ref, satir, sutun in perde._insert_placements(insert):
             yield (satir, sutun, *perde._ezdxf_cocuklari(ref))
 
     monkeypatch.setattr(perde, "_yerlesim_cocuklari", yalniz_ezdxf)
     assert sonuc_metni(kur(), KOSULAR[2])[0] == yeni
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="open finding, owner's decision: pieces of a nested reference that ezdxf explodes "
+                          "inherit the TOP reference's layer instead of the nested reference's")
+def test_bulgu_parcalanan_ic_ice_referansin_parcalari_ust_referansin_katmanini_alir():
+    """PROVEN FINDING, not fixed (either fix changes what is detected today).
+
+    A layer-"0" outline inside block IC; IC is referenced inside block DIS on a
+    NON-wall layer; DIS is referenced on the wall layer. The outline's effective
+    layer is that of the reference to IC: it is not wall geometry. With a plain
+    nested reference the engine agrees (nothing read, nothing reported). When
+    ezdxf cannot keep the nested reference as an INSERT (tilted extrusion under
+    a non-uniform scale) it hands over IC's pieces, and the engine gives them
+    the layer of the reference to DIS: a wall record appears that the same
+    drawing without the tilt does not have.
+    """
+    def perde_sayisi(egik):
+        doc = ezdxf.new("R2010")
+        for ad in (PERDE, DIGER):
+            doc.layers.add(ad)
+        doc.blocks.new("IC").add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": "0"})
+        dis = doc.blocks.new("DIS")
+        dis.add_blockref("IC", (100, 50), dxfattribs={"layer": DIGER, **({"extrusion": (0.3, 0.1, 0.9)} if egik else {})})
+        dis.add_lwpolyline([(0, 1000), (240, 1000), (240, 1025), (0, 1025)], close=True, dxfattribs={"layer": PERDE})
+        doc.modelspace().add_blockref("DIS", (1000, 2000), dxfattribs={"layer": PERDE, "xscale": 1, "yscale": 2})
+        _, sonuc = sonuc_metni(doc, KOSULAR[0])
+        return len(sonuc.perdeler)
+
+    assert perde_sayisi(egik=False) == 1      # only DIS's own outline
+    assert perde_sayisi(egik=True) == 1       # today: 2
+
+
+def _tanimsiz_referansli_cizim(ic_ice=False):
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    for ad in (PERDE, ORTAK, DIGER):
+        doc.layers.add(ad)
+    doc.blocks.new("P").add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+    saglam = msp.add_blockref("P", (1000, 0), dxfattribs={"layer": PERDE})
+    if ic_ice:
+        dis = doc.blocks.new("DIS")
+        dis.add_blockref("YOK", (0, 0), dxfattribs={"layer": DIGER})   # before anything that makes the block relevant
+        dis.add_lwpolyline([(0, 0), (240, 0), (240, 25), (0, 25)], close=True, dxfattribs={"layer": ORTAK})
+        bozuk = msp.add_blockref("DIS", (5000, 0), dxfattribs={"layer": DIGER})
+    else:
+        bozuk = msp.add_blockref("YOK", (0, 0), dxfattribs={"layer": PERDE})
+    return doc, saglam, bozuk
+
+
+def test_tanimi_olmayan_blok_referansi_motoru_dusurmez_ve_bildirilir():
+    """An INSERT naming a block that has no definition (``msp.add_blockref("YOK", ...)``)
+    holds no geometry. It used to raise TypeError out of the engine; now it is
+    reported once, with its own handle, as an unreadable reference, and the
+    rest of the drawing is read as if it were not there."""
+    for kosu in KOSULAR:
+        doc, saglam, bozuk = _tanimsiz_referansli_cizim()
+        metin, sonuc = sonuc_metni(doc, kosu)
+        assert sonuc is not None, metin
+        bildirim = [b for b in sonuc.bulgular if b.handle == bozuk.dxf.handle]
+        assert [b.kod for b in bildirim] == ["PERDE_INSERT_DONUSUMU_BASARISIZ"]
+        assert bildirim[0].siddet == "UYARI" and "YOK" in bildirim[0].mesaj
+        # Same result as the drawing without the dangling reference, plus that one finding.
+        temiz, _, fazla = _tanimsiz_referansli_cizim()
+        temiz.modelspace().delete_entity(fazla)
+        _, beklenen = sonuc_metni(temiz, kosu)
+        assert _duz(sonuc.perdeler) == _duz(beklenen.perdeler)
+        assert _duz(sonuc.geometrik_adaylar) == _duz(beklenen.geometrik_adaylar)
+        assert _duz([b for b in sonuc.bulgular if b.handle != bozuk.dxf.handle]) == _duz(beklenen.bulgular)
+        if PERDE in kosu[0]:
+            assert [p.kaynak_insert_handle for p in sonuc.perdeler] == [saglam.dxf.handle]
+
+
+def test_ic_ice_tanimsiz_referans_motoru_dusurmez():
+    """The same dangling reference one level down, met while the engine asks
+    whether a block holds wall geometry: it holds none, and the search goes on
+    to the block's other children. (Nested references are not read; a nested
+    dangling reference off the selected layers is not reported.)"""
+    for kosu in KOSULAR:
+        doc, saglam, dis = _tanimsiz_referansli_cizim(ic_ice=True)
+        metin, sonuc = sonuc_metni(doc, kosu)
+        assert sonuc is not None, metin
+        assert not [b for b in sonuc.bulgular if b.kod == "PERDE_INSERT_DONUSUMU_BASARISIZ"]
+        if kosu[1]:   # the outline next to the dangling reference is still found
+            assert any(r.get("kaynak_insert_handle") == dis.dxf.handle
+                       for a in sonuc.geometrik_adaylar for r in a["kaynak_iliskileri"])
+
+
+
+# The 15 drawings of the corpus that hold a reference to the undefined block
+# "YOK". Until the dangling-reference fix all three runs of each raised
+# TypeError and the golden file recorded that crash (45 runs); ONLY these 45
+# digests were re-recorded with the fix, every other digest is the one recorded
+# before the walker was connected.
+TANIMSIZ_TOHUMLAR = (880020, 880025, 880152, 880194, 880226, 880282, 880288, 880312, 880502, 880566, 880586,
+                     880594, 880651, 880660, 880699)
+
+
+def test_yeniden_kaydedilen_ozetler_yalniz_tanimsiz_blok_cizimleridir():
+    """Which drawings hold the dangling reference follows from the drawings, and
+    their re-recorded result is exactly: the same drawing without the dangling
+    references, plus one finding per dangling reference."""
+    bulunan = []
+    for sira in range(CIZIM_SAYISI):
+        tohum = TOHUM_BASI + sira
+        doc = cizim(tohum)
+        if any(ref.dxf.name == "YOK" for ref in doc.modelspace().query("INSERT")):
+            bulunan.append(tohum)
+    assert tuple(bulunan) == TANIMSIZ_TOHUMLAR
+    for tohum in TANIMSIZ_TOHUMLAR:
+        for kosu in KOSULAR:
+            _, sonuc = sonuc_metni(cizim(tohum), kosu)
+            temiz = cizim(tohum)
+            bozuklar = [ref for ref in temiz.modelspace().query("INSERT") if ref.dxf.name == "YOK"]
+            kimlikler = [ref.dxf.handle for ref in bozuklar]
+            for ref in bozuklar:
+                temiz.modelspace().delete_entity(ref)
+            _, beklenen = sonuc_metni(temiz, kosu)
+            assert sonuc is not None and beklenen is not None
+            bildirim = [b for b in sonuc.bulgular if b.kod == "PERDE_INSERT_DONUSUMU_BASARISIZ" and b.handle in kimlikler]
+            assert sorted(b.handle for b in bildirim) == sorted(kimlikler)
+            kalan = [b for b in sonuc.bulgular if not any(b is x for x in bildirim)]
+            assert json.dumps([_duz(sonuc.perdeler), _duz(sonuc.eksenler), _duz(kalan), _duz(sonuc.geometrik_adaylar)]) == \
+                json.dumps([_duz(beklenen.perdeler), _duz(beklenen.eksenler), _duz(beklenen.bulgular),
+                            _duz(beklenen.geometrik_adaylar)]), (tohum, kosu)
 
 
 if __name__ == "__main__":
