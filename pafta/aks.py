@@ -1004,9 +1004,12 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         or replaced. It is used only where it visits what ``collect`` would:
         * no reference on the path is a copy that still names its source (the
           walker identifies such a reference by the source's handle);
-        * the walker opened every reference it met, except clipped ones (its
-          validity rules are not the ones this reader applies below the top
-          level; where they would decide, ``collect`` decides).
+        * the walker opened every reference it met, except clipped ones and
+          those that close a cycle (its validity rules are not the ones this
+          reader applies below the top level; where they would decide,
+          ``collect`` decides). The cycle rule is the same on both sides: a
+          block met again below itself is not opened, the top-level block
+          included. The depth limit of the policy is never reached.
         """
         if ins.doc is not doc:
             return None
@@ -1021,13 +1024,13 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     if event.tur != "INSERT":
                         if event.tur != "ATTRIB":
                             return None     # an entity the walker could not hand over: collect reads it
-                    elif event.neden != "xclip_desteklenmiyor":
+                    elif event.neden not in ("xclip_desteklenmiyor", "dongu_veya_derinlik"):
                         return None
         except Exception:  # noqa: BLE001 - whatever the walker cannot read stays with ``collect``
             return None
         return events
 
-    def walker_collect(ins, block, symbol_line_handles):
+    def walker_collect(ins, block, symbol_line_handles, top_ancestry):
         """Read one top-level reference through the shared walker.
 
         Returns False, with nothing recorded, when the reference has to be read
@@ -1047,6 +1050,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                  outside_region_lines)
         sizes = [len(items) for items in lists]
         footprint_count = len(text_footprints)
+        reported_before = set(reported_nested)
         top = str(ins.dxf.handle)
         opened = {}     # (reference chain, array cells) -> how the content of that cell is read
 
@@ -1060,7 +1064,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             for placement_index, (cell, matrix) in enumerate(cells_of(ins)):
                 opened[((top,), (cell,))] = (
                     (matrix,), ins.dxf.layer, ("INSERT", ins.dxf.handle, placement_index),
-                    f"{ins.dxf.handle}:{placement_index}", symbol_line_handles or set(), ())
+                    f"{ins.dxf.handle}:{placement_index}", symbol_line_handles or set(), top_ancestry)
 
         def open_nested(event, parent):
             ref = event.nesne
@@ -1078,8 +1082,6 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     matrices, layer, context, placement_id, symbol_lines or set(), ancestry)
 
             matrices, _, context, placement_id, _, ancestry = parent
-            if str(ref.dxf.name) in ancestry:
-                raise _GezginUyusmazligi()      # the cycle rule is collect's
             nested_reference(ref, event.katman, matrices, context, event.zincir, placement_id, ancestry, open_cell,
                              cell_matrices)
 
@@ -1111,6 +1113,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 del items[size:]
             for key in list(text_footprints)[footprint_count:]:
                 del text_footprints[key]
+            reported_nested.intersection_update(reported_before)
             return False
         return True
 
@@ -1179,13 +1182,18 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 detay={"blok": ins.dxf.name, "katman": insert_layer,
                        "balon_cocuk_handlelari": sorted(symbol_line_handles)},
             ))
-        if walker_collect(ins, block, symbol_line_handles):
+        # The top-level block is the first name on the path: a reference to it
+        # further down closes a cycle and is not opened. (Left out of the
+        # ancestry, the block was read once more below itself and every axis
+        # line in it was counted twice.)
+        top_ancestry = (str(ins.dxf.name),)
+        if walker_collect(ins, block, symbol_line_handles, top_ancestry):
             continue
         for placement_index, ref in enumerate(refs):
             placement_id = f"{ins.dxf.handle}:{placement_index}"
             context = ("INSERT", ins.dxf.handle, placement_index)
             collect(block, (ref.matrix44(),), ins.dxf.layer, context,
-                    (ins.dxf.handle,), placement_id, symbol_line_handles)
+                    (ins.dxf.handle,), placement_id, symbol_line_handles, top_ancestry)
 
     polygon_bubbles = []
     loops = _kapali_balon_donguleri(context_line_edges)

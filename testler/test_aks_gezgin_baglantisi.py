@@ -19,6 +19,36 @@ points off the origin, tilted extrusions, arrays at every nesting level),
 written the same way by the reader of commit d57413d, before array cells and
 unequal scale factors were read through the walker.
 
+Digests rewritten on purpose, once: the cycle rule. The reader left the
+top-level block out of the names on the path, so a block that reaches itself
+again was read one level deeper and its content counted twice. Nine drawings
+hold such a cycle that is read (whole-drawing read only; with a region the
+reference's extent cannot be computed and the reader leaves it out, as
+before). In each of them every entry that left the record lies on a chain that
+re-enters a block already on it, and the cycle finding names the chain one
+reference shorter; nothing else changed in any of the 2160 reads:
+
+    ALTIN     slice  6: drawings 129 (Y1 in Y1), 139 (U1 in U1)
+    ALTIN     slice 16: drawing  333 (Y0 in Y0)
+    ALTIN     slice 17: drawing  350 (U1 > O1 > U1)
+    ALTIN     slice 21: drawing  427 (U1 > O0 > U1)
+    ALTIN     slice 23: drawing  472 (U0 in U0; 10 vertical axes -> 6)
+    ALTIN_EK  slice  5: drawing  107 (O0 in O0)
+    ALTIN_EK  slice  6: drawing  139 (Y2 in Y2)
+    ALTIN_EK  slice  7: drawing  157 (O0 > U1 > O0; 4 vertical axes -> 3, and the
+                        remaining axis keeps its label "A", which the second
+                        reading had made ambiguous)
+
+Digests of these slices before the fix (reader of d57413d):
+    ALTIN     6 3056b50b632264dd51119d672dc993470937b88f2241c990d58917a5c48cda98
+    ALTIN    16 6cb9e92cdfe652eb1f9bad88114fe6c52f9f6b736d0ef14c31c8147524b42544
+    ALTIN    17 4ac140cec789bb5744d2dc5214921478ab7df224bf688ffd365ae08a976bc4f8
+    ALTIN    21 c90f77041c7e048a3bf20ae815b0a363901e434188eb312e8da4cca704a080c0
+    ALTIN    23 90e3a1075bb2297acbca5dd05a5c2b74ab8c0fb9904d07926f0a7e6bc49cd62f
+    ALTIN_EK  5 87b95342f150103f1c4bdf897daf6dca93b9d302fd467f54d8f893d9fbc95239
+    ALTIN_EK  6 019378a43483a66b7bc2091a6f2100ca0c68cd65faf754e361e7f54294c64608
+    ALTIN_EK  7 5cc70c4ef8765679ebebef0b468c2b5744f4af40d2959b5f356ffbd7dedbd64a
+
 Synthetic drawings only: agreement here is not accuracy on real sheets. The
 digests depend on the platform's ``math`` library.
 """
@@ -311,7 +341,7 @@ ALTIN = [
     "c99a92f859d2a7dc45c448b8cfc4dcfed0f7982d9a5d731e62db117b91f63b94",
     "1b0fc725b6a3eb2370cf9d345993acad669c2eda9b93d3b5fb57883561665484",
     "0999bc3cd926ad38b3b4a5a40f69d80580374236399a20f56a97ca7e277d9021",
-    "3056b50b632264dd51119d672dc993470937b88f2241c990d58917a5c48cda98",
+    "8205f888f545b5cd11b95a6f9f8ccc31440efc9b400533d7755162599b5448a8",
     "f85b8613756198e605f5d932f9ca7b75f2dc133feeb83040549545b1e737a341",
     "c202a59f58d8a4c3da115441162bdd26b4d83547145333e8837145b56409550a",
     "cc3fafda35d89f6ac3244ec38bb81ecadc41f65c43f029dccd1a89a09f44218f",
@@ -321,16 +351,16 @@ ALTIN = [
     "0a148e049c06f34d0f9c243ba41bd12c0039caa8cf611622cce6d95eb8fdb558",
     "8ff178bd89a9753b73a62272ac44c6b3213dec3e4ce70bb1351045e335294592",
     "8d3d2376f84becaa25aa0cfc2670fe39d9d42281cf434ff7d5c5d6a2976e20c1",
-    "6cb9e92cdfe652eb1f9bad88114fe6c52f9f6b736d0ef14c31c8147524b42544",
-    "4ac140cec789bb5744d2dc5214921478ab7df224bf688ffd365ae08a976bc4f8",
+    "2a47d6648a71e6aaa96ef03b0b0f5b040127637e51b0b2ffdcd35dc444910030",
+    "b7b87e0d368e8f20a3e324d00ac90275f9d49266cd448374c110a75215945c7d",
     "f8e1caabae8addfe9e93d8e2d4c955a4dcf259541c499839d502c39e7648d394",
     "41b538d2cc1606577b35a033112e3dc673d4ee2c356abcc0426e90d260e3ee54",
     "be9986865ecdcfb15739dc5d5b88a21c164cfa832dfd3ed8a961e96348e28d09",
-    "c90f77041c7e048a3bf20ae815b0a363901e434188eb312e8da4cca704a080c0",
+    "1842f005b3b6e16e8c2f20dd076f72d87a253d5c6c07d886dbd3ebc6db2930f2",
     "cd50c962904f01bee6f31cce49ee32946c3ede4617219aa1127e6555fb530094",
-    "90e3a1075bb2297acbca5dd05a5c2b74ab8c0fb9904d07926f0a7e6bc49cd62f",
+    "1e17d4b834a72a21acd4b5f796b6320c168dc68bf69cfb6dae3e9ab5276bf60f",
 ]
-ALTIN_SAYAC = {'aks': 3864, 'adli_aks': 946, 'aday': 11805, 'bulgu': 13578, 'hata': 0, 'bos': 67}
+ALTIN_SAYAC = {'aks': 3860, 'adli_aks': 946, 'aday': 11780, 'bulgu': 13539, 'hata': 0, 'bos': 67}
 
 
 # Base points off the origin, tilted extrusions, arrays at every level: written by the
@@ -341,15 +371,15 @@ ALTIN_EK = [
     "f3c3a77731bed6f7a50fd1485bf561beb227e3bf3a49530684c08d373e002aac",
     "efb6895083c3637ecfaaa44ac99547a0d8ef1804f48a61001c45bb4b1feb74d5",
     "f824b39553aa862ecd7ce1eeb594fcf5e03a488982a475e35f2c43c31125a481",
-    "87b95342f150103f1c4bdf897daf6dca93b9d302fd467f54d8f893d9fbc95239",
-    "019378a43483a66b7bc2091a6f2100ca0c68cd65faf754e361e7f54294c64608",
-    "5cc70c4ef8765679ebebef0b468c2b5744f4af40d2959b5f356ffbd7dedbd64a",
+    "f07c77d9a0453156f50569d24ca51db18e9e0d72a01dc25fbb13dcd12338ffff",
+    "45da59073ba905c9d69b9cfafd1d35d4521785564c0e2dc6d42b1e4f3198a755",
+    "573b46813246b4decfb670bfeb7ccaa8c53bbe8af51a3f7438c6edebab62eca0",
     "75f1e4f83632e83f2099aeff33db96732299ea648fa4dd7dcb30f5b2b53d3196",
     "a099a050c801d16560f1073f7d9e65741426d6b5a0936c7961e2ea2c55edc19d",
     "9041f6ffcc756f13e6534f9cbc5837ecf31efe4754f1d757d815df39c23eb134",
     "11e54bd4d1b3f689451f8bca6e1ed6a3c1c7beaab1e6c8e2bfd8a7796fccfa64",
 ]
-ALTIN_EK_SAYAC = {'aks': 2855, 'adli_aks': 385, 'aday': 10028, 'bulgu': 10606, 'hata': 0, 'bos': 42}
+ALTIN_EK_SAYAC = {'aks': 2854, 'adli_aks': 386, 'aday': 10003, 'bulgu': 10589, 'hata': 0, 'bos': 42}
 
 
 def test_aks_okumasi_degismemis_okuyucunun_kaydi_ile_ayni():
@@ -545,6 +575,74 @@ def test_birikimli_matris_yalniz_yuvarlamada_ayrilir():
         assert max(abs(x - y) for x, y in zip(a.xyz, b.xyz)) <= 1e-12 * buyukluk
         farkli += a.xyz != b.xyz
     assert farkli > 50      # not bit-identical: enough to reorder equal axes and flip ties in a report
+
+
+def _dongu_okumalari(monkeypatch, doc):
+    """The same drawing through the walker and through the reader's own expansion: one record."""
+    acik, kapali = _GezginVekili(), _GezginVekili(kapali=True)
+    monkeypatch.setattr(aks, "_bg", acik)
+    sonuc = _tek_okuma(doc)
+    monkeypatch.setattr(aks, "_bg", kapali)
+    assert json.dumps(_kayit(sonuc), sort_keys=True) == json.dumps(_kayit(_tek_okuma(doc)), sort_keys=True)
+    assert kapali.okunan == 0
+    return sonuc, acik.okunan
+
+
+def test_kendini_iceren_blok_bir_kez_okunur(monkeypatch):
+    """A block that contains a reference to itself is a cycle at the first re-entry. Reading it
+    one level deeper counted every axis line of the block twice (once more, shifted by the
+    inner reference): two axes where the drawing has one line."""
+    doc = ezdxf.new("R2010")
+    a = doc.blocks.new("A")
+    cizgi = a.add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    ic = a.add_blockref("A", (700, 300), dxfattribs={"layer": "AKS"})
+    ust = doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"layer": "AKS"})
+    sonuc, gezginden = _dongu_okumalari(monkeypatch, doc)
+    assert [(x["yon"], x["koordinat"], x["kaynak_handlelar"], x["insert_zinciri"]) for x in sonuc.kaynak_akslar] == [
+        ("D", 0.0, [cizgi.dxf.handle], [ust.dxf.handle])]
+    assert sonuc.kaynak_cizgi_nesne_sayisi == 1
+    dongu = [b for b in sonuc.bulgular if b.kod == "AKS_INSERT_DONGUSU"]
+    assert [(b.handle, b.detay["insert_zinciri"], b.detay["blok"]) for b in dongu] == [
+        (ic.dxf.handle, [ust.dxf.handle, ic.dxf.handle], "A")]
+    assert gezginden == 1
+
+
+def test_iki_bloklu_dongude_her_blok_bir_kez_okunur(monkeypatch):
+    """A -> B -> A: the top-level block is not read a second time below "B"."""
+    doc = ezdxf.new("R2010")
+    a, b = doc.blocks.new("A"), doc.blocks.new("B")
+    a_cizgi = a.add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    b_cizgi = b.add_line((0, 0), (2000, 0), dxfattribs={"layer": "AKS"})
+    a_b = a.add_blockref("B", (100, 0), dxfattribs={"layer": "AKS"})
+    b_a = b.add_blockref("A", (0, 50), dxfattribs={"layer": "AKS", "column_count": 2, "column_spacing": 400})
+    ust = doc.modelspace().add_blockref("A", (0, 0), dxfattribs={"layer": "AKS", "row_count": 2, "row_spacing": 9000})
+    sonuc, gezginden = _dongu_okumalari(monkeypatch, doc)
+    assert sorted((x["yon"], x["koordinat"], x["kaynak_handlelar"], x["yerlesim_kimligi"]) for x in sonuc.kaynak_akslar) == [
+        ("D", 0.0, [a_cizgi.dxf.handle], f"{ust.dxf.handle}:0"),
+        ("D", 0.0, [a_cizgi.dxf.handle], f"{ust.dxf.handle}:1"),
+        ("Y", 0.0, [b_cizgi.dxf.handle], f"{ust.dxf.handle}:0/{a_b.dxf.handle}:0"),
+        ("Y", 9000.0, [b_cizgi.dxf.handle], f"{ust.dxf.handle}:1/{a_b.dxf.handle}:0")]
+    assert sonuc.kaynak_cizgi_nesne_sayisi == 4      # two lines in each of the two cells, none twice
+    dongu = [b for b in sonuc.bulgular if b.kod == "AKS_INSERT_DONGUSU"]
+    assert [(b.handle, b.detay["insert_zinciri"]) for b in dongu] == [
+        (b_a.dxf.handle, [ust.dxf.handle, a_b.dxf.handle, b_a.dxf.handle])]
+    assert gezginden == 1
+
+
+def test_dongu_ust_duzeyin_altinda_baslarsa_okuma_degismez(monkeypatch):
+    """The cycle lies below the top-level block (U -> A -> A): "A" is read once below "U", as before."""
+    doc = ezdxf.new("R2010")
+    a = doc.blocks.new("A")
+    cizgi = a.add_line((0, 0), (0, 1000), dxfattribs={"layer": "AKS"})
+    ic = a.add_blockref("A", (700, 300), dxfattribs={"layer": "AKS"})
+    u_a = doc.blocks.new("U").add_blockref("A", (0, 0), dxfattribs={"layer": "AKS"})
+    ust = doc.modelspace().add_blockref("U", (0, 0), dxfattribs={"layer": "AKS"})
+    sonuc, gezginden = _dongu_okumalari(monkeypatch, doc)
+    assert [(x["koordinat"], x["kaynak_handlelar"]) for x in sonuc.kaynak_akslar] == [(0.0, [cizgi.dxf.handle])]
+    dongu = [b for b in sonuc.bulgular if b.kod == "AKS_INSERT_DONGUSU"]
+    assert [(b.handle, b.detay["insert_zinciri"]) for b in dongu] == [
+        (ic.dxf.handle, [ust.dxf.handle, u_a.dxf.handle, ic.dxf.handle])]
+    assert gezginden == 1
 
 
 if __name__ == "__main__":
