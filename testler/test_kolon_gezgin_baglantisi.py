@@ -294,8 +294,10 @@ def _yollar(monkeypatch, doc, katmanlar):
     return yeni, eski, sayac
 
 
-def test_tek_referanslar_gezginden_dizi_referanslar_onceki_yoldan(monkeypatch):
-    """Which references the walker serves: every plain one; arrays keep the previous reading."""
+def test_tek_ve_dizi_referanslar_gezginden(monkeypatch):
+    """Which references the walker serves: the plain ones and, since the walker's array cells
+    are the floats of ezdxf ``multi_insert()``, the arrays as well (until then the arrays of
+    this corpus, more than 100 in this sample, kept the previous reading)."""
     toplam = {"gezgin": 0, "onceki": 0}
     for t in range(0, TOHUM_SAYISI, 4):
         doc, katmanlar = cizim(88000 + t)
@@ -306,7 +308,7 @@ def test_tek_referanslar_gezginden_dizi_referanslar_onceki_yoldan(monkeypatch):
         assert sayac["onceki"] <= diziler
         for ad in toplam:
             toplam[ad] += sayac[ad]
-    assert toplam["gezgin"] > 500 and toplam["onceki"] > 100
+    assert toplam["gezgin"] > 600 and toplam["onceki"] == 0
 
 
 def test_kopya_olan_blok_cocuklari(monkeypatch):

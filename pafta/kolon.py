@@ -13,7 +13,7 @@ from pafta.ortak import (
     merkez,
 )
 from pafta.dil import _m, _mf
-from pafta.donusum import referans_gecerli
+from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu, referans_gecerli
 from pafta import blok_gezgini as _bg
 
 
@@ -581,19 +581,21 @@ def _gezgin_hucreleri(ins, doc, blk, tablolar, secili_katmanlar, dis_katman_seci
     the walker's when the child came through as one whole leaf, else None (the
     engine then classifies the measured points itself).
 
-    None means "read this reference the previous way": an array reference
-    (the walker composes the cell matrix as reference matrix times cell shift,
-    ezdxf's virtual cell reference adds the shift to the insertion point
-    first: the two differ in the last bits; and an array whose cells coincide
-    is a plain reference without row/column for the engine), a reference of
-    another document, a reference or cell the walker refuses although the
-    engine's own validity test accepted it, and a block whose children cannot
-    be matched to the walker's leaves one to one.
+    An array (MINSERT) reference gives one entry per cell: the walker's cell
+    matrices are the floats of ezdxf's ``multi_insert()``. A cell whose own
+    matrix is not usable under ``pafta.donusum`` (the walker judges every
+    cell, e.g. one far from the origin) comes back as ``(None, row, column,
+    [])``: the caller reports it and reads nothing from it.
+
+    None means "read this reference the previous way": a reference of another
+    document, a reference the walker refuses as a whole although the engine's
+    own validity test accepted it (also an array without any cell, or with
+    more cells than the walker expands), and a block whose children cannot be
+    matched to the walker's leaves one to one.
     """
     if blk is None:
         return []
-    if ins.doc is not doc or ins.mcount != 1 or int(ins.dxf.get("row_count", 1) or 1) != 1 \
-            or int(ins.dxf.get("column_count", 1) or 1) != 1:
+    if ins.doc is not doc:
         return None
     kimlik = _blok_kimlik_tablosu(blk, tablolar)
     if kimlik is None:
@@ -605,10 +607,15 @@ def _gezgin_hucreleri(ins, doc, blk, tablolar, secili_katmanlar, dis_katman_seci
     if not turler:
         return []
     adet = sum(tur_bilgisi[tur][0] for tur in turler)
-    hucreler = {}
+    hucreler, gecersiz = {}, False
     for olay in _bg.blok_yapraklari(ins, _blok_okuma_politikasi(turler)):
         if not olay.zincir:
-            return None                      # the reference itself (or one of its cells) was not handed over
+            if isinstance(olay, _bg.Atlanan) and olay.neden == "olcek_gecersiz" and olay.yerlesim \
+                    and olay.yerlesim[-1] is not None:
+                hucreler[olay.yerlesim[-1]] = None   # one array cell refused; decided after the walk
+                gecersiz = True
+                continue
+            return None                      # the reference itself was not handed over
         if olay.tur == "INSERT" and isinstance(olay, _bg.Atlanan):
             continue                         # nested reference: reported by the caller, not read
         nesne = olay.nesne
@@ -625,8 +632,14 @@ def _gezgin_hucreleri(ins, doc, blk, tablolar, secili_katmanlar, dis_katman_seci
                                    olay.kirpma if butun and olay.tur == cocuk.dxftype() else None]
         else:
             onceki[2] = None                 # handed over in pieces: no single class for the whole child
+    if gecersiz and all(hucre is None for hucre in hucreler.values()):
+        return None                          # refused as a whole for a reason the engine's test does not share
     sonuc = []
-    for yerlesim, (matris, cocuklar) in hucreler.items():
+    for yerlesim, hucre in hucreler.items():
+        if hucre is None:
+            sonuc.append((None, yerlesim[0], yerlesim[1], []))
+            continue
+        matris, cocuklar = hucre
         if matris is None or len(cocuklar) != adet:
             return None                      # a child without any leaf: the walker gave no matrix or dropped it
         row, col = yerlesim if yerlesim is not None else (None, None)
@@ -1206,9 +1219,17 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             ]
             hucreler = [(yerlesim.matrix44(), row, col, hucre_hatchleri, hucre_eskileri, hucre_digerleri)
                         for yerlesim, row, col in _minsert_yerlesimleri(ins)]
+            if len(hucreler) > 1:
+                # The same per-cell rule as the walker's (pafta.donusum on the cell's own matrix).
+                icerik = blok_icerik_kutusu(blk)
+                hucreler = [hucre if donusum_durumu(hucre[0], icerik) == GECERLI
+                            else (None, hucre[1], hucre[2], (), (), ()) for hucre in hucreler]
         else:
             ayrilmis = []
             for matrix, row, col, cocuklar in hucreler:
+                if matrix is None:
+                    ayrilmis.append((None, row, col, (), (), ()))
+                    continue
                 hucre_hatchleri, hucre_eskileri, hucre_digerleri = [], [], []
                 for cocuk, cocuk_katmani, sinif in cocuklar:
                     tur = cocuk.dxftype()
@@ -1222,7 +1243,22 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                         hucre_digerleri.append((cocuk, cocuk_katmani))
                 ayrilmis.append((matrix, row, col, hucre_hatchleri, hucre_eskileri, hucre_digerleri))
             hucreler = ayrilmis
+        gecersiz_hucre_var = False
         for matrix, row, col, hucre_hatchleri, hucre_eskileri, hucre_digerleri in hucreler:
+            if matrix is None:
+                # The reference is judged by its first cell; this cell's own
+                # transformation is not usable (pafta.donusum), so nothing is
+                # measured from it and no column is produced.
+                if not gecersiz_hucre_var:
+                    gecersiz_hucre_var = True
+                    sonuc.sifir_olcek_sayisi += 1
+                sonuc.bulgular.append(Bulgu(
+                    "BLOK_SIFIR_OLCEK", "HATA",
+                    _mf("{0} bloğunda sıfır ölçek bulundu, hayalet kolon oluşturulmadı", ad),
+                    handle=handle,
+                    detay={"ebeveyn_insert_handle": handle, "yerlesim_kimligi": f"r{row}:c{col}"},
+                ))
+                continue
             for hatch, hatch_katmani, yaprak_sinifi in hucre_hatchleri:
                 olcu = _hatch_kolon_olculeri(hatch, matrix)
                 if olcu is not None:
