@@ -27,7 +27,7 @@ XF = pytest.mark.xfail(strict=True, raises=AssertionError)
 #    0.05 deg over 500 cm is a 0.44 cm end spread: paired at the origin, lost
 #    at 1e6 cm (10 km; a UTM-placed metre drawing loses it at ~2e-5 deg).
 
-@XF
+# FIXED: each compared pair is now projected on one shared bin normal.
 @pytest.mark.parametrize("v", [V("cm", 1e6), V("mm", 1e7), V("m", 1e4, 30.0)], ids=lambda v: v.ad())
 def test_paralel_olmayan_kenar_cifti_orijinden_uzakta_kaybolur(v):
     assert ek.kiris_aci(0.05, V(v.birim)) == (1, 0, 0)

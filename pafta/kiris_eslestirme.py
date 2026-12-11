@@ -1027,13 +1027,33 @@ def _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, cap):
 
 
 def _eslestirme_candidate_group_pairs(durum):
-    """Angle/normal-offset broad phase; exact relation tests remain authoritative."""
+    """Angle/normal-offset broad phase; exact relation tests remain authoritative.
+
+    A face is filed under its angle bin and the offset of its midpoint along
+    that BIN's fixed normal, and a later face is looked up in each nearby bin
+    with its own midpoint projected on that same normal. Both offsets of a
+    compared pair therefore use one direction, and their difference is the
+    projection of the vector between the two midpoints: it depends on where
+    the faces are relative to each other, never on how far they are from the
+    drawing origin. (Projecting each face on its own normal made two faces
+    d radians apart differ by about d x their distance from the origin, so a
+    pair the exact test accepts was never compared far from the origin.)
+    """
     ayar = durum.ayar
     groups = durum.groups
     tol = durum.tol
     angle_step = math.radians(0.25)
     angle_bins = max(1, math.ceil(math.pi / angle_step))
     offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
+    bin_normals = {}
+
+    def bin_normal(angle_bin):
+        normal = bin_normals.get(angle_bin)
+        if normal is None:
+            centre = (angle_bin + 0.5) * angle_step
+            normal = bin_normals[angle_bin] = (-math.sin(centre), math.cos(centre))
+        return normal
+
     buckets = {}
     for index, (p, q, _) in enumerate(groups):
         u, length = _eslestirme_geometry(p, q)
@@ -1041,19 +1061,18 @@ def _eslestirme_candidate_group_pairs(durum):
             continue
         angle = math.atan2(u[1], u[0]) % math.pi
         angle_bin = min(angle_bins - 1, int(angle / angle_step))
-        normal = (-u[1], u[0])
         midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        # The normal is sign-ambiguous because a CAD line is unoriented.
-        # Absolute projection gives both endpoint orders the same bucket
-        # without a tolerance that can flip at near-horizontal/vertical
-        # slopes. Exact signed distance is still checked by relation().
-        offset = abs(midpoint[0] * normal[0] + midpoint[1] * normal[1])
-        offset_bin = math.floor(offset / offset_step)
+
+        def offset_bin_on(bin_):
+            normal = bin_normal(bin_)
+            return math.floor((midpoint[0] * normal[0] + midpoint[1] * normal[1]) / offset_step)
+
         # Keep the established ±0.25° neighborhood for ordinary lines.
         # Fragment groups may inspect a wider broad-phase band, but they
         # still need the endpoint-tolerance angular test, section spacing,
         # overlap and label evidence before they can pair.
         for angle_neighbor in {(angle_bin + delta) % angle_bins for delta in range(-4, 5)}:
+            offset_bin = offset_bin_on(angle_neighbor)
             for offset_neighbor in range(offset_bin - 2, offset_bin + 3):
                 for other in buckets.get((angle_neighbor, offset_neighbor), ()):
                     angle_distance = abs(angle_neighbor - angle_bin)
@@ -1063,7 +1082,7 @@ def _eslestirme_candidate_group_pairs(durum):
                             and len(groups[index][2]) == 1):
                         continue
                     yield other, index
-        buckets.setdefault((angle_bin, offset_bin), []).append(index)
+        buckets.setdefault((angle_bin, offset_bin_on(angle_bin)), []).append(index)
 
 
 def _eslestirme_touching_count(durum, edge):
