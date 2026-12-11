@@ -22,6 +22,7 @@ and unlabelled, in cm/mm/m drawings, rotated and moved.
 
     python -m tools.kiris_altin_kayit --yaz            # write the record
     python -m tools.kiris_altin_kayit --karsilastir    # recompute and compare
+    python -m tools.kiris_altin_kayit --ek             # the targeted inputs (additional record)
 
 No customer drawings are read.
 """
@@ -493,7 +494,10 @@ _SURE = [0.0]   # seconds spent inside the function, completed calls only
 
 def ozet(index: int, tohum: int = TOHUM):
     """Digest of one call and a coarse outcome class (not stored)."""
-    args, kwargs, poll = girdi(index, tohum)
+    return _cagri_ozeti(*girdi(index, tohum))
+
+
+def _cagri_ozeti(args, kwargs, poll):
     started = time.perf_counter()
     try:
         axes, sources, remaining, matched, analysis_sources = _kiris._parcalari_ve_ciftleri_bul(
@@ -523,6 +527,312 @@ def ozet(index: int, tohum: int = TOHUM):
     return hashlib.sha256(text.encode("ascii")).hexdigest(), outcome
 
 
+# --- Additional record: targeted inputs for statements no seeded input reaches ---
+#
+# The 3,000 seeded inputs leave 28 statements of the pairing code unexecuted.
+# Each input below is built by hand to execute one or more of them (the tests
+# in testler/test_kiris_eslestirme_hedefli.py assert that with an opcode
+# trace). Their digests are kept in a second file, written by the ORIGINAL,
+# undivided function (commit fc437ae); the 3,000-input record is not touched.
+
+EK_KAYIT = Path(__file__).with_name("kiris_altin_kayit_ek.sha256")
+
+
+def _ek_sahne(lines, labels=(), centers=(), unit_ayar=None, supports_extra=(), with_supports=True,
+              with_layers=True):
+    """Arguments from ``lines`` = (p, q, handle, layer, is_candidate) in drawing order."""
+    cizgiler, handles, layers, supports = [], [], [], []
+    for p, q, handle, layer, candidate in lines:
+        supports.append((p, q, handle, layer))
+        if candidate:
+            cizgiler.append((p, q))
+            handles.append([handle])
+            layers.append(layer)
+    supports.extend(supports_extra)
+    kwargs = {"_olcum": {}}
+    if with_supports:
+        kwargs["destek_cizgileri"] = supports
+    if with_layers:
+        kwargs["cizgi_katmanlari"] = layers
+    if labels:
+        kwargs["kaynak_kiris_etiketleri"] = [dict(label) for label in labels]
+    return (cizgiler, handles, unit_ayar or Ayar.olustur("cm"), list(centers)), kwargs, None
+
+
+def _ek_etiket(name, at, width, layer="BEAM", height=10.0, **extra):
+    label = {"identity": name, "label_identity": name, "handle": f"T-{name}-{width}", "layer": layer,
+             "wcs": at, "height": height, "section_width_ham": width,
+             "section_dimensions_ham": [width, 50.0]}
+    label.update(extra)
+    return label
+
+
+def _ek_t_birlesimi(first_arm=((300.0, 0.0), (300.0, -200.0), "A1", "BEAM"),
+                    second_arm=((350.0, 0.0), (350.0, -200.0), "A2", "BEAM"), **more):
+    """A rail broken by a 50 cm crossing member whose two faces attach at the gap ends.
+
+    Unchanged, the T-joint rule joins the two rail pieces and the beam is paired
+    over its whole length (0..700).
+    """
+    lines = [
+        ((0.0, 0.0), (300.0, 0.0), "R1", "BEAM", True),
+        ((350.0, 0.0), (700.0, 0.0), "R2", "BEAM", True),
+        ((0.0, 30.0), (700.0, 30.0), "R3", "BEAM", True),
+        (*first_arm, False),
+        (*second_arm, False),
+    ]
+    return _ek_sahne(lines, **more)
+
+
+def _ek_egik_kol(x, length, degrees):
+    """Crossing arm from (x, 0) downwards, leaning ``degrees`` from the perpendicular."""
+    lean = math.radians(degrees)
+    return ((x, 0.0), (x - length * math.sin(lean), -length * math.cos(lean)))
+
+
+def _ek_kademeli(extra_lines):
+    """Rails whose left ends are staggered by 60 cm; the staggered cap needs a witness."""
+    lines = [
+        ((0.0, 0.0), (500.0, 0.0), "R1", "BEAM", True),
+        ((60.0, 30.0), (500.0, 30.0), "R2", "BEAM", True),
+        *extra_lines,
+    ]
+    return _ek_sahne(lines)
+
+
+def _ek_sonsuz_tolerans():
+    import dataclasses
+    ayar = dataclasses.replace(Ayar.olustur("cm"), tol_uc=math.inf)
+    lines = [((0.0, 0.0), (300.0, 0.0), "R1", "BEAM", True),
+             ((0.0, 30.0), (300.0, 30.0), "R2", "BEAM", True)]
+    return _ek_sahne(lines, centers=[(0.0, 15.0)], unit_ayar=ayar, with_supports=False, with_layers=False)
+
+
+def _ek_dev_koordinat_kucuk_olcek():
+    """Explicit calibration of 1e-6 raw units per cm and coordinates near 1e305.
+
+    The witness grid cell is then 3.2e-4 raw units and coordinate / cell is not
+    finite. The two pieces lie on the line x = y, the only direction whose
+    distance to the origin stays representable.
+    """
+    from pafta.birim import OlcekModeli
+    ayar = Ayar.olustur("cm", OlcekModeli.acik_kalibrasyon("cm", 1e-6))
+    big = 1e305
+    step = math.ulp(big)
+    at = lambda k: (big + k * step, big + k * step)
+    lines = [(at(0), at(100), "R1", "BEAM", True), (at(101), at(200), "R2", "BEAM", True)]
+    label = _ek_etiket("K1", at(50), 3e-5, height=1e-5)
+    return _ek_sahne(lines, labels=[label], unit_ayar=ayar)
+
+
+def _ek_ortak_ray_egik_es():
+    """A 1000 cm rail whose 100 cm partner leans 0.2 degrees; a third line beside the partner.
+
+    Seen from the short partner the long rail's ends are 3.5 cm apart in
+    offset, so the relation read in that direction does not exist.
+    """
+    rise = 100.0 * math.sin(math.radians(0.2))
+    run = 100.0 * math.cos(math.radians(0.2))
+    lines = [
+        ((0.0, 0.0), (1000.0, 0.0), "A", "BEAM", True),
+        ((0.0, 30.0), (run, 30.0 + rise), "B", "BEAM", True),
+        ((0.0, 60.0), (run, 60.0 + rise), "G", "BEAM", True),
+    ]
+    return _ek_sahne(lines, labels=[_ek_etiket("K1", (50.0, 15.0), 30.0)])
+
+
+EK_GIRDILER = {
+    # the unchanged T joint: none of the targeted statements run (control)
+    "t_birlesimi_duz": _ek_t_birlesimi,
+    # a second support line carries the first arm's handle on another layer
+    "t_kol_handle_baska_katmanda": lambda: _ek_t_birlesimi(
+        supports_extra=[((5000.0, 5000.0), (5100.0, 5000.0), "A1", "OTHER")]),
+    # one identity written twice with different widths, one note beside each arm
+    "t_kol_etiket_genislikleri_farkli": lambda: _ek_t_birlesimi(
+        labels=[_ek_etiket("K1", (285.0, -100.0), 25.0), _ek_etiket("K1", (372.0, -100.0), 40.0)]),
+    # both arms carry the same handle
+    "t_iki_kol_ayni_handle": lambda: _ek_t_birlesimi(
+        first_arm=((300.0, 0.0), (300.0, -200.0), "A", "BEAM"),
+        second_arm=((350.0, 0.0), (350.0, -200.0), "A", "BEAM")),
+    # arms leaning 0.2 degrees to opposite sides: each perpendicular enough, not parallel to each other
+    "t_kollar_paralel_degil": lambda: _ek_t_birlesimi(
+        first_arm=(*_ek_egik_kol(300.0, 200.0, 0.2), "A1", "BEAM"),
+        second_arm=(*_ek_egik_kol(350.0, 200.0, -0.2), "A2", "BEAM")),
+    # parallel arms leaning 0.2 degrees over 400 cm: the free ends leave the gap stations by 1.4 cm
+    "t_kol_ucu_istasyon_disinda": lambda: _ek_t_birlesimi(
+        first_arm=(*_ek_egik_kol(300.0, 400.0, 0.2), "A1", "BEAM"),
+        second_arm=(*_ek_egik_kol(350.0, 400.0, 0.2), "A2", "BEAM")),
+    # support line without a handle; support line with a non-finite end
+    "destek_handle_bos": lambda: _ek_t_birlesimi(
+        supports_extra=[((300.0, 0.0), (300.0, 200.0), "", "BEAM"), ((350.0, 0.0), (350.0, 200.0), None, "BEAM")]),
+    "destek_ucu_sonlu_degil": lambda: _ek_t_birlesimi(
+        supports_extra=[((300.0, 0.0), (math.inf, 200.0), "N1", "BEAM"), ((math.nan, 0.0), (350.0, 200.0), "N2", "BEAM")]),
+    # a 300 m diagonal covers more than 4096 witness grid cells
+    "tanik_genis_kutu": lambda: _ek_sahne(
+        [((0.0, 0.0), (300.0, 0.0), "R1", "BEAM", True), ((0.0, 30.0), (300.0, 30.0), "R2", "BEAM", True),
+         ((0.0, 1000.0), (30000.0, 31000.0), "D1", "BEAM", True)],
+        labels=[_ek_etiket("K1", (150.0, 15.0), 30.0)]),
+    # coordinates near 1e14: the query margin (1e-9 of the coordinate) spans more than 4096 cells
+    "tanik_genis_sorgu": lambda: _ek_sahne(
+        [((1e14, 1e14), (1e14 + 300.0, 1e14), "R1", "BEAM", True),
+         ((1e14, 1e14 + 30.0), (1e14 + 300.0, 1e14 + 30.0), "R2", "BEAM", True),
+         ((1e14, 1e14 + 500.0), (1e14 + 300.0, 1e14 + 500.0), "S1", "BEAM", True)],
+        labels=[_ek_etiket("K1", (1e14 + 150.0, 1e14 + 15.0), 30.0)]),
+    "tanik_sonlu_olmayan_hucre": _ek_dev_koordinat_kucuk_olcek,
+    # staggered cap: a support line shorter than the tolerance beside the cap, alone
+    "kapak_kisa_ilk_cizgi": lambda: _ek_kademeli([((0.0, 0.2), (0.5, 0.2), "T", "BEAM", False)]),
+    # staggered cap between two host faces, with such a short line listed between them
+    "kapak_kisa_ikinci_cizgi": lambda: _ek_kademeli([
+        ((0.0, -100.0), (0.0, 200.0), "H1", "BEAM", False),
+        ((0.0, 0.2), (0.5, 0.2), "T", "BEAM", False),
+        ((60.0, -100.0), (60.0, 200.0), "H2", "BEAM", False)]),
+    # two beams in line meeting at a column
+    "ayni_dogrultuda_iki_kiris": lambda: _ek_sahne(
+        [((0.0, 0.0), (300.0, 0.0), "R1", "BEAM", True), ((0.0, 30.0), (300.0, 30.0), "R2", "BEAM", True),
+         ((300.0, 0.0), (600.0, 0.0), "R3", "BEAM", True), ((300.0, 30.0), (600.0, 30.0), "R4", "BEAM", True)],
+        centers=[(0.0, 15.0), (300.0, 15.0), (600.0, 15.0)]),
+    # endpoint tolerance that is not finite (no Ayar.olustur call produces one)
+    "tolerans_sonsuz": _ek_sonsuz_tolerans,
+    "ortak_ray_esin_iliskisi_yok": _ek_ortak_ray_egik_es,
+    # shared rail: the note has no insertion point, only a text body centre
+    "ortak_ray_etiket_noktasi_bos": lambda: _ek_sahne(
+        [((0.0, 0.0), (1000.0, 0.0), "R", "BEAM", True), ((0.0, 30.0), (100.0, 30.0), "G", "BEAM", True)],
+        labels=[_ek_etiket("K1", (), 30.0, wcs_orta=(50.0, 15.0))]),
+}
+
+
+def ek_ozet(name: str):
+    """Digest and outcome class of one targeted input."""
+    return _cagri_ozeti(*EK_GIRDILER[name]())
+
+
+def ek_kayit(kayit: Path = EK_KAYIT):
+    rows = (line.split() for line in kayit.read_text(encoding="ascii").splitlines()
+            if line and not line.startswith("#"))
+    return {name: digest for name, digest in rows}
+
+
+def _ek_main(yaz: bool, kayit: Path) -> int:
+    digests = {name: ek_ozet(name) for name in EK_GIRDILER}
+    summary = ", ".join(f"{name}={outcome}" for name, (_digest, outcome) in digests.items())
+    if yaz:
+        header = f"# kiris_altin_kayit additional record, {len(digests)} targeted inputs\n"
+        kayit.write_text(header + "".join(f"{name} {digest}\n" for name, (digest, _o) in digests.items()),
+                         encoding="ascii")
+        print(f"{len(digests)} targeted inputs written to {kayit.name} ({summary})")
+        return 0
+    recorded = ek_kayit(kayit)
+    different = sorted(name for name in set(recorded) | set(digests)
+                       if recorded.get(name) != digests.get(name, (None,))[0])
+    for name in different:
+        print(f"targeted input {name}: differs")
+    print(f"{len(digests)} targeted inputs, {len(different)} differences ({summary})")
+    return 1 if different else 0
+
+
+# --- Larger scenes: the same features on a wide grid (profiling and old/new equality) ---
+
+BUYUK_TOHUM = 20261212
+
+
+def buyuk_sahne(index: int, ozellik: int, tohum: int = BUYUK_TOHUM):
+    """A scene of ``ozellik`` features on a square grid of slots, in local centimetres.
+
+    Returns ``(scene, main_layer, rng)``; the scene holds lines, labels and
+    column centres as ``_Sahne`` does. Dense on purpose: every slot is used
+    and one feature in eight is dropped onto its neighbour.
+    """
+    rng = random.Random(tohum * 1_000_003 + index)
+    scene = _Sahne(rng)
+    main_layer = rng.choice(LAYERS)
+    side = max(1, math.isqrt(ozellik - 1) + 1)
+    slots = [(col * 1100.0, row * 700.0) for row in range(side) for col in range(side)]
+    rng.shuffle(slots)
+    for position in range(ozellik):
+        x, y = slots[position]
+        if rng.random() < 0.12 and position:
+            x, y = slots[position - 1][0] + rng.uniform(-60.0, 60.0), slots[position - 1][1] + rng.uniform(-60.0, 60.0)
+        layer = main_layer if rng.random() < 0.85 else rng.choice(LAYERS)
+        rng.choice(FEATURES)(scene, x, y, layer)
+    return scene, main_layer, rng
+
+
+def buyuk_girdi(index: int, ozellik: int, tohum: int = BUYUK_TOHUM):
+    """Arguments of one direct call of the pairing function on a larger scene (finite input only)."""
+    scene, _main_layer, rng = buyuk_sahne(index, ozellik, tohum)
+    unit = rng.choice(("cm", "cm", "mm", "m"))
+    factor = {"cm": 1.0, "mm": 10.0, "m": 0.01}[unit]
+    angle = rng.choice((0.0, 0.0, 90.0, rng.uniform(-180.0, 180.0)))
+    c, si = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    if angle in (0.0, 90.0):
+        c, si = float(round(c)), float(round(si))
+    move = rng.choice(((0.0, 0.0), (1234.567, -987.654), (250000.3, 410000.7)))
+
+    def tr(point):
+        return ((point[0] * c - point[1] * si) * factor + move[0],
+                (point[0] * si + point[1] * c) * factor + move[1])
+
+    order = list(range(len(scene.lines)))
+    rng.shuffle(order)
+    cizgiler, handles, analysis, layers, supports = [], [], [], [], []
+    for number, line_index in enumerate(order):
+        p, q, layer, candidate = scene.lines[line_index]
+        p, q = tr(p), tr(q)
+        if rng.random() < 0.3:
+            p, q = q, p
+        handle = f"{0x100 + number:X}"
+        supports.append((p, q, handle, layer))
+        if not candidate:
+            continue
+        cizgiler.append((p, q))
+        handles.append([handle])
+        analysis.append([f"A{number:X}"])
+        layers.append(layer)
+    labels = []
+    for item in scene.labels:
+        item = dict(item)
+        item["wcs"] = tr(item["wcs"])
+        if item.get("wcs_orta") is not None:
+            item["wcs_orta"] = tr(item["wcs_orta"])
+        item["height"] *= factor
+        item["section_width_ham"] *= factor
+        if item["section_dimensions_ham"] is not None:
+            item["section_dimensions_ham"] = [value * factor for value in item["section_dimensions_ham"]]
+        labels.append(item)
+    centers = [tr(point) for point in scene.centers]
+    kwargs = {"destek_cizgileri": supports, "cizgi_katmanlari": layers, "kaynak_kiris_etiketleri": labels,
+              "analysis_handles": analysis, "_olcum": {}}
+    return (cizgiler, handles, Ayar.olustur(unit), centers), kwargs, None
+
+
+def buyuk_cizim(index: int, ozellik: int, tohum: int = BUYUK_TOHUM):
+    """The larger scene as a DXF document: ``(doc, beam_layers, column_centres)`` in centimetres.
+
+    Lines become LINE entities on their layer (non-candidate lines included),
+    labels become TEXT such as ``K101 25/50`` on the member's layer.
+    """
+    import ezdxf
+
+    scene, _main_layer, rng = buyuk_sahne(index, ozellik, tohum)
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    order = list(range(len(scene.lines)))
+    rng.shuffle(order)
+    for line_index in order:
+        p, q, layer, _candidate = scene.lines[line_index]
+        if rng.random() < 0.3:
+            p, q = q, p
+        msp.add_line(p, q, dxfattribs={"layer": layer or "0"})
+    for item in scene.labels:
+        text = item["label_identity"]
+        if item["section_dimensions_ham"] is not None:
+            width, depth = item["section_dimensions_ham"]
+            text += f" {width:g}/{depth:g}"
+        msp.add_text(text, dxfattribs={"layer": item["layer"], "height": item["height"],
+                                       "insert": item["wcs"]})
+    return doc, list(LAYERS), list(scene.centers)
+
+
 def hesapla(adet: int = ADET, tohum: int = TOHUM):
     digests, outcomes = [], {}
     for index in range(adet):
@@ -538,8 +848,14 @@ def main(argv=None) -> int:
     mode.add_argument("--yaz", action="store_true", help="write the record file")
     mode.add_argument("--karsilastir", action="store_true",
                       help="recompute and report every difference from the record file")
-    parser.add_argument("--kayit", type=Path, default=KAYIT)
+    mode.add_argument("--ek", action="store_true",
+                      help="recompute the targeted inputs and compare with the additional record")
+    mode.add_argument("--ek-yaz", action="store_true", help="write the additional record file")
+    parser.add_argument("--kayit", type=Path, default=None)
     options = parser.parse_args(argv)
+    if options.ek or options.ek_yaz:
+        return _ek_main(options.ek_yaz, options.kayit or EK_KAYIT)
+    options.kayit = options.kayit or KAYIT
 
     started = time.perf_counter()
     digests, outcomes = hesapla()
