@@ -14,6 +14,24 @@ from pafta.hata import AnalizIptalEdildi
 from pafta.geometri import genislik_sinirlari, koordinat_buyuklugu
 from pafta.dil import _m
 from pafta.onbellek import yuva
+from pafta import iz as _iz
+
+
+def _iz_liste(value):
+    return value if isinstance(value, (list, tuple)) else (value,)
+
+
+def _iz_grup(durum, *indexes):
+    """Source and analysis handles and end points of merged groups (tracing only)."""
+    handles, points = [], []
+    for index in indexes:
+        group = durum.groups[index]
+        for k in group[2]:
+            for h in (*_iz_liste(durum.handles[k]), *_iz_liste(durum.analysis_handles[k])):
+                if h and h not in handles:
+                    handles.append(h)
+        points.extend((group[0], group[1]))
+    return handles, points
 
 
 _KAPAK_DIZI_ONBELLEGI: dict = {}
@@ -1250,14 +1268,37 @@ def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
                     for other, _ in gap_grid.get((gx, gy), ()):
                         if other > index:
                             gap_candidates.add((index, other))
+    iz_ = _iz.etkin()
     for candidate_index, (i, j) in enumerate(sorted(gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
-        if (find(i) != find(j)
-                and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)
-                and (_eslestirme_t_birlesiminde_sinir_devami(durum, i, j)
-                     or _eslestirme_section_supported_fragment_continuation(durum, i, j))):
-            union(i, j)
+        if find(i) == find(j):
+            continue
+        if not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j):
+            # Same short-circuit order as the one condition it was; split only
+            # so the trace can name the rule that joined the pieces.
+            t_joint = _eslestirme_t_birlesiminde_sinir_devami(durum, i, j)
+            if t_joint or _eslestirme_section_supported_fragment_continuation(durum, i, j):
+                union(i, j)
+                if iz_ is not None:
+                    hs, pts = _iz_grup(durum, i, j)
+                    if iz_.ilgili("kiris", hs, pts):
+                        iz_.kaydet("kiris", "parca_kopru", "birlesti", handles=hs, geometri=pts,
+                                   kosul=("T birleşiminde sınır devamı" if t_joint
+                                          else "kesit notu destekli parça devamı"),
+                                   neden="T_BIRLESIMI_SINIR_DEVAMI" if t_joint else "KESIT_NOTU_DESTEKLI_DEVAM",
+                                   esik={"tol": tol, "kiris_en_max": ayar.kiris_en_max})
+            elif iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "parca_kopru", "birlesmedi", handles=hs, geometri=pts,
+                               kosul="T birleşiminde sınır devamı veya kesit notu destekli devam",
+                               neden="KOPRU_KANITI_YOK", esik={"tol": tol})
+        elif iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "parca_kopru", "birlesmedi", handles=hs, geometri=pts,
+                           kosul="parçalarda ayrı kiriş etiketi yok", neden="AYRI_KIRIS_ETIKETLI_PARCALAR")
 
     # A gap bridged above may hold another collinear piece of the same
     # boundary: at a ribbed slab the T-joint rule joins every second pocket
@@ -1302,6 +1343,14 @@ def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
                         if rel[4] >= low - tol and rel[5] <= high + tol:
                             union(members[0], other)
                             root = find(members[0])
+                            if iz_ is not None:
+                                hs, pts = _iz_grup(durum, members[0], other)
+                                if iz_.ilgili("kiris", hs, pts):
+                                    iz_.kaydet("kiris", "parca_kopru", "birlesti", handles=hs, geometri=pts,
+                                               kosul="aynı katman, köprülenen hat üzerinde ve açıklığı içinde",
+                                               olculen={"ofset": rel[3], "istasyon": [rel[4], rel[5]]},
+                                               esik={"tol": tol, "aciklik": [low, high]},
+                                               neden="KOPRULU_HAT_UZERINDE_PARCA")
     return gap_candidates
 
 
@@ -1318,11 +1367,18 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
     # beam width apart rather than coincident (P047). The exact tests below
     # still decide; for touching or gapped pairs nothing changes because they
     # require gap <= tol, which the tolerance grid already found.
+    iz_ = _iz.etkin()
     for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
         if candidate_index % 128 == 0:
             check_cancel()
         rel = _eslestirme_relation(durum, groups[i], groups[j])
         if rel is None:
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "parca_birlestirme", "birlesmedi", handles=hs, geometri=pts,
+                               kosul="|sin(açı farkı)| <= sin(0,25°) ve iki ucun dik uzaklık farkı <= tol",
+                               esik={"tol": tol}, neden="ESDOGRULTULU_DEGIL")
             continue
         u, la, _, d, lo, hi = rel
         gap = max(lo - la, -hi, 0)
@@ -1378,13 +1434,60 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
                     if (coincident and (shared_endpoint or joint_overlap)
                             and not _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, i, j)):
                         union(i, j)
+                        if iz_ is not None:
+                            hs, pts = _iz_grup(durum, i, j)
+                            if iz_.ilgili("kiris", hs, pts):
+                                iz_.kaydet("kiris", "parca_birlestirme", "birlesti", handles=hs, geometri=pts,
+                                           kosul="aynı katman, çakışık ve (ortak uç veya birleşim örtüşmesi <= kiris_en_max + tol)",
+                                           olculen={"ortusme": overlap, "ortak_uc": shared_endpoint,
+                                                    "birlesim_ortusmesi": joint_overlap},
+                                           esik={"cakisma_tol": duplicate_tolerance, "kiris_en_max": ayar.kiris_en_max,
+                                                 "tol": tol},
+                                           neden="CAKISIK_KOPYA_PARCA")
+                        continue
+                    if iz_ is not None:
+                        hs, pts = _iz_grup(durum, i, j)
+                        if iz_.ilgili("kiris", hs, pts):
+                            iz_.kaydet("kiris", "parca_birlestirme", "birlesmedi", handles=hs, geometri=pts,
+                                       kosul="aynı katman, çakışık ve (ortak uç veya birleşim örtüşmesi <= kiris_en_max + tol), ayrı kiriş etiketi yok",
+                                       olculen={"ortusme": overlap, "cakisik": coincident, "ortak_uc": shared_endpoint,
+                                                "birlesim_ortusmesi": joint_overlap},
+                                       esik={"cakisma_tol": duplicate_tolerance, "tol": tol},
+                                       neden="ORTUSEN_PARCA_KOPYA_DEGIL")
+                    continue
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "parca_birlestirme", "birlesmedi", handles=hs, geometri=pts,
+                               kosul="örtüşen parçalar aynı katmanda ve boyları > 0", olculen={"ortusme": overlap},
+                               esik={"tol": tol}, neden="ORTUSEN_PARCA_FARKLI_KATMAN_VEYA_SIFIR_BOY")
             continue
         if abs(d) > tol or gap > tol:
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "parca_birlestirme", "birlesmedi", handles=hs, geometri=pts,
+                               kosul="|ofset| <= tol ve uç boşluğu <= tol", olculen={"ofset": d, "bosluk": gap},
+                               esik={"tol": tol}, neden="UC_UCA_DEGIL")
             continue
         joint = groups[i][1] if lo >= la - tol else groups[i][0]
         if any(math.dist(joint, c) <= ayar.kiris_en_max / 2 + tol for c in merkezler):
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "parca_birlestirme", "birlesmedi", handles=hs, geometri=pts,
+                               kosul="birleşim noktası kolon merkezine > kiris_en_max/2 + tol",
+                               olculen={"birlesim": joint,
+                                        "en_yakin_merkez_uzakligi": min(math.dist(joint, c) for c in merkezler)},
+                               esik={"sinir": ayar.kiris_en_max / 2 + tol}, neden="BIRLESIM_KOLON_YAKININDA")
             continue
         union(i, j)
+        if iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "parca_birlestirme", "birlesti", handles=hs, geometri=pts,
+                           kosul="|ofset| <= tol ve uç boşluğu <= tol, birleşim kolon yakınında değil",
+                           olculen={"ofset": d, "bosluk": gap}, esik={"tol": tol}, neden="UC_UCA_DEVAM")
 
     components = {}
     for index in range(len(groups)):
@@ -1406,6 +1509,13 @@ def _eslestirme_merge_fragments(durum, candidate_pairs, gap_candidates, find, un
         sources = [source for index in members for source in groups[index][2]]
         merged_groups.append(((p[0] + low * u[0], p[1] + low * u[1]),
                              (p[0] + high * u[0], p[1] + high * u[1]), sources))
+        if iz_ is not None and len(members) > 1:
+            hs, pts = _iz_grup(durum, *members)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "birlesik_grup", "aday", handles=hs,
+                           geometri=list(merged_groups[-1][:2]),
+                           olculen={"parca_sayisi": len(members), "uzunluk": high - low},
+                           ek={"grup_sirasi": len(merged_groups) - 1})
     return merged_groups
 
 
@@ -1431,6 +1541,15 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
     largest_coordinate = max((abs(c) for p, q, _ in groups for point in (p, q) for c in point), default=0.0)
     widest_cap_limit = max(en_max, tol*2)
     widest_cap_limit += widest_cap_limit * 1e-4 + math.ulp(largest_coordinate) * 64
+    iz_ = _iz.etkin()
+
+    def red(i, j, kosul, neden, olculen=None, esik=None):
+        # tracing only: one rejected pair of merged groups
+        hs, pts = _iz_grup(durum, i, j)
+        if iz_.ilgili("kiris", hs, pts):
+            iz_.kaydet("kiris", "cift_kenari", "cift_reddedildi", handles=hs, geometri=pts,
+                       kosul=kosul, olculen=olculen, esik=esik, neden=neden)
+
     for candidate_index, (i, j) in enumerate(_eslestirme_candidate_group_pairs(durum)):
         if candidate_index % 128 == 0:
             check_cancel()
@@ -1440,26 +1559,55 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
             rx = r[0]-p[0]; ry = r[1]-p[1]; sx = s[0]-p[0]; sy = s[1]-p[1]
             d1 = rx*-u[1]+ry*u[0]; d2 = sx*-u[1]+sy*u[0]
             if (d1 > en_max and d2 > en_max) or (d1 < -en_max and d2 < -en_max):
+                if iz_ is not None:
+                    red(i, j, "en az bir ucun dik uzaklığı <= en_max (ön eleme)", "GENISLIK_UST_SINIRI_ASILDI",
+                        {"uc_ofsetleri": [d1, d2]}, {"en_max": en_max})
                 continue
             t1 = rx*u[0]+ry*u[1]; t2 = sx*u[0]+sy*u[1]
             lo, hi = (t1, t2) if t1 <= t2 else (t2, t1)
             if abs(lo) > widest_cap_limit and abs(hi-la) > widest_cap_limit:
+                if iz_ is not None:
+                    red(i, j, "en az bir uç kaydırması <= en geniş kapak sınırı (ön eleme)", "UCLAR_KAYDIRILMIS",
+                        {"uc_kaydirmalari": [abs(lo), abs(hi - la)]}, {"en_genis_kapak_siniri": widest_cap_limit})
                 continue
         fragmented_pair = len(groups[i][2]) > 1 or len(groups[j][2]) > 1
         rel = _eslestirme_relation(durum, groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair)
         if rel is None:
+            if iz_ is not None:
+                a, b = _eslestirme_geometry(groups[i][0], groups[i][1])[0], _eslestirme_geometry(groups[j][0], groups[j][1])[0]
+                capraz = abs(a[0]*b[1]-a[1]*b[0]) if a is not None and b is not None else None
+                ofset = None
+                if a is not None:
+                    n = (-a[1], a[0]); p0 = groups[i][0]
+                    ofset = [(t[0]-p0[0])*n[0]+(t[1]-p0[1])*n[1] for t in groups[j][:2]]
+                red(i, j, "|sin(açı farkı)| <= sin(0,25°) (parçalı çiftte <= 1°'ye kadar uç toleransı) ve iki ucun dik uzaklık farkı <= tol",
+                    "PARALEL_DEGIL",
+                    {"aci_farki_derece": math.degrees(math.asin(min(1.0, capraz))) if capraz is not None else None,
+                     "uc_ofsetleri": ofset},
+                    {"aci_derece": 0.25, "parcali_cift": fragmented_pair, "tol": tol})
             continue
         other_u, _ = _eslestirme_geometry(groups[j][0], groups[j][1])
         if (fragmented_pair and other_u is not None
                 and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
                     > math.sin(math.radians(0.25))
                 and not _eslestirme_section_label_supports_partial_span(durum, i, j, rel)):
+            if iz_ is not None:
+                red(i, j, "parçalı çiftte açı farkı <= 0,25° veya kesit notu kısmi açıklığı destekliyor",
+                    "PARCALI_CIFT_ACI_KESIT_NOTUSUZ",
+                    {"aci_farki_derece": math.degrees(math.asin(min(1.0, abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0]))))},
+                    {"aci_derece": 0.25})
             continue
         u,la,lb,d,lo,hi=rel; width=abs(d)
         overlap=min(la,hi)-max(0,lo)
         if width > en_max:
+            if iz_ is not None:
+                red(i, j, "genislik <= kiris_en_max", "GENISLIK_UST_SINIRI_ASILDI",
+                    {"genislik": width}, {"en_max": en_max})
             continue
         if width < en_min and not _eslestirme_label_supports_width(durum, i, j, rel, width):
+            if iz_ is not None:
+                red(i, j, "genislik >= kiris_en_min veya kesit notu bu genişliği belirtiyor",
+                    "GENISLIK_ALT_SINIRIN_ALTINDA", {"genislik": width}, {"en_min": en_min})
             continue
         cap_limit=max(width,tol*2)
         # Rails whose ends are staggered by exactly the beam width sit on the
@@ -1470,6 +1618,10 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
         cap_offsets=(abs(lo), abs(hi-la))
         if max(cap_offsets)>cap_limit:
             if min(cap_offsets)>cap_limit:
+                if iz_ is not None:
+                    red(i, j, "en az bir uç kaydırması <= kapak sınırı (max(genislik, 2 tol))",
+                        "IKI_UC_KAYDIRILMIS", {"uc_kaydirmalari": list(cap_offsets), "genislik": width},
+                        {"kapak_siniri": cap_limit})
                 continue
             caps=_eslestirme_endpoint_caps(durum, i, j, rel)
             mismatched=0 if cap_offsets[0]>cap_limit else 1
@@ -1483,12 +1635,28 @@ def _eslestirme_build_pair_edges(durum, check_cancel):
             if not (_eslestirme_t_birlesim_kapagi_destekli(durum, caps[mismatched], layer, candidate_handles)
                     or _eslestirme_cap_tek_kolonla_geometrik_destekli(durum, caps[mismatched])
                     or section_cap):
+                if iz_ is not None:
+                    red(i, j, "uç kaydırması <= kapak sınırı veya kaydırılan uç T birleşimi / tek kolon / kesit notuyla destekli",
+                        "KAYDIRILMIS_UC_DESTEKSIZ", {"uc_kaydirmalari": list(cap_offsets), "genislik": width},
+                        {"kapak_siniri": cap_limit})
                 continue
         ratio=overlap/max(la,lb)
         # The exception handles unequal boundary lengths, not partial
         # overlaps: the shorter boundary must be contained within tolerance.
-        if ratio<.8 and overlap<min(la,lb)-tol: continue
+        if ratio<.8 and overlap<min(la,lb)-tol:
+            if iz_ is not None:
+                red(i, j, "ortusme/max(boy) >= 0,8 veya kısa sınır uzun sınırın içinde",
+                    "ORTUSME_YETERSIZ", {"ortusme_orani": ratio, "ortusme": overlap, "boylar": [la, lb]},
+                    {"oran": 0.8, "tol": tol})
+            continue
         pair_edges[(i,j)]=(rel,ratio)
+        if iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "cift_kenari", "cift_kabul", handles=hs, geometri=pts,
+                           kosul="paralel, en_min <= genislik <= en_max, uçlar hizalı/destekli, örtüşme yeterli",
+                           olculen={"genislik": width, "ortusme_orani": ratio, "uc_kaydirmalari": list(cap_offsets)},
+                           esik={"en_min": en_min, "en_max": en_max, "kapak_siniri": cap_limit, "oran": 0.8})
 
 
 def _eslestirme_resolve_conflicts(durum, options):
@@ -1534,14 +1702,43 @@ def _eslestirme_resolve_conflicts(durum, options):
     preferred_section_groups = {
         index for edge in preferred_section_edges for index in edge
     }
+    iz_ = _iz.etkin()
     for (i, j), (rel, ratio) in pair_edges.items():
         if ratio < .8 or i in preferred_section_groups or j in preferred_section_groups:
+            if iz_ is not None and (i, j) not in preferred_section_edges:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "cakisma_cozumu", "secenek_degil", handles=hs, geometri=pts,
+                               kosul="ortusme_orani >= 0,8 ve iki grup da kesit notuyla tercih edilen başka bir çiftte değil",
+                               olculen={"ortusme_orani": ratio,
+                                        "kesit_notu_tercihli_grupta": i in preferred_section_groups or j in preferred_section_groups},
+                               esik={"oran": 0.8},
+                               neden="ORTUSME_ORANI_DUSUK" if ratio < .8 else "KESIT_NOTU_BASKA_CIFTI_TERCIH_ETTI")
             continue
         options[i].append((j, rel));options[j].append((i, rel))
+        if iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "cakisma_cozumu", "secenek", handles=hs, geometri=pts,
+                           olculen={"ortusme_orani": ratio, "genislik": abs(rel[3])}, neden="CIFT_SECENEGI")
     for i, j in preferred_section_edges:
         rel, ratio = pair_edges[(i, j)]
         if ratio >= .8 or (i, j) in preferred_fragment_edges:
             options[i].append((j, rel));options[j].append((i, rel))
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "cakisma_cozumu", "secenek", handles=hs, geometri=pts,
+                               kosul="kesit notu bu genişliği tek çift için belirtiyor",
+                               olculen={"ortusme_orani": ratio, "genislik": abs(rel[3])},
+                               neden="KESIT_NOTU_TERCIHLI_CIFT")
+        elif iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "cakisma_cozumu", "secenek_degil", handles=hs, geometri=pts,
+                           kosul="kesit notu tercihli çiftte ortusme_orani >= 0,8 veya içerilen parça çifti",
+                           olculen={"ortusme_orani": ratio}, esik={"oran": 0.8},
+                           neden="KESIT_NOTU_TERCIHLI_CIFT_ORTUSMESI_DUSUK")
     return preferred_section_groups
 
 
@@ -1590,6 +1787,7 @@ def _eslestirme_add_reciprocal_cap_options(durum, options, check_cancel):
                         continue
                     witnesses[edge].add((other,cap_index,other_cap_index,near_center,far_center))
 
+    iz_ = _iz.etkin()
     for edge,(rel,ratio) in pair_edges.items():
         if ratio>=.8 or len(witnesses[edge])!=1: continue
         other,cap_index,other_cap_index,near_center,far_center=next(iter(witnesses[edge]))
@@ -1599,6 +1797,13 @@ def _eslestirme_add_reciprocal_cap_options(durum, options, check_cancel):
                 and reverse_witness[3]==far_center and reverse_witness[4]==near_center):
             i,j=edge
             options[i].append((j,rel));options[j].append((i,rel))
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "karsilikli_kapak", "secenek", handles=hs, geometri=pts,
+                               kosul="ortusme_orani < 0,8 ama iki kolon destekli uç arasında tekil ve karşılıklı dik bağlantı",
+                               olculen={"ortusme_orani": ratio, "kolon_merkezleri": [near_center, far_center]},
+                               neden="KARSILIKLI_KOLON_KAPAGI")
 
 
 def _eslestirme_select_pairs(durum, options, preferred_section_groups):
@@ -1632,6 +1837,13 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
                 and j not in preferred_section_groups):
             preferred_pairs.append((i, j, rel))
 
+    iz_ = _iz.etkin()
+
+    def alternatives(index):
+        # tracing only: the pairing options a group had, by partner handles
+        return [{"es_handles": _iz_grup(durum, other)[0], "genislik": abs(other_rel[3])}
+                for other, other_rel in options[index]]
+
     paired=set(); axes=[]; sources=[]; analysis_sources=[]
     for i, j, rel in preferred_pairs:
         u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
@@ -1639,17 +1851,48 @@ def _eslestirme_select_pairs(durum, options, preferred_section_groups):
         sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
         paired.update((i,j))
+        if iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "cift_secimi", "eslesti", handles=hs, geometri=list(axes[-1]),
+                           kosul="iki sınır boyca tam örtüşüyor ve her birinin tek tam örtüşen eşi var",
+                           olculen={"genislik": abs(d)}, neden="TAM_ORTUSEN_TEKIL_CIFT",
+                           ek={"secenekler_i": alternatives(i), "secenekler_j": alternatives(j)})
     for i, candidates in enumerate(options):
         if i in paired:
             continue
-        if len(candidates)!=1: continue
+        if len(candidates)!=1:
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "cift_secimi", "cift_secilmedi", handles=hs, geometri=pts,
+                               kosul="grubun tam bir çift seçeneği var", olculen={"secenek_sayisi": len(candidates)},
+                               esik={"secenek_sayisi": 1},
+                               neden="CIFT_SECENEGI_YOK" if not candidates else "BIRDEN_FAZLA_CIFT_SECENEGI",
+                               ek={"secenekler": alternatives(i)})
+            continue
         j,rel=candidates[0]
-        if j in paired or len(options[j])!=1: continue
+        if j in paired or len(options[j])!=1:
+            if iz_ is not None:
+                hs, pts = _iz_grup(durum, i, j)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "cift_secimi", "cift_secilmedi", handles=hs, geometri=pts,
+                               kosul="eşin de tek seçeneği var ve eş başka çiftte değil",
+                               olculen={"es_eslesmis": j in paired, "es_secenek_sayisi": len(options[j])},
+                               neden="ES_BASKA_CIFTTE" if j in paired else "ESIN_BIRDEN_FAZLA_SECENEGI",
+                               ek={"es_secenekleri": alternatives(j)})
+            continue
         u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
         axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
         sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
         paired.update((i,j))
+        if iz_ is not None:
+            hs, pts = _iz_grup(durum, i, j)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "cift_secimi", "eslesti", handles=hs, geometri=list(axes[-1]),
+                           kosul="iki grubun da tek seçeneği birbiri", olculen={"genislik": abs(d)},
+                           neden="TEKIL_KARSILIKLI_SECENEK")
     return paired, axes, sources, analysis_sources
 
 
@@ -1743,6 +1986,17 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
                            analysis_sources, durum, durum.ayar, durum.tol, durum.cizgi_katmanlari,
                            durum.kaynak_kiris_etiketleri)
     remaining=[g for i,g in enumerate(durum.groups) if i not in paired]
+    iz_ = _iz.etkin()
+    if iz_ is not None:
+        for index in range(len(durum.groups)):
+            if index in paired:
+                continue
+            hs, pts = _iz_grup(durum, index)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "eslestirme_sonu", "elendi", handles=hs, geometri=pts,
+                           kosul="grup bir kiriş çiftine girdi", neden="KIRIS_TEK_CIZGI_BELIRSIZ",
+                           ek={"not": "eşsiz sınır tek çizgi BELIRSIZ adayı olur; nedenler önceki "
+                                      "cift_kenari / cakisma_cozumu / cift_secimi kayıtlarında"})
     if _olcum is not None:
         _olcum["kirs_eslestirme_s"] = time.perf_counter() - pair_started
         _olcum["geometrik_cift_adedi"] = len(axes)
@@ -1814,6 +2068,7 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
 
     unpaired = [i for i in range(len(groups)) if i not in paired]
     new_pairs = []
+    iz_ = _iz.etkin()
     for g in unpaired:
         layer = layer_of(g)
         if not layer:
@@ -1871,6 +2126,14 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
             if len(ids) == 1:
                 found.append((r, rel, start, end))
         if len(found) != 1:
+            if iz_ is not None and found:
+                hs, pts = _iz_grup(durum, g)
+                if iz_.ilgili("kiris", hs, pts):
+                    iz_.kaydet("kiris", "ortak_ray", "cift_secilmedi", handles=hs, geometri=pts,
+                               kosul="tam bir ortak ray (aynı katman, yasal genişlik, %80 örtüşme, şeritte tek kesit notu)",
+                               olculen={"ray_sayisi": len(found)}, esik={"ray_sayisi": 1},
+                               neden="BIRDEN_FAZLA_ORTAK_RAY",
+                               ek={"raylar": [_iz_grup(durum, item[0])[0] for item in found]})
             continue
         new_pairs.append((g, *found[0]))
     used = set()
@@ -1889,4 +2152,11 @@ def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
         sources.append([h for k in groups[r][2] + groups[g][2] for h in handles[k]])
         analysis_sources.append([h for k in groups[r][2] + groups[g][2] for h in analysis_handles[k]])
         paired.add(g)
+        if iz_ is not None:
+            hs, pts = _iz_grup(durum, r, g)
+            if iz_.ilgili("kiris", hs, pts):
+                iz_.kaydet("kiris", "ortak_ray", "eslesti", handles=hs, geometri=list(axes[-1]),
+                           kosul="eşsiz grup, ortak rayın serbest açıklığıyla; şeritte genişliği tutan tek kesit notu",
+                           olculen={"genislik": abs(d), "aciklik": [start, end]}, esik={"en_min": en_min, "en_max": en_max},
+                           neden="ORTAK_RAY_SERBEST_ACIKLIGI")
         paired.add(r)
