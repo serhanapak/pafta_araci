@@ -149,12 +149,13 @@ def test_dizi_kumesi_bos_degil_ve_gezginden_okunur(monkeypatch):
     """The corpus does hold the array shapes it claims, columns come out of them with cell
     identities, and the array references go through the walker."""
     from pafta import kolon
+    from pafta.donusum import referans_gecerli
 
     asil, yol = kolon._gezgin_hucreleri, {"gezgin_dizi": 0, "onceki_dizi": 0}
 
     def say(ins, *a):
         hucreler = asil(ins, *a)
-        if ins.mcount > 1:
+        if ins.mcount > 1 and (hucreler is not None or referans_gecerli(ins)):   # refused references are not read
             yol["onceki_dizi" if hucreler is None else "gezgin_dizi"] += 1
             if hucreler is None:
                 assert list(ins.multi_insert()) == []      # zero or negative counts: an array without any cell

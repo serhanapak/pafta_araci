@@ -294,8 +294,8 @@ def _minsert_yerlesimleri(insert):
     return result
 
 
-def _hatch_kolon_olculeri(hatch, matrix):
-    """Tek düz poligon sınırını hem yerel hem dünya düzleminde doğrula."""
+def _hatch_yerel_dortgeni(hatch):
+    """Local corners of a hatch whose single boundary is a verified flat rectangle, else None."""
     if len(hatch.paths) != 1:
         return None
     path = hatch.paths[0]
@@ -308,19 +308,39 @@ def _hatch_kolon_olculeri(hatch, matrix):
     ):
         return None
 
-    class _Dortgen:
-        closed = True
-
-        def __init__(self, points):
-            self.points = points
-
-        def get_points(self, _format):
-            return [(x, y, 0) for x, y in self.points]
-
     local = [(float(v[0]), float(v[1])) for v in vertices]
     if not all(math.isfinite(c) for p in local for c in p):
         return None
     if dikdortgen_kenar_olculeri(_Dortgen(local)) is None:
+        return None
+    return local
+
+
+class _Dortgen:
+    closed = True
+
+    def __init__(self, points):
+        self.points = points
+
+    def get_points(self, _format):
+        return [(x, y, 0) for x, y in self.points]
+
+
+def _hatch_kolon_olculeri(hatch, matrix, yerel_onbellek=None):
+    """Tek düz poligon sınırını hem yerel hem dünya düzleminde doğrula.
+
+    ``yerel_onbellek``: the local half of the test does not depend on the
+    matrix; a caller that measures one block hatch under many references
+    passes a dict (keyed by the hatch object, which the caller keeps alive).
+    """
+    if yerel_onbellek is None:
+        local = _hatch_yerel_dortgeni(hatch)
+    else:
+        kayit = yerel_onbellek.get(id(hatch))
+        if kayit is None or kayit[0] is not hatch:
+            kayit = yerel_onbellek[id(hatch)] = (hatch, _hatch_yerel_dortgeni(hatch))
+        local = kayit[1]
+    if local is None:
         return None
     ocs = hatch.ocs()
     elevation = hatch.dxf.elevation.z
@@ -1132,9 +1152,19 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
     plan_kanitlari = {}
     genel_katmanlar = set()
     kimlik_tablolari = {}
+    # Read once per block definition / per (block, reference layer): none of it
+    # depends on where a reference is placed, and a drawing repeats few blocks
+    # many times.
+    kanit_okunan = set()
+    blok_secimleri = {}
+    hatch_cozulur = {}
+    hatch_yerel = {}
     for entity_index, referans in enumerate(msp.query("INSERT")):
         if entity_index % 32 == 0:
             check_cancel()
+        if referans.dxf.name in kanit_okunan:
+            continue
+        kanit_okunan.add(referans.dxf.name)
         kanit = _plan_kolon_kanitlari(doc.blocks.get(referans.dxf.name), secili_katmanlar)
         if kanit:
             plan_kanitlari[referans.dxf.name] = kanit[0]
@@ -1143,24 +1173,28 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
         if entity_index % 32 == 0:
             check_cancel()
         blk = doc.blocks.get(ins.dxf.name)
-        nested_geometry = None
-        for child in blk or ():
-            if child.dxftype() == "INSERT":
-                inherited = _insert_etkin_katman(child, ins)
-                nested_geometry = nested_selected_geometry(child.dxf.name, inherited)
-                if nested_geometry is not None:
-                    break
-        hatchler = [
-            e for e in blk or ()
-            if e.dxftype() == "HATCH" and _insert_etkin_katman(e, ins).upper() in secili_katmanlar
-        ]
         dis_katman_secili = ins.dxf.layer.upper() in secili_katmanlar
-        eskiler = [
-            e for e in blk or ()
-            if e.dxftype() in ("LWPOLYLINE", "POLYLINE", "CIRCLE")
-            and (e.dxf.layer.upper() in secili_katmanlar
-                 or (e.dxf.layer.upper() == "0" and dis_katman_secili))
-        ]
+        secim = blok_secimleri.get((ins.dxf.name, ins.dxf.layer))
+        if secim is None or secim[0] is not blk:
+            nested_geometry = None
+            for child in blk or ():
+                if child.dxftype() == "INSERT":
+                    inherited = _insert_etkin_katman(child, ins)
+                    nested_geometry = nested_selected_geometry(child.dxf.name, inherited)
+                    if nested_geometry is not None:
+                        break
+            hatchler = [
+                e for e in blk or ()
+                if e.dxftype() == "HATCH" and _insert_etkin_katman(e, ins).upper() in secili_katmanlar
+            ]
+            eskiler = [
+                e for e in blk or ()
+                if e.dxftype() in ("LWPOLYLINE", "POLYLINE", "CIRCLE")
+                and (e.dxf.layer.upper() in secili_katmanlar
+                     or (e.dxf.layer.upper() == "0" and dis_katman_secili))
+            ]
+            secim = blok_secimleri[(ins.dxf.name, ins.dxf.layer)] = (blk, nested_geometry, hatchler, eskiler)
+        _, nested_geometry, hatchler, eskiler = secim
         if not hatchler and not eskiler and not dis_katman_secili and nested_geometry is None:
             continue
         handle = ins.dxf.handle if hasattr(ins.dxf, "handle") else ""
@@ -1177,7 +1211,15 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
 
         xs = ins.dxf.get("xscale", 1.0)
         ys = ins.dxf.get("yscale", 1.0)
-        if not referans_gecerli(ins):
+        # Per cell: the selected hatches, the selected outlines and the other
+        # selected geometry of the reference's own block, each with its
+        # effective layer. They come from the shared block walker; a reference
+        # the walker path does not cover (see _gezgin_hucreleri) is read from
+        # its definition as before.
+        hucreler = _gezgin_hucreleri(ins, doc, blk, kimlik_tablolari, secili_katmanlar, dis_katman_secili)
+        # A first cell handed over by the walker has passed this very test
+        # (same matrix, same content box); otherwise the engine asks itself.
+        if not (hucreler and hucreler[0][0] is not None) and not referans_gecerli(ins):
             sonuc.sifir_olcek_sayisi += 1
             sonuc.bulgular.append(
                 Bulgu(
@@ -1192,7 +1234,10 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
         adaylar = []
         aday_siniflari = []
         for hatch in hatchler:
-            if _hatch_kolon_olculeri(hatch, Matrix44()) is None:
+            cozulur = hatch_cozulur.get(id(hatch))
+            if cozulur is None:
+                cozulur = hatch_cozulur[id(hatch)] = _hatch_kolon_olculeri(hatch, birim_matrisi) is not None
+            if not cozulur:
                 sonuc.bulgular.append(Bulgu(
                     "KOLON_HATCH_SINIRI_DESTEKLENMIYOR", "UYARI",
                     _m("INSERT içindeki seçili HATCH tek, kapalı ve düzlemsel dikdörtgen sınır olarak çözülemedi; kolon adayı üretilmedi."),
@@ -1201,12 +1246,6 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                            "cocuk_handle": str(hatch.dxf.get("handle", "")),
                            "katman": _insert_etkin_katman(hatch, ins)},
                 ))
-        # Per cell: the selected hatches, the selected outlines and the other
-        # selected geometry of the reference's own block, each with its
-        # effective layer. They come from the shared block walker; a reference
-        # the walker path does not cover (see _gezgin_hucreleri) is read from
-        # its definition as before.
-        hucreler = _gezgin_hucreleri(ins, doc, blk, kimlik_tablolari, secili_katmanlar, dis_katman_secili)
         if hucreler is None:
             desteklenen = {id(entity) for entity in eskiler} | {id(entity) for entity in hatchler}
             hucre_hatchleri = [(e, _insert_etkin_katman(e, ins), None) for e in hatchler]
@@ -1260,7 +1299,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                 ))
                 continue
             for hatch, hatch_katmani, yaprak_sinifi in hucre_hatchleri:
-                olcu = _hatch_kolon_olculeri(hatch, matrix)
+                olcu = _hatch_kolon_olculeri(hatch, matrix, hatch_yerel)
                 if olcu is not None:
                     pts, sides = olcu
                     bm = (sum(p[0] for p in pts) / 4, sum(p[1] for p in pts) / 4)

@@ -278,12 +278,16 @@ def _yollar(monkeypatch, doc, katmanlar):
     """(result through the walker, result with every reference read the previous way, references per path)."""
     from pafta import kolon
     from pafta.birim import Ayar
+    from pafta.donusum import referans_gecerli
 
     asil, sayac = kolon._gezgin_hucreleri, {"gezgin": 0, "onceki": 0}
 
     def say(ins, *a):
         hucreler = asil(ins, *a)
-        sayac["onceki" if hucreler is None else "gezgin"] += 1
+        # The engine asks the walker before its own validity test; a reference
+        # it then refuses is not read on either path and is not counted.
+        if hucreler is not None or referans_gecerli(ins):
+            sayac["onceki" if hucreler is None else "gezgin"] += 1
         return hucreler
 
     monkeypatch.setattr(kolon, "_gezgin_hucreleri", say)
