@@ -11,6 +11,11 @@ per seeded random drawing, recorded from the engine BEFORE the connection:
 and the digest function always come from this file.) The test asserts that
 the engine of this tree reproduces every digest.
 
+One exception to "recorded before the connection": the 45 runs of the 15
+drawings with a reference to an undefined block crashed then (TypeError). They
+were re-recorded with the crash fix (``TANIMSIZ_TOHUMLAR`` below, and the test
+that pins what their new result is); the counters are those of the fixed engine.
+
 Synthetic drawings only. Agreement here is not real-sheet accuracy.
 """
 import dataclasses
@@ -289,6 +294,7 @@ def test_motor_baglantidan_onceki_sonucu_aynen_verir():
     assert not farkli, f"{len(farkli)} drawings differ from the recorded result, first seeds: {farkli[:10]}"
     # The corpus really exercises the block paths (counts of the recorded engine).
     assert dict(sayac) == altin["sayac"]
+    assert sayac["motor_hatasi"] == 0
     for anahtar in ("dogrulanmis_blok_perdesi", "hucreli", "blok_ortak_aday", "PERDE_INSERT_GECERSIZ",
                     "PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "PERDE_IC_ICE_INSERT_DESTEKLENMIYOR",
                     "PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "PERDE_HATCH_GECERSIZ"):
@@ -398,6 +404,99 @@ def test_ezdxf_in_parcaladigi_ic_ice_referans_bugunku_gibi_okunur(monkeypatch):
 
     monkeypatch.setattr(perde, "_yerlesim_cocuklari", yalniz_ezdxf)
     assert sonuc_metni(kur(), KOSULAR[2])[0] == yeni
+
+def _tanimsiz_referansli_cizim(ic_ice=False):
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    for ad in (PERDE, ORTAK, DIGER):
+        doc.layers.add(ad)
+    doc.blocks.new("P").add_lwpolyline([(0, 0), (300, 0), (300, 30), (0, 30)], close=True, dxfattribs={"layer": PERDE})
+    saglam = msp.add_blockref("P", (1000, 0), dxfattribs={"layer": PERDE})
+    if ic_ice:
+        dis = doc.blocks.new("DIS")
+        dis.add_blockref("YOK", (0, 0), dxfattribs={"layer": DIGER})   # before anything that makes the block relevant
+        dis.add_lwpolyline([(0, 0), (240, 0), (240, 25), (0, 25)], close=True, dxfattribs={"layer": ORTAK})
+        bozuk = msp.add_blockref("DIS", (5000, 0), dxfattribs={"layer": DIGER})
+    else:
+        bozuk = msp.add_blockref("YOK", (0, 0), dxfattribs={"layer": PERDE})
+    return doc, saglam, bozuk
+
+
+def test_tanimi_olmayan_blok_referansi_motoru_dusurmez_ve_bildirilir():
+    """An INSERT naming a block that has no definition (``msp.add_blockref("YOK", ...)``)
+    holds no geometry. It used to raise TypeError out of the engine; now it is
+    reported once, with its own handle, as an unreadable reference, and the
+    rest of the drawing is read as if it were not there."""
+    for kosu in KOSULAR:
+        doc, saglam, bozuk = _tanimsiz_referansli_cizim()
+        metin, sonuc = sonuc_metni(doc, kosu)
+        assert sonuc is not None, metin
+        bildirim = [b for b in sonuc.bulgular if b.handle == bozuk.dxf.handle]
+        assert [b.kod for b in bildirim] == ["PERDE_INSERT_DONUSUMU_BASARISIZ"]
+        assert bildirim[0].siddet == "UYARI" and "YOK" in bildirim[0].mesaj
+        # Same result as the drawing without the dangling reference, plus that one finding.
+        temiz, _, fazla = _tanimsiz_referansli_cizim()
+        temiz.modelspace().delete_entity(fazla)
+        _, beklenen = sonuc_metni(temiz, kosu)
+        assert _duz(sonuc.perdeler) == _duz(beklenen.perdeler)
+        assert _duz(sonuc.geometrik_adaylar) == _duz(beklenen.geometrik_adaylar)
+        assert _duz([b for b in sonuc.bulgular if b.handle != bozuk.dxf.handle]) == _duz(beklenen.bulgular)
+        if PERDE in kosu[0]:
+            assert [p.kaynak_insert_handle for p in sonuc.perdeler] == [saglam.dxf.handle]
+
+
+def test_ic_ice_tanimsiz_referans_motoru_dusurmez():
+    """The same dangling reference one level down, met while the engine asks
+    whether a block holds wall geometry: it holds none, and the search goes on
+    to the block's other children. (Nested references are not read; a nested
+    dangling reference off the selected layers is not reported.)"""
+    for kosu in KOSULAR:
+        doc, saglam, dis = _tanimsiz_referansli_cizim(ic_ice=True)
+        metin, sonuc = sonuc_metni(doc, kosu)
+        assert sonuc is not None, metin
+        assert not [b for b in sonuc.bulgular if b.kod == "PERDE_INSERT_DONUSUMU_BASARISIZ"]
+        if kosu[1]:   # the outline next to the dangling reference is still found
+            assert any(r.get("kaynak_insert_handle") == dis.dxf.handle
+                       for a in sonuc.geometrik_adaylar for r in a["kaynak_iliskileri"])
+
+
+
+# The 15 drawings of the corpus that hold a reference to the undefined block
+# "YOK". Until the dangling-reference fix all three runs of each raised
+# TypeError and the golden file recorded that crash (45 runs); ONLY these 45
+# digests were re-recorded with the fix, every other digest is the one recorded
+# before the walker was connected.
+TANIMSIZ_TOHUMLAR = (880020, 880025, 880152, 880194, 880226, 880282, 880288, 880312, 880502, 880566, 880586,
+                     880594, 880651, 880660, 880699)
+
+
+def test_yeniden_kaydedilen_ozetler_yalniz_tanimsiz_blok_cizimleridir():
+    """Which drawings hold the dangling reference follows from the drawings, and
+    their re-recorded result is exactly: the same drawing without the dangling
+    references, plus one finding per dangling reference."""
+    bulunan = []
+    for sira in range(CIZIM_SAYISI):
+        tohum = TOHUM_BASI + sira
+        doc = cizim(tohum)
+        if any(ref.dxf.name == "YOK" for ref in doc.modelspace().query("INSERT")):
+            bulunan.append(tohum)
+    assert tuple(bulunan) == TANIMSIZ_TOHUMLAR
+    for tohum in TANIMSIZ_TOHUMLAR:
+        for kosu in KOSULAR:
+            _, sonuc = sonuc_metni(cizim(tohum), kosu)
+            temiz = cizim(tohum)
+            bozuklar = [ref for ref in temiz.modelspace().query("INSERT") if ref.dxf.name == "YOK"]
+            kimlikler = [ref.dxf.handle for ref in bozuklar]
+            for ref in bozuklar:
+                temiz.modelspace().delete_entity(ref)
+            _, beklenen = sonuc_metni(temiz, kosu)
+            assert sonuc is not None and beklenen is not None
+            bildirim = [b for b in sonuc.bulgular if b.kod == "PERDE_INSERT_DONUSUMU_BASARISIZ" and b.handle in kimlikler]
+            assert sorted(b.handle for b in bildirim) == sorted(kimlikler)
+            kalan = [b for b in sonuc.bulgular if not any(b is x for x in bildirim)]
+            assert json.dumps([_duz(sonuc.perdeler), _duz(sonuc.eksenler), _duz(kalan), _duz(sonuc.geometrik_adaylar)]) == \
+                json.dumps([_duz(beklenen.perdeler), _duz(beklenen.eksenler), _duz(beklenen.bulgular),
+                            _duz(beklenen.geometrik_adaylar)]), (tohum, kosu)
 
 
 if __name__ == "__main__":

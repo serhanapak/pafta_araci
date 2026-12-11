@@ -484,6 +484,8 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
             block = doc.blocks.get(name)
         except (AttributeError, KeyError, TypeError):
             return False
+        if block is None:   # a reference to a block with no definition holds no geometry
+            return False
         visited = visited | {name}
         for source in block:
             child_layer = inherited_layer if str(source.dxf.get("layer", "0")) == "0" else source.dxf.layer
@@ -1324,6 +1326,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             block = doc.blocks.get(name)
         except Exception:
             return False
+        if block is None:   # a reference to a block with no definition holds no geometry
+            return False
         visited = visited | {name}
         for index, source in enumerate(block):
             if index % 64 == 0:
@@ -1400,6 +1404,15 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
     for insert_index, insert in enumerate(msp.query("INSERT")):
         if insert_index % 32 == 0:
             check_cancel()
+        if insert.block() is None:
+            # The block definition does not exist: there is nothing to read and
+            # nothing to judge relevant. Reported as the unreadable reference it
+            # is, with the error ezdxf's own expansion gives for it, once per
+            # reference whatever its layer (the shared-layer pass stays quiet).
+            _children, _skipped, exc = _ezdxf_cocuklari(insert)
+            if exc is not None:
+                sonuc.bulgular.append(Bulgu("PERDE_INSERT_DONUSUMU_BASARISIZ", "UYARI", _mf("INSERT çocukları güvenle dönüştürülemedi: {0}", exc), handle=insert.dxf.handle))
+            continue
         if not block_relevant(insert.dxf.name, insert.dxf.layer):
             continue
         if not _referans_gecerli(insert):
