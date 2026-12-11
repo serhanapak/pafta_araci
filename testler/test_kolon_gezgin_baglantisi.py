@@ -12,6 +12,15 @@ digest covers the complete column result at full float precision: candidates
 (centre, box, sides, class, layer, handles, array cell, source relations),
 findings (code, severity, handle, position, details), counters, and the order
 of all of them.
+
+Two digests (drawings 369 and 472) were replaced after the circle clip box fix
+(``pafta.kolon._daire_kutusu``): in both a circle under an obliquely rotated,
+clipped reference lies wholly outside a slanted boundary; the box of its four
+quadrant points cleared the boundary (``DISARIDA``) while its exact box
+crosses it (``KISMEN`` by the box rule of ``pafta.kirpma``). No column is
+produced either way; only the finding code changes. The reference digests of
+the two drawings are kept in the file and are still reproduced with the
+four-point box (``test_daire_kutusu_duzeltmesi_yalniz_iki_cizimi_degistirir``).
 """
 import hashlib
 import json
@@ -221,6 +230,32 @@ def test_blok_kolonlari_baglantidan_onceki_motorla_ayni():
     kayit = _altin()
     farkli = [t for t in range(TOHUM_SAYISI) if parmak_izi(88000 + t) != kayit["ozetler"][t]]
     assert farkli == []
+
+
+def test_daire_kutusu_duzeltmesi_yalniz_iki_cizimi_degistirir(monkeypatch):
+    """With the four-point box put back, the reference engine's digests of the two replaced
+    drawings come out again: the circle box is the only difference to commit 2971586."""
+    from pafta import kolon
+
+    kayit = _altin()
+    onceki = kayit["daire_kutusu_duzeltmesi"]["onceki_ozetler"]
+    assert sorted(onceki) == ["369", "472"]
+    for t, eski_ozet in onceki.items():
+        assert kayit["ozetler"][int(t)] != eski_ozet
+        yeni = kos(88000 + int(t))
+        monkeypatch.setattr(kolon, "_daire_kutusu", lambda n: (
+            min(p[0] for p in n), min(p[1] for p in n), max(p[0] for p in n), max(p[1] for p in n)))
+        assert parmak_izi(88000 + int(t)) == eski_ozet
+        eski = kos(88000 + int(t))
+        monkeypatch.undo()
+        assert yeni["kolonlar"] == eski["kolonlar"]
+        farkli = [(a, b) for a, b in zip(eski["bulgular"], yeni["bulgular"]) if a != b]
+        assert len(eski["bulgular"]) == len(yeni["bulgular"]) and len(farkli) == 1
+        a, b = farkli[0]
+        assert (a["kod"], b["kod"]) == ("KOLON_XCLIP_DISINDA", "KOLON_XCLIP_KISMEN_BELIRSIZ")
+        assert a["handle"] == b["handle"] and a["detay"]["cocuk_handle"] == b["detay"]["cocuk_handle"]
+        doc, _ = cizim(88000 + int(t))
+        assert doc.entitydb[b["detay"]["cocuk_handle"]].dxftype() == "CIRCLE"
 
 
 def test_altin_kayit_bos_degil():

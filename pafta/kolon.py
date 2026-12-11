@@ -634,6 +634,23 @@ def _gezgin_hucreleri(ins, doc, blk, tablolar, secili_katmanlar, dis_katman_seci
     return sonuc
 
 
+def _daire_kutusu(noktalar):
+    """Exact WCS box (x0, y0, x1, y1) of a transformed circle from its four
+    transformed quadrant points (0, 90, 180, 270 degrees).
+
+    An affine map takes the circle to C + cos t * A + sin t * B with
+    A = (P0 - P180) / 2 and B = (P90 - P270) / 2, so it reaches
+    C.x +- sqrt(A.x**2 + B.x**2) and C.y +- sqrt(A.y**2 + B.y**2). The box of
+    the four points themselves is smaller unless A and B lie along the axes.
+    """
+    p0, p90, p180, p270 = noktalar
+    ax, ay = (p0[0] - p180[0]) / 2.0, (p0[1] - p180[1]) / 2.0
+    bx, by = (p90[0] - p270[0]) / 2.0, (p90[1] - p270[1]) / 2.0
+    cx, cy = (p0[0] + p180[0]) / 2.0, (p0[1] + p180[1]) / 2.0
+    hx, hy = math.hypot(ax, bx), math.hypot(ay, by)
+    return cx - hx, cy - hy, cx + hx, cy + hy
+
+
 def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, siniflar=None):
     """Keep only block column candidates that are certainly visible under the reference's XCLIP.
 
@@ -647,7 +664,7 @@ def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, siniflar=None):
     """
     from pafta import kirpma
 
-    durum, _ = kirpma.kirpma_siniri(ins)
+    durum, cokgen = kirpma.kirpma_siniri(ins)
     if durum == kirpma.KIRPMA_YOK or not adaylar:
         return adaylar
     kalan = []
@@ -655,7 +672,11 @@ def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, siniflar=None):
         bm, pts, _sides, katman, shape, child_handle, row, col = aday
         noktalar = (shape[1] if shape is not None else None) or pts
         sinif = siniflar[sira] if siniflar is not None else None
-        if sinif is None:
+        if sinif is None and shape is not None and shape[0] == "circle" and durum != kirpma.COZULEMEDI:
+            # The quadrant points do not span the circle's box under an oblique
+            # transformation: classify the exact box of the transformed circle.
+            sinif = kirpma.kutu_durumu(_daire_kutusu(shape[1]), cokgen)
+        elif sinif is None:
             sinif = kirpma.eleman_durumu(ins, noktalar) if noktalar else kirpma.COZULEMEDI
         if sinif == kirpma.ICERIDE:
             kalan.append(aday)
@@ -1260,9 +1281,9 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                         ))
                     adaylar.append((bm, points, sides, katman, shape, entity.dxf.get("handle", ""), row, col))
                     # The walker classifies the leaf's own box. That is the box of
-                    # the measured points only for a rectangle; a circle keeps the
-                    # engine's four-point test and an unmeasured outline stays
-                    # unresolved, exactly as before.
+                    # the measured points only for a rectangle; a circle is given
+                    # the exact box of its transformed outline (_daire_kutusu) and
+                    # an unmeasured outline stays unresolved, exactly as before.
                     aday_siniflari.append(yaprak_sinifi if shape is not None and shape[0] == "rect" else None)
                 else:
                     sonuc.bulgular.append(Bulgu(
