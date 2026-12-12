@@ -257,6 +257,22 @@ class _Halka:
         return [(x, y, 0.0) for x, y in self.points]
 
 
+def _wcs_halka_dikdortgeni(wcs):
+    """WCS corners and sides of a flat straight ring that is a verified rectangle, else None."""
+    if len(wcs) < 4 or not all(math.isfinite(c) for p in wcs for c in p):
+        return None
+    extent = max(1.0, *(math.dist(wcs[0], p) for p in wcs))
+    if max(p[2] for p in wcs) - min(p[2] for p in wcs) > extent * 1e-10:
+        return None
+    koseler = dikdortgen_koselerini_normalize_et(_Halka([(p[0], p[1]) for p in wcs]))
+    if koseler is None:
+        return None
+    kenarlar = dikdortgen_kenar_olculeri(_Halka(koseler))
+    if kenarlar is None or not (math.isfinite(kenarlar[0]) and kenarlar[0] > 0):
+        return None
+    return tuple(koseler), kenarlar
+
+
 def _halka_dikdortgeni(yerel, ocs, elevation):
     """WCS corners and sides of a straight closed OCS ring that is a verified rectangle.
 
@@ -267,21 +283,10 @@ def _halka_dikdortgeni(yerel, ocs, elevation):
     flat in WCS.
     """
     try:
-        wcs = [ocs.to_wcs((float(x), float(y), float(elevation))) for x, y in yerel]
+        wcs = [tuple(ocs.to_wcs((float(x), float(y), float(elevation)))) for x, y in yerel]
     except (ArithmeticError, TypeError, ValueError):
         return None
-    if len(wcs) < 4 or not all(math.isfinite(c) for p in wcs for c in p):
-        return None
-    extent = max(1.0, *(math.dist(wcs[0], p) for p in wcs))
-    if max(p.z for p in wcs) - min(p.z for p in wcs) > extent * 1e-10:
-        return None
-    koseler = dikdortgen_koselerini_normalize_et(_Halka([(p.x, p.y) for p in wcs]))
-    if koseler is None:
-        return None
-    kenarlar = dikdortgen_kenar_olculeri(_Halka(koseler))
-    if kenarlar is None or not (math.isfinite(kenarlar[0]) and kenarlar[0] > 0):
-        return None
-    return tuple(koseler), kenarlar
+    return _wcs_halka_dikdortgeni(wcs)
 
 
 def _lwpolyline_dikdortgeni(e):
@@ -466,6 +471,134 @@ def _birim_karsi_kanitlari(msp, katmanlar):
             continue
     for k in _cizgi_dongusu_kanitlari(msp, katmanlar):
         karsi.append(_BirimKaniti(k.olcu, k.tur, k.geometri, "karsi"))
+    # F1: a closed ring of more than four LINEs (a collinear vertex on an
+    # edge) is the same rectangle; the four-LINE finder does not see it.
+    model_cizgileri = []
+    for e in msp.query("LINE"):
+        if e.dxf.layer.upper() in kat:
+            try:
+                model_cizgileri.append((tuple(float(v) for v in e.dxf.start), tuple(float(v) for v in e.dxf.end)))
+            except (TypeError, ValueError, OverflowError):
+                continue
+    for pts, kenarlar in _cizgi_halkalari(model_cizgileri, en_az=5):
+        karsi.append(_BirimKaniti(kenarlar[0], "rect", pts, "karsi"))
+    karsi.extend(_blok_karsi_kanitlari(msp, kat))
+    return karsi
+
+
+# F1: sections drawn inside block references (at any depth, mirrored or
+# scaled) are read with the block's own matrix. They only ever STOP an
+# automatic unit; copies of one definition are never positive votes.
+_BLOK_KARSI_TARAMASI = _bg.Politika(gorunmezleri_atla=False, kirpilmisi_atla=False, kopyasiz=True,
+                                    turler=frozenset({"LWPOLYLINE", "POLYLINE", "HATCH", "LINE"}))
+_AZAMI_HALKA_KENARI = 64
+
+
+def _cizgi_halkalari(cizgiler, en_az=4):
+    """Rectangles formed by connected components of LINEs that are exactly one simple cycle.
+
+    Topology uses identical endpoints (no snapping), as the column reader.
+    Every vertex of the component must have degree two: a branch makes the
+    component ineligible rather than guessing which edges form the outline.
+    """
+    uclar = {}
+    for i, (a, b) in enumerate(cizgiler):
+        if a == b or not all(math.isfinite(v) for v in (*a, *b)):
+            continue
+        uclar.setdefault(a, []).append(i)
+        uclar.setdefault(b, []).append(i)
+    goruldu = set()
+    sonuc = []
+    for bas in uclar:
+        if bas in goruldu:
+            continue
+        bilesen, yigin = {bas}, [bas]
+        while yigin:
+            u = yigin.pop()
+            for i in uclar[u]:
+                for v in cizgiler[i]:
+                    if v not in bilesen:
+                        bilesen.add(v)
+                        yigin.append(v)
+        goruldu |= bilesen
+        if not (en_az <= len(bilesen) <= _AZAMI_HALKA_KENARI) or any(len(uclar[v]) != 2 for v in bilesen):
+            continue
+        sira, onceki, u = [bas], None, bas
+        while True:
+            i = next(j for j in uclar[u] if j != onceki)
+            a, b = cizgiler[i]
+            u, onceki = (b if a == u else a), i
+            if u == bas:
+                break
+            sira.append(u)
+        if len(sira) != len(bilesen):
+            continue
+        dikdortgen = _wcs_halka_dikdortgeni(sira)
+        if dikdortgen is not None:
+            sonuc.append(dikdortgen)
+    return sonuc
+
+
+def _blok_karsi_kanitlari(msp, kat):
+    karsi = []
+    izl = _iz.etkin()
+    for ins in msp.query("INSERT"):
+        cizgiler = {}
+        for olay in _bg.blok_yapraklari(ins, _BLOK_KARSI_TARAMASI):
+            if not isinstance(olay, _bg.Yaprak) or olay.katman.upper() not in kat:
+                continue
+            if olay.kirpma is not None and olay.kirpma != kirpma.ICERIDE:
+                continue
+            e = olay.nesne
+            # Below a clipped reference the walker hands over a WCS copy.
+            m = None if olay.kirpma is not None else olay.matris
+
+            def wcs(noktalar, ocs=None, z=0.0):
+                out = []
+                for x, y in noktalar:
+                    p = ocs.to_wcs((x, y, z)) if ocs is not None else (x, y, z)
+                    out.append(tuple(m.transform(p)) if m is not None else tuple(p))
+                return out
+
+            try:
+                if olay.tur == "LINE":
+                    a, b = (tuple(m.transform(v)) if m is not None else tuple(v) for v in (e.dxf.start, e.dxf.end))
+                    cizgiler.setdefault((olay.zincir, olay.yerlesim), []).append(
+                        (tuple(float(v) for v in a), tuple(float(v) for v in b)))
+                    continue
+                if olay.tur == "LWPOLYLINE":
+                    if not e.closed:
+                        continue
+                    pts = list(e.get_points("xyb"))
+                    if any(abs(float(p[2])) > 1e-12 for p in pts):
+                        continue
+                    halka = wcs([(float(p[0]), float(p[1])) for p in pts], e.ocs(), float(e.dxf.get("elevation", 0.0)))
+                elif olay.tur == "POLYLINE":
+                    if not e.is_2d_polyline or not e.is_closed:
+                        continue
+                    verts = list(e.vertices)
+                    if any(abs(float(v.dxf.get("bulge", 0.0))) > 1e-12 for v in verts):
+                        continue
+                    halka = wcs([(float(v.dxf.location.x), float(v.dxf.location.y)) for v in verts],
+                                e.ocs(), float(e.dxf.elevation.z))
+                else:
+                    yerel = _hatch_halkasi(e)
+                    if yerel is None:
+                        continue
+                    halka = wcs(yerel, e.ocs(), float(e.dxf.elevation.z))
+            except (ArithmeticError, TypeError, ValueError, AttributeError, StopIteration):
+                continue
+            sonuc = _wcs_halka_dikdortgeni(halka)
+            if sonuc is not None:
+                karsi.append(_BirimKaniti(sonuc[1][0], "rect", tuple(sonuc[0]), "karsi"))
+                if izl is not None:
+                    izl.kaydet("birim", "karsi_kanit", "aday", handles=(olay.kaynak_handle, *olay.zincir),
+                               zincir=olay.zincir, geometri=sonuc[0], olculen=sonuc[1][0],
+                               neden="KARSI_OY_BLOK_" + olay.tur,
+                               ek={"katman": olay.katman, "yerlesim": olay.yerlesim, "kenarlar": sonuc[1]})
+        for parcalar in cizgiler.values():
+            for pts, kenarlar in _cizgi_halkalari(parcalar):
+                karsi.append(_BirimKaniti(kenarlar[0], "rect", pts, "karsi"))
     return karsi
 
 
