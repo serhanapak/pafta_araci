@@ -1316,4 +1316,6 @@ ES = {
         '{0} zonas de dibujo indican una escala — elegir…',
     'Region · {0} · {1} matches':
         'Zona · {0} · {1} coincidencias',
+    'Wait until the drawing has loaded':
+        'Espere a que termine de cargarse el dibujo',
 }

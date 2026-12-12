@@ -37,6 +37,9 @@ from gui import dil as arayuz_dili
 from gui import gunluk as hata_gunlugu
 from gui import kontrol as kontrol_deposu
 from gui.dil import _t, _tf
+from pafta.yazitipi import tembel_yazitipi_yukle
+
+tembel_yazitipi_yukle()   # plan regions measure text in the load worker (pafta.yazitipi)
 from gui import donanim
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence

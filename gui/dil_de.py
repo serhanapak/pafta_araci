@@ -1316,4 +1316,6 @@ DE = {
         '{0} Zeichnungsbereiche geben einen Maßstab an — auswählen…',
     'Region · {0} · {1} matches':
         'Bereich · {0} · {1} Treffer',
+    'Wait until the drawing has loaded':
+        'Warten Sie, bis die Zeichnung geladen ist',
 }

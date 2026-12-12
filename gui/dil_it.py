@@ -1316,4 +1316,6 @@ IT = {
         '{0} aree di disegno indicano una scala — scegliere…',
     'Region · {0} · {1} matches':
         'Area · {0} · {1} corrispondenze',
+    'Wait until the drawing has loaded':
+        'Attendere il caricamento del disegno',
 }

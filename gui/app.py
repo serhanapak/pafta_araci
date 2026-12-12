@@ -1733,6 +1733,11 @@ class MainWindow(QMainWindow):
     def _start_analysis(self, whole_plan: bool = False):
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             return
+        if self._load_worker is not None and self._load_worker.isRunning():
+            # Never analyse while a drawing loads: the document is being
+            # replaced, and text measurement is used by one thread at a time.
+            self.statusBar().showMessage(_t("Wait until the drawing has loaded"), 5000)
+            return
         if not self._file_path:
             self.statusBar().showMessage(_t("Open a DXF or DWG before analysis"), 5000)
             return

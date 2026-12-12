@@ -237,3 +237,51 @@ def test_salt_okunur_belgede_tekrarlanan_analiz_ayni_rapor(tmp_path):
     for _ in range(3):
         again = _rapor(_iki_gecis(src, tmp_path, shared, profil_aks_asamasinda=True))
         assert again == plain
+
+
+def test_tembel_yazitipi_ayni_metin_kutusu():
+    """Fonts opened with lazy=True give the same text extents as full reading."""
+    from ezdxf import bbox
+    from ezdxf.fonts import fonts, font_manager
+    from fontTools.ttLib import TTFont
+    from pafta.yazitipi import tembel_yazitipi_yukle
+
+    assert tembel_yazitipi_yukle() is True and tembel_yazitipi_yukle() is True
+    lazy_factory = font_manager.TTFont
+    assert getattr(lazy_factory, "_sca_tembel", False)
+
+    def kutular():
+        doc = ezdxf.new()
+        doc.styles.add("ARIALX", font="arial.ttf")
+        msp = doc.modelspace()
+        out = []
+        for i, text in enumerate(("K101 30/50", "ÇĞİÖŞÜ çğıöşü", "Ab-12 x 3,5", "W" * 20)):
+            e = msp.add_text(text, dxfattribs={"style": "ARIALX", "height": 2.5 + i, "rotation": 15 * i})
+            box = bbox.extents([e], fast=False)
+            out.append((tuple(box.extmin), tuple(box.extmax)))
+        m = msp.add_mtext("KOLON S1\\P40/60", dxfattribs={"style": "ARIALX", "char_height": 3})
+        box = bbox.extents([m], fast=False)
+        out.append((tuple(box.extmin), tuple(box.extmax)))
+        return out
+
+    def temizle():
+        # Both ezdxf caches: loaded TTFont objects and per-font glyph renderers.
+        fonts.font_manager._loaded_ttf_fonts.clear()
+        fonts._CachedFont._glyph_caches.clear()
+
+    loaded = []
+
+    try:
+        temizle()
+        font_manager.TTFont = TTFont
+        full = kutular()
+        assert not any(getattr(f, "lazy", None) for f in fonts.font_manager._loaded_ttf_fonts.values())
+        temizle()
+        font_manager.TTFont = lazy_factory
+        lazy = kutular()
+        loaded = list(fonts.font_manager._loaded_ttf_fonts.values())
+    finally:
+        font_manager.TTFont = lazy_factory
+        temizle()
+    assert loaded and all(f.lazy is True for f in loaded)     # the second pass really read lazily
+    assert lazy == full

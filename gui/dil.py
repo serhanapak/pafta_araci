@@ -1433,4 +1433,6 @@ TR = {
         '{0} çizim bölgesi ölçek gösteriyor — seçin…',
     'Region · {0} · {1} matches':
         'Bölge · {0} · {1} eşleşme',
+    'Wait until the drawing has loaded':
+        'Çizim yüklenene kadar bekleyin',
 }

@@ -1316,4 +1316,6 @@ FR = {
         '{0} zones de dessin indiquent une échelle — choisir…',
     'Region · {0} · {1} matches':
         'Zone · {0} · {1} correspondances',
+    'Wait until the drawing has loaded':
+        'Attendez la fin du chargement du dessin',
 }

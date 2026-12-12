@@ -1316,4 +1316,6 @@ SV = {
         '{0} ritningsområden anger en skala — välj…',
     'Region · {0} · {1} matches':
         'Område · {0} · {1} träffar',
+    'Wait until the drawing has loaded':
+        'Vänta tills ritningen har lästs in',
 }

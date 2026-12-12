@@ -11,6 +11,10 @@ import ezdxf
 from ezdxf import bbox as ezdxf_bbox
 from ezdxf.addons import Importer
 
+from pafta.yazitipi import tembel_yazitipi_yukle
+
+tembel_yazitipi_yukle()   # same text extents, fonts decoded on demand (pafta.yazitipi)
+
 from pafta.birim import (
     BirimBelirsizHatasi, birim_tahmin, Ayar, INSUNITS_ADLARI, MIN_ORNEK,
     DESTEKLENEN_INSUNITS, _insunits_kodu,
