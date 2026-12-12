@@ -1309,7 +1309,8 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True,
+                 profil_aks_asamasinda: bool = False):
         self.dosya_yolu = Path(dosya_yolu)
         # Design-code profile of the prescreen thresholds (pafta/yonetmelik.py);
         # None is TBDY 2018. Validated first so a typo fails before any reading.
@@ -1381,6 +1382,12 @@ class KatPaftasi:
         # queue without those entries; elements and their classes are the same,
         # without the two observation fields the profile writes on each element.
         self.bolge_profili = bool(bolge_profili)
+        # The caller runs aks_uret on the same report right after temizle (the
+        # GUI always does): the profile is then built once, by the axis pass,
+        # whose result replaces the clean pass's anyway. Built twice it scanned
+        # the whole source sheet twice and its mixed-context warning was
+        # appended to the report twice.
+        self.profil_aks_asamasinda = bool(profil_aks_asamasinda)
         self.bolge_bilgisi = None
 
         okuma_yolu = self.dosya_yolu
@@ -2447,16 +2454,21 @@ class KatPaftasi:
 
         # Persist the source-to-analysis gap and the separate carrier-confidence
         # view even when callers run geometric analysis without the axis stage.
-        if self.bolge_profili:
+        if self.bolge_profili and self.profil_aks_asamasinda:
+            pass        # built by aks_uret on this same report
+        elif self.bolge_profili:
             rapor.bolgesel_cizim_profili = build_region_profile(
                 self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
             )
         else:
             from pafta.profil import build_manual_review_queue
             rapor.manuel_inceleme_kuyrugu = build_manual_review_queue(rapor)
-        # The profile is the last reader of the shared source geometry.
-        from pafta.geometri import kaynak_geometrisini_kapat
-        kaynak_geometrisini_kapat(self.kaynak_doc)
+        if not (self.bolge_profili and self.profil_aks_asamasinda):
+            # The profile is the last reader of the shared source geometry.
+            # Deferred to the axis pass, the table stays for it (dropped there,
+            # or by close()).
+            from pafta.geometri import kaynak_geometrisini_kapat
+            kaynak_geometrisini_kapat(self.kaynak_doc)
 
         self._cizim_ici_olculeri_ekle(rapor)
         self._ilerle("kayit")

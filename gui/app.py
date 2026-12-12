@@ -282,7 +282,9 @@ class AnalysisWorker(QThread):
                             kaynak_belge=self.parsed_document,
                             kapsam_onayli=self.whole_plan,
                             kaynak_belge_ozeti=self.reader_summary,
-                            yonetmelik=self.design_code) as drawing:
+                            yonetmelik=self.design_code,
+                            # aks_uret below always follows on this report.
+                            profil_aks_asamasinda=True) as drawing:
                 report = drawing.temizle(output)
                 if self._cancel_at_boundary():
                     owner.cleanup()
