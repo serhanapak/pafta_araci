@@ -1480,11 +1480,16 @@ class KatPaftasi:
             # From here on the source document is only read (the analysis works on
             # the isolated copy): block expansions and boxes of its entities are
             # shared between the region builder, the profile and the clustering.
-            # Not for a document the caller shares and keeps (the GUI's display
-            # copy): its lifetime is not this analysis.
-            if kaynak_belge is None:
-                from pafta.geometri import kaynak_geometrisini_ac
-                kaynak_geometrisini_ac(self.doc)
+            # A document the caller shares and keeps (the GUI's display copy)
+            # gets a fresh table that lives only as long as this analysis:
+            # close() drops it on every exit (result, unit stop, cancel, error).
+            # Without it the GUI region path computed the same boxes and block
+            # expansions again in every consumer (G02 one plan: 18 s of boxes).
+            from pafta.geometri import kaynak_geometrisini_ac, kaynak_geometrisini_kapat
+            if kaynak_belge is not None:
+                kaynak_geometrisini_kapat(self.doc)     # never reuse a table of an earlier analysis
+                self._paylasilan_geometri_belgesi = self.doc
+            kaynak_geometrisini_ac(self.doc)
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
                 self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar,
                 iptal_kontrol=self.iptal_kontrol,
@@ -1647,6 +1652,12 @@ class KatPaftasi:
     def close(self):
         """Release the private temporary DXF created for a DWG input and this analysis's caches."""
         getattr(self, "_onbellek", {}).clear()
+        paylasilan = getattr(self, "_paylasilan_geometri_belgesi", None)
+        if paylasilan is not None:
+            # The caller keeps this document: its geometry table was only this analysis's.
+            from pafta.geometri import kaynak_geometrisini_kapat
+            kaynak_geometrisini_kapat(paylasilan)
+            self._paylasilan_geometri_belgesi = None
         # The hidden entities go back where they were: the document may be the
         # caller's (the GUI's display copy) and must be left as it was found,
         # so that a second analysis of it sees and reports the same entities.
