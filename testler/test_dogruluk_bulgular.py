@@ -193,7 +193,6 @@ def test_kiris_ucu_perde_yuzunde_iki_ciktida_ayni(tmp_path):
 
 
 # ------------------------------------------------------------------ B4
-@xfail
 def test_ic_ice_blok_zinciri_tam(tmp_path):
     """A column inside block IC, placed in block DIS, placed in modelspace:
     ``insert_zinciri`` holds only the modelspace INSERT, not the inner one."""
@@ -212,7 +211,6 @@ def test_ic_ice_blok_zinciri_tam(tmp_path):
 
 
 # ------------------------------------------------------------------ B5
-@xfail
 def test_blok_kolonlu_kiris_uclari_ayirt_edilir(tmp_path):
     """Two INSERTs of one column block and a beam between them: both beam-end
     contact records name the same block-definition child handle and nothing
@@ -234,7 +232,6 @@ def test_blok_kolonlu_kiris_uclari_ayirt_edilir(tmp_path):
 
 
 # ------------------------------------------------------------------ B6
-@xfail
 def test_iki_kez_yerlesen_plan_kirisleri_ayirt_edilir(tmp_path):
     """One plan block (two columns, one beam) inserted twice: the two beam
     candidates carry the same child handles and no INSERT chain field, so
@@ -255,7 +252,6 @@ def test_iki_kez_yerlesen_plan_kirisleri_ayirt_edilir(tmp_path):
 
 
 # ------------------------------------------------------------------ B7
-@xfail
 def test_blok_icindeki_minsert_hucreleri_ayirt_edilir(tmp_path):
     """A 2 x 1 MINSERT of a column block inside a plan block placed in
     modelspace: both columns are found at the right places but report the

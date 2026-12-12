@@ -101,11 +101,43 @@ def _kaynak_zinciri_coz(chain, insert_mapping, isolated):
             resolved = value
         else:
             if known is None:
+                # Source handles of every reference on a recorded path: a
+                # nested INSERT is a real source reference, not a synthetic
+                # handle of the isolated document.
                 known = {x.get('kaynak_insert_handle') for x in insert_mapping.values()}
+                for x in insert_mapping.values():
+                    known.update(str(h) for h in (x.get('insert_zinciri') or ()) if h)
             resolved = value if value in known else ""
         if resolved and resolved not in result:
             result.append(str(resolved))
     return tuple(result)
+
+
+def _kiris_yerlesimlerini_ekle(adaylar, insert_mapping):
+    """Placement identity of beam candidates read from block references.
+
+    Two placements of one block give beams with the same definition child
+    handles; the reference chain and cell (recorded by the region builder in
+    source handles) tell them apart. Only candidates whose analysis entities
+    come from a reference get the fields; model-space beams are unchanged.
+    """
+    if not insert_mapping:
+        return
+    for aday in adaylar:
+        yerler = []
+        for h in aday.get("analiz_handle") or ():
+            rec = insert_mapping.get(str(h))
+            if not rec:
+                continue
+            zincir = tuple(str(x) for x in (rec.get("insert_zinciri") or (rec.get("kaynak_insert_handle"),)) if x)
+            yer = {"insert_zinciri": list(zincir), "yerlesim_kimligi": rec.get("yerlesim_kimligi", ""),
+                   "yerlesim_satir": rec.get("yerlesim_satir"), "yerlesim_sutun": rec.get("yerlesim_sutun")}
+            if zincir and yer not in yerler:
+                yerler.append(yer)
+        if len(yerler) == 1:
+            aday.update(yerler[0])
+        elif yerler:
+            aday["kaynak_yerlesimleri"] = yerler
 
 
 def _bolge_boyut_nesneleri(doc, region):
@@ -2264,6 +2296,7 @@ class KatPaftasi:
         rapor.guvenilir_kiris_sayisi = len(kiris_sonuc.guvenilir_adaylar)
         rapor.belirsiz_kiris_sayisi = len(kiris_sonuc.belirsiz_adaylar)
         rapor.kiris_adaylari = kiris_sonuc.guvenilir_adaylar + kiris_sonuc.belirsiz_adaylar
+        _kiris_yerlesimlerini_ekle(rapor.kiris_adaylari, getattr(self.doc, "_bolge_kaynak_insert", {}))
         rapor.kiris_sembolleri = kiris_sonuc.aks_sembolleri
         rapor.kiris_kanit_ozeti = {
             "geometrik_cift_adedi": sum(a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT" for a in rapor.kiris_adaylari),

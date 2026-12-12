@@ -222,7 +222,7 @@ def _hucrelere_ayir(entity, geo):
 _ACILMADI = "acilmadi"
 
 
-def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontrol):
+def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontrol, ic_yerlesimler=None):
     """Walker events of one cell into the region builder's lists.
 
     Leaves: ``(entity, layer, nested_chain, non_uniform)``. A clipped or
@@ -263,6 +263,25 @@ def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontro
                 discard(olay.nesne, "insert_donusumu_desteklenmiyor", zincir)
             continue
         out.append((olay.nesne, olay.katman, zincir, not olay.tekduze))
+        # Cells of a MINSERT below the top reference: two leaves of one
+        # definition child are two physical placements (keyed by the copy).
+        if ic_yerlesimler is not None and any(y is not None for y in olay.yerlesim[1:]):
+            ic_yerlesimler[id(olay.nesne)] = olay.yerlesim[1:]
+
+
+def _ic_yerlesimli(placement, ic):
+    """Placement of a leaf below nested references: the path names every cell.
+
+    ``ic`` is the walker's per-reference cell list below the top reference
+    (None when no nested MINSERT is on the path). Row and column are those of
+    the innermost MINSERT cell; the identity string keeps the whole path.
+    """
+    if not ic:
+        return placement
+    parcalar = [placement.get("yerlesim_kimligi") or "-"]
+    parcalar += [f"r{y[0]}:c{y[1]}" if y is not None else "-" for y in ic]
+    son = next(y for y in reversed(ic) if y is not None)
+    return {"yerlesim_kimligi": "/".join(parcalar), "yerlesim_satir": son[0], "yerlesim_sutun": son[1]}
 
 
 def _hucre_referanslari(entity):
@@ -398,7 +417,24 @@ def tasiyici_insert_var_mi(doc, kolon_katmanlari):
     ignore = lambda *args: None
     for entity in doc.modelspace().query("INSERT"):
         key = (str(entity.dxf.name), str(entity.dxf.layer))
+        hucreli = getattr(entity, "mcount", 1) > 1
+        if hucreli:
+            # B4: the region builder flattens EVERY cell of a MINSERT, so the
+            # footprints of all cells are counted (one cell saw only one).
+            d = entity.dxf
+            key = (*key, int(d.row_count), int(d.column_count), float(d.row_spacing),
+                   float(d.column_spacing), float(d.get("rotation", 0.0)),
+                   tuple(d.get("extrusion", (0, 0, 1))))
         if key not in cache:
+            if hucreli:
+                from pafta import blok_gezgini as bg
+                try:
+                    cache[key] = bg.tasiyici_ayak_izleri(entity, kolon) >= 2
+                except Exception:
+                    cache[key] = False
+                if cache[key]:
+                    return True
+                continue
             leaves = []
             try:
                 _yapraklari_ac(entity, key[1], (), False, (key[0],), leaves, ignore, ignore)
@@ -867,9 +903,10 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                         discard(entity, "insert_acilamadi_" + olay.neden, entity, placement, izli=True)
                 leaves = []
                 attributes = []
+                ic_yerlesimler = {}
                 _gezgin_hucresi(hucre_olaylari.get((row, col) if row is not None else None, ()), leaves, attributes,
                                 skipped, lambda e, reason, zincir: discard(e, reason, entity, placement),
-                                iptal_kontrol)
+                                iptal_kontrol, ic_yerlesimler)
             except AnalizIptalEdildi:
                 raise
             except Exception:
@@ -913,7 +950,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                     if izl is not None:
                         izle(child, "motor_kapsami_katman_cakismasi", entity, placement, karar="uyari",
                              kosul="katman hem kolon hem kiris/perde listesinde", olculen=layer)
-                add(child, layout, layer, entity, placement, chain=zincir)
+                add(child, layout, layer, entity, _ic_yerlesimli(placement, ic_yerlesimler.get(id(child))),
+                    chain=zincir)
             # Attribute labels belong only to the read-only annotation view.
             # Putting them into a symbol block would change its geometric
             # bounds and could affect column dimensions or unit evidence.

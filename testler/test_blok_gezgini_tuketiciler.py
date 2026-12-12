@@ -283,7 +283,8 @@ def test_tasiyici_karari_coklu_yerlesimde_yalniz_yeni_gezgin_tum_hucreleri_gorur
     doc.blocks.new("B").add_lwpolyline([(0, 0), (30, 0), (30, 30), (0, 30)], close=True, dxfattribs={"layer": "KOLON"})
     ref = doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"layer": "KOLON", "column_count": 3, "column_spacing": 500, "row_count": 1})
     assert _eski_ayak_izi(ref) == 1 and bg.tasiyici_ayak_izleri(ref, ["KOLON"]) == 3
-    assert bolge.tasiyici_insert_var_mi(doc, ["KOLON"]) is False
+    # B4 fixed (Codex audit): the container test now counts every cell, like the region builder.
+    assert bolge.tasiyici_insert_var_mi(doc, ["KOLON"]) is True
 
 
 # ---- limits ------------------------------------------------------------------------------

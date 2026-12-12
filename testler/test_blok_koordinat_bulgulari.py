@@ -272,7 +272,7 @@ BULGULAR = [
     (b1_sabit_attdef_kaydi, "DUZELTILDI", None),
     (b2_attrib_hem_dislandi_hem_kullanildi, "DUZELTILDI", None),
     (b3_minsert_hizali_attrib, "DUZELTILDI", None),
-    (b4_minsert_tasiyici_karari, "TUTARSIZLIK", (3, False)),
+    (b4_minsert_tasiyici_karari, "DUZELTILDI", None),
     (b5_minsert_kume_murekkebi, "DUZELTILDI", None),
     (b6_derinlik_sinirlari_ayni_degil, "DUZELTILDI", None),
     (b7_olcek_esigi_ust_ve_ic, "DUZELTILDI", None),

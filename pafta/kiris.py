@@ -2098,7 +2098,45 @@ def _uc_destegi_kaniti(p, q, centers, index=None):
 _TASIYICI_KONTUR_ONBELLEK = {}
 
 
-def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
+_BOS_ESLEME = {}
+
+
+def _tasiyici_yerlesimi(carrier, insert_map):
+    """Source reference chain and cell of a carrier read from a block, else None.
+
+    Same reading as the vertical element record (pafta.kat): the region
+    builder's record of the analysis entity or its wrapper reference holds
+    source handles; otherwise the carrier's own chain is mapped handle by
+    handle. Copies of one block definition share child handles: this is what
+    tells two physical placements apart.
+    """
+    insert_map = insert_map or {}
+    rec = (insert_map.get(str(getattr(carrier, "handle", "") or ""))
+           or insert_map.get(str(getattr(carrier, "kaynak_insert_handle", "") or "")) or {})
+    zincir = []
+    if rec:
+        kaynaklar = rec.get("insert_zinciri") or (rec.get("kaynak_insert_handle"),)
+    else:
+        kaynaklar = []
+        for h in getattr(carrier, "insert_zinciri", ()) or ():
+            r = insert_map.get(str(h))
+            kaynaklar.extend((r.get("insert_zinciri") or (r.get("kaynak_insert_handle"),)) if r else (h,))
+    for h in kaynaklar:
+        if h and str(h) not in zincir:
+            zincir.append(str(h))
+    if not zincir:
+        return None
+    yer = getattr(carrier, "yerlesim_kimligi", "") or rec.get("yerlesim_kimligi", "") or ""
+    return zincir, yer
+
+
+def _tasiyici_kimligi(contact):
+    """Identity of the carrier of one contact: handles, reference chain and cell."""
+    return (tuple(contact.get("carrier_source_handles") or ()),
+            tuple(contact.get("carrier_insert_chain") or ()), contact.get("carrier_placement_id", ""))
+
+
+def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None, insert_map=None):
     """Report beam-axis endpoints lying on or inside a source carrier outline.
 
     This is geometric contact evidence only. It does not infer a support,
@@ -2135,7 +2173,9 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
     # (106 s). A point outside an outline's box widened by its tolerance is
     # neither inside nor within tolerance of it, so it is skipped exactly.
     cache = yuva("kiris.tasiyici_kontur", _TASIYICI_KONTUR_ONBELLEK)
-    signature = tuple(id(carrier) for carrier in tasiyicilar or ())
+    if not insert_map:
+        insert_map = _BOS_ESLEME       # one object: an empty map must not invalidate the cache
+    signature = (id(insert_map), *(id(carrier) for carrier in tasiyicilar or ()))
     if cache.get("kaynak") is not tasiyicilar or cache.get("imza") != signature:
         prepared = []
         for carrier in tasiyicilar or ():
@@ -2153,7 +2193,8 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
                 xs, ys = values[0::2], values[1::2]
                 prepared.append((carrier, polygon, numeric_tol,
                                  (min(xs) - numeric_tol, min(ys) - numeric_tol,
-                                  max(xs) + numeric_tol, max(ys) + numeric_tol)))
+                                  max(xs) + numeric_tol, max(ys) + numeric_tol),
+                                 _tasiyici_yerlesimi(carrier, insert_map)))
             except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
                 continue
         cache.clear()
@@ -2161,7 +2202,7 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
 
     contacts = []
     for endpoint_name, point in (("START", p), ("END", q)):
-        for carrier, polygon, numeric_tol, (x0, y0, x1, y1) in cache["hazir"]:
+        for carrier, polygon, numeric_tol, (x0, y0, x1, y1), yerlesim in cache["hazir"]:
             try:
                 if not (x0 <= point[0] <= x1 and y0 <= point[1] <= y1):
                     continue
@@ -2185,6 +2226,9 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
                     "outline_distance_raw": 0.0 if inside else distance,
                     "physical_support_verified": False,
                 })
+                if yerlesim is not None:
+                    contacts[-1]["carrier_insert_chain"] = list(yerlesim[0])
+                    contacts[-1]["carrier_placement_id"] = yerlesim[1]
             except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
                 continue
     return contacts
@@ -4397,6 +4441,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
     if not axis_layers or region is None or not carriers:
         return []
     resolve = _WcsKaynakCozucu(source_doc, analysis_doc)
+    insert_map = getattr(analysis_doc, "_bolge_kaynak_insert", None) or {}
     axes = [e for e in source_doc.modelspace().query("LINE")
             if e.dxf.layer in axis_layers]
     # Axis lines flattened from a block, as unique recorded WCS copies.
@@ -4451,22 +4496,24 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
                 continue
             # Probe along the corridor by the existing physical endpoint
             # tolerance only. A bounding rectangle alone is never a contact.
-            contacts = _tasiyici_kontur_temas_kaniti(p, q, carriers, handle_map)
+            contacts = _tasiyici_kontur_temas_kaniti(p, q, carriers, handle_map, insert_map)
             if not any(x["beam_axis_endpoint"] == "START" for x in contacts):
                 probe = (p[0]-u[0]*tolerance, p[1]-u[1]*tolerance)
-                contacts += [x for x in _tasiyici_kontur_temas_kaniti(probe,q,carriers,handle_map)
+                contacts += [x for x in _tasiyici_kontur_temas_kaniti(probe,q,carriers,handle_map,insert_map)
                              if x["beam_axis_endpoint"] == "START"]
             if not any(x["beam_axis_endpoint"] == "END" for x in contacts):
                 probe = (q[0]+u[0]*tolerance, q[1]+u[1]*tolerance)
-                contacts += [x for x in _tasiyici_kontur_temas_kaniti(p,probe,carriers,handle_map)
+                contacts += [x for x in _tasiyici_kontur_temas_kaniti(p,probe,carriers,handle_map,insert_map)
                              if x["beam_axis_endpoint"] == "END"]
             for contact in contacts:
                 endpoint = p if contact["beam_axis_endpoint"] == "START" else q
                 contact["axis_endpoint_wcs_raw"] = endpoint
                 contact["probe_displacement_raw"] = math.dist(endpoint, contact["endpoint_wcs_raw"])
                 contact["contact_uses_existing_endpoint_tolerance"] = contact["probe_displacement_raw"] > 0
-            start = {tuple(x["carrier_source_handles"]) for x in contacts if x["beam_axis_endpoint"] == "START" and x["carrier_source_handles"]}
-            end = {tuple(x["carrier_source_handles"]) for x in contacts if x["beam_axis_endpoint"] == "END" and x["carrier_source_handles"]}
+            # Two copies of one block are two carriers (same child handle,
+            # different reference chain or cell).
+            start = {_tasiyici_kimligi(x) for x in contacts if x["beam_axis_endpoint"] == "START" and x["carrier_source_handles"]}
+            end = {_tasiyici_kimligi(x) for x in contacts if x["beam_axis_endpoint"] == "END" and x["carrier_source_handles"]}
             if not any(s != e for s in start for e in end):
                 continue
             candidate = {"geometri": (p,q), "kaynak_handle": [str(handles[0]),resolve.source_handle(axis)],
@@ -4482,7 +4529,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
             proposals.append((old,candidate))
     candidates = [{**c, "kanitlar": {
         "kaynak_etiket": {}, "uc_destegi": {"kontur_temas_adaylari":
-            _tasiyici_kontur_temas_kaniti(*c["geometri"], carriers, handle_map)}
+            _tasiyici_kontur_temas_kaniti(*c["geometri"], carriers, handle_map, insert_map)}
     }} for c in reliable] + [c for _,c in proposals]
     if not proposals:
         return []
@@ -5398,7 +5445,8 @@ def kirisleri_isle(
             "uc_destegi": {
                 **_uc_destegi_kaniti(p, q, merkezler, merkez_mesafe_dizini),
                 "kontur_temas_adaylari": _tasiyici_kontur_temas_kaniti(
-                    p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi
+                    p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi,
+                    getattr(doc, "_bolge_kaynak_insert", None) or {}
                 ),
                 "kontur_temas_semantigi": (
                     _m("Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; "
