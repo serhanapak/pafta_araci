@@ -165,3 +165,34 @@ def test_gruplama_bulgu_satirlarini_korur(analysed):
     assert first.count("Axis finding") == len(axis.bulgular)
     groups = {(b.siddet, b.kod) for b in [*report.bulgular, *axis.bulgular]}
     assert first.count("Finding group") == (len(groups) if len(report.bulgular) + len(axis.bulgular) >= 2 else 0)
+
+
+@pytest.mark.parametrize("language", ["en", "tr", "de"])
+def test_sonuc_paneli_pencereyi_genisletmez_ve_gorunumu_kaydirmaz(qapp, tmp_path, language, monkeypatch):
+    from gui import dil
+    from gui.app import MainWindow
+    monkeypatch.setattr(dil, "DIL", language)
+    path = tmp_path / "plan.dxf"
+    _plan_dxf(path)
+    win = MainWindow()
+    try:
+        win.resize(780, 600)
+        win.show()
+        win.open_drawing(str(path))
+        _bekle(qapp, lambda: win._load_worker is None and bool(win.records))
+        qapp.processEvents()
+        view = win.view
+        before = view.mapToScene(view.viewport().rect().center())
+        width = win.width()
+        win._set_unit_status("UNIT: cm · user choice · conflict · DXF $INSUNITS=4 (mm); geometric hypothesis: "
+                             "cm; analysis unit: cm; geometry and coordinates remain raw CAD units; "
+                             "physical prescreen: conditional", warning=True)
+        win.results_dock.show()
+        qapp.processEvents()
+        after = view.mapToScene(view.viewport().rect().center())
+        assert win.width() == width
+        assert win.results_dock.minimumSizeHint().width() < 400
+        pixel = 1.0 / view.transform().m11()
+        assert abs(after.x() - before.x()) <= 2 * pixel and abs(after.y() - before.y()) <= 2 * pixel
+    finally:
+        win.close()

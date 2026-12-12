@@ -48,6 +48,8 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QDockWidget,
+    QFrame,
+    QScrollArea,
     QFileDialog,
     QComboBox,
     QDoubleSpinBox,
@@ -621,8 +623,15 @@ class MainWindow(QMainWindow):
         results_layout.setSpacing(3)
         self.unit_warning_label = QLabel(_t("Unit status: not analyzed"))
         self.unit_warning_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # Field test: the one-line unit status (often 200+ characters) and the
+        # row of seven overlay switches set the panel's minimum width; showing
+        # the panel then widened the window past the screen edge. The status
+        # wraps, and the switches scroll sideways when the window is narrow.
+        self.unit_warning_label.setWordWrap(True)
+        self.unit_warning_label.setMinimumWidth(1)
         results_layout.addWidget(self.unit_warning_label)
-        controls = QHBoxLayout()
+        controls_widget = QWidget()
+        controls = QHBoxLayout(controls_widget)
         controls.setContentsMargins(0, 0, 0, 0)
         controls.setSpacing(10)
         for key, label in (("columns", _t("Columns")), ("beams", _t("Beam geometry")),
@@ -637,7 +646,17 @@ class MainWindow(QMainWindow):
             controls.addWidget(checkbox)
             self._analysis_controls[key] = checkbox
         controls.addStretch(1)
-        results_layout.addLayout(controls)
+        self.overlay_controls_area = QScrollArea(results_panel)
+        self.overlay_controls_area.setWidget(controls_widget)
+        self.overlay_controls_area.setWidgetResizable(True)
+        self.overlay_controls_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.overlay_controls_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.overlay_controls_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.overlay_controls_area.setMinimumWidth(1)
+        self.overlay_controls_area.setFixedHeight(
+            controls_widget.sizeHint().height()
+            + self.overlay_controls_area.horizontalScrollBar().sizeHint().height() + 2)
+        results_layout.addWidget(self.overlay_controls_area)
         self.results_filter = QLineEdit(results_panel)
         self.results_filter.setPlaceholderText(_t("Search results: label, class, handle… (Ctrl+F)"))
         self.results_filter.setClearButtonEnabled(True)
