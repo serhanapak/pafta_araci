@@ -375,7 +375,7 @@ class DrawingLoadWorker(QThread):
                 # The converter already parsed its output for validation;
                 # reuse that document instead of parsing the file again.
                 reader_owner, read_path, reader_summary, doc = acadsharp_belge_hazirla(
-                    snapshot_path, cancel_event=self._cancel_requested
+                    snapshot_path, cancel_event=self._cancel_requested, yabanci_xdata_atla=True
                 )
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
@@ -386,8 +386,10 @@ class DrawingLoadWorker(QThread):
                 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
                 # Unreachable block definitions are skipped (often >90 % of a
                 # sheet's size); drawn content is unchanged.
+                # Other applications' XDATA is not read (pafta.dxf_onfiltre.dxf_oku).
                 doc, _prefilter = dxf_oku_ayiklayarak(
-                    read_path, snapshot_owner.name, iptal_kontrol=self._cancel_requested.is_set)
+                    read_path, snapshot_owner.name, iptal_kontrol=self._cancel_requested.is_set,
+                    yabanci_xdata_atla=True)
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
                     reader_owner.cleanup()

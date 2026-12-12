@@ -536,15 +536,87 @@ def _ayri_surecte_ayikla(kaynak, hedef, iptal_kontrol=None) -> OnFiltreSonucu:
         return kullanilmayan_bloklari_ayikla(kaynak, hedef, isaret)
 
 
-def dxf_oku_ayiklayarak(yol: str | Path, gecici_dizin: str | Path, iptal_kontrol=None):
+# XDATA application ids that ezdxf itself interprets (dimension style
+# overrides, MTEXT columns, hatch colours, dynamic blocks, layer standards,
+# URLs, revision clouds) or that SCA writes (its own marks): always kept.
+_XDATA_KORUNAN_ONEKLER = ("ACAD", "ACDB", "ACCM", "ACAE", "EZDXF", "HATCHBACKGROUNDCOLOR",
+                          "PE_URL", "GRADIENTCOLOR", "REVCLOUD")
+
+
+def _yabanci_xdata_suzgeci(etiketler, atlanan, korunan):
+    """Pass a DXF tag stream on without other applications' XDATA on drawn entities.
+
+    Only inside the ENTITIES and BLOCKS sections: a 1001 group whose
+    application id is not kept is dropped together with its 1000-1071 data
+    tags; anything else ends the dropped group. Every other tag, and every
+    tag outside those two sections, passes unchanged and in order.
+    """
+    onceki_sifir = None
+    cizim_bolumu = atla = False
+    for etiket in etiketler:
+        kod = etiket.code
+        if kod == 0:
+            atla = False
+            onceki_sifir = etiket.value
+            yield etiket
+            continue
+        if kod == 2 and onceki_sifir == "SECTION":
+            cizim_bolumu = etiket.value in ("ENTITIES", "BLOCKS")
+        onceki_sifir = None
+        if kod == 1001:
+            appid = str(etiket.value)
+            if cizim_bolumu and not appid.upper().startswith(korunan):
+                atlanan[appid] = atlanan.get(appid, 0) + 1
+                atla = True
+                continue
+            atla = False
+        elif atla:
+            if 1000 <= kod <= 1071:
+                continue
+            atla = False
+        yield etiket
+
+
+def dxf_oku(yol: str | Path, yabanci_xdata_atla: bool = False):
+    """``ezdxf.readfile``; optionally without other applications' XDATA on drawn entities.
+
+    No engine reads third-party XDATA (only SCA's own marks, and the ids ezdxf
+    interprets, which are kept), and a region analysis copies entities without
+    any XDATA. Some exporters attach a record to every entity (one sheet:
+    155 000 entities, about a million XDATA tags, 150 MB in memory), so the
+    viewer's document is read without it. The ids and counts that were not
+    read are kept on the document (``_sca_atlanan_xdata``).
+    """
+    import ezdxf
+    yol = str(yol)
+    if not yabanci_xdata_atla:
+        return ezdxf.readfile(yol)
+    from ezdxf.document import Drawing
+    from ezdxf.filemanagement import dxf_file_info
+    from ezdxf.lldxf.tagger import ascii_tags_loader
+    from ezdxf.lldxf.validator import is_binary_dxf_file, is_dxf_file
+    if is_binary_dxf_file(yol) or not is_dxf_file(yol):
+        return ezdxf.readfile(yol)      # same reader and same errors as before
+    from pafta.isaret import APPID_VARSAYILAN
+    korunan = _XDATA_KORUNAN_ONEKLER + (APPID_VARSAYILAN.upper(),)
+    atlanan: dict[str, int] = {}
+    bilgi = dxf_file_info(yol)
+    with open(yol, mode="rt", encoding=bilgi.encoding, errors="surrogateescape") as akis:
+        doc = Drawing.load(_yabanci_xdata_suzgeci(ascii_tags_loader(akis), atlanan, korunan))
+    doc.filename = yol
+    doc._sca_atlanan_xdata = atlanan
+    return doc
+
+
+def dxf_oku_ayiklayarak(yol: str | Path, gecici_dizin: str | Path, iptal_kontrol=None,
+                        yabanci_xdata_atla: bool = False):
     """Parse an ASCII DXF without its unreachable block definitions.
 
     Returns ``(doc, ozet)``. The filtered copy is written to *gecici_dizin*
     and deleted after parsing; the source is only read. Layer detection and
     block inventories see the removed definitions through attributes set on
-    the document (``_ayiklanan_*``).
+    the document (``_ayiklanan_*``). ``yabanci_xdata_atla``: see :func:`dxf_oku`.
     """
-    import ezdxf
     from ezdxf.lldxf.encoding import has_dxf_unicode, decode_dxf_unicode
 
     hedef = Path(gecici_dizin) / "sca_ayiklanmis.dxf"
@@ -554,9 +626,9 @@ def dxf_oku_ayiklayarak(yol: str | Path, gecici_dizin: str | Path, iptal_kontrol
     except (OSError, ValueError, MemoryError) as exc:
         sonuc = OnFiltreSonucu(False, f"hata:{type(exc).__name__}")
     if not sonuc.cikarilan_blok:
-        return ezdxf.readfile(str(yol)), sonuc
+        return dxf_oku(yol, yabanci_xdata_atla), sonuc
     try:
-        doc = ezdxf.readfile(str(hedef))
+        doc = dxf_oku(hedef, yabanci_xdata_atla)
     finally:
         hedef.unlink(missing_ok=True)
 

@@ -161,7 +161,8 @@ def _donusumu_sakla(kaynak_sha, process, output: Path, source: Path = None, comm
                                   kayit=(process.stdout, process.stderr, process.returncode))
 
 
-def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=None):
+def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=None,
+                           yabanci_xdata_atla: bool = False):
     """Like :func:`acadsharp_dxf_hazirla`, also returning the parsed document.
 
     The converted DXF is parsed once for validation; that read-only parse is
@@ -265,7 +266,8 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
         # Validate independently with the same DXF parser used by analysis.
         # Unreachable block definitions are dropped before parsing; their
         # entity inventory is still counted at tag level for the comparison.
-        parsed, prefilter = dxf_oku_ayiklayarak(output, owner.name)
+        parsed, prefilter = dxf_oku_ayiklayarak(output, owner.name,
+                                                yabanci_xdata_atla=yabanci_xdata_atla)
     except Exception as exc:
         owner.cleanup()
         raise DwgDonusumHatasi(_mf("ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {0}", exc)) from exc

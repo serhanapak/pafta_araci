@@ -210,14 +210,17 @@ def test_drawing_loader_rejects_source_changed_after_snapshot(monkeypatch, tmp_p
     doc = ezdxf.new()
     doc.modelspace().add_line((0, 0), (1, 1))
     doc.saveas(source)
-    real_readfile = ezdxf.readfile
+    import pafta.dxf_onfiltre as onfiltre
+    # The loader parses through pafta.dxf_onfiltre.dxf_oku (it skips other
+    # applications' XDATA); the source is changed right after that parse.
+    real_parse = onfiltre.dxf_oku
 
-    def mutate_after_snapshot(path):
-        loaded = real_readfile(path)
+    def mutate_after_snapshot(path, *args, **kwargs):
+        loaded = real_parse(path, *args, **kwargs)
         source.write_bytes(source.read_bytes() + b"changed")
         return loaded
 
-    monkeypatch.setattr(ezdxf, "readfile", mutate_after_snapshot)
+    monkeypatch.setattr(onfiltre, "dxf_oku", mutate_after_snapshot)
     worker = DrawingLoadWorker(str(source))
     completed, failed = [], []
     worker.completed.connect(completed.append)
