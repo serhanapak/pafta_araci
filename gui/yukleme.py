@@ -19,6 +19,7 @@ import tempfile
 import time
 import threading
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -156,6 +157,60 @@ class _TextSpec:
     chain: tuple[str, ...]
     placement: str | None
     color_spec: Any
+
+
+class _TextData(Mapping):
+    """The properties of one displayed text, read like a dict, built on demand.
+
+    A text item used to carry a plain dict; PySide stores a dict as a native
+    QVariantMap (a copy of every key and value): 2.4 KB per item, more than
+    the item itself (44 000 texts on one sheet: about 100 MB). This object is
+    stored as a Python reference to the spec the item was made from.
+    """
+
+    __slots__ = ("spec",)
+    _KEYS = ("text", "source_handle", "analysis_handle", "entity_type", "layer", "text_height_raw",
+             "rotation_degrees", "alignment", "width_factor", "oblique_degrees", "generation_flags",
+             "insert_chain", "placement_id")
+
+    def __init__(self, spec):
+        self.spec = spec
+
+    def __getitem__(self, key):
+        spec = self.spec
+        if key == "text":
+            return spec.text
+        if key == "source_handle":
+            return spec.handle or "unavailable"
+        if key == "analysis_handle":
+            return spec.analysis_handle or _t("virtual/no handle")
+        if key == "entity_type":
+            return spec.dxf_type
+        if key == "layer":
+            return spec.layer
+        if key == "text_height_raw":
+            return spec.height
+        if key == "rotation_degrees":
+            return spec.rotation
+        if key == "alignment":
+            return spec.alignment_name
+        if key == "width_factor":
+            return spec.width_factor
+        if key == "oblique_degrees":
+            return spec.oblique
+        if key == "generation_flags":
+            return spec.generation
+        if key == "insert_chain":
+            return spec.chain
+        if key == "placement_id":
+            return spec.placement or "—"
+        raise KeyError(key)
+
+    def __iter__(self):
+        return iter(self._KEYS)
+
+    def __len__(self):
+        return len(self._KEYS)
 
 
 def _text_spec(entity, layer, handle, analysis_handle, chain, placement, color_spec, unsupported):

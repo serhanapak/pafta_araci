@@ -444,3 +444,39 @@ def test_sub_pixel_text_is_skipped_until_zoomed_and_respects_layer_toggle(qapp, 
     window._set_layer_source_visibility("NOTES", True)
     assert text.isVisible()
     window.close()
+
+
+def test_text_item_data_is_light_mapping_and_recolours_with_background(qapp, tmp_path):
+    """Text items carry a read-only mapping (not a per-item QVariantMap copy)."""
+    from collections.abc import Mapping
+    doc = ezdxf.new()
+    doc.layers.add("T", color=1)
+    msp = doc.modelspace()
+    msp.add_text("ABC", dxfattribs={"layer": "T", "height": 2.5, "color": 256})
+    msp.add_text("RED", dxfattribs={"layer": "T", "height": 2.5, "color": 3})
+    msp.add_line((0, 0), (10, 0), dxfattribs={"layer": "T"})   # the load helper waits for a layer batch
+    path = tmp_path / "t.dxf"
+    doc.saveas(path)
+    window = MainWindow(str(path))
+    try:
+        _wait_for_drawing_load(qapp, window, path)
+        items = window._text_items_by_layer["T"]
+        data = [item.data(0) for item in items]
+        assert all(isinstance(d, Mapping) for d in data)
+        plain = dict(data[0])
+        assert set(plain) >= {"text", "source_handle", "analysis_handle", "entity_type", "layer",
+                              "text_height_raw", "alignment", "insert_chain", "placement_id"}
+        assert sorted(d["text"] for d in data) == ["ABC", "RED"]
+        assert plain["layer"] == "T" and plain["text_height_raw"] == pytest.approx(2.5)
+        with pytest.raises(KeyError):
+            data[0]["missing"]
+        before = {d["text"]: item.brush().color().name() for d, item in zip(data, items)}
+        window._set_white_background(not window._dark_background)
+        after = {d["text"]: item.brush().color().name() for d, item in zip(data, items)}
+        window._set_white_background(not window._dark_background)
+        again = {d["text"]: item.brush().color().name() for d, item in zip(data, items)}
+        assert again == before
+        assert after["RED"] == before["RED"]                  # explicit ACI 3 does not invert
+        assert after["ABC"] != before["ABC"] or before["ABC"] not in ("#ffffff", "#000000")
+    finally:
+        window.close()

@@ -118,6 +118,7 @@ from gui.yukleme import (  # noqa: F401 - re-exported
     _GC_PAUSE_LOCK,
     _GC_PAUSE_STATE,
     _gc_paused,
+    _TextData,
     _TextSpec,
     _text_spec,
     _DisplayBuild,
@@ -2704,7 +2705,6 @@ class MainWindow(QMainWindow):
             # QFont: Qt then shares its data across tens of thousands of labels.
             item.setFont(_label_font())
             item.setBrush(_rgb_for_spec(self._doc_for_color, layer, spec.color_spec, self._dark_background) if hasattr(self, "_doc_for_color") else QColor(225, 230, 235))
-            item.setData(2, spec.color_spec)
             flip = QTransform()
             local = item.boundingRect()
             item_width = local.width() * width_factor
@@ -2735,13 +2735,9 @@ class MainWindow(QMainWindow):
             item.setRotation(-spec.rotation)
             item.setPos(spec.x, -spec.y)
             item.setZValue(2)
-            item.setData(0, {"text": spec.text, "source_handle": spec.handle or "unavailable",
-                             "analysis_handle": spec.analysis_handle or _t("virtual/no handle"),
-                             "entity_type": dxf_type, "layer": layer,
-                             "text_height_raw": height, "rotation_degrees": spec.rotation,
-                             "alignment": alignment_name, "width_factor": width_factor,
-                             "oblique_degrees": spec.oblique, "generation_flags": spec.generation,
-                             "insert_chain": spec.chain, "placement_id": spec.placement or "—"})
+            # Read like a dict (text properties panel); see _TextData. The
+            # colour spec is spec.color_spec (theme changes recolour from it).
+            item.setData(0, _TextData(spec))
             self.scene.addItem(item)
             self._text_items_by_layer[layer].append(item)
             self._text_lod.append((height, item, layer))
@@ -2946,7 +2942,8 @@ class MainWindow(QMainWindow):
         for layer, graphics in self._text_items_by_layer.items():
             resolved = {}
             for graphic in graphics:
-                spec = graphic.data(2)
+                data = graphic.data(0)
+                spec = data.spec.color_spec if isinstance(data, _TextData) else None
                 if spec not in resolved:
                     resolved[spec] = _rgb_for_spec(self._doc_for_color, layer, spec, self._dark_background)
                 graphic.setBrush(resolved[spec])
@@ -3046,8 +3043,8 @@ class MainWindow(QMainWindow):
     def _select_at(self, point: QPointF):
         for graphic in self.scene.items(point):
             text_data = graphic.data(0)
-            if isinstance(text_data, dict) and "text" in text_data:
-                self._show_text_properties(text_data)
+            if isinstance(text_data, _TextData):
+                self._show_text_properties(dict(text_data))
                 return
         transform = self.view.transform()
         tolerance = max(0.5, 8.0 / max(1e-9, abs(transform.m11())))
