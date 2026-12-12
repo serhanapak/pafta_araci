@@ -1544,7 +1544,7 @@ class MainWindow(QMainWindow):
         self._source_sha256 = source_digest
         self._dxf_version = str(doc.dxfversion)
         self._unit_code = doc.header.get("$INSUNITS")
-        self._set_unit_status(_tf("UNIT UNVERIFIED · DXF $INSUNITS={0} ({1}); header metadata does not verify physical units", self._unit_code, _header_unit(self._unit_code)), warning=True)
+        self._reset_unit_status()
         model = doc.modelspace()
         display = rest[1] if len(rest) > 1 and rest[1] is not None else _collect_display(doc)
         self._unsupported.update(display.unsupported)
@@ -1772,6 +1772,7 @@ class MainWindow(QMainWindow):
         self._clear_analysis_output()
         self._last_report = None
         self._last_axis_report = None
+        self._reset_unit_status()      # the previous run's unit decision no longer applies
         self._clear_analysis_graphics()
         self.results_table.setRowCount(0)
         self._append_result_row(_t("Analysis"), _t("Running existing engine…"), _t("No result yet"), "",
@@ -1943,6 +1944,7 @@ class MainWindow(QMainWindow):
         self.results_table.setRowCount(0)
         self._append_result_row(_t("Analysis"), _t("Cancelled"), _t("No result"), "",
                                 _t("The current engine stage completed; no partial result was accepted."))
+        self._reset_unit_status()      # no unit decision was made by the cancelled run
         self.results_dock.show()
         self.statusBar().showMessage(_t("Analysis cancelled; partial output discarded"), 7000)
 
@@ -2633,6 +2635,15 @@ class MainWindow(QMainWindow):
             self.properties.setItem(property_row, 0, QTableWidgetItem(str(key)))
             self.properties.setItem(property_row, 1, QTableWidgetItem(_format_property(value)))
         self.props_dock.show()
+
+    def _reset_unit_status(self):
+        """Unit status of the loaded drawing before any analysis result.
+
+        Shown after loading, when an analysis starts and when it is cancelled
+        or fails without a unit decision, so a stop or a result of an earlier
+        run is never left on screen for the current one.
+        """
+        self._set_unit_status(_tf("UNIT UNVERIFIED · DXF $INSUNITS={0} ({1}); header metadata does not verify physical units", self._unit_code, _header_unit(self._unit_code)), warning=True)
 
     def _set_unit_status(self, text: str, warning: bool | None = None):
         """Show the unit status; ``warning`` comes from the caller's state.
