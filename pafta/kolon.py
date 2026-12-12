@@ -3,7 +3,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from ezdxf.math import Matrix44
 from pafta.hata import Bulgu
-from pafta.geometri import dikdortgen_kenar_olculeri, dikdortgen_koselerini_normalize_et
+from pafta.geometri import (basit_poligon_ozellikleri, dikdortgen_kenar_olculeri,
+                            dikdortgen_koselerini_normalize_et, ortogonal_poligon_ozellikleri,
+                            yayli_halka_ozellikleri)
 from pafta.katman import _siniflandir
 from pafta.baglam import rebar_circle_detail_evidence, rebar_detail_evidence_near_box
 from pafta.ortak import (
@@ -138,6 +140,7 @@ class KolonBilgi:
     yerlesim_satir: int | None = None
     yerlesim_sutun: int | None = None
     kaynak_iliskileri: tuple[dict, ...] = ()
+    daire_wcs: tuple | None = None  # ((cx, cy), r) of a block circle without a measured section
 
 
 @dataclass
@@ -548,16 +551,66 @@ def _eski_poliline_kolon_geometrisi(entity):
         return None
 
 
+def _halkalar_ayni(a, b, tolerance):
+    """CD-13: same closed boundary whatever its start vertex and direction.
+
+    ``a``/``b`` are tuples of (x, y, z, bulge); bulge i belongs to the segment
+    from vertex i to i+1. Walking a ring backwards reverses every arc, so the
+    reversed ring carries the negated bulge of the preceding segment.
+    """
+    n = len(a)
+    if n != len(b) or n < 2:
+        return False
+
+    def yakin(p, q, bp, bq):
+        return math.dist(p[:3], q[:3]) <= tolerance and abs(bp - bq) <= 1e-9
+
+    for shift in range(n):
+        if all(yakin(a[i], b[(i + shift) % n], a[i][3], b[(i + shift) % n][3]) for i in range(n)):
+            return True
+        if all(yakin(a[i], b[(shift - i) % n], a[i][3], -b[(shift - i - 1) % n][3]) for i in range(n)):
+            return True
+    return False
+
+
 def _ayni_blok_geometrisi(ilk, ikinci):
     """Yalnızca türü ve bütün doğrulanmış sınır noktaları eşleşenleri birleştir."""
     if ilk is None or ikinci is None or ilk[0] != ikinci[0]:
         return False
+    if ilk[0] == "circle" and len(ilk) > 2 and len(ikinci) > 2:
+        (c1, r1), (c2, r2) = ilk[2], ikinci[2]
+        # Same tolerance as the four-point comparison: the diameter is the extent.
+        tolerance = max(2.0 * max(r1, r2) * 1e-9, 1e-9)
+        return math.dist(c1, c2) <= tolerance and abs(r1 - r2) <= tolerance
+    if ilk[0] == "halka":
+        a, b = ilk[1], ikinci[1]
+        extent = max(math.dist(a[0][:3], p[:3]) for p in a)
+        return _halkalar_ayni(a, b, max(extent * 1e-9, 1e-9))
     a, b = ilk[1], ikinci[1]
     extent = max(math.dist(a[0], p) for p in a)
     tolerance = max(extent * 1e-9, 1e-9)
     return all(any(math.dist(p, q) <= tolerance for q in b) for p in a) and all(
         any(math.dist(q, p) <= tolerance for p in a) for q in b
     )
+
+
+def _benzerlik_yonelimi(matrix, ocs):
+    """+1/-1 when OCS->block->WCS maps the entity plane by a plan similarity
+    (rotation and uniform scale, -1 if mirrored), else None."""
+    try:
+        o = matrix.transform(ocs.to_wcs((0.0, 0.0, 0.0)))
+        ex = matrix.transform(ocs.to_wcs((1.0, 0.0, 0.0))) - o
+        ey = matrix.transform(ocs.to_wcs((0.0, 1.0, 0.0))) - o
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    lx, ly = ex.magnitude, ey.magnitude
+    if not (lx > 0 and math.isfinite(lx) and math.isfinite(ly)):
+        return None
+    if abs(ex.z) > lx * 1e-9 or abs(ey.z) > ly * 1e-9:
+        return None
+    if abs(lx - ly) > lx * 1e-9 or abs(ex.x * ey.x + ex.y * ey.y) > lx * ly * 1e-9:
+        return None
+    return 1.0 if ex.x * ey.y - ex.y * ey.x > 0 else -1.0
 
 
 def _eski_blok_adayi(entity, matrix):
@@ -579,6 +632,35 @@ def _eski_blok_adayi(entity, matrix):
             vertices = [matrix.transform(ocs.to_wcs((x, y, elevation))) for x, y in corners]
             if all(math.isfinite(c) for p in vertices for c in p):
                 shape = ("rect", tuple((p.x, p.y, p.z) for p in vertices))
+        else:
+            # Any other closed outline (L, T, arcs): compared as a ring, so a
+            # second copy with another start vertex or direction is the same
+            # boundary (CD-13). Arcs keep their meaning only under a
+            # similarity; otherwise no comparison key is formed (safe: kept).
+            # Only verified outlines merge (unverified overlapping polygons are
+            # kept, both copies): an orthogonal polygon, or a ring of equal
+            # arcs on one circle.
+            yonelim = _benzerlik_yonelimi(matrix, ocs)
+            xyb = list(entity.get_points("xyb"))
+            duz = all(float(p[2]) == 0.0 for p in xyb)
+            yerel = [(float(x), float(y)) for x, y, _ in xyb]
+            if duz:
+                dogrulandi = ortogonal_poligon_ozellikleri(yerel, kapali=True) is not None
+            else:
+                dogrulandi = False
+                b0 = float(xyb[0][2])
+                halka = yayli_halka_ozellikleri(yerel, [float(p[2]) for p in xyb]) \
+                    if entity.closed and all(float(p[2]) == b0 for p in xyb) else None
+                if halka is not None:
+                    uz = [math.dist(halka[1], q) for q in yerel]
+                    dogrulandi = max(uz) - min(uz) <= max(uz) * 1e-9 and abs(
+                        halka[0] - math.pi * uz[0] ** 2) <= halka[0] * 1e-9
+            if dogrulandi and (yonelim is not None or duz):
+                vertices = [matrix.transform(ocs.to_wcs((float(x), float(y), elevation))) for x, y, _ in xyb]
+                isaret = yonelim if yonelim is not None else 1.0
+                if all(math.isfinite(c) for p in vertices for c in p):
+                    shape = ("halka", tuple((p.x, p.y, p.z, float(b) * isaret)
+                                            for p, (_, _, b) in zip(vertices, xyb)))
     elif tur == "POLYLINE" and entity.is_2d_polyline and entity.is_closed:
         outline = _eski_poliline_kolon_geometrisi(entity)
         if outline is None:
@@ -598,6 +680,17 @@ def _eski_blok_adayi(entity, matrix):
         shape = ("circle", tuple((p.x, p.y, p.z) for p in vertices)) if all(
             math.isfinite(c) for p in vertices for c in p
         ) else None
+        if shape is not None:
+            # CD-13: a circle under a similarity is the same circle at any
+            # rotation; compare centre and radius, not four rotating points.
+            c = matrix.transform(local_center)
+            radii = [math.dist((p.x, p.y, p.z), (c.x, c.y, c.z)) for p in vertices]
+            u = vertices[0] - c
+            v = vertices[1] - c
+            r = radii[0]
+            if (r > 0 and all(abs(x - r) <= r * 1e-9 for x in radii)
+                    and abs(u.dot(v)) <= r * r * 1e-9):
+                shape = ("circle", shape[1], ((c.x, c.y, c.z), r))
     else:
         return None
     point = matrix.transform(local_center)
@@ -1017,6 +1110,22 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
         py = [p[1] for p in pts]
         min_x, max_x = min(px), max(px)
         min_y, max_y = min(py), max(py)
+        # CD-04: an arc segment is part of the boundary. Area, centre and box
+        # of a bulged outline come from the arcs, not from the vertex polygon
+        # (a capsule's caps, a circle drawn as four arcs).
+        yay = None
+        try:
+            ext = tuple(float(v) for v in pl.dxf.get("extrusion", (0, 0, 1)))
+            bulges = [float(p[2]) for p in pl.get_points("xyb")]
+            if any(b != 0.0 for b in bulges) and ext in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0)) \
+                    and len(bulges) == len(pts):
+                if not pl.closed:
+                    bulges[-1] = 0.0  # the closing segment of an almost-closed outline is straight
+                yay = yayli_halka_ozellikleri(pts, [b * ext[2] for b in bulges])
+        except (ArithmeticError, TypeError, ValueError, AttributeError):
+            yay = None
+        if yay is not None:
+            min_x, min_y, max_x, max_y = yay[2]
         w, h = max_x - min_x, max_y - min_y
         kenar_olculeri = dikdortgen_kenar_olculeri(pl)
         if kenar_olculeri is None:
@@ -1032,8 +1141,8 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
         else:
             kisa_kenar, uzun_kenar = kenar_olculeri
             olcu_durumu = KolonOlcuDurumu.KESIN
-        m = merkez(pts)
-        alan = poligon_alani(pts)
+        m = merkez(pts) if yay is None else yay[1]
+        alan = poligon_alani(pts) if yay is None else yay[0]
 
         kb = KolonBilgi(
             merkez=m,
@@ -1043,14 +1152,22 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             entity=pl,
             handle=handle,
             katman=pl.dxf.layer,
-            kose_sayisi=len(pts),
+            # A verified rectangle has four corners however many collinear
+            # vertices the CAD file stores (CD-07b in the rule layer: a
+            # mid-edge vertex used to drop the minimum-section prescreen).
+            kose_sayisi=4 if kenar_olculeri is not None else len(pts),
             kisa_kenar=kisa_kenar,
             uzun_kenar=uzun_kenar,
             olcu_durumu=olcu_durumu,
             # pts are WCS (kose_listesi_wcs), so a mirrored (0,0,-1) outline is
             # as valid a source contour as a +Z one.
+            # CD-15: any verified simple straight outline (L, U, T...) is the
+            # source contour for relations, whatever its section class; only
+            # without one does the bounding-box fallback apply.
             geometri_noktalari=tuple((float(x), float(y)) for x, y in pts)
-            if kenar_olculeri is not None
+            if (kenar_olculeri is not None
+                or (yay is None and not any(float(p[2]) != 0.0 for p in pl.get_points("xyb"))
+                    and basit_poligon_ozellikleri(pts) is not None))
             and tuple(float(v) for v in pl.dxf.get("extrusion", (0, 0, 1))) in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0))
             else (),
             kaynak_handle=handle,
@@ -1858,8 +1975,16 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             kb = KolonBilgi(
                 merkez=bm,
                 alan=sides[0] * sides[1] if sides else 0.0,
+                # CD-15: a circle verified under a similarity keeps its real
+                # extent; a centre-point box would declare "no contact" for a
+                # beam that crosses the circle.
                 kutu=(min(p[0] for p in pts), min(p[1] for p in pts),
                       max(p[0] for p in pts), max(p[1] for p in pts)) if pts else (bm[0], bm[1], bm[0], bm[1]),
+                # CD-15: a circle verified under a similarity keeps its real
+                # outline for relations; the centre-point box above would say
+                # "no contact" for a beam that crosses the circle.
+                daire_wcs=((shape[2][0][0], shape[2][0][1]), shape[2][1])
+                if shape is not None and shape[0] == "circle" and len(shape) > 2 else None,
                 tur="INSERT",
                 entity=ins,
                 handle=handle,

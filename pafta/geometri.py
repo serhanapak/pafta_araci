@@ -211,6 +211,110 @@ def segment_poligon_mesafesi(segment, poligon):
 DIKDORTGEN_BAGIL_TOLERANSI = 2e-4
 
 
+def _nokta_dogru_parcasi_uzakligi(p, a, b):
+    """Euclidean distance from p to the closed segment a-b (computed at a's origin)."""
+    abx, aby = b[0] - a[0], b[1] - a[1]
+    apx, apy = p[0] - a[0], p[1] - a[1]
+    denom = abx * abx + aby * aby
+    t = 0.0 if denom == 0 else max(0.0, min(1.0, (apx * abx + apy * aby) / denom))
+    return math.hypot(apx - t * abx, apy - t * aby)
+
+
+def sadelestirme_sapmasi_kabul(ozgun, kalan_indeksler, sinir):
+    """Check a vertex simplification against the ORIGINAL ring, not neighbour triples.
+
+    ``ozgun`` is the cyclic ring before simplification and ``kalan_indeksler``
+    the indices (into ``ozgun``, increasing) that survived. Each removed vertex
+    lies, in cyclic order, between two surviving vertices; its distance to that
+    final edge must not exceed ``sinir``. Repeated local deletions otherwise let
+    a real deviation (a 3 cm notch on a 600 x 30 cm outline) vanish one small
+    step at a time, and the result depended on start vertex and winding.
+    """
+    n = len(ozgun)
+    kalan = sorted(kalan_indeksler)
+    if len(kalan) < 2 or n == len(kalan):
+        return True
+    for j, start in enumerate(kalan):
+        end = kalan[(j + 1) % len(kalan)]
+        a, b = ozgun[start], ozgun[end]
+        i = (start + 1) % n
+        while i != end:
+            if _nokta_dogru_parcasi_uzakligi(ozgun[i], a, b) > sinir:
+                return False
+            i = (i + 1) % n
+    return True
+
+
+def yayli_halka_ozellikleri(noktalar, bulgeler):
+    """Exact signed-area-free properties of a closed ring with DXF bulges.
+
+    ``bulgeler[i]`` is the bulge of the segment from vertex i to vertex i+1
+    (the last one closes the ring), in the same plane orientation as the
+    points. Returns ``(alan, (cx, cy), (xmin, ymin, xmax, ymax))`` with the
+    area and centroid of the region bounded by the arcs (polygon plus or
+    minus each circular segment) and a box that contains every arc, or None
+    for a degenerate ring. CD-04: a capsule 100 x 40 with r=20 caps has area
+    2400 + 400*pi and spans x = -20..80, not the 2400 / 0..60 of its vertices.
+    """
+    n = len(noktalar)
+    if n < 2 or len(bulgeler) != n:
+        return None
+    ox, oy = float(noktalar[0][0]), float(noktalar[0][1])
+    pts = [(float(x) - ox, float(y) - oy) for x, y in noktalar]
+    a2 = sx = sy = 0.0
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    for i in range(n):
+        x0, y0 = pts[i]
+        x1, y1 = pts[(i + 1) % n]
+        c = x0 * y1 - x1 * y0
+        a2 += c
+        sx += (x0 + x1) * c
+        sy += (y0 + y1) * c
+    area = a2 / 2.0
+    mx_, my_ = sx / 6.0, sy / 6.0  # first moments of the polygon (signed)
+    for i in range(n):
+        b = float(bulgeler[i])
+        if not math.isfinite(b):
+            return None
+        if b == 0.0:
+            continue
+        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+        dx, dy = x1 - x0, y1 - y0
+        chord = math.hypot(dx, dy)
+        if chord == 0.0:
+            continue
+        theta = 4.0 * math.atan(abs(b))          # included angle of the arc
+        r = chord / (2.0 * math.sin(theta / 2.0))
+        nr = (dy / chord, -dx / chord)            # right of travel
+        sgn = 1.0 if b > 0 else -1.0
+        sag = abs(b) * chord / 2.0
+        mid = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        arc_mid = (mid[0] + sgn * sag * nr[0], mid[1] + sgn * sag * nr[1])
+        center = (arc_mid[0] - sgn * r * nr[0], arc_mid[1] - sgn * r * nr[1])
+        seg_area = r * r / 2.0 * (theta - math.sin(theta))
+        alpha = theta / 2.0
+        g = 4.0 * r * math.sin(alpha) ** 3 / (3.0 * (2.0 * alpha - math.sin(2.0 * alpha)))
+        seg_c = (center[0] + sgn * g * nr[0], center[1] + sgn * g * nr[1])
+        # A CCW (b>0) arc bulges to the right of travel: outside a CCW ring.
+        area += sgn * seg_area
+        mx_ += sgn * seg_area * seg_c[0]
+        my_ += sgn * seg_area * seg_c[1]
+        # Box: arc end points plus the axis extremes the arc sweeps through.
+        a0 = math.atan2(y0 - center[1], x0 - center[0])
+        sweep = sgn * theta
+        for k in range(4):
+            ang = k * math.pi / 2.0
+            rel = (ang - a0) % (2.0 * math.pi) if sweep > 0 else (a0 - ang) % (2.0 * math.pi)
+            if rel <= abs(sweep):
+                xs.append(center[0] + r * math.cos(ang))
+                ys.append(center[1] + r * math.sin(ang))
+    if not math.isfinite(area) or abs(area) <= 0.0:
+        return None
+    cx, cy = mx_ / area, my_ / area
+    return (abs(area), (ox + cx, oy + cy), (ox + min(xs), oy + min(ys), ox + max(xs), oy + max(ys)))
+
+
 def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
     """Describe a simple straight-edged orthogonal polygon in its local frame.
 
@@ -251,6 +355,9 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
             normalized.append(point)
     if len(normalized) > 1 and math.dist(normalized[0], normalized[-1]) <= tolerance:
         normalized.pop()
+    ozgun = list(normalized)
+    kalan = list(range(len(normalized)))
+    collinear_limit = max(tolerance, extent * DIKDORTGEN_BAGIL_TOLERANSI)
     changed = True
     while changed and len(normalized) >= 3:
         changed = False
@@ -264,12 +371,17 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
                 return None
             cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
             dot = incoming[0] * outgoing[0] + incoming[1] * outgoing[1]
-            if dot >= 0 and abs(cross) <= (len_in + len_out) * max(
-                    tolerance, extent * DIKDORTGEN_BAGIL_TOLERANSI):
+            if dot >= 0 and abs(cross) <= (len_in + len_out) * collinear_limit:
                 normalized.pop(index)
+                kalan.pop(index)
                 changed = True
                 break
     if len(normalized) < 4:
+        return None
+    # CD-12: the cumulative result must stay within the same allowance of
+    # every original vertex; otherwise this is a real deviation, not a
+    # redundant collinear vertex, and no exact orthogonal shape is reported.
+    if not sadelestirme_sapmasi_kabul(ozgun, kalan, collinear_limit):
         return None
 
     # Select a canonical frame from the set of edge directions, not the first
@@ -594,6 +706,8 @@ def dikdortgen_koselerini_normalize_et(polyline):
     if len(normalized) > 1 and math.dist(normalized[0], normalized[-1]) <= duplicate_tolerance:
         normalized.pop()
     points = normalized
+    ozgun = list(points)
+    kalan = list(range(len(points)))
 
     changed = True
     while changed and len(points) > 3:
@@ -608,6 +722,7 @@ def dikdortgen_koselerini_normalize_et(polyline):
             outgoing_length = math.hypot(*outgoing)
             if min(incoming_length, outgoing_length) <= duplicate_tolerance:
                 points.pop(index)
+                kalan.pop(index)
                 changed = True
                 break
             cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
@@ -617,9 +732,15 @@ def dikdortgen_koselerini_normalize_et(polyline):
             # collinear, a real notch is not.
             if dot >= 0 and abs(cross) <= (incoming_length + outgoing_length) * size * DIKDORTGEN_BAGIL_TOLERANSI:
                 points.pop(index)
+                kalan.pop(index)
                 changed = True
                 break
     if len(points) != 4:
+        return None
+    # CD-12: neighbour-triple deletions may chain; every original vertex must
+    # still lie within the same allowance of its final edge.
+    if not sadelestirme_sapmasi_kabul(ozgun, kalan, max(size * DIKDORTGEN_BAGIL_TOLERANSI,
+                                                          duplicate_tolerance)):
         return None
 
     edges = [
@@ -671,20 +792,34 @@ def dikdortgen_kenar_olculeri(polyline):
     return (min(side_a, side_b), max(side_a, side_b))
 
 
-def metin_wcs_noktasi(entity, hizalama_noktasi=False):
-    """WCS insertion (or TEXT alignment) point of TEXT/MTEXT as a Vec3.
+def metin_wcs_noktasi(entity, hizalama_noktasi=True):
+    """WCS point where a TEXT/MTEXT is actually seen, as a Vec3.
 
     TEXT stores its points in OCS; MTEXT stores its insertion point in WCS.
     Converting an MTEXT point through its OCS is wrong for mirrored text
     (extrusion (0,0,-1)), which appears whenever a mirrored block is exploded.
+
+    For an aligned TEXT (any horizontal or vertical justification other than
+    left/baseline) CAD programs place the text from ``align_point``; the
+    first point is then only a cached value that may be stale (CD-05: a
+    CENTER label seen at a column was matched 27 m away by its first point).
+    ALIGNED and FIT texts run from the first point to ``align_point``; their
+    visible anchor is the midpoint. ``hizalama_noktasi=False`` returns the
+    raw first point (for callers that only need a pivot, never a location).
     """
     from ezdxf.math import Vec3
 
     if entity.dxftype() == "MTEXT":
         return Vec3(entity.dxf.insert)
-    point = entity.dxf.insert
-    if hizalama_noktasi and (entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0)):
-        point = entity.dxf.get("align_point", point)
+    point = Vec3(entity.dxf.insert)
+    halign = int(entity.dxf.get("halign", 0) or 0)
+    valign = int(entity.dxf.get("valign", 0) or 0)
+    if hizalama_noktasi and (halign or valign) and entity.dxf.hasattr("align_point"):
+        align = Vec3(entity.dxf.align_point)
+        if valign == 0 and halign in (3, 5):  # ALIGNED, FIT: text spans both points
+            point = point.lerp(align, 0.5)
+        else:
+            point = align
     return entity.ocs().to_wcs(point)
 
 

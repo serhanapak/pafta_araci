@@ -526,7 +526,7 @@ def _text_yonlu_kutu_wcs(entity):
         return [(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)]
     try:
         from ezdxf.math import Matrix44
-        pivot = metin_wcs_noktasi(entity)
+        pivot = metin_wcs_noktasi(entity, hizalama_noktasi=False)
         to_local = Matrix44.chain(
             Matrix44.translate(-pivot.x, -pivot.y, 0.0),
             Matrix44.z_rotate(-math.radians(angle)),

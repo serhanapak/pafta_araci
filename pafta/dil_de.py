@@ -710,6 +710,8 @@ DE = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "keine Probe eines bestätigten Rechtecks oder Kreisdurchmessers",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        'auf denselben Layern in anderer CAD-Darstellung (alte POLYLINE, Schraffur oder vier Linien) gezeichnete, geprüfte Querschnitte stützen die Einheit {0}, die Polylinien-/Kreisbelege dagegen {1}; keine automatische Auswahl',
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "bestätigte geometrische Maße fallen in verschiedene Einheitenbereiche; es wurde keine automatische Wahl getroffen",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":

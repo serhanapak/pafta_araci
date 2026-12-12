@@ -670,12 +670,16 @@ def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
         # A column's own label often sits as close as a beam label ("KZ02
         # (25/60)") next to it; take the nearest label that fits the shape on
         # both sides and snaps to a standard scale, not merely the nearest.
-        en_yakin = None
+        # CD-06: every fitting label at the nearest distance is kept. Equally
+        # near labels that imply different scales are no evidence for either
+        # (the file order used to pick the winner); equal ones are ordered by
+        # their text so the record does not depend on the file order either.
+        uygun = []
         for i in (-1, 0, 1):
             for j in (-1, 0, 1):
                 for etiket in izgara.get((gx + i, gy + j), ()):
                     d = math.dist((cx, cy), etiket[:2])
-                    if d > _ARAMA_KATSAYISI * uzun or (en_yakin is not None and d >= en_yakin[0]):
+                    if d > _ARAMA_KATSAYISI * uzun:
                         continue
                     _, _, uzun_cm, kisa_cm, metin = etiket
                     r1, r2 = uzun_cm / uzun, kisa_cm / kisa
@@ -683,7 +687,20 @@ def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
                         continue
                     olcek = _standart_olcege_oturt((r1 + r2) / 2)
                     if olcek is not None:
-                        en_yakin = (d, metin, uzun_cm, kisa_cm, olcek)
+                        uygun.append((d, metin, uzun_cm, kisa_cm, olcek))
+        en_yakin = None
+        if uygun:
+            dmin = min(u[0] for u in uygun)
+            pay = 4.0 * math.ulp(max(abs(cx), abs(cy), dmin, 1.0))
+            esit = sorted((u for u in uygun if u[0] - dmin <= pay), key=lambda u: (u[4], u[1], u[2], u[3]))
+            if len({u[4] for u in esit}) == 1:
+                en_yakin = esit[0]
+            elif izl is not None:
+                izl.kaydet("etiket", "eslesme", "elendi", geometri=((x0, y0), (x1, y1)),
+                           neden="ESIT_UZAKLIKTA_FARKLI_OLCEK",
+                           kosul="en yakin uygun etiketler ayni olcegi gosterir",
+                           olculen={"uzaklik": dmin, "olcekler": sorted({u[4] for u in esit})},
+                           ek={"katman": katman, "tur": tur, "etiketler": [u[1] for u in esit]})
         if en_yakin is not None:
             _, metin, uzun_cm, kisa_cm, olcek = en_yakin
             eslesmeler.append(EtiketEslesmesi(katman, tur, x0, y0, x1, y1, metin, uzun_cm, kisa_cm, olcek, kenarlar, referans))
@@ -693,7 +710,7 @@ def _eslesmeleri_bul(kaynak, etiketler) -> list[EtiketEslesmesi]:
                            olculen={"uzaklik": en_yakin[0], "oran": [uzun_cm / uzun, kisa_cm / kisa]},
                            esik={"arama_yaricapi": _ARAMA_KATSAYISI * uzun, "oran_toleransi": _ORAN_TOLERANSI},
                            ek={"katman": katman, "tur": tur, "etiket": metin, "cm_per_birim": olcek})
-        elif izl is not None:
+        elif izl is not None and not uygun:
             izl.kaydet("etiket", "eslesme", "elendi", geometri=((x0, y0), (x1, y1)), neden="ETIKET_YOK",
                        kosul="arama yaricapinda iki yon orani tutan ve standart olcege oturan etiket",
                        esik={"arama_yaricapi": _ARAMA_KATSAYISI * uzun, "oran_toleransi": _ORAN_TOLERANSI},

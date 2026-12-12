@@ -3,7 +3,8 @@ import statistics
 from dataclasses import dataclass
 from pafta import blok_gezgini as _bg
 from pafta.hata import Bulgu
-from pafta.geometri import dikdortgen_kenar_olculeri, koordinat_buyuklugu
+from pafta.geometri import (dikdortgen_kenar_olculeri, dikdortgen_koselerini_normalize_et,
+                            koordinat_buyuklugu)
 from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
 from pafta.yonetmelik import YonetmelikProfili, profil_al
 from pafta.dil import _m, _mf
@@ -244,6 +245,56 @@ _BLOK_TARAMASI = _bg.Politika(azami_derinlik=0, gorunmezleri_atla=False, kirpilm
 _BIRIM_MATRIS = _bg.BIRIM
 
 
+class _Halka:
+    """Minimal closed, straight ring for the shared rectangle normaliser."""
+
+    closed = True
+
+    def __init__(self, points):
+        self.points = list(points)
+
+    def get_points(self, _format):
+        return [(x, y, 0.0) for x, y in self.points]
+
+
+def _halka_dikdortgeni(yerel, ocs, elevation):
+    """WCS corners and sides of a straight closed OCS ring that is a verified rectangle.
+
+    Vertex count does not matter: repeated closing vertices and collinear
+    mid-edge vertices are removed by the shared normaliser, which (CD-12)
+    refuses a simplification that moves any original vertex beyond its
+    allowance. Returns None for anything else, including a ring that is not
+    flat in WCS.
+    """
+    try:
+        wcs = [ocs.to_wcs((float(x), float(y), float(elevation))) for x, y in yerel]
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    if len(wcs) < 4 or not all(math.isfinite(c) for p in wcs for c in p):
+        return None
+    extent = max(1.0, *(math.dist(wcs[0], p) for p in wcs))
+    if max(p.z for p in wcs) - min(p.z for p in wcs) > extent * 1e-10:
+        return None
+    koseler = dikdortgen_koselerini_normalize_et(_Halka([(p.x, p.y) for p in wcs]))
+    if koseler is None:
+        return None
+    kenarlar = dikdortgen_kenar_olculeri(_Halka(koseler))
+    if kenarlar is None or not (math.isfinite(kenarlar[0]) and kenarlar[0] > 0):
+        return None
+    return tuple(koseler), kenarlar
+
+
+def _lwpolyline_dikdortgeni(e):
+    """CD-07b: measure from normalised WCS corners, not from the raw vertex count."""
+    if not e.closed:
+        return None, "ACIK"
+    noktalar = list(e.get_points("xyb"))
+    if any(abs(float(p[2])) > 1e-12 for p in noktalar):
+        return None, "YAY"
+    sonuc = _halka_dikdortgeni([(p[0], p[1]) for p in noktalar], e.ocs(), e.dxf.get("elevation", 0.0))
+    return sonuc, None if sonuc else "DIKDORTGEN_DEGIL"
+
+
 def _birim_kanitlari(msp, katmanlar=None):
     """Her geçerli ölçümü konumu ve bilinebilen kaynak türüyle topla."""
     kat = {k.upper() for k in katmanlar} if katmanlar else None
@@ -252,31 +303,23 @@ def _birim_kanitlari(msp, katmanlar=None):
     for e in msp.query("LWPOLYLINE"):
         if kat is not None and e.dxf.layer.upper() not in kat:
             continue
-        olculer = dikdortgen_kenar_olculeri(e)
-        extrusion = e.dxf.get("extrusion", (0, 0, 1))
-        if olculer is None or extrusion not in ((0, 0, 1), (0, 0, -1)):
+        extrusion = tuple(e.dxf.get("extrusion", (0, 0, 1)))
+        sonuc, neden = (_lwpolyline_dikdortgeni(e) if extrusion in ((0, 0, 1), (0, 0, -1))
+                        else (None, "EXTRUSION"))
+        if sonuc is None:
             if izl is not None:
                 izl.kaydet("birim", "kanit", "elendi", handles=(e.dxf.handle,),
-                           kosul="dogrulanmis dikdortgen ve extrusion (0,0,+-1)",
-                           olculen={"dikdortgen": olculer is not None, "extrusion": list(extrusion)},
-                           neden="DIKDORTGEN_DEGIL" if olculer is None else "EXTRUSION",
+                           kosul="dogrulanmis dikdortgen (normalize WCS koseleri) ve extrusion (0,0,+-1)",
+                           olculen={"extrusion": list(extrusion)}, neden=neden,
                            ek={"tur": "LWPOLYLINE", "katman": e.dxf.layer})
             continue
-        # A mirrored plan stores (0,0,-1) outlines: same size, OCS x flipped
-        # (arbitrary axis algorithm). Points are taken to WCS either way.
-        aynali = extrusion == (0, 0, -1)
-        pts = [(-float(p[0]) if aynali else float(p[0]), float(p[1])) for p in e.get_points("xy")]
-        if len(pts) == 5 and math.dist(pts[0], pts[-1]) <= max(olculer) * 1e-12:
-            pts.pop()
-        if len(pts) == 4 and all(math.isfinite(c) for p in pts for c in p):
-            kanitlar.append(_BirimKaniti(olculer[0], "rect", tuple(pts), "model"))
-            if izl is not None:
-                izl.kaydet("birim", "kanit", "aday", handles=(e.dxf.handle,), geometri=pts,
-                           olculen=olculer[0], neden="MODEL_DIKDORTGEN",
-                           ek={"tur": "LWPOLYLINE", "katman": e.dxf.layer, "kaynak": "model", "kenarlar": olculer})
-        elif izl is not None:
-            izl.kaydet("birim", "kanit", "elendi", handles=(e.dxf.handle,), kosul="dort sonlu kose",
-                       olculen=len(pts), esik=4, neden="KOSE_SAYISI", ek={"katman": e.dxf.layer})
+        # A mirrored plan stores (0,0,-1) outlines: the OCS takes them to WCS.
+        pts, olculer = sonuc
+        kanitlar.append(_BirimKaniti(olculer[0], "rect", pts, "model"))
+        if izl is not None:
+            izl.kaydet("birim", "kanit", "aday", handles=(e.dxf.handle,), geometri=pts,
+                       olculen=olculer[0], neden="MODEL_DIKDORTGEN",
+                       ek={"tur": "LWPOLYLINE", "katman": e.dxf.layer, "kaynak": "model", "kenarlar": olculer})
     for circle in msp.query("CIRCLE"):
         if kat is not None and circle.dxf.layer.upper() not in kat:
             continue
@@ -352,6 +395,78 @@ def _birim_kanitlari(msp, katmanlar=None):
                                olculen=olcu[1][0], neden="BOLGE_BELGESI_BLOK_TARAMASI",
                                ek={"katman": hatch.dxf.layer, "kaynak": "insert"})
     return kanitlar
+
+
+def _hatch_halkasi(hatch):
+    """Local straight ring of a single-boundary model HATCH, else None."""
+    if len(hatch.paths) != 1:
+        return None
+    path = hatch.paths[0]
+    if hasattr(path, "vertices"):
+        if not path.is_closed:
+            return None
+        verts = list(path.vertices)
+        if any(len(v) > 2 and abs(float(v[2])) > 1e-12 for v in verts):
+            return None
+        return [(float(v[0]), float(v[1])) for v in verts]
+    edges = list(getattr(path, "edges", ()))
+    if not edges or any(type(edge).__name__ != "LineEdge" for edge in edges):
+        return None
+    return [(float(edge.start[0]), float(edge.start[1])) for edge in edges]
+
+
+def _birim_karsi_kanitlari(msp, katmanlar):
+    """CD-07: physically equivalent representations the vote does not count.
+
+    A legacy 2D POLYLINE, a model-space HATCH boundary or four LINEs can draw
+    the same verified rectangle as an LWPOLYLINE. They are read here so a
+    section that would contradict the automatic unit is never silently lost.
+    They only ever STOP an automatic choice; they never authorise one (first
+    stage of docs CD-07 plan: new representations get no voting power).
+    """
+    if not katmanlar:
+        return []
+    kat = {k.upper() for k in katmanlar}
+    karsi = []
+    izl = _iz.etkin()
+
+    def ekle(entity, tur, sonuc):
+        if sonuc is None:
+            return
+        pts, kenarlar = sonuc
+        karsi.append(_BirimKaniti(kenarlar[0], "rect", tuple(pts), "karsi"))
+        if izl is not None:
+            izl.kaydet("birim", "karsi_kanit", "aday", handles=(entity.dxf.handle,), geometri=pts,
+                       olculen=kenarlar[0], neden="KARSI_OY_" + tur,
+                       ek={"katman": entity.dxf.layer, "kenarlar": kenarlar})
+
+    for e in msp.query("POLYLINE"):
+        if e.dxf.layer.upper() not in kat:
+            continue
+        try:
+            if not e.is_2d_polyline or not e.is_closed:
+                continue
+            verts = list(e.vertices)
+            if any(abs(float(v.dxf.get("bulge", 0.0))) > 1e-12 for v in verts):
+                continue
+            yerel = [(float(v.dxf.location.x), float(v.dxf.location.y)) for v in verts]
+            ekle(e, "ESKI_POLYLINE", _halka_dikdortgeni(yerel, e.ocs(), float(e.dxf.elevation.z)))
+        except (ArithmeticError, TypeError, ValueError, AttributeError):
+            continue
+    for h in msp.query("HATCH"):
+        if h.dxf.layer.upper() not in kat:
+            continue
+        if tuple(h.dxf.get("extrusion", (0, 0, 1))) not in ((0, 0, 1), (0, 0, -1)):
+            continue
+        try:
+            yerel = _hatch_halkasi(h)
+            if yerel is not None:
+                ekle(h, "HATCH", _halka_dikdortgeni(yerel, h.ocs(), float(h.dxf.elevation.z)))
+        except (ArithmeticError, TypeError, ValueError, AttributeError):
+            continue
+    for k in _cizgi_dongusu_kanitlari(msp, katmanlar):
+        karsi.append(_BirimKaniti(k.olcu, k.tur, k.geometri, "karsi"))
+    return karsi
 
 
 def _kanit_sayilari(kanitlar):
@@ -473,6 +588,7 @@ def birim_tahmin(doc, katmanlar=None):
     kod = _insunits_kodu(doc)
     baslik = INSUNITS_ADLARI.get(kod)
     kanitlar = _birim_kanitlari(doc.modelspace(), katmanlar)
+    karsi = _birim_karsi_kanitlari(doc.modelspace(), katmanlar)
     izl = _iz.etkin()
     if izl is not None:
         izl.kaydet("birim", "baslik", "okundu", kosul="$INSUNITS in (0, 4, 5, 6)", olculen=kod,
@@ -485,7 +601,7 @@ def birim_tahmin(doc, katmanlar=None):
         # (an inch drawing is possible and inch values overlap the cm range),
         # but the geometric hypothesis is evaluated with the same strict rules
         # so the user is told what the drawing measures.
-        geometri = _kanitlardan_tahmin(None, kanitlar)
+        geometri = _kanitlardan_tahmin(None, kanitlar, karsi)
         if izl is not None:
             izl.kaydet("birim", "karar", "durdu", kosul="$INSUNITS desteklenen (0/yok, mm, cm, m)", olculen=kod,
                        esik=sorted(DESTEKLENEN_INSUNITS), neden="BIRIM_BASLIK_DESTEKLENMIYOR",
@@ -506,7 +622,7 @@ def birim_tahmin(doc, katmanlar=None):
                            kosul="kolon katmanlarinda yalniz dort-LINE dikdortgen: birim secilmez",
                            olculen={"adet": cizgi.adet, "medyan": cizgi.medyan}, neden="BIRIM_YALNIZ_CIZGI_KOLON")
             return cizgi
-    return _kanitlardan_tahmin(baslik, kanitlar)
+    return _kanitlardan_tahmin(baslik, kanitlar, karsi)
 
 
 def _cizgi_dongusu_kanitlari(msp, katmanlar):
@@ -548,7 +664,7 @@ def _cizgi_dongusu_sonucu(msp, katmanlar, baslik):
     )
 
 
-def _kanitlardan_tahmin(baslik, kanitlar):
+def _kanitlardan_tahmin(baslik, kanitlar, karsi=()):
     kisa = [k.olcu for k in kanitlar]
     dikdortgen_adedi = sum(k.tur == "rect" for k in kanitlar)
     fiziksel_adet, bagimsiz_adet = _kanit_sayilari(kanitlar)
@@ -621,6 +737,28 @@ def _kanitlardan_tahmin(baslik, kanitlar):
         return _belirsiz_sonuc(
             baslik, med, len(kisa), bulgular,
             _m("geometrik ölçüler tutarlı bir birim aralığını desteklemiyor; otomatik seçim yapılmadı"),
+            kod="BIRIM_GEO_TUTARSIZ", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
+        )
+
+    # CD-07: a verified rectangle drawn as legacy POLYLINE, HATCH or four
+    # LINEs on the same layers that supports only another unit is the same
+    # kind of contradiction as a dissenting LWPOLYLINE. It stops the
+    # automatic choice; it was previously dropped before the decision.
+    # A section that fits no unit range is a contradiction too, when it is
+    # not smaller than every voting section: the wrong-unit risk is voting
+    # marks that are smaller than the real sections (CD-07 "denge": ten times
+    # larger columns drawn as LINEs). A box smaller than every voting section
+    # (a label frame) cannot make the voting sections ten times too large.
+    en_kucuk = min(k.olcu for k in kanitlar)
+    celisen = sorted({a or "-" for k, a in ((k, _geometrik_aday(k)) for k in karsi)
+                      if a != birim and (a is not None or k.olcu >= en_kucuk)})
+    if celisen:
+        if izl is not None:
+            izle("durdu", "BIRIM_GEO_TUTARSIZ", "baska CAD gosterimindeki dogrulanmis kesitler ayni birimi destekler",
+                 {"secilen": birim, "karsi_birimler": celisen, "karsi_adet": len(karsi)}, birim)
+        return _belirsiz_sonuc(
+            baslik, med, len(kisa), bulgular,
+            _mf("aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı", ", ".join(celisen), birim),
             kod="BIRIM_GEO_TUTARSIZ", fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 

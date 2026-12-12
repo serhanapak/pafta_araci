@@ -709,6 +709,8 @@ EN = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "no verified rectangle or circle diameter sample",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        'verified sections drawn in another CAD form on the same layers (legacy POLYLINE, hatch or four lines) support the {0} unit, while the polyline/circle evidence says {1}; no automatic choice was made',
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "verified geometric dimensions fall into different unit ranges; no automatic selection was made",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":

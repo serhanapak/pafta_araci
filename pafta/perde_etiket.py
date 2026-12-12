@@ -15,7 +15,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
-from pafta.kiris_etiket import _cizgiler, _komsu_cizgiler, _metin
+from pafta.kiris_etiket import (_boyuna_aralik, _boyuna_ortusur, _cizgiler, _komsu_cizgiler, _metin,
+                                _tekil_etiketler)
 
 # "PB33 (30/260)", "P12 25/400", "SW3 30x250": code, then two sizes in cm.
 _PERDE_ETIKETI = re.compile(
@@ -64,7 +65,7 @@ def _etiketler(msp):
             continue
         if yon is None:
             continue
-        yield float(p.x), float(p.y), yon[0], yon[1], kalinlik, boy
+        yield _metin(e) or "", (float(p.x), float(p.y), yon[0], yon[1], kalinlik, boy)
 
 
 def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOnerisi:
@@ -72,7 +73,7 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
     if not (cm_per_birim and math.isfinite(cm_per_birim) and cm_per_birim > 0):
         return PerdeKatmaniOnerisi("YETERSIZ")
     msp = doc.modelspace()
-    etiketler = list(_etiketler(msp))
+    etiketler = _tekil_etiketler(_etiketler(msp))
     if len(etiketler) < MIN_OY:
         return PerdeKatmaniOnerisi("YETERSIZ", etiket_adedi=len(etiketler))
     haric = {str(k).casefold() for k in haric}
@@ -113,14 +114,15 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
                     if alignment < 0:
                         d = -d
                     if abs(d) <= 4 * aralik:
-                        yakin.append((lay, d, L))
+                        yakin.append((lay, d, L, _boyuna_aralik(x0, y0, dx, dy, L, ux, uy)))
         katmanlar = set()
         for a in range(len(yakin)):
             for b in range(a + 1, len(yakin)):
-                (l1, d1, L1), (l2, d2, L2) = yakin[a], yakin[b]
+                (l1, d1, L1, i1), (l2, d2, L2, i2) = yakin[a], yakin[b]
                 if (l1 == l2 and abs(abs(d1 - d2) - aralik) <= _TOLERANS * aralik
                         and max(L1, L2) >= (1 - _TOLERANS) * uzunluk
-                        and min(L1, L2) <= (1 + _TOLERANS) * uzunluk):
+                        and min(L1, L2) <= (1 + _TOLERANS) * uzunluk
+                        and _boyuna_ortusur(i1, i2)):
                     katmanlar.add(l1)
         # No layer-name filter for "detail" words: this office names plan
         # layers COLUMN_DET3 / PANEL_DET3 (P054). A real detail drawn at

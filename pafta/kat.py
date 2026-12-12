@@ -34,7 +34,7 @@ from pafta.bolge import (
     bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
     tasiyici_insert_var_mi,
 )
-from pafta.geometri import (
+from pafta.geometri import (_nokta_dogru_parcasi_uzakligi,
     metin_wcs_noktasi, metin_sorgusu, metin_tablosunu_ac, mtext_duz_metni,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
     segment_poligon_mesafesi,
@@ -710,6 +710,14 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     outline = getattr(kolon, "geometri_noktalari", None)
     if not outline or len(outline) < 3:
         outline = None
+    daire = getattr(kolon, "daire_wcs", None) if outline is None else None
+    if daire is not None:
+        try:
+            (dcx, dcy), dr = daire
+            dcx, dcy, dr = float(dcx), float(dcy), float(dr)
+            daire = (dcx, dcy, dr) if all(math.isfinite(v) for v in (dcx, dcy, dr)) and dr > 0 else None
+        except (TypeError, ValueError):
+            daire = None
     coordinate_scale = max(1.0, *(abs(float(value)) for value in (kolon.kutu or ())[:4])) if kolon.kutu else 1.0
     tolerance = max(math.ulp(coordinate_scale) * 32, 1e-12)
     outline_box = None
@@ -726,7 +734,9 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     # reported, so the exact distance is not computed (G02 profile §38).
     box_margin = 4 * tolerance + 1e-9 * coordinate_scale
     matches = []
-    prefilter_box = outline_box if outline is not None else (kolon.kutu[:4] if kolon.kutu else None)
+    if daire is not None:
+        outline_box = (daire[0] - daire[2], daire[1] - daire[2], daire[0] + daire[2], daire[1] + daire[2])
+    prefilter_box = outline_box if outline is not None or daire is not None else (kolon.kutu[:4] if kolon.kutu else None)
     candidates = kiris_adaylari
     try:
         if prefilter_box is not None:
@@ -744,7 +754,7 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
         relation = None
         gap = None
         half_width = None
-        if outline is not None:
+        if outline is not None or daire is not None:
             section = candidate.get('kanitlar', {}).get('kesit_notu', {})
             raw_width = section.get('geometrik_genislik_ham')
             try:
@@ -757,7 +767,12 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
             if (outline_box is not None and math.isfinite(limit)
                     and not line_intersects_box(geometry, outline_box, limit + box_margin)):
                 continue
-            gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
+            if outline is not None:
+                gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
+            else:
+                # Distance from the beam axis to the circle boundary or disc.
+                gap = max(0.0, _nokta_dogru_parcasi_uzakligi(
+                    (daire[0], daire[1]), geometry[0], geometry[-1]) - daire[2])
             if gap is not None and gap <= tolerance:
                 relation = 'CENTERLINE_TOUCHES_SOURCE_OUTLINE'
             elif gap is not None and half_width is not None and gap <= half_width + tolerance:
@@ -1984,6 +1999,10 @@ class KatPaftasi:
             "BIRIM_KALIBRASYON_METADATA_CELISKISI",
             "BIRIM_BASLIK_DESTEKLENMIYOR",
             "BOLGE_DIMENSION_OLCEK_CELISKISI",
+            # The section labels state another scale than the automatic unit
+            # (CD-07 E4). Nothing is rescaled from the labels; the physical
+            # prescreen just stays closed while the contradiction is open.
+            "ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR",
         }
         conflict = bool(codes & conflict_codes)
         evidence_insufficient = "BIRIM_KANITI_YETERSIZ" in codes

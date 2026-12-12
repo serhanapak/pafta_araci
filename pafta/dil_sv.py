@@ -710,6 +710,8 @@ SV = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "inga verifierade stickprov av rektangel eller cirkeldiameter",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        'verifierade sektioner ritade i en annan CAD-form på samma lager (äldre POLYLINE, skraffering eller fyra linjer) stöder enheten {0}, medan polylinje-/cirkelbeläggen anger {1}; inget automatiskt val gjordes',
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "verifierade geometriska mått faller i olika enhetsintervall; inget automatiskt val gjordes",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":
