@@ -1354,4 +1354,14 @@ SV = {
         'Fynd',
     'Distinct source handles':
         'Olika käll-handles',
+    'The drawing changed on disk while the language was changed; previous results were discarded.':
+        'Ritningen ändrades på disken medan språket byttes; tidigare resultat förkastades.',
+    'Language':
+        'Språk',
+    'Results carried over':
+        'Resultaten överfördes',
+    "These results were computed before the language change. Their codes and labels follow the new language; the engine's own reasons stay in the language the analysis ran in. Run the analysis again to have them in the new language.":
+        'Resultaten beräknades före språkbytet. Koder och etiketter följer det nya språket; motorns egna motiveringar står kvar på analysens språk. Kör analysen igen för att få dem på det nya språket.',
+    'Results carried over to the new language; engine reasons keep the language of the analysis.':
+        'Resultaten överfördes till det nya språket; motorns motiveringar behåller analysens språk.',
 }

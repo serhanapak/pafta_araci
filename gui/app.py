@@ -1707,6 +1707,7 @@ class MainWindow(QMainWindow):
         region, self._pending_region = self._pending_region, None
         if region is not None:
             self._region_selected(region)
+        self._restore_carried_state()
 
     def open_dxf(self, file_path: str):
         """Backward-compatible opener; DXF and DWG sources are accepted."""
@@ -2139,6 +2140,10 @@ class MainWindow(QMainWindow):
         if self._analysis_worker is not None:
             self._analysis_output_owner = self._analysis_worker._temp_owner
             self._analysis_worker._temp_owner = None
+        self._present_analysis(report, axis_report, output_path)
+
+    def _present_analysis(self, report, axis_report, output_path):
+        """Show a completed analysis (a new one, or one carried over by a language change)."""
         self._analysis_output_path = output_path
         self.export_result_action.setEnabled(bool(output_path and Path(output_path).is_file()))
         self.export_table_action.setEnabled(report is not None)
@@ -3135,9 +3140,10 @@ class MainWindow(QMainWindow):
         """Switch the interface (and engine) language now.
 
         Labels are built once, so the main window is rebuilt in the new
-        language; the open drawing, the view and the selected region are
-        carried over. Analysis results are cleared, because the engine's
-        reasons were written in the old language: analyse again.
+        language; the open drawing, the view, the selected region and the
+        analysis results are carried over (``_carry_over_state``). The
+        engine's own reasons stay in the language the analysis ran in; a
+        row and a status message say so.
         """
         busy = any(worker is not None and worker.isRunning()
                    for worker in (self._load_worker, self._analysis_worker))
@@ -3155,15 +3161,89 @@ class MainWindow(QMainWindow):
         arayuz_dili.dil_degistir(code)
         QTimer.singleShot(0, self._rebuild_in_language)
 
+    def _carry_over_state(self) -> dict | None:
+        """The analysis state a language change hands to the new window.
+
+        Field test: changing the language erased the results and the unit
+        choice. The report objects, the temporary analysis DXF (its owner moves
+        with it, so this window's close does not delete it), the unit choice,
+        the explicit layer roles and the calibration are carried over; the new
+        window shows them again once it has read the same source (same
+        SHA-256), else it discards them.
+        """
+        if not self._file_path:
+            return None
+        state = {
+            "source_sha256": self._source_sha256,
+            "report": self._last_report,
+            "axis_report": self._last_axis_report,
+            "output_path": self._analysis_output_path,
+            "output_owner": self._analysis_output_owner,
+            "unit": self.unit_combo.currentData(),
+            "layers": {role: selector.currentData() for role, selector in self._analysis_layer_selectors.items()},
+            "layer_selection": dict(self._analysis_layer_selection),
+            "whole_plan": getattr(self, "_last_analysis_whole_plan", False),
+            "calibration": (self._calibration_result, self._calibration_region_bounds,
+                            self._calibration_from_labels),
+        }
+        self._analysis_output_owner = None          # owned by the new window from now on
+        self._analysis_output_path = None
+        return state
+
+    def _restore_carried_state(self) -> None:
+        state, self._carried_state = getattr(self, "_carried_state", None), None
+        if not state:
+            return
+        owner = state["output_owner"]
+        if state["source_sha256"] != self._source_sha256:
+            if owner is not None:
+                owner.cleanup()
+            self.statusBar().showMessage(
+                _t("The drawing changed on disk while the language was changed; previous results were discarded."), 10000)
+            return
+        for role, layer in state["layers"].items():
+            selector = self._analysis_layer_selectors.get(role)
+            index = selector.findData(layer) if selector is not None and layer else 0
+            if selector is not None and index >= 0:
+                selector.setCurrentIndex(index)
+        index = self.unit_combo.findData(state["unit"])
+        if index >= 0:
+            self.unit_combo.setCurrentIndex(index)
+        calibration, bounds, from_labels = state["calibration"]
+        if calibration is not None and bounds == self._region_bounds:
+            self._calibration_result = calibration
+            self._calibration_region_bounds = bounds
+            self._calibration_from_labels = from_labels
+            self.reset_calibration_action.setEnabled(True)
+            self.unit_combo.setEnabled(False)
+        self._last_analysis_whole_plan = state["whole_plan"]
+        if state["report"] is None or state["axis_report"] is None:
+            if owner is not None:
+                owner.cleanup()
+            return
+        self._analysis_layer_selection = state["layer_selection"]
+        self._analysis_output_owner = owner
+        self._present_analysis(state["report"], state["axis_report"], state["output_path"])
+        self._append_result_row(
+            _t("Language"), _t("Results carried over"), "", "",
+            _t("These results were computed before the language change. Their codes and labels follow the new "
+               "language; the engine's own reasons stay in the language the analysis ran in. Run the analysis "
+               "again to have them in the new language."))
+        self.results_dock.show()
+        self.statusBar().showMessage(_t("Results carried over to the new language; engine reasons keep the "
+                                        "language of the analysis."), 10000)
+
     def _rebuild_in_language(self) -> None:
         view_rect = self.view.mapToScene(self.view.viewport().rect()).boundingRect()
         view_window = (view_rect.left(), -view_rect.bottom(), view_rect.right(), -view_rect.top())
         file_path, region = self._file_path, self._region_bounds
+        carried = self._carry_over_state()
         self._save_window_state()
         _install_qt_translation(arayuz_dili.DIL)
         replacement = MainWindow(None, view_window if file_path else None,
                                  calibration_store=self._calibration_store)
         replacement._pending_region = region
+        replacement._carried_state = carried
         _OPEN_WINDOWS.append(replacement)
         replacement.show()
         if file_path:
@@ -3459,6 +3539,9 @@ class MainWindow(QMainWindow):
             self._analysis_worker.deleteLater()
             self._analysis_worker = None
         self._clear_analysis_output()
+        carried, self._carried_state = getattr(self, "_carried_state", None), None
+        if carried and carried.get("output_owner") is not None:
+            carried["output_owner"].cleanup()      # handed over, never shown
         if self._reader_tempdir is not None:
             self._reader_tempdir.cleanup()
             self._reader_tempdir = None

@@ -1354,4 +1354,14 @@ FR = {
         'Constats',
     'Distinct source handles':
         'Handles source distincts',
+    'The drawing changed on disk while the language was changed; previous results were discarded.':
+        'Le dessin a changé sur le disque pendant le changement de langue ; les résultats précédents ont été écartés.',
+    'Language':
+        'Langue',
+    'Results carried over':
+        'Résultats conservés',
+    "These results were computed before the language change. Their codes and labels follow the new language; the engine's own reasons stay in the language the analysis ran in. Run the analysis again to have them in the new language.":
+        'Ces résultats ont été calculés avant le changement de langue. Les codes et libellés suivent la nouvelle langue ; les justifications du moteur restent dans la langue de l’analyse. Relancez l’analyse pour les obtenir dans la nouvelle langue.',
+    'Results carried over to the new language; engine reasons keep the language of the analysis.':
+        'Résultats conservés dans la nouvelle langue ; les justifications du moteur gardent la langue de l’analyse.',
 }

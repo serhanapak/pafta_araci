@@ -1354,4 +1354,14 @@ DE = {
         'Befunde',
     'Distinct source handles':
         'Verschiedene Quell-Handles',
+    'The drawing changed on disk while the language was changed; previous results were discarded.':
+        'Die Zeichnung wurde während des Sprachwechsels auf dem Datenträger geändert; frühere Ergebnisse wurden verworfen.',
+    'Language':
+        'Sprache',
+    'Results carried over':
+        'Ergebnisse übernommen',
+    "These results were computed before the language change. Their codes and labels follow the new language; the engine's own reasons stay in the language the analysis ran in. Run the analysis again to have them in the new language.":
+        'Diese Ergebnisse wurden vor dem Sprachwechsel berechnet. Codes und Bezeichnungen folgen der neuen Sprache; die eigenen Begründungen der Analyse bleiben in der Sprache, in der sie lief. Führen Sie die Analyse erneut aus, um sie in der neuen Sprache zu erhalten.',
+    'Results carried over to the new language; engine reasons keep the language of the analysis.':
+        'Ergebnisse in die neue Sprache übernommen; die Begründungen der Analyse behalten deren Sprache.',
 }

@@ -152,8 +152,10 @@ def analysed(qapp, tmp_path, monkeypatch):
         assert win._last_report is not None
         yield win
     finally:
-        win._analysis_worker = None
-        win.close()
+        from shiboken6 import isValid
+        if isValid(win):                    # a language change replaces (and deletes) the window
+            win._analysis_worker = None
+            win.close()
         qapp.processEvents()
 
 
@@ -249,3 +251,66 @@ def test_tema_degisince_katman_adlari_birim_satiri_ve_simgeler_okunur(qapp, tmp_
     finally:
         win.close()
         qapp.setPalette(original)
+
+
+def test_dil_degisimi_analiz_sonuclarini_korur(analysed, qapp, monkeypatch):
+    from pathlib import Path
+    from gui import app as app_module
+    from gui import dil
+    monkeypatch.setattr(dil, "dili_kaydet", lambda code: None)
+    monkeypatch.setattr(app_module, "_install_qt_translation", lambda code: True)
+    old = analysed
+    report, axis = old._last_report, old._last_axis_report
+    output = old._analysis_output_path
+    assert output and Path(output).is_file()
+    count_before = sum(old.results_table.item(r, 0).text() in ("Finding", "Axis finding")
+                       for r in range(old.results_table.rowCount()))
+    before = set(app_module._OPEN_WINDOWS)
+    try:
+        dil.dil_degistir("de")
+        old._rebuild_in_language()
+        new = next(w for w in app_module._OPEN_WINDOWS if w not in before)
+        monkeypatch.setattr(new, "_confirm_memory_for_analysis", lambda: True)
+        _bekle(qapp, lambda: new._load_worker is None and new._last_report is not None)
+        assert new._last_report is report and new._last_axis_report is axis
+        assert new._analysis_output_path == output and Path(output).is_file()   # old window's close kept it
+        assert new.unit_combo.currentData() == "cm"
+        labels = [new.results_table.item(r, 0).text() for r in range(new.results_table.rowCount())]
+        assert sum(label in (dil._t("Finding", "de"), dil._t("Axis finding", "de")) for label in labels) == count_before
+        assert dil._t("Language", "de") in labels
+        assert new.export_result_action.isEnabled()
+        new.close()
+        qapp.processEvents()
+        assert not Path(output).exists()                  # the new owner cleans up on close
+    finally:
+        dil.dil_degistir("en")
+        for w in list(app_module._OPEN_WINDOWS):
+            if w not in before:
+                w._analysis_worker = None
+                w.close()
+                app_module._OPEN_WINDOWS.remove(w)
+        qapp.processEvents()
+
+
+def test_dil_degisiminde_kaynak_degistiyse_sonuclar_atilir(analysed, qapp, monkeypatch):
+    from pathlib import Path
+    from gui import app as app_module
+    from gui import dil
+    monkeypatch.setattr(dil, "dili_kaydet", lambda code: None)
+    monkeypatch.setattr(app_module, "_install_qt_translation", lambda code: True)
+    output = analysed._analysis_output_path
+    with open(analysed._file_path, "a", encoding="utf-8") as stream:
+        stream.write("999\nchanged\n")
+    before = set(app_module._OPEN_WINDOWS)
+    try:
+        analysed._rebuild_in_language()
+        new = next(w for w in app_module._OPEN_WINDOWS if w not in before)
+        _bekle(qapp, lambda: new._load_worker is None and getattr(new, "_carried_state", None) is None)
+        assert new._last_report is None
+        assert not Path(output).exists()
+    finally:
+        for w in list(app_module._OPEN_WINDOWS):
+            if w not in before:
+                w.close()
+                app_module._OPEN_WINDOWS.remove(w)
+        qapp.processEvents()

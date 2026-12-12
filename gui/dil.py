@@ -1471,4 +1471,14 @@ TR = {
         'Bulgular',
     'Distinct source handles':
         'Farklı kaynak handle sayısı',
+    'The drawing changed on disk while the language was changed; previous results were discarded.':
+        'Dil değiştirilirken çizim diskte değişti; önceki sonuçlar atıldı.',
+    'Language':
+        'Dil',
+    'Results carried over':
+        'Sonuçlar aktarıldı',
+    "These results were computed before the language change. Their codes and labels follow the new language; the engine's own reasons stay in the language the analysis ran in. Run the analysis again to have them in the new language.":
+        'Bu sonuçlar dil değişiminden önce hesaplandı. Kodlar ve etiketler yeni dildedir; motorun kendi gerekçeleri analizin yapıldığı dilde kalır. Bunları yeni dilde görmek için analizi yeniden çalıştırın.',
+    'Results carried over to the new language; engine reasons keep the language of the analysis.':
+        'Sonuçlar yeni dile aktarıldı; motor gerekçeleri analizin dilinde kalır.',
 }

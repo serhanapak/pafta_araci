@@ -1354,4 +1354,14 @@ ES = {
         'Hallazgos',
     'Distinct source handles':
         'Handles de origen distintos',
+    'The drawing changed on disk while the language was changed; previous results were discarded.':
+        'El dibujo cambió en el disco durante el cambio de idioma; los resultados anteriores se descartaron.',
+    'Language':
+        'Idioma',
+    'Results carried over':
+        'Resultados conservados',
+    "These results were computed before the language change. Their codes and labels follow the new language; the engine's own reasons stay in the language the analysis ran in. Run the analysis again to have them in the new language.":
+        'Estos resultados se calcularon antes del cambio de idioma. Los códigos y etiquetas siguen el nuevo idioma; los motivos del motor quedan en el idioma del análisis. Vuelva a ejecutar el análisis para tenerlos en el nuevo idioma.',
+    'Results carried over to the new language; engine reasons keep the language of the analysis.':
+        'Resultados conservados en el nuevo idioma; los motivos del motor mantienen el idioma del análisis.',
 }

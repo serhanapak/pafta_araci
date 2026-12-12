@@ -1354,4 +1354,14 @@ IT = {
         'Rilievi',
     'Distinct source handles':
         'Handle sorgente distinti',
+    'The drawing changed on disk while the language was changed; previous results were discarded.':
+        'Il disegno è cambiato sul disco durante il cambio di lingua; i risultati precedenti sono stati scartati.',
+    'Language':
+        'Lingua',
+    'Results carried over':
+        'Risultati mantenuti',
+    "These results were computed before the language change. Their codes and labels follow the new language; the engine's own reasons stay in the language the analysis ran in. Run the analysis again to have them in the new language.":
+        'Questi risultati sono stati calcolati prima del cambio di lingua. Codici ed etichette seguono la nuova lingua; le motivazioni del motore restano nella lingua dell’analisi. Rieseguite l’analisi per averle nella nuova lingua.',
+    'Results carried over to the new language; engine reasons keep the language of the analysis.':
+        'Risultati mantenuti nella nuova lingua; le motivazioni del motore mantengono la lingua dell’analisi.',
 }
