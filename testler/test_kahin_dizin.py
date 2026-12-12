@@ -147,7 +147,11 @@ def test_perde_ayni_geometri_arama_hucreleri_esini_kaybetmez():
             t = rng.uniform(0, 2 * math.pi)
             r = tol * rng.choice((0.0, 0.5, 0.999, 1.0))
             b.append((p[0] + r * math.cos(t), p[1] + r * math.sin(t)))
-        rng.shuffle(b)
+        # Same boundary in another cyclic order (CD-14: a shuffled vertex set is another boundary).
+        k = rng.randrange(len(b))
+        b = b[k:] + b[:k]
+        if rng.random() < 0.5:
+            b = b[::-1]
         if not perde._geometri_ayni(a, b):
             continue
         bulunan += 1

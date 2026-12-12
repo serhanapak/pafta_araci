@@ -1064,15 +1064,68 @@ def _ayni_geometri_arama_hucreleri(points, cell):
     return [(ix, iy) for ix in range(x_lo, x_hi + 1) for iy in range(y_lo, y_hi + 1)]
 
 
+def _yay_orta_noktalari(entity, typ):
+    """WCS midpoints of the bulged segments of a polyline outline (CD-14)."""
+    if typ == "POLYLINE":
+        verts = [(float(v.dxf.location.x), float(v.dxf.location.y), float(v.dxf.bulge)) for v in entity.vertices]
+        z = float(entity.dxf.elevation.z)
+    else:
+        verts = [(float(x), float(y), float(b)) for x, y, b in entity.get_points("xyb")]
+        z = float(entity.dxf.elevation)
+    n = len(verts)
+    if not any(b != 0.0 for _, _, b in verts):
+        return ()
+    ocs = entity.ocs()
+    mids = []
+    for i, (x0, y0, b) in enumerate(verts):
+        if b == 0.0 or (i == n - 1 and not entity.is_closed):
+            continue
+        x1, y1, _ = verts[(i + 1) % n]
+        dx, dy = x1 - x0, y1 - y0
+        # The arc midpoint lies b * chord / 2 to the right of travel.
+        mx, my = (x0 + x1) / 2 + b * dy / 2, (y0 + y1) / 2 - b * dx / 2
+        w = ocs.to_wcs((mx, my, z))
+        mids.append((float(w[0]), float(w[1])))
+    return tuple(mids)
+
+
+def _yay_imzasi_ayni(a, b):
+    """Arc midpoints of two outlines coincide as sets (order follows the ring
+    comparison of the vertices, which already allows any start/direction)."""
+    ma, mb = tuple(getattr(a, "yay_orta_noktalari", ()) or ()), tuple(getattr(b, "yay_orta_noktalari", ()) or ())
+    if len(ma) != len(mb):
+        return False
+    if not ma:
+        return True
+    pts = list(a.geometri_noktalari) + list(ma)
+    scale = max(max(math.dist(pts[0], p) for p in pts), 1.0)
+    tol = scale * 1e-9
+    return all(any(math.dist(p, q) <= tol for q in mb) for p in ma) and all(
+        any(math.dist(q, p) <= tol for p in ma) for q in mb)
+
+
 def _geometri_ayni(a, b):
-    """Compare boundaries, not just centers; supports rotated rectangle corners."""
-    if len(a) != len(b):
+    """Same closed boundary: the same vertices in the same cyclic order.
+
+    CD-14: the vertex SET is not the boundary. The same points visited in
+    another order outline another region and are not merged. A different
+    start vertex and the reverse direction do not change the boundary.
+    Rotated rectangle corners compare as before. A vertex added on a straight
+    edge is not removed: the arc search index relies on every vertex of one
+    boundary having an equal vertex in the other (conservative: kept apart).
+    """
+    if not a or not b or len(a) != len(b):
         return False
     scale = max(max(math.dist(a[0], p) for p in a), max(math.dist(b[0], p) for p in b), 1.0)
     tol = scale * 1e-9
-    return all(any(math.dist(p, q) <= tol for q in b) for p in a) and all(
-        any(math.dist(q, p) <= tol for p in a) for q in b
-    )
+    ra, rb = [tuple(p[:2]) for p in a], [tuple(p[:2]) for p in b]
+    n = len(ra)
+    for shift in range(n):
+        if all(math.dist(ra[i], rb[(i + shift) % n]) <= tol for i in range(n)):
+            return True
+        if all(math.dist(ra[i], rb[(shift - i) % n]) <= tol for i in range(n)):
+            return True
+    return False
 
 
 def _bilgi_uret(entity, layer, insert_context=None, *, loop=None):
@@ -1155,6 +1208,7 @@ def _bilgi_uret(entity, layer, insert_context=None, *, loop=None):
                 pts = [tuple(float(v) for v in outline_ocs.to_wcs((x, y, z)).xyz[:2]) for x, y in pts]
             if len(pts) < 3 or not all(math.isfinite(v) for p in pts for v in p):
                 return None
+            arc_mids = _yay_orta_noktalari(entity, typ)
             m = merkez(pts)
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             w, h = max(xs)-min(xs), max(ys)-min(ys)
@@ -1162,7 +1216,7 @@ def _bilgi_uret(entity, layer, insert_context=None, *, loop=None):
                 return None
             # An unverified/non-rectangular outline has no supported centerline.
             axis = None
-            return PerdeBilgi(m, max(w,h), min(w,h), max(w,h)/min(w,h), axis,
+            item = PerdeBilgi(m, max(w,h), min(w,h), max(w,h)/min(w,h), axis,
                               typ, handle, layer, source_handle,
                               chain,
                               False, tuple(pts), (min(xs),min(ys),max(xs),max(ys)), None,
@@ -1170,6 +1224,10 @@ def _bilgi_uret(entity, layer, insert_context=None, *, loop=None):
                               parent_handle, placement_id,
                               insert_context.get("yerlesim_satir"),
                               insert_context.get("yerlesim_sutun"), (source_relation,))
+            # CD-14: midpoints of the arcs of a bulged outline (WCS). Only the
+            # duplicate check reads them; they are not part of the result.
+            item.yay_orta_noktalari = arc_mids
+            return item
         except (ArithmeticError, TypeError, ValueError, AttributeError):
             return None
     if typ == "LINE":
@@ -1720,7 +1778,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                 if position % 64 == 63:
                     check_cancel()
                 old = geometries[index][0]
-                if not old.geometri_noktalari or not _geometri_ayni(item.geometri_noktalari, old.geometri_noktalari):
+                if (not old.geometri_noktalari or not _geometri_ayni(item.geometri_noktalari, old.geometri_noktalari)
+                        or not _yay_imzasi_ayni(item, old)):
                     continue
                 if iz_ is not None:
                     iz_old = old
