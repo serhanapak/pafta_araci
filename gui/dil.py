@@ -1463,4 +1463,12 @@ TR = {
         'Doğrulanmış örnekler',
     'Stop code':
         'Durma kodu',
+    'Finding group':
+        'Bulgu grubu',
+    '{0} findings · {1} distinct source handles. Double-click to list them.':
+        '{0} bulgu · {1} farklı kaynak handle. Listelemek için çift tıklayın.',
+    'Findings':
+        'Bulgular',
+    'Distinct source handles':
+        'Farklı kaynak handle sayısı',
 }

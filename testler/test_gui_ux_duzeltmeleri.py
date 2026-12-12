@@ -77,3 +77,91 @@ def test_birim_durmasi_kanitla_aciklanir(window, code, header, candidate, source
 def test_birim_kaniti_yoksa_ek_satir_yok(window):
     from gui.app import _unit_stop_explanation
     assert _unit_stop_explanation(None) is None
+
+
+def test_bulgular_tur_ve_onem_derecesine_gore_gruplanir(window):
+    from pafta.hata import Bulgu
+    findings = ([Bulgu("KOLON_BOYUT", "UYARI", "m", handle=f"H{i % 40}") for i in range(300)]
+                + [Bulgu("BIRIM_X", "HATA", "m", handle="A1")]
+                + [Bulgu("NOT_Y", "BILGI", "m") for _ in range(3)])
+    axis = [Bulgu("AKS_Z", "UYARI", "m", handle="B") for _ in range(5)]
+    window.results_table.setRowCount(0)
+    window._append_finding_groups(findings, axis)
+    rows = [(window.results_table.item(r, 0).text(), window.results_table.item(r, 2).text(),
+             window.results_table.item(r, 4).text()) for r in range(window.results_table.rowCount())]
+    assert [r[0] for r in rows] == ["Finding group"] * 4
+    from gui.bicim import _friendly_code
+    assert [r[1] for r in rows] == [_friendly_code(s) for s in ("HATA", "UYARI", "UYARI", "BILGI")]
+    assert rows[1][2].startswith("300 findings · 40 distinct source handles")
+    assert rows[2][2].startswith("5 findings · 1 distinct")
+    # Double-click lists the group; the group rows never replace the findings' own rows.
+    window._zoom_to_result_row(1, 0)
+    assert window.results_filter.text() == _friendly_code("KOLON_BOYUT")
+
+
+def test_tek_bulguda_grup_satiri_yok(window):
+    from pafta.hata import Bulgu
+    window.results_table.setRowCount(0)
+    window._append_finding_groups([Bulgu("A", "UYARI", "m")], [])
+    assert window.results_table.rowCount() == 0
+
+
+def _bekle(app, kosul, sure=60):
+    import time
+    from PySide6.QtTest import QTest
+    son = time.monotonic() + sure
+    while not kosul() and time.monotonic() < son:
+        app.processEvents()
+        QTest.qWait(10)
+    assert kosul()
+
+
+def _plan_dxf(path):
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 5
+    for name in ("KOLON", "KIRIS"):
+        doc.layers.add(name)
+    msp = doc.modelspace()
+    for x in (0, 500, 1000):
+        for y in (0, 400):
+            msp.add_lwpolyline([(x, y), (x + 30, y), (x + 30, y + 50), (x, y + 50)],
+                               close=True, dxfattribs={"layer": "KOLON"})
+    for y in (10, 40):
+        msp.add_line((30, y), (500, y), dxfattribs={"layer": "KIRIS"})
+    msp.add_text("K101 30/50", dxfattribs={"layer": "KIRIS", "insert": (200, 60), "height": 10})
+    doc.saveas(path)
+
+
+@pytest.fixture
+def analysed(qapp, tmp_path, monkeypatch):
+    """A window that has analysed a small synthetic plan (explicit cm, whole drawing)."""
+    from gui.app import MainWindow
+    path = tmp_path / "plan.dxf"
+    _plan_dxf(path)
+    win = MainWindow()
+    monkeypatch.setattr(win, "_confirm_memory_for_analysis", lambda: True)
+    try:
+        win.resize(1200, 800)
+        win.show()
+        win.open_drawing(str(path))
+        _bekle(qapp, lambda: win._load_worker is None and bool(win.records))
+        win.unit_combo.setCurrentIndex(win.unit_combo.findData("cm"))
+        win._start_analysis(whole_plan=True)
+        _bekle(qapp, lambda: win._analysis_worker is None)
+        assert win._last_report is not None
+        yield win
+    finally:
+        win._analysis_worker = None
+        win.close()
+        qapp.processEvents()
+
+
+def test_gruplama_bulgu_satirlarini_korur(analysed):
+    table = analysed.results_table
+    first = [table.item(r, 0).text() for r in range(table.rowCount())]
+    report, axis = analysed._last_report, analysed._last_axis_report
+    assert first.count("Finding") == len(report.bulgular)
+    assert first.count("Axis finding") == len(axis.bulgular)
+    groups = {(b.siddet, b.kod) for b in [*report.bulgular, *axis.bulgular]}
+    assert first.count("Finding group") == (len(groups) if len(report.bulgular) + len(axis.bulgular) >= 2 else 0)

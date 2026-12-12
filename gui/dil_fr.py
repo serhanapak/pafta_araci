@@ -1346,4 +1346,12 @@ FR = {
         'Échantillons vérifiés',
     'Stop code':
         'Code d’arrêt',
+    'Finding group':
+        'Groupe de constats',
+    '{0} findings · {1} distinct source handles. Double-click to list them.':
+        '{0} constats · {1} handles source distincts. Double-cliquez pour les lister.',
+    'Findings':
+        'Constats',
+    'Distinct source handles':
+        'Handles source distincts',
 }

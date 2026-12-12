@@ -1346,4 +1346,12 @@ IT = {
         'Campioni verificati',
     'Stop code':
         'Codice di arresto',
+    'Finding group':
+        'Gruppo di rilievi',
+    '{0} findings · {1} distinct source handles. Double-click to list them.':
+        '{0} rilievi · {1} handle sorgente distinti. Doppio clic per elencarli.',
+    'Findings':
+        'Rilievi',
+    'Distinct source handles':
+        'Handle sorgente distinti',
 }

@@ -2408,6 +2408,7 @@ class MainWindow(QMainWindow):
                                     candidate.get("gerekce", "Source geometry has not been classified as an axis"),
                                     overlay_path=_candidate_axis_path(candidate), overlay_category="uncertain",
                                     properties={_t("Technical axis candidate"): candidate})
+        self._append_finding_groups(list(report.bulgular), list(axis_report.bulgular))
         for finding in report.bulgular:
             self._append_result_row(_t("Finding"), _friendly_code(finding.kod), _friendly_code(finding.siddet), finding.handle or "", _friendly_finding(finding),
                                     properties={_t("Technical finding code"): finding.kod, _t("Severity"): finding.siddet,
@@ -2420,6 +2421,35 @@ class MainWindow(QMainWindow):
         self._apply_source_dimming()
         self._filter_results(self.results_filter.text())
         self.statusBar().showMessage(_t("Analysis complete · candidate semantics and unit warnings are shown below"), 8000)
+
+    _GROUP_FILTER_ROLE = Qt.ItemDataRole.UserRole + 1
+    _SEVERITY_ORDER = {"HATA": 0, "UYARI": 1, "BILGI": 2}
+
+    def _append_finding_groups(self, findings, axis_findings):
+        """One summary row per (severity, finding type), errors first, before the findings.
+
+        Field test: 3 930 warnings in one list could not be read. Every
+        finding keeps its own row below (nothing is hidden or merged); a group
+        row gives the count and the number of distinct source handles, and
+        double-clicking it searches the list for that type.
+        """
+        groups: dict[tuple[str, str], list] = {}
+        for finding in [*findings, *axis_findings]:
+            groups.setdefault((str(finding.siddet), str(finding.kod)), []).append(finding)
+        if len(findings) + len(axis_findings) < 2:
+            return
+        ordered = sorted(groups.items(), key=lambda item: (
+            self._SEVERITY_ORDER.get(item[0][0], 3), -len(item[1]), item[0][1]))
+        for (severity, code), members in ordered:
+            handles = {f.handle for f in members if f.handle}
+            label = _friendly_code(code)
+            self._append_result_row(
+                _t("Finding group"), label, _friendly_code(severity), "",
+                _tf("{0} findings · {1} distinct source handles. Double-click to list them.",
+                    len(members), len(handles)),
+                properties={_t("Technical finding code"): code, _t("Severity"): severity,
+                            _t("Findings"): len(members), _t("Distinct source handles"): len(handles)})
+            self.results_table.item(self.results_table.rowCount() - 1, 1).setData(self._GROUP_FILTER_ROLE, label)
 
     def _append_result_row(self, category, result, status, source, details, *,
                            overlay_path: QPainterPath | None = None, overlay_category: str | None = None,
@@ -2605,6 +2635,11 @@ class MainWindow(QMainWindow):
             _tf("Uncertain item {0} of {1}", rows.index(target) + 1, len(rows)), 8000)
 
     def _zoom_to_result_row(self, row: int, column: int):
+        item = self.results_table.item(row, 1)
+        group = item.data(self._GROUP_FILTER_ROLE) if item is not None else None
+        if group:
+            self.results_filter.setText(str(group))   # list the group's findings
+            return
         self._result_row_selected(row, column)
 
     def _cancel_active_interaction(self):

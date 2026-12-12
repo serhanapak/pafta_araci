@@ -1346,4 +1346,12 @@ SV = {
         'Verifierade prov',
     'Stop code':
         'Stoppkod',
+    'Finding group':
+        'Fyndgrupp',
+    '{0} findings · {1} distinct source handles. Double-click to list them.':
+        '{0} fynd · {1} olika käll-handles. Dubbelklicka för att lista dem.',
+    'Findings':
+        'Fynd',
+    'Distinct source handles':
+        'Olika käll-handles',
 }

@@ -1346,4 +1346,12 @@ ES = {
         'Muestras verificadas',
     'Stop code':
         'Código de parada',
+    'Finding group':
+        'Grupo de hallazgos',
+    '{0} findings · {1} distinct source handles. Double-click to list them.':
+        '{0} hallazgos · {1} handles de origen distintos. Doble clic para listarlos.',
+    'Findings':
+        'Hallazgos',
+    'Distinct source handles':
+        'Handles de origen distintos',
 }

@@ -1346,4 +1346,12 @@ DE = {
         'Geprüfte Proben',
     'Stop code':
         'Stoppcode',
+    'Finding group':
+        'Befundgruppe',
+    '{0} findings · {1} distinct source handles. Double-click to list them.':
+        '{0} Befunde · {1} verschiedene Quell-Handles. Doppelklicken, um sie aufzulisten.',
+    'Findings':
+        'Befunde',
+    'Distinct source handles':
+        'Verschiedene Quell-Handles',
 }
