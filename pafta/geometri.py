@@ -211,13 +211,16 @@ def segment_poligon_mesafesi(segment, poligon):
 DIKDORTGEN_BAGIL_TOLERANSI = 2e-4
 
 
-def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=False):
+def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
     """Describe a simple straight-edged orthogonal polygon in its local frame.
 
     The returned dimensions describe raw CAD geometry only. They do not
     identify a physical structural element or establish a drawing unit.
     Curved, open, self-intersecting, non-orthogonal and degenerate contours
     are rejected rather than approximated by their bounding box.
+
+    The size-relative fit uses the polygon's local spans by default, so a
+    rigid rotation does not change the alignment allowance.
     """
     if not kapali:
         return None
