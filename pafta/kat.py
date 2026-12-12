@@ -785,11 +785,14 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
                 # box fallback reported when the beam width is unknown: the
                 # axis of a beam framing into a column may stop short of its
                 # outline. Kept as the same unverified fallback relation.
+                # F2: the gap is the measured distance to the real outline
+                # (positive here); the box is only why the relation is kept.
                 relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
-                gap = 0.0
         elif kolon.kutu and line_intersects_box(geometry, kolon.kutu, tolerance):
+            # F2: no verified outline, so the distance to the section is
+            # unknown (None), not zero: the box only bounds it.
             relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
-            gap = 0.0
+            gap = None
         if relation:
             proof = candidate.get('kanitlar', {}).get('geometri', {})
             matches.append({
