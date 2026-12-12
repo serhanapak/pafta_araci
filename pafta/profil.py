@@ -18,9 +18,10 @@ from pafta.baglam import (
     dimension_scale_contexts, normalize_source_text,
     section_direction_marker_evidence, source_text_context,
 )
-from pafta.geometri import metin_wcs_noktasi, segment_poligon_mesafesi
+from pafta.geometri import blok_olaylari, kaynak_geometrisi, metin_wcs_noktasi, ortak_sinir_kutusu, segment_poligon_mesafesi
 from pafta.hata import Bulgu
 from pafta.dil import _m, _mf
+from pafta.onbellek import yuva
 
 
 _GEOMETRY_TYPES = {
@@ -39,7 +40,7 @@ _REVIEW_ONLY_ROLE_TYPES = {
 }
 
 
-def _extent(entity):
+def _extent(entity, geo=None):
     try:
         if entity.dxftype() == "LINE":
             # Same floats ezdxf returns for a line (min/max of its two end
@@ -49,7 +50,7 @@ def _extent(entity):
             result = (float(min(a.x, b.x)), float(min(a.y, b.y)),
                       float(max(a.x, b.x)), float(max(a.y, b.y)))
             return result if all(math.isfinite(x) for x in result) else None
-        value = bbox.extents([entity], fast=True)
+        value = ortak_sinir_kutusu(entity, geo)
         if not value.has_data:
             return None
         result = tuple(float(x) for x in (
@@ -89,13 +90,62 @@ def _saved_layer_state(doc, layer_name):
 
 
 def _entity_occurrences(doc):
+    """Yield modelspace and block-child observations from the shared block walker.
+
+    ``(entity, layer, source_handle, insert_chain, kind, extra)``: block children
+    come in WCS with the handle of the entity in its block definition, the
+    effective layer and the chain of references; ``extra`` holds
+    ``placement_chain`` when a reference on the path is a MINSERT (one entry
+    per reference: ``"r<row>:c<column>"`` or None) and ``clip_state`` when one
+    is clipped (pafta.kirpma class). Both are absent otherwise, so records of
+    drawings without arrays and clips keep their shape.
+    """
+    from pafta.bolge import EkMetinliKaynakBelge
+    from pafta import blok_gezgini as bg
+
+    try:
+        modelspace = (doc.source_modelspace() if isinstance(doc, EkMetinliKaynakBelge)
+                      else doc.modelspace())
+    except (AttributeError, TypeError):
+        return
+    geo = kaynak_geometrisi(doc)
+    bos = {}
+
+    def ek(olay):
+        if not any(olay.yerlesim) and getattr(olay, "kirpma", None) is None:
+            return bos
+        alan = {}
+        if any(olay.yerlesim):
+            alan["placement_chain"] = [None if h is None else f"r{h[0]}:c{h[1]}" for h in olay.yerlesim]
+        if getattr(olay, "kirpma", None) is not None:
+            alan["clip_state"] = olay.kirpma
+        return alan
+
+    for entity in modelspace:
+        if entity.dxftype() != "INSERT":
+            source = entity.origin_of_copy or entity
+            yield entity, str(entity.dxf.get("layer", "0")), str(source.dxf.get("handle", "")), [], "SOURCE_ENTITY", bos
+            continue
+        try:
+            olaylar = bg.ortak_olaylar(entity, geo)
+        except Exception:  # noqa: BLE001 - the reference stays in the count; a failed expansion is not an empty block
+            yield entity, str(entity.dxf.get("layer", "0")), str(entity.dxf.get("handle", "")), [], "INSERT_CONTAINER", bos
+            continue
+        for olay in olaylar:
+            if isinstance(olay, bg.Kap):
+                yield olay.nesne, olay.katman, olay.kaynak_handle, list(olay.zincir), "INSERT_CONTAINER", ek(olay)
+            elif isinstance(olay, bg.Yaprak) and olay.tur not in ("ATTRIB", "ATTDEF"):
+                yield olay.nesne, olay.katman, olay.kaynak_handle, list(olay.zincir), "BLOCK_CHILD", ek(olay)
+
+
+def _entity_occurrences_eski(doc):
     """Yield modelspace and renderable block-child observations like the GUI.
 
     Child paths are attributed to the child entity's source handle and effective
     layer. A virtual entity with no reliable source child mapping is explicitly
     marked as such rather than inventing an identity.
     """
-    from pafta.bolge import EkMetinliKaynakBelge
+    from pafta.bolge import AZAMI_INSERT_DERINLIGI, EkMetinliKaynakBelge
 
     try:
         # The annotation view adds WCS lookup copies of existing block texts.
@@ -104,6 +154,8 @@ def _entity_occurrences(doc):
                       else doc.modelspace())
     except (AttributeError, TypeError):
         return
+
+    geo = kaynak_geometrisi(doc)
 
     def visit(entity, inherited_layer=None, chain=(), depth=0, stack=()):
         typ = entity.dxftype()
@@ -116,7 +168,9 @@ def _entity_occurrences(doc):
             yield entity, layer, handle, list(chain), "SOURCE_ENTITY"
             return
         yield entity, layer, handle, list(chain), "INSERT_CONTAINER"
-        if depth >= 8:
+        # The same nesting limit as the region builder: the inventory must not
+        # stop (silently) at a depth the analysis still reads.
+        if depth >= AZAMI_INSERT_DERINLIGI:
             return
         try:
             block_name = str(entity.dxf.name)
@@ -125,7 +179,7 @@ def _entity_occurrences(doc):
             placements = list(entity.multi_insert()) if entity.mcount > 1 else [entity]
             next_chain = chain + ((handle,) if handle else ())
             for placement in placements:
-                virtual_children = list(placement.virtual_entities())
+                virtual_children = list(blok_olaylari(placement, geo))
                 for virtual in virtual_children:
                     source_child = virtual.origin_of_copy
                     if source_child is not None:
@@ -491,6 +545,7 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
     Very long entities are retained as bridge observations but do not join two
     otherwise separate groups by their midpoint.
     """
+    geo = kaynak_geometrisi(doc)
     try:
         modelspace = doc.modelspace()
     except (AttributeError, TypeError):
@@ -503,8 +558,12 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
     dimensions = []
     for entity in modelspace:
         kind = entity.dxftype()
-        extent = _extent(entity)
-        if extent is None:
+        # A text's box only decides whether the text is skipped; it is
+        # computed below, and only for a text that would be recorded (the
+        # box of a text is the costliest one: 39 840 texts, 1.2 s on G02).
+        yazi = kind in {"TEXT", "MTEXT"} and kind not in _GEOMETRY_TYPES
+        extent = None if yazi else _extent(entity, geo)
+        if extent is None and not yazi:
             continue
         layer = str(entity.dxf.get("layer", "0"))
         handle = str(entity.dxf.get("handle", ""))
@@ -515,10 +574,18 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                 entries.append({"entity": entity, "extent": extent, "size": size,
                                 "handle": handle, "layer": layer, "kind": kind})
         elif kind in {"TEXT", "MTEXT"}:
-            raw = _entity_text(entity)
-            context = source_text_context(raw)
-            normalized = normalize_source_text(raw)
-            label_match = re.match(r"^\s*(KZ|MK|K|SZ|S|P)\s*[-–]?\s*(\d+)(?:\b|\s|\()", normalized)
+            try:
+                raw = _entity_text(entity)
+                context = source_text_context(raw)
+                normalized = normalize_source_text(raw)
+                label_match = re.match(r"^\s*(KZ|MK|K|SZ|S|P)\s*[-–]?\s*(\d+)(?:\b|\s|\()", normalized)
+            except Exception:
+                # A text without a box used to be skipped before it was read.
+                if _extent(entity, geo) is None:
+                    continue
+                raise
+            if (label_match or context) and _extent(entity, geo) is None:
+                continue
             if label_match:
                 family = "BEAM" if label_match.group(1) in {"K", "KZ", "MK"} else "VERTICAL"
                 try:
@@ -1332,7 +1399,7 @@ def _onbellekli_bolge_onerileri(doc):
         key = (id(doc), len(doc.entitydb), len(doc.modelspace()))
     except (AttributeError, TypeError):
         return _drawing_region_proposals(doc)
-    cached = _BOLGE_ONERI_ONBELLEGI
+    cached = yuva("profil.bolge_oneri", _BOLGE_ONERI_ONBELLEGI)
     ref = cached.get("ref")
     if cached.get("key") == key and ref is not None and ref() is doc:
         return copy.deepcopy(cached["value"])
@@ -1353,6 +1420,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
     separate from in-region misses. Explicit user role selections are reported
     as classification context, not as a physical truth label.
     """
+    geo = kaynak_geometrisi(doc)
     selected_roles = {str(key).upper(): value for key, value in (selected_roles or {}).items()}
     role_layers = {
         "KOLON": list(report.katmanlar.get("KOLON", ()) or ()),
@@ -1428,7 +1496,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         for role, names in role_layers.items()
     }
 
-    for entity, layer, handle, insert_chain, occurrence_kind in _entity_occurrences(doc):
+    for entity, layer, handle, insert_chain, occurrence_kind, occurrence_extra in _entity_occurrences(doc):
         typ = entity.dxftype()
         if occurrence_kind == "INSERT_CONTAINER":
             renderer_unresolved_insert_count += 1
@@ -1439,7 +1507,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
             context = source_text_context(raw_text)
             if context:
                 context_counts[context] += 1
-                if region is None or _region_relation(_extent(entity), region) != "BOLGE_DISI":
+                if region is None or _region_relation(_extent(entity, geo), region) != "BOLGE_DISI":
                     annotation = _context_annotation_record(
                         entity, layer, handle, insert_chain, context, raw_text
                     )
@@ -1454,7 +1522,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
         if typ not in _GEOMETRY_TYPES:
             continue
         renderable_geometry_count += 1
-        extent = _extent(entity)
+        extent = _extent(entity, geo)
         relation = _region_relation(extent, region)
         if relation in ("TAM_ICERIDE", "BOLGE_SINIRINI_KESIYOR", "BOLGE_YOK"):
             in_region_geometry_count += 1
@@ -1474,7 +1542,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                         "region_relation": relation,
                         "wcs_extent_raw": list(extent) if extent else None,
                         "wcs_geometry_raw": _simple_source_geometry(entity),
-                        "insert_chain": list(insert_chain),
+                        "insert_chain": list(insert_chain), **occurrence_extra,
                         "saved_layer_state": _saved_layer_state(doc, layer),
                         "entity_invisible_flag": entity_invisible,
                         "source_is_gui_render_input": True,
@@ -1497,7 +1565,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                     outside_samples.append({
                         "role": role, "source_handle": handle, "entity_type": typ,
                         "source_layer": layer, "wcs_extent_raw": list(extent) if extent else None,
-                        "insert_chain": list(insert_chain),
+                        "insert_chain": list(insert_chain), **occurrence_extra,
                         "reason": "FULLY_OUTSIDE_SELECTED_ANALYSIS_REGION",
                     })
                 # A source object elsewhere in the drawing is not a missed
@@ -1518,7 +1586,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                         "stage_hypothesis": "BLOK_ICI_KAYNAK_KIMLIGI_ESLESTIRILEMEDI",
                         "wcs_extent_raw": list(extent) if extent else None,
                         "wcs_geometry_raw": None,
-                        "insert_chain": list(insert_chain),
+                        "insert_chain": list(insert_chain), **occurrence_extra,
                         "review_status": "INCELENMEDI",
                         "algorithm_prediction_is_ground_truth": False,
                     })
@@ -1557,7 +1625,7 @@ def build_region_profile(doc, region, report, selected_roles=None, *, record_lim
                     "stage_hypothesis": reason,
                     "wcs_extent_raw": list(extent) if extent else None,
                     "wcs_geometry_raw": _simple_source_geometry(entity),
-                    "insert_chain": list(insert_chain),
+                    "insert_chain": list(insert_chain), **occurrence_extra,
                     "saved_layer_state": saved_state,
                     "entity_invisible_flag": entity_invisible,
                     "contextual_source_findings": source_context,
@@ -1842,8 +1910,9 @@ def _kiris_kutulari(beam_candidates):
     beam that is not a valid finite segment gets an infinite box and is
     left to the exact code path, which skips it as before.
     """
-    if _KIRIS_KUTU_ONBELLEGI[0] is beam_candidates:
-        return _KIRIS_KUTU_ONBELLEGI[1]
+    onbellek = yuva("profil.kiris_kutu", _KIRIS_KUTU_ONBELLEGI, lambda: [None, None])
+    if onbellek[0] is beam_candidates:
+        return onbellek[1]
     import numpy as np
     beams = list(beam_candidates or ())
     boxes = np.empty((len(beams), 5))
@@ -1862,7 +1931,7 @@ def _kiris_kutulari(beam_candidates):
             boxes[index] = row if all(math.isfinite(v) for v in row) else (-np.inf, -np.inf, np.inf, np.inf, 0.0)
         except Exception:  # noqa: BLE001 - anything odd goes to the exact path
             boxes[index] = (-np.inf, -np.inf, np.inf, np.inf, 0.0)
-    _KIRIS_KUTU_ONBELLEGI[:] = [beam_candidates, (beams, boxes)]
+    onbellek[:] = [beam_candidates, (beams, boxes)]
     return beams, boxes
 
 
@@ -1940,7 +2009,8 @@ def _beam_polygon_links(polygon, beam_candidates):
 
 
 def _record_source_ring(doc, item):
-    direct = item.get("geometri_noktalari") or item.get("koseler") or []
+    direct = (item.get("geometri_noktalari") or item.get("koseler")
+              or item.get("source_contour_wcs_raw") or [])
     if len(direct) >= 3:
         return [(float(point[0]), float(point[1])) for point in direct]
     handles = list(item.get("kaynak_handleleri") or ())
@@ -2012,7 +2082,7 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
     categories. The resulting confidence is about structural-carrier likelihood
     within the drawing, not a physical or code-compliance determination.
     """
-    _KIRIS_KUTU_ONBELLEGI[:] = [None, None]  # beam boxes are rebuilt per call
+    yuva("profil.kiris_kutu", _KIRIS_KUTU_ONBELLEGI, lambda: [None, None])[:] = [None, None]  # beam boxes are rebuilt per call
     selected_roles = selected_roles or {}
     selected_vertical_layers = {
         str(layer).casefold()

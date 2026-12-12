@@ -1306,4 +1306,14 @@ IT = {
     'Preparing workspace…': 'Preparazione dell’area di lavoro…',
     'About SCA': 'Informazioni su SCA',
     'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS non ha fornito uno schermo accessibile. Apri Structural CAD Analyzer dal Finder nella normale sessione desktop.',
+    'Drawing region':
+        'Area di disegno',
+    'Scale stated by labels':
+        'Scala indicata dalle etichette',
+    "No scale could be suggested for the whole sheet. In this drawing region the column labels indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis region and run the analysis again; the suggestion applies to that region only. Region corners: {3}":
+        "Non è stato possibile proporre una scala per l'intera tavola. In quest'area di disegno le etichette dei pilastri indicano la scala {0} (layer dei pilastri '{1}', {2} corrispondenze). Selezionate quest'area come area di analisi ed eseguite di nuovo l'analisi; la proposta vale solo per quest'area. Vertici dell'area: {3}",
+    '{0} drawing regions state a scale — choose…':
+        '{0} aree di disegno indicano una scala — scegliere…',
+    'Region · {0} · {1} matches':
+        'Area · {0} · {1} corrispondenze',
 }

@@ -6,7 +6,9 @@ inch header, columns on an unrecognised layer, and beam labels next to
 columns that must not pull the scale off.
 """
 import ezdxf
+import math
 import pytest
+from ezdxf.math import Matrix44
 
 from pafta.birim import BirimBelirsizHatasi
 from pafta.etiket_olcek import etiket_olcek_onerisi, kalibrasyon_referanslari
@@ -14,6 +16,51 @@ from pafta.kalibrasyon import kalibrasyon_hesapla
 from pafta.kat import KatPaftasi
 
 OLCEK = 5000.0  # 1/50 drawn in paper metres: 1 unit = 5000 cm
+
+
+@pytest.mark.parametrize("tur", ["pline", "hatch", "line"])
+@pytest.mark.parametrize("aci", [0, 30, 90])
+def test_etiket_olcegi_ve_kalibrasyon_dondurmeden_etkilenmez(tur, aci):
+    doc = ezdxf.new()
+    doc.header["$INSUNITS"] = 1
+    msp = doc.modelspace()
+    for i in range(6):
+        x, w, h = i * 500 / OLCEK, 30 / OLCEK, 70 / OLCEK
+        pts = [(x, 0), (x + w, 0), (x + w, h), (x, h)]
+        if tur == "pline":
+            msp.add_lwpolyline(pts, close=True, dxfattribs={"layer": "COLUMN"})
+        elif tur == "hatch":
+            msp.add_hatch(dxfattribs={"layer": "COLUMN"}).paths.add_polyline_path(pts, is_closed=True)
+        else:
+            for a, b in zip(pts, pts[1:] + pts[:1]):
+                msp.add_line(a, b, dxfattribs={"layer": "COLUMN"})
+        msp.add_text(f"S{i + 1} (30/70)", dxfattribs={"insert": (x + w * 1.5, h / 2)})
+    for e in msp:
+        e.transform(Matrix44.z_rotate(math.radians(aci)))
+    oneri = etiket_olcek_onerisi(doc)
+    assert oneri.durum == "ONERI"
+    assert oneri.cm_per_birim == OLCEK
+    assert oneri.eslesme_adedi == 6
+    refs = kalibrasyon_referanslari(oneri)
+    kal = kalibrasyon_hesapla(refs, "cm")
+    assert kal.durum == "COKLU_REFERANS_TUTARLI"
+    assert kal.olcek_modeli.ham_birim_per_birim == pytest.approx(1 / OLCEK, rel=1e-3)
+    assert not kal.fiziksel_dogrulama_beyanli
+    from pafta.birim import birim_tahmin
+    assert birim_tahmin(doc, ["COLUMN"]).birim is None
+
+
+def test_dikdortgen_olmayan_kutusu_etikete_uysa_da_olcek_kaniti_degil():
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    for i in range(6):
+        x = i * 500 / OLCEK
+        # The surrounding box is 30/70; the section is a trapezoid.
+        pts = [(x, 0), (x + 30 / OLCEK, 0),
+               (x + 20 / OLCEK, 70 / OLCEK), (x, 70 / OLCEK)]
+        msp.add_lwpolyline(pts, close=True)
+        msp.add_text("S1 (30/70)", dxfattribs={"insert": (x, 35 / OLCEK)})
+    assert etiket_olcek_onerisi(doc).durum == "YETERSIZ"
 
 
 def _pafta(path, kolon_katmani="TER", n=8, kiris_etiketi=True, hatch=True):

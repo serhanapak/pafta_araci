@@ -90,6 +90,10 @@ SV = {
         "Analysområdet måste innehålla fyra ändliga koordinater",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "I analysområdet måste minimikoordinaterna vara mindre än maximikoordinaterna",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer är utvecklat enbart för geometrisk kontroll av konstruktionens formritningar. Ladda inte upp arkitektritningar, armeringsritningar eller utförandedetaljer.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Välj formritningens område som analysområde',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Analysens omfattning är inte verifierad: inget område valdes och filen deklarerades inte som en enda plan. På en blandad ritning (plan, sektion, detalj, arkitektritning) är elementens sammanhang okänt, så inga fysiska mått och ingen förgranskning {0} togs fram. Välj ett analysområde eller, om filen är en enda plan, använd kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
@@ -710,6 +714,8 @@ SV = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "inga verifierade stickprov av rektangel eller cirkeldiameter",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        'verifierade sektioner ritade i en annan CAD-form på samma lager (äldre POLYLINE, skraffering eller fyra linjer) stöder enheten {0}, medan polylinje-/cirkelbeläggen anger {1}; inget automatiskt val gjordes',
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "verifierade geometriska mått faller i olika enhetsintervall; inget automatiskt val gjordes",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":
@@ -872,4 +878,20 @@ SV = {
         "TBDY (Turkiets jordbävningsföreskrifter för byggnader)",
     "EN 1998-1":
         "EN 1998-1 (Eurokod 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'Enheten valdes automatiskt från geometrin som {0}, men pelarnas etiketter anger en annan skala: {1} ({2} träffar). Måtten kanske inte stämmer med de skrivna tvärsnitten; kontrollera mot ett känt mått.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'Pelarnas etiketter anger mer än en ritningsskala på den här ritningen. Enheten valdes automatiskt från geometrin som {0}; delar ritade i en annan skala mäts fel. Välj en enda plan som analysområde.',
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Kandidaten ligger i en ritning vars alla rubriker anger sektioner eller fasader; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'Kandidaten ligger i en vertikal vy (sektion eller fasad) vars plushöjder står på höjder som är proportionella mot sina värden; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} objekt markerade som osynliga lämnades utanför analysen och ingår inte i någon elementräkning',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'Pelargeometri som ligger helt utanför blockets beskärningsgräns (XCLIP) syns inte i ritningen; den räknades inte.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'Pelargeometrin korsar blockets beskärningsgräns (XCLIP); den synliga delen är osäker och den räknades därför inte som pelare.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'Blockets beskärningsgräns (XCLIP) kunde inte lösas tillförlitligt; inget säkert pelarresultat togs fram för geometrin i detta block.',
 }

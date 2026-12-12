@@ -274,3 +274,8 @@ Motorun geometri, birim ve tolerans algoritmaları bu turda değiştirilmedi. P0
 - Sürüme alınmadı, sıradaki motor işleri: (1) etiket ölçeği değişikliklerinin (SCA-001/002/§58) 11 gerçek paftada öneriyi neden kaldırdığını bulmak; (2) SCA-004 zincir kuralının G01'de güvenilire çevirdiği üç kısa çifti proje sahibiyle doğrulamak.
 - Açık: yerel Windows/macOS tema ve DPI doğrulaması; kod imzası (Windows) ve notarizasyon (macOS); 5,994–5,999 oran bandı (mühendis geri bildirimi bekleniyor, dokunulmadı).
 
+
+### Astra K1 — Kiriş eşleştirmesi, yerel deney
+
+- [x] Dönüşüm ve sıra hatalarını yeniden üret, simetrik eşleştirmeyi sınır örneklerinde ve seçilen gerçek bölgelerde karşılaştır (teknik denetim Astra K1).
+- [ ] Uzun gerçek pafta regresyonu kullanıcının isteğiyle durduruldu. Seçili bölge karşılaştırmasının durumu PROJECT_STATE.md içinde.

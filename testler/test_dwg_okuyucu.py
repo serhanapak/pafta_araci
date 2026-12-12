@@ -1,6 +1,7 @@
 import hashlib
 import json
 import subprocess
+from pathlib import Path
 
 import ezdxf
 import pytest
@@ -299,3 +300,87 @@ def test_reader_process_is_terminated_and_tempdir_cleaned_on_cancel(tmp_path, mo
     assert errors and "iptal edildi" in str(errors[0])
     assert time.monotonic() - started < 2
     assert owners and all(not __import__("pathlib").Path(owner.name).exists() for owner in owners)
+
+
+def test_conversion_is_reused_only_for_identical_source_bytes_and_checks_still_run(tmp_path, monkeypatch):
+    """Opt-in reuse of the sidecar output (docs §80): same bytes, same checks; never across different bytes."""
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"first")
+    _mock_acadsharp_conversion(monkeypatch, ["LINE"], {"LINE": 1})
+    asil = dwg_mod.subprocess.run
+    cagri = []
+    monkeypatch.setattr(dwg_mod.subprocess, "run", lambda command, **kw: (cagri.append(command[-1]), asil(command, **kw))[1])
+
+    for _ in range(2):          # off by default: every call converts
+        owner, _out, _rep = dwg_mod.acadsharp_dxf_hazirla(source)
+        owner.cleanup()
+    assert len(cagri) == 2
+
+    dwg_mod.donusum_onbellegini_ac(True)
+    try:
+        raporlar = []
+        for _ in range(3):
+            owner, out, rep = dwg_mod.acadsharp_dxf_hazirla(source)
+            assert Path(out).is_file() and len(ezdxf.readfile(out).modelspace()) == 1
+            raporlar.append(rep)
+            owner.cleanup()
+        assert len(cagri) == 3                      # one conversion for three reads
+        assert raporlar[0] == raporlar[1] == raporlar[2]
+        source.write_bytes(b"second")               # other bytes: converted again
+        owner, _out, _rep = dwg_mod.acadsharp_dxf_hazirla(source)
+        owner.cleanup()
+        assert len(cagri) == 4
+        # the checks on the converted output still run on a reused conversion
+        _mock_acadsharp_conversion(monkeypatch, [], {"LINE": 1})
+        source.write_bytes(b"third")
+        for _ in range(2):
+            with pytest.raises(DwgDonusumHatasi, match="modelspace geometrik nesne türü sayısı azaldı"):
+                dwg_mod.acadsharp_dxf_hazirla(source)
+    finally:
+        dwg_mod.donusum_onbellegini_ac(False)
+    assert dwg_mod._DONUSUM_ONBELLEGI["dizin"] is None
+
+
+def test_stored_conversion_is_dropped_when_tampered_reader_changes_or_source_races(tmp_path, monkeypatch):
+    source = tmp_path / "source.dwg"
+    source.write_bytes(b"first")
+    _mock_acadsharp_conversion(monkeypatch, ["LINE"], {"LINE": 1})
+    asil = dwg_mod.subprocess.run
+    cagri = []
+    yaris = {"acik": False}
+
+    def run(command, **kw):
+        cagri.append(command[0])
+        if yaris["acik"]:
+            source.write_bytes(b"rewritten while the reader ran")
+        return asil(command, **kw)
+    monkeypatch.setattr(dwg_mod.subprocess, "run", run)
+
+    def oku():
+        owner, _out, _rep = dwg_mod.acadsharp_dxf_hazirla(source)
+        owner.cleanup()
+
+    dwg_mod.donusum_onbellegini_ac(True)
+    try:
+        oku(); oku()
+        assert len(cagri) == 1
+        saklanan = Path(dwg_mod._DONUSUM_ONBELLEGI["dizin"].name)
+        with (saklanan / "converted.dxf").open("ab") as f:      # stored file altered on disk
+            f.write(b"\n")
+        oku()
+        assert len(cagri) == 2 and not saklanan.exists()          # converted again, old store removed
+        monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["other-reader"])
+        oku()
+        assert cagri[-1] == "other-reader" and len(cagri) == 3    # another reader never reuses
+        yaris["acik"] = True
+        source.write_bytes(b"second")
+        oku()
+        assert len(cagri) == 4
+        assert dwg_mod._DONUSUM_ONBELLEGI["sha"] != dwg_mod._donusum_anahtari(source, ["other-reader", "convert"])
+        yaris["acik"] = False
+        oku()
+        assert len(cagri) == 5                                    # the raced conversion was not stored
+        son = Path(dwg_mod._DONUSUM_ONBELLEGI["dizin"].name)
+    finally:
+        dwg_mod.donusum_onbellegini_ac(False)
+    assert not son.exists() and dwg_mod._DONUSUM_ONBELLEGI["dizin"] is None

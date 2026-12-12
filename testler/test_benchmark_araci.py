@@ -73,3 +73,48 @@ def test_kiris_gt_yoksa_kesinlik_sifir_raporlanmaz(tmp_path):
     s = benchmark.calistir(_args(path))
     assert "precision" not in s["kiris_geometrik"] and s["kiris_geometrik"]["olculmedi"]
     assert s["dikey"]["eslesen_sca_sinif_dagilimi"] == {"KOLON": 6}
+
+
+def test_referans_tutarlilik_uyarilari():
+    """Marks placed twice are reported; separate elements are not (docs §79)."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("bench_tutarlilik", Path(__file__).resolve().parents[1] / "tools" / "benchmark.py")
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    dikey = [{"xy": (0.0, 0.0), "tur": "KOLON", "handle": "A"}, {"xy": (0.0, 0.5), "tur": "KOLON", "handle": "B"},
+             {"xy": (400.0, 0.0), "tur": "KOLON", "handle": "C"}]
+    kiris = [{"p": (0.0, 0.0), "q": (0.0, 470.0), "handle": "K1"}, {"p": (11.0, 9.0), "q": (11.0, 464.0), "handle": "K2"},
+             {"p": (300.0, 0.0), "q": (300.0, 470.0), "handle": "K3"}, {"p": (0.0, 480.0), "q": (0.0, 900.0), "handle": "K4"},
+             {"p": (0.0, 0.0), "q": (470.0, 0.0), "handle": "K5"}]
+    u = bench.gt_tutarlilik_uyarilari(dikey, kiris, 1.0)
+    assert [(x["tur"], x["handle"]) for x in u] == [("CIFT_DIKEY_ISARET", ["A", "B"]), ("CIFT_KIRIS_ISARETI", ["K1", "K2"])]
+    assert bench.gt_tutarlilik_uyarilari(dikey[1:], kiris[1:], 1.0) == []
+
+
+def test_referans_durumlu_metrik_onaysiz_fazlayi_dogru_saymaz():
+    """Reference states: a wrong/unsettled mark leaves the GT; an owner-confirmed extra detection
+    becomes a TP of a real element; an unconfirmed extra stays FP (never counted as correct)."""
+    from tools.benchmark import _durumlu, _handle_parcalari
+    assert _handle_parcalari("a-b") == {"A", "B"} and _handle_parcalari(["x", "Y"]) == {"X", "Y"}
+    onay = [frozenset({"A", "B"})]
+    s = _durumlu("k", 3, [["A", "B"], ["C", "D"], ["E"], ["F"]], {2, 3}, onay)
+    assert (s["gt"], s["tespit"], s["TP"], s["FP"], s["FN"]) == (4, 4, 3, 1, 1)
+    assert s["sahip_onayli_ek_eleman"] == 1 and s["degerlendirilmemis_fazla_tespit"] == [["C", "D"]]
+    # a confirmation naming only part of a detection's sources is not enough
+    s = _durumlu("k", 0, [["A"]], set(), onay)
+    assert s["sahip_onayli_ek_eleman"] == 0
+
+
+def test_kiris_hatalari_elle_hesaplanan():
+    """GT beam (0,0)-(100,0) cm; detection (10,3)-(100,3) rotated by nothing: angle 0, offset 3,
+    length difference 10, end distances sqrt(10^2+3^2) and 3."""
+    import math
+    from tools.benchmark import _kiris_hatalari
+    gt = [{"p": (0.0, 0.0), "q": (100.0, 0.0)}]
+    det = [{"p": (100.0, 3.0), "q": (10.0, 3.0)}]
+    h = _kiris_hatalari(gt, det, [(0, 0, 3.0)], 1.0)
+    assert h["aci_derece"]["en_buyuk"] == 0.0
+    assert h["eksen_kaymasi_cm"]["ortanca"] == 3.0
+    assert h["boy_farki_cm"]["ortanca"] == 10.0
+    assert h["uc_noktasi_uzakligi_cm"]["en_buyuk"] == round(math.hypot(10, 3), 3)

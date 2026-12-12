@@ -211,13 +211,120 @@ def segment_poligon_mesafesi(segment, poligon):
 DIKDORTGEN_BAGIL_TOLERANSI = 2e-4
 
 
-def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
+def _nokta_dogru_parcasi_uzakligi(p, a, b):
+    """Euclidean distance from p to the closed segment a-b (computed at a's origin)."""
+    abx, aby = b[0] - a[0], b[1] - a[1]
+    apx, apy = p[0] - a[0], p[1] - a[1]
+    denom = abx * abx + aby * aby
+    t = 0.0 if denom == 0 else max(0.0, min(1.0, (apx * abx + apy * aby) / denom))
+    return math.hypot(apx - t * abx, apy - t * aby)
+
+
+def sadelestirme_sapmasi_kabul(ozgun, kalan_indeksler, sinir):
+    """Check a vertex simplification against the ORIGINAL ring, not neighbour triples.
+
+    ``ozgun`` is the cyclic ring before simplification and ``kalan_indeksler``
+    the indices (into ``ozgun``, increasing) that survived. Each removed vertex
+    lies, in cyclic order, between two surviving vertices; its distance to that
+    final edge must not exceed ``sinir``. Repeated local deletions otherwise let
+    a real deviation (a 3 cm notch on a 600 x 30 cm outline) vanish one small
+    step at a time, and the result depended on start vertex and winding.
+    """
+    n = len(ozgun)
+    kalan = sorted(kalan_indeksler)
+    if len(kalan) < 2 or n == len(kalan):
+        return True
+    for j, start in enumerate(kalan):
+        end = kalan[(j + 1) % len(kalan)]
+        a, b = ozgun[start], ozgun[end]
+        i = (start + 1) % n
+        while i != end:
+            if _nokta_dogru_parcasi_uzakligi(ozgun[i], a, b) > sinir:
+                return False
+            i = (i + 1) % n
+    return True
+
+
+def yayli_halka_ozellikleri(noktalar, bulgeler):
+    """Exact signed-area-free properties of a closed ring with DXF bulges.
+
+    ``bulgeler[i]`` is the bulge of the segment from vertex i to vertex i+1
+    (the last one closes the ring), in the same plane orientation as the
+    points. Returns ``(alan, (cx, cy), (xmin, ymin, xmax, ymax))`` with the
+    area and centroid of the region bounded by the arcs (polygon plus or
+    minus each circular segment) and a box that contains every arc, or None
+    for a degenerate ring. CD-04: a capsule 100 x 40 with r=20 caps has area
+    2400 + 400*pi and spans x = -20..80, not the 2400 / 0..60 of its vertices.
+    """
+    n = len(noktalar)
+    if n < 2 or len(bulgeler) != n:
+        return None
+    ox, oy = float(noktalar[0][0]), float(noktalar[0][1])
+    pts = [(float(x) - ox, float(y) - oy) for x, y in noktalar]
+    a2 = sx = sy = 0.0
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    for i in range(n):
+        x0, y0 = pts[i]
+        x1, y1 = pts[(i + 1) % n]
+        c = x0 * y1 - x1 * y0
+        a2 += c
+        sx += (x0 + x1) * c
+        sy += (y0 + y1) * c
+    area = a2 / 2.0
+    mx_, my_ = sx / 6.0, sy / 6.0  # first moments of the polygon (signed)
+    for i in range(n):
+        b = float(bulgeler[i])
+        if not math.isfinite(b):
+            return None
+        if b == 0.0:
+            continue
+        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+        dx, dy = x1 - x0, y1 - y0
+        chord = math.hypot(dx, dy)
+        if chord == 0.0:
+            continue
+        theta = 4.0 * math.atan(abs(b))          # included angle of the arc
+        r = chord / (2.0 * math.sin(theta / 2.0))
+        nr = (dy / chord, -dx / chord)            # right of travel
+        sgn = 1.0 if b > 0 else -1.0
+        sag = abs(b) * chord / 2.0
+        mid = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        arc_mid = (mid[0] + sgn * sag * nr[0], mid[1] + sgn * sag * nr[1])
+        center = (arc_mid[0] - sgn * r * nr[0], arc_mid[1] - sgn * r * nr[1])
+        seg_area = r * r / 2.0 * (theta - math.sin(theta))
+        alpha = theta / 2.0
+        g = 4.0 * r * math.sin(alpha) ** 3 / (3.0 * (2.0 * alpha - math.sin(2.0 * alpha)))
+        seg_c = (center[0] + sgn * g * nr[0], center[1] + sgn * g * nr[1])
+        # A CCW (b>0) arc bulges to the right of travel: outside a CCW ring.
+        area += sgn * seg_area
+        mx_ += sgn * seg_area * seg_c[0]
+        my_ += sgn * seg_area * seg_c[1]
+        # Box: arc end points plus the axis extremes the arc sweeps through.
+        a0 = math.atan2(y0 - center[1], x0 - center[0])
+        sweep = sgn * theta
+        for k in range(4):
+            ang = k * math.pi / 2.0
+            rel = (ang - a0) % (2.0 * math.pi) if sweep > 0 else (a0 - ang) % (2.0 * math.pi)
+            if rel <= abs(sweep):
+                xs.append(center[0] + r * math.cos(ang))
+                ys.append(center[1] + r * math.sin(ang))
+    if not math.isfinite(area) or abs(area) <= 0.0:
+        return None
+    cx, cy = mx_ / area, my_ / area
+    return (abs(area), (ox + cx, oy + cy), (ox + min(xs), oy + min(ys), ox + max(xs), oy + max(ys)))
+
+
+def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
     """Describe a simple straight-edged orthogonal polygon in its local frame.
 
     The returned dimensions describe raw CAD geometry only. They do not
     identify a physical structural element or establish a drawing unit.
     Curved, open, self-intersecting, non-orthogonal and degenerate contours
     are rejected rather than approximated by their bounding box.
+
+    The size-relative fit uses the polygon's local spans by default, so a
+    rigid rotation does not change the alignment allowance.
     """
     if not kapali:
         return None
@@ -232,6 +339,10 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
         max(point[0] for point in points) - min(point[0] for point in points),
         max(point[1] for point in points) - min(point[1] for point in points),
     )
+    if yerel_olcek:
+        # Before the local frame exists use an intrinsic length for cleanup.
+        # The final alignment test below uses the actual local extents.
+        extent = max(math.dist(a, b) for a, b in zip(points, points[1:] + points[:1]))
     coordinate_scale = max(1.0, *(abs(value) for point in points for value in point))
     tolerance = max(extent * 1e-10, math.ulp(coordinate_scale) * 8)
     if extent <= tolerance:
@@ -244,6 +355,9 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
             normalized.append(point)
     if len(normalized) > 1 and math.dist(normalized[0], normalized[-1]) <= tolerance:
         normalized.pop()
+    ozgun = list(normalized)
+    kalan = list(range(len(normalized)))
+    collinear_limit = max(tolerance, extent * DIKDORTGEN_BAGIL_TOLERANSI)
     changed = True
     while changed and len(normalized) >= 3:
         changed = False
@@ -257,12 +371,17 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
                 return None
             cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
             dot = incoming[0] * outgoing[0] + incoming[1] * outgoing[1]
-            if dot >= 0 and abs(cross) <= (len_in + len_out) * max(
-                    tolerance, extent * DIKDORTGEN_BAGIL_TOLERANSI):
+            if dot >= 0 and abs(cross) <= (len_in + len_out) * collinear_limit:
                 normalized.pop(index)
+                kalan.pop(index)
                 changed = True
                 break
     if len(normalized) < 4:
+        return None
+    # CD-12: the cumulative result must stay within the same allowance of
+    # every original vertex; otherwise this is a real deviation, not a
+    # redundant collinear vertex, and no exact orthogonal shape is reported.
+    if not sadelestirme_sapmasi_kabul(ozgun, kalan, collinear_limit):
         return None
 
     # Select a canonical frame from the set of edge directions, not the first
@@ -295,6 +414,10 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True):
          (point[0] - origin[0]) * v[0] + (point[1] - origin[1]) * v[1])
         for point in normalized
     ]
+    if yerel_olcek:
+        # The WCS bounding box of a rotated beam changes even under a rigid
+        # rotation. Measure its span in the fitted frame instead.
+        extent = max(max(axis) - min(axis) for axis in zip(*local))
     edges = []
     for index, point in enumerate(local):
         following = local[(index + 1) % len(local)]
@@ -583,6 +706,8 @@ def dikdortgen_koselerini_normalize_et(polyline):
     if len(normalized) > 1 and math.dist(normalized[0], normalized[-1]) <= duplicate_tolerance:
         normalized.pop()
     points = normalized
+    ozgun = list(points)
+    kalan = list(range(len(points)))
 
     changed = True
     while changed and len(points) > 3:
@@ -597,6 +722,7 @@ def dikdortgen_koselerini_normalize_et(polyline):
             outgoing_length = math.hypot(*outgoing)
             if min(incoming_length, outgoing_length) <= duplicate_tolerance:
                 points.pop(index)
+                kalan.pop(index)
                 changed = True
                 break
             cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
@@ -606,9 +732,15 @@ def dikdortgen_koselerini_normalize_et(polyline):
             # collinear, a real notch is not.
             if dot >= 0 and abs(cross) <= (incoming_length + outgoing_length) * size * DIKDORTGEN_BAGIL_TOLERANSI:
                 points.pop(index)
+                kalan.pop(index)
                 changed = True
                 break
     if len(points) != 4:
+        return None
+    # CD-12: neighbour-triple deletions may chain; every original vertex must
+    # still lie within the same allowance of its final edge.
+    if not sadelestirme_sapmasi_kabul(ozgun, kalan, max(size * DIKDORTGEN_BAGIL_TOLERANSI,
+                                                          duplicate_tolerance)):
         return None
 
     edges = [
@@ -660,20 +792,34 @@ def dikdortgen_kenar_olculeri(polyline):
     return (min(side_a, side_b), max(side_a, side_b))
 
 
-def metin_wcs_noktasi(entity, hizalama_noktasi=False):
-    """WCS insertion (or TEXT alignment) point of TEXT/MTEXT as a Vec3.
+def metin_wcs_noktasi(entity, hizalama_noktasi=True):
+    """WCS point where a TEXT/MTEXT is actually seen, as a Vec3.
 
     TEXT stores its points in OCS; MTEXT stores its insertion point in WCS.
     Converting an MTEXT point through its OCS is wrong for mirrored text
     (extrusion (0,0,-1)), which appears whenever a mirrored block is exploded.
+
+    For an aligned TEXT (any horizontal or vertical justification other than
+    left/baseline) CAD programs place the text from ``align_point``; the
+    first point is then only a cached value that may be stale (CD-05: a
+    CENTER label seen at a column was matched 27 m away by its first point).
+    ALIGNED and FIT texts run from the first point to ``align_point``; their
+    visible anchor is the midpoint. ``hizalama_noktasi=False`` returns the
+    raw first point (for callers that only need a pivot, never a location).
     """
     from ezdxf.math import Vec3
 
     if entity.dxftype() == "MTEXT":
         return Vec3(entity.dxf.insert)
-    point = entity.dxf.insert
-    if hizalama_noktasi and (entity.dxf.get("halign", 0) or entity.dxf.get("valign", 0)):
-        point = entity.dxf.get("align_point", point)
+    point = Vec3(entity.dxf.insert)
+    halign = int(entity.dxf.get("halign", 0) or 0)
+    valign = int(entity.dxf.get("valign", 0) or 0)
+    if hizalama_noktasi and (halign or valign) and entity.dxf.hasattr("align_point"):
+        align = Vec3(entity.dxf.align_point)
+        if valign == 0 and halign in (3, 5):  # ALIGNED, FIT: text spans both points
+            point = point.lerp(align, 0.5)
+        else:
+            point = align
     return entity.ocs().to_wcs(point)
 
 
@@ -719,3 +865,182 @@ def esik_altinda(deger, esik):
     """
     return deger < esik - max(abs(esik) * ESIK_BAGIL_TOLERANSI, 1e-12)
 
+
+
+KAYNAK_GEOMETRI_ADI = "_sca_kaynak_geometrisi"
+
+
+class KaynakGeometri:
+    """Shared, read-only geometry of one source drawing (docs section 79).
+
+    The region builder, the regional profile and the drawing clustering each
+    expanded the same block references and computed the same boxes. Here a
+    reference is expanded once and every consumer receives the same child
+    objects, so a box computed for one is found again by the next. Nothing
+    in the table is ever changed by a consumer: they copy before they edit.
+    """
+
+    __slots__ = ("blok", "kutu", "canli", "gezgin")
+
+    def __init__(self):
+        self.gezgin = {}    # id(top-level reference) -> (reference, walker events)
+        self.blok = {}      # id(reference) -> (reference, events)
+        self.kutu = {}      # id(entity) -> ezdxf BoundingBox
+        self.canli = set()  # ids of cached children: kept alive by ``blok``
+
+
+def kaynak_geometrisini_ac(doc) -> None:
+    """Attach the table to a source document the analysis only reads from now on."""
+    try:
+        if getattr(doc, KAYNAK_GEOMETRI_ADI, None) is None:
+            setattr(doc, KAYNAK_GEOMETRI_ADI, KaynakGeometri())
+    except (AttributeError, TypeError):
+        pass
+
+
+def kaynak_geometrisini_kapat(doc) -> None:
+    """Drop the table: its last consumer is done, the expanded children are not needed again.
+
+    Called before the output is written and read back for verification, so
+    that the children are not held while that second document is in memory.
+    """
+    try:
+        if getattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None) is not None:
+            setattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None)
+    except (AttributeError, TypeError):
+        pass
+
+
+def kaynak_geometrisi(doc):
+    """The table of ``doc`` (or of the document a source view wraps), or None."""
+    return getattr(getattr(doc, "_doc", doc), KAYNAK_GEOMETRI_ADI, None)
+
+
+def _paylasilabilir(geo, entity) -> bool:
+    # A database entity lives as long as its document; a virtual one only if
+    # the table itself holds it. Anything else could be freed and its id reused.
+    return geo is not None and (not entity.is_virtual or id(entity) in geo.canli)
+
+
+def blok_olaylari(ref, geo, skipped=None):
+    """Children of a block reference in ezdxf's own order.
+
+    Yields the child entities; ``skipped(entity, reason)`` is called at the
+    place ezdxf reports an entity it cannot transform, exactly as
+    ``ref.virtual_entities(skipped_entity_callback=skipped)`` does. With a
+    table the expansion is done once per reference and replayed afterwards.
+    An expansion that raises is not stored: the caller gets ezdxf's own
+    generator and meets the same error at the same child.
+    """
+    if not _paylasilabilir(geo, ref):
+        yield from ref.virtual_entities(skipped_entity_callback=skipped)
+        return
+    kayit = geo.blok.get(id(ref))
+    if kayit is None:
+        olaylar = []
+        try:
+            for cocuk in ref.virtual_entities(
+                    skipped_entity_callback=lambda e, neden: olaylar.append((False, e, neden))):
+                olaylar.append((True, cocuk, None))
+        except Exception:  # noqa: BLE001 - replay through ezdxf itself
+            yield from ref.virtual_entities(skipped_entity_callback=skipped)
+            return
+        kayit = geo.blok[id(ref)] = (ref, olaylar)
+        geo.canli.update(id(e) for cocuk_mu, e, _n in olaylar if cocuk_mu)
+    for cocuk_mu, e, neden in kayit[1]:
+        if cocuk_mu:
+            yield e
+        elif skipped is not None:
+            skipped(e, neden)
+
+
+def ortak_sinir_kutusu(entity, geo):
+    """``ezdxf.bbox.extents([entity], fast=True)``, computed once for a shared entity."""
+    from ezdxf import bbox
+    if not _paylasilabilir(geo, entity):
+        return bbox.extents([entity], fast=True)
+    kutu = geo.kutu.get(id(entity))
+    if kutu is None:
+        kutu = geo.kutu[id(entity)] = bbox.extents([entity], fast=True)
+    return kutu
+
+
+# --- Shared text table of the read-only source drawing (docs section 83.2) ---------------
+#
+# One analysis scans the source drawing's TEXT/MTEXT a dozen times (beam labels,
+# grid symbols, vertical-element tags, headings ...). The table keeps, for the
+# model space the caller registered, the entity lists of those scans and the
+# plain text of each MTEXT, so they are produced once. It is a cache of what the
+# same calls return anyway: every consumer keeps its own filters, text flavour
+# (raw or plain) and anchor rule. It lives in the analysis's cache store
+# (pafta.onbellek) and exists only for a drawing that the analysis does not
+# modify; any other model space is queried directly, as before.
+
+class _MetinTablosu:
+    __slots__ = ("msp", "sorgular", "duz", "canli")
+
+    def __init__(self, msp):
+        self.msp = msp
+        self.sorgular = {}     # query string -> tuple of entities, in model-space order
+        self.duz = {}          # id(MTEXT) -> plain text
+        self.canli = set()     # ids of the entities held by ``sorgular``
+
+
+def metin_tablosunu_ac(doc) -> None:
+    """Register ``doc``'s model space as read-only for this analysis (no effect outside one)."""
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if depo is None:
+        return
+    try:
+        msp = doc.modelspace()
+    except (AttributeError, TypeError):
+        return
+    depo[id(msp)] = _MetinTablosu(msp)
+
+
+def metin_tablosunu_kapat(doc) -> None:
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if depo:
+        depo.clear()
+
+
+def _metin_tablosu(msp):
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if not depo:
+        return None
+    tablo = depo.get(id(msp))
+    return tablo if tablo is not None and tablo.msp is msp else None
+
+
+def metin_sorgusu(msp, sorgu="TEXT MTEXT"):
+    """``msp.query(sorgu)`` for a text query; produced once for a registered model space."""
+    tablo = _metin_tablosu(msp)
+    if tablo is None:
+        return msp.query(sorgu)
+    sonuc = tablo.sorgular.get(sorgu)
+    if sonuc is None:
+        sonuc = tablo.sorgular[sorgu] = tuple(msp.query(sorgu))
+        tablo.canli.update(id(e) for e in sonuc)
+    return sonuc
+
+
+def mtext_duz_metni(entity, msp=None):
+    """``entity.plain_text()``; parsed once for an MTEXT of a registered model space."""
+    from pafta.onbellek import yuva
+
+    depo = yuva("geometri.metin_tablosu", None)
+    if depo:
+        kimlik = id(entity)
+        for tablo in depo.values():
+            if kimlik in tablo.canli:
+                metin = tablo.duz.get(kimlik)
+                if metin is None:
+                    metin = tablo.duz[kimlik] = entity.plain_text()
+                return metin
+    return entity.plain_text()

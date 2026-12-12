@@ -145,7 +145,11 @@ def test_ayni_sayilan_sinirlar_her_zaman_arama_hucrelerinde_bulunur():
         sapma = olcek * 1e-9 * rng.choice((0.0, 0.5, 0.99, 1.5))
         aci = rng.uniform(0, 2 * math.pi)
         b = [(x + sapma * math.cos(aci), y + sapma * math.sin(aci)) for x, y in a]
-        rng.shuffle(b)
+        # Same boundary in another cyclic order (CD-14: a shuffled vertex set is another boundary).
+        k = rng.randrange(len(b))
+        b = b[k:] + b[:k]
+        if rng.random() < 0.5:
+            b = b[::-1]
         if not _geometri_ayni(a, b):
             continue
         denenen += 1

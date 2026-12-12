@@ -220,8 +220,12 @@ def test_insert_kiris_perde_ve_attrib_raporu(tmp_path):
     kp = KatPaftasi(path, birim_zorla='mm', analiz_bolgesi=(0, 0, 3000, 3000))
     report = kp.temizle(tmp_path / 'out.dxf')
     assert report.kiris_sayisi == 1 and report.perde_sayisi == 1
-    assert kp.bolge_bilgisi['dislanan_turler']['ATTRIB'] == 1
-    assert any(x['tur'] == 'ATTRIB' and x['insert_zinciri'] == [ins.dxf.handle] for x in kp.bolge_bilgisi['izlenebilirlik'])
+    # One record per label (2026-12-11): the attribute is read into the annotation view, so it
+    # is no longer ALSO counted as discarded (it used to carry both records).
+    etiket = ins.attribs[0].dxf.handle
+    izler = [x for x in kp.bolge_bilgisi['izlenebilirlik'] if x['kaynak_handle'] == etiket]
+    assert [(x['neden'], x['insert_zinciri']) for x in izler] == [('attrib_etiketi_okuma_gorunumunde', [ins.dxf.handle])]
+    assert 'ATTRIB' not in kp.bolge_bilgisi['dislanan_turler']
 
 
 def test_ic_ice_insert_ve_xclip_raporlanir():

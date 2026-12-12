@@ -114,9 +114,9 @@ def test_annotation_lookup_copies_do_not_duplicate_physical_source_inventory():
     block_text = next(iter(doc.blocks['ANNOTATED_BEAM'].query('TEXT')))
     view = EkMetinliKaynakBelge(doc, [block_text.copy()])
     assert len(view.modelspace().query('TEXT')) == 1
-    original = [(layer, handle, chain, kind) for _, layer, handle, chain, kind
+    original = [(layer, handle, chain, kind) for _, layer, handle, chain, kind, _extra
                 in _entity_occurrences(doc)]
-    observed = [(layer, handle, chain, kind) for _, layer, handle, chain, kind
+    observed = [(layer, handle, chain, kind) for _, layer, handle, chain, kind, _extra
                 in _entity_occurrences(view)]
     assert observed == original
     assert sum(entity.dxftype() == 'TEXT' for entity, *_ in _entity_occurrences(view)) == 1

@@ -3,7 +3,6 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 import re
 import statistics
-import time
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from ezdxf import bbox as ezdxf_bbox
@@ -16,17 +15,67 @@ from ezdxf.fonts.font_manager import FontNotFoundError
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
 from pafta.geometri import (
-    genislik_sinirlari, koordinat_buyuklugu, metin_wcs_noktasi, ortogonal_poligon_ozellikleri)
+    genislik_sinirlari, koordinat_buyuklugu, metin_sorgusu, metin_wcs_noktasi, mtext_duz_metni,
+    ortogonal_poligon_ozellikleri)
 from pafta.baglam import source_text_context
+from pafta.cizim_baglam import dusey_gorunus_bolgeleri
 from pafta.ortak import (
     katmandakiler,
-    kose_listesi,
     kose_listesi_wcs,
     eksen_uzat,
     EKSEN_KATMAN,
 )
 from pafta.dil import _m, _mf
+from pafta.onbellek import yuva
 from pafta import yonetmelik as _yonetmelik
+from pafta import blok_gezgini as _bg
+from pafta import iz as _iz
+# Beam pairing lives in pafta/kiris_eslestirme.py (section 83.5, step 7); the
+# old names stay importable from here.
+from pafta.kiris_eslestirme import (  # noqa: F401
+    _KAPAK_DIZI_ONBELLEGI,
+    _EslestirmeDurumu,
+    _eslestirme_add_reciprocal_cap_options,
+    _eslestirme_ayri_kiris_etiketi_olan_parcalar,
+    _eslestirme_bridge_gaps,
+    _eslestirme_build_pair_edges,
+    _eslestirme_candidate_group_pairs,
+    _eslestirme_cap_candidates,
+    _eslestirme_cap_tek_kolonla_geometrik_destekli,
+    _eslestirme_connected_caps,
+    _eslestirme_endpoint_candidates,
+    _eslestirme_endpoint_caps,
+    _eslestirme_geometry,
+    _uzunluk_hatasi,
+    _eslestirme_index_support_lines,
+    _eslestirme_label_supports_width,
+    _eslestirme_labels_for_layer,
+    _eslestirme_labels_near,
+    _eslestirme_merge_fragments,
+    _eslestirme_relation,
+    _eslestirme_resolve_conflicts,
+    _eslestirme_section_label_supports_partial_span,
+    _eslestirme_section_labels_for_support,
+    _eslestirme_section_supported_fragment_continuation,
+    _eslestirme_section_supports_contained_fragment_pair,
+    _eslestirme_select_pairs,
+    _eslestirme_supported_center,
+    _eslestirme_t_birlesim_kapagi_destekli,
+    _eslestirme_t_birlesiminde_sinir_devami,
+    _eslestirme_touching_count,
+    _eslestirme_witness_groups_near,
+    _kapak_yakini_on_elemesi,
+    _parcalari_ve_ciftleri_bul,
+    _shared_rail_pairs,
+)
+
+# Block report of the direct path (KIRIS_INSERT_TEMSILI_INCELENMEDI): every
+# definition under a reference is walked (no depth limit, as before), nothing
+# is left out for being invisible or clipped, and every reference is announced
+# so that its own scale factors can be read.
+_BLOK_RAPORU = _bg.Politika(azami_derinlik=10 ** 9, gorunmezleri_atla=False, kirpilmisi_atla=False,
+                            referanslari_bildir=True, kopyasiz=True,
+                            turler=frozenset({"LINE", "LWPOLYLINE", "POLYLINE", "HATCH"}))
 
 
 @dataclass
@@ -45,1505 +94,6 @@ class KirisAnalizSonucu:
     guvenilir_adaylar: list[dict] = field(default_factory=list)
     belirsiz_adaylar: list[dict] = field(default_factory=list)
     aks_sembolleri: list[dict] = field(default_factory=list)
-
-
-def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_handles=None,
-                               destek_cizgileri=None, cizgi_katmanlari=None, _olcum=None,
-                               iptal_kontrol=None, kaynak_kiris_etiketleri=None):
-    """Yalnız kısa uç boşluğu olan eş doğrultulu parçaları ve tekil çiftleri bul."""
-    def check_cancel():
-        if iptal_kontrol is not None and iptal_kontrol():
-            raise AnalizIptalEdildi(_m("Kiriş parçaları işlenirken analiz iptal edildi"))
-
-    analysis_handles = analysis_handles if analysis_handles is not None else handles
-    groups = [(p, q, [i]) for i, (p, q) in enumerate(cizgiler)]
-    tol = max(ayar.tol_uc, 1e-9)
-    # Width limits with a floating-point allowance only (pafta.geometri).
-    en_min, en_max = genislik_sinirlari(
-        ayar.kiris_en_min, ayar.kiris_en_max,
-        koordinat_buyuklugu(point for line in cizgiler for point in line))
-    merge_started = time.perf_counter() if _olcum is not None else None
-    def geometry(p, q):
-        length = math.dist(p, q)
-        if not math.isfinite(length) or length <= 0:
-            return None, length
-        u = ((q[0]-p[0])/length, (q[1]-p[1])/length)
-        return u, length
-    def relation(a, b, allow_fragment_direction_tolerance=False):
-        p,q,_=a; r,s,_=b; u, la=geometry(p,q); v,lb=geometry(r,s)
-        if u is None or v is None:
-            return None
-        # Segmented CAD boundaries can acquire a small direction difference
-        # when endpoints are rounded independently. Bound that allowance by
-        # the physical endpoint tolerance over the shorter compared span;
-        # retain a one-degree ceiling so unrelated crossing/nearby lines do
-        # not become a pair merely because a fragment is short.
-        angular_sine = math.sin(math.radians(0.25))
-        if allow_fragment_direction_tolerance:
-            angular_sine = min(
-                math.sin(math.radians(1.0)),
-                max(angular_sine, min(1.0, 2.0 * tol / max(min(la, lb), tol))),
-            )
-        if abs(u[0]*v[1]-u[1]*v[0]) > angular_sine:
-            return None
-        n=(-u[1],u[0]); perp=lambda t:(t[0]-p[0])*n[0]+(t[1]-p[1])*n[1]
-        d1,d2=perp(r),perp(s)
-        if abs(d1-d2)>tol:
-            return None
-        t1=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-        t2=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-        lo,hi=sorted((t1,t2))
-        return u,la,lb,(d1+d2)/2,lo,hi
-
-    parsed_width_labels = {}
-
-    def label_supports_width(first_index, second_index, rel, width):
-        """Allow a measured narrow pair only when local section text confirms it.
-
-        This does not promote an NB/KB/K label to a beam by itself. The two
-        source rails must already form a unique parallel pair, and the
-        section width encoded by a nearby source label must agree with their
-        measured spacing in raw WCS units.
-        """
-        if not kaynak_kiris_etiketleri or not cizgi_katmanlari:
-            return False
-        first_sources, second_sources = groups[first_index][2], groups[second_index][2]
-        if not first_sources or not second_sources:
-            return False
-        first_layer = cizgi_katmanlari[first_sources[0]]
-        second_layer = cizgi_katmanlari[second_sources[0]]
-        if not first_layer or first_layer.casefold() != second_layer.casefold():
-            return False
-        u, first_length, _, signed_offset, lo, hi = rel
-        run_start, run_end = max(0.0, lo), min(first_length, hi)
-        if run_end <= run_start:
-            return False
-        p = groups[first_index][0]
-        normal = (-u[1], u[0])
-        center_offset = signed_offset / 2.0
-        # The label fields below depend on the label only: parsed once and
-        # grouped by layer (G02: 279 741 calls re-parsed every label).
-        if not parsed_width_labels:
-            for label in kaynak_kiris_etiketleri:
-                layer_key = str(label.get("layer", "")).casefold()
-                try:
-                    point = tuple(float(value) for value in label.get("wcs", ()))
-                    dimensions = label.get("section_dimensions_ham") or (
-                        label.get("section_width_ham", 0.0),
-                    )
-                    section_widths = tuple(float(value) for value in dimensions if value is not None)
-                    text_height = max(0.0, float(label.get("height", 0.0) or 0.0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                        or not section_widths or not all(math.isfinite(value) and value > 0
-                                                         for value in section_widths)):
-                    continue
-                parsed_width_labels.setdefault(layer_key, []).append(
-                    (label, point, section_widths, text_height))
-            parsed_width_labels.setdefault(None, [])  # marks the cache as built
-        for label, point, section_widths, text_height in parsed_width_labels.get(first_layer.casefold(), ()):
-            if min(abs(section_width - width) for section_width in section_widths) > max(tol, 1e-9):
-                continue
-            reach = max(text_height / 2.0, tol)
-            noktalar = [point]
-            orta = label.get("wcs_orta")
-            if orta is not None and len(orta) >= 2 and all(math.isfinite(float(v)) for v in orta[:2]):
-                noktalar.append((float(orta[0]), float(orta[1])))
-            for q in noktalar:
-                dx, dy = q[0] - p[0], q[1] - p[1]
-                station = dx * u[0] + dy * u[1]
-                lateral = dx * normal[0] + dy * normal[1]
-                if (run_start - reach <= station <= run_end + reach
-                        and abs(lateral - center_offset) <= reach):
-                    return True
-        return False
-    # Adjacent fragments can only merge when an endpoint of each segment is
-    # nearby. Index endpoints rather than repeatedly comparing and rebuilding
-    # every growing group. A local fallback handles extreme coordinate/tol
-    # ratios that cannot be safely represented as finite grid indices.
-    parent = list(range(len(groups)))
-    def find(index):
-        while parent[index] != index:
-            parent[index] = parent[parent[index]]
-            index = parent[index]
-        return index
-    def union(first, second):
-        a, b = find(first), find(second)
-        if a != b:
-            parent[max(a, b)] = min(a, b)
-    origin_x = min((min(p[0], q[0]) for p, q, _ in groups), default=0.0)
-    origin_y = min((min(p[1], q[1]) for p, q, _ in groups), default=0.0)
-    endpoint_grid = {}
-    indexed = True
-    for index, (p, q, _) in enumerate(groups):
-        if index % 128 == 0:
-            check_cancel()
-        for point in (p, q):
-            rx, ry = (point[0] - origin_x) / tol, (point[1] - origin_y) / tol
-            if not math.isfinite(rx) or not math.isfinite(ry):
-                indexed = False
-                break
-            cell = (math.floor(rx), math.floor(ry))
-            endpoint_grid.setdefault(cell, []).append(index)
-        if not indexed:
-            break
-
-    candidate_pairs = set()
-    if indexed:
-        for index, (p, q, _) in enumerate(groups):
-            if index % 128 == 0:
-                check_cancel()
-            for point in (p, q):
-                cx = math.floor((point[0] - origin_x) / tol)
-                cy = math.floor((point[1] - origin_y) / tol)
-                for gx in range(cx - 2, cx + 3):
-                    for gy in range(cy - 2, cy + 3):
-                        for other in endpoint_grid.get((gx, gy), ()):
-                            if other > index:
-                                candidate_pairs.add((index, other))
-    else:
-        candidate_pairs = {(i, j) for i in range(len(groups)) for j in range(i + 1, len(groups))}
-
-    support_endpoint_grid = {}
-    # The T-joint search can use a bounded attachment envelope up to half a
-    # beam width. A width-sized endpoint grid keeps that query local without
-    # changing the exact geometric test applied to each returned endpoint.
-    support_endpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
-    support_lines_by_handle = {}
-    for a, b, handle, layer in destek_cizgileri or ():
-        if not handle:
-            continue
-        support_lines_by_handle[str(handle)] = (a, b, str(layer))
-        for endpoint_index, point in enumerate((a, b)):
-            if not all(math.isfinite(float(value)) for value in point[:2]):
-                continue
-            cell = (math.floor((point[0] - origin_x) / support_endpoint_cell),
-                    math.floor((point[1] - origin_y) / support_endpoint_cell))
-            support_endpoint_grid.setdefault(cell, []).append((a, b, str(handle), endpoint_index, str(layer)))
-
-    support_label_cache = {}
-    # A pure function of two rail handles (rails and labels do not change
-    # during pairing); 56 million repeated calls on a dense 10k-entity sheet.
-    crossing_width_cache = {}
-
-    def section_labels_for_support(handle):
-        """Cache section labels whose text corridor touches one source rail."""
-        key = str(handle)
-        if key in support_label_cache:
-            return support_label_cache[key]
-        line = support_lines_by_handle.get(key)
-        found = {}
-        if line is not None:
-            start, end, layer = line
-            dx, dy = end[0] - start[0], end[1] - start[1]
-            length = math.hypot(dx, dy)
-            if length > tol:
-                ux, uy = dx / length, dy / length
-                for item in kaynak_kiris_etiketleri or ():
-                    if str(item.get("layer", "")).casefold() != layer.casefold():
-                        continue
-                    point, identity = item.get("wcs"), item.get("identity")
-                    try:
-                        width = float(item.get("section_width_ham", 0.0) or 0.0)
-                        height = max(0.0, float(item.get("height", 0.0) or 0.0))
-                        point = (float(point[0]), float(point[1])) if point else None
-                    except (TypeError, ValueError, IndexError, OverflowError):
-                        continue
-                    if (not identity or point is None or not math.isfinite(width)
-                            or width <= 0 or not all(math.isfinite(value) for value in point)):
-                        continue
-                    vx, vy = point[0] - start[0], point[1] - start[1]
-                    station = vx * ux + vy * uy
-                    lateral = abs(vx * -uy + vy * ux)
-                    reach = max(width, height, tol)
-                    if -reach <= station <= length + reach and lateral <= reach:
-                        found[str(identity).casefold()] = width
-        support_label_cache[key] = found
-        return found
-
-    # A beam boundary may be interrupted at a T-joint. Accept a continuation
-    # only when perpendicular source lines attach at both gap ends and form a
-    # unique same-side, parallel branch pair across the gap. Their spans may
-    # differ when adjacent members terminate them at different stations.
-    def t_birlesiminde_sinir_devami(first_index, second_index):
-        if not cizgi_katmanlari or not destek_cizgileri:
-            return False
-        first_group, second_group = groups[first_index], groups[second_index]
-        first_layer = cizgi_katmanlari[first_group[2][0]]
-        second_layer = cizgi_katmanlari[second_group[2][0]]
-        if not first_layer or first_layer.casefold() != second_layer.casefold():
-            return False
-        rel = relation(first_group, second_group)
-        if rel is None:
-            return False
-        u, first_length, _, perpendicular_offset, lo, hi = rel
-        # A topological witness at the projected endpoints is only valid if
-        # both candidate fragments lie on the same boundary. Without this
-        # check a branch that belongs to another parallel beam can make a
-        # distant outline appear to continue through the junction.
-        if abs(perpendicular_offset) > tol:
-            return False
-        if lo > first_length + tol:
-            gap_start = (first_group[0][0] + u[0] * first_length,
-                         first_group[0][1] + u[1] * first_length)
-            gap_end = (first_group[0][0] + u[0] * lo,
-                       first_group[0][1] + u[1] * lo)
-        elif hi < -tol:
-            gap_start = (first_group[0][0] + u[0] * hi,
-                         first_group[0][1] + u[1] * hi)
-            gap_end = first_group[0]
-        else:
-            return False
-        gap_width = math.dist(gap_start, gap_end)
-        if not en_min <= gap_width <= en_max:
-            return False
-
-        def attached(point, search_radius=tol):
-            cx = math.floor((point[0] - origin_x) / support_endpoint_cell)
-            cy = math.floor((point[1] - origin_y) / support_endpoint_cell)
-            found = {}
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    for a, b, handle, endpoint_index, layer in support_endpoint_grid.get((gx, gy), ()):
-                        if layer.casefold() != first_layer.casefold():
-                            continue
-                        endpoint = a if endpoint_index == 0 else b
-                        if math.dist(endpoint, point) <= search_radius:
-                            free = b if endpoint_index == 0 else a
-                            found[(handle, endpoint_index)] = (endpoint, free, handle)
-            return tuple(found.values())
-
-        # At a real T joint, the intersecting member can have a different
-        # stated width from the interrupted member. Its two boundary rails
-        # may therefore miss the interrupted rail endpoints by the difference
-        # between those widths. Resolve that bounded allowance only when one
-        # unique source label with a section note is geometrically associated
-        # with both crossing rails. The label remains contextual evidence; it
-        # does not confirm a physical beam or change the unit-safety status.
-        def shared_crossing_section_width(first_handle, second_handle):
-            key = (first_handle, second_handle)
-            if key not in crossing_width_cache:
-                crossing_width_cache[key] = _shared_crossing_section_width(first_handle, second_handle)
-            return crossing_width_cache[key]
-
-        def _shared_crossing_section_width(first_handle, second_handle):
-            first_line = support_lines_by_handle.get(str(first_handle))
-            second_line = support_lines_by_handle.get(str(second_handle))
-            if first_line is None or second_line is None:
-                return None
-            if first_line[2].casefold() != second_line[2].casefold():
-                return None
-
-            first_labels = section_labels_for_support(first_handle)
-            second_labels = section_labels_for_support(second_handle)
-            shared = set(first_labels) & set(second_labels)
-            if len(shared) != 1:
-                return None
-            first_width = first_labels[next(iter(shared))]
-            second_width = second_labels[next(iter(shared))]
-            if abs(first_width - second_width) > tol:
-                return None
-            return first_width
-
-        # Query only the local cross-section envelope; exact endpoint distances
-        # are checked below using either the strict tolerance or the unique
-        # label-derived width-difference allowance.
-        search_radius = min(gap_width / 2, ayar.kiris_en_max / 2)
-        first_arms = attached(gap_start, search_radius)
-        second_arms = attached(gap_end, search_radius)
-        if not first_arms or not second_arms:
-            return False
-        normal = (-u[1], u[0])
-        angle_limit = math.sin(math.radians(0.25))
-        candidate_handles = {
-            str(handle) for group_index in (first_index, second_index)
-            for source_index in groups[group_index][2]
-            for handle in handles[source_index] if handle
-        }
-        witnesses = set()
-        parallel_cos = math.cos(math.radians(0.25))
-        # Per second arm, the values that do not depend on the first arm
-        # (same expressions as before, computed once instead of per pair).
-        second_data = []
-        for second_anchor, second_free, second_handle in second_arms:
-            if second_handle in candidate_handles:
-                continue
-            second_vector = (second_free[0] - second_anchor[0], second_free[1] - second_anchor[1])
-            second_length = math.hypot(*second_vector)
-            if second_length <= tol:
-                continue
-            second_unit = (second_vector[0] / second_length, second_vector[1] / second_length)
-            if abs(second_unit[0] * u[0] + second_unit[1] * u[1]) > angle_limit:
-                continue
-            depth_b = ((second_free[0] - gap_end[0]) * normal[0]
-                       + (second_free[1] - gap_end[1]) * normal[1])
-            second_data.append((second_anchor, second_free, second_handle, second_length, second_unit, depth_b))
-        for first_anchor, first_free, first_handle in first_arms:
-            if first_handle in candidate_handles:
-                continue
-            first_vector = (first_free[0] - first_anchor[0], first_free[1] - first_anchor[1])
-            first_length = math.hypot(*first_vector)
-            if first_length <= tol:
-                continue
-            first_unit = (first_vector[0] / first_length, first_vector[1] / first_length)
-            if abs(first_unit[0] * u[0] + first_unit[1] * u[1]) > angle_limit:
-                continue
-            depth_a = ((first_free[0] - gap_start[0]) * normal[0]
-                       + (first_free[1] - gap_start[1]) * normal[1])
-            for second_anchor, second_free, second_handle, second_length, second_unit, depth_b in second_data:
-                if second_handle == first_handle:
-                    continue
-                # The tests that do not depend on the allowance run first; all
-                # tests are side-effect free conjunctions, so the order does
-                # not change the outcome (only the cost on dense sheets).
-                if (abs(first_unit[0] * second_unit[0] + first_unit[1] * second_unit[1])
-                        < parallel_cos):
-                    continue
-                if depth_a * depth_b <= 0:
-                    continue
-                connector_width = shared_crossing_section_width(first_handle, second_handle)
-                endpoint_allowance = tol
-                if connector_width is not None:
-                    endpoint_allowance = min(
-                        search_radius,
-                        tol + abs(connector_width - gap_width),
-                    )
-                if (math.dist(first_anchor, gap_start) > endpoint_allowance
-                        or math.dist(second_anchor, gap_end) > endpoint_allowance):
-                    continue
-                station_a = ((first_free[0] - gap_start[0]) * u[0]
-                             + (first_free[1] - gap_start[1]) * u[1])
-                station_b = ((second_free[0] - gap_start[0]) * u[0]
-                             + (second_free[1] - gap_start[1]) * u[1])
-                if (depth_a * depth_b <= 0
-                        or abs(station_a) > endpoint_allowance
-                        or abs(station_b - gap_width) > endpoint_allowance):
-                    continue
-                pair_handles = tuple(sorted((first_handle, second_handle)))
-                # At some beam-to-beam T joints, the continuation boundary is
-                # interrupted by the two boundaries of the crossing beam.
-                # Those boundaries can have different spans because they end
-                # at different adjacent members. Their shared evidence is the
-                # endpoint topology: both meet the same collinear boundary,
-                # are parallel to one another, lie on the same side, and their
-                # separation is exactly the bounded gap. Requiring equal arm
-                # lengths or a shared far cap rejects this valid junction.
-                if min(first_length, second_length) + tol >= gap_width:
-                    witnesses.add(pair_handles)
-        return len(witnesses) == 1
-
-    # Source beam labels indexed once per layer and sorted by x. On large
-    # sheets (G02) every fragment pair scanned every label, repeatedly for the
-    # same fragment: 174 of 197 profiled seconds. The bisect window is only a
-    # conservative prefilter; each label still passes the original test.
-    label_index = {}
-
-    def labels_for_layer(layer):
-        key = str(layer).casefold()
-        cached = label_index.get(key)
-        if cached is None:
-            rows = []
-            for item in kaynak_kiris_etiketleri or ():
-                if str(item.get("layer", "")).casefold() != key:
-                    continue
-                point, identity = item.get("wcs"), item.get("identity")
-                if not point or not identity:
-                    continue
-                rows.append((
-                    point[0], point[1], str(identity).casefold(),
-                    max(0.0, float(item.get("height", 0.0) or 0.0)),
-                    float(item.get("section_width_ham", 0.0) or 0.0),
-                ))
-            rows.sort(key=lambda row: row[0])
-            cached = (
-                rows, [row[0] for row in rows],
-                max((row[3] for row in rows), default=0.0),
-                max((row[4] for row in rows), default=0.0),
-            )
-            label_index[key] = cached
-        return cached
-
-    def labels_near(rows, xs, p, q, envelope):
-        margin = envelope * 1.01 + 1e-9 * max(1.0, abs(p[0]), abs(q[0]), abs(p[1]), abs(q[1]))
-        x0, x1 = min(p[0], q[0]) - margin, max(p[0], q[0]) + margin
-        y0, y1 = min(p[1], q[1]) - margin, max(p[1], q[1]) + margin
-        for row in rows[bisect_left(xs, x0):bisect_right(xs, x1)]:
-            if y0 <= row[1] <= y1:
-                yield row
-
-    local_id_cache = {}
-
-    def ayri_kiris_etiketi_olan_parcalar(first_index, second_index):
-        """Do not bridge a T-gap when each span carries a distinct local beam ID.
-
-        This is a conservative split cue: it prevents one boundary rail from
-        joining two separately labelled members. It never creates a beam or
-        upgrades an otherwise uncertain candidate.
-        """
-        labels = kaynak_kiris_etiketleri or ()
-        if not labels or not cizgi_katmanlari:
-            return False
-
-        def local_ids(group_index):
-            p, q, _ = groups[group_index]
-            layer_index = groups[group_index][2][0]
-            layer = (cizgi_katmanlari[layer_index]
-                     if layer_index < len(cizgi_katmanlari) else "")
-            key = ("id", tuple(p), tuple(q), str(layer).casefold())
-            if key in local_id_cache:
-                return local_id_cache[key]
-            u, length = geometry(p, q)
-            if u is None:
-                return set()
-            rows, xs, max_height, _ = labels_for_layer(layer)
-            ids = set()
-            for x, y, identity, height, _ in labels_near(rows, xs, p, q, 2 * max(max_height, tol)):
-                dx, dy = x - p[0], y - p[1]
-                station = dx * u[0] + dy * u[1]
-                perpendicular = abs(dx * -u[1] + dy * u[0])
-                # Use the text's own height as the association envelope. A
-                # beam-width-sized search would attach labels from crossing
-                # or adjacent members to unrelated boundary fragments.
-                if (-height <= station <= length + height
-                        and perpendicular <= max(height, tol)):
-                    ids.add(identity)
-            local_id_cache[key] = ids
-            return ids
-
-        first_ids, second_ids = local_ids(first_index), local_ids(second_index)
-        same_label_pair = bool(first_ids and first_ids == second_ids)
-        # If one unique source beam identity independently touches both
-        # interrupted spans, retain them as separate geometric segments.
-        # The common label is useful for a later segment relation, but it is
-        # not evidence that the CAD boundary fragments themselves should be
-        # collapsed into one line (notably at T-junctions where stations and
-        # span lengths differ).
-        # At a beam-to-beam T joint, one boundary can be interrupted by the
-        # crossing member while the opposite boundary overlaps. A K/KZ label
-        # with a written section width may still sit between both spans, too
-        # far from one rail for text-height-only anchoring. Use that stated
-        # section width solely to preserve the source fragments as separate
-        # segments; it does not match the label or establish a physical beam.
-        def local_section_ids(group_index):
-            p, q, _ = groups[group_index]
-            u, length = geometry(p, q)
-            if u is None:
-                return set()
-            layer_index = groups[group_index][2][0]
-            layer = (cizgi_katmanlari[layer_index]
-                     if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
-            key = ("kesit", tuple(p), tuple(q), str(layer).casefold())
-            if key in local_id_cache:
-                return local_id_cache[key]
-            rows, xs, _, max_reach = labels_for_layer(layer)
-            identities = set()
-            for x, y, identity, _, reach in labels_near(rows, xs, p, q, 2 * max(max_reach, 0.0)):
-                if reach <= 0:
-                    continue
-                dx, dy = x-p[0], y-p[1]
-                station = dx*u[0] + dy*u[1]
-                lateral = abs(dx*-u[1] + dy*u[0])
-                if -reach <= station <= length+reach and lateral <= reach:
-                    identities.add(identity)
-            local_id_cache[key] = identities
-            return identities
-
-        first_section_ids = local_section_ids(first_index)
-        second_section_ids = local_section_ids(second_index)
-        if first_section_ids and first_section_ids == second_section_ids:
-            return True
-        if first_ids and second_ids and first_ids.isdisjoint(second_ids):
-            return True
-
-        # A beam label commonly sits between the two boundary rails. If each
-        # interrupted rail has its own coextensive parallel companion and the
-        # companions carry different local beam IDs, the rail fragments are
-        # separate members even when perpendicular T-joint lines touch only
-        # one side. Require a unique companion on both spans; ambiguous CAD
-        # layouts remain available for manual review.
-        def local_peer_groups(group_index):
-            p, q, _ = groups[group_index]
-            u, length = geometry(p, q)
-            if u is None:
-                return []
-            midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-            cell = max(ayar.kiris_en_max, tol, 1e-12)
-            cx, cy = math.floor((midpoint[0] - origin_x) / cell), math.floor((midpoint[1] - origin_y) / cell)
-            nearby = set()
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    nearby.update(peer_midpoint_grid.get((gx, gy), ()))
-            layer_index = groups[group_index][2][0]
-            layer = (cizgi_katmanlari[layer_index]
-                     if cizgi_katmanlari and layer_index < len(cizgi_katmanlari) else "")
-            peers = []
-            for other in nearby:
-                if other == group_index:
-                    continue
-                other_layer_index = groups[other][2][0]
-                other_layer = (cizgi_katmanlari[other_layer_index]
-                               if cizgi_katmanlari and other_layer_index < len(cizgi_katmanlari) else "")
-                if not layer or layer.casefold() != other_layer.casefold():
-                    continue
-                rel = relation(groups[group_index], groups[other])
-                if rel is None:
-                    continue
-                peer_u, la, lb, offset, lo, hi = rel
-                if (abs(peer_u[0] * u[1] - peer_u[1] * u[0]) > math.sin(math.radians(.25))
-                        or not en_min <= abs(offset) <= en_max):
-                    continue
-                overlap = min(la, hi) - max(0.0, lo)
-                if overlap >= .8 * max(la, lb):
-                    peers.append(other)
-            return peers
-
-        # A common source label keeps separately pairable beam spans apart
-        # (for example, both sides of a beam-to-beam T joint). If neither
-        # fragment has its own parallel rail, the label alone is not enough
-        # to reject a boundary continuation; transverse topology must still
-        # independently support it in t_birlesiminde_sinir_devami().
-        if same_label_pair and (local_peer_groups(first_index) or local_peer_groups(second_index)):
-            return True
-
-        first_peers, second_peers = local_peer_groups(first_index), local_peer_groups(second_index)
-        if len(first_peers) != 1 or len(second_peers) != 1 or first_peers[0] == second_peers[0]:
-            return False
-        peer_first_ids, peer_second_ids = local_ids(first_peers[0]), local_ids(second_peers[0])
-        return bool(peer_first_ids and peer_second_ids and peer_first_ids.isdisjoint(peer_second_ids))
-
-    witness_grid_state = {}
-
-    def witness_groups_near(point, reach):
-        """Indices of groups whose bounding box comes within reach of point."""
-        if witness_grid_state.get("groups") is not groups:
-            witness_grid_state.clear()
-            cell = max(4.0 * ayar.kiris_en_max, 4.0 * tol, 1e-12)
-            grid, wide, boxes = {}, [], []
-            for index, (a, b, _) in enumerate(groups):
-                box = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
-                boxes.append(box)
-                if not all(math.isfinite(value / cell) for value in box):
-                    wide.append(index)
-                    continue
-                gx0, gy0 = math.floor(box[0] / cell), math.floor(box[1] / cell)
-                gx1, gy1 = math.floor(box[2] / cell), math.floor(box[3] / cell)
-                if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
-                    wide.append(index)
-                    continue
-                for gx in range(gx0, gx1 + 1):
-                    for gy in range(gy0, gy1 + 1):
-                        grid.setdefault((gx, gy), []).append(index)
-            witness_grid_state.update(groups=groups, cell=cell, grid=grid, wide=wide, boxes=boxes)
-        cell, grid, boxes = witness_grid_state["cell"], witness_grid_state["grid"], witness_grid_state["boxes"]
-        margin = reach + 1e-9 * max(abs(point[0]), abs(point[1]), 1.0)
-        x0, y0, x1, y1 = point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
-        found = set(witness_grid_state["wide"])
-        # A query spanning many cells (huge coordinates) or a non-finite one
-        # scans all boxes; the box test below gives the same answer.
-        if not all(math.isfinite(value / cell) for value in (x0, y0, x1, y1)) or (
-                (math.floor(x1 / cell) - math.floor(x0 / cell) + 1)
-                * (math.floor(y1 / cell) - math.floor(y0 / cell) + 1) > 4096):
-            found = set(range(len(boxes)))
-        else:
-            for gx in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
-                for gy in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1):
-                    found.update(grid.get((gx, gy), ()))
-        return sorted(index for index in found
-                      if boxes[index][0] <= x1 and boxes[index][2] >= x0
-                      and boxes[index][1] <= y1 and boxes[index][3] >= y0)
-
-    def section_supported_fragment_continuation(first_index, second_index):
-        """Join a short collinear interruption only when a labelled rail pair proves it.
-
-        This is deliberately stricter than a generic distance merge: the two
-        fragments must lie on one boundary, a second parallel source rail must
-        cover their combined span at a legal section width, and one local
-        section label must agree with that width and corridor.
-        """
-        if not (kaynak_kiris_etiketleri and cizgi_katmanlari):
-            return False
-        first, second = groups[first_index], groups[second_index]
-        first_layer_index, second_layer_index = first[2][0], second[2][0]
-        first_layer = cizgi_katmanlari[first_layer_index]
-        if not first_layer or first_layer.casefold() != cizgi_katmanlari[second_layer_index].casefold():
-            return False
-        rel_fragments = relation(first, second, allow_fragment_direction_tolerance=True)
-        if rel_fragments is None:
-            return False
-        u, first_length, _, offset, lo, hi = rel_fragments
-        if abs(offset) > tol:
-            return False
-        gap = max(lo - first_length, -hi, 0.0)
-        overlap = min(first_length, hi) - max(0.0, lo)
-        if not tol < gap <= en_max or overlap > tol:
-            return False
-
-        p = first[0]
-        normal = (-u[1], u[0])
-        fragment_stations = [
-            (point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-            for group in (first, second) for point in group[:2]
-        ]
-        span_low, span_high = min(fragment_stations), max(fragment_stations)
-        span_length = span_high - span_low
-        if span_length <= tol:
-            return False
-
-        witnesses = set()
-        # Every call scanned every group (G02: 64 764 calls, 55 s). A witness
-        # covers the span to within tol and both of its endpoints lie within
-        # kiris_en_max + tol / 2 of the fragment line, so it passes within
-        # kiris_en_max + 2 * tol of the span's first point. Only groups whose
-        # box reaches that neighbourhood are tested; the exact tests below
-        # are unchanged and the witness count does not depend on order.
-        start_point = (p[0] + u[0] * span_low, p[1] + u[1] * span_low)
-        for other_index in witness_groups_near(start_point, ayar.kiris_en_max + 3 * tol):
-            other = groups[other_index]
-            if other_index in (first_index, second_index):
-                continue
-            other_layer_index = other[2][0]
-            if (other_layer_index >= len(cizgi_katmanlari)
-                    or cizgi_katmanlari[other_layer_index].casefold() != first_layer.casefold()):
-                continue
-            first_rel = relation(first, other, allow_fragment_direction_tolerance=True)
-            second_rel = relation(second, other, allow_fragment_direction_tolerance=True)
-            if first_rel is None or second_rel is None:
-                continue
-            if not (en_min <= abs(first_rel[3]) <= en_max
-                    and en_min <= abs(second_rel[3]) <= en_max
-                    and abs(abs(first_rel[3]) - abs(second_rel[3])) <= tol):
-                continue
-            other_u, other_length = geometry(other[0], other[1])
-            if other_u is None:
-                continue
-            other_stations = [
-                (point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-                for point in other[:2]
-            ]
-            other_low, other_high = min(other_stations), max(other_stations)
-            covered = max(0.0, min(span_high, other_high) - max(span_low, other_low))
-            if covered < span_length - tol:
-                continue
-
-            # Test the label against the complete fragment envelope, not each
-            # short fragment separately. Text may sit beside the beam end that
-            # caused the CAD boundary to be broken.
-            width = (abs(first_rel[3]) + abs(second_rel[3])) / 2.0
-            identities = set()
-            # The label may sit anywhere along the witness rail, which spans
-            # the whole member: a ribbed slab breaks one boundary at every
-            # rib (P001), so most gaps lie far from the label. The rail must
-            # still carry exactly one section identity, so a rail running
-            # through two labelled members never bridges a gap. The text body
-            # centre is tried as well as the baseline insertion point.
-            rail_low, rail_high = min(span_low, other_low), max(span_high, other_high)
-            for label in kaynak_kiris_etiketleri:
-                if str(label.get("layer", "")).casefold() != first_layer.casefold():
-                    continue
-                try:
-                    anchors = [tuple(float(value) for value in label.get("wcs", ()))]
-                    if label.get("wcs_orta") is not None:
-                        anchors.append(tuple(float(value) for value in label["wcs_orta"]))
-                    dimensions = label.get("section_dimensions_ham") or (
-                        label.get("section_width_ham", 0.0),
-                    )
-                    section_widths = [float(value) for value in dimensions if value is not None]
-                    height = max(0.0, float(label.get("height", 0.0) or 0.0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if (not section_widths
-                        or min(abs(section_width - width) for section_width in section_widths) > tol):
-                    continue
-                corridor = max(height / 2.0, tol)
-                for point in anchors:
-                    if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]):
-                        continue
-                    delta = (point[0] - p[0], point[1] - p[1])
-                    station = delta[0] * u[0] + delta[1] * u[1]
-                    lateral = delta[0] * normal[0] + delta[1] * normal[1]
-                    if (rail_low - width <= station <= rail_high + width
-                            and abs(lateral - first_rel[3] / 2.0) <= corridor):
-                        identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-                        break
-            if len(identities) == 1:
-                witnesses.add(other_index)
-        return len(witnesses) == 1
-
-    # The gap search is spatially bounded by the largest admissible physical
-    # beam width. Exact angle, offset and topology checks above decide merges.
-    gap_cell = max(ayar.kiris_en_max, tol, 1e-12)
-    gap_grid = {}
-    peer_midpoint_grid = {}
-    for index, (p, q, _) in enumerate(groups):
-        midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-        cell = max(ayar.kiris_en_max, tol, 1e-12)
-        midpoint_cell = (math.floor((midpoint[0] - origin_x) / cell),
-                         math.floor((midpoint[1] - origin_y) / cell))
-        peer_midpoint_grid.setdefault(midpoint_cell, []).append(index)
-        for endpoint_index, point in enumerate((p, q)):
-            cell = (math.floor((point[0] - origin_x) / gap_cell),
-                    math.floor((point[1] - origin_y) / gap_cell))
-            gap_grid.setdefault(cell, []).append((index, endpoint_index))
-    gap_candidates = set()
-    for index, (p, q, _) in enumerate(groups):
-        for point in (p, q):
-            cx = math.floor((point[0] - origin_x) / gap_cell)
-            cy = math.floor((point[1] - origin_y) / gap_cell)
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    for other, _ in gap_grid.get((gx, gy), ()):
-                        if other > index:
-                            gap_candidates.add((index, other))
-    for candidate_index, (i, j) in enumerate(sorted(gap_candidates)):
-        if candidate_index % 128 == 0:
-            check_cancel()
-        if (find(i) != find(j)
-                and not ayri_kiris_etiketi_olan_parcalar(i, j)
-                and (t_birlesiminde_sinir_devami(i, j)
-                     or section_supported_fragment_continuation(i, j))):
-            union(i, j)
-
-    # A gap bridged above may hold another collinear piece of the same
-    # boundary: at a ribbed slab the T-joint rule joins every second pocket
-    # end across the rib walls, leaving the ones between as a second,
-    # interleaved chain (P001 KB11). A same-layer piece on the bridged line
-    # and inside its span is part of that boundary (docs §40).
-    bridged = {}
-    for index in range(len(groups)):
-        bridged.setdefault(find(index), []).append(index)
-    midpoint_cell = max(ayar.kiris_en_max, tol, 1e-12)
-    for members in [m for m in bridged.values() if len(m) > 1]:
-        first = groups[members[0]]
-        u, _ = geometry(first[0], first[1])
-        if u is None or not cizgi_katmanlari:
-            continue
-        layer = cizgi_katmanlari[first[2][0]]
-        if not layer:
-            continue
-        p = first[0]
-        stations = [(point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1]
-                    for index in members for point in groups[index][:2]]
-        low, high = min(stations), max(stations)
-        root = find(members[0])
-        steps = max(1, int((high - low) / midpoint_cell) + 1)
-        seen = set()
-        for step in range(steps + 1):
-            station = low + (high - low) * step / steps
-            point = (p[0] + u[0] * station, p[1] + u[1] * station)
-            cx = math.floor((point[0] - origin_x) / midpoint_cell)
-            cy = math.floor((point[1] - origin_y) / midpoint_cell)
-            for gx in range(cx - 1, cx + 2):
-                for gy in range(cy - 1, cy + 2):
-                    for other in peer_midpoint_grid.get((gx, gy), ()):
-                        if other in seen or find(other) == root:
-                            continue
-                        seen.add(other)
-                        if cizgi_katmanlari[groups[other][2][0]].casefold() != layer.casefold():
-                            continue
-                        rel = relation(first, groups[other])
-                        if rel is None or abs(rel[3]) > tol:
-                            continue
-                        if rel[4] >= low - tol and rel[5] <= high + tol:
-                            union(members[0], other)
-                            root = find(members[0])
-
-    # Overlapping rails are found through the beam-width endpoint grid too:
-    # at a T joint the rail opposite the crossing member is often drawn as
-    # two LINEs that overlap by the crossing width, so their endpoints are a
-    # beam width apart rather than coincident (P047). The exact tests below
-    # still decide; for touching or gapped pairs nothing changes because they
-    # require gap <= tol, which the tolerance grid already found.
-    for candidate_index, (i, j) in enumerate(sorted(candidate_pairs | gap_candidates)):
-        if candidate_index % 128 == 0:
-            check_cancel()
-        rel = relation(groups[i], groups[j])
-        if rel is None:
-            continue
-        u, la, _, d, lo, hi = rel
-        gap = max(lo - la, -hi, 0)
-        overlap = min(la, hi) - max(0, lo)
-        if overlap > tol:
-            # Some CAD exports keep a short boundary fragment on top of a
-            # longer source LINE. It is a duplicate *boundary observation*,
-            # not a second beam rail. Consolidate only a nearly coincident,
-            # same-layer overlap with a shared endpoint; retain every source
-            # handle. A section label on each span can still keep genuinely
-            # separate members apart. Cross-layer geometry is deliberately
-            # excluded here; layer agreement alone is not beam evidence.
-            first_sources, second_sources = groups[i][2], groups[j][2]
-            first_layer = (cizgi_katmanlari[first_sources[0]]
-                           if cizgi_katmanlari and first_sources else "")
-            second_layer = (cizgi_katmanlari[second_sources[0]]
-                            if cizgi_katmanlari and second_sources else "")
-            duplicate_tolerance = max(tol * 0.1, 1e-12)
-            if first_layer and first_layer.casefold() == second_layer.casefold():
-                p, q, _ = groups[i]
-                r, s, _ = groups[j]
-                length_a = math.dist(p, q)
-                length_b = math.dist(r, s)
-                if length_a > 0 and length_b > 0:
-                    # ``direction`` is a unit vector from geometry(); its
-                    # cross product with the point delta already has length
-                    # units and is the perpendicular distance. Dividing by
-                    # the segment length again collapses distances for long
-                    # lines and can merge the beam's opposite rails.
-                    point_line_distance = lambda point, start, direction: abs(
-                        (point[0] - start[0]) * direction[1]
-                        - (point[1] - start[1]) * direction[0]
-                    )
-                    coincident = max(
-                        point_line_distance(r, p, u),
-                        point_line_distance(s, p, u),
-                        point_line_distance(p, r, geometry(r, s)[0]),
-                        point_line_distance(q, r, geometry(r, s)[0]),
-                    ) <= duplicate_tolerance
-                    shared_endpoint = min(
-                        math.dist(a, b) for a in (p, q) for b in (r, s)
-                    ) <= duplicate_tolerance
-                    # Coincident rails overlapping by at most one beam width
-                    # without a shared endpoint are the far rail of a T
-                    # joint, split where the crossing member frames in. A
-                    # longer partial overlap stays as it was: two separate
-                    # observations that need other evidence.
-                    joint_overlap = (
-                        not shared_endpoint
-                        and overlap <= ayar.kiris_en_max + tol
-                        and overlap < min(length_a, length_b) - tol
-                    )
-                    if (coincident and (shared_endpoint or joint_overlap)
-                            and not ayri_kiris_etiketi_olan_parcalar(i, j)):
-                        union(i, j)
-            continue
-        if abs(d) > tol or gap > tol:
-            continue
-        joint = groups[i][1] if lo >= la - tol else groups[i][0]
-        if any(math.dist(joint, c) <= ayar.kiris_en_max / 2 + tol for c in merkezler):
-            continue
-        union(i, j)
-
-    components = {}
-    for index in range(len(groups)):
-        if index % 128 == 0:
-            check_cancel()
-        components.setdefault(find(index), []).append(index)
-    merged_groups = []
-    for members in components.values():
-        members.sort()
-        first = groups[members[0]]
-        u, _ = geometry(first[0], first[1])
-        if u is None:
-            merged_groups.append(first)
-            continue
-        p = first[0]
-        stations = [((point[0] - p[0]) * u[0] + (point[1] - p[1]) * u[1])
-                    for index in members for point in groups[index][:2]]
-        low, high = min(stations), max(stations)
-        sources = [source for index in members for source in groups[index][2]]
-        merged_groups.append(((p[0] + low * u[0], p[1] + low * u[1]),
-                             (p[0] + high * u[0], p[1] + high * u[1]), sources))
-    groups = merged_groups
-    if _olcum is not None:
-        _olcum["parca_birlestirme_s"] = time.perf_counter() - merge_started
-        pair_started = time.perf_counter()
-    options=[[] for _ in groups]
-    pair_edges={}
-
-    def t_birlesim_kapagi_destekli(cap, layer, candidate_handles):
-        """Accept an asymmetric beam end only on two distinct joint boundaries."""
-        witnesses = set()
-        lines = destek_cizgileri or ()
-        # A witness needs cap[0] on one line and cap[1] on the other (within
-        # tol along and across), so only lines within sqrt(2)*tol of a cap
-        # point can take part. Checking all line pairs was O(N^2) per call
-        # (13.5 s each on G02); the exact tests below are unchanged.
-        margin = 1.5 * tol + 1e-9 * max(1.0, *(abs(c) for point in cap for c in point))
-
-        def near_cap(start, end):
-            vx, vy = end[0]-start[0], end[1]-start[1]
-            length2 = vx*vx + vy*vy
-            for point in cap:
-                px, py = point[0]-start[0], point[1]-start[1]
-                t = 0.0 if length2 <= 0 else max(0.0, min(1.0, (px*vx + py*vy) / length2))
-                if math.hypot(px - t*vx, py - t*vy) <= margin:
-                    return True
-            return False
-
-        nearby = [index for index in _kapak_yakini_on_elemesi(lines, cap, margin)
-                  if near_cap(lines[index][0], lines[index][1])]
-        for position, first_index in enumerate(nearby):
-            first = lines[first_index]
-            a, b, first_handle, first_layer = first
-            if first_layer.casefold() != layer.casefold() or first_handle in candidate_handles:
-                continue
-            first_vector = (b[0]-a[0], b[1]-a[1])
-            first_length = math.hypot(*first_vector)
-            if first_length <= tol:
-                continue
-            first_unit = (first_vector[0]/first_length, first_vector[1]/first_length)
-            first_normal = (-first_unit[1], first_unit[0])
-            for second in (lines[index] for index in nearby[position+1:]):
-                c, d, second_handle, second_layer = second
-                if (second_layer.casefold() != layer.casefold()
-                        or second_handle in candidate_handles or first_handle == second_handle):
-                    continue
-                second_vector = (d[0]-c[0], d[1]-c[1])
-                second_length = math.hypot(*second_vector)
-                if second_length <= tol:
-                    continue
-                second_unit = (second_vector[0]/second_length, second_vector[1]/second_length)
-                if abs(first_unit[0]*second_unit[0] + first_unit[1]*second_unit[1]) < math.cos(math.radians(.25)):
-                    continue
-                # Align endpoint correspondence before comparing the two
-                # boundary spacings. DXF LINE direction is arbitrary; a
-                # reversed host segment must not invalidate the same T joint.
-                if first_unit[0]*second_unit[0] + first_unit[1]*second_unit[1] < 0:
-                    c, d = d, c
-                    second_vector = (d[0]-c[0], d[1]-c[1])
-                    second_unit = (-second_unit[0], -second_unit[1])
-                spacing = abs((c[0]-a[0])*first_normal[0] + (c[1]-a[1])*first_normal[1])
-                endpoint_spacing = abs((d[0]-b[0])*first_normal[0] + (d[1]-b[1])*first_normal[1])
-                if (not en_min <= spacing <= en_max
-                        or abs(spacing-endpoint_spacing) > tol):
-                    continue
-                host_vector = second_vector
-                host_length2 = host_vector[0]**2 + host_vector[1]**2
-                if host_length2 <= tol*tol:
-                    continue
-                def on_segment(point, start, end, vector, length2):
-                    rel = (point[0]-start[0], point[1]-start[1])
-                    station = (rel[0]*vector[0] + rel[1]*vector[1]) / length2
-                    projection = (start[0]+station*vector[0], start[1]+station*vector[1])
-                    return (-tol <= station*math.sqrt(length2) <= math.sqrt(length2)+tol
-                            and math.dist(point, projection) <= tol)
-                first_hit = all(on_segment(point, a, b, first_vector, first_length**2) for point in cap)
-                second_hit = all(on_segment(point, c, d, host_vector, host_length2) for point in cap)
-                split_hit = (
-                    on_segment(cap[0], a, b, first_vector, first_length**2)
-                    and on_segment(cap[1], c, d, host_vector, host_length2)
-                ) or (
-                    on_segment(cap[1], a, b, first_vector, first_length**2)
-                    and on_segment(cap[0], c, d, host_vector, host_length2)
-                )
-                if split_hit and not (first_hit or second_hit):
-                    witnesses.add(tuple(sorted((first_handle, second_handle))))
-        return len(witnesses) == 1
-
-    def cap_tek_kolonla_geometrik_destekli(cap):
-        """A cap whose two boundary endpoints lie at one detected column."""
-        radius = ayar.kiris_en_max / 2 + tol
-        matches = {
-            tuple(center) for center in merkezler
-            if max(math.dist(cap[0], center), math.dist(cap[1], center)) <= radius
-        }
-        return len(matches) == 1
-
-    def candidate_group_pairs():
-        """Angle/normal-offset broad phase; exact relation tests remain authoritative."""
-        angle_step = math.radians(0.25)
-        angle_bins = max(1, math.ceil(math.pi / angle_step))
-        offset_step = max(ayar.kiris_en_max + 2 * tol, 1e-9)
-        buckets = {}
-        for index, (p, q, _) in enumerate(groups):
-            u, length = geometry(p, q)
-            if u is None or length <= 0:
-                continue
-            angle = math.atan2(u[1], u[0]) % math.pi
-            angle_bin = min(angle_bins - 1, int(angle / angle_step))
-            normal = (-u[1], u[0])
-            midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-            # The normal is sign-ambiguous because a CAD line is unoriented.
-            # Absolute projection gives both endpoint orders the same bucket
-            # without a tolerance that can flip at near-horizontal/vertical
-            # slopes. Exact signed distance is still checked by relation().
-            offset = abs(midpoint[0] * normal[0] + midpoint[1] * normal[1])
-            offset_bin = math.floor(offset / offset_step)
-            # Keep the established ±0.25° neighborhood for ordinary lines.
-            # Fragment groups may inspect a wider broad-phase band, but they
-            # still need the endpoint-tolerance angular test, section spacing,
-            # overlap and label evidence before they can pair.
-            for angle_neighbor in {(angle_bin + delta) % angle_bins for delta in range(-4, 5)}:
-                for offset_neighbor in range(offset_bin - 2, offset_bin + 3):
-                    for other in buckets.get((angle_neighbor, offset_neighbor), ()):
-                        angle_distance = abs(angle_neighbor - angle_bin)
-                        angle_distance = min(angle_distance, angle_bins - angle_distance)
-                        if (angle_distance > 1
-                                and len(groups[other][2]) == 1
-                                and len(groups[index][2]) == 1):
-                            continue
-                        yield other, index
-            buckets.setdefault((angle_bin, offset_bin), []).append(index)
-
-    def section_label_supports_partial_span(i, j, rel):
-        """Return true for a contained, width-labelled boundary interruption."""
-        u, la, lb, signed_width, lo, hi = rel
-        width = abs(signed_width)
-        overlap = min(la, hi) - max(0.0, lo)
-        if (not en_min <= width <= en_max
-                or overlap < min(la, lb) - tol or not cizgi_katmanlari):
-            return False
-        first_source, second_source = groups[i][2][0], groups[j][2][0]
-        layer = cizgi_katmanlari[first_source]
-        if cizgi_katmanlari[second_source].casefold() != layer.casefold():
-            return False
-        p, normal = groups[i][0], (-u[1], u[0])
-        run_start, run_end = max(0.0, lo), min(la, hi)
-        identities = set()
-        for label in kaynak_kiris_etiketleri or ():
-            if str(label.get("layer", "")).casefold() != layer.casefold():
-                continue
-            try:
-                point = tuple(float(value) for value in label.get("wcs", ()))
-                dimensions = label.get("section_dimensions_ham") or (
-                    label.get("section_width_ham", 0.0),
-                )
-                widths = [float(value) for value in dimensions if value is not None]
-                height = max(0.0, float(label.get("height", 0.0) or 0.0))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if (len(point) < 2 or not all(math.isfinite(value) for value in point[:2])
-                    or not widths or min(abs(value - width) for value in widths) > tol):
-                continue
-            dx, dy = point[0] - p[0], point[1] - p[1]
-            station = dx * u[0] + dy * u[1]
-            lateral = dx * normal[0] + dy * normal[1]
-            if (run_start - width <= station <= run_end + width
-                    and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
-                identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-        return len(identities) == 1
-
-    for candidate_index, (i, j) in enumerate(candidate_group_pairs()):
-        if candidate_index % 128 == 0:
-            check_cancel()
-        fragmented_pair = len(groups[i][2]) > 1 or len(groups[j][2]) > 1
-        rel = relation(groups[i], groups[j], allow_fragment_direction_tolerance=fragmented_pair)
-        if rel is None:
-            continue
-        other_u, _ = geometry(groups[j][0], groups[j][1])
-        if (fragmented_pair and other_u is not None
-                and abs(rel[0][0] * other_u[1] - rel[0][1] * other_u[0])
-                    > math.sin(math.radians(0.25))
-                and not section_label_supports_partial_span(i, j, rel)):
-            continue
-        u,la,lb,d,lo,hi=rel; width=abs(d)
-        overlap=min(la,hi)-max(0,lo)
-        if width > en_max:
-            continue
-        if width < en_min and not label_supports_width(i, j, rel, width):
-            continue
-        cap_limit=max(width,tol*2)
-        # Rails whose ends are staggered by exactly the beam width sit on the
-        # "<=" boundary; float noise (4e-14 relative on K100) decided the pair
-        # only after scaling the drawing x10. Same relative band as eksen_uzat.
-        coordinate_scale = max(abs(c) for point in (*groups[i][:2], *groups[j][:2]) for c in point)
-        cap_limit += cap_limit * 1e-4 + math.ulp(coordinate_scale) * 64
-        cap_offsets=(abs(lo), abs(hi-la))
-        if max(cap_offsets)>cap_limit:
-            if min(cap_offsets)>cap_limit:
-                continue
-            p,q,_=groups[i]; r,s,_=groups[j]
-            tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-            ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-            low,high=(r,s) if tr<=ts else (s,r)
-            caps=((p,low),(q,high))
-            mismatched=0 if cap_offsets[0]>cap_limit else 1
-            layer = (cizgi_katmanlari[groups[i][2][0]]
-                     if cizgi_katmanlari and groups[i][2][0] < len(cizgi_katmanlari) else "")
-            candidate_handles = {
-                handle for index in groups[i][2] + groups[j][2]
-                for handle in handles[index] if handle
-            }
-            section_cap = section_label_supports_partial_span(i, j, rel)
-            if not (t_birlesim_kapagi_destekli(caps[mismatched], layer, candidate_handles)
-                    or cap_tek_kolonla_geometrik_destekli(caps[mismatched])
-                    or section_cap):
-                continue
-        ratio=overlap/max(la,lb)
-        # The exception handles unequal boundary lengths, not partial
-        # overlaps: the shorter boundary must be contained within tolerance.
-        if ratio<.8 and overlap<min(la,lb)-tol: continue
-        pair_edges[(i,j)]=(rel,ratio)
-
-    # A local section note may resolve a competing rail assignment at any
-    # otherwise admissible beam width, but only when the note matches the
-    # measured spacing and its anchor lies inside that strip. This evidence
-    # cannot override a second equally supported edge or validate a physical
-    # beam/scale.
-    section_supported_edges = {
-        edge for edge, (rel, _) in pair_edges.items()
-        if label_supports_width(edge[0], edge[1], rel, abs(rel[3]))
-    }
-
-    parsed_fragment_labels = {}
-
-    def section_supports_contained_fragment_pair(i, j, rel):
-        """A unique dimensioned tag may support unequal, partially broken rails.
-
-        The shorter rail must be fully contained in the longer rail's projected
-        span. The section note must match the rail separation and lie within
-        one section width of the overlap corridor. This recovers interrupted
-        inclined boundaries without accepting arbitrary short parallel lines.
-        """
-        u, la, lb, signed_width, lo, hi = rel
-        width = abs(signed_width)
-        overlap = min(la, hi) - max(0.0, lo)
-        if (not en_min <= width <= en_max
-                or overlap < min(la, lb) - tol):
-            return False
-        if not cizgi_katmanlari:
-            return False
-        first_source = groups[i][2][0]
-        second_source = groups[j][2][0]
-        if cizgi_katmanlari[first_source].casefold() != cizgi_katmanlari[second_source].casefold():
-            return False
-        layer = cizgi_katmanlari[first_source]
-        p = groups[i][0]
-        normal = (-u[1], u[0])
-        run_start, run_end = max(0.0, lo), min(la, hi)
-        identities = set()
-        # Label fields depend on the label only: parsed once, grouped by layer.
-        if not parsed_fragment_labels:
-            for label in kaynak_kiris_etiketleri or ():
-                layer_key = str(label.get("layer", "")).casefold()
-                try:
-                    point = tuple(float(value) for value in label.get("wcs", ()))
-                    dimensions = label.get("section_dimensions_ham") or (
-                        label.get("section_width_ham", 0.0),
-                    )
-                    section_widths = [float(value) for value in dimensions if value is not None]
-                    height = max(0.0, float(label.get("height", 0.0) or 0.0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                if len(point) < 2 or not all(math.isfinite(value) for value in point[:2]) or not section_widths:
-                    continue
-                parsed_fragment_labels.setdefault(layer_key, []).append((label, point, section_widths, height))
-            parsed_fragment_labels.setdefault(None, [])  # marks the cache as built
-        for label, point, section_widths, height in parsed_fragment_labels.get(layer.casefold(), ()):
-            if min(abs(value - width) for value in section_widths) > tol:
-                continue
-            delta = (point[0] - p[0], point[1] - p[1])
-            station = delta[0] * u[0] + delta[1] * u[1]
-            lateral = delta[0] * normal[0] + delta[1] * normal[1]
-            if (run_start - width <= station <= run_end + width
-                    and abs(lateral - signed_width / 2.0) <= max(height / 2.0, tol) + tol):
-                identities.add(str(label.get("identity") or label.get("handle") or "").casefold())
-        return len(identities) == 1
-
-    contained_section_supported_edges = {
-        edge for edge, (rel, _) in pair_edges.items()
-        if section_supports_contained_fragment_pair(edge[0], edge[1], rel)
-    }
-    section_supported_by_group = [[] for _ in groups]
-    for edge in section_supported_edges:
-        i, j = edge
-        section_supported_by_group[i].append(edge)
-        section_supported_by_group[j].append(edge)
-    preferred_section_edges = {
-        edge for edge in section_supported_edges
-        if (len(section_supported_by_group[edge[0]]) == 1
-            and len(section_supported_by_group[edge[1]]) == 1)
-    }
-    # Number of contained edges touching edge (a, b), by inclusion-exclusion
-    # over node degrees: touches(a) + touches(b) - touches(a and b). Same
-    # count as summing over all edges, without the edges x edges loop.
-    touching = defaultdict(int)
-    for candidate in contained_section_supported_edges:
-        for node in set(candidate):
-            touching[node] += 1
-    def touching_count(edge):
-        a, b = edge
-        if a == b:
-            return touching[a]
-        both = sum(1 for candidate in ((a, b), (b, a)) if candidate in contained_section_supported_edges)
-        return touching[a] + touching[b] - both
-    preferred_fragment_edges = {
-        edge for edge in contained_section_supported_edges
-        if touching_count(edge) == 1
-    }
-    preferred_section_edges |= preferred_fragment_edges
-    preferred_section_groups = {
-        index for edge in preferred_section_edges for index in edge
-    }
-    for (i, j), (rel, ratio) in pair_edges.items():
-        if ratio < .8 or i in preferred_section_groups or j in preferred_section_groups:
-            continue
-        options[i].append((j, rel));options[j].append((i, rel))
-    for i, j in preferred_section_edges:
-        rel, ratio = pair_edges[(i, j)]
-        if ratio >= .8 or (i, j) in preferred_fragment_edges:
-            options[i].append((j, rel));options[j].append((i, rel))
-
-    def endpoint_caps(i,j,rel):
-        u,la,_,_,_,_=rel
-        p,q,_=groups[i]; r,s,_=groups[j]
-        tr=(r[0]-p[0])*u[0]+(r[1]-p[1])*u[1]
-        ts=(s[0]-p[0])*u[0]+(s[1]-p[1])*u[1]
-        low,high=(r,s) if tr<=ts else (s,r)
-        return ((p,low),(q,high))
-
-    def supported_center(cap):
-        radius=ayar.kiris_en_max/2+tol
-        matches={tuple(c) for c in merkezler
-                 if max(math.dist(cap[0],c),math.dist(cap[1],c))<=radius}
-        return next(iter(matches)) if len(matches)==1 else None
-
-    def connected_caps(a,b):
-        return min(
-            max(math.dist(a[0],b[0]),math.dist(a[1],b[1])),
-            max(math.dist(a[0],b[1]),math.dist(a[1],b[0])),
-        ) <= tol
-
-    # Under-80 pairs are admitted only as a unique, reciprocal orthogonal
-    # connection between two endpoint caps independently supported by columns.
-    witnesses={key:set() for key in pair_edges}
-    # Spatial index of every edge's endpoint caps. connected_caps needs a
-    # point of the other cap within tol of far_cap[0], so only caps with a
-    # point in the 3x3 cells around it can connect (cell = tol). Caps with
-    # non-finite coordinates are always candidates, and a non-finite query
-    # scans every edge, as before. witnesses is a set: order is irrelevant.
-    all_caps={edge:endpoint_caps(edge[0],edge[1],rel) for edge,(rel,_) in pair_edges.items()}
-    cap_cell=tol if tol>0 and math.isfinite(tol) else None
-    cap_grid={}; cap_always=set()
-    for edge,edge_caps in all_caps.items():
-        for edge_cap in edge_caps:
-            for point in edge_cap:
-                if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
-                    cap_always.add(edge); continue
-                cap_grid.setdefault((math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)),set()).add(edge)
-    edge_order={edge:index for index,edge in enumerate(pair_edges)}
-
-    def cap_candidates(point):
-        if cap_cell is None or not (math.isfinite(point[0]) and math.isfinite(point[1])):
-            return pair_edges
-        cx,cy=math.floor(point[0]/cap_cell),math.floor(point[1]/cap_cell)
-        found=set(cap_always)
-        for gx in (cx-1,cx,cx+1):
-            for gy in (cy-1,cy,cy+1):
-                found|=cap_grid.get((gx,gy),set())
-        return sorted(found,key=edge_order.__getitem__)
-
-    for edge_index, (edge, (rel, _)) in enumerate(pair_edges.items()):
-        if edge_index % 64 == 0:
-            check_cancel()
-        i,j=edge; caps=all_caps[edge]; u=rel[0]
-        for cap_index,cap in enumerate(caps):
-            near_center=supported_center(cap)
-            if near_center is None: continue
-            far_cap=caps[1-cap_index]
-            for other in cap_candidates(far_cap[0]):
-                other_rel=pair_edges[other][0]
-                if other==edge or set(edge)&set(other): continue
-                k,l=other; v=other_rel[0]
-                if abs(u[0]*v[0]+u[1]*v[1])>math.sin(math.radians(.25)): continue
-                if abs(abs(rel[3])-abs(other_rel[3]))>tol: continue
-                other_caps=all_caps[other]
-                for other_cap_index,other_cap in enumerate(other_caps):
-                    if not connected_caps(far_cap,other_cap): continue
-                    far_center=supported_center(other_caps[1-other_cap_index])
-                    if far_center is None or math.dist(near_center,far_center)<=max(abs(rel[3]),abs(other_rel[3])):
-                        continue
-                    witnesses[edge].add((other,cap_index,other_cap_index,near_center,far_center))
-
-    for edge,(rel,ratio) in pair_edges.items():
-        if ratio>=.8 or len(witnesses[edge])!=1: continue
-        other,cap_index,other_cap_index,near_center,far_center=next(iter(witnesses[edge]))
-        reverse=witnesses.get(other,set())
-        reverse_witness=next(iter(reverse)) if len(reverse)==1 else None
-        if (reverse_witness is not None and reverse_witness[0]==edge
-                and reverse_witness[3]==far_center and reverse_witness[4]==near_center):
-            i,j=edge
-            options[i].append((j,rel));options[j].append((i,rel))
-    # A complete, equal-span boundary pair is stronger than partial-overlap
-    # alternatives that merely happen to fall inside the beam-width band.
-    # Keep this preference deliberately narrow: both endpoints must have one
-    # and only one fully coextensive partner. Competing equal-span pairs remain
-    # ambiguous, and partial pairs still use the reciprocal/support rules.
-    coextensive = {}
-    for edge, (rel, _) in pair_edges.items():
-        _, la, lb, _, lo, hi = rel
-        if (abs(la - lb) <= tol and abs(lo) <= tol
-                and abs(hi - la) <= tol):
-            coextensive[edge] = rel
-    coextensive_by_group = [[] for _ in groups]
-    for edge, rel in coextensive.items():
-        i, j = edge
-        coextensive_by_group[i].append((j, rel))
-        coextensive_by_group[j].append((i, rel))
-    preferred_pairs = []
-    for (i, j), rel in coextensive.items():
-        if (len(coextensive_by_group[i]) == 1
-                and len(coextensive_by_group[j]) == 1
-                and i not in preferred_section_groups
-                and j not in preferred_section_groups):
-            preferred_pairs.append((i, j, rel))
-
-    paired=set(); axes=[]; sources=[]; analysis_sources=[]
-    for i, j, rel in preferred_pairs:
-        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
-        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
-        sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
-        analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
-        paired.update((i,j))
-    for i, candidates in enumerate(options):
-        if i in paired:
-            continue
-        if len(candidates)!=1: continue
-        j,rel=candidates[0]
-        if j in paired or len(options[j])!=1: continue
-        u,la,lb,d,lo,hi=rel; p=groups[i][0]; n=(-u[1],u[0]); start=max(0,lo); end=min(la,hi)
-        axes.append(((p[0]+u[0]*start+n[0]*d/2,p[1]+u[1]*start+n[1]*d/2),(p[0]+u[0]*end+n[0]*d/2,p[1]+u[1]*end+n[1]*d/2)))
-        sources.append([h for k in groups[i][2]+groups[j][2] for h in handles[k]])
-        analysis_sources.append([h for k in groups[i][2]+groups[j][2] for h in analysis_handles[k]])
-        paired.update((i,j))
-    # A boundary shared by two beams in line (ribbed slab, P001 KB10/KB11) is
-    # one long rail with a partner per beam, but each group takes a single
-    # partner above. An unpaired group may still pair with the free part of
-    # such a rail when exactly one section label of the gap width sits in the
-    # strip between them and the rail's existing partners do not overlap it.
-    if kaynak_kiris_etiketleri and cizgi_katmanlari:
-        _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
-                           analysis_sources, relation, ayar, tol, cizgi_katmanlari,
-                           kaynak_kiris_etiketleri, witness_groups_near)
-    remaining=[g for i,g in enumerate(groups) if i not in paired]
-    if _olcum is not None:
-        _olcum["kirs_eslestirme_s"] = time.perf_counter() - pair_started
-        _olcum["geometrik_cift_adedi"] = len(axes)
-        _olcum["birlesmis_parca_grubu"] = len(groups)
-    return axes, sources, remaining, sum(len(groups[i][2]) for i in paired), analysis_sources
-
-
-def _shared_rail_pairs(groups, handles, analysis_handles, paired, axes, sources,
-                       analysis_sources, relation, ayar, tol, layers, labels, near):
-    """Pair an unpaired boundary with the free span of a shared rail (docs §40).
-
-    Narrow on purpose: same layer, parallel at a legal beam width, the group
-    lies on the rail for at least 80 % of its own length, the rail's existing
-    partners do not overlap that span, and exactly one section label whose
-    width matches sits in the strip between them. Exactly one such rail.
-    """
-    en_min, en_max = genislik_sinirlari(
-        ayar.kiris_en_min, ayar.kiris_en_max,
-        koordinat_buyuklugu(point for group in groups for point in group[:2]))
-
-    def layer_of(index):
-        k = groups[index][2][0]
-        return layers[k].casefold() if k < len(layers) and layers[k] else ""
-
-    def stations_on(rail, other):
-        rel = relation(groups[rail], groups[other], allow_fragment_direction_tolerance=True)
-        if rel is None:
-            return None
-        u, la, lb, d, lo, hi = rel
-        return rel, min(lo, hi), max(lo, hi)
-
-    # Existing partners per group, from the pairs already made.
-    partner_spans = {}
-    handle_group = {}
-    for index, group in enumerate(groups):
-        for k in group[2]:
-            for h in handles[k] if isinstance(handles[k], (list, tuple)) else (handles[k],):
-                handle_group[h] = index
-    for pair_sources in sources:
-        members = sorted({handle_group[h] for h in pair_sources if h in handle_group})
-        if len(members) == 2:
-            a, b = members
-            partner_spans.setdefault(a, []).append(b)
-            partner_spans.setdefault(b, []).append(a)
-
-    label_rows = []
-    for label in labels:
-        try:
-            anchors = [tuple(float(v) for v in label.get("wcs", ()))]
-            if label.get("wcs_orta") is not None:
-                anchors.append(tuple(float(v) for v in label["wcs_orta"]))
-            widths = [float(v) for v in (label.get("section_dimensions_ham")
-                                         or (label.get("section_width_ham", 0.0),)) if v]
-            height = max(0.0, float(label.get("height", 0.0) or 0.0))
-        except (TypeError, ValueError, OverflowError):
-            continue
-        if widths:
-            label_rows.append((str(label.get("layer", "")).casefold(), anchors, widths, height,
-                               str(label.get("label_identity") or label.get("identity")
-                                   or label.get("handle") or "").casefold()))
-    if not label_rows:
-        return
-
-    unpaired = [i for i in range(len(groups)) if i not in paired]
-    new_pairs = []
-    for g in unpaired:
-        layer = layer_of(g)
-        if not layer:
-            continue
-        found = []
-        a, b, _ = groups[g]
-        middle = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
-        # A rail covering 80 % of the group covers its middle, so it passes
-        # within one beam width of that point: only those groups are tried.
-        for r in near(middle, ayar.kiris_en_max + 3 * tol):
-            if r == g or layer_of(r) != layer:
-                continue
-            got = stations_on(r, g)
-            if got is None:
-                continue
-            rel, g_lo, g_hi = got
-            u, la, lb, d, lo, hi = rel
-            if not en_min <= abs(d) <= en_max:
-                continue
-            start, end = max(0.0, g_lo), min(la, g_hi)
-            if end - start < 0.8 * lb:
-                continue
-            blocked = False
-            for other in partner_spans.get(r, ()):
-                other_got = stations_on(r, other)
-                if other_got is None:
-                    continue
-                _, o_lo, o_hi = other_got
-                if min(end, o_hi) - max(start, o_lo) > tol:
-                    blocked = True
-                    break
-            if blocked:
-                continue
-            p = groups[r][0]
-            normal = (-u[1], u[0])
-            ids = set()
-            for lab_layer, anchors, widths, height, ident in label_rows:
-                if lab_layer != layer or min(abs(w - abs(d)) for w in widths) > tol:
-                    continue
-                for point in anchors:
-                    if len(point) < 2:
-                        continue
-                    dx, dy = point[0] - p[0], point[1] - p[1]
-                    station = dx * u[0] + dy * u[1]
-                    lateral = dx * normal[0] + dy * normal[1]
-                    # One beam width of slack along the member, as for the
-                    # fragment witness above: a tag starting just before the
-                    # first pocket end still writes its body over the strip.
-                    if (start - abs(d) <= station <= end + abs(d)
-                            and abs(lateral - d / 2.0) <= max(height / 2.0, tol) + tol):
-                        ids.add(ident)
-                        break
-            if len(ids) == 1:
-                found.append((r, rel, start, end))
-        if len(found) != 1:
-            continue
-        new_pairs.append((g, *found[0]))
-    used = set()
-    rail_spans = {}
-    for g, r, rel, start, end in new_pairs:
-        # Two new partners never share one stretch of the same rail.
-        if g in used or any(min(end, b) - max(start, a) > tol for a, b in rail_spans.get(r, ())):
-            continue
-        used.add(g)
-        rail_spans.setdefault(r, []).append((start, end))
-        u, la, lb, d, lo, hi = rel
-        p = groups[r][0]
-        n = (-u[1], u[0])
-        axes.append(((p[0] + u[0] * start + n[0] * d / 2, p[1] + u[1] * start + n[1] * d / 2),
-                     (p[0] + u[0] * end + n[0] * d / 2, p[1] + u[1] * end + n[1] * d / 2)))
-        sources.append([h for k in groups[r][2] + groups[g][2] for h in handles[k]])
-        analysis_sources.append([h for k in groups[r][2] + groups[g][2] for h in analysis_handles[k]])
-        paired.add(g)
-        paired.add(r)
 
 
 def cizgi_acisi(p1, p2):
@@ -1592,7 +142,7 @@ def _kapali_dikdortgen_poliline_ekseni(entity):
         if max(point.z for point in points3) - min(point.z for point in points3) > extent * 1e-10:
             return None
         points = [(float(point.x), float(point.y)) for point in points3]
-        shape = ortogonal_poligon_ozellikleri(points, kapali=True)
+        shape = ortogonal_poligon_ozellikleri(points, kapali=True, yerel_olcek=True)
         if shape is None or shape["sekil"] != "DIKDORTGEN":
             return None
         u_size, v_size = shape["yerel_boyutlar"]
@@ -1784,7 +334,7 @@ def _etiket_acisi(entity):
 
 def _etiket_metni(entity):
     try:
-        return entity.plain_text() if entity.dxftype() == "MTEXT" else str(entity.dxf.text)
+        return mtext_duz_metni(entity) if entity.dxftype() == "MTEXT" else str(entity.dxf.text)
     except (AttributeError, TypeError):
         return ""
 
@@ -1976,7 +526,7 @@ def _text_yonlu_kutu_wcs(entity):
         return [(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)]
     try:
         from ezdxf.math import Matrix44
-        pivot = metin_wcs_noktasi(entity)
+        pivot = metin_wcs_noktasi(entity, hizalama_noktasi=False)
         to_local = Matrix44.chain(
             Matrix44.translate(-pivot.x, -pivot.y, 0.0),
             Matrix44.z_rotate(-math.radians(angle)),
@@ -2035,6 +585,50 @@ def _text_yolu_wcs(entity):
     return local.transform(entity.wcs_transformation_matrix())
 
 
+class _NoktaDizisi:
+    """Read-only sequence of (x, y, z) float triples in one flat array of doubles.
+
+    A sheet's texts yield millions of glyph control points (G02: 394 MB as a
+    list of tuples of floats, the largest single item at peak). The values are
+    the same doubles; only the storage differs. Compares equal to any sequence
+    of the same triples.
+    """
+    __slots__ = ("_v",)
+
+    def __init__(self, noktalar):
+        from array import array
+        self._v = array("d")
+        for x, y, z in noktalar:
+            self._v.extend((x, y, z))
+
+    def __len__(self):
+        return len(self._v) // 3
+
+    def __iter__(self):
+        v = self._v
+        return zip(v[0::3], v[1::3], v[2::3])
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return [self[j] for j in range(*i.indices(len(self)))]
+        if i < 0:
+            i += len(self)
+        if not 0 <= i < len(self):
+            raise IndexError(i)
+        return tuple(self._v[3 * i:3 * i + 3])
+
+    def __eq__(self, other):
+        try:
+            return len(self) == len(other) and all(tuple(a) == tuple(b) for a, b in zip(self, other))
+        except TypeError:
+            return NotImplemented
+
+    __hash__ = None
+
+    def __repr__(self):
+        return f"_NoktaDizisi({list(self)!r})"
+
+
 def _text_kontrol_zarfi_wcs(entity):
     """Return an approximate WCS glyph-control envelope for direct TEXT.
 
@@ -2076,7 +670,7 @@ def _text_kontrol_zarfi_wcs(entity):
         font_face = ezdxf_fonts.get_font_face(entity.font_name())
         resolved_font = ezdxf_fonts.font_manager.find_font_name(font_face)
         return {
-            "kontrol_noktalari_wcs": points,
+            "kontrol_noktalari_wcs": _NoktaDizisi(points),
             "aabb_wcs": [min(xs), min(ys), max(xs), max(ys)],
             "yontem": "EZDXF_TEXTPATH_KONTROL_ZARFI_YAKLASIK",
             "font_adi": str(font_face.filename),
@@ -2113,7 +707,7 @@ def _ayrik_kesit_notu_adaylarini_bagla(candidates, source_doc, frames, widths, o
     notes = []
     beam_labels = []
     try:
-        entities = source_doc.modelspace().query("TEXT")
+        entities = metin_sorgusu(source_doc.modelspace(), "TEXT")
     except (AttributeError, TypeError):
         return
     for entity in entities:
@@ -2584,7 +1178,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
 
     labels = []
     if source_msp is not None:
-        for entity in source_msp.query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_msp):
             text = _etiket_metni(entity)
             match = _KZ_ETIKETI.search(text)
             if not match:
@@ -3422,10 +2016,76 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
     )
 
 
-def _uc_destegi_kaniti(p, q, centers):
+def _en_yakin_merkez_dizini(centers):
+    """Column centres on a grid for nearest-distance queries, or None.
+
+    Speed only. None means "measure every centre", which is what happens for
+    a short list and for anything out of the ordinary: a centre that is not
+    a pair of finite numbers, centres on one point, or coordinates too large
+    for the cell size.
+    """
+    if not isinstance(centers, (list, tuple)) or len(centers) < 8:
+        return None
+    largest = 0.0
+    for center in centers:
+        if not (isinstance(center, (tuple, list)) and len(center) == 2
+                and isinstance(center[0], (int, float)) and isinstance(center[1], (int, float))
+                and math.isfinite(center[0]) and math.isfinite(center[1])):
+            return None
+        largest = max(largest, abs(center[0]), abs(center[1]))
+    span = max(max(c[0] for c in centers) - min(c[0] for c in centers),
+               max(c[1] for c in centers) - min(c[1] for c in centers))
+    cell = span / math.sqrt(len(centers))
+    if not (math.isfinite(cell) and cell > 0) or largest >= cell * 2.0 ** 30:
+        return None
+    grid = {}
+    for center in centers:
+        grid.setdefault((math.floor(center[0] / cell), math.floor(center[1] / cell)), []).append(center)
+    return cell, grid
+
+
+def _en_yakin_merkez_mesafesi(endpoint, centers, index):
+    """``min(math.dist(endpoint, center) for center in centers)``, or None without centres.
+
+    With an index only the cells around the endpoint are measured, ring by
+    ring: once a centre at distance ``best`` is known, a nearer one differs by
+    at most ``best`` in x and in y, so it lies within ``floor(best / cell) + 1``
+    cells (one more is scanned for rounding). The distances are computed by
+    the same call on the same values, so the minimum is the same float. A
+    query far from every centre measures all of them, as before.
+    """
+    if (index is not None and len(endpoint) == 2
+            and isinstance(endpoint[0], (int, float)) and isinstance(endpoint[1], (int, float))
+            and math.isfinite(endpoint[0]) and math.isfinite(endpoint[1])):
+        cell, grid = index
+        cx, cy = math.floor(endpoint[0] / cell), math.floor(endpoint[1] / cell)
+        best, ring, last = None, 0, 3
+        while ring <= last:
+            if ring == 0:
+                cells = ((cx, cy),)
+            else:
+                cells = [(cx + dx, cy + dy) for dx in range(-ring, ring + 1) for dy in (-ring, ring)]
+                cells += [(cx + dx, cy + dy) for dy in range(-ring + 1, ring) for dx in (-ring, ring)]
+            for key in cells:
+                for center in grid.get(key, ()):
+                    distance = math.dist(endpoint, center)
+                    if best is None or distance < best:
+                        best = distance
+            if best is not None:
+                if not math.isfinite(best) or best / cell > 6:
+                    best = None
+                    break
+                last = math.floor(best / cell) + 2
+            ring += 1
+        if best is not None:
+            return best
+    return min((math.dist(endpoint, center) for center in centers), default=None)
+
+
+def _uc_destegi_kaniti(p, q, centers, index=None):
     distances = []
     for endpoint in (p, q):
-        nearest = min((math.dist(endpoint, center) for center in centers), default=None)
+        nearest = _en_yakin_merkez_mesafesi(endpoint, centers, index)
         distances.append({"uc": tuple(endpoint), "en_yakin_kolon_merkezi_mesafesi": nearest})
     return {
         "durum": "BELIRSIZ",
@@ -3438,7 +2098,45 @@ def _uc_destegi_kaniti(p, q, centers):
 _TASIYICI_KONTUR_ONBELLEK = {}
 
 
-def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
+_BOS_ESLEME = {}
+
+
+def _tasiyici_yerlesimi(carrier, insert_map):
+    """Source reference chain and cell of a carrier read from a block, else None.
+
+    Same reading as the vertical element record (pafta.kat): the region
+    builder's record of the analysis entity or its wrapper reference holds
+    source handles; otherwise the carrier's own chain is mapped handle by
+    handle. Copies of one block definition share child handles: this is what
+    tells two physical placements apart.
+    """
+    insert_map = insert_map or {}
+    rec = (insert_map.get(str(getattr(carrier, "handle", "") or ""))
+           or insert_map.get(str(getattr(carrier, "kaynak_insert_handle", "") or "")) or {})
+    zincir = []
+    if rec:
+        kaynaklar = rec.get("insert_zinciri") or (rec.get("kaynak_insert_handle"),)
+    else:
+        kaynaklar = []
+        for h in getattr(carrier, "insert_zinciri", ()) or ():
+            r = insert_map.get(str(h))
+            kaynaklar.extend((r.get("insert_zinciri") or (r.get("kaynak_insert_handle"),)) if r else (h,))
+    for h in kaynaklar:
+        if h and str(h) not in zincir:
+            zincir.append(str(h))
+    if not zincir:
+        return None
+    yer = getattr(carrier, "yerlesim_kimligi", "") or rec.get("yerlesim_kimligi", "") or ""
+    return zincir, yer
+
+
+def _tasiyici_kimligi(contact):
+    """Identity of the carrier of one contact: handles, reference chain and cell."""
+    return (tuple(contact.get("carrier_source_handles") or ()),
+            tuple(contact.get("carrier_insert_chain") or ()), contact.get("carrier_placement_id", ""))
+
+
+def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None, insert_map=None):
     """Report beam-axis endpoints lying on or inside a source carrier outline.
 
     This is geometric contact evidence only. It does not infer a support,
@@ -3474,8 +2172,10 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
     # candidate; G02 recomputed them for 10 340 candidates x all carriers
     # (106 s). A point outside an outline's box widened by its tolerance is
     # neither inside nor within tolerance of it, so it is skipped exactly.
-    cache = _TASIYICI_KONTUR_ONBELLEK
-    signature = tuple(id(carrier) for carrier in tasiyicilar or ())
+    cache = yuva("kiris.tasiyici_kontur", _TASIYICI_KONTUR_ONBELLEK)
+    if not insert_map:
+        insert_map = _BOS_ESLEME       # one object: an empty map must not invalidate the cache
+    signature = (id(insert_map), *(id(carrier) for carrier in tasiyicilar or ()))
     if cache.get("kaynak") is not tasiyicilar or cache.get("imza") != signature:
         prepared = []
         for carrier in tasiyicilar or ():
@@ -3493,7 +2193,8 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
                 xs, ys = values[0::2], values[1::2]
                 prepared.append((carrier, polygon, numeric_tol,
                                  (min(xs) - numeric_tol, min(ys) - numeric_tol,
-                                  max(xs) + numeric_tol, max(ys) + numeric_tol)))
+                                  max(xs) + numeric_tol, max(ys) + numeric_tol),
+                                 _tasiyici_yerlesimi(carrier, insert_map)))
             except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
                 continue
         cache.clear()
@@ -3501,7 +2202,7 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
 
     contacts = []
     for endpoint_name, point in (("START", p), ("END", q)):
-        for carrier, polygon, numeric_tol, (x0, y0, x1, y1) in cache["hazir"]:
+        for carrier, polygon, numeric_tol, (x0, y0, x1, y1), yerlesim in cache["hazir"]:
             try:
                 if not (x0 <= point[0] <= x1 and y0 <= point[1] <= y1):
                     continue
@@ -3525,6 +2226,9 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None):
                     "outline_distance_raw": 0.0 if inside else distance,
                     "physical_support_verified": False,
                 })
+                if yerlesim is not None:
+                    contacts[-1]["carrier_insert_chain"] = list(yerlesim[0])
+                    contacts[-1]["carrier_placement_id"] = yerlesim[1]
             except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
                 continue
     return contacts
@@ -3555,7 +2259,7 @@ def _en_yakin_nokta(pt, izgara, boyut, max_mesafe):
         for dy in (-1, 0, 1):
             for c in izgara.get((gx + dx, gy + dy), ()):
                 d = math.dist(c, pt)
-                if d <= en_d:
+                if d <= en_d or (en_iyi is None and d <= max_mesafe + _uzunluk_hatasi(pt, c)):
                     en_d = d
                     en_iyi = c
     return en_iyi
@@ -3645,7 +2349,7 @@ def _kapali_aks_sembolu_cevrimleri(source_doc, katmanlar, analiz_bolgesi=None):
 
     texts = []
     try:
-        for entity in source_msp.query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_msp):
             value = _etiket_metni(entity).strip()
             # Grid labels may contain a prime suffix (for example 4'). Keep
             # these source annotations eligible for the closed-cycle symbol
@@ -3820,7 +2524,7 @@ def _tekrarlanan_acik_cizim_sembolleri(source_doc, katmanlar, analiz_bolgesi=Non
     region = tuple(float(value) for value in analiz_bolgesi) if analiz_bolgesi is not None else None
     k_label_anchors = []
     try:
-        for entity in source_doc.modelspace().query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_doc.modelspace()):
             if str(entity.dxf.get("layer", "")).upper() not in layers:
                 continue
             label = _etiket_metni(entity).strip()
@@ -4025,9 +2729,17 @@ def _baglamsal_kaynak_indeksi(msp, selected_layers, tolerance, hatch_doc=None):
         hatch_msp = hatch_doc.modelspace() if hatch_doc is not None else msp
         for hatch in hatch_msp.query("HATCH"):
             paths = []
+            # Boundary coordinates are OCS; a mirrored hatch has extrusion (0,0,-1).
+            hatch_ocs = hatch.ocs()
+            if hatch_ocs.transform:
+                hatch_z = hatch.dxf.get("elevation", 0.0)
+                hatch_z = float(hatch_z.z if hasattr(hatch_z, "z") else hatch_z)
+                wcs_xy = lambda p: tuple(float(v) for v in hatch_ocs.to_wcs((float(p[0]), float(p[1]), hatch_z)).xyz[:2])  # noqa: E731
+            else:
+                wcs_xy = lambda p: (float(p[0]), float(p[1]))  # noqa: E731
             for path in hatch.paths:
                 if hasattr(path, "vertices"):
-                    vertices = [(float(p[0]), float(p[1])) for p in path.vertices]
+                    vertices = [wcs_xy(p) for p in path.vertices]
                     closed = bool(getattr(path, "is_closed", False))
                     segments = list(zip(vertices, vertices[1:]))
                     if closed and len(vertices) > 2:
@@ -4039,8 +2751,8 @@ def _baglamsal_kaynak_indeksi(msp, selected_layers, tolerance, hatch_doc=None):
                         if str(getattr(getattr(edge, "type", None), "name", "LINE")).upper() != "LINE":
                             continue
                         try:
-                            a = tuple(map(float, tuple(edge.start)[:2]))
-                            b = tuple(map(float, tuple(edge.end)[:2]))
+                            a = wcs_xy(tuple(edge.start))
+                            b = wcs_xy(tuple(edge.end))
                         except (AttributeError, TypeError, ValueError, IndexError):
                             continue
                         segments.append((a, b))
@@ -4858,40 +3570,6 @@ def _kiris_kirise_baglanti_kanitlari(candidates, msp, tolerance):
     return result
 
 
-_KAPAK_DIZI_ONBELLEGI: dict = {}
-
-
-def _kapak_yakini_on_elemesi(lines, cap, margin):
-    """Indices of lines that may lie within ``margin`` of a cap point, ascending.
-
-    Speed only (1 058 calls x every support line on G02): numpy distance
-    with a 1e-6 relative slack; the caller repeats the exact test.
-    """
-    import numpy as np
-
-    if not lines:
-        return []
-    key = id(lines)
-    cached = _KAPAK_DIZI_ONBELLEGI.get(key)
-    if cached is None or cached[0] is not lines:
-        coords = np.array([(a[0], a[1], b[0], b[1]) for a, b, _h, _l in lines], dtype=float).reshape(-1, 4)
-        cached = (lines, coords, ~np.isfinite(coords).all(axis=1))
-        _KAPAK_DIZI_ONBELLEGI.clear()
-        _KAPAK_DIZI_ONBELLEGI[key] = cached
-    _lines, coords, nonfinite = cached
-    ax, ay, bx, by = coords[:, 0], coords[:, 1], coords[:, 2], coords[:, 3]
-    vx, vy = bx - ax, by - ay
-    length2 = vx * vx + vy * vy
-    keep = nonfinite.copy()
-    scale = 1.0 + max(abs(c) for point in cap for c in point)
-    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-        for point in cap:
-            px, py = point[0] - ax, point[1] - ay
-            t = np.where(length2 <= 0, 0.0, np.clip((px * vx + py * vy) / np.where(length2 <= 0, 1.0, length2), 0.0, 1.0))
-            keep |= np.hypot(px - t * vx, py - t * vy) <= margin * (1 + 1e-6) + 1e-6 * scale
-    return np.flatnonzero(keep).tolist()
-
-
 def _paralel_cizgi_on_elemesi(source_index, layer, p, u, normal, midpoint, length, radius, tolerance):
     """Source lines that may pass the repeated-texture tests, in source order.
 
@@ -4944,13 +3622,29 @@ def _paralel_cizgi_on_elemesi(source_index, layer, p, u, normal, midpoint, lengt
     return [records[i] for i in index[keep].tolist()]
 
 
-def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance):
+# Steps of one member width looked at to either side of a candidate pair. Six
+# reach the far face of the fourth pair from the outermost pair of a field,
+# which is the smallest field the count thresholds below accept.
+_DOKU_ZINCIR_ADIMI = 6
+
+
+def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance,
+                                        en_buyuk_eleman_genisligi=None):
     """Recognize a repeated parallel-line texture without calling it a beam.
 
     A narrow pair is only separated from the main-beam inventory when many
     same-span parallel source lines form a locally repeated pitch and the
     candidate pair itself has that pitch. The raw geometry remains available
     as a low-confidence context record; no source entity is removed.
+
+    ``en_buyuk_eleman_genisligi`` is the largest admissible member width in
+    raw units (``Ayar.kiris_en_max``). With it the texture is the chain of
+    line positions around the candidate in which every gap could itself be a
+    member: a gap wider than any member separates independent members (four
+    50 cm beams 3 m apart are not a texture), and equal pairs of one regular
+    field get the same answer whether they stand inside it or at its edge
+    (docs §61). Without it the older scale-free window of 16 pair widths is
+    used, which counts across any gap.
     """
     try:
         p, q = candidate.get("geometri", ())
@@ -4989,47 +3683,71 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
         return None
 
     # Only inspect the local source layer and a geometry-derived neighborhood.
-    # The radius scales with the measured pair width rather than drawing units.
-    radius = max(pair_width * 16.0, tolerance * 8.0)
     midpoint = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
-    positions = []
-    for entity, a, b, raw_length in _paralel_cizgi_on_elemesi(
-            source_index, layer, p, (ux, uy), normal, midpoint, length, radius, tolerance):
-        vx, vy = b[0] - a[0], b[1] - a[1]
-        other_length = math.hypot(vx, vy)
-        if other_length <= tolerance:
-            continue
-        ou, ov = vx / other_length, vy / other_length
-        if abs(ux * ov - uy * ou) > math.sin(math.radians(0.25)):
-            continue
-        other_stations = [((point[0] - p[0]) * ux + (point[1] - p[1]) * uy)
-                          for point in (a, b)]
-        low, high = min(other_stations), max(other_stations)
-        overlap = max(0.0, min(length, high) - max(0.0, low))
-        if overlap < 0.85 * length:
-            continue
-        lateral = ((a[0] + b[0]) / 2.0 - midpoint[0]) * normal[0] + (
-            (a[1] + b[1]) / 2.0 - midpoint[1]
-        ) * normal[1]
-        if abs(lateral) <= radius:
-            positions.append((lateral, str(entity.dxf.get("handle", "")), low, high))
 
-    positions.sort()
-    distinct = []
-    for offset, handle, low, high in positions:
-        if not distinct or abs(offset - distinct[-1][0]) > max(tolerance, pair_width * 0.04):
-            distinct.append([offset, {handle} if handle else set(), [(low, high)]])
-        else:
-            if handle:
-                distinct[-1][1].add(handle)
-            distinct[-1][2].append((low, high))
+    def line_positions(reach):
+        positions = []
+        for entity, a, b, raw_length in _paralel_cizgi_on_elemesi(
+                source_index, layer, p, (ux, uy), normal, midpoint, length, reach, tolerance):
+            vx, vy = b[0] - a[0], b[1] - a[1]
+            other_length = math.hypot(vx, vy)
+            if other_length <= tolerance:
+                continue
+            ou, ov = vx / other_length, vy / other_length
+            if abs(ux * ov - uy * ou) > math.sin(math.radians(0.25)):
+                continue
+            other_stations = [((point[0] - p[0]) * ux + (point[1] - p[1]) * uy)
+                              for point in (a, b)]
+            low, high = min(other_stations), max(other_stations)
+            overlap = max(0.0, min(length, high) - max(0.0, low))
+            if overlap < 0.85 * length:
+                continue
+            lateral = ((a[0] + b[0]) / 2.0 - midpoint[0]) * normal[0] + (
+                (a[1] + b[1]) / 2.0 - midpoint[1]
+            ) * normal[1]
+            if abs(lateral) <= reach:
+                positions.append((lateral, str(entity.dxf.get("handle", "")), low, high))
+        positions.sort()
+        grouped = []
+        for offset, handle, low, high in positions:
+            if not grouped or abs(offset - grouped[-1][0]) > max(tolerance, pair_width * 0.04):
+                grouped.append([offset, {handle} if handle else set(), [(low, high)]])
+            else:
+                if handle:
+                    grouped[-1][1].add(handle)
+                grouped[-1][2].append((low, high))
+        return grouped
+
+    candidate_handles = set(handles)
+    chain_gap = None
+    try:
+        member_limit = float(en_buyuk_eleman_genisligi)
+        if math.isfinite(member_limit) and member_limit > 0.0:
+            chain_gap = member_limit + tolerance
+    except (TypeError, ValueError):
+        chain_gap = None
+    if chain_gap is None:
+        # The radius scales with the measured pair width rather than drawing units.
+        distinct = line_positions(max(pair_width * 16.0, tolerance * 8.0))
+    else:
+        # Walk outwards from the candidate's own faces while the next gap
+        # could itself be a member; the first wider gap ends the texture.
+        distinct = line_positions(pair_width / 2.0 + _DOKU_ZINCIR_ADIMI * chain_gap)
+        own = [index for index, group in enumerate(distinct) if candidate_handles & group[1]]
+        if len(own) < 2:
+            return None
+        first, last = min(own), max(own)
+        while first > 0 and distinct[first][0] - distinct[first - 1][0] <= chain_gap:
+            first -= 1
+        while last + 1 < len(distinct) and distinct[last + 1][0] - distinct[last][0] <= chain_gap:
+            last += 1
+        distinct = distinct[first:last + 1]
     if len(distinct) < 8:
         return None
     gaps = [distinct[index + 1][0] - distinct[index][0]
             for index in range(len(distinct) - 1)]
     pitch_tolerance = max(tolerance * 2.0, pair_width * 0.08)
     repeating_pitch = sum(abs(gap - pair_width) <= pitch_tolerance for gap in gaps)
-    candidate_handles = set(handles)
     present = sum(bool(candidate_handles & group[1]) for group in distinct)
     if present < 2 or repeating_pitch < 3:
         return None
@@ -5039,10 +3757,13 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
     # an equal-length/overlap-only pattern would miss the drafting relationship.
     # Record this as contextual support only, never as proof of a physical rib.
     endpoint_trend = None
+    # The trend search below is cubic in the number of positions: it keeps to
+    # the 16 pair widths it always looked at, however far the chain reaches.
+    trend_reach = max(pair_width * 16.0, tolerance * 8.0)
     centers = [
         (group[0], statistics.median(low for low, _ in group[2]),
          statistics.median(high for _, high in group[2]))
-        for group in distinct
+        for group in distinct if abs(group[0]) <= trend_reach
     ]
     for baseline_index, varying_index in ((1, 2), (2, 1)):
         baseline_values = [item[baseline_index] for item in centers]
@@ -5121,6 +3842,10 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
         "aday_kaynak_konum_sayisi": present,
         "tekrarlanan_aralik_ham": pair_width,
         "tekrarlanan_aralik_adedi": repeating_pitch,
+        # Chain rule only: the widest gap inside the chain and the gap that
+        # would have ended it (None = scale-free window rule).
+        "zincir_en_buyuk_bosluk_ham": max(gaps) if chain_gap is not None else None,
+        "zincir_bosluk_siniri_ham": chain_gap,
         "degisken_uzunluklu_egik_sinir_kaniti": endpoint_trend,
         "gerekce": (
             _m("Aday aralığı, aynı analiz katmanında benzer uzunluk/örtüşme taşıyan "
@@ -5130,6 +3855,68 @@ def _tekrarlanan_dar_cizgi_alani_kaniti(candidate, source_index, msp, tolerance)
         ),
         "prediction_is_ground_truth": False,
     }
+
+
+def _ortusen_aralik_bulucu(intervals):
+    """Return ``find(remove_only, lo, hi, out)`` over closed intervals.
+
+    ``find(None, lo, hi, out)`` appends to ``out`` and removes every still
+    present interval ``(a, b)`` with ``max(lo, a) <= min(hi, b)``;
+    ``find(i, lo, hi, None)`` only removes interval ``i``. Each interval is
+    reported once, so all queries together cost O(n log n).
+    """
+    n = len(intervals)
+    order = sorted(range(n), key=lambda i: intervals[i][0])
+    starts = [intervals[i][0] for i in order]
+    position = [0] * n
+    for rank, i in enumerate(order):
+        position[i] = rank
+    size = 1
+    while size < max(n, 1):
+        size *= 2
+    empty = -math.inf
+    tree = [empty] * (2 * size)
+    for rank, i in enumerate(order):
+        tree[size + rank] = intervals[i][1]
+    for node in range(size - 1, 0, -1):
+        tree[node] = max(tree[2 * node], tree[2 * node + 1])
+
+    def remove(rank):
+        node = size + rank
+        tree[node] = empty
+        node //= 2
+        while node:
+            value = max(tree[2 * node], tree[2 * node + 1])
+            if tree[node] == value:
+                break
+            tree[node] = value
+            node //= 2
+
+    def find(only, lo, hi, out):
+        if only is not None:
+            remove(position[only])
+            return
+        # Ranks [0, limit) start at or before ``hi``.
+        limit = bisect_right(starts, hi)
+        if limit == 0:
+            return
+        found = []
+        stack = [(1, 0, size)]
+        while stack:
+            node, left, right = stack.pop()
+            if left >= limit or not tree[node] >= lo:
+                continue
+            if right - left == 1:
+                found.append(left)
+                continue
+            middle = (left + right) // 2
+            stack.append((2 * node, left, middle))
+            stack.append((2 * node + 1, middle, right))
+        for rank in found:
+            remove(rank)
+            out.append(order[rank])
+
+    return find
 
 
 def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_layers):
@@ -5282,19 +4069,30 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         if len(group) >= 3:
             # Partition candidates by a connected overlap of their projected
             # intervals instead of using a drawing-unit distance threshold.
-            remaining = set(range(len(group)))
-            while remaining:
-                stack = [remaining.pop()]
+            # Same traversal as the former scan of every remaining member per
+            # visited member (quadratic: 3.7 s on G02): smallest remaining
+            # index starts a component; the overlapping remaining members are
+            # taken in ascending index order. They are found through a
+            # max-end tree over the members sorted by interval start.
+            intervals = [item["interval"] for item in group]
+            overlapping = _ortusen_aralik_bulucu(intervals)
+            taken = [False] * len(group)
+            for root in range(len(group)):
+                if taken[root]:
+                    continue
+                taken[root] = True
+                overlapping(root, *intervals[root], None)
+                stack = [root]
                 component = []
                 while stack:
                     index = stack.pop()
                     component.append(group[index])
-                    lo, hi = group[index]["interval"]
-                    adjacent = [other for other in remaining
-                                if max(lo, group[other]["interval"][0])
-                                <= min(hi, group[other]["interval"][1])]
+                    lo, hi = intervals[index]
+                    adjacent = []
+                    overlapping(None, lo, hi, adjacent)
+                    adjacent.sort()
                     for other in adjacent:
-                        remaining.remove(other)
+                        taken[other] = True
                         stack.append(other)
                 if len(component) < 3:
                     continue
@@ -5307,9 +4105,18 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
         components_by_direction[direction_key] = components
         seed_components.append(components)
 
+    # Seeds of one direction share one component list, and repeating a list
+    # for the same annotation rewrites the same evidence. Each distinct list
+    # is visited once, at the place of its last occurrence, so the evidence
+    # that used to be written last is still written last (annotations x
+    # seeds x components was the cost of this function on G02).
+    last_occurrence = {id(components): index
+                       for index, components in enumerate(seed_components)}
+    distinct_components = [components for index, components in enumerate(seed_components)
+                           if components and last_occurrence[id(components)] == index]
     for annotation, point, text, _context in section_annotations:
         px, py = float(point[0]), float(point[1])
-        for components in seed_components:
+        for components in distinct_components:
             for component, (x0, y0, x1, y1) in components:
                 if not (x0 <= px <= x1 and y0 <= py <= y1):
                     continue
@@ -5345,7 +4152,51 @@ def _kesit_baglam_kumesi(candidates, source_index, support_centers, selected_lay
     return result
 
 
-def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tolerance, source_handle, olcek_modeli=None, support_centers=None, kaynak_doc=None):
+def _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc):
+    """Vertical-view boxes of the analysed drawing and of the whole source sheet (docs section 74)."""
+    bolgeler = []
+    belgeler = [getattr(msp, "doc", None)]
+    kaynak = getattr(kaynak_doc, "_doc", kaynak_doc)
+    if kaynak is not None and kaynak is not belgeler[0]:
+        belgeler.append(kaynak)
+    for belge in belgeler:
+        if belge is None:
+            continue
+        try:
+            bolgeler.extend(dusey_gorunus_bolgeleri(belge))
+        except Exception:  # noqa: BLE001 - context only lowers confidence; without it nothing changes
+            continue
+    return bolgeler
+
+
+def _dusey_gorunus_baglam_kaniti(candidate, bolgeler):
+    """The candidate lies wholly inside an elevation or section drawing.
+
+    Column stubs in a beam elevation are two short parallel lines a member
+    width apart, exactly like a short beam in plan (docs section 59, 74).
+    Length says nothing; the drawing they stand in does. Both ends and the
+    middle must be inside the same box.
+    """
+    try:
+        p, q = candidate.get("geometri", ())
+        noktalar = ((p[0], p[1]), (q[0], q[1]), ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
+    except (TypeError, ValueError, IndexError):
+        return None
+    for b in bolgeler:
+        if not b.celiskili and all(b.icinde(x, y) for x, y in noktalar):
+            return {
+                "durum": "DUSEY_GORUNUS_ICINDE",
+                "kanit": b.kanit,
+                "bolge_wcs": [b.xmin, b.ymin, b.xmax, b.ymax],
+                "bolge_acisi": b.aci,
+                "kot_deger_adedi": b.deger_adedi,
+                "algorithm_prediction_is_ground_truth": False,
+                "gerekce": (_m("Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.") if b.kanit == "BASLIK" else _m("Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.")),
+            }
+    return None
+
+
+def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tolerance, source_handle, olcek_modeli=None, support_centers=None, kaynak_doc=None, en_buyuk_eleman_genisligi=None):
     """Attach source-context evidence and retain ambiguous non-beam geometry."""
     source_index = _baglamsal_kaynak_indeksi(
         msp, selected_layers, tolerance, hatch_doc=kaynak_doc,
@@ -5355,9 +4206,46 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
         candidates, source_index, support_centers or (), selected_layers,
     )
     junctions_by_candidate = _kiris_kirise_baglanti_kanitlari(candidates, msp, tolerance)
+    dusey_bolgeler = _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc) if candidates else []
     demote = []
+    iz_ = _iz.etkin()
+
+    def iz_baglam(candidate, karar, asama_alt, kosul, neden, kanit, **alanlar):
+        # tracing only: the context rule that decided (or did not decide) this candidate
+        _iz_aday_kaydet(iz_, "baglamsal_siniflandirma", karar, candidate, kosul=kosul, neden=neden,
+                        ek={"kural": asama_alt, "onceki_guven": alanlar.pop("onceki_guven", None),
+                            "kanit": kanit}, **alanlar)
+
     for candidate in candidates:
         if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI":
+            continue
+        onceki_guven = candidate.get("guven") if iz_ is not None else None
+        dusey = _dusey_gorunus_baglam_kaniti(candidate, dusey_bolgeler) if dusey_bolgeler else None
+        if dusey and iz_ is not None and candidate.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") in (
+                "KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI"):
+            iz_baglam(candidate, "gecti", "dusey_gorunus_bolgesi",
+                      "aday kesit/görünüş bölgesinde (cizim_baglam) ama tekil kaynak etiketi eşleşmiş: sınıf korunur",
+                      "ETIKETLI_KIRIS_DUSEY_GORUNUS_MUAF", dusey, onceki_guven=onceki_guven)
+        if dusey and candidate.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") not in (
+                "KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI"):
+            # A beam with its own matched tag keeps its class, as in the
+            # repeated-line rule: the context lowers confidence in untagged
+            # geometry only.
+            candidate.setdefault("kanitlar", {})["dusey_gorunus_baglami"] = dusey
+            candidate["geometri_turu"] = "KESIT_CIZIMI_GEOMETRISI_BELIRSIZ"
+            candidate["baglamsal_sinif"] = "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL"
+            candidate["baglamsal_gerekce"] = dusey["gerekce"]
+            candidate["siniflandirma_belirsizlik_gerekcesi"] = dusey["gerekce"]
+            candidate["ana_plan_kirisi_adayi"] = False
+            candidate["fiziksel_tur"] = "BELIRSIZ"
+            candidate["fiziksel_kiris_dogrulandi"] = False
+            candidate["algorithm_prediction_is_ground_truth"] = False
+            candidate["guven"] = "BELIRSIZ"
+            demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "dusey_gorunus_bolgesi",
+                          "aday düşey görünüş/kesit bölgesi (cizim_baglam) dışında veya tekil kaynak etiketi eşleşmiş",
+                          "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL", dusey, onceki_guven=onceki_guven)
             continue
         section_evidence = section_context.get(id(candidate))
         if section_evidence:
@@ -5370,6 +4258,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["algorithm_prediction_is_ground_truth"] = False
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "kesit_baglam_kumesi",
+                          "aday kesit çizimi kümesinde değil (kot merdiveni / kesit başlığı bağlamı)",
+                          "KESIT_BAGLAMI_ADAYI_ANA_PLAN_KIRISI_DEGIL", section_evidence, onceki_guven=onceki_guven)
             continue
         detail = _donati_detayi_baglam_kaniti(
             msp, candidate, source_index, tolerance, source_handle,
@@ -5386,9 +4278,13 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["guven"] = "BELIRSIZ"
             candidate["algorithm_prediction_is_ground_truth"] = False
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "donati_detayi",
+                          "aday donatı/boşluk detayı bağlamında değil",
+                          "BOSLUK_VEYA_DONATI_DETAYI_HIPOTEZI", detail, onceki_guven=onceki_guven)
             continue
         repeated = _tekrarlanan_dar_cizgi_alani_kaniti(
-            candidate, source_index, msp, tolerance,
+            candidate, source_index, msp, tolerance, en_buyuk_eleman_genisligi,
         )
         if repeated:
             tag = candidate.get("kanitlar", {}).get("kaynak_etiket", {})
@@ -5416,7 +4312,15 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
                 candidate["guven"] = "BELIRSIZ"
                 candidate["algorithm_prediction_is_ground_truth"] = False
                 demote.append(candidate)
+                if iz_ is not None:
+                    iz_baglam(candidate, "elendi", "tekrarlanan_dar_cizgi_alani",
+                              "aday tekrarlanan dar çizgi alanında değil (SCA-004 zincir kuralı) veya tekil kaynak etiketi eşleşmiş",
+                              candidate["baglamsal_sinif"], repeated, onceki_guven=onceki_guven)
                 continue
+            if iz_ is not None:
+                iz_baglam(candidate, "gecti", "tekrarlanan_dar_cizgi_alani",
+                          "tekrarlanan dar çizgi alanında ama tekil kaynak etiketi eşleşmiş: sınıf korunur",
+                          "ETIKETLI_KIRIS_TEKRAR_ALANI_MUAF", repeated, onceki_guven=onceki_guven)
         hatil = _hatil_baglam_kaniti(candidate, source_index, olcek_modeli, source_handle)
         if hatil:
             candidate.setdefault("kanitlar", {})["hatil_baglam"] = hatil
@@ -5428,6 +4332,9 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             candidate["fiziksel_tur"] = "BELIRSIZ"
             candidate["guven"] = "BELIRSIZ"
             demote.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "elendi", "hatil", "aday hatıl bağlamında değil",
+                          "HATIL_ADAYI_NORMAL_KAT_KIRISINDEN_AYRI", hatil, onceki_guven=onceki_guven)
             continue
         # Build labelled beam-to-beam junction evidence before applying an
         # external-contour hint. At an L joint, the two member boundaries can
@@ -5451,6 +4358,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
                 uncertain.remove(candidate)
             if candidate not in reliable:
                 reliable.append(candidate)
+            if iz_ is not None:
+                iz_baglam(candidate, "siniflandi", "kiris_kirise_L_baglanti",
+                          "etiketli iki kirişin L birleşimi: aday güvenilir sayılır",
+                          "KIRIS_KIRISE_L_GEOMETRIK_BAGLANTI", l_connections, onceki_guven=onceki_guven)
             continue
         if candidate_junctions:
             candidate.setdefault("kanitlar", {})["kiris_kirise_baglanti"] = list(candidate_junctions)
@@ -5462,6 +4373,10 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
             msp, candidate, selected_layers, tolerance, source_handle, source_index
         )
         if stair is None and contour is None:
+            if iz_ is not None:
+                iz_baglam(candidate, "gecti", "baglam_yok",
+                          "düşey görünüş, kesit kümesi, donatı detayı, tekrar alanı, hatıl, merdiven, dış çevre bağlamı yok",
+                          None, None, onceki_guven=onceki_guven)
             continue
         evidence = stair or contour
         candidate.setdefault("kanitlar", {})["baglamsal_geometri"] = evidence
@@ -5482,7 +4397,16 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
                 "KIRIS_ADAYI_DIS_CEVRE_KONTURUNDA"
             )
             candidate["baglamsal_gerekce"] = evidence.get("gerekce", "")
+            if iz_ is not None:
+                iz_baglam(candidate, "gecti", "merdiven" if stair else "dis_cevre_konturu",
+                          "merdiven/dış çevre bağlamında ama kaynak etiketi (veya etiket gövdesi + kesit notu) eşleşmiş",
+                          candidate["baglamsal_sinif"], evidence, onceki_guven=onceki_guven)
             continue
+        if iz_ is not None:
+            iz_baglam(candidate, "elendi", "merdiven" if stair else "dis_cevre_konturu",
+                      "aday merdiven / dış çevre konturu bağlamında değil veya kaynak etiketi eşleşmiş",
+                      "MERDIVEN_ILISKILI_BELIRSIZ" if stair else "DIS_CEVRE_KONTURU_BELIRSIZ", evidence,
+                      onceki_guven=onceki_guven)
         if stair:
             candidate["geometri_turu"] = "MERDIVEN_ILISKILI_BELIRSIZ"
             candidate["siniflandirma_belirsizlik_gerekcesi"] = evidence["gerekce"]
@@ -5517,6 +4441,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
     if not axis_layers or region is None or not carriers:
         return []
     resolve = _WcsKaynakCozucu(source_doc, analysis_doc)
+    insert_map = getattr(analysis_doc, "_bolge_kaynak_insert", None) or {}
     axes = [e for e in source_doc.modelspace().query("LINE")
             if e.dxf.layer in axis_layers]
     # Axis lines flattened from a block, as unique recorded WCS copies.
@@ -5571,22 +4496,24 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
                 continue
             # Probe along the corridor by the existing physical endpoint
             # tolerance only. A bounding rectangle alone is never a contact.
-            contacts = _tasiyici_kontur_temas_kaniti(p, q, carriers, handle_map)
+            contacts = _tasiyici_kontur_temas_kaniti(p, q, carriers, handle_map, insert_map)
             if not any(x["beam_axis_endpoint"] == "START" for x in contacts):
                 probe = (p[0]-u[0]*tolerance, p[1]-u[1]*tolerance)
-                contacts += [x for x in _tasiyici_kontur_temas_kaniti(probe,q,carriers,handle_map)
+                contacts += [x for x in _tasiyici_kontur_temas_kaniti(probe,q,carriers,handle_map,insert_map)
                              if x["beam_axis_endpoint"] == "START"]
             if not any(x["beam_axis_endpoint"] == "END" for x in contacts):
                 probe = (q[0]+u[0]*tolerance, q[1]+u[1]*tolerance)
-                contacts += [x for x in _tasiyici_kontur_temas_kaniti(p,probe,carriers,handle_map)
+                contacts += [x for x in _tasiyici_kontur_temas_kaniti(p,probe,carriers,handle_map,insert_map)
                              if x["beam_axis_endpoint"] == "END"]
             for contact in contacts:
                 endpoint = p if contact["beam_axis_endpoint"] == "START" else q
                 contact["axis_endpoint_wcs_raw"] = endpoint
                 contact["probe_displacement_raw"] = math.dist(endpoint, contact["endpoint_wcs_raw"])
                 contact["contact_uses_existing_endpoint_tolerance"] = contact["probe_displacement_raw"] > 0
-            start = {tuple(x["carrier_source_handles"]) for x in contacts if x["beam_axis_endpoint"] == "START" and x["carrier_source_handles"]}
-            end = {tuple(x["carrier_source_handles"]) for x in contacts if x["beam_axis_endpoint"] == "END" and x["carrier_source_handles"]}
+            # Two copies of one block are two carriers (same child handle,
+            # different reference chain or cell).
+            start = {_tasiyici_kimligi(x) for x in contacts if x["beam_axis_endpoint"] == "START" and x["carrier_source_handles"]}
+            end = {_tasiyici_kimligi(x) for x in contacts if x["beam_axis_endpoint"] == "END" and x["carrier_source_handles"]}
             if not any(s != e for s in start for e in end):
                 continue
             candidate = {"geometri": (p,q), "kaynak_handle": [str(handles[0]),resolve.source_handle(axis)],
@@ -5602,7 +4529,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
             proposals.append((old,candidate))
     candidates = [{**c, "kanitlar": {
         "kaynak_etiket": {}, "uc_destegi": {"kontur_temas_adaylari":
-            _tasiyici_kontur_temas_kaniti(*c["geometri"], carriers, handle_map)}
+            _tasiyici_kontur_temas_kaniti(*c["geometri"], carriers, handle_map, insert_map)}
     }} for c in reliable] + [c for _,c in proposals]
     if not proposals:
         return []
@@ -5626,6 +4553,23 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
     return accepted
 
 
+def _iz_aday(candidate):
+    """Source and analysis handles and axis points of a beam candidate (tracing only)."""
+    handles = []
+    for h in (*candidate.get("kaynak_handle", ()), *candidate.get("analiz_handle", ())):
+        if h and str(h) not in handles:
+            handles.append(str(h))
+    geometry = candidate.get("geometri")
+    return handles, (list(geometry) if geometry else [])
+
+
+def _iz_aday_kaydet(iz_, asama, karar, candidate, **alanlar):
+    """Record about one candidate when it is targeted (tracing only)."""
+    handles, points = _iz_aday(candidate)
+    if iz_.ilgili("kiris", handles, points):
+        iz_.kaydet("kiris", asama, karar, handles=handles, geometri=points, **alanlar)
+
+
 def kirisleri_isle(
     doc,
     msp,
@@ -5647,6 +4591,7 @@ def kirisleri_isle(
             raise AnalizIptalEdildi(_m("Kiriş analizi kullanıcı tarafından iptal edildi"))
 
     sonuc = KirisAnalizSonucu()
+    iz_ = _iz.etkin()
     tol_uc = ayar.tol_uc
     # ``tol_uc`` is already a raw-WCS length derived by Ayar from the central
     # OlcekModeli. Keep duplicate-line suppression in that same physical-scale
@@ -5656,7 +4601,8 @@ def kirisleri_isle(
     if not math.isfinite(tol_cakisma) or tol_cakisma <= 0:
         raise ValueError(_m("Kiriş çakışma toleransı sonlu ve pozitif olmalıdır"))
 
-    merkez_boyut = max(tol_uc, 1e-3)
+    # Keep even a boundary point within the neighbouring-cell search.
+    merkez_boyut = max(2 * tol_uc, 1e-3)
     merkez_izgara = _izgara_kur(merkezler, merkez_boyut) if merkezler else {}
 
     def yakala(p):
@@ -5668,6 +4614,7 @@ def kirisleri_isle(
     # A broad-phase grid only; derive its cell size from the same raw length.
     cizgi_boyut = tol_cakisma * 4.0
     gorulen_izgara = {}
+    copies = defaultdict(list)
     cizgiler = []
     cizgi_handle = []
     cizgi_analiz_handle = []
@@ -5680,6 +4627,25 @@ def kirisleri_isle(
         if handle in source_mapping:
             return str(source_mapping.get(handle) or '')
         return '' if isolated else handle
+
+    if iz_ is not None:
+        insert_records = getattr(doc, '_bolge_kaynak_insert', {})
+        iz_esik = {"birim": getattr(ayar, "birim", None), "tol_uc": tol_uc, "tol_cakisma": tol_cakisma,
+                   "kiris_en_min": ayar.kiris_en_min, "kiris_en_max": ayar.kiris_en_max}
+
+        def iz_kaynak(asama, karar, analysis_handle, layer, geometri, **alanlar):
+            # tracing only: one source entity of the beam layers, by analysis and source handle
+            analysis_handle = str(analysis_handle or "")
+            handles = [h for h in dict.fromkeys((analysis_handle, source_handle(analysis_handle))) if h]
+            if not iz_.ilgili("kiris", handles, geometri or ()):
+                return
+            record = insert_records.get(analysis_handle)
+            ek = {"katman": layer, "analiz_handle": analysis_handle, "kaynak_handle": source_handle(analysis_handle)}
+            if record:
+                ek["yerlesim"] = {k: v for k, v in record.items() if k != "insert_zinciri"}
+            ek.update(alanlar.pop("ek", None) or {})
+            iz_.kaydet("kiris", asama, karar, handles=handles, geometri=geometri,
+                       zincir=list(record.get("insert_zinciri", ())) if record else None, ek=ek, **alanlar)
 
     for entity_index, l in enumerate(katmandakiler(msp, "LINE", katmanlar)):
         if entity_index % 128 == 0:
@@ -5696,12 +4662,24 @@ def kirisleri_isle(
                 _m("Sonlu olmayan koordinat içeren LINE kiriş analizi dışında bırakıldı."),
                 handle=handle,
             ))
+            if iz_ is not None:
+                iz_kaynak("cizgi_okuma", "elendi", handle, str(l.dxf.layer), None,
+                          kosul="koordinatlar sonlu", olculen={"bas": raw_start, "son": raw_end},
+                          neden="KIRIS_KOORDINAT_GECERSIZ")
             continue
 
         destek_cizgileri.append((raw_start[:2], raw_end[:2], source_handle(str(handle)), str(l.dxf.layer)))
 
         raw_length = math.dist(s0, e0)
+        if iz_ is not None:
+            iz_kaynak("cizgi_okuma", "aday", handle, str(l.dxf.layer), [s0, e0],
+                      kosul="seçili kiriş katmanında LINE", olculen={"uzunluk": raw_length,
+                      "z": [raw_start[2], raw_end[2]]}, esik=iz_esik)
         if s0 == e0:
+            if iz_ is not None:
+                iz_kaynak("cizgi_okuma", "elendi", handle, str(l.dxf.layer), [s0, e0],
+                          kosul="XY plan izdüşümü uzunluğu > 0", olculen={"uzunluk": 0.0},
+                          neden="KIRIS_SIFIR_BOY" if raw_start == raw_end else "KIRIS_PLAN_PROJEKSIYONU_SIFIR")
             if raw_start == raw_end:
                 if duzelt:
                     msp.delete_entity(l)
@@ -5719,7 +4697,7 @@ def kirisleri_isle(
                 ))
             continue
 
-        if 0.0 < raw_length <= tol_uc:
+        if 0.0 < raw_length <= tol_uc + _uzunluk_hatasi(s0, e0):
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_KISA_CIZGI_BELIRSIZ", "UYARI",
                 _mf("LINE uzunluğu ({0:.12g} ham birim) uç yakalama toleransından küçük/eşit; sıfır boy kabul edilmedi ve kaynak çizgi korundu.", raw_length),
@@ -5743,6 +4721,11 @@ def kirisleri_isle(
                 )
             )
 
+        if iz_ is not None and (s_yakalandi or e_yakalandi):
+            iz_kaynak("uc_yakalama", "duzeltildi", handle, str(l.dxf.layer), [s0, e0],
+                      kosul="uç kolon merkezine <= tol_uc", olculen={"bas_fark": math.dist(s, s0),
+                      "son_fark": math.dist(e, e0), "yeni": [s, e]}, esik={"tol_uc": tol_uc},
+                      neden="KIRIS_UC_YAKALANDI")
         if s == e and s0 != e0:
             # Endpoint normalization must not erase a real short source line.
             # Revert only the analysis coordinates and retain it as ambiguous.
@@ -5764,8 +4747,9 @@ def kirisleri_isle(
                         continue
                     d_duz = math.dist(s, ms) + math.dist(e, me)
                     d_ters = math.dist(s, me) + math.dist(e, ms)
-                    if min(d_duz, d_ters) <= tol_cakisma * 2:
+                    if min(d_duz, d_ters) <= tol_cakisma * 2 + _uzunluk_hatasi(s, e, ms, me):
                         cakisik = True
+                        copies[existing].append((s, e) if d_duz <= d_ters else (e, s))
                         original_handle = source_handle(handle)
                         cizgi_handle[existing].append(original_handle)
                         cizgi_analiz_handle[existing].append(handle)
@@ -5776,6 +4760,13 @@ def kirisleri_isle(
                 break
 
         if cakisik:
+            if iz_ is not None:
+                iz_kaynak("cizgi_okuma", "birlesti", handle, str(l.dxf.layer), [s, e],
+                          kosul="aynı katmanda başka çizgiyle uç uzaklıkları toplamı <= 2 * tol_cakisma",
+                          olculen={"uc_uzakliklari_toplami": min(d_duz, d_ters),
+                                   "esdeger_cizgi_kaynak_handlelari": list(cizgi_handle[existing])},
+                          esik={"sinir": tol_cakisma * 2}, neden="KIRIS_CAKISIK",
+                          ek={"not": "çakışık kopya; handle eşdeğer çizginin kaynaklarına eklendi"})
             if duzelt:
                 msp.delete_entity(l)
             sonuc.cakisik_silinen_sayisi += 1
@@ -5820,6 +4811,10 @@ def kirisleri_isle(
         cizgi_handle.append([source_handle(handle)])
         cizgi_analiz_handle.append([handle])
         cizgi_katmanlari.append(str(l.dxf.layer))
+        if iz_ is not None:
+            iz_kaynak("cizgi_okuma", "gecti", handle, str(l.dxf.layer), [s, e],
+                      olculen={"aci_derece": aci, "egik": yatay_fark > 1.0 and dusey_fark > 1.0},
+                      esik={"egiklik_derece": 1.0}, ek={"cizgi_sirasi": len(cizgiler) - 1})
 
     # Open two-vertex LWPOLYLINE/POLYLINE edges are a supported source form.
     # Keep their coordinates and attributes untouched; only the paired-axis
@@ -5836,6 +4831,10 @@ def kirisleri_isle(
             continue
         segment = _acik_iki_nokta_poliline_wcs(polyline)
         if segment is None:
+            if iz_ is not None:
+                iz_kaynak("acik_poliline_okuma", "elendi", polyline.dxf.get("handle", ""), layer, None,
+                          kosul="açık polyline iki noktalı, düzlemsel ve düz",
+                          neden="KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", ek={"entity_turu": polyline.dxftype()})
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
                 _m("Seçili kiriş katmanındaki açık polyline iki noktalı, düzlemsel ve düz bir sınır olarak çözülemedi; kaynak geometri korundu."),
@@ -5866,13 +4865,20 @@ def kirisleri_isle(
                         continue
                     direct = math.dist(start, old_start) + math.dist(end, old_end)
                     reverse = math.dist(start, old_end) + math.dist(end, old_start)
-                    if min(direct, reverse) <= tol_cakisma * 2:
+                    if min(direct, reverse) <= tol_cakisma * 2 + _uzunluk_hatasi(start, end, old_start, old_end):
                         duplicate = old_index
+                        copies[old_index].append((start, end) if direct <= reverse else (end, start))
                         break
                 if duplicate is not None:
                     break
             if duplicate is not None:
                 break
+        if iz_ is not None:
+            iz_kaynak("acik_poliline_okuma", "birlesti" if duplicate is not None else "gecti", handle, layer,
+                      [start, end], kosul="aynı katmanda çakışık çizgi yok",
+                      esik={"sinir": tol_cakisma * 2}, ek={"entity_turu": polyline.dxftype(),
+                      "esdeger_cizgi_sirasi": duplicate, "cizgi_sirasi": None if duplicate is not None else len(cizgiler)},
+                      neden="KIRIS_CAKISIK" if duplicate is not None else None)
         if duplicate is not None:
             if mapped and mapped not in cizgi_handle[duplicate]:
                 cizgi_handle[duplicate].append(mapped)
@@ -5889,6 +4895,16 @@ def kirisleri_isle(
         cizgi_katmanlari.append(layer)
         gorulen_izgara.setdefault((gx, gy), []).append((start, end, line_index, layer))
 
+    # Duplicate observations may differ slightly. Measure from their
+    # aligned mean, not whichever one happened to occur first in the file.
+    # This representative exists only in the pairing input.
+    for index, duplicates in copies.items():
+        observations = [cizgiler[index], *duplicates]
+        cizgiler[index] = tuple(
+            tuple(math.fsum(axis) / len(observations) for axis in zip(*ends))
+            for ends in zip(*observations)
+        )
+
     # --- Kapalı 4 Köşeli LWPOLYLINE Kirişler ---
     poly_eksenler = []
     poly_handle = []
@@ -5898,6 +4914,9 @@ def kirisleri_isle(
         if str(pl.dxf.get("layer", "")).casefold() not in selected_layers:
             continue
         if pl.dxftype() == "POLYLINE" and not pl.is_2d_polyline:
+            if iz_ is not None:
+                iz_kaynak("kapali_poliline_okuma", "elendi", pl.dxf.get("handle", ""), str(pl.dxf.get("layer", "")),
+                          None, kosul="2B polyline", neden="KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR")
             sonuc.bulgular.append(Bulgu(
                 "KIRIS_POLYLINE_GEOMETRI_DESTEKLENMIYOR", "UYARI",
                 _m("3D POLYLINE kiriş sınırı bu analizde güvenle ölçülmedi; kaynak geometri korundu."),
@@ -5906,6 +4925,10 @@ def kirisleri_isle(
             ))
             continue
         geometry = _kapali_dikdortgen_poliline_ekseni(pl)
+        if geometry is None and iz_ is not None and (
+                pl.closed if pl.dxftype() == "LWPOLYLINE" else getattr(pl, "is_closed", False)):
+            iz_kaynak("kapali_poliline_okuma", "elendi", pl.dxf.get("handle", ""), str(pl.dxf.get("layer", "")),
+                      None, kosul="kapalı, düz kenarlı dikdörtgen", neden="KAPALI_DIKDORTGEN_DEGIL")
         if geometry is None:
             # Retain a traceable warning for four-or-more point outlines that
             # resemble a beam-width envelope but fail the closed-rectangle
@@ -5937,6 +4960,12 @@ def kirisleri_isle(
         kisa, uzun = geometry["genislik_ham"], geometry["uzunluk_ham"]
         en_min, en_max = genislik_sinirlari(
             ayar.kiris_en_min, ayar.kiris_en_max, koordinat_buyuklugu(geometry["eksen"]))
+        if iz_ is not None:
+            iz_kaynak("kapali_poliline_okuma", "gecti" if en_min <= kisa <= en_max and uzun > kisa else "elendi",
+                      pl.dxf.handle, str(pl.dxf.get("layer", "")), geometry["geometri_noktalari"],
+                      kosul="en_min <= kisa_kenar <= en_max ve uzun_kenar > kisa_kenar",
+                      olculen={"kisa_kenar": kisa, "uzun_kenar": uzun}, esik={"en_min": en_min, "en_max": en_max},
+                      neden=None if en_min <= kisa <= en_max and uzun > kisa else "DIKDORTGEN_GENISLIGI_KIRIS_DISI")
         if en_min <= kisa <= en_max and uzun > kisa:
             p, q = geometry["eksen"]
             p, q = yakala(p), yakala(q)
@@ -5946,6 +4975,9 @@ def kirisleri_isle(
             poly_geometrileri.append(geometry)
 
     for hatch in katmandakiler(msp, "HATCH", katmanlar):
+        if iz_ is not None:
+            iz_kaynak("hatch_okuma", "elendi", hatch.dxf.get("handle", ""), str(hatch.dxf.get("layer", "")), None,
+                      kosul="HATCH kiriş adayı üretmez", neden="KIRIS_HATCH_TEMSILI_INCELENMEDI")
         sonuc.bulgular.append(Bulgu(
             "KIRIS_HATCH_TEMSILI_INCELENMEDI", "UYARI",
             _m("Seçili kiriş katmanındaki HATCH sınırı otomatik olarak kiriş kabul edilmedi; çevrim, boşluk ve sınır ilişkisinin insan incelemesi gerekir."),
@@ -5965,6 +4997,11 @@ def kirisleri_isle(
                 block = doc.blocks.get(name)
             except (AttributeError, KeyError, TypeError):
                 return []
+            if block is None:
+                # A reference naming a block without a definition has no
+                # sources to report. The engine has no finding for an
+                # unreadable reference; the sources beside it are still named.
+                return []
             visited = visited | {name}
             found = []
             for child in block:
@@ -5982,9 +5019,83 @@ def kirisleri_isle(
                                   "insert_zinciri": list(chain)})
             return found
 
+        own_entity_blocks = {}
+
+        def walker_block_sources(insert):
+            """The same report read through the shared block walker, or None.
+
+            The walker owns the traversal, layer inheritance, cycle rule and
+            source identity. It is used when it has walked every definition
+            under the reference; None hands the reference to the direct
+            enumeration above, which never needed a transformation:
+            * a reference the walker did not open (unusable or unreadable
+              transformation, missing definition, oversized array, leaf
+              budget): the report still names the sources below it;
+            * a chain with unequal scale factors: a bulged outline the walker
+              cannot transform there (and cannot split into pieces) would be
+              missing from its events;
+            * a block holding copies that still name another entity as their
+              source: the walker would report that entity's handle.
+            """
+            if insert.doc is not doc:
+                return None
+            found, last = [], None
+            try:
+                for event in _bg.blok_yapraklari(insert, _BLOK_RAPORU):
+                    if isinstance(event, _bg.Kap):
+                        scales = [abs(float(event.nesne.dxf.get(name, 1.0))) for name in ("xscale", "yscale", "zscale")]
+                        if not (scales[0] == scales[1] == scales[2]):
+                            return None
+                        name = str(event.nesne.dxf.name)
+                        if name not in own_entity_blocks:
+                            block = doc.blocks.get(name)
+                            own_entity_blocks[name] = block is not None and all(
+                                getattr(child, "source_of_copy", None) is None for child in block)
+                        if (not own_entity_blocks[name]
+                                or event.kaynak_handle != str(event.nesne.dxf.get("handle", ""))):
+                            return None
+                        continue
+                    if isinstance(event, _bg.Atlanan):
+                        if event.tur == "INSERT":
+                            if event.neden != "dongu_veya_derinlik":
+                                return None
+                            continue
+                        if event.nesne is None:
+                            return None
+                    elif not event.tekduze:
+                        return None
+                    # one record per source entity: the first cell of every array on the path
+                    if any(cell is not None and cell != (1, 1) for cell in event.yerlesim):
+                        continue
+                    source = getattr(event.nesne, "source_of_copy", None) or event.nesne
+                    kind = source.dxftype()
+                    key = (event.kaynak_handle, event.zincir)
+                    if kind not in _BLOK_RAPORU.turler or key == last:
+                        continue
+                    last = key
+                    if event.katman.casefold() in selected_layers:
+                        found.append({"handle": event.kaynak_handle, "entity_turu": kind,
+                                      "katman": event.katman, "insert_zinciri": list(event.zincir)})
+            except Exception:  # noqa: BLE001 - anything the walker cannot read stays on the direct enumeration
+                return None
+            return found
+
         for insert in msp.query("INSERT"):
-            contents = beam_block_sources(insert.dxf.name, str(insert.dxf.layer),
-                                           (str(insert.dxf.handle),))
+            contents = walker_block_sources(insert)
+            walker_used = contents is not None
+            if contents is None:
+                contents = beam_block_sources(insert.dxf.name, str(insert.dxf.layer),
+                                              (str(insert.dxf.handle),))
+            if contents and iz_ is not None:
+                for item in contents:
+                    handles = [h for h in (item["handle"], str(insert.dxf.handle)) if h]
+                    if iz_.ilgili("kiris", handles):
+                        iz_.kaydet("kiris", "blok_kaynaklari", "elendi", handles=handles,
+                                   zincir=list(item["insert_zinciri"]),
+                                   kosul="bölge belgesi (blok açılımı) bu çağrıya verildi",
+                                   neden="KIRIS_INSERT_TEMSILI_INCELENMEDI",
+                                   ek={"entity_turu": item["entity_turu"], "katman": item["katman"],
+                                       "okuma_yolu": "blok_gezgini" if walker_used else "dogrudan_tanim"})
             if contents:
                 sonuc.bulgular.append(Bulgu(
                     "KIRIS_INSERT_TEMSILI_INCELENMEDI", "UYARI",
@@ -5999,7 +5110,7 @@ def kirisleri_isle(
     source_beam_labels = []
     source_doc_for_labels = kaynak_doc if kaynak_doc is not None else doc
     try:
-        for entity in source_doc_for_labels.modelspace().query("TEXT MTEXT"):
+        for entity in metin_sorgusu(source_doc_for_labels.modelspace()):
             label_text = _etiket_metni(entity)
             match = _KZ_ETIKETI.search(label_text)
             point = _etiket_konumu(entity)
@@ -6047,6 +5158,15 @@ def kirisleri_isle(
                     "section_width_ham": section_width_ham,
                     "section_dimensions_ham": section_dimensions_ham,
                 })
+                if iz_ is not None:
+                    label = source_beam_labels[-1]
+                    if iz_.ilgili("kiris", (label["handle"],), (label["wcs"],)):
+                        iz_.kaydet("kiris", "etiket_okuma", "aday", handles=(label["handle"],),
+                                   geometri=label["wcs"], olculen={"metin": label_text,
+                                   "kesit_genisligi_ham": section_width_ham,
+                                   "kesit_olculeri_ham": section_dimensions_ham, "yukseklik": height},
+                                   ek={"kimlik": label["label_identity"], "parca_kimligi": label["identity"],
+                                       "katman": label["layer"], "govde_ortasi": label["wcs_orta"]})
     except (AttributeError, TypeError, ValueError, OverflowError):
         # An unreadable annotation must not influence the topology decision.
         source_beam_labels = []
@@ -6081,6 +5201,11 @@ def kirisleri_isle(
             kept_sources.append(source_handles)
             kept_analysis_sources.append(analysis_handles)
             continue
+        if iz_ is not None:
+            _iz_aday_kaydet(iz_, "aks_sembolu", "elendi",
+                            {"kaynak_handle": source_handles, "analiz_handle": analysis_handles, "geometri": axis},
+                            kosul="kaynak çift, tekrar eden aks etiketi taşıyan kapalı sembol çevriminin parçası değil",
+                            neden="KIRIS_KAPALI_AKS_SEMBOLU", ek={"kanit": evidence})
         symbol_candidates.append({
             "geometri": axis,
             "kaynak_handle": source_handles,
@@ -6135,7 +5260,7 @@ def kirisleri_isle(
                 # lines as an ambiguous candidate, but do not draw/report it
                 # as GEOMETRIC. This also rejects near-zero CAD float slivers.
                 axis_valid = (math.isfinite(axis_length)
-                              and axis_length > max(numeric_floor, tol_uc))
+                              and axis_length > max(numeric_floor, tol_uc + _uzunluk_hatasi(p, q)))
         except (TypeError, ValueError, IndexError, OverflowError):
             axis_valid = False
         if index < len(kaynaklar):
@@ -6185,6 +5310,25 @@ def kirisleri_isle(
                 'geometri_noktalari': geometry['geometri_noktalari'],
             })
         (sonuc.guvenilir_adaylar if aday['guven'] == 'GEOMETRIK' else sonuc.belirsiz_adaylar).append(aday)
+        if iz_ is not None:
+            raw_axis = tum_eksenler[index]
+            _iz_aday_kaydet(
+                iz_, "eksen_ve_uclar", "gecti" if axis_valid else "elendi", aday,
+                kosul="eksen sonlu ve uzunluk > max(sayısal taban, tol_uc); uçlar kolon/perde yüzüne uzatıldı",
+                olculen={"cift_ekseni": raw_axis, "uzatilmis_eksen": (p, q) if axis_valid else None},
+                esik={"tol_uc": tol_uc, "yuz_max": ayar.yuz_max, "tol_eksen": ayar.tol_eksen},
+                neden=None if axis_valid else "KIRIS_EKSEN_GEOMETRISI_GECERSIZ",
+                ek={"kaynak": "kapali_dikdortgen_poliline" if index >= len(kaynaklar) else "sinir_cifti"})
+            _iz_aday_kaydet(
+                iz_, "ilk_sinif", "siniflandi" if aday['guven'] == 'GEOMETRIK' else "elendi", aday,
+                kosul="geçerli eksen, sınır çiftinden ve tekrar eden açık çizim motifi değil",
+                olculen={"guven": aday['guven'], "acik_motif": open_motif is not None,
+                         "kaynak_handle_guveni": aday['kaynak_handle_guveni']},
+                neden=(None if aday['guven'] == 'GEOMETRIK' else
+                       "KIRIS_EKSEN_GEOMETRISI_GECERSIZ" if not axis_valid else
+                       "KIRIS_TEKRAR_EDEN_ACIK_CEVRIM_BELIRSIZ" if open_motif is not None else
+                       "KIRIS_POLIGON_BELIRSIZ"),
+                ek={"topoloji_kaniti": open_motif} if open_motif is not None else None)
         if open_motif is not None:
             sonuc.bulgular.append(Bulgu(
                 'KIRIS_TEKRAR_EDEN_ACIK_CEVRIM_BELIRSIZ', 'UYARI',
@@ -6211,6 +5355,10 @@ def kirisleri_isle(
                                        'analiz_handle':ahs,
                                        'kaynak_handle_guveni':'DOGRULANDI' if source_ok else 'BELIRSIZ',
                                        'guven': 'BELIRSIZ'})
+        if iz_ is not None:
+            _iz_aday_kaydet(iz_, "ilk_sinif", "siniflandi", sonuc.belirsiz_adaylar[-1],
+                            olculen={"guven": "BELIRSIZ"}, neden="KIRIS_TEK_CIZGI_BELIRSIZ",
+                            ek={"not": "eşsiz sınır grubu tek çizgi adayı olarak korundu"})
         if not source_ok:
             sonuc.bulgular.append(Bulgu('KAYNAK_HANDLE_BELIRSIZ', 'UYARI', _m('Kiriş adayı kaynak handle ile güvenilir biçimde eşleştirilemedi.'), konum=p, detay={'analiz_handle':ahs}))
         sonuc.bulgular.append(Bulgu('KIRIS_TEK_CIZGI_BELIRSIZ', 'UYARI', _m('Tek çizginin kiriş olduğu doğrulanamadı; aday olarak korundu.'), konum=p, handle=hs[0] if hs else '', detay={'kaynak_handle': hs}))
@@ -6249,6 +5397,12 @@ def kirisleri_isle(
         analysis_doc=doc,
     )
     for old, candidate in shared_candidates:
+        if iz_ is not None:
+            _iz_aday_kaydet(iz_, "ortak_aks_siniri", "siniflandi", candidate,
+                            kosul="tek kaynak LINE + aks LINE: yasal genişlik, iki ayrı taşıyıcı kontur teması, "
+                                  "tekil kaynak etiketi ve kesit notu genişliği",
+                            olculen={"genislik": candidate["ortak_aks_siniri"]["genislik_ham"]},
+                            neden="ORTAK_AKS_SINIRI_GEOMETRIK", ek={"onceki_handles": _iz_aday(old)[0]})
         sonuc.belirsiz_adaylar.remove(old)
         sonuc.guvenilir_adaylar.append(candidate)
         sonuc.bulgular = [b for b in sonuc.bulgular if not (
@@ -6265,6 +5419,7 @@ def kirisleri_isle(
     if shared_candidates:
         sonuc.nihai_kirisler = sonuc.eksenler + sonuc.tek_cizgiler
     adaylar = sonuc.guvenilir_adaylar + sonuc.belirsiz_adaylar
+    merkez_mesafe_dizini = _en_yakin_merkez_dizini(merkezler)
     for candidate in adaylar:
         p, q = candidate["geometri"]
         topology = candidate.get('kaynak_topoloji_kaniti')
@@ -6288,9 +5443,10 @@ def kirisleri_isle(
             "kesit_notu": {"durum": "UYGULANMAZ" if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else "KONTROL_EDILEMEDI",
                            "gerekce": _m("Kiriş adayı olarak sınıflandırılmadı.") if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI" else _m("Tekil kaynak KZ etiketi ilişkisi kurulmadığı için kesit notu geometrik genişlikle karşılaştırılmadı.")},
             "uc_destegi": {
-                **_uc_destegi_kaniti(p, q, merkezler),
+                **_uc_destegi_kaniti(p, q, merkezler, merkez_mesafe_dizini),
                 "kontur_temas_adaylari": _tasiyici_kontur_temas_kaniti(
-                    p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi
+                    p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi,
+                    getattr(doc, "_bolge_kaynak_insert", None) or {}
                 ),
                 "kontur_temas_semantigi": (
                     _m("Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; "
@@ -6299,6 +5455,11 @@ def kirisleri_isle(
             },
             "fiziksel_kiris_dogrulandi": False,
         }
+        if iz_ is not None:
+            support = candidate["kanitlar"]["uc_destegi"]
+            _iz_aday_kaydet(iz_, "kolon_perde_iliskisi", "gozlem", candidate,
+                            olculen={k: v for k, v in support.items() if k != "kontur_temas_semantigi"},
+                            neden=support.get("durum"))
     _kaynak_etiket_eslesmeleri(
         adaylar,
         kaynak_doc if kaynak_doc is not None else doc,
@@ -6309,12 +5470,29 @@ def kirisleri_isle(
         geometric_tolerance=max(tol_uc, 1e-12),
         analysis_doc=doc,
     )
+    if iz_ is not None:
+        for candidate in adaylar:
+            evidence = candidate.get("kanitlar", {})
+            tag = evidence.get("kaynak_etiket", {})
+            matched = tag.get("durum") in ("KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI")
+            _iz_aday_kaydet(
+                iz_, "etiket_eslestirme", "eslesti" if matched else "eslesmedi", candidate,
+                kosul="kaynak etiketi aynı katmanda, kiriş yönünde, şeritte/uç aralığında ve tekil (bire bir)",
+                olculen={"etiket": tag.get("etiket"), "etiket_handle": tag.get("kaynak_handle"),
+                         "olasi_etiket_handlelari": tag.get("olasi_kaynak_handlelar")},
+                neden=tag.get("durum"),
+                ek={"ret_nedenleri": tag.get("ret_nedenleri"), "gerekce": tag.get("gerekce"),
+                    "kesit_notu": evidence.get("kesit_notu"),
+                    "kaynak_etiket_adayi": evidence.get("kaynak_etiket_adayi"),
+                    "ikinci_asama": tag.get("ikinci_asama"),
+                    "segment_grubu": tag.get("segment_grubu_adayi")})
     _baglamsal_kiris_siniflandir(
         msp, sonuc.guvenilir_adaylar, sonuc.belirsiz_adaylar,
         katmanlar, max(tol_uc, 1e-12), source_handle,
         olcek_modeli=getattr(ayar, "olcek_modeli", None),
         support_centers=merkezler,
         kaynak_doc=kaynak_doc,
+        en_buyuk_eleman_genisligi=ayar.kiris_en_max,
     )
 
     # Contextual classification runs after geometric axes are drawn. Reconcile
@@ -6358,6 +5536,18 @@ def kirisleri_isle(
         sonuc.eksenler = [axis for axis in sonuc.eksenler if not is_demoted_axis(axis)]
         sonuc.nihai_kirisler = sonuc.eksenler + sonuc.tek_cizgiler
 
+    if iz_ is not None:
+        for candidate in sonuc.guvenilir_adaylar + sonuc.belirsiz_adaylar:
+            reliable = candidate.get("guven") == "GEOMETRIK"
+            _iz_aday_kaydet(
+                iz_, "nihai_sinif", "siniflandi", candidate,
+                olculen={"guven": candidate.get("guven"), "geometri_turu": candidate.get("geometri_turu"),
+                         "baglamsal_sinif": candidate.get("baglamsal_sinif"),
+                         "ana_plan_kirisi_adayi": candidate.get("ana_plan_kirisi_adayi")},
+                neden="GUVENILIR" if reliable else "BELIRSIZ",
+                ek={"gerekce": candidate.get("siniflandirma_belirsizlik_gerekcesi") or candidate.get("baglamsal_gerekce"),
+                    "eksen_cizimden_kaldirildi": (not reliable and emitted_axes_by_source.get(
+                        tuple(sorted(str(h) for h in candidate.get("kaynak_handle", []) if h))) is not None)})
     if kolon_disi > 0:
         sonuc.bulgular.append(
             Bulgu(

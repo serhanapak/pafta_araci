@@ -90,6 +90,10 @@ FR = {
         "La zone d'analyse doit contenir quatre coordonnées finies",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "Dans la zone d'analyse, les coordonnées minimales doivent être inférieures aux coordonnées maximales",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        "Structural CAD Analyzer est conçu uniquement pour le contrôle géométrique des plans de coffrage de structure. Veuillez ne pas charger de plans d'architecture, de plans de ferraillage ou de détails d'exécution.",
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        "Choisissez la zone du plan de coffrage comme zone d'analyse",
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Portée de l'analyse non vérifiée : aucune zone n'a été choisie et le fichier n'a pas été déclaré comme plan d'étage unique. Dans une planche mixte (plan, coupe, détail, dessin d'architecture), le contexte des éléments est inconnu ; aucune dimension physique ni présélection {0} n'a donc été produite. Choisissez une zone d'analyse ou, pour un plan unique, utilisez kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
@@ -710,6 +714,8 @@ FR = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "aucun échantillon de rectangle ou de diamètre de cercle vérifié",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        "des sections vérifiées dessinées sous une autre forme CAO sur les mêmes calques (ancienne POLYLINE, hachure ou quatre lignes) indiquent l'unité {0}, alors que les polylignes/cercles indiquent {1} ; aucun choix automatique",
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "les dimensions géométriques vérifiées tombent dans des plages d'unités différentes ; aucun choix automatique n'a été fait",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":
@@ -872,4 +878,20 @@ FR = {
         "TBDY (Règlement parasismique turc des bâtiments)",
     "EN 1998-1":
         "EN 1998-1 (Eurocode 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        "L'unité a été choisie automatiquement d'après la géométrie : {0}, mais les étiquettes des poteaux indiquent une autre échelle : {1} ({2} correspondances). Les dimensions peuvent ne pas concorder avec les sections écrites ; vérifiez avec une cote connue.",
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        "Les étiquettes des poteaux indiquent plusieurs échelles de dessin sur cette feuille. L'unité a été choisie automatiquement d'après la géométrie : {0} ; les parties dessinées à une autre échelle sont mal mesurées. Sélectionnez un seul plan comme zone d'analyse.",
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        "Le candidat se trouve dans un dessin dont tous les titres désignent une coupe ou une élévation ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        "Le candidat se trouve dans une vue verticale (coupe ou élévation) dont les cotes de niveau sont placées à des hauteurs proportionnelles à leurs valeurs ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        "{0} objets marqués invisibles ont été exclus de l'analyse et n'entrent dans aucun décompte d'éléments",
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        "La géométrie de poteau située entièrement hors de la limite de délimitation du bloc (XCLIP) n'est pas visible dans le dessin ; elle n'a pas été comptée.",
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        "La géométrie du poteau coupe la limite de délimitation du bloc (XCLIP) ; sa partie visible est incertaine, elle n'a donc pas été comptée comme poteau.",
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        "La limite de délimitation du bloc (XCLIP) n'a pas pu être résolue de façon fiable ; aucun résultat de poteau certain n'a été produit pour la géométrie de ce bloc.",
 }

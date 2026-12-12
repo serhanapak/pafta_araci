@@ -307,3 +307,13 @@ Gerçek paftalarda hafif eski/yeni karşılaştırmaya izin (yalnız etiket öl�
 ### Ortak kural
 
 Ortak ajan hafızasını (bu dosya) her anlamlı aşamadan sonra doğrulanmış sonuçlarla güncelle; onay olmadan commit/push/merge/release yapma.
+
+### Yerel deney — astra/kiris-matematik (commit öncesi kayıt)
+
+e951350 tabanlı, üretime alınmadı. Ortak açıortay, çift yönlü uç kontrolü,
+yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimde
+268 → 0 sapma. G01, K100, H01 güvenilir kaynakları korundu. K100'de
+32 aks balonu çizgisi belirsiz listesinden çıktı. Son hedefli paket 342
+passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
+eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
+Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.

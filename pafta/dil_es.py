@@ -90,6 +90,10 @@ ES = {
         "El área de análisis debe contener cuatro coordenadas finitas",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "En el área de análisis las coordenadas mínimas deben ser menores que las máximas",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer está desarrollado solo para el control geométrico de planos de encofrado estructural. No cargue proyectos de arquitectura, despieces de armaduras ni detalles constructivos.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Elija el área del plano de encofrado como área de análisis',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Alcance del análisis no verificado: no se eligió ningún área y el archivo no se declaró planta única. En un plano mixto (planta, sección, detalle, dibujo arquitectónico) el contexto de los elementos es desconocido, por lo que no se produjeron dimensiones físicas ni la preselección {0}. Elija un área de análisis o, si el archivo es una planta única, use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
@@ -710,6 +714,8 @@ ES = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "no hay muestras verificadas de rectángulo ni de diámetro de círculo",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        'secciones verificadas dibujadas con otra representación CAD en las mismas capas (POLYLINE antigua, sombreado o cuatro líneas) indican la unidad {0}, mientras que las polilíneas/círculos indican {1}; no se hizo una elección automática',
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "las dimensiones geométricas verificadas caen en rangos de unidades distintos; no se hizo ninguna elección automática",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":
@@ -872,4 +878,20 @@ ES = {
         "TBDY (Reglamento sísmico turco de edificación)",
     "EN 1998-1":
         "EN 1998-1 (Eurocódigo 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'La unidad se eligió automáticamente a partir de la geometría como {0}, pero las etiquetas de los pilares indican otra escala: {1} ({2} coincidencias). Las medidas pueden no coincidir con las secciones escritas; compruébelo con una cota conocida.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'Las etiquetas de los pilares indican más de una escala de dibujo en este plano. La unidad se eligió automáticamente a partir de la geometría como {0}; las partes dibujadas a otra escala se miden mal. Seleccione una sola planta como zona de análisis.',
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'El candidato está dentro de un dibujo cuyos títulos solo nombran secciones o alzados; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'El candidato está dentro de una vista vertical (sección o alzado) cuyas cotas de nivel se sitúan a alturas proporcionales a sus valores; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} objetos marcados como invisibles se excluyeron del análisis y no participan en ningún recuento de elementos',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'La geometría de pilar situada por completo fuera del contorno de delimitación del bloque (XCLIP) no es visible en el dibujo; no se contó.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'La geometría del pilar cruza el contorno de delimitación del bloque (XCLIP); su parte visible es incierta, por lo que no se contó como pilar.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'El contorno de delimitación del bloque (XCLIP) no pudo resolverse de forma fiable; no se produjo ningún resultado definitivo de pilar para la geometría de este bloque.',
 }

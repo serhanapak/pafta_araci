@@ -34,8 +34,8 @@ from pafta.bolge import (
     bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
     tasiyici_insert_var_mi,
 )
-from pafta.geometri import (
-    metin_wcs_noktasi,
+from pafta.geometri import (_nokta_dogru_parcasi_uzakligi,
+    metin_wcs_noktasi, metin_sorgusu, metin_tablosunu_ac, mtext_duz_metni,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
     segment_poligon_mesafesi,
 )
@@ -47,6 +47,7 @@ from pafta.profil import build_region_profile, link_hatch_and_carrier_evidence
 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 from pafta.dil import _m, _mf
+from pafta.onbellek import analiz_baglami, yuva
 
 
 # TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6
@@ -100,11 +101,43 @@ def _kaynak_zinciri_coz(chain, insert_mapping, isolated):
             resolved = value
         else:
             if known is None:
+                # Source handles of every reference on a recorded path: a
+                # nested INSERT is a real source reference, not a synthetic
+                # handle of the isolated document.
                 known = {x.get('kaynak_insert_handle') for x in insert_mapping.values()}
+                for x in insert_mapping.values():
+                    known.update(str(h) for h in (x.get('insert_zinciri') or ()) if h)
             resolved = value if value in known else ""
         if resolved and resolved not in result:
             result.append(str(resolved))
     return tuple(result)
+
+
+def _kiris_yerlesimlerini_ekle(adaylar, insert_mapping):
+    """Placement identity of beam candidates read from block references.
+
+    Two placements of one block give beams with the same definition child
+    handles; the reference chain and cell (recorded by the region builder in
+    source handles) tell them apart. Only candidates whose analysis entities
+    come from a reference get the fields; model-space beams are unchanged.
+    """
+    if not insert_mapping:
+        return
+    for aday in adaylar:
+        yerler = []
+        for h in aday.get("analiz_handle") or ():
+            rec = insert_mapping.get(str(h))
+            if not rec:
+                continue
+            zincir = tuple(str(x) for x in (rec.get("insert_zinciri") or (rec.get("kaynak_insert_handle"),)) if x)
+            yer = {"insert_zinciri": list(zincir), "yerlesim_kimligi": rec.get("yerlesim_kimligi", ""),
+                   "yerlesim_satir": rec.get("yerlesim_satir"), "yerlesim_sutun": rec.get("yerlesim_sutun")}
+            if zincir and yer not in yerler:
+                yerler.append(yer)
+        if len(yerler) == 1:
+            aday.update(yerler[0])
+        elif yerler:
+            aday["kaynak_yerlesimleri"] = yerler
 
 
 def _bolge_boyut_nesneleri(doc, region):
@@ -218,7 +251,7 @@ def _dikey_semantik_haritasi(source_doc):
     if source_doc is None:
         return headings
     code_pattern = re.compile(r'\b([A-Z]{1,5}\s*\d{1,5})\b')
-    for entity in source_doc.modelspace().query('TEXT MTEXT'):
+    for entity in metin_sorgusu(source_doc.modelspace()):
         text = entity.dxf.text if entity.dxftype() == 'TEXT' else entity.text
         normalized = ' '.join(str(text).upper().replace('\\P', ' ').split())
         if 'DETAY' not in normalized and 'DETAIL' not in normalized:
@@ -377,8 +410,8 @@ def _geometrik_perde_semantik_bagla(source_doc, candidates, region):
     texts = []
     pattern = re.compile(r"^([A-Z]{1,5}\s*\d{1,5})(?:\b|\s*\()")
     beam_tag = re.compile(r"^K(?:Z\s*)?-?\s*\d+(?:\b|\s*\()")
-    for entity in source_doc.modelspace().query("TEXT MTEXT"):
-        raw = entity.dxf.text if entity.dxftype() == "TEXT" else entity.plain_text()
+    for entity in metin_sorgusu(source_doc.modelspace()):
+        raw = entity.dxf.text if entity.dxftype() == "TEXT" else mtext_duz_metni(entity)
         normalized = " ".join(str(raw).upper().replace("\\P", " ").split())
         # Beam IDs near a shared vertical outline are competing nearby text,
         # not column/wall identity labels. Keep their source data available to
@@ -493,7 +526,7 @@ def _dikey_semantik_etiketleri(source_doc, kolonlar, headings, region,
     xmin, ymin, xmax, ymax = region if region is not None else (-math.inf, -math.inf, math.inf, math.inf)
     labels = []
     code_pattern = re.compile(r'([A-Z]{1,5}\s*\d{1,5})')
-    for entity in source_doc.modelspace().query('TEXT MTEXT'):
+    for entity in metin_sorgusu(source_doc.modelspace()):
         source_handle = str(getattr(entity, '_sca_annotation_source_handle', None) or entity.dxf.get('handle', ''))
         # A source annotation already linked to a beam axis is not a second,
         # competing vertical-element label merely because it lies near a
@@ -662,7 +695,8 @@ def _kiris_kutu_on_elemesi(kiris_adaylari, box, pad):
     import numpy as np
 
     key = id(kiris_adaylari)
-    cached = _KIRIS_KUTU_ONBELLEGI.get(key)
+    onbellek = yuva("kat.kiris_kutu", _KIRIS_KUTU_ONBELLEGI)
+    cached = onbellek.get(key)
     if cached is None or cached[0] is not kiris_adaylari:
         rows, keep_always = [], []
         for candidate in kiris_adaylari:
@@ -683,8 +717,8 @@ def _kiris_kutu_on_elemesi(kiris_adaylari, box, pad):
             rows.append(row)
             keep_always.append(not all(math.isfinite(v) for v in row))
         cached = (kiris_adaylari, np.array(rows, dtype=float).reshape(-1, 5), np.array(keep_always, dtype=bool))
-        _KIRIS_KUTU_ONBELLEGI.clear()
-        _KIRIS_KUTU_ONBELLEGI[key] = cached
+        onbellek.clear()
+        onbellek[key] = cached
     _same, data, keep = cached
     bx0, by0, bx1, by1 = box
     grow = data[:, 4] + pad
@@ -708,6 +742,14 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     outline = getattr(kolon, "geometri_noktalari", None)
     if not outline or len(outline) < 3:
         outline = None
+    daire = getattr(kolon, "daire_wcs", None) if outline is None else None
+    if daire is not None:
+        try:
+            (dcx, dcy), dr = daire
+            dcx, dcy, dr = float(dcx), float(dcy), float(dr)
+            daire = (dcx, dcy, dr) if all(math.isfinite(v) for v in (dcx, dcy, dr)) and dr > 0 else None
+        except (TypeError, ValueError):
+            daire = None
     coordinate_scale = max(1.0, *(abs(float(value)) for value in (kolon.kutu or ())[:4])) if kolon.kutu else 1.0
     tolerance = max(math.ulp(coordinate_scale) * 32, 1e-12)
     outline_box = None
@@ -724,7 +766,9 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     # reported, so the exact distance is not computed (G02 profile §38).
     box_margin = 4 * tolerance + 1e-9 * coordinate_scale
     matches = []
-    prefilter_box = outline_box if outline is not None else (kolon.kutu[:4] if kolon.kutu else None)
+    if daire is not None:
+        outline_box = (daire[0] - daire[2], daire[1] - daire[2], daire[0] + daire[2], daire[1] + daire[2])
+    prefilter_box = outline_box if outline is not None or daire is not None else (kolon.kutu[:4] if kolon.kutu else None)
     candidates = kiris_adaylari
     try:
         if prefilter_box is not None:
@@ -742,7 +786,7 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
         relation = None
         gap = None
         half_width = None
-        if outline is not None:
+        if outline is not None or daire is not None:
             section = candidate.get('kanitlar', {}).get('kesit_notu', {})
             raw_width = section.get('geometrik_genislik_ham')
             try:
@@ -755,14 +799,32 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
             if (outline_box is not None and math.isfinite(limit)
                     and not line_intersects_box(geometry, outline_box, limit + box_margin)):
                 continue
-            gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
+            if outline is not None:
+                gap = segment_poligon_mesafesi((geometry[0], geometry[-1]), outline)
+            else:
+                # Distance from the beam axis to the circle boundary or disc.
+                gap = max(0.0, _nokta_dogru_parcasi_uzakligi(
+                    (daire[0], daire[1]), geometry[0], geometry[-1]) - daire[2])
             if gap is not None and gap <= tolerance:
                 relation = 'CENTERLINE_TOUCHES_SOURCE_OUTLINE'
             elif gap is not None and half_width is not None and gap <= half_width + tolerance:
                 relation = 'MEASURED_WIDTH_ENVELOPE_NEAR_SOURCE_OUTLINE'
+            elif (half_width is None
+                  and (daire is not None
+                       or getattr(getattr(kolon, "olcu_durumu", None), "name", "KESIN") != "KESIN")
+                  and kolon.kutu and line_intersects_box(geometry, kolon.kutu, tolerance)):
+                # CD-15 contours (circles, L/U/T) must not hide a contact the
+                # box fallback reported when the beam width is unknown: the
+                # axis of a beam framing into a column may stop short of its
+                # outline. Kept as the same unverified fallback relation.
+                # F2: the gap is the measured distance to the real outline
+                # (positive here); the box is only why the relation is kept.
+                relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
         elif kolon.kutu and line_intersects_box(geometry, kolon.kutu, tolerance):
+            # F2: no verified outline, so the distance to the section is
+            # unknown (None), not zero: the box only bounds it.
             relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
-            gap = 0.0
+            gap = None
         if relation:
             proof = candidate.get('kanitlar', {}).get('geometri', {})
             matches.append({
@@ -1168,6 +1230,16 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             not p.kaynak_insert_handle or bool(source_parent_handle)
         ) and links_complete
         wall_context_notes = context_notes_near(p.kutu) if p.kutu else []
+        # A block child identifies definition-space geometry. A single edge
+        # cannot identify a ring either. Carry the measured WCS boundary
+        # through to the profile instead of reconstructing it from a handle.
+        contour = {}
+        if p.geometri_dogrulandi and p.tur != 'LINE_PAIR':
+            contour['source_contour_wcs_raw'] = [list(pt) for pt in p.geometri_noktalari]
+        if any(link.get('temsil') == 'LINE_LOOP' for link in wall_links):
+            contour['kaynak_handleleri'] = list(dict.fromkeys(
+                link['cocuk_handle'] for link in wall_links if link['cocuk_handle']
+            ))
         # PerdeBilgi.handle historically identifies the child geometry, so
         # keep that meaning while exposing analysis_handle separately.
         result.append({'handle':source_child_handle,
@@ -1191,8 +1263,14 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        'yerlesim_satir':p.yerlesim_satir,
                        'yerlesim_sutun':p.yerlesim_sutun,
                        'kaynak_iliskileri':wall_links,
-                       'kaynak_baglam_kanitlari':wall_context_notes})
+                       'kaynak_baglam_kanitlari':wall_context_notes, **contour})
     return result
+
+
+# §13 scope notice (owner's wording, verbatim in Turkish).
+KAPSAM_UYARISI_METNI = ("Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için "
+                        "geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama "
+                        "detaylarını yüklemeyiniz.")
 
 
 def _tum_cizim_bolgesi(doc):
@@ -1231,7 +1309,7 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None):
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True):
         self.dosya_yolu = Path(dosya_yolu)
         # Design-code profile of the prescreen thresholds (pafta/yonetmelik.py);
         # None is TBDY 2018. Validated first so a typo fails before any reading.
@@ -1296,6 +1374,13 @@ class KatPaftasi:
         self.dwg_okuyucu_ozeti = None
         self._dwg_tempdir = None
         self.son_rapor: AnalizRaporu | None = None
+        # The regional drawing profile is a review aid in the report (7-10 s on
+        # the heaviest sheets). On by default. Switched off, the report has no
+        # profile, none of the findings the profile adds (source geometry the
+        # analysis did not use, mixed drawing context) and a manual review
+        # queue without those entries; elements and their classes are the same,
+        # without the two observation fields the profile writes on each element.
+        self.bolge_profili = bool(bolge_profili)
         self.bolge_bilgisi = None
 
         okuma_yolu = self.dosya_yolu
@@ -1361,6 +1446,11 @@ class KatPaftasi:
             self.doc = ham_doc
         # Keep source annotations available when a region document omits
         # off-region axis bubbles and labels under the full-containment policy.
+        # Entities hidden with the invisible flag are not read by any engine
+        # (pafta.gorunmez); they are linked back before an output is written.
+        from pafta.gorunmez import gorunmezleri_ayir
+        self._gorunmezler = gorunmezleri_ayir(self.doc)
+        self._gorunmez_belgesi = self.doc
         self.kaynak_doc = self.doc
         self.tasiyici_duzlestirildi = False
         self.bolge_kaynagi = "KULLANICI_SECIMI" if self.analiz_bolgesi is not None else None
@@ -1387,6 +1477,14 @@ class KatPaftasi:
         if self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi:
             if katmanlar is None:
                 katmanlar = self._katman_tani().katmanlar
+            # From here on the source document is only read (the analysis works on
+            # the isolated copy): block expansions and boxes of its entities are
+            # shared between the region builder, the profile and the clustering.
+            # Not for a document the caller shares and keeps (the GUI's display
+            # copy): its lifetime is not this analysis.
+            if kaynak_belge is None:
+                from pafta.geometri import kaynak_geometrisini_ac
+                kaynak_geometrisini_ac(self.doc)
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
                 self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar,
                 iptal_kontrol=self.iptal_kontrol,
@@ -1435,6 +1533,10 @@ class KatPaftasi:
                 # caller asks the user, then reruns with a calibration.
                 hata.etiket_olcek_onerisi = None
                 hata.pafta_turu_ipucu = None
+                # Drawing clusters whose own labels state a scale, offered when
+                # the whole drawing gives none (docs section 70). Information
+                # for the caller only: nothing is applied and the stop stands.
+                hata.kume_olcek_onerileri = []
                 kaynak_geneli = False
                 try:
                     from pafta.etiket_olcek import etiket_olcek_onerisi
@@ -1476,14 +1578,64 @@ class KatPaftasi:
                     if kaynak_geneli:
                         hata.args = (hata.args[0] + _m(" Seçili bölgede yeterli kolon etiketi yok; ölçek paftanın tamamındaki kolon etiketlerinden okundu, bölgedeki kolonlar aynı ölçeği doğruluyor."),)
                 else:
+                    # Whole drawing, also when declared as one plan (the interface's
+                    # whole-drawing analysis); never inside a user-selected region.
+                    if self.analiz_bolgesi is None or self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
+                        try:
+                            from pafta.etiket_olcek import kume_olcek_onerileri, kume_oneri_bolgesi
+                            # The analysed drawing, not the source: a plan held in a
+                            # carrier block is flattened there, and labels and
+                            # sections are read from model space only (measured on
+                            # real sheets: the source drawing lost clusters).
+                            kume_belgesi = self.doc
+                            hata.kume_olcek_onerileri = [
+                                {"bolge": kume_oneri_bolgesi(kume, o), "tur": kume.tur,
+                                 "cm_per_birim": o.cm_per_birim, "olcek": o.olcek_metni,
+                                 "kolon_katmani": o.kolon_katmani, "eslesme_adedi": o.eslesme_adedi}
+                                for kume, o in kume_olcek_onerileri(kume_belgesi) if o.durum == "ONERI"]
+                        except Exception:  # noqa: BLE001 - a hint must never hide the stop
+                            hata.kume_olcek_onerileri = []
                     ipucu = self._pafta_turu_ipucu()
                     hata.pafta_turu_ipucu = ipucu
                     if ipucu is not None:
                         hata.args = (hata.args[0] + (
                             _mf(" Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.", ipucu['ornek_basliklar'][0])
                         ),)
+                # The constructor never returns this object, so nobody can close
+                # it; the exception's traceback keeps it alive while the caller
+                # handles the stop (and often starts the next analysis). Release
+                # what is only this analysis's: the shared source geometry and
+                # the private converted DXF of a DWG input.
+                from pafta.geometri import kaynak_geometrisini_kapat
+                kaynak_geometrisini_kapat(self.kaynak_doc)
+                self.close()
                 raise hata
             self.ayar = Ayar.olustur(secilen_birim, yonetmelik=self.yonetmelik)
+
+    def _statik_kalip_plani_degil_kaniti(self):
+        """§13 scope: two independent observations, never one word or layer.
+
+        The sheet's own drawing titles name no formwork/floor plan and do
+        name other drawing kinds (architecture, rebar, detail, table...), AND
+        no plan region can be built from column clusters. A sheet without
+        titles, or with any column-cluster plan, is not refused here.
+        """
+        ipucu = self._pafta_turu_ipucu()
+        if ipucu is None:
+            return None
+        try:
+            from pafta.plan_bolge import plan_bolgelerini_bul
+            kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
+            # The column evidence on its own: a region's type follows its
+            # title, so the cluster size (>= 4 columns, the module's plan
+            # threshold) is read instead.
+            planlar = [p for p in plan_bolgelerini_bul(kaynak, tuple(self.kolon_katmanlari)) if p.kolon_adedi >= 4]
+        except (ArithmeticError, TypeError, ValueError, AttributeError):  # unreadable evidence: no refusal
+            return None
+        if planlar:
+            return None
+        return {"baslik_kaniti": ipucu.get("ornek_basliklar", []),
+                "kolon_kumesi_plan_bolgesi": 0}
 
     def _pafta_turu_ipucu(self):
         try:
@@ -1493,10 +1645,62 @@ class KatPaftasi:
             return None
 
     def close(self):
-        """Release the private temporary DXF created for a DWG input."""
+        """Release the private temporary DXF created for a DWG input and this analysis's caches."""
+        getattr(self, "_onbellek", {}).clear()
+        # The hidden entities go back where they were: the document may be the
+        # caller's (the GUI's display copy) and must be left as it was found,
+        # so that a second analysis of it sees and reports the same entities.
+        kayit = getattr(self, "_gorunmezler", None)
+        if kayit:
+            try:
+                kayit.geri_koy()
+            except Exception:  # noqa: BLE001 - closing must not fail; the document is discarded or re-read
+                pass
         if getattr(self, "_dwg_tempdir", None) is not None:
             self._dwg_tempdir.cleanup()
             self._dwg_tempdir = None
+
+    def _gorunmezlerle_kaydet(self, cikis) -> None:
+        """Write the output with the hidden entities linked back, then take them out again.
+
+        Only when the saved document is the one they were taken from: a region
+        copy never received them (the report says so).
+        """
+        kayit = getattr(self, "_gorunmezler", None)
+        ayni_belge = kayit and getattr(self, "_gorunmez_belgesi", None) is self.doc
+        if ayni_belge:
+            kayit.geri_koy()
+        try:
+            guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        finally:
+            if ayni_belge:
+                kayit.ayir()
+
+    def _gorunmez_bulgusu(self, rapor) -> None:
+        kayit = getattr(self, "_gorunmezler", None)
+        if not kayit:
+            return
+        ozet = kayit.ozet()
+        rapor.bulgular.append(Bulgu(
+            "GORUNMEZ_NESNE_DISLANDI", "UYARI",
+            _mf("Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı", ozet["adet"]),
+            detay=ozet))
+
+    def _kaynak_metin_tablosunu_ac(self) -> None:
+        """Share the text scans of the source drawing, only when the analysis works on a copy of it.
+
+        When there is no separate copy the analysis document is its own source
+        and is modified by the engines; its texts are then read directly.
+        """
+        if getattr(self, "kaynak_doc", None) is not None and self.kaynak_doc is not self.doc:
+            metin_tablosunu_ac(self.kaynak_doc)
+
+    def _onbellek_deposu(self) -> dict:
+        """Working caches of this drawing's passes (pafta.onbellek); emptied by close()."""
+        depo = getattr(self, "_onbellek", None)
+        if depo is None:
+            depo = self._onbellek = {}
+        return depo
 
     def _ilerle(self, asama: str) -> None:
         """Report a progress stage to the caller; never affects the analysis."""
@@ -1812,6 +2016,36 @@ class KatPaftasi:
             "fiziksel birim bağımsız ölçüyle doğrulanmış değildir.")
         )
         rapor.bulgular.extend(sonuc.bulgular)
+        self._etiket_olcegi_celiskisini_bildir(rapor, sonuc.geometrik_birim_adayi or sonuc.birim)
+
+    def _etiket_olcegi_celiskisini_bildir(self, rapor, birim):
+        """Automatic unit against what the section labels say. Warning only.
+
+        The unit gate judges sizes alone: a plan inserted at twice its size,
+        or two drawings at different scales, still look like plausible
+        sections. The labels written next to the shapes can contradict that;
+        the user is told, nothing is changed (docs section 70).
+        """
+        cm = {"mm": 0.1, "cm": 1.0, "m": 100.0}.get(birim)
+        if cm is None:
+            return
+        try:
+            from pafta.etiket_olcek import etiket_olcek_onerisi
+            oneri = etiket_olcek_onerisi(self.doc)
+        except Exception:  # noqa: BLE001 - a hint must never break the analysis
+            return
+        if oneri.durum == "ONERI" and abs(oneri.cm_per_birim - cm) > 1e-9 * cm:
+            rapor.bulgular.append(Bulgu(
+                "ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR", "UYARI",
+                _mf("Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.", birim, oneri.olcek_metni or f"{oneri.cm_per_birim:g} cm", oneri.eslesme_adedi),
+                detay=oneri.ozet(),
+            ))
+        elif oneri.durum == "CELISKILI":
+            rapor.bulgular.append(Bulgu(
+                "ETIKET_OLCEGI_BIRDEN_COK", "UYARI",
+                _mf("Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.", birim),
+                detay=oneri.ozet(),
+            ))
 
     def _fiziksel_on_kontrol_durumunu_ayarla(self, rapor):
         """Keep geometry analysis available while gating physical prescreens on unit evidence."""
@@ -1832,6 +2066,20 @@ class KatPaftasi:
                        "eleman_sayilari_anlami": _m("Tüm dosyadaki geometrik adaylar; kat/plan ayrımı yapılmadı")},
             ))
             return False
+        if self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
+            kapsam = self._statik_kalip_plani_degil_kaniti()
+            if kapsam is not None:
+                reason = _m("Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.")
+                rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
+                rapor.fiziksel_on_kontrol_gerekcesi = reason
+                rapor.fiziksel_olcu_guveni = "DEGERLENDIRILEMEDI"
+                rapor.fiziksel_olcu_guveni_gerekcesi = reason
+                rapor.bulgular.append(Bulgu(
+                    "KAPSAM_STATIK_KALIP_PLANI_DEGIL", "UYARI", reason,
+                    detay={**kapsam, "fiziksel_on_kontrol": "DEGERLENDIRILEMEDI",
+                           "istenen": _m("Statik kalıp planı bölgesini analiz bölgesi olarak seçin")},
+                ))
+                return False
         codes = {finding.kod for finding in rapor.bulgular}
         conflict_codes = {
             "BIRIM_SECIM_BASLIK_CELISKISI",
@@ -1841,6 +2089,10 @@ class KatPaftasi:
             "BIRIM_KALIBRASYON_METADATA_CELISKISI",
             "BIRIM_BASLIK_DESTEKLENMIYOR",
             "BOLGE_DIMENSION_OLCEK_CELISKISI",
+            # The section labels state another scale than the automatic unit
+            # (CD-07 E4). Nothing is rescaled from the labels; the physical
+            # prescreen just stays closed while the contradiction is open.
+            "ETIKET_OLCEGI_BIRIMLE_UYUSMUYOR",
         }
         conflict = bool(codes & conflict_codes)
         evidence_insufficient = "BIRIM_KANITI_YETERSIZ" in codes
@@ -1974,11 +2226,12 @@ class KatPaftasi:
             return katman_tani(self.doc, self.secimler)
 
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
-        with yonetmelik.etkin(self.yonetmelik):
+        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
             return self._temizle(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata)
 
     def _temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
+        self._kaynak_metin_tablosunu_ac()
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
         rapor = AnalizRaporu(
@@ -1993,6 +2246,7 @@ class KatPaftasi:
         self._dwg_rapora_ekle(rapor)
         rapor.bulgular.extend(self.katman_sonucu.bulgular)
         self._birim_rapora_ekle(rapor)
+        self._gorunmez_bulgusu(rapor)
         fiziksel_olcek_guvenli = self._fiziksel_on_kontrol_durumunu_ayarla(rapor)
 
         # Blok ölçek / dönüş açısı kontrolleri
@@ -2042,6 +2296,7 @@ class KatPaftasi:
         rapor.guvenilir_kiris_sayisi = len(kiris_sonuc.guvenilir_adaylar)
         rapor.belirsiz_kiris_sayisi = len(kiris_sonuc.belirsiz_adaylar)
         rapor.kiris_adaylari = kiris_sonuc.guvenilir_adaylar + kiris_sonuc.belirsiz_adaylar
+        _kiris_yerlesimlerini_ekle(rapor.kiris_adaylari, getattr(self.doc, "_bolge_kaynak_insert", {}))
         rapor.kiris_sembolleri = kiris_sonuc.aks_sembolleri
         rapor.kiris_kanit_ozeti = {
             "geometrik_cift_adedi": sum(a.get("kanitlar", {}).get("geometri", {}).get("durum") == "GEOMETRIK_CIFT" for a in rapor.kiris_adaylari),
@@ -2181,25 +2436,33 @@ class KatPaftasi:
 
         # Persist the source-to-analysis gap and the separate carrier-confidence
         # view even when callers run geometric analysis without the axis stage.
-        rapor.bolgesel_cizim_profili = build_region_profile(
-            self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
-        )
+        if self.bolge_profili:
+            rapor.bolgesel_cizim_profili = build_region_profile(
+                self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
+            )
+        else:
+            from pafta.profil import build_manual_review_queue
+            rapor.manuel_inceleme_kuyrugu = build_manual_review_queue(rapor)
+        # The profile is the last reader of the shared source geometry.
+        from pafta.geometri import kaynak_geometrisini_kapat
+        kaynak_geometrisini_kapat(self.kaynak_doc)
 
         self._cizim_ici_olculeri_ekle(rapor)
         self._ilerle("kayit")
-        guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        self._gorunmezlerle_kaydet(cikis)
         bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
         return rapor
 
     def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
-        with yonetmelik.etkin(self.yonetmelik):
+        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
             return self._aks_uret(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata, tahmini_aks_uret=tahmini_aks_uret)
 
     def _aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
+        self._kaynak_metin_tablosunu_ac()
         self._ilerle("aks")
         cikis = self._cikis_yolu(cikis_yolu)
         self._bolge_cikis_kontrol(cikis)
@@ -2214,6 +2477,7 @@ class KatPaftasi:
         rapor.cikis_dosyasi = str(cikis)
         if yeni_rapor:
             self._birim_rapora_ekle(rapor)
+            self._gorunmez_bulgusu(rapor)
             self._bolge_rapora_ekle(rapor)
         self._dwg_rapora_ekle(rapor)
 
@@ -2366,16 +2630,23 @@ class KatPaftasi:
             ))
         rapor.bulgular.extend(aks_sonuc.bulgular)
 
-        rapor.bolgesel_cizim_profili = build_region_profile(
-            self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
-        )
+        if self.bolge_profili:
+            rapor.bolgesel_cizim_profili = build_region_profile(
+                self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
+            )
+        else:
+            from pafta.profil import build_manual_review_queue
+            rapor.manuel_inceleme_kuyrugu = build_manual_review_queue(rapor)
+        # The profile is the last reader of the shared source geometry.
+        from pafta.geometri import kaynak_geometrisini_kapat
+        kaynak_geometrisini_kapat(self.kaynak_doc)
 
         if gorsel_hata:
             hatalari_ciz(self.doc, self.msp, rapor.bulgular, self.ayar)
 
         self._iptal_kontrol_et()
         self._cizim_ici_olculeri_ekle(rapor)
-        guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        self._gorunmezlerle_kaydet(cikis)
         bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
         return rapor
@@ -2390,5 +2661,5 @@ class KatPaftasi:
         if self.son_rapor is None:
             self.temizle(cikis, gorsel_hata=False)
         adet = hatalari_ciz(self.doc, self.msp, self.son_rapor.bulgular, self.ayar)
-        guvenli_kaydet(self.doc, cikis, giris_yolu=self.dosya_yolu)
+        self._gorunmezlerle_kaydet(cikis)
         return adet

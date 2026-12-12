@@ -1306,4 +1306,14 @@ SV = {
     'Preparing workspace…': 'Förbereder arbetsytan…',
     'About SCA': 'Om SCA',
     'macOS did not provide an accessible display. Open Structural CAD Analyzer from Finder in your normal desktop session.': 'macOS tillhandahöll ingen tillgänglig skärm. Öppna Structural CAD Analyzer från Finder i din vanliga skrivbordssession.',
+    'Drawing region':
+        'Ritningsområde',
+    'Scale stated by labels':
+        'Skala enligt etiketterna',
+    "No scale could be suggested for the whole sheet. In this drawing region the column labels indicate the scale {0} (column layer '{1}', {2} matches). Select this region as the analysis region and run the analysis again; the suggestion applies to that region only. Region corners: {3}":
+        "Ingen skala kunde föreslås för hela ritningen. I det här ritningsområdet anger pelarnas etiketter skalan {0} (pelarlager '{1}', {2} träffar). Välj området som analysområde och kör analysen igen; förslaget gäller bara det området. Områdets hörn: {3}",
+    '{0} drawing regions state a scale — choose…':
+        '{0} ritningsområden anger en skala — välj…',
+    'Region · {0} · {1} matches':
+        'Område · {0} · {1} träffar',
 }

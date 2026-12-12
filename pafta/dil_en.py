@@ -89,6 +89,10 @@ EN = {
         "The analysis region must contain four finite coordinates",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "In the analysis region the minimum coordinates must be smaller than the maximum coordinates",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer is designed only for the geometric checking of structural formwork plans. Please do not upload architectural drawings, reinforcement layouts or construction details.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Select the structural formwork plan region as the analysis region',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Analysis scope not verified: no region was selected and the file was not declared to be a single floor plan. In a mixed sheet (plan, section, detail, architectural drawing) the element context is unknown, so no physical dimensions or {0} prescreen were produced. Select an analysis region, or if the file is a single plan use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
@@ -709,6 +713,8 @@ EN = {
         "dogrudan_modelspace_TEXT_MTEXT; INSERT_ici_etiketler_eslestirilmez",
     "doğrulanmış dikdörtgen veya daire çapı örneği yok":
         "no verified rectangle or circle diameter sample",
+    "aynı katmanlarda başka CAD gösterimiyle (eski POLYLINE, tarama veya dört çizgi) çizilmiş doğrulanmış kesitler {0} birimini destekliyor, polyline/daire kanıtı ise {1}; otomatik seçim yapılmadı":
+        'verified sections drawn in another CAD form on the same layers (legacy POLYLINE, hatch or four lines) support the {0} unit, while the polyline/circle evidence says {1}; no automatic choice was made',
     "doğrulanmış geometrik ölçüler farklı birim aralıklarına düşüyor; otomatik seçim yapılmadı":
         "verified geometric dimensions fall into different unit ranges; no automatic selection was made",
     "doğrulanmış geometrik ölçüler güvenilir aralığa uymuyor (medyan {0:.2f})":
@@ -871,4 +877,20 @@ EN = {
         "TBDY (Turkish Building Earthquake Code)",
     "EN 1998-1":
         "EN 1998-1 (Eurocode 8)",
+    'Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.':
+        'The unit was chosen automatically from geometry as {0}, but the column labels indicate a different scale: {1} ({2} matches). Sizes may not agree with the written sections; check against a dimension you know.',
+    'Kolon yazıları paftada birden çok çizim ölçeği gösteriyor. Birim geometriden otomatik {0} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.':
+        'The column labels show more than one drawing scale on this sheet. The unit was chosen automatically from geometry as {0}; parts drawn at another scale are measured wrongly. Select a single plan as the analysis region.',
+    'Aday, bütün başlıkları kesit ya da görünüş adı olan bir çizimin içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'The candidate lies inside a drawing whose every title names a section or an elevation; it was not confirmed as a floor plan beam. Source geometry was not removed.',
+    'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
+        'The candidate lies inside a vertical view (section or elevation) whose level marks stand at heights proportional to their values; it was not confirmed as a floor plan beam. Source geometry was not removed.',
+    'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
+        '{0} entities marked invisible were left out of the analysis and took part in no element count',
+    'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':
+        'Column geometry lying wholly outside the block clip (XCLIP) boundary is not visible in the drawing; it was not counted.',
+    'Kolon geometrisi blok kırpma (XCLIP) sınırını kesiyor; görünen kısmı belirsiz olduğundan kolon olarak sayılmadı.':
+        'The column geometry crosses the block clip (XCLIP) boundary; its visible part is uncertain, so it was not counted as a column.',
+    'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
+        'The block clip (XCLIP) boundary could not be resolved reliably; no definite column result was produced for the geometry in this block.',
 }

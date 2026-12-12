@@ -69,10 +69,18 @@ def _etiketler(msp):
             continue
         if yon is None:
             continue
-        yield float(p.x), float(p.y), yon[0], yon[1], genislik
+        yield _metin(e) or "", (float(p.x), float(p.y), yon[0], yon[1], genislik)
 
 
 def _cizgiler(msp):
+    """Straight plan segments as (layer, x0, y0, dx, dy, L) in WCS.
+
+    LINE points are WCS. LWPOLYLINE vertices are OCS: a mirrored outline
+    (extrusion (0,0,-1)) has its x negated (CD-09), so they are taken to WCS
+    through the entity's OCS; an outline on any other plane is skipped. A
+    bulged segment is an arc, not a face (CD-04): only straight segments of a
+    polyline are yielded.
+    """
     for e in msp.query("LINE"):
         try:
             a, b = e.dxf.start, e.dxf.end
@@ -83,15 +91,50 @@ def _cizgiler(msp):
             yield e.dxf.layer, float(a.x), float(a.y), (b.x - a.x) / L, (b.y - a.y) / L, L
     for e in msp.query("LWPOLYLINE"):
         try:
-            pts = [(float(p[0]), float(p[1])) for p in e.get_points("xy")]
+            ext = tuple(float(v) for v in e.dxf.get("extrusion", (0, 0, 1)))
+            if ext not in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0)):
+                continue
+            raw = list(e.get_points("xyb"))
+            ocs = e.ocs()
+            elev = float(e.dxf.get("elevation", 0.0))
+            pts = [ocs.to_wcs((float(p[0]), float(p[1]), elev)) for p in raw]
+            pts = [(float(p.x), float(p.y)) for p in pts]
+            bulges = [float(p[2]) for p in raw]
         except Exception:  # noqa: BLE001
             continue
         if e.closed and pts:
             pts.append(pts[0])
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        for i, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+            if abs(bulges[i]) > 1e-12:
+                continue
             L = math.hypot(x1 - x0, y1 - y0)
             if L > 0 and math.isfinite(L):
                 yield e.dxf.layer, x0, y0, (x1 - x0) / L, (y1 - y0) / L, L
+
+
+def _boyuna_aralik(x0, y0, dx, dy, L, ux, uy):
+    """Interval a segment covers along the label direction (ux, uy)."""
+    a = x0 * ux + y0 * uy
+    b = a + L * (dx * ux + dy * uy)
+    return (a, b) if a <= b else (b, a)
+
+
+def _boyuna_ortusur(i1, i2):
+    """CD-10: two faces of one element share a positive stretch along it."""
+    return min(i1[1], i2[1]) - max(i1[0], i2[0]) > 0.0
+
+
+def _tekil_etiketler(etiketler):
+    """CD-11: identical copies of one tag at one place are one observation.
+
+    The key is the normalised tag text and its exact plan position and
+    direction; different tags at one place, and one tag at different places,
+    stay separate observations.
+    """
+    gorulen = {}
+    for metin, kayit in etiketler:
+        gorulen.setdefault((" ".join(metin.upper().split()), kayit), kayit)
+    return list(gorulen.values())
 
 
 def _komsu_cizgiler(izgara, genis, gx, gy):
@@ -107,7 +150,7 @@ def kiris_katmani_onerisi(doc, cm_per_birim: float) -> KirisKatmaniOnerisi:
     if not (cm_per_birim and math.isfinite(cm_per_birim) and cm_per_birim > 0):
         return KirisKatmaniOnerisi("YETERSIZ")
     msp = doc.modelspace()
-    etiketler = list(_etiketler(msp))
+    etiketler = _tekil_etiketler(_etiketler(msp))
     if len(etiketler) < MIN_OY:
         return KirisKatmaniOnerisi("YETERSIZ", etiket_adedi=len(etiketler))
     genislikler = sorted(g for *_r, g in etiketler)
@@ -137,28 +180,36 @@ def kiris_katmani_onerisi(doc, cm_per_birim: float) -> KirisKatmaniOnerisi:
                         continue
                     gorulen.add(id(c))
                     lay, x0, y0, dx, dy, L = c
-                    if abs(dx * ux + dy * uy) < _PARALEL_COS:
+                    alignment = dx * ux + dy * uy
+                    if abs(alignment) < _PARALEL_COS:
                         continue
                     s = (x - x0) * dx + (y - y0) * dy
                     if not (-aralik <= s <= L + aralik):
                         continue
                     d = (x - x0) * (-dy) + (y - y0) * dx
+                    # CD-08: offsets against one common normal. A reversed
+                    # face used to flip the sign of only its own offset.
+                    if alignment < 0:
+                        d = -d
                     if abs(d) <= 3 * aralik:
-                        yakin.append((lay, d))
+                        yakin.append((lay, d, _boyuna_aralik(x0, y0, dx, dy, L, ux, uy)))
         katmanlar = set()
         for a in range(len(yakin)):
             for b in range(a + 1, len(yakin)):
-                (l1, d1), (l2, d2) = yakin[a], yakin[b]
-                if l1 == l2 and abs(abs(d1 - d2) - aralik) <= _ARALIK_TOLERANSI * aralik:
+                (l1, d1, i1), (l2, d2, i2) = yakin[a], yakin[b]
+                if (l1 == l2 and abs(abs(d1 - d2) - aralik) <= _ARALIK_TOLERANSI * aralik
+                        and _boyuna_ortusur(i1, i2)):
                     katmanlar.add(l1)
-        for lay in katmanlar:
+        for lay in sorted(katmanlar):      # set order differs from run to run (string hashing)
             if gorunus.setdefault(lay, kesit_detay_katmani_mi(lay) and "KIRIS" not in _siniflandir(lay)):
                 continue
             oylar[lay] += 1
     if not oylar:
         return KirisKatmaniOnerisi("YETERSIZ", etiket_adedi=len(etiketler))
-    dagilim = tuple(oylar.most_common(4))
-    (katman, oy), = oylar.most_common(1)
+    # Ties are ordered by layer name: the report must not depend on the run.
+    sirali = sorted(oylar.items(), key=lambda kv: (-kv[1], kv[0]))
+    dagilim = tuple(sirali[:4])
+    katman, oy = sirali[0]
     if oy < MIN_OY:
         return KirisKatmaniOnerisi("YETERSIZ", oy=oy, etiket_adedi=len(etiketler), dagilim=dagilim)
     if oy < MIN_PAY * sum(oylar.values()):
