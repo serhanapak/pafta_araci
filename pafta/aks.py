@@ -1563,13 +1563,26 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 return True
             if layer not in group['katmanlar']:
                 return False
+            # CD-02: a drifted trace joins only end-to-end. One that overlaps
+            # any part of the group lengthwise is a separate parallel line,
+            # whichever other part it happens to touch.
+            if any(lo < part_hi - coor_tol and hi > part_lo + coor_tol
+                   for part_lo, part_hi, _ in group['parts']):
+                return False
             return any(
                 min(abs(lo - part_hi), abs(hi - part_lo)) <= coor_tol
-                and (hi <= part_lo + coor_tol or lo >= part_hi - coor_tol)
                 for part_lo, part_hi, _ in group['parts']
             )
 
-        group = next((g for g in candidate_groups if same_axis_trace(g)), None)
+        def exact_trace(group):
+            return abs(group['koordinat'] - coord) <= max(abs(coord), abs(group['koordinat']), 1.0) * 1e-12
+
+        # The trace on exactly this coordinate wins over a drifted neighbour,
+        # so the grouping does not depend on the order of the coordinates
+        # (a mirrored drawing gives the same handle sets).
+        group = next((g for g in candidate_groups if exact_trace(g) and same_axis_trace(g)), None)
+        if group is None:
+            group = next((g for g in candidate_groups if same_axis_trace(g)), None)
         if group is None:
             group = {'yon': orient, 'koordinat': coord, 'katman': layer,
                      'katmanlar': {layer},
@@ -1595,14 +1608,30 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         parts = sorted(group['parts'], key=lambda p: (p[0], p[1], p[2]))
         # Bazı paftalarda aynı bloktaki aks çizgileri yazı/çizim boşluklarında
         # parçalıdır; mevcut aralık sezgisini yalnız aynı kaynak bağlamında tut.
-        gap_limit = max(max(hi-lo for lo,hi,_ in parts) * 0.5, coor_tol * 2)
-        components = []
+        # CD-01: the gap rule works on the union of touching/overlapping
+        # parts, and only with the two runs it separates. Splitting a LINE in
+        # two or adding a part far away therefore does not regroup anything.
+        runs = []
         for lo,hi,handle in parts:
-            if components and lo <= components[-1][1] + gap_limit:
-                components[-1][1] = max(hi, components[-1][1])
-                components[-1][2].append(handle)
+            if runs and lo <= runs[-1][1] + coor_tol:
+                runs[-1][1] = max(hi, runs[-1][1])
+                runs[-1][2].append(handle)
             else:
-                components.append([lo,hi,[handle]])
+                runs.append([lo,hi,[handle]])
+        components = []
+        gap_limit = coor_tol * 2
+        for lo,hi,handles in runs:
+            if components:
+                previous = components[-1][3]
+                local_limit = max(max(previous[1] - previous[0], hi - lo) * 0.5, coor_tol * 2)
+                gap_limit = max(gap_limit, local_limit)
+                if lo <= components[-1][1] + local_limit:
+                    components[-1][1] = max(hi, components[-1][1])
+                    components[-1][2].extend(handles)
+                    components[-1][3] = (lo, hi)
+                    continue
+            components.append([lo,hi,list(handles),(lo,hi)])
+        components = [c[:3] for c in components]
         if izl is not None:
             for lo, hi, handles in components:
                 izl.kaydet("aks", "birlestirme", "bilesen", handles=tuple(handles),

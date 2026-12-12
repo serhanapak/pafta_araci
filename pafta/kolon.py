@@ -1317,6 +1317,7 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             olcu_durumu=KolonOlcuDurumu.KESIN,
             kaynak_handle=handle,
             kaynak_handleleri=(handle,) if handle else (),
+            daire_wcs=((float(m[0]), float(m[1])), float(r)),  # CD-15: the circle, not its box
         )
 
         aday = _eski_blok_adayi(c, birim_matrisi)
