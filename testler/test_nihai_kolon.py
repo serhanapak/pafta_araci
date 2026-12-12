@@ -138,3 +138,17 @@ def test_egik_duzlemde_kesin_plan_olcusu_verilmez():
     assert kolon.olcu_durumu == KolonOlcuDurumu.BELIRSIZ
     assert kolon.alan == pytest.approx(1440, rel=1e-12)
     assert (kolon.kisa_kenar, kolon.uzun_kenar) == pytest.approx((36, 40), abs=1e-9)
+
+
+def test_genisligi_bilinmeyen_kiris_kutu_yedegini_kaybetmez():
+    """A beam whose width is unknown, axis ending 1.5 outside a circle of r = 25 but inside its box:
+    the contact the box fallback reported is kept, as the same unverified relation."""
+    import math as _m
+    doc = ezdxf.new()
+    doc.modelspace().add_circle((0, 0), 25, dxfattribs={"layer": "KOLON"})
+    (kolon,) = _isle(doc).kolonlar
+    x0 = _m.sqrt(26.5 ** 2 - 17.5 ** 2)
+    kiris = {"geometri": ((x0, 17.5), (300, 17.5)), "kaynak_handle": ["K"], "kanitlar": {}}
+    (iliski,) = _dikey_kiris_baglantilari(kolon, [kiris])
+    assert iliski["relation"] == "CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK"
+    assert iliski["physical_support_verified"] is False

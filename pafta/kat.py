@@ -777,6 +777,14 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
                 relation = 'CENTERLINE_TOUCHES_SOURCE_OUTLINE'
             elif gap is not None and half_width is not None and gap <= half_width + tolerance:
                 relation = 'MEASURED_WIDTH_ENVELOPE_NEAR_SOURCE_OUTLINE'
+            elif (half_width is None and (daire is not None or getattr(kolon, "kose_sayisi", 4) != 4)
+                  and kolon.kutu and line_intersects_box(geometry, kolon.kutu, tolerance)):
+                # CD-15 contours (circles, L/U/T) must not hide a contact the
+                # box fallback reported when the beam width is unknown: the
+                # axis of a beam framing into a column may stop short of its
+                # outline. Kept as the same unverified fallback relation.
+                relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
+                gap = 0.0
         elif kolon.kutu and line_intersects_box(geometry, kolon.kutu, tolerance):
             relation = 'CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK'
             gap = 0.0
