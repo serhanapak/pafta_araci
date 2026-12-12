@@ -53,6 +53,11 @@ from pafta import kiris_eslestirme
 from pafta.kiris import _parcalari_ve_ciftleri_bul
 from tools import kiris_altin_kayit as altin
 
+# Statement coverage uses ``sys.monitoring`` (Python 3.12+). On older Python only
+# the two coverage tests are skipped; result and golden-record tests still run.
+monitoring_gerekli = pytest.mark.skipif(
+    not hasattr(sys, "monitoring"), reason="sys.monitoring requires Python 3.12+")
+
 DOSYA = kiris_eslestirme.__file__
 KAYNAK = Path(DOSYA).read_text(encoding="utf-8")
 AGAC = ast.parse(KAYNAK)
@@ -182,6 +187,7 @@ def test_her_girdinin_beklentisi_ve_kaydi_var():
                {hedef for hedefler in HEDEFLER.values() for hedef in hedefler}) == 20
 
 
+@monitoring_gerekli
 @pytest.mark.parametrize("ad", sorted(HEDEFLER))
 def test_hedef_deyim_calisir(ad):
     konumlar, _sonuc, _olcum = _cagir(ad)
@@ -190,6 +196,7 @@ def test_hedef_deyim_calisir(ad):
             assert _calisti(deyim, konumlar), (fonksiyon, satir, ast.unparse(deyim))
 
 
+@monitoring_gerekli
 def test_degismemis_t_birlesimi_hedef_deyimlerin_hicbirini_calistirmaz():
     """Control: the trace is not vacuous. The plain T joint executes none of the targeted statements."""
     konumlar, _sonuc, _olcum = _cagir("t_birlesimi_duz")
