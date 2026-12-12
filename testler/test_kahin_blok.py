@@ -369,14 +369,11 @@ def test_kirpilmis_referansta_disarida_kalan_hic_icerde_sayilmaz(tohum):
     assert sayi >= 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="kirpma.kirpma_siniri: shoelace area on absolute WCS coordinates cancels to 0 "
-                          "at 1e8; a well-resolved boundary is declared unreadable (conservative)")
 def test_buyuk_koordinatta_kirpma_siniri_okunur():
     """A 0.4 x 0.4 clip square at (1e8, 1e8) is a valid boundary (exact area 0.16 by hand and by the
-    oracle; the side is 2.7e7 ULPs of 1e8). SCA computes the area from products of ~1e16 whose ULP
-    is 2, gets 0.0 and returns COZULEMEDI. Root cause: no shift to a local origin before the
-    shoelace sum. Effect: elements under such a clip are never certain (no false visibility)."""
+    oracle; the side is 2.7e7 ULPs of 1e8). SCA used to compute the area from products of ~1e16
+    whose ULP is 2, got 0.0 and returned COZULEMEDI (no shift to a local origin before the shoelace
+    sum). Fixed: the area is taken relative to the first vertex."""
     from ezdxf.xclip import XClip
 
     doc = ezdxf.new()
@@ -389,6 +386,20 @@ def test_buyuk_koordinatta_kirpma_siniri_okunur():
     assert abs(kg.alan_isaretli([m.uygula((x, y, 0))[:2] for x, y in kare]) - Fraction(4, 25)) < Fraction(1, 10 ** 12)
     durum, _ = kirpma.kirpma_siniri(ref)
     assert durum == "SINIR", durum
+
+
+@pytest.mark.parametrize("o", [0.0, 1e8])
+def test_kirpma_siniri_dejenere_halka_okunmaz(o):
+    """The local origin must not make a degenerate (zero-area, collinear) boundary readable:
+    three collinear clip vertices stay COZULEMEDI at the origin and at 1e8 (exact area 0)."""
+    from ezdxf.xclip import XClip
+
+    doc = ezdxf.new()
+    doc.blocks.new("B").add_line((0, 0), (1, 1))
+    ref = doc.modelspace().add_blockref("B", (o, o))
+    XClip(ref).set_block_clipping_path([(0, 0), (1, 1), (2, 2)])
+    assert kg.alan_isaretli([(o, o), (o + 1, o + 1), (o + 2, o + 2)]) == 0
+    assert kirpma.kirpma_siniri(ref) == (kirpma.COZULEMEDI, None)
 
 
 @pytest.mark.parametrize("durum", ["45_derece_ic_referans", "kucuk_olcek"])

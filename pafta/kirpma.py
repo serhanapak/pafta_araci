@@ -43,7 +43,11 @@ def kirpma_siniri(ref):
         return COZULEMEDI, None
     if len(cokgen) < 3 or not all(math.isfinite(c) for p in cokgen for c in p):
         return COZULEMEDI, None
-    alan = 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(cokgen, cokgen[1:] + cokgen[:1]))
+    # shoelace on coordinates relative to the first vertex: at large WCS offsets the absolute
+    # products (~1e16 at 1e8) lose the whole area to rounding (the area itself is translation-invariant)
+    ox, oy = cokgen[0]
+    yerel = [(x - ox, y - oy) for x, y in cokgen]
+    alan = 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(yerel, yerel[1:] + yerel[:1]))
     if not math.isfinite(alan) or alan == 0.0:
         return COZULEMEDI, None
     return "SINIR", cokgen
