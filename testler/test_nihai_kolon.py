@@ -152,3 +152,13 @@ def test_genisligi_bilinmeyen_kiris_kutu_yedegini_kaybetmez():
     (iliski,) = _dikey_kiris_baglantilari(kolon, [kiris])
     assert iliski["relation"] == "CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK"
     assert iliski["physical_support_verified"] is False
+
+
+def test_genisligi_bilinmeyen_kiris_yamuk_kolonda_kutu_yedegini_kaybetmez():
+    """A four-corner outline that is not a rectangle (P091 shape): the box fallback is kept."""
+    doc = ezdxf.new()
+    doc.modelspace().add_lwpolyline([(6, 82), (0, 2), (30, 0), (36, 82)], close=True, dxfattribs={"layer": "KOLON"})
+    (kolon,) = _isle(doc).kolonlar
+    kiris = {"geometri": ((-300, 81), (2, 81)), "kaynak_handle": ["K"], "kanitlar": {}}   # stops 0.1 + before the slanted face
+    (iliski,) = _dikey_kiris_baglantilari(kolon, [kiris])
+    assert iliski["relation"] == "CENTERLINE_INTERSECTS_AXIS_ALIGNED_BOX_FALLBACK"
