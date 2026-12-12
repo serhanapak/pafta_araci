@@ -1128,7 +1128,20 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             min_x, min_y, max_x, max_y = yay[2]
         w, h = max_x - min_x, max_y - min_y
         kenar_olculeri = dikdortgen_kenar_olculeri(pl)
-        if kenar_olculeri is None:
+        # CD-03: the side lengths are measured in the entity's own plane. On
+        # an inclined plane they are not plan dimensions (a 40 x 60 outline on
+        # the plane normal (0, 0.8, 0.6) projects to 40 x 36): no certain or
+        # approximate plan section is given.
+        try:
+            plan_duzlemi = tuple(float(v) for v in pl.dxf.get("extrusion", (0, 0, 1))) in (
+                (0.0, 0.0, 1.0), (0.0, 0.0, -1.0))
+        except (TypeError, ValueError):
+            plan_duzlemi = False
+        if not plan_duzlemi:
+            kenar_olculeri = None
+            kisa_kenar, uzun_kenar = min(w, h), max(w, h)
+            olcu_durumu = KolonOlcuDurumu.BELIRSIZ
+        elif kenar_olculeri is None:
             # Dikdörtgen olarak doğrulanmayan şekillerde eski çevreleyen kutu
             # değerlerini koru; bu değerler gerçek dikdörtgen kenarı değildir.
             kisa_kenar, uzun_kenar = min(w, h), max(w, h)

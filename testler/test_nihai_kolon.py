@@ -125,3 +125,16 @@ def test_blok_dairesi_kesen_kirise_temas_bildirir():
     (kolon,) = _isle(doc).kolonlar
     assert len(_dikey_kiris_baglantilari(kolon, [_kiris(80, 55, 72)])) == 1   # inside the disc
     assert len(_dikey_kiris_baglantilari(kolon, [_kiris(110, 15, 90)])) == 0  # 10 above the top, half width 5
+
+
+def test_egik_duzlemde_kesin_plan_olcusu_verilmez():
+    """CD-03: 40 x 60 on the plane normal (0, 0.8, 0.6) projects to 40 x 36 (area 1440)."""
+    from pafta.kolon import KolonOlcuDurumu
+
+    doc = ezdxf.new()
+    doc.modelspace().add_lwpolyline([(0, 0), (40, 0), (40, 60), (0, 60)], close=True,
+                                    dxfattribs={"layer": "KOLON", "extrusion": (0, 0.8, 0.6)})
+    (kolon,) = _isle(doc).kolonlar
+    assert kolon.olcu_durumu == KolonOlcuDurumu.BELIRSIZ
+    assert kolon.alan == pytest.approx(1440, rel=1e-12)
+    assert (kolon.kisa_kenar, kolon.uzun_kenar) == pytest.approx((36, 40), abs=1e-9)
