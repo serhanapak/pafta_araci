@@ -135,6 +135,19 @@ def matris_ozeti(m: Matrix44, pay: float = 1e-9):
     return tekduze, ux.cross(uy).dot(uz) < 0.0, True
 
 
+class _YayEsitOlmayanOlcek(Exception):
+    """A bulged outline met a map that is not a similarity: read it piecewise."""
+
+
+def _yayli_mi(entity):
+    try:
+        if entity.dxftype() == "LWPOLYLINE":
+            return any(float(p[2]) != 0.0 for p in entity.get_points("xyb"))
+        return any(float(v.dxf.bulge) != 0.0 for v in entity.vertices)
+    except Exception:  # noqa: BLE001 - unreadable: let the normal path report it
+        return False
+
+
 def _cember_duzlemi_tekduze(entity, matris, xy_tekduze, pay):
     """A circle stays circular iff the map is a similarity on its own plane."""
     ocs = entity.ocs()
@@ -425,7 +438,16 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 # circle check compares lengths alone with an absolute floor.
                 elips = tur in ("CIRCLE", "ARC") and not _cember_duzlemi_tekduze(
                     cocuk, m, tekduze, politika.tekduzelik_payi)
+                # The same check for every other arc representation: ezdxf
+                # decides "uniform" by axis lengths alone, which a rotation
+                # inside a non-uniform scale can make equal (+/-45 degrees)
+                # while the map is not a similarity (Gram test above).
+                if not tekduze and tur in ("LWPOLYLINE", "POLYLINE") and _yayli_mi(cocuk):
+                    raise _YayEsitOlmayanOlcek
                 kopya = _Ellipse.from_arc(cocuk) if elips else cocuk.copy()
+                if not tekduze and tur in ("HATCH", "MPOLYGON"):
+                    kopya.paths.polyline_to_edge_paths(just_with_bulge=True)
+                    kopya.paths.arc_edges_to_ellipse_edges()
                 kopya.set_source_of_copy(kaynak)
                 kopya.transform(m)
             except Exception:  # noqa: BLE001 - unsupported transformations are reported
@@ -449,6 +471,10 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                                   "yayli cizgi en az bir parca verir", tekduze)
                     continue
                 for parca in parcalar:
+                    if parca.dxftype() == "ARC":
+                        # Not a similarity here (that is why the outline was split):
+                        # the arc piece is an ellipse, whatever ezdxf's length test says.
+                        parca = _Ellipse.from_arc(parca)
                     parca.set_source_of_copy(kaynak)
                     try:
                         parca.transform(m)
