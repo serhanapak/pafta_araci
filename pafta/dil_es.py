@@ -90,6 +90,10 @@ ES = {
         "El área de análisis debe contener cuatro coordenadas finitas",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "En el área de análisis las coordenadas mínimas deben ser menores que las máximas",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer está desarrollado solo para el control geométrico de planos de encofrado estructural. No cargue proyectos de arquitectura, despieces de armaduras ni detalles constructivos.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Elija el área del plano de encofrado como área de análisis',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Alcance del análisis no verificado: no se eligió ningún área y el archivo no se declaró planta única. En un plano mixto (planta, sección, detalle, dibujo arquitectónico) el contexto de los elementos es desconocido, por lo que no se produjeron dimensiones físicas ni la preselección {0}. Elija un área de análisis o, si el archivo es una planta única, use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":

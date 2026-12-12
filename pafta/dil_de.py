@@ -90,6 +90,10 @@ DE = {
         "Der Analysebereich muss vier endliche Koordinaten enthalten",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "Im Analysebereich müssen die Minimalkoordinaten kleiner als die Maximalkoordinaten sein",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer ist ausschließlich für die geometrische Prüfung von Schalplänen des Tragwerks entwickelt. Bitte laden Sie keine Architekturpläne, Bewehrungspläne oder Ausführungsdetails hoch.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Wählen Sie den Bereich des Schalplans als Analysebereich',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Analyseumfang nicht bestätigt: Es wurde kein Bereich gewählt und die Datei wurde nicht als einzelner Grundriss erklärt. In einem gemischten Blatt (Grundriss, Schnitt, Detail, Architekturzeichnung) ist der Bauteilzusammenhang unbekannt, daher wurden keine physischen Maße und keine {0}-Vorprüfung erzeugt. Wählen Sie einen Analysebereich oder verwenden Sie bei einem einzelnen Grundriss kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":

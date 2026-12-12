@@ -1222,6 +1222,12 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
     return result
 
 
+# §13 scope notice (owner's wording, verbatim in Turkish).
+KAPSAM_UYARISI_METNI = ("Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için "
+                        "geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama "
+                        "detaylarını yüklemeyiniz.")
+
+
 def _tum_cizim_bolgesi(doc):
     """Padded WCS extents of all modelspace geometry, or None if unknown."""
     from ezdxf import bbox as _bbox
@@ -1560,6 +1566,31 @@ class KatPaftasi:
                 self.close()
                 raise hata
             self.ayar = Ayar.olustur(secilen_birim, yonetmelik=self.yonetmelik)
+
+    def _statik_kalip_plani_degil_kaniti(self):
+        """§13 scope: two independent observations, never one word or layer.
+
+        The sheet's own drawing titles name no formwork/floor plan and do
+        name other drawing kinds (architecture, rebar, detail, table...), AND
+        no plan region can be built from column clusters. A sheet without
+        titles, or with any column-cluster plan, is not refused here.
+        """
+        ipucu = self._pafta_turu_ipucu()
+        if ipucu is None:
+            return None
+        try:
+            from pafta.plan_bolge import plan_bolgelerini_bul
+            kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
+            # The column evidence on its own: a region's type follows its
+            # title, so the cluster size (>= 4 columns, the module's plan
+            # threshold) is read instead.
+            planlar = [p for p in plan_bolgelerini_bul(kaynak, tuple(self.kolon_katmanlari)) if p.kolon_adedi >= 4]
+        except (ArithmeticError, TypeError, ValueError, AttributeError):  # unreadable evidence: no refusal
+            return None
+        if planlar:
+            return None
+        return {"baslik_kaniti": ipucu.get("ornek_basliklar", []),
+                "kolon_kumesi_plan_bolgesi": 0}
 
     def _pafta_turu_ipucu(self):
         try:
@@ -1990,6 +2021,20 @@ class KatPaftasi:
                        "eleman_sayilari_anlami": _m("Tüm dosyadaki geometrik adaylar; kat/plan ayrımı yapılmadı")},
             ))
             return False
+        if self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
+            kapsam = self._statik_kalip_plani_degil_kaniti()
+            if kapsam is not None:
+                reason = _m("Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.")
+                rapor.fiziksel_on_kontrol_durumu = "DEGERLENDIRILEMEDI"
+                rapor.fiziksel_on_kontrol_gerekcesi = reason
+                rapor.fiziksel_olcu_guveni = "DEGERLENDIRILEMEDI"
+                rapor.fiziksel_olcu_guveni_gerekcesi = reason
+                rapor.bulgular.append(Bulgu(
+                    "KAPSAM_STATIK_KALIP_PLANI_DEGIL", "UYARI", reason,
+                    detay={**kapsam, "fiziksel_on_kontrol": "DEGERLENDIRILEMEDI",
+                           "istenen": _m("Statik kalıp planı bölgesini analiz bölgesi olarak seçin")},
+                ))
+                return False
         codes = {finding.kod for finding in rapor.bulgular}
         conflict_codes = {
             "BIRIM_SECIM_BASLIK_CELISKISI",

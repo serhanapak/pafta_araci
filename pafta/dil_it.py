@@ -90,6 +90,10 @@ IT = {
         "L'area di analisi deve contenere quattro coordinate finite",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "Nell'area di analisi le coordinate minime devono essere minori delle massime",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer è sviluppato solo per il controllo geometrico delle piante di carpenteria strutturale. Non caricare progetti architettonici, distinte delle armature o dettagli esecutivi.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        "Scegliere l'area della pianta di carpenteria come area di analisi",
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Ambito dell'analisi non verificato: non è stata scelta alcuna area e il file non è stato dichiarato pianta singola. In una tavola mista (pianta, sezione, dettaglio, disegno architettonico) il contesto degli elementi è ignoto, quindi non sono state prodotte dimensioni fisiche né la preselezione {0}. Scegliere un'area di analisi o, se il file è una pianta singola, usare kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":

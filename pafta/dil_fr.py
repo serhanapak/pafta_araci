@@ -90,6 +90,10 @@ FR = {
         "La zone d'analyse doit contenir quatre coordonnées finies",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "Dans la zone d'analyse, les coordonnées minimales doivent être inférieures aux coordonnées maximales",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        "Structural CAD Analyzer est conçu uniquement pour le contrôle géométrique des plans de coffrage de structure. Veuillez ne pas charger de plans d'architecture, de plans de ferraillage ou de détails d'exécution.",
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        "Choisissez la zone du plan de coffrage comme zone d'analyse",
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Portée de l'analyse non vérifiée : aucune zone n'a été choisie et le fichier n'a pas été déclaré comme plan d'étage unique. Dans une planche mixte (plan, coupe, détail, dessin d'architecture), le contexte des éléments est inconnu ; aucune dimension physique ni présélection {0} n'a donc été produite. Choisissez une zone d'analyse ou, pour un plan unique, utilisez kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":

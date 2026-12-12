@@ -90,6 +90,10 @@ SV = {
         "Analysområdet måste innehålla fyra ändliga koordinater",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "I analysområdet måste minimikoordinaterna vara mindre än maximikoordinaterna",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer är utvecklat enbart för geometrisk kontroll av konstruktionens formritningar. Ladda inte upp arkitektritningar, armeringsritningar eller utförandedetaljer.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Välj formritningens område som analysområde',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Analysens omfattning är inte verifierad: inget område valdes och filen deklarerades inte som en enda plan. På en blandad ritning (plan, sektion, detalj, arkitektritning) är elementens sammanhang okänt, så inga fysiska mått och ingen förgranskning {0} togs fram. Välj ett analysområde eller, om filen är en enda plan, använd kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":

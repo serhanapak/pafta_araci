@@ -89,6 +89,10 @@ EN = {
         "The analysis region must contain four finite coordinates",
     "Analiz bölgesinde minimum koordinatlar maksimumlardan küçük olmalı":
         "In the analysis region the minimum coordinates must be smaller than the maximum coordinates",
+    "Structural CAD Analyzer yalnızca statik kalıp planlarının geometrik kontrolü için geliştirilmiştir. Lütfen mimari projeleri, donatı açılımlarını veya uygulama detaylarını yüklemeyiniz.":
+        'Structural CAD Analyzer is designed only for the geometric checking of structural formwork plans. Please do not upload architectural drawings, reinforcement layouts or construction details.',
+    "Statik kalıp planı bölgesini analiz bölgesi olarak seçin":
+        'Select the structural formwork plan region as the analysis region',
     "Analiz kapsamı doğrulanmadı: bölge seçilmedi ve dosyanın tek bir kat planı olduğu beyan edilmedi. Karma paftada (plan, kesit, detay, mimari çizim) eleman bağlamı bilinmediğinden fiziksel ölçüler ve {0} ön taraması üretilmedi. Bir analiz bölgesi seçin veya dosya tek plansa kapsam_onayli=True / CLI --tek-plan kullanın.":
         "Analysis scope not verified: no region was selected and the file was not declared to be a single floor plan. In a mixed sheet (plan, section, detail, architectural drawing) the element context is unknown, so no physical dimensions or {0} prescreen were produced. Select an analysis region, or if the file is a single plan use kapsam_onayli=True / CLI --tek-plan.",
     "Analiz kullanıcı tarafından iptal edildi":
