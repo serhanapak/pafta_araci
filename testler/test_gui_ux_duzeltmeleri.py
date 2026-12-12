@@ -196,3 +196,56 @@ def test_sonuc_paneli_pencereyi_genisletmez_ve_gorunumu_kaydirmaz(qapp, tmp_path
         assert abs(after.x() - before.x()) <= 2 * pixel and abs(after.y() - before.y()) <= 2 * pixel
     finally:
         win.close()
+
+
+def _palette(dark):
+    from PySide6.QtGui import QColor, QPalette
+    pal = QPalette()
+    window, text, base = (("#202124", "#f2f2f2", "#2b2b2b") if dark else ("#f3f3f3", "#1a1a1a", "#ffffff"))
+    for role, color in ((QPalette.ColorRole.Window, window), (QPalette.ColorRole.Button, window),
+                        (QPalette.ColorRole.Base, base), (QPalette.ColorRole.WindowText, text),
+                        (QPalette.ColorRole.Text, text), (QPalette.ColorRole.ButtonText, text)):
+        pal.setColor(role, QColor(color))
+    return pal
+
+
+def _contrast(a, b):
+    def lum(c):
+        def ch(v):
+            v /= 255.0
+            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        return 0.2126 * ch(c.red()) + 0.7152 * ch(c.green()) + 0.0722 * ch(c.blue())
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_tema_degisince_katman_adlari_birim_satiri_ve_simgeler_okunur(qapp, tmp_path):
+    from PySide6.QtGui import QColor, QPalette
+    from gui.app import MainWindow
+    original = qapp.palette()
+    path = tmp_path / "plan.dxf"
+    _plan_dxf(path)
+    qapp.setPalette(_palette(dark=True))
+    win = MainWindow()
+    try:
+        win.show()
+        win.open_drawing(str(path))
+        _bekle(qapp, lambda: win._load_worker is None and bool(win.records))
+        win._set_unit_status("UNIT: cm · user choice · verified", warning=False)
+        dark_icon = win.analyze_action.icon().pixmap(18, 18).toImage()
+        qapp.setPalette(_palette(dark=False))
+        _bekle(qapp, lambda: not getattr(win, "_theme_refresh_pending", False), sure=5)
+        qapp.processEvents()
+        base = win.layer_tree.palette().color(QPalette.ColorRole.Base)
+        for index in range(win.layer_tree.topLevelItemCount()):
+            fg = win.layer_tree.topLevelItem(index).foreground(2).color()
+            assert _contrast(fg, base) >= 4.5
+        window_bg = win.palette().color(QPalette.ColorRole.Window)
+        style = win.unit_warning_label.styleSheet()
+        color = QColor(style.split("color:")[1].split(";")[0].strip())
+        assert _contrast(color, window_bg) >= 4.5
+        light_icon = win.analyze_action.icon().pixmap(18, 18).toImage()
+        assert light_icon != dark_icon                     # icons redrawn for the light toolbar
+    finally:
+        win.close()
+        qapp.setPalette(original)

@@ -40,7 +40,7 @@ from gui import donanim
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
-from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
+from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPalette, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -872,13 +872,14 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(True)
         toolbar.setIconSize(QSize(18, 18))
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        toolbar_background = self.palette().color(self.palette().ColorRole.Button)
-        icon_color = QColor("#202124") if toolbar_background.value() >= 128 else QColor("#f2f2f2")
-        open_action.setIcon(_technical_icon("open", icon_color))
-        fit_action.setIcon(_technical_icon("fit", icon_color))
-        zoom_in.setIcon(_technical_icon("zoom_in", icon_color))
-        zoom_out.setIcon(_technical_icon("zoom_out", icon_color))
-        background_action.setIcon(_technical_icon("background", icon_color))
+        # Drawn in the palette's colours; redrawn when the palette changes
+        # (_refresh_theme_colors), so a theme switch never leaves light icons
+        # on a light toolbar.
+        self._themed_icons = [(open_action, "open"), (fit_action, "fit"), (zoom_in, "zoom_in"),
+                              (zoom_out, "zoom_out"), (background_action, "background"),
+                              (self.select_region_action, "region"), (self.analyze_action, "analyze"),
+                              (self.calibrate_action, "scale"), (self.analyze_whole_action, "fit")]
+        self._apply_themed_icons()
         for action, tip in ((open_action, _t("Open DXF (Ctrl+O)")), (fit_action, _t("Fit drawing (F)")),
                             (zoom_in, _t("Zoom in (+)")), (zoom_out, _t("Zoom out (−)")),
                             (background_action, _t("Switch between light and dark work area"))):
@@ -899,12 +900,8 @@ class MainWindow(QMainWindow):
         # The main workflow (region → analyse) must be readable without
         # hovering: icon plus a short label.
         analysis_toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.select_region_action.setIcon(_technical_icon("region", icon_color))
-        self.analyze_action.setIcon(_technical_icon("analyze", icon_color))
-        self.calibrate_action.setIcon(_technical_icon("scale", icon_color))
         self.reset_calibration_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogResetButton))
         self.select_region_action.setToolTip(_t("Select analysis region (drag rectangle)"))
-        self.analyze_whole_action.setIcon(_technical_icon("fit", icon_color))
         self.select_region_action.setIconText(_t("1 · Select region"))
         self.analyze_action.setIconText(_t("2 · Analyze region"))
         self.analyze_whole_action.setIconText(_t("Whole drawing = one plan"))
@@ -2774,8 +2771,18 @@ class MainWindow(QMainWindow):
         self.unit_status_statusbar.setToolTip(text)
         if warning is None:
             warning = any(token in lower for token in _UNIT_WARNING_TOKENS)
-        style = ("QLabel { color: #7a1f00; background: #ffd8b5; padding: 3px; }" if warning else
-                 "QLabel { color: palette(text); padding: 3px; }")
+        self._unit_status_warning = bool(warning)
+        self._apply_unit_status_style()
+
+    def _apply_unit_status_style(self):
+        # The plain style names the window text colour of the current palette
+        # (not ``palette(text)``, which a style sheet resolved once and kept
+        # after a theme switch); _refresh_theme_colors applies it again.
+        if getattr(self, "_unit_status_warning", False):
+            style = "QLabel { color: #7a1f00; background: #ffd8b5; padding: 3px; }"
+        else:
+            color = self.palette().color(QPalette.ColorRole.WindowText).name()
+            style = f"QLabel {{ color: {color}; padding: 3px; }}"
         self.unit_warning_label.setStyleSheet(style)
         self.unit_status_statusbar.setStyleSheet(style)
 
@@ -2867,6 +2874,40 @@ class MainWindow(QMainWindow):
         except Exception:
             self._unsupported[dxf_type] += 1
 
+    def _layer_text_color(self) -> QColor:
+        # Some platform palettes report light Text while the tree keeps a
+        # light Base; force a readable foreground for either base color.
+        base = self.layer_tree.palette().color(self.layer_tree.palette().ColorRole.Base)
+        return QColor("#f2f2f2") if base.value() < 128 else QColor("#202124")
+
+    def _apply_themed_icons(self):
+        toolbar_background = self.palette().color(self.palette().ColorRole.Button)
+        icon_color = QColor("#202124") if toolbar_background.value() >= 128 else QColor("#f2f2f2")
+        for action, name in self._themed_icons:
+            action.setIcon(_technical_icon(name, icon_color))
+
+    def _refresh_theme_colors(self):
+        """Colours chosen from the palette at build or load time, chosen again.
+
+        Field test: after a switch to the light theme the layer names and the
+        unit status stayed in the dark theme's light text colour (faint on a
+        light background), and the toolbar icons stayed light.
+        """
+        self._theme_refresh_pending = False
+        self._apply_themed_icons()
+        text_color = QBrush(self._layer_text_color())
+        for index in range(self.layer_tree.topLevelItemCount()):
+            self.layer_tree.topLevelItem(index).setForeground(2, text_color)
+        self._apply_unit_status_style()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange,
+                            QEvent.Type.StyleChange) and hasattr(self, "_themed_icons"):
+            if not getattr(self, "_theme_refresh_pending", False):
+                self._theme_refresh_pending = True
+                QTimer.singleShot(0, self._refresh_theme_colors)
+
     def _populate_layers(self, doc):
         self._doc_for_color = doc
         layer_names = sorted((str(layer.dxf.name) for layer in doc.layers), key=str.casefold)
@@ -2889,11 +2930,7 @@ class MainWindow(QMainWindow):
             item.setCheckState(0, Qt.CheckState.Checked)
             item.setIcon(1, _layer_swatch(color))
             item.setToolTip(0, _tf("Show/hide layer {0}", layer))
-            # Some platform palettes report light Text while the tree keeps a
-            # light Base; force a readable foreground for either base color.
-            base = self.layer_tree.palette().color(self.layer_tree.palette().ColorRole.Base)
-            text_color = QColor("#f2f2f2") if base.value() < 128 else QColor("#202124")
-            item.setForeground(2, QBrush(text_color))
+            item.setForeground(2, QBrush(self._layer_text_color()))
             self.layer_tree.addTopLevelItem(item)
         self.layer_tree.blockSignals(False)
         self.layer_tree.setColumnWidth(0, 42)
