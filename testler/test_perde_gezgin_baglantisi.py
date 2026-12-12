@@ -1,6 +1,6 @@
 """The wall engine reads block references through the shared walker (connected 2026-12-11).
 
-Behaviour must not change. The golden file next to this test holds one digest
+Changing the walker must preserve wall results. The golden file next to this test holds one digest
 of the FULL wall result (walls, axes, findings with codes, handles, details,
 shared-layer candidates, all in report order, every float at full precision)
 per seeded random drawing, recorded from the engine BEFORE the connection:
@@ -11,10 +11,15 @@ per seeded random drawing, recorded from the engine BEFORE the connection:
 and the digest function always come from this file.) The test asserts that
 the engine of this tree reproduces every digest.
 
-One exception to "recorded before the connection": the 45 runs of the 15
+An exception to "recorded before the connection": the 45 runs of the 15
 drawings with a reference to an undefined block crashed then (TypeError). They
 were re-recorded with the crash fix (``TANIMSIZ_TOHUMLAR`` below, and the test
-that pins what their new result is); the counters are those of the fixed engine.
+that pins what their new result is).
+
+Astra S2: 326 more runs (163 drawings, the two runs selecting PERDE)
+were checked against their source edges, transformed block vertices, sizes,
+axes and classes and re-recorded for closed LINE loops and 2D POLYLINE.
+The shared-only runs are unchanged. Counters reflect both corrections.
 
 Synthetic drawings only. Agreement here is not real-sheet accuracy.
 """
@@ -285,7 +290,7 @@ def ozetler(tohum, sayac=None):
 
 
 @yalniz_kayit_platformunda
-def test_motor_baglantidan_onceki_sonucu_aynen_verir():
+def test_motor_dogrulanmis_altin_kaydi_aynen_verir():
     altin = json.loads(ALTIN.read_text(encoding="utf-8"))
     assert altin["cizim_sayisi"] == CIZIM_SAYISI >= 600 and altin["tohum_basi"] == TOHUM_BASI
     sayac = Counter()
@@ -671,13 +676,12 @@ def test_ic_ice_tanimsiz_referans_motoru_dusurmez():
 # The 15 drawings of the corpus that hold a reference to the undefined block
 # "YOK". Until the dangling-reference fix all three runs of each raised
 # TypeError and the golden file recorded that crash (45 runs); ONLY these 45
-# digests were re-recorded with the fix, every other digest is the one recorded
-# before the walker was connected.
+# digests were re-recorded with that fix. See the module docstring for S2.
 TANIMSIZ_TOHUMLAR = (880020, 880025, 880152, 880194, 880226, 880282, 880288, 880312, 880502, 880566, 880586,
                      880594, 880651, 880660, 880699)
 
 
-def test_yeniden_kaydedilen_ozetler_yalniz_tanimsiz_blok_cizimleridir():
+def test_tanimsiz_blok_cizimleri_yalniz_ek_bulgu_verir():
     """Which drawings hold the dangling reference follows from the drawings, and
     their re-recorded result is exactly: the same drawing without the dangling
     references, plus one finding per dangling reference."""

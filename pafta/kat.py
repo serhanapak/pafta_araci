@@ -1170,6 +1170,16 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             not p.kaynak_insert_handle or bool(source_parent_handle)
         ) and links_complete
         wall_context_notes = context_notes_near(p.kutu) if p.kutu else []
+        # A block child identifies definition-space geometry. A single edge
+        # cannot identify a ring either. Carry the measured WCS boundary
+        # through to the profile instead of reconstructing it from a handle.
+        contour = {}
+        if p.geometri_dogrulandi and p.tur != 'LINE_PAIR':
+            contour['source_contour_wcs_raw'] = [list(pt) for pt in p.geometri_noktalari]
+        if any(link.get('temsil') == 'LINE_LOOP' for link in wall_links):
+            contour['kaynak_handleleri'] = list(dict.fromkeys(
+                link['cocuk_handle'] for link in wall_links if link['cocuk_handle']
+            ))
         # PerdeBilgi.handle historically identifies the child geometry, so
         # keep that meaning while exposing analysis_handle separately.
         result.append({'handle':source_child_handle,
@@ -1193,7 +1203,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        'yerlesim_satir':p.yerlesim_satir,
                        'yerlesim_sutun':p.yerlesim_sutun,
                        'kaynak_iliskileri':wall_links,
-                       'kaynak_baglam_kanitlari':wall_context_notes})
+                       'kaynak_baglam_kanitlari':wall_context_notes, **contour})
     return result
 
 

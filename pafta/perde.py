@@ -1,6 +1,7 @@
 import bisect
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 from ezdxf.math import Matrix44
@@ -13,7 +14,7 @@ from pafta.isaret import (
     uretilenleri_temizle,
     ISARET_PERDE_EKSEN,
 )
-from pafta.kolon import _hatch_kolon_olculeri
+from pafta.kolon import _Dortgen, _hatch_kolon_olculeri
 from pafta.kolon import _iz_gorunmez, _iz_handleleri, _iz_hedef_kaynaklari
 from pafta import iz as _iz
 from pafta.geometri import (
@@ -36,7 +37,7 @@ PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 # Opt-in algorithm trace (pafta.iz). Stage names of this engine, in the order
 # ``perdeleri_isle`` runs them:
 #   kaynak            the targeted handle as found in the drawing (layer, selected?, type)
-#   modelspace        a model-space LINE/LWPOLYLINE/HATCH on a selected wall layer
+#   modelspace        a model-space LINE/LWPOLYLINE/POLYLINE/HATCH on a selected wall layer
 #   blok_secimi       a reference with no definition, or nothing on a selected layer
 #   blok_donusum      transform validity of the reference (pafta.donusum)
 #   blok_kirpma       XCLIP on the reference (the whole reference is not read)
@@ -373,6 +374,78 @@ def _same_boundary_representation(existing, shape, incoming_relations, sade=None
     return bool(new_kinds - {old_kind})
 
 
+def _kapali_cevrimler(edges):
+    """Simple planar cycles of (source, WCS start, WCS end), without snapping.
+
+    Peel dangling edges. An ambiguous component (e.g. a diagonal or a
+    duplicate edge) cannot establish a unique boundary.
+    """
+    found = []
+    incident = {}
+    for index, (_entity, a, b) in enumerate(edges):
+        incident.setdefault(a, set()).add(index)
+        incident.setdefault(b, set()).add(index)
+    active = set(range(len(edges)))
+    degree = {node: len(items) for node, items in incident.items()}
+    queue = [node for node, count in degree.items() if count < 2]
+    while queue:
+        node = queue.pop()
+        for edge_index in tuple(incident[node]):
+            if edge_index not in active:
+                continue
+            active.remove(edge_index)
+            _entity, a, b = edges[edge_index]
+            other = b if node == a else a
+            degree[other] -= 1
+            if degree[other] == 1:
+                queue.append(other)
+        degree[node] = 0
+
+    remaining = set(active)
+    while remaining:
+        seed = min(remaining)
+        component_edges, stack = set(), [seed]
+        component_nodes = set()
+        while stack:
+            edge_index = stack.pop()
+            if edge_index in component_edges:
+                continue
+            component_edges.add(edge_index)
+            _entity, a, b = edges[edge_index]
+            component_nodes.update((a, b))
+            for node in (a, b):
+                stack.extend((incident[node] & active) - component_edges)
+        remaining -= component_edges
+        if (len(component_edges) < 4 or len(component_edges) != len(component_nodes)
+                or any(sum(edge in component_edges for edge in incident[node]) != 2
+                       for node in component_nodes)):
+            continue
+        if len({node[2] for node in component_nodes}) != 1:
+            continue
+        start = min(component_nodes)
+        current = start
+        used = set()
+        ordered_edges = []
+        points = []
+        for _ in range(len(component_edges)):
+            choices = [edge for edge in incident[current]
+                       if edge in component_edges and edge not in used]
+            if len(choices) == 2 and not used:
+                choices = [min(choices)]
+            if len(choices) != 1:
+                break
+            edge_index = choices[0]
+            entity, a, b = edges[edge_index]
+            points.append((current[0], current[1]))
+            current = b if current == a else a
+            used.add(edge_index)
+            ordered_edges.append(entity)
+        if current != start or used != component_edges:
+            continue
+        found.append((points, ordered_edges))
+    return found
+
+
 def _line_kapali_donguleri(msp, selected_layers):
     """Find exact-endpoint LINE cycles on selected layers and mixed-layer loops.
 
@@ -400,75 +473,9 @@ def _line_kapali_donguleri(msp, selected_layers):
         if layer.casefold() in selected:
             by_layer.setdefault(layer.casefold(), []).append(edge)
 
-    def extract_cycles(edges):
-        found = []
-        incident = {}
-        for index, (_entity, a, b) in enumerate(edges):
-            incident.setdefault(a, set()).add(index)
-            incident.setdefault(b, set()).add(index)
-        active = set(range(len(edges)))
-        degree = {node: len(items) for node, items in incident.items()}
-        queue = [node for node, count in degree.items() if count < 2]
-        while queue:
-            node = queue.pop()
-            for edge_index in tuple(incident[node]):
-                if edge_index not in active:
-                    continue
-                active.remove(edge_index)
-                _entity, a, b = edges[edge_index]
-                other = b if node == a else a
-                degree[other] -= 1
-                if degree[other] == 1:
-                    queue.append(other)
-            degree[node] = 0
-
-        remaining = set(active)
-        while remaining:
-            seed = min(remaining)
-            component_edges, stack = set(), [seed]
-            component_nodes = set()
-            while stack:
-                edge_index = stack.pop()
-                if edge_index in component_edges:
-                    continue
-                component_edges.add(edge_index)
-                _entity, a, b = edges[edge_index]
-                component_nodes.update((a, b))
-                for node in (a, b):
-                    stack.extend((incident[node] & active) - component_edges)
-            remaining -= component_edges
-            if (len(component_edges) < 4 or len(component_edges) != len(component_nodes)
-                    or any(sum(edge in component_edges for edge in incident[node]) != 2
-                           for node in component_nodes)):
-                continue
-            if len({node[2] for node in component_nodes}) != 1:
-                continue
-            start = min(component_nodes)
-            current = start
-            used = set()
-            ordered_edges = []
-            points = []
-            for _ in range(len(component_edges)):
-                choices = [edge for edge in incident[current]
-                           if edge in component_edges and edge not in used]
-                if len(choices) == 2 and not used:
-                    choices = [min(choices)]
-                if len(choices) != 1:
-                    break
-                edge_index = choices[0]
-                entity, a, b = edges[edge_index]
-                points.append((current[0], current[1]))
-                current = b if current == a else a
-                used.add(edge_index)
-                ordered_edges.append(entity)
-            if current != start or used != component_edges:
-                continue
-            found.append((points, ordered_edges))
-        return found
-
-    cycles = [cycle for edges in by_layer.values() for cycle in extract_cycles(edges)]
+    cycles = [cycle for edges in by_layer.values() for cycle in _kapali_cevrimler(edges)]
     known = None
-    for points, entities in extract_cycles(all_edges):
+    for points, entities in _kapali_cevrimler(all_edges):
         edge_layers = [str(entity.dxf.get("layer", "")).casefold() for entity in entities]
         selected_count = sum(layer in selected for layer in edge_layers)
         if (selected_count < 2 or selected_count / len(edge_layers) < 0.5
@@ -886,46 +893,94 @@ def _ortak_katman_adaylarini_ekle(doc, msp, katmanlar, sonuc, perde_katmanlari=(
     sonuc.geometrik_adaylar.extend(item["record"] for item in candidates)
 
 
-def _wcs_polyline_geometry(entity):
-    """Return a verified rectangular boundary in WCS XY, or None."""
-    if not entity.closed:
-        return None
+def _perde_kaynagi(entity):
+    kind = entity.dxftype()
+    return kind in ("LINE", "LWPOLYLINE", "HATCH") or (kind == "POLYLINE" and entity.is_2d_polyline)
+
+
+def _duz_poliline_wcs(entity):
+    """Straight 2D vertices in world coordinates, including the elevation."""
     try:
-        vertices = list(entity.get_points("xyb"))
-        if any(not all(math.isfinite(float(v)) for v in p[:3]) for p in vertices):
+        if entity.dxftype() == "LWPOLYLINE":
+            vertices = entity.get_points("xyb")
+            elevation = float(entity.dxf.elevation)
+        else:
+            # Curve-fit and spline-fit POLYLINE vertices are not straight edges.
+            if not entity.is_2d_polyline or entity.dxf.flags & 6:
+                return None
+            vertices = [(v.dxf.location.x, v.dxf.location.y, v.dxf.bulge) for v in entity.vertices]
+            elevation = float(entity.dxf.elevation.z)
+        if any(not all(math.isfinite(v) for v in p) or abs(p[2]) > 1e-12 for p in vertices):
             return None
-        if any(abs(float(p[2])) > 1e-12 for p in vertices):
-            return None
-        elevation = entity.dxf.get("elevation", 0.0)
-        elevation = float(elevation.z if hasattr(elevation, "z") else elevation)
         ocs = entity.ocs()
-        points3 = [ocs.to_wcs((float(p[0]), float(p[1]), elevation)) for p in vertices]
-        if len(points3) < 4 or not all(math.isfinite(v) for p in points3 for v in p):
+        points = [tuple(ocs.to_wcs((x, y, elevation))) for x, y, _ in vertices]
+        if not all(math.isfinite(v) for p in points for v in p):
             return None
-        # A wall boundary tilted out of the drawing plane is not safely
-        # measurable as a plan rectangle.
-        if max(p.z for p in points3) - min(p.z for p in points3) > max(
-            max(math.dist(points3[i], points3[(i + 1) % len(points3)]) for i in range(len(points3))), 1.0
-        ) * 1e-10:
-            return None
-        points = [(float(p.x), float(p.y)) for p in points3]
-
-        class _Poly:
-            closed = True
-
-            def get_points(self, _format):
-                return [(x, y, 0.0) for x, y in points]
-
-        normalized = dikdortgen_koselerini_normalize_et(_Poly())
-        if normalized is None:
-            return None
-        points = list(normalized)
-        sides = dikdortgen_kenar_olculeri(_Poly())
-        if sides is None:
-            return None
-        return points, sides
+        return points
     except (ArithmeticError, TypeError, ValueError, AttributeError):
         return None
+
+
+def _dikdortgen_geometrisi(points):
+    """Measure a closed planar ring, regardless of its CAD representation."""
+    corners = dikdortgen_koselerini_normalize_et(_Dortgen(points))
+    if corners is None:
+        return None
+    sides = dikdortgen_kenar_olculeri(_Dortgen(corners))
+    return (list(corners), sides) if sides is not None else None
+
+
+def _wcs_polyline_geometry(entity):
+    """A closing flag or an explicit return to the first vertex closes the ring."""
+    pts = _duz_poliline_wcs(entity)
+    if not pts or len(pts) < 4 or (not entity.is_closed and pts[0] != pts[-1]):
+        return None
+    # An inclined plane cannot be measured by projecting it onto XY.
+    extent = max(math.dist(p, q) for p, q in zip(pts, pts[1:] + pts[:1]))
+    if max(p[2] for p in pts) - min(p[2] for p in pts) > max(extent, 1.0) * 1e-10:
+        return None
+    return _dikdortgen_geometrisi([(x, y) for x, y, _ in pts])
+
+
+def _perde_donguleri(entries):
+    """Rectangles built from complete paths in a single layer and placement.
+
+    The source index travels with every edge, so consuming a path can never
+    discard a tail or attribute another INSERT cell's edges to this wall.
+    """
+    groups = {}
+    counts = Counter()
+    for index, (entity, layer, context) in enumerate(entries):
+        if entity.dxftype() == "LINE":
+            try:
+                points = [tuple(entity.dxf.start), tuple(entity.dxf.end)]
+            except (AttributeError, TypeError, ValueError):
+                continue
+            if any(len(p) != 3 or not all(math.isfinite(v) for v in p) for p in points):
+                continue
+        elif entity.dxftype() in ("LWPOLYLINE", "POLYLINE") and not entity.is_closed:
+            points = _duz_poliline_wcs(entity)
+            if not points or points[0] == points[-1]:
+                continue  # explicit closure is handled as one polyline
+        else:
+            continue
+        ctx = context or {}
+        key = (layer.upper(), tuple(ctx.get("insert_zinciri", ())),
+               ctx.get("kaynak_insert_handle"), ctx.get("yerlesim_kimligi"))
+        edges = groups.setdefault(key, [])
+        for a, b in zip(points, points[1:]):
+            if a != b:
+                edges.append((index, a, b))
+                counts[index] += 1
+
+    for edges in groups.values():
+        for points, indices in _kapali_cevrimler(edges):
+            used = Counter(indices)
+            if any(n != counts[i] for i, n in used.items()):
+                continue
+            geometry = _dikdortgen_geometrisi(points)
+            if geometry is not None:
+                yield sorted(used), geometry
 
 
 def _dikdortgen_uzun_eksen(points, short, long):
@@ -1020,7 +1075,7 @@ def _geometri_ayni(a, b):
     )
 
 
-def _bilgi_uret(entity, layer, insert_context=None):
+def _bilgi_uret(entity, layer, insert_context=None, *, loop=None):
     typ = entity.dxftype()
     insert_context = insert_context or {}
     source = getattr(entity, "source_of_copy", None) or entity
@@ -1036,9 +1091,16 @@ def _bilgi_uret(entity, layer, insert_context=None):
         "yerlesim_kimligi": placement_id,
         "entity_turu": typ,
     }
-    geometry = _wcs_polyline_geometry(entity) if typ == "LWPOLYLINE" else (
-        _hatch_geometry(entity) if typ == "HATCH" else None
-    )
+    relations = (source_relation,)
+    if loop is not None:
+        geometry, sources = loop
+        typ = "LINE_LOOP"
+        relations = tuple({**source_relation, "cocuk_handle": h, "entity_turu": kind,
+                           "temsil": typ} for h, kind in sources)
+    elif typ in ("LWPOLYLINE", "POLYLINE"):
+        geometry = _wcs_polyline_geometry(entity)
+    else:
+        geometry = _hatch_geometry(entity) if typ == "HATCH" else None
     if geometry:
         points, (short, long) = geometry
         min_x, max_x = min(p[0] for p in points), max(p[0] for p in points)
@@ -1063,19 +1125,33 @@ def _bilgi_uret(entity, layer, insert_context=None):
             kaynak_insert_handle=parent_handle, yerlesim_kimligi=placement_id,
             yerlesim_satir=insert_context.get("yerlesim_satir"),
             yerlesim_sutun=insert_context.get("yerlesim_sutun"),
-            kaynak_iliskileri=(source_relation,),
+            kaynak_iliskileri=relations,
         )
 
-    # Preserve the legacy count/axis behavior for selected-layer modelspace
-    # polylines and LINEs, but don't promote an unverified outline to a wall.
-    if typ == "LWPOLYLINE":
+    # One straight open segment has exactly the evidence of a LINE. Keep
+    # its actual CAD type on the source relation. The existing open-face
+    # pairing rules (including a matching label) still apply.
+    segment = None
+    if typ in ("LWPOLYLINE", "POLYLINE") and not entity.is_closed and len(entity) == 2:
+        path = _duz_poliline_wcs(entity)
+        if path and path[0][2] == path[1][2]:
+            segment = [p[:2] for p in path]
+            typ = "LINE"
+
+    # An unverified outline cannot establish a wall.
+    if typ in ("LWPOLYLINE", "POLYLINE"):
         try:
-            raw = list(entity.get_points("xy"))
+            if typ == "POLYLINE":
+                if not entity.is_2d_polyline:
+                    return None
+                raw = [v.dxf.location for v in entity.vertices]
+            else:
+                raw = list(entity.get_points("xy"))
             pts = [(float(p[0]), float(p[1])) for p in raw]
             # Vertices are OCS; a mirrored outline has extrusion (0,0,-1).
             outline_ocs = entity.ocs()
             if outline_ocs.transform:
-                z = float(entity.dxf.get("elevation", 0.0) or 0.0)
+                z = float(entity.dxf.elevation.z if typ == "POLYLINE" else entity.dxf.elevation)
                 pts = [tuple(float(v) for v in outline_ocs.to_wcs((x, y, z)).xyz[:2]) for x, y in pts]
             if len(pts) < 3 or not all(math.isfinite(v) for p in pts for v in p):
                 return None
@@ -1098,8 +1174,11 @@ def _bilgi_uret(entity, layer, insert_context=None):
             return None
     if typ == "LINE":
         try:
-            start, end = entity.dxf.start, entity.dxf.end
-            p, q = (float(start.x), float(start.y)), (float(end.x), float(end.y))
+            if segment is None:
+                start, end = entity.dxf.start, entity.dxf.end
+                p, q = (float(start.x), float(start.y)), (float(end.x), float(end.y))
+            else:
+                p, q = segment
             if not all(math.isfinite(v) for v in (*p, *q)):
                 return None
             length = math.dist(p, q)
@@ -1490,7 +1569,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
     if iz_ is not None:
         adlar = getattr(doc, "_bolge_kaynak_handle", None) or {}
         _iz_hedef_kaynaklari(iz_, _MOTOR, doc, set(katmanlar or ()) | set(ortak_katmanlar or ()),
-                             ("LINE", "LWPOLYLINE", "HATCH", "INSERT"))
+                             ("LINE", "LWPOLYLINE", "POLYLINE", "HATCH", "INSERT"))
         iz_esik = _iz_oran_esigi()
         iz_blok_cocuklari = {}
 
@@ -1570,26 +1649,46 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             if index % 64 == 0:
                 check_cancel()
             layer = inherited_layer if source.dxf.get("layer", "0").upper() == "0" else source.dxf.layer
-            if source.dxftype() in ("LINE", "LWPOLYLINE", "HATCH") and layer.upper() in selected:
+            if _perde_kaynagi(source) and layer.upper() in selected:
                 return True
             if source.dxftype() == "INSERT":
                 if layer.upper() in selected or block_relevant(source.dxf.name, layer, visited):
                     return True
         return False
 
-    def add_candidate(entity, layer, insert_context=None):
-        insert_context = dict(insert_context or {})
+    def source_id(entity, context):
         source = getattr(entity, "source_of_copy", None) or entity
-        source_handle = source.dxf.get("handle", "") or ""
-        insert_context.setdefault("kaynak_handle", getattr(doc, "_bolge_kaynak_handle", {}).get(source_handle) or source_handle)
-        item = _bilgi_uret(entity, layer, insert_context)
+        handle = source.dxf.get("handle", "") or ""
+        return ((context or {}).get("kaynak_handle")
+                or getattr(doc, "_bolge_kaynak_handle", {}).get(handle) or handle)
+
+    def add_placement(entries):
+        # A verified cycle owns its edges before the label-based open-face
+        # search. All other entities keep their original processing order.
+        loops = {}
+        consumed = set()
+        for indices, geometry in _perde_donguleri(entries):
+            sources = [(source_id(entries[i][0], entries[i][2]), entries[i][0].dxftype())
+                       for i in indices]
+            loops[indices[0]] = geometry, sources
+            consumed.update(indices[1:])
+        for i, (entity, layer, context) in enumerate(entries):
+            if i % 64 == 0:
+                check_cancel()
+            if i not in consumed:
+                add_candidate(entity, layer, context, loops.get(i))
+
+    def add_candidate(entity, layer, context, loop):
+        source_handle = source_id(entity, context)
+        insert_context = dict(context or {}, kaynak_handle=source_handle)
+        item = _bilgi_uret(entity, layer, insert_context, loop=loop)
         if iz_ is not None:
             if item is None:
                 _iz_kaydet(iz_, "aday", "elendi",
                            _iz_handleleri(adlar, source_handle, insert_context.get("kaynak_handle", ""),
                                           insert_context.get("kaynak_insert_handle", "")),
                            (),
-                           kosul="LWPOLYLINE: >= 3 sonlu köşe ve kutusu iki yönde > 0; LINE: sonlu ve boyu > 0; "
+                           kosul="LWPOLYLINE/POLYLINE: >= 3 sonlu köşe ve kutusu iki yönde > 0; LINE: sonlu ve boyu > 0; "
                                  "HATCH: doğrulanmış dikdörtgen",
                            neden="PERDE_GEOMETRISI_OKUNAMADI",
                            ek={"tur": entity.dxftype(), "katman": layer, "gorunmez": _iz_gorunmez(entity),
@@ -1603,8 +1702,9 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                                     "alan": item.alan},
                            esik=iz_esik if item.geometri_dogrulandi else None,
                            neden=item.sinif,
-                           ek={"temsil": ({"LWPOLYLINE": "KAPALI_POLYLINE" if getattr(entity, "closed", False) else "ACIK_POLYLINE",
-                                           "HATCH": "HATCH_DIKDORTGEN", "LINE": "TEK_CIZGI"}.get(item.tur, item.tur)),
+                           ek={"temsil": (("KAPALI_POLYLINE" if entity.is_closed or item.geometri_dogrulandi
+                                          else "ACIK_POLYLINE") if item.tur in ("LWPOLYLINE", "POLYLINE")
+                                          else {"HATCH": "HATCH_DIKDORTGEN", "LINE": "TEK_CIZGI"}.get(item.tur, item.tur)),
                                "geometri_dogrulandi": item.geometri_dogrulandi, "gerekce": item.sinif_gerekcesi,
                                "katman": layer, "gorunmez": _iz_gorunmez(entity),
                                "insert_zinciri": item.insert_zinciri, "yerlesim_kimligi": item.yerlesim_kimligi})
@@ -1629,11 +1729,11 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                 same_source_child = bool(
                     old.kaynak_handle and old.kaynak_handle == item.kaynak_handle
                 )
-                old_types = {str(rel.get("entity_turu", old.tur)).upper() for rel in old_relations}
-                new_types = {str(rel.get("entity_turu", item.tur)).upper() for rel in new_relations}
+                old_types = {str(rel.get("temsil") or rel.get("entity_turu", old.tur)).upper() for rel in old_relations}
+                new_types = {str(rel.get("temsil") or rel.get("entity_turu", item.tur)).upper() for rel in new_relations}
                 closed_types = {"HATCH", "LWPOLYLINE", "POLYLINE", "LINE_LOOP"}
                 cross_representation = (
-                    old_types != new_types
+                    old.geometri_dogrulandi and item.geometri_dogrulandi
                     and old_types.isdisjoint(new_types)
                     and old_types <= closed_types and new_types <= closed_types
                 )
@@ -1672,10 +1772,11 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                        neden="TUTULDU")
         keep(item, entity)
 
+    model_entries = []
     for entity_index, entity in enumerate(msp):
         if entity_index % 64 == 0:
             check_cancel()
-        if entity.dxftype() in ("LINE", "LWPOLYLINE", "HATCH") and entity.dxf.layer.upper() in selected:
+        if _perde_kaynagi(entity) and entity.dxf.layer.upper() in selected:
             if entity.dxftype() == "LINE" and isaretli_mi(entity, etiket=ISARET_PERDE_EKSEN):
                 if iz_ is not None:
                     _iz_kaydet(iz_, "modelspace", "atlandi", _iz_handleleri(adlar, entity.dxf.handle), (),
@@ -1689,12 +1790,13 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                                ek={"katman": entity.dxf.layer, "gorunmez": _iz_gorunmez(entity)})
                 sonuc.bulgular.append(Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", _m("HATCH tek, kapalı, düzlemsel dikdörtgen sınır olarak doğrulanamadı"), handle=entity.dxf.handle))
             else:
-                add_candidate(entity, entity.dxf.layer, region_sources.get(entity.dxf.handle))
+                model_entries.append((entity, entity.dxf.layer, region_sources.get(entity.dxf.handle)))
         elif iz_ is not None and str(entity.dxf.get("layer", "")).upper() in selected and entity.dxftype() != "INSERT":
             _iz_kaydet(iz_, "modelspace", "atlandi", _iz_handleleri(adlar, entity.dxf.get("handle", "")), (),
-                       kosul="model uzayında seçili perde katmanında yalnız LINE/LWPOLYLINE/HATCH okunur",
+                       kosul="model uzayında seçili perde katmanında yalnız LINE/LWPOLYLINE/POLYLINE/HATCH okunur",
                        olculen=entity.dxftype(), neden="TUR_OKUNMUYOR", ek={"bulgu": "yok"})
 
+    add_placement(model_entries)
     for insert_index, insert in enumerate(msp.query("INSERT")):
         if insert_index % 32 == 0:
             check_cancel()
@@ -1716,7 +1818,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         if not block_relevant(insert.dxf.name, insert.dxf.layer):
             if iz_ is not None:
                 _iz_kaydet(iz_, "blok_secimi", "atlandi", iz_h_ref, iz_nokta_ref,
-                           kosul="blokta (iç içe dahil, katman 0 devralınarak) seçili katmanda LINE/LWPOLYLINE/HATCH ya da referans var",
+                           kosul="blokta (iç içe dahil, katman 0 devralınarak) seçili katmanda LINE/LWPOLYLINE/POLYLINE/HATCH ya da referans var",
                            olculen={"referans_katmani": insert.dxf.layer, "blok_adi": insert.dxf.name},
                            esik={"secili_katmanlar": sorted(selected)}, neden="SECILI_ICERIK_YOK")
             continue
@@ -1776,6 +1878,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                 if child_layer.upper() in selected:
                     source = getattr(child, "source_of_copy", None) or child
                     sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _mf("INSERT içindeki {0} nesnesi güvenle dönüştürülemedi", child.dxftype()), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
+            block_entries = []
             for child_index, child in enumerate(children):
                 if child_index % 64 == 0:
                     check_cancel()
@@ -1807,10 +1910,10 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                     source = getattr(child, "source_of_copy", None) or child
                     sonuc.bulgular.append(Bulgu("PERDE_HATCH_GECERSIZ", "UYARI", _m("INSERT içindeki HATCH tek, kapalı, düzlemsel dikdörtgen sınır olarak doğrulanamadı"), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
                     continue
-                if child.dxftype() not in ("LINE", "LWPOLYLINE", "HATCH"):
+                if not _perde_kaynagi(child):
                     if iz_ is not None:
                         iz_cocuk("elendi", child, insert, child_layer,
-                                 kosul="seçili perde katmanında yalnız LINE/LWPOLYLINE/HATCH okunur",
+                                 kosul="seçili perde katmanında yalnız LINE/LWPOLYLINE/POLYLINE/HATCH okunur",
                                  neden="PERDE_INSERT_COCUGU_DESTEKLENMIYOR")
                     source = getattr(child, "source_of_copy", None) or child
                     sonuc.bulgular.append(Bulgu("PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "UYARI", _mf("Seçili perde katmanındaki {0} nesnesi motor tarafından desteklenmiyor", child.dxftype()), handle=source.dxf.get("handle") or insert.dxf.handle, detay={"insert_handle": insert.dxf.handle}))
@@ -1818,7 +1921,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
                 if iz_ is not None:
                     iz_cocuk("okundu", child, insert, child_layer, neden="SECILI_KATMANDA",
                              ek={"yerlesim_kimligi": f"r{row}:c{col}" if row is not None else ""})
-                add_candidate(child, child_layer, insert_context)
+                block_entries.append((child, child_layer, insert_context))
+            add_placement(block_entries)
 
     # Open LINE pairs on the wall layer: two faces, no end caps (P054).
     single_lines = [item for item, _entity in geometries
@@ -1976,7 +2080,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
 
     poly_axes = [
         item.eksen for item, _entity in geometries
-        if item.tur == "LWPOLYLINE" and item.geometri_dogrulandi and item.eksen is not None
+        if item.geometri_dogrulandi and item.eksen is not None
+        and item.tur in ("LWPOLYLINE", "POLYLINE", "LINE_LOOP", "HATCH")
     ]
     if duzelt and poly_axes:
         uretilenleri_temizle(msp, etiket=ISARET_PERDE_EKSEN)

@@ -6,7 +6,7 @@ equals the WCS geometry; a beam whose axis ends on a wall face touches that
 wall; two different INSERT placements are two sources). No engineering
 judgement is asserted. Known failures are strict ``xfail`` on
 ``AssertionError``: when the engine is fixed the marker breaks and must be
-removed. Engine code was NOT changed by this work.
+removed. Resolved cases run as ordinary regression tests.
 
 Found by ``testler/test_dogruluk_metamorfik.py`` /
 ``tools/sentetik_dogruluk.py`` (synthetic evidence only).
@@ -82,7 +82,6 @@ def _blokta_perde(tmp_path):
     return _analiz(doc, tmp_path), yatay, dusey
 
 
-@xfail
 def test_insert_ile_yerlesen_perdenin_konturu_wcs(tmp_path):
     """``source_contour_wcs_raw`` of a wall placed by INSERT holds block-local
     coordinates (centred on 0,0) while ``merkez`` is in WCS.
@@ -96,7 +95,6 @@ def test_insert_ile_yerlesen_perdenin_konturu_wcs(tmp_path):
     assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx((587.5, 612.5, -125, 125), abs=1e-6)
 
 
-@xfail
 def test_insert_ile_yerlesen_perdenin_kiris_iliskisi(tmp_path):
     """The INSERT-placed wall lists the vertical beam at x = 0, which is
     600 cm away from it (its local outline around 0,0 contains that beam's
@@ -136,7 +134,6 @@ def _tek_perde(tmp_path, tur, notlu=False):
     return _analiz(doc, tmp_path, f"{tur}{int(notlu)}"), hs, yatay
 
 
-@xfail
 def test_kapali_2b_polyline_perde_bulunur(tmp_path):
     """A 25x250 wall drawn as a closed 2D POLYLINE on the wall layer is not
     found at all (no wall record, no finding); the same rectangle as a closed
@@ -155,7 +152,6 @@ def test_kapali_lwpolyline_perde_bulunur(tmp_path):
     assert [x["sinif"] for x in rapor.dikey_elemanlar].count("BELIRSIZ") == 0
 
 
-@xfail
 def test_dort_cizgili_kapali_perde_lwpolyline_ile_ayni(tmp_path):
     """The same closed 25x250 rectangle drawn as four LINEs on the wall layer
     is not closed into one outline: the report holds four ``BELIRSIZ``
@@ -168,7 +164,6 @@ def test_dort_cizgili_kapali_perde_lwpolyline_ile_ayni(tmp_path):
     assert [x["sinif"] for x in rapor.dikey_elemanlar].count("BELIRSIZ") == 0
 
 
-@xfail
 def test_dort_cizgili_perdenin_tum_kaynaklari_raporlanir(tmp_path):
     """With a size note "25/250" the four-LINE wall is found as an open pair:
     the wall record names one LINE (no ``kaynak_handleleri``) and the two
