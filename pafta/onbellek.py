@@ -93,3 +93,45 @@ class KimlikDeposu:
 
 def etkin_mi() -> bool:
     return _ETKIN.get() is not None
+
+
+# --- Results kept on a read-only document between analyses (2026-12-13) ---------------
+#
+# The GUI analyses its one parsed display document again and again (automatic
+# unit, then an explicit unit; one plan after another). A few whole-sheet
+# results do not depend on the region, the unit, the layer roles or the
+# language: the drawing-region proposals and the vertical-view boxes of the
+# source sheet. Each analysis rebuilt them (G02: about 6 s). A caller that
+# never changes its document marks it with ``salt_okunur_isaretle``; only such
+# a document keeps these results, checked against its entity counts, and every
+# caller receives its own deep copy. Any other document is computed as before.
+
+_SALT_OKUNUR = "_sca_salt_okunur"
+_KALICI = "_sca_kalici_sonuclar"
+
+
+def salt_okunur_isaretle(doc) -> None:
+    """Declare that ``doc`` is only read from now on (the GUI's display document)."""
+    try:
+        setattr(doc, _SALT_OKUNUR, True)
+    except (AttributeError, TypeError):
+        pass
+
+
+def belge_kalici_sonuc(doc, ad: str, uret):
+    """``uret(doc)``; kept on a read-only document while its entity counts are unchanged."""
+    import copy
+    if not getattr(doc, _SALT_OKUNUR, False):
+        return uret(doc)
+    try:
+        anahtar = (len(doc.entitydb), len(doc.modelspace()))
+        depo = getattr(doc, _KALICI, None)
+        if depo is None:
+            depo = {}
+            setattr(doc, _KALICI, depo)
+    except (AttributeError, TypeError):
+        return uret(doc)
+    kayit = depo.get(ad)
+    if kayit is None or kayit[0] != anahtar:
+        kayit = depo[ad] = (anahtar, uret(doc))
+    return copy.deepcopy(kayit[1])

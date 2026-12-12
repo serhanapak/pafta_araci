@@ -1395,6 +1395,10 @@ def _onbellekli_bolge_onerileri(doc):
     import copy
     import weakref
 
+    from pafta.onbellek import _SALT_OKUNUR, belge_kalici_sonuc
+    if getattr(doc, _SALT_OKUNUR, False):
+        # Kept on the read-only document between analyses (pafta.onbellek).
+        return belge_kalici_sonuc(doc, "profil.bolge_oneri", _drawing_region_proposals)
     try:
         key = (id(doc), len(doc.entitydb), len(doc.modelspace()))
     except (AttributeError, TypeError):

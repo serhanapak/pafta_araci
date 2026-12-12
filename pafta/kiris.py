@@ -4159,11 +4159,14 @@ def _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc):
     kaynak = getattr(kaynak_doc, "_doc", kaynak_doc)
     if kaynak is not None and kaynak is not belgeler[0]:
         belgeler.append(kaynak)
+    from pafta.onbellek import belge_kalici_sonuc
     for belge in belgeler:
         if belge is None:
             continue
         try:
-            bolgeler.extend(dusey_gorunus_bolgeleri(belge))
+            # The whole source sheet's boxes do not depend on the analysis:
+            # a read-only source keeps them between analyses (pafta.onbellek).
+            bolgeler.extend(belge_kalici_sonuc(belge, "cizim_baglam.dusey_gorunus", dusey_gorunus_bolgeleri))
         except Exception:  # noqa: BLE001 - context only lowers confidence; without it nothing changes
             continue
     return bolgeler

@@ -203,3 +203,37 @@ def test_profil_aks_asamasinda_tek_gecis_profil_uretmez(tmp_path):
                     kaynak_belge=ezdxf.readfile(src), profil_aks_asamasinda=True) as sheet:
         report = sheet.temizle(tmp_path / "out.dxf")
     assert report.bolgesel_cizim_profili is None
+
+
+def test_belge_kalici_sonuc_yalniz_salt_okunur_belgede():
+    from pafta.onbellek import belge_kalici_sonuc, salt_okunur_isaretle
+    doc = ezdxf.new()
+    doc.modelspace().add_line((0, 0), (1, 0))
+    calls = []
+
+    def uret(d):
+        calls.append(1)
+        return {"liste": [len(d.modelspace())]}
+
+    belge_kalici_sonuc(doc, "a", uret)
+    belge_kalici_sonuc(doc, "a", uret)
+    assert len(calls) == 2                      # not marked: computed every time
+    salt_okunur_isaretle(doc)
+    first = belge_kalici_sonuc(doc, "a", uret)
+    first["liste"].append("caller change")
+    second = belge_kalici_sonuc(doc, "a", uret)
+    assert len(calls) == 3 and second == {"liste": [1]}   # once, and every caller gets a copy
+    doc.modelspace().add_line((0, 1), (1, 1))
+    assert belge_kalici_sonuc(doc, "a", uret) == {"liste": [2]} and len(calls) == 4
+
+
+def test_salt_okunur_belgede_tekrarlanan_analiz_ayni_rapor(tmp_path):
+    from pafta.onbellek import salt_okunur_isaretle
+    src = tmp_path / "plan.dxf"
+    _plan(src)
+    plain = _rapor(_iki_gecis(src, tmp_path, ezdxf.readfile(src), profil_aks_asamasinda=True))
+    shared = ezdxf.readfile(src)
+    salt_okunur_isaretle(shared)
+    for _ in range(3):
+        again = _rapor(_iki_gecis(src, tmp_path, shared, profil_aks_asamasinda=True))
+        assert again == plain

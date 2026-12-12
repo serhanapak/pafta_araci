@@ -397,6 +397,10 @@ class DrawingLoadWorker(QThread):
                 return
             if source_sha256(self.file_path) != source_digest or source_sha256(snapshot_path) != source_digest:
                 raise RuntimeError(_t("Drawing changed while it was being loaded; loaded data was discarded"))
+            # The viewer never changes this document: whole-sheet results that
+            # do not depend on the analysis are kept on it between analyses.
+            from pafta.onbellek import salt_okunur_isaretle
+            salt_okunur_isaretle(doc)
             plans = _find_plan_regions(doc)
             # Geometry for the view is built here, not on the GUI thread: on a
             # 200k-entity sheet it froze the window for ~3 s.
