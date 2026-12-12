@@ -1318,4 +1318,32 @@ DE = {
         'Bereich · {0} · {1} Treffer',
     'Wait until the drawing has loaded':
         'Warten Sie, bis die Zeichnung geladen ist',
+    'Unit evidence':
+        'Einheitennachweis',
+    'not stated':
+        'nicht angegeben',
+    'The DXF header says {0}, but the measured column sizes indicate {1}. This conflict is not resolved automatically.':
+        'Der DXF-Header gibt {0} an, die gemessenen Stützenmaße deuten jedoch auf {1}. Dieser Widerspruch wird nicht automatisch aufgelöst.',
+    'The verified column sizes point to different units, so no unit is chosen automatically.':
+        'Die geprüften Stützenmaße deuten auf verschiedene Einheiten; es wird keine Einheit automatisch gewählt.',
+    'Columns are drawn only with separate lines; the unit is not inferred from lines alone.':
+        'Stützen sind nur mit einzelnen Linien gezeichnet; die Einheit wird nicht allein aus Linien abgeleitet.',
+    'The DXF header states a unit that automatic selection does not support.':
+        'Der DXF-Header gibt eine Einheit an, die die automatische Auswahl nicht unterstützt.',
+    'Automatic selection needs at least {0} independent column sections, one of them a verified rectangle; this drawing area gave {1}.':
+        'Die automatische Auswahl braucht mindestens {0} unabhängige Stützenquerschnitte, davon ein geprüftes Rechteck; dieser Zeichnungsbereich lieferte {1}.',
+    'The verified sizes do not fit the column size range in any supported unit.':
+        'Die geprüften Maße passen in keiner unterstützten Einheit in den Bereich für Stützenmaße.',
+    'What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis again (the report keeps this warning); or calibrate the scale from a known distance; or select a region that contains more labelled columns.':
+        'Was Sie tun können: Wenn Sie die Zeichnungseinheit kennen, wählen Sie sie in der Einheitenliste und starten Sie die Analyse erneut (der Bericht behält diese Warnung); oder kalibrieren Sie den Maßstab anhand eines bekannten Abstands; oder wählen Sie einen Bereich mit mehr beschrifteten Stützen.',
+    'Header: {0} · Geometry: {1} · Sources: {2}/{3}':
+        'Header: {0} · Geometrie: {1} · Quellen: {2}/{3}',
+    'Unit indicated by geometry':
+        'Von der Geometrie angezeigte Einheit',
+    'Independent column sections':
+        'Unabhängige Stützenquerschnitte',
+    'Verified samples':
+        'Geprüfte Proben',
+    'Stop code':
+        'Stoppcode',
 }

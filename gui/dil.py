@@ -1435,4 +1435,32 @@ TR = {
         'Bölge · {0} · {1} eşleşme',
     'Wait until the drawing has loaded':
         'Çizim yüklenene kadar bekleyin',
+    'Unit evidence':
+        'Birim kanıtı',
+    'not stated':
+        'belirtilmemiş',
+    'The DXF header says {0}, but the measured column sizes indicate {1}. This conflict is not resolved automatically.':
+        'DXF başlığı {0} diyor, ancak ölçülen kolon boyutları {1} gösteriyor. Bu çelişki otomatik çözülmez.',
+    'The verified column sizes point to different units, so no unit is chosen automatically.':
+        'Doğrulanmış kolon boyutları farklı birimleri gösteriyor; birim otomatik seçilmez.',
+    'Columns are drawn only with separate lines; the unit is not inferred from lines alone.':
+        'Kolonlar yalnız ayrı çizgilerle çizilmiş; birim yalnız çizgilerden çıkarılmaz.',
+    'The DXF header states a unit that automatic selection does not support.':
+        'DXF başlığındaki birim otomatik seçimin desteklemediği bir birim.',
+    'Automatic selection needs at least {0} independent column sections, one of them a verified rectangle; this drawing area gave {1}.':
+        'Otomatik seçim için en az {0} bağımsız kolon kesiti gerekir ve biri doğrulanmış dikdörtgen olmalıdır; bu çizim alanında {1} bulundu.',
+    'The verified sizes do not fit the column size range in any supported unit.':
+        'Doğrulanmış boyutlar desteklenen hiçbir birimde kolon boyutu aralığına uymuyor.',
+    'What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis again (the report keeps this warning); or calibrate the scale from a known distance; or select a region that contains more labelled columns.':
+        'Yapabilecekleriniz: çizim birimini biliyorsanız Birim listesinden seçip analizi yeniden çalıştırın (rapor bu uyarıyı korur); ya da bilinen bir mesafeden ölçeği kalibre edin; ya da daha çok etiketli kolon içeren bir bölge seçin.',
+    'Header: {0} · Geometry: {1} · Sources: {2}/{3}':
+        'Başlık: {0} · Geometri: {1} · Kaynak: {2}/{3}',
+    'Unit indicated by geometry':
+        'Geometrinin gösterdiği birim',
+    'Independent column sections':
+        'Bağımsız kolon kesitleri',
+    'Verified samples':
+        'Doğrulanmış örnekler',
+    'Stop code':
+        'Durma kodu',
 }

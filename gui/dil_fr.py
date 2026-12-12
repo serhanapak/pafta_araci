@@ -1318,4 +1318,32 @@ FR = {
         'Zone · {0} · {1} correspondances',
     'Wait until the drawing has loaded':
         'Attendez la fin du chargement du dessin',
+    'Unit evidence':
+        'Éléments sur l’unité',
+    'not stated':
+        'non indiquée',
+    'The DXF header says {0}, but the measured column sizes indicate {1}. This conflict is not resolved automatically.':
+        'L’en-tête DXF indique {0}, mais les dimensions mesurées des poteaux indiquent {1}. Ce conflit n’est pas résolu automatiquement.',
+    'The verified column sizes point to different units, so no unit is chosen automatically.':
+        'Les dimensions vérifiées des poteaux indiquent des unités différentes ; aucune unité n’est choisie automatiquement.',
+    'Columns are drawn only with separate lines; the unit is not inferred from lines alone.':
+        'Les poteaux ne sont dessinés qu’avec des lignes séparées ; l’unité n’est pas déduite des seules lignes.',
+    'The DXF header states a unit that automatic selection does not support.':
+        'L’en-tête DXF indique une unité que la sélection automatique ne prend pas en charge.',
+    'Automatic selection needs at least {0} independent column sections, one of them a verified rectangle; this drawing area gave {1}.':
+        'La sélection automatique exige au moins {0} sections de poteau indépendantes, dont un rectangle vérifié ; cette zone du dessin en a fourni {1}.',
+    'The verified sizes do not fit the column size range in any supported unit.':
+        'Les dimensions vérifiées n’entrent dans la plage des poteaux dans aucune unité prise en charge.',
+    'What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis again (the report keeps this warning); or calibrate the scale from a known distance; or select a region that contains more labelled columns.':
+        'Ce que vous pouvez faire : si vous connaissez l’unité du dessin, choisissez-la dans la liste Unité et relancez l’analyse (le rapport conserve cet avertissement) ; ou étalonnez l’échelle à partir d’une distance connue ; ou sélectionnez une zone contenant plus de poteaux étiquetés.',
+    'Header: {0} · Geometry: {1} · Sources: {2}/{3}':
+        'En-tête : {0} · Géométrie : {1} · Sources : {2}/{3}',
+    'Unit indicated by geometry':
+        'Unité indiquée par la géométrie',
+    'Independent column sections':
+        'Sections de poteau indépendantes',
+    'Verified samples':
+        'Échantillons vérifiés',
+    'Stop code':
+        'Code d’arrêt',
 }

@@ -1318,4 +1318,32 @@ IT = {
         'Area · {0} · {1} corrispondenze',
     'Wait until the drawing has loaded':
         'Attendere il caricamento del disegno',
+    'Unit evidence':
+        'Evidenze sull’unità',
+    'not stated':
+        'non indicata',
+    'The DXF header says {0}, but the measured column sizes indicate {1}. This conflict is not resolved automatically.':
+        'L’intestazione DXF indica {0}, ma le dimensioni misurate dei pilastri indicano {1}. Il conflitto non viene risolto automaticamente.',
+    'The verified column sizes point to different units, so no unit is chosen automatically.':
+        'Le dimensioni verificate dei pilastri indicano unità diverse; nessuna unità viene scelta automaticamente.',
+    'Columns are drawn only with separate lines; the unit is not inferred from lines alone.':
+        'I pilastri sono disegnati solo con linee separate; l’unità non viene dedotta dalle sole linee.',
+    'The DXF header states a unit that automatic selection does not support.':
+        'L’intestazione DXF indica un’unità non supportata dalla selezione automatica.',
+    'Automatic selection needs at least {0} independent column sections, one of them a verified rectangle; this drawing area gave {1}.':
+        'La selezione automatica richiede almeno {0} sezioni di pilastro indipendenti, di cui un rettangolo verificato; quest’area del disegno ne ha fornite {1}.',
+    'The verified sizes do not fit the column size range in any supported unit.':
+        'Le dimensioni verificate non rientrano nell’intervallo dei pilastri in nessuna unità supportata.',
+    'What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis again (the report keeps this warning); or calibrate the scale from a known distance; or select a region that contains more labelled columns.':
+        'Cosa potete fare: se conoscete l’unità del disegno, sceglietela nell’elenco Unità e rieseguite l’analisi (il rapporto mantiene questo avviso); oppure calibrate la scala da una distanza nota; oppure selezionate una regione con più pilastri etichettati.',
+    'Header: {0} · Geometry: {1} · Sources: {2}/{3}':
+        'Intestazione: {0} · Geometria: {1} · Fonti: {2}/{3}',
+    'Unit indicated by geometry':
+        'Unità indicata dalla geometria',
+    'Independent column sections':
+        'Sezioni di pilastro indipendenti',
+    'Verified samples':
+        'Campioni verificati',
+    'Stop code':
+        'Codice di arresto',
 }

@@ -1318,4 +1318,32 @@ SV = {
         'Område · {0} · {1} träffar',
     'Wait until the drawing has loaded':
         'Vänta tills ritningen har lästs in',
+    'Unit evidence':
+        'Underlag för enhet',
+    'not stated':
+        'ej angiven',
+    'The DXF header says {0}, but the measured column sizes indicate {1}. This conflict is not resolved automatically.':
+        'DXF-huvudet anger {0}, men de uppmätta pelarmåtten tyder på {1}. Konflikten löses inte automatiskt.',
+    'The verified column sizes point to different units, so no unit is chosen automatically.':
+        'De verifierade pelarmåtten pekar på olika enheter; ingen enhet väljs automatiskt.',
+    'Columns are drawn only with separate lines; the unit is not inferred from lines alone.':
+        'Pelarna är ritade endast med separata linjer; enheten härleds inte enbart från linjer.',
+    'The DXF header states a unit that automatic selection does not support.':
+        'DXF-huvudet anger en enhet som automatiskt val inte stöder.',
+    'Automatic selection needs at least {0} independent column sections, one of them a verified rectangle; this drawing area gave {1}.':
+        'Automatiskt val kräver minst {0} oberoende pelarsektioner, varav en verifierad rektangel; detta ritningsområde gav {1}.',
+    'The verified sizes do not fit the column size range in any supported unit.':
+        'De verifierade måtten passar inte pelarintervallet i någon enhet som stöds.',
+    'What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis again (the report keeps this warning); or calibrate the scale from a known distance; or select a region that contains more labelled columns.':
+        'Vad du kan göra: om du känner ritningens enhet, välj den i enhetslistan och kör analysen igen (rapporten behåller varningen); eller kalibrera skalan från ett känt avstånd; eller välj ett område med fler märkta pelare.',
+    'Header: {0} · Geometry: {1} · Sources: {2}/{3}':
+        'Huvud: {0} · Geometri: {1} · Källor: {2}/{3}',
+    'Unit indicated by geometry':
+        'Enhet enligt geometrin',
+    'Independent column sections':
+        'Oberoende pelarsektioner',
+    'Verified samples':
+        'Verifierade prov',
+    'Stop code':
+        'Stoppkod',
 }

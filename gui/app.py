@@ -198,6 +198,49 @@ class LayerTree(QTreeWidget):
         super().mousePressEvent(event)
 
 
+def _unit_stop_explanation(result):
+    """Plain explanation of an automatic unit stop: ((result, status, source, details), properties).
+
+    Built only from the engine's own evidence (``pafta.birim.BirimSonuc``);
+    nothing is inferred here and no threshold is restated other than the
+    engine's ``MIN_ORNEK``. ``None`` when the evidence is not available.
+    """
+    if result is None or getattr(result, "birim", None) is not None:
+        return None
+    from pafta.birim import MIN_ORNEK
+    stop = next((b for b in getattr(result, "bulgular", []) or [] if getattr(b, "siddet", "") == "HATA"), None)
+    code = getattr(stop, "kod", "") or ""
+    header = result.baslik or _t("not stated")
+    candidate = result.geometrik_birim_adayi or _t("none")
+    sources = int(result.bagimsiz_kaynak_adedi or 0)
+    if code == "BIRIM_BASLIK_UYUSMUYOR":
+        reason = _tf("The DXF header says {0}, but the measured column sizes indicate {1}. "
+                     "This conflict is not resolved automatically.", header, candidate)
+    elif code == "BIRIM_GEO_TUTARSIZ":
+        reason = _t("The verified column sizes point to different units, so no unit is chosen automatically.")
+    elif code == "BIRIM_YALNIZ_CIZGI_KOLON":
+        reason = _t("Columns are drawn only with separate lines; the unit is not inferred from lines alone.")
+    elif code == "BIRIM_BASLIK_DESTEKLENMIYOR":
+        reason = _t("The DXF header states a unit that automatic selection does not support.")
+    elif sources < MIN_ORNEK:
+        reason = _tf("Automatic selection needs at least {0} independent column sections, one of them a "
+                     "verified rectangle; this drawing area gave {1}.", MIN_ORNEK, sources)
+    else:
+        reason = _t("The verified sizes do not fit the column size range in any supported unit.")
+    actions = _t("What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis "
+                 "again (the report keeps this warning); or calibrate the scale from a known distance; or select "
+                 "a region that contains more labelled columns.")
+    summary = _tf("Header: {0} · Geometry: {1} · Sources: {2}/{3}", header, candidate, sources, MIN_ORNEK)
+    properties = {
+        _t("Header unit"): header,
+        _t("Unit indicated by geometry"): candidate,
+        _t("Independent column sections"): f"{sources} / {MIN_ORNEK}",
+        _t("Verified samples"): int(result.adet or 0),
+        _t("Stop code"): code or "—",
+    }
+    return (summary, code or "UNIT AMBIGUOUS", "", f"{reason} {actions}"), properties
+
+
 class AnalysisWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
@@ -228,6 +271,8 @@ class AnalysisWorker(QThread):
         self.secimler = {key: list(value) for key, value in (secimler or {}).items()}
         self.label_scale_suggestion = None
         self.cluster_scale_suggestions = []
+        # The engine's unit evidence when automatic unit safety stopped the run.
+        self.unit_result = None
         self.beam_layer_suggestion = None
         self.tahmini_aks_uret = bool(tahmini_aks_uret)
         self._cancel_requested = threading.Event()
@@ -319,6 +364,7 @@ class AnalysisWorker(QThread):
             self.beam_layer_suggestion = getattr(exc, "kiris_katmani_onerisi", None)
             self.sheet_type_hint = getattr(exc, "pafta_turu_ipucu", None)
             self.cluster_scale_suggestions = list(getattr(exc, "kume_olcek_onerileri", None) or [])
+            self.unit_result = getattr(exc, "birim_sonucu", None)
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
     def release_output(self):
@@ -2028,6 +2074,10 @@ class MainWindow(QMainWindow):
             details = (_t("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
                        "when appropriate; the resulting report will retain the conflict warning. ") + message)
             self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), "UNIT AMBIGUOUS", "", details)
+            evidence = _unit_stop_explanation(getattr(self._analysis_worker, "unit_result", None))
+            if evidence is not None:
+                cells, properties = evidence
+                self._append_result_row(_t("Unit evidence"), *cells, properties=properties)
             hint = getattr(self._analysis_worker, "sheet_type_hint", None)
             if hint and hint.get("ornek_basliklar"):
                 self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", _tf(

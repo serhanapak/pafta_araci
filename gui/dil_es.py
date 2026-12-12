@@ -1318,4 +1318,32 @@ ES = {
         'Zona · {0} · {1} coincidencias',
     'Wait until the drawing has loaded':
         'Espere a que termine de cargarse el dibujo',
+    'Unit evidence':
+        'Evidencia de unidad',
+    'not stated':
+        'no indicada',
+    'The DXF header says {0}, but the measured column sizes indicate {1}. This conflict is not resolved automatically.':
+        'La cabecera DXF indica {0}, pero las dimensiones medidas de los pilares indican {1}. Este conflicto no se resuelve automáticamente.',
+    'The verified column sizes point to different units, so no unit is chosen automatically.':
+        'Las dimensiones verificadas de los pilares indican unidades distintas; no se elige ninguna unidad automáticamente.',
+    'Columns are drawn only with separate lines; the unit is not inferred from lines alone.':
+        'Los pilares están dibujados solo con líneas sueltas; la unidad no se deduce solo de líneas.',
+    'The DXF header states a unit that automatic selection does not support.':
+        'La cabecera DXF indica una unidad que la selección automática no admite.',
+    'Automatic selection needs at least {0} independent column sections, one of them a verified rectangle; this drawing area gave {1}.':
+        'La selección automática necesita al menos {0} secciones de pilar independientes, una de ellas un rectángulo verificado; esta zona del dibujo dio {1}.',
+    'The verified sizes do not fit the column size range in any supported unit.':
+        'Las dimensiones verificadas no encajan en el rango de pilares en ninguna unidad admitida.',
+    'What you can do: if you know the drawing unit, choose it in the Unit list and run the analysis again (the report keeps this warning); or calibrate the scale from a known distance; or select a region that contains more labelled columns.':
+        'Qué puede hacer: si conoce la unidad del dibujo, elíjala en la lista Unidad y vuelva a ejecutar el análisis (el informe conserva este aviso); o calibre la escala con una distancia conocida; o seleccione una región con más pilares etiquetados.',
+    'Header: {0} · Geometry: {1} · Sources: {2}/{3}':
+        'Cabecera: {0} · Geometría: {1} · Fuentes: {2}/{3}',
+    'Unit indicated by geometry':
+        'Unidad indicada por la geometría',
+    'Independent column sections':
+        'Secciones de pilar independientes',
+    'Verified samples':
+        'Muestras verificadas',
+    'Stop code':
+        'Código de parada',
 }
