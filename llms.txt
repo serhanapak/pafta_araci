@@ -1,0 +1,19 @@
+# Structural CAD Analyzer
+
+> MIT desktop software for geometric review of structural DXF and DWG plans. No structural analysis or safety decisions.
+
+## Sources
+
+- [Beta 0.2.2-beta.2](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2)
+- [Home](https://serhanapak.github.io/pafta_araci/)
+- [Features](https://serhanapak.github.io/pafta_araci/features/)
+- [Download](https://serhanapak.github.io/pafta_araci/download/)
+- [Documentation](https://serhanapak.github.io/pafta_araci/documentation/)
+- [Validation and benchmarks](https://serhanapak.github.io/pafta_araci/validation/)
+- [Engineering methodology](https://serhanapak.github.io/pafta_araci/methodology/)
+- [Supported platforms](https://serhanapak.github.io/pafta_araci/platforms/)
+- [Known limitations](https://serhanapak.github.io/pafta_araci/limitations/)
+- [FAQ](https://serhanapak.github.io/pafta_araci/faq/)
+- [About the developer](https://serhanapak.github.io/pafta_araci/about/)
+- [Research and citation](https://serhanapak.github.io/pafta_araci/research/)
+- [Community and contributions](https://serhanapak.github.io/pafta_araci/community/)
