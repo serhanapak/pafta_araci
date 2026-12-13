@@ -2544,6 +2544,7 @@ class KatPaftasi:
 
         # Persist the source-to-analysis gap and the separate carrier-confidence
         # view even when callers run geometric analysis without the axis stage.
+        self._iptal_kontrol_et()
         if self.bolge_profili and self.profil_aks_asamasinda:
             pass        # built by aks_uret on this same report
         elif self.bolge_profili:
@@ -2560,8 +2561,11 @@ class KatPaftasi:
             from pafta.geometri import kaynak_geometrisini_kapat
             kaynak_geometrisini_kapat(self.kaynak_doc)
 
+        self._iptal_kontrol_et()
         self._cizim_ici_olculeri_ekle(rapor)
         self._ilerle("kayit")
+        # Last poll: from here the output file is written and verified.
+        self._iptal_kontrol_et()
         self._gorunmezlerle_kaydet(cikis)
         bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
         self.son_rapor = rapor
@@ -2751,6 +2755,7 @@ class KatPaftasi:
             ))
         rapor.bulgular.extend(aks_sonuc.bulgular)
 
+        self._iptal_kontrol_et()
         if self.bolge_profili:
             rapor.bolgesel_cizim_profili = build_region_profile(
                 self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
@@ -2758,6 +2763,7 @@ class KatPaftasi:
         else:
             from pafta.profil import build_manual_review_queue
             rapor.manuel_inceleme_kuyrugu = build_manual_review_queue(rapor)
+        self._iptal_kontrol_et()
         # The profile is the last reader of the shared source geometry.
         from pafta.geometri import kaynak_geometrisini_kapat
         kaynak_geometrisini_kapat(self.kaynak_doc)

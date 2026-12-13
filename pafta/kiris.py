@@ -1150,10 +1150,19 @@ class _WcsKaynakCozucu:
         return entity.dxf.handle
 
 
+def _iptal_yokla(iptal_kontrol):
+    if iptal_kontrol is not None and iptal_kontrol():
+        raise AnalizIptalEdildi(_m("Kiriş analizi kullanıcı tarafından iptal edildi"))
+
+
 def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                               analysis_unit=None, olcek_modeli=None,
-                              geometric_tolerance=0.0, analysis_doc=None):
+                              geometric_tolerance=0.0, analysis_doc=None, iptal_kontrol=None):
     """Conservative source-label association; unsupported provenance stays unknown.
+
+    ``iptal_kontrol`` is polled once per candidate in the three candidate/label
+    passes: on a large sheet this association is the longest uninterrupted
+    part of the beam stage.
 
     A label is associated only when both its source text and all beam boundary
     lines are direct modelspace entities on the same selected beam layer, or
@@ -1274,6 +1283,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
         return record
 
     for ci, candidate in enumerate(candidates):
+        _iptal_yokla(iptal_kontrol)
         evidence = candidate.get("kanitlar", {})
         tag_evidence = evidence.get("kaynak_etiket", {})
         source_handles = candidate.get("kaynak_handle", [])
@@ -1844,6 +1854,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
             candidate["kanitlar"].setdefault("fiziksel_kiris_dogrulandi", False)
 
     for ci, candidate in enumerate(candidates):
+        _iptal_yokla(iptal_kontrol)
         tag_evidence = candidate["kanitlar"]["kaynak_etiket"]
         if candidate.get("geometri_turu") == "KAPALI_AKS_BALONU_CEVRIMI":
             continue
@@ -1900,6 +1911,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
     # the common run; in that case geometry, written section, layer and
     # competing segments must jointly yield one unambiguous local group.
     for li, label in enumerate(labels):
+        _iptal_yokla(iptal_kontrol)
         owners = label_edges.get(li, set())
         primary_choices = []
         if len(owners) == 1:
@@ -4433,7 +4445,7 @@ def _baglamsal_kiris_siniflandir(msp, reliable, uncertain, selected_layers, tole
 
 def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
                                 axis_layers, region, ayar, carriers, handle_map=None,
-                                analysis_doc=None):
+                                analysis_doc=None, iptal_kontrol=None):
     """Resolve an explicitly labelled beam sharing a source axis LINE.
 
     This adds a geometric use of the unchanged axis, never reclassifies/removes
@@ -4454,6 +4466,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
     scale = getattr(ayar, "olcek_modeli", None)
     tolerance = ayar.tol_uc
     for old in uncertain:
+        _iptal_yokla(iptal_kontrol)
         handles = old.get("kaynak_handle", ())
         if len(handles) != 1 or old.get("geometri_turu"):
             continue
@@ -4538,7 +4551,7 @@ def _ortak_aks_siniri_adaylari(uncertain, reliable, source_doc, beam_layers,
         return []
     _kaynak_etiket_eslesmeleri(candidates, source_doc, set(beam_layers), region,
                              analysis_unit=ayar.birim, olcek_modeli=scale,
-                             geometric_tolerance=tolerance, analysis_doc=analysis_doc)
+                             geometric_tolerance=tolerance, analysis_doc=analysis_doc, iptal_kontrol=iptal_kontrol)
     accepted = []
     for old,candidate in proposals:
         label = candidate["kanitlar"]["kaynak_etiket"]
@@ -5185,6 +5198,7 @@ def kirisleri_isle(
     # not beam axes. This classification uses source topology and text
     # context, never a short-length or aspect-ratio cutoff. Ambiguous cycles
     # remain in the existing beam candidate path.
+    check_cancel()
     symbol_cycles = _kapali_aks_sembolu_cevrimleri(
         kaynak_doc if kaynak_doc is not None else doc, katmanlar, analiz_bolgesi
     )
@@ -5379,6 +5393,7 @@ def kirisleri_isle(
                    "aks_etiketi_handle": candidate["kaynak_topoloji_kaniti"]["aks_etiketi_handle"]},
         ))
 
+    check_cancel()
     # Kolon / perde dışı uç kontrolü (O(1) uzamsal ızgara ile)
     perde_seg = _perde_segmentleri(msp, perde_katmanlari)
     kolon_disi = 0
@@ -5397,8 +5412,9 @@ def kirisleri_isle(
         sonuc.belirsiz_adaylar, sonuc.guvenilir_adaylar,
         kaynak_doc if kaynak_doc is not None else doc, katmanlar, aks_katmanlari,
         analiz_bolgesi, ayar, tasiyici_geometrileri, tasiyici_handle_eslemesi,
-        analysis_doc=doc,
+        analysis_doc=doc, iptal_kontrol=iptal_kontrol,
     )
+    check_cancel()
     for old, candidate in shared_candidates:
         if iz_ is not None:
             _iz_aday_kaydet(iz_, "ortak_aks_siniri", "siniflandi", candidate,
@@ -5478,7 +5494,9 @@ def kirisleri_isle(
         olcek_modeli=getattr(ayar, "olcek_modeli", None),
         geometric_tolerance=max(tol_uc, 1e-12),
         analysis_doc=doc,
+        iptal_kontrol=iptal_kontrol,
     )
+    check_cancel()
     if iz_ is not None:
         for candidate in adaylar:
             evidence = candidate.get("kanitlar", {})
@@ -5503,6 +5521,7 @@ def kirisleri_isle(
         kaynak_doc=kaynak_doc,
         en_buyuk_eleman_genisligi=ayar.kiris_en_max,
     )
+    check_cancel()
 
     # Contextual classification runs after geometric axes are drawn. Reconcile
     # the final confidence classes with both report lists and generated
