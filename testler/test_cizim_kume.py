@@ -146,3 +146,47 @@ def test_detail_and_plan_titles_keep_their_cluster_scale():
         doc = ezdxf.new("R2010")
         ra._plan(doc.modelspace(), random.Random(3), 0.0, 0.0, 1.0, baslik=baslik, kirisler_iki_yonde=True)
         assert any(o.durum == "ONERI" and o.cm_per_birim == 1.0 for _k, o in kume_olcek_onerileri(doc))
+
+
+def _kume_ozeti(sonuc):
+    return sonuc.hucre, sonuc.kumeler, sonuc.cerceveler, sorted(sonuc._hucre_kume.items())
+
+
+def test_default_path_is_bit_identical_to_the_capped_sampler(monkeypatch):
+    """X5 (2026-12-13) changed only pieces above the old 4000-step cap, which the default rule
+    (30 cells) and the title rule (8 cells) never reach: on the synthetic sheets the clusters,
+    frames, cell map, vertical-view regions and cluster suggestions are the same as with the
+    frozen 94dcc9e sampler, and so is the rule-off (None) result when no piece is that long."""
+    from pafta import cizim_kume
+    from pafta.cizim_baglam import BASLIK_INCE_UZUN_PARCA_HUCRE, dusey_gorunus_bolgeleri
+    from testler.test_kahin_dizin import _hucreleri_doldur_94dcc9e
+
+    def eski(_msp, hucre, uzun_sinir=None, parcalar=None):
+        return _hucreleri_doldur_94dcc9e(hucre, uzun_sinir, parcalar if parcalar is not None
+                                         else cizim_kume.cizim_parcalari(_msp.doc))
+
+    for seed in range(24):
+        doc, _c, _p = ra.sahne(seed, (2.5, 4.0, 12.0)[seed % 3], seed % 2 == 1)
+        sonuclar = []
+        for f in (cizim_kume._hucreleri_doldur, eski):
+            monkeypatch.setattr(cizim_kume, "_hucreleri_doldur", f)
+            varsayilan = cizim_kumelerini_bul(doc)
+            sonuclar.append((_kume_ozeti(varsayilan),
+                             _kume_ozeti(cizim_kumelerini_bul(doc, hucre=varsayilan.hucre,
+                                                              uzun_parca=BASLIK_INCE_UZUN_PARCA_HUCRE)),
+                             _kume_ozeti(cizim_kumelerini_bul(doc, uzun_parca=None)),
+                             dusey_gorunus_bolgeleri(doc),
+                             [(k, o.ozet()) for k, o in kume_olcek_onerileri(doc)]))
+        assert sonuclar[0] == sonuclar[1], seed
+
+
+def test_rule_off_keeps_a_very_long_line_one_cluster():
+    """With the long-piece rule disabled (None) a line 5000 cells long is one stroke of ink and
+    one cluster; the 4000-step cap broke it into a cluster per few cells (X5, 2026-12-13)."""
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    msp.add_text("S1 30/60", dxfattribs={"insert": (0, 2), "height": 1.0})
+    msp.add_line((0.5, 0.5), (30000.5, 0.5))                       # cell 6: 5000 cells
+    sonuc = cizim_kumelerini_bul(doc, uzun_parca=None)
+    assert sonuc.hucre == HUCRE_YAZI_KATSAYISI
+    assert len(sonuc.kumeler) == 1 and sonuc.kumeler[0].hucre_sayisi >= 5000
