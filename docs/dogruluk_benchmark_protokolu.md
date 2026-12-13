@@ -18,13 +18,15 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 | `GT_PERDE` | NOKTA, her perdenin merkezinde | Perde |
 | `GT_KIRIS` | ÇİZGİ, kirişin ekseni boyunca | Kiriş (mesnet yüzünden yüzüne ya da akstan aksa) |
 
-- Bir pafta için yalnız kolonlar işaretlenebilir; işaretlenmeyen tür "ölçülmedi" olur, sıfır sayılmaz.
+- Bir pafta için yalnız kolonlar işaretlenebilir; işaretlenmeyen tür "ölçülmedi" olur, sıfır sayılmaz. Bu dikey elemanlar (`GT_DIKEY`/`GT_PERDE` hiç yoksa) ve kirişler (`GT_KIRIS` hiç yoksa) için aynıdır: işaretsiz türün tespitleri yanlış pozitif sayılmaz, toplama girmez.
+- **Eksik referans ile doğrulanmış boş referans ayrıdır.** Bölgede gerçekten hiç kolon/perde ya da kiriş olmadığı bir kişi tarafından bağımsız olarak doğrulandıysa, bu referans durumu dosyasına `"dogrulanmis_bos": ["dikey", "kiris"]` (yalnız doğrulanan türler) diye yazılır. O tür ancak o zaman gt = 0 ile ölçülür ve her tespit yanlış pozitiftir. Aynı türde işaret varken `dogrulanmis_bos` yazmak çelişkidir; ölçüm durur.
 - Emin olunmayan eleman işaretlenmez; ayrı bir not dosyasına "inceleme bekliyor" olarak yazılır.
 - İşaretleme süresi ve kullanılan çizim programı not edilir.
 
 ## 3. Hakemlik ve referans durumları
 - Mümkünse aynı paftayı iki kişi bağımsız işaretler. Ayrıştıkları elemanlar üçüncü kişiye (ya da proje sahibine) sorulur.
-- Referansın kendisi yanlış olabilir. Kanıta dayalı düzeltmeler `referans_durumu.json` dosyasına yazılır (`tools/benchmark.py` açıklaması): `referans_hatasi`, `inceleme_bekliyor`, `dogrulanmis_ek`. Sonuçlar iki kez verilir: işaretlendiği gibi ("ham") ve durumlar uygulanmış ("durumlu").
+- Referansın kendisi yanlış olabilir. Kanıta dayalı düzeltmeler `referans_durumu.json` dosyasına yazılır (`tools/benchmark.py` açıklaması): `referans_hatasi`, `inceleme_bekliyor`, `dogrulanmis_ek`, `dogrulanmis_bos`. Sonuçlar iki kez verilir: işaretlendiği gibi ("ham") ve durumlar uygulanmış ("durumlu"). Durumlar uygulanınca bir türün hiç işareti kalmazsa (hepsi hatalı ya da beklemede) o türün "durumlu" sonucu da ölçülmedi olur; tür `dogrulanmis_bos` değilse gerçek sıfır sayılmaz.
+- Aynı elemanı iki kez işaretleyen referanslar (`CIFT_DIKEY_ISARET`, `CIFT_KIRIS_ISARETI`) pafta sonucunda `gt_uyarilari` alanında, toplu özette her grup için `cift_isaretli_pafta` altında pafta koduyla listelenir. Sayılar işaretlendiği gibi hesaplanır; uyarı gizlenmez, referans düzeltilene kadar o paftanın sayıları şüphelidir.
 - SCA'nın bulup referansta olmayan bir elemanın gerçek olduğu sonradan doğrulanırsa, bu durum `dogrulanmis_ek` ile kaydedilir ve yanlılık notu düşülür: o elemanı bulmak için SCA çıktısına bakılmıştır.
 
 ## 4. Anonimlik

@@ -37,10 +37,23 @@ nothing is moved by guess:
 
   {"referans_hatasi":   {"<GT handle>": "reason"},   # mark is wrong: left out of GT, listed
    "inceleme_bekliyor": {"<GT handle>": "reason"},   # mark not settled: left out of GT, listed
-   "dogrulanmis_ek":    {"<SCA source handle>": "reason"}}  # detection confirmed real by the owner
+   "dogrulanmis_ek":    {"<SCA source handle>": "reason"},  # detection confirmed real by the owner
                                                      # although the reference has no mark for it
+   "dogrulanmis_bos":   ["dikey", "kiris"]}          # element types independently verified to be
+                                                     # absent from the region (see below)
 
 Unsettled marks and unconfirmed extra detections are never counted as correct.
+
+Missing reference versus verified empty reference: a sheet without GT_DIKEY /
+GT_PERDE marks, or without GT_KIRIS lines, has not been measured for that
+type ("olculmedi"): it is never pooled and never a real zero, whatever the
+engine detects there. Only when the reference states list the type in
+"dogrulanmis_bos" (a person checked independently that the region holds no
+such element) is it measured with gt = 0, every detection then being a false
+positive. Listing a type there while marks of that type exist is a
+contradiction and stops the measurement. The same holds after the states are
+applied: when every mark of a type is wrong or unsettled, the "_durumlu"
+figure of that type is not measured unless the type is verified empty.
 Metrics are given twice: against the reference as drawn ("ham") and with the
 states applied ("durumlu"); in the latter a confirmed extra detection is a TP
 of a real element the reference missed (recall is then relative to the
@@ -75,6 +88,11 @@ sys.path.insert(0, str(ROOT))
 import ezdxf  # noqa: E402
 
 GT_LAYERS = {"GT_BOLGE", "GT_DIKEY", "GT_PERDE", "GT_KIRIS"}
+# Types a reference-state file may declare independently verified empty (module docstring).
+DOGRULANMIS_BOS_TURLERI = ("dikey", "kiris")
+OLCULMEDI_DIKEY = "GT_DIKEY/GT_PERDE işaretlenmedi"
+OLCULMEDI_KIRIS = "GT_KIRIS işaretlenmedi"
+OLCULMEDI_DURUMLU = "durumlar uygulanınca işaret kalmadı"
 
 
 def _gt_oku(doc):
@@ -294,6 +312,12 @@ def calistir(args):
     disari = {str(h).upper() for h in disari}
     # a confirmed detection is named by its source handles ("A-B"): all of them must be the detection's
     dogrulanmis_ek = [frozenset(_handle_parcalari(h)) for h in durum.get("dogrulanmis_ek", {})]
+    dogrulanmis_bos = durum.get("dogrulanmis_bos", [])
+    if not isinstance(dogrulanmis_bos, list) or not set(dogrulanmis_bos) <= set(DOGRULANMIS_BOS_TURLERI):
+        raise SystemExit("referans_durumu: dogrulanmis_bos yalnız \"dikey\" ve \"kiris\" içeren bir liste olmalı")
+    dogrulanmis_bos = set(dogrulanmis_bos)
+    if ("dikey" in dogrulanmis_bos and gt_v) or ("kiris" in dogrulanmis_bos and gt_b):
+        raise SystemExit("referans_durumu çelişkili: dogrulanmis_bos olarak verilen türde işaret var")
     if len(regions) != 1:
         raise SystemExit(f"GT_BOLGE katmanında tam olarak bir kapalı dikdörtgen olmalı (bulunan: {len(regions)})")
     region = regions[0]
@@ -340,6 +364,8 @@ def calistir(args):
     # with states: unsettled and wrong marks are not ground truth
     gt_v_d = [g for g in gt_v if str(g["handle"]).upper() not in disari]
     vm_d = _dikey_eslestir(gt_v_d, det_v, ham_per_cm)
+    dikey_olculur = bool(gt_v) or "dikey" in dogrulanmis_bos
+    dikey_durumlu_olculur = bool(gt_v_d) or "dikey" in dogrulanmis_bos
     sinif_dogru = sum(
         1 for i, j, _ in vm
         if (gt_v[i]["tur"] == "KOLON" and det_v[j]["sinif"] == "KOLON")
@@ -361,32 +387,43 @@ def calistir(args):
     sonuc = {
         "dosya": Path(args.gt).name, "bolge": region, "birim": args.birim, "gt_uyarilari": gt_uyarilari,
         "sure_s": round(sure, 2), "tepe_rss_mb": None if tepe_mb is None else round(tepe_mb, 1),
-        "dikey": {**_metrik(len(gt_v), len(det_v), len(vm)),
-                  "sinif_dogru_eslesen_icinde": sinif_dogru,
-                  "eslesen_sca_sinif_dagilimi": dict(Counter(det_v[j]["sinif"] for _, j, _ in vm)),
-                  "eslesen_gt_tur_dagilimi": dict(Counter(gt_v[i]["tur"] for i, _, _ in vm)),
-                  "ortalama_merkez_hatasi_cm": (sum(d for *_, d in vm) / len(vm) / ham_per_cm) if vm else None,
-                  "FN_gt_handle": [gt_v[i]["handle"] for i in set(range(len(gt_v))) - {i for i, *_ in vm}],
-                  "FP_sca_handle": [det_v[j]["handle"] for j in set(range(len(det_v))) - {j for _, j, _ in vm}]},
+        "dikey": ({**_metrik(len(gt_v), len(det_v), len(vm)),
+                   "dogrulanmis_bos_referans": not gt_v,
+                   "sinif_dogru_eslesen_icinde": sinif_dogru,
+                   "eslesen_sca_sinif_dagilimi": dict(Counter(det_v[j]["sinif"] for _, j, _ in vm)),
+                   "eslesen_gt_tur_dagilimi": dict(Counter(gt_v[i]["tur"] for i, _, _ in vm)),
+                   "ortalama_merkez_hatasi_cm": (sum(d for *_, d in vm) / len(vm) / ham_per_cm) if vm else None,
+                   "FN_gt_handle": [gt_v[i]["handle"] for i in set(range(len(gt_v))) - {i for i, *_ in vm}],
+                   "FP_sca_handle": [det_v[j]["handle"] for j in set(range(len(det_v))) - {j for _, j, _ in vm}]}
+                  if dikey_olculur else
+                  # No vertical reference: every detection would be a false positive, which is false.
+                  {"olculmedi": OLCULMEDI_DIKEY, "tespit": len(det_v)}),
     }
     if durum:
         sonuc["referans_durumu"] = {k: durum.get(k, {}) for k in ("referans_hatasi", "inceleme_bekliyor", "dogrulanmis_ek")}
-        sonuc["dikey_durumlu"] = _durumlu("dikey", len(gt_v_d), [d["handle"] for d in det_v],
-                                          {j for _, j, _ in vm_d}, dogrulanmis_ek)
+        sonuc["referans_durumu"]["dogrulanmis_bos"] = sorted(dogrulanmis_bos)
+        sonuc["dikey_durumlu"] = (
+            _durumlu("dikey", len(gt_v_d), [d["handle"] for d in det_v], {j for _, j, _ in vm_d}, dogrulanmis_ek)
+            if dikey_durumlu_olculur else
+            {"olculmedi": OLCULMEDI_DURUMLU if gt_v else OLCULMEDI_DIKEY, "tespit": len(det_v)})
     for ad, guvenler in (("kiris_geometrik", {"GEOMETRIK"}), ("kiris_tum_adaylar", {"GEOMETRIK", "BELIRSIZ"})):
-        if not gt_b:
+        if not gt_b and "kiris" not in dogrulanmis_bos:
             # No beam ground truth: precision would be reported as 0, which is false.
-            sonuc[ad] = {"olculmedi": "GT_KIRIS işaretlenmedi", "tespit": len(beams(guvenler))}
+            sonuc[ad] = {"olculmedi": OLCULMEDI_KIRIS, "tespit": len(beams(guvenler))}
             continue
         det_b = beams(guvenler)
         bm = _kiris_eslestir(gt_b, det_b, ham_per_cm)
         if durum:
             gt_b_d = [g for g in gt_b if str(g["handle"]).upper() not in disari]
-            bm_d = _kiris_eslestir(gt_b_d, det_b, ham_per_cm)
-            sonuc[ad + "_durumlu"] = {
-                **_durumlu(ad, len(gt_b_d), [d["handle"] for d in det_b], {j for _, j, _ in bm_d}, dogrulanmis_ek),
-                "hatalar": _kiris_hatalari(gt_b_d, det_b, bm_d, ham_per_cm)}
-        sonuc[ad] = {**_metrik(len(gt_b), len(det_b), len(bm)), "hatalar": _kiris_hatalari(gt_b, det_b, bm, ham_per_cm),
+            if gt_b_d or "kiris" in dogrulanmis_bos:
+                bm_d = _kiris_eslestir(gt_b_d, det_b, ham_per_cm)
+                sonuc[ad + "_durumlu"] = {
+                    **_durumlu(ad, len(gt_b_d), [d["handle"] for d in det_b], {j for _, j, _ in bm_d}, dogrulanmis_ek),
+                    "hatalar": _kiris_hatalari(gt_b_d, det_b, bm_d, ham_per_cm)}
+            else:
+                sonuc[ad + "_durumlu"] = {"olculmedi": OLCULMEDI_DURUMLU, "tespit": len(det_b)}
+        sonuc[ad] = {**_metrik(len(gt_b), len(det_b), len(bm)), "dogrulanmis_bos_referans": not gt_b,
+                     "hatalar": _kiris_hatalari(gt_b, det_b, bm, ham_per_cm),
                      "FN_gt_handle": [gt_b[i]["handle"] for i in set(range(len(gt_b))) - {i for i, *_ in bm}],
                      "FP_sca_handle": [det_b[j]["handle"] for j in set(range(len(det_b))) - {j for _, j, _ in bm}]}
     if tmp_owner is not None:
@@ -422,7 +459,8 @@ def main(argv=None):
         print(f"{key:18s} GT={m['gt']:4d} tespit={m['tespit']:4d} TP={m['TP']:4d} FP={m['FP']:4d} "
               f"FN={m['FN']:4d} P={fmt(m['precision'])} R={fmt(m['recall'])} F1={fmt(m['f1'])}")
     d = sonuc["dikey"]
-    print(f"eşleşen SCA sınıfları {d['eslesen_sca_sinif_dagilimi']}, GT türleri {d['eslesen_gt_tur_dagilimi']}")
+    if "olculmedi" not in d:
+        print(f"eşleşen SCA sınıfları {d['eslesen_sca_sinif_dagilimi']}, GT türleri {d['eslesen_gt_tur_dagilimi']}")
     print(f"süre {sonuc['sure_s']} s, tepe RSS {sonuc['tepe_rss_mb']} MB")
 
 

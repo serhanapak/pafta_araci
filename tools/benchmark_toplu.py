@@ -86,7 +86,11 @@ def topla(satirlar: list[dict]) -> dict:
 
     ``satirlar``: [{"kod", "kullanim", "sonuc": tools.benchmark result}]. A
     measurement a sheet did not mark (``olculmedi``) is left out of that pool
-    and listed, never counted as zero.
+    and listed, never counted as zero; a type the reference states declare
+    independently verified empty is measured with gt = 0 (tools/benchmark.py).
+    Sheets whose reference marks an element twice (``gt_uyarilari``) are
+    listed per group under ``cift_isaretli_pafta`` by warning type: their
+    counts are pooled as marked, so the warning must stay visible.
     """
     out: dict = {}
     for kullanim in KULLANIMLAR:
@@ -111,9 +115,16 @@ def topla(satirlar: list[dict]) -> dict:
                                **metrik_hesapla(tp, fp, fn),
                                "precision_wilson95": wilson(tp, tp + fp),
                                "recall_wilson95": wilson(tp, tp + fn)}
+        cift: dict[str, list[str]] = {}
+        for s in grup:
+            for uyari in s["sonuc"].get("gt_uyarilari") or []:
+                kodlar = cift.setdefault(str(uyari.get("tur")), [])
+                if s["kod"] not in kodlar:
+                    kodlar.append(s["kod"])
         out[kullanim] = {"pafta_sayisi": len(grup),
                          "isaretleyen": sorted({s.get("isaretleyen") or "?" for s in grup}),
                          "ofis": sorted({s.get("ofis") or "?" for s in grup}),
+                         "cift_isaretli_pafta": {tur: cift[tur] for tur in sorted(cift)},
                          "olcumler": olcumler}
     return out
 
@@ -204,6 +215,8 @@ def _yazdir(ozet: dict) -> None:
     fmt = lambda v: "-" if v is None else f"{v:.3f}"
     for kullanim, g in ozet["toplam"].items():
         print(f"\n[{kullanim}] {g['pafta_sayisi']} pafta, işaretleyen {g['isaretleyen']}, ofis {g['ofis']}")
+        for tur, kodlar in g.get("cift_isaretli_pafta", {}).items():
+            print(f"  UYARI referans tutarsız ({tur}), sayılar işaretlendiği gibi: {', '.join(kodlar)}")
         for olcum, m in g["olcumler"].items():
             if "TP" not in m:
                 print(f"  {olcum:18s} ölçülmedi: {m['olculmedi']}")
