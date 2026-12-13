@@ -412,14 +412,12 @@ def test_iz_kapaliyken_kayit_yok_ve_sonuclar_ayni():
     assert len(sonuc.perdeler) == 1
 
 
-# ------------------------------------------------------------- known bug
+# ------------------------------------------------------------- fixed bug
 
-@pytest.mark.xfail(strict=True, reason=(
-    "BUG (found by the trace, not fixed): on a shared column/wall layer a valid rectangular HATCH "
-    "below the wall ratio (a column hatch) falls into the 'boundary could not be resolved' branch of "
-    "perde._ortak_katman_adaylarini_ekle.add and is reported as PERDE_HATCH_SINIRI_DESTEKLENMIYOR; "
-    "the same rectangle as an LWPOLYLINE gets no finding. kat.py passes the column layers as "
-    "ortak_katmanlar, so every such column hatch carries a false warning."))
+# Fixed 2026-12-13 (was a strict xfail): on a shared column/wall layer a valid
+# rectangular HATCH below the wall ratio (a column hatch) was reported as
+# PERDE_HATCH_SINIRI_DESTEKLENMIYOR; the same rectangle as an LWPOLYLINE got no
+# finding. The finding is now kept for boundaries that really are unresolved.
 def test_hata_ortak_katmanda_kolon_taramasi_cozulemedi_denmez():
     doc = ezdxf.new()
     msp = doc.modelspace()
@@ -427,3 +425,17 @@ def test_hata_ortak_katmanda_kolon_taramasi_cozulemedi_denmez():
     hatch.paths.add_polyline_path([(0, 0), (40, 0), (40, 60), (0, 60)], is_closed=True)
     sonuc = perdeleri_isle(doc, msp, [], Ayar.olustur("cm"), duzelt=False, ortak_katmanlar=["KOLON"])
     assert [b.kod for b in sonuc.bulgular] == []
+
+
+def test_ortak_katmanda_cozulemeyen_tarama_uyarisi_korunur():
+    """The fix above must not silence real cases: a self-crossing boundary and a two-path hatch keep their findings."""
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    kesisen = msp.add_hatch(dxfattribs={"layer": "KOLON"})
+    kesisen.paths.add_polyline_path([(0, 0), (40, 60), (40, 0), (0, 60)], is_closed=True)
+    iki = msp.add_hatch(dxfattribs={"layer": "KOLON"})
+    iki.paths.add_polyline_path([(100, 0), (140, 0), (140, 60), (100, 60)], is_closed=True)
+    iki.paths.add_polyline_path([(110, 10), (120, 10), (120, 20), (110, 20)], is_closed=True)
+    sonuc = perdeleri_isle(doc, msp, [], Ayar.olustur("cm"), duzelt=False, ortak_katmanlar=["KOLON"])
+    assert sorted(b.kod for b in sonuc.bulgular) == ["PERDE_HATCH_COKLU_SINIR_DESTEKLENMIYOR",
+                                                     "PERDE_HATCH_SINIRI_DESTEKLENMIYOR"]
