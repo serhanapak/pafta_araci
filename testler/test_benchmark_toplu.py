@@ -99,6 +99,7 @@ def test_sablon_uzerine_yazmaz(tmp_path):
     assert next(csv.reader(open(yol, encoding="utf-8"))) == list(bt.SUTUNLAR)
     with pytest.raises(SystemExit):
         bt.sablon_yaz(yol)
+    assert len(bt.manifest_oku(yol)) == 1           # the example row passes every code check
 
 
 def test_uctan_uca_cikti_dosya_adini_icermez(tmp_path):
@@ -374,3 +375,285 @@ def test_aile_kodu_yoksa_ozet_icerik_ozetinin_sinirini_soyler(tmp_path):
     ozet = bt.calistir(yol, tmp_path / "cikti")
     assert ozet["kopya_denetimi"]["aile_kodu_olmayan_satir"] == 1
     assert ozet["kopya_denetimi"]["uyari"] == bt.AILE_UYARISI and "yeniden kaydedilmiş" in bt.AILE_UYARISI
+
+
+# --- Codex B1: no private path, file name or exception text in anonymous output ---
+
+def _ozel_paftalar(tmp_path):
+    """Synthetic sheets in a folder whose name and file names carry a unique private marker."""
+    import ezdxf
+    gizli = tmp_path / "OZELKLASOR_Q7ZK"
+    gizli.mkdir()
+    yollar = {}
+    _gt_belgesi(tmp_path).rename(gizli / "MUSTERI_Q7ZK_basari.dxf")
+    yollar["basari"] = gizli / "MUSTERI_Q7ZK_basari.dxf"
+    iki_bolge = _gt_belgesi(tmp_path, eksik_kolon=(0, 0))
+    doc = ezdxf.readfile(iki_bolge)
+    doc.modelspace().add_lwpolyline([(2000, 2000), (2100, 2000), (2100, 2100), (2000, 2100)], close=True,
+                                    dxfattribs={"layer": "GT_BOLGE"})
+    yollar["red"] = gizli / "MUSTERI_Q7ZK_iki_bolge.dxf"
+    doc.saveas(yollar["red"])
+    iki_bolge.unlink()
+    _gt_belgesi(tmp_path, eksik_kolon=(1200, 0)).rename(gizli / "MUSTERI_Q7ZK_etiketsiz.dxf")
+    yollar["etiket"] = gizli / "MUSTERI_Q7ZK_etiketsiz.dxf"
+    yollar["bozuk"] = gizli / "BOZUK_Q7ZK.dxf"
+    yollar["bozuk"].write_bytes(bytes(range(256)) * 12)
+    yollar["eksik"] = gizli / "EKSIK_Q7ZK.dxf"
+    return gizli, yollar
+
+
+def _ozel_izler(tmp_path, gizli, yollar):
+    izler = {str(tmp_path), str(gizli), gizli.name, "Q7ZK", "gizli not"}
+    for yol in yollar.values():
+        izler |= {str(yol), yol.name, yol.stem}
+    return izler
+
+
+def test_ozel_yol_hicbir_ciktiya_sizmaz(tmp_path, capfd, monkeypatch):
+    """Codex B1 (P1): success, missing, garbage and refused rows; console (file-descriptor level),
+    every output file (recursive) and the summary carry no path, folder marker, basename or stem;
+    one bad row does not remove the others; the temporary copies are gone; details only in the
+    private log the user chose."""
+    import tempfile
+    gecici = tmp_path / "gecici"
+    gecici.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(gecici))
+    gizli, yollar = _ozel_paftalar(tmp_path)
+    yol = tmp_path / "m.csv"
+    with open(yol, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(bt.SUTUNLAR)
+        for kod, ad, birim, kullanim in (("B001", "basari", "cm", "holdout"), ("B002", "eksik", "cm", "holdout"),
+                                         ("B003", "bozuk", "cm", "holdout"), ("B004", "red", "cm", "gelistirme"),
+                                         ("B005", "etiket", "etiket", "gelistirme")):
+            w.writerow([kod, str(yollar[ad]), birim, "KOLON", "KIRIS", "", "", "", "M1", "O1", kullanim,
+                        "gizli not Q7ZK", f"F{kod[-1]}"])
+    once = sorted(p.name for p in gecici.iterdir())
+    gunluk = tmp_path / "ozel_gunluk.txt"
+    bt.main([str(yol), "--cikti", str(tmp_path / "cikti"), "--ozel-gunluk", str(gunluk)])
+    konsol = capfd.readouterr()
+    dosyalar = [p for p in (tmp_path / "cikti").rglob("*") if p.is_file()]
+    metinler = {"stdout": konsol.out, "stderr": konsol.err,
+                **{p.relative_to(tmp_path).as_posix(): p.read_text(encoding="utf-8") for p in dosyalar}}
+    for iz in _ozel_izler(tmp_path, gizli, yollar):
+        for ad, metin in metinler.items():
+            assert iz not in metin and iz.casefold() not in metin.casefold(), (iz, ad)
+    ozet = json.loads((tmp_path / "cikti" / "ozet.json").read_text(encoding="utf-8"))
+    assert ozet["olculmeyen"] == {"B002": {"durum": "HATA", "kod": "DOSYA_YOK"},
+                                  "B003": {"durum": "HATA", "kod": "OKUMA_HATASI"},
+                                  "B004": {"durum": "OLCULMEDI", "kod": "GT_BOLGE_SAYISI"},
+                                  "B005": {"durum": "OLCULMEDI", "kod": "ETIKET_OLCEGI_YOK"}}
+    d = ozet["toplam"]["holdout"]["olcumler"]["dikey"]
+    assert d["pafta"] == ["B001"] and (d["TP"], d["FP"], d["FN"]) == (6, 0, 0)    # the bad rows took nothing
+    assert len(dosyalar) == 6
+    kayit = json.loads((tmp_path / "cikti" / "paftalar" / "B001.json").read_text(encoding="utf-8"))
+    assert "bolge" not in kayit["sonuc"] and kayit["sonuc"]["bolge_boyutu_cm"] == [1400.0, 1000.0]
+    assert "B002: HATA DOSYA_YOK" in konsol.out and "B004: OLCULMEDI GT_BOLGE_SAYISI" in konsol.out
+    assert sorted(p.name for p in gecici.iterdir()) == once == []        # no sca-bench-* left behind
+    detay = gunluk.read_text(encoding="utf-8")
+    assert "EKSIK_Q7ZK.dxf" in detay and "Traceback" in detay and "B001" not in detay
+
+
+def test_hata_metni_ve_red_metni_kayda_gecmez(tmp_path, capfd):
+    """Exception texts with a path, a bare SystemExit and a coded refusal: codes only outside the log."""
+    import types
+    from tools.benchmark import OlcumReddi
+    sir = str(tmp_path / "GIZLI_Q7ZK_proje" / "pafta.dxf")
+    hatalar = {"H1": RuntimeError(f"beklenmedik {sir}"), "H2": SystemExit(f"çık {sir}"),
+               "H3": OlcumReddi("GT_BOLGE_SAYISI", f"bölge yok {sir}"), "H4": PermissionError(13, "izin", sir),
+               "H5": UnicodeDecodeError("utf-8", b"\xff", 0, 1, sir)}
+
+    def calistir(args):
+        raise hatalar[args.kod_testi]
+
+    sahte = types.SimpleNamespace(calistir=calistir)
+    monkey_args = bt._args
+    try:
+        bt._args = lambda s: types.SimpleNamespace(kod_testi=s["kod"])
+        (tmp_path / "p").mkdir()
+        with open(tmp_path / "g.txt", "x", encoding="utf-8") as gunluk:
+            kayitlar = [bt._olc_satir(sahte, {"kod": k, "kullanim": "holdout"}, tmp_path / "p", gunluk) for k in hatalar]
+    finally:
+        bt._args = monkey_args
+    assert [(k["durum"], k["neden_kodu"]) for k in kayitlar] == [
+        ("HATA", "BEKLENMEYEN"), ("HATA", "BEKLENMEYEN"), ("OLCULMEDI", "GT_BOLGE_SAYISI"),
+        ("HATA", "IZIN_YOK"), ("HATA", "OKUMA_HATASI")]
+    konsol = capfd.readouterr()
+    for metin in [konsol.out, konsol.err] + [p.read_text(encoding="utf-8") for p in (tmp_path / "p").iterdir()]:
+        assert "Q7ZK" not in metin and str(tmp_path) not in metin
+    assert (tmp_path / "g.txt").read_text(encoding="utf-8").count("GIZLI_Q7ZK_proje") == 5
+
+
+@pytest.mark.parametrize("exc, kod", [(FileNotFoundError(2, "x"), "DOSYA_YOK"), (PermissionError(13, "x"), "IZIN_YOK"),
+                                      (IsADirectoryError(21, "x"), "OKUMA_HATASI"), (OSError("x"), "OKUMA_HATASI"),
+                                      (UnicodeDecodeError("utf-8", b"\xff", 0, 1, "x"), "OKUMA_HATASI"),
+                                      (ValueError("x"), "BEKLENMEYEN"), (KeyError("x"), "BEKLENMEYEN")])
+def test_hata_kodu_siniflari(exc, kod):
+    assert bt.hata_kodu(exc) == kod
+
+
+def test_dxf_yapi_hatasi_okuma_hatasidir():
+    from ezdxf.lldxf.const import DXFStructureError
+    assert bt.hata_kodu(DXFStructureError("missing ENDSEC")) == "OKUMA_HATASI"
+
+
+def test_anonim_yalniz_izinli_alanlari_tasir():
+    sonuc = {"dosya": "OZEL_Q7ZK.dxf", "bolge": (1234567.0, 4567890.0, 1235967.0, 4568890.0), "birim": "cm",
+             "bolge_boyutu_cm": [1400.0, 1000.0], "eslestirme_protokolu": 2, "sure_s": 1.0, "tepe_rss_mb": 10.0,
+             "gizli_alan": "Q7ZK", "gt_uyarilari": [{"tur": "CIFT_DIKEY_ISARET", "handle": ["A", "B"], "yol": "Q7ZK"}],
+             "dikey": {"gt": 1, "TP": 1, "yol": "/OZEL/Q7ZK", "FN_gt_handle": ["2F"]},
+             "referans_durumu": {"referans_hatasi": {"2F": "Q7ZK beyin teyidi"}, "dogrulanmis_bos": ["kiris"]}}
+    temiz = bt.anonim(sonuc, "B001")
+    metin = json.dumps(temiz, ensure_ascii=False)
+    assert "Q7ZK" not in metin and "1234567" not in metin and "4568890" not in metin
+    assert temiz["dosya"] == "B001" and temiz["dikey"] == {"gt": 1, "TP": 1, "FN_gt_handle": ["2F"]}
+    assert temiz["referans_durumu"] == {"referans_hatasi": ["2F"], "dogrulanmis_bos": ["kiris"]}
+    assert temiz["gt_uyarilari"] == [{"tur": "CIFT_DIKEY_ISARET", "handle": ["A", "B"]}]
+
+
+@pytest.mark.parametrize("alan, deger", [("kod", "ZEPHYRA1"), ("kod", "Plan_Q7ZK"), ("isaretleyen", "ZEPH"),
+                                         ("ofis", "projeler"), ("aile", "PROJE7"), ("kod", "pafta"),
+                                         ("kod", "B001")])
+def test_anonim_kod_alani_dosya_ya_da_klasor_adini_tasiyamaz(tmp_path, alan, deger):
+    klasor = tmp_path / "Projeler_Q7ZK" / "ZEPHYRA_ofisi"
+    klasor.mkdir(parents=True)
+    gt = klasor / ("B001_gt.dxf" if deger == "B001" else "pafta.dxf")   # a file named after the code is refused too
+    gt.write_bytes(b"x")
+    satir = {"kod": "B001", "gt_dosyasi": str(gt), "birim": "cm", "kolon": "K", "kiris": "B",
+             "isaretleyen": "M1", "ofis": "O1", "aile": "F1", "kullanim": "holdout", alan: deger}
+    yol = tmp_path / "m.csv"
+    with open(yol, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=bt.SUTUNLAR)
+        w.writeheader()
+        w.writerow(satir)
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(yol)
+    assert f"satır 2: {alan} GT dosyasının adını ya da bir klasör adını içeriyor" in str(e.value)
+    assert deger not in str(e.value) and "Q7ZK" not in str(e.value) and str(tmp_path) not in str(e.value)
+
+
+@pytest.mark.parametrize("alan", ["isaretleyen", "ofis"])
+def test_isaretleyen_ve_ofis_de_anonim_kod_olmali(tmp_path, alan):
+    yol = tmp_path / "m.csv"
+    with open(yol, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=bt.SUTUNLAR)
+        w.writeheader()
+        w.writerow({"kod": "B001", "gt_dosyasi": "a.dxf", "birim": "cm", "kolon": "K", "kiris": "B",
+                    "kullanim": "holdout", alan: "Ad Soyad Mühendislik"})
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(yol)
+    assert f"{alan} güvenli anonim kod değil" in str(e.value) and "Soyad" not in str(e.value)
+
+
+def test_ozel_gunluk_cikti_klasorunde_olamaz_ve_ustune_yazilmaz(tmp_path):
+    yol = _manifest(tmp_path, [("B001", str(tmp_path / "yok.dxf"), "holdout")])
+    with pytest.raises(SystemExit) as e:
+        bt.calistir(yol, tmp_path / "cikti", tmp_path / "cikti" / "gunluk.txt")
+    assert "çıktı klasörünün içinde" in str(e.value) and not (tmp_path / "cikti").exists()
+    var_olan = tmp_path / "gunluk.txt"
+    var_olan.write_text("kullanıcının", encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        bt.calistir(yol, tmp_path / "cikti", var_olan)
+    assert str(tmp_path) not in str(e.value) and var_olan.read_text(encoding="utf-8") == "kullanıcının"
+    assert not (tmp_path / "cikti").exists()
+
+
+def test_manifest_okunamazsa_yol_yazilmaz(tmp_path):
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(tmp_path / "OZEL_Q7ZK" / "yok.csv")
+    assert str(e.value) == "Manifest okunamadı (DOSYA_YOK)."
+
+
+def test_kopya_iletisi_dosya_ya_da_klasor_adi_tasiyan_kodu_yinelemez(tmp_path):
+    """Review of B1 (g): a code of the safe pattern that is the GT file's stem or a folder name is
+    refused, but the copy message still printed it. Such a code is no longer named anywhere."""
+    gizli = tmp_path / "Musteri_R4QX"
+    gizli.mkdir()
+    asil, kopya = gizli / "Zephyra_R4QX_Konut.dxf", gizli / "kopya.dxf"
+    for yol in (asil, kopya):
+        yol.write_bytes(b"ayni")
+    for kod in ("Zephyra_R4QX_Konut", "Musteri_R4QX"):
+        metin = _kopya_reddi(tmp_path, [(kod, str(asil), "holdout"), ("B002", str(kopya), "gelistirme")])
+        assert "satır 2: kod GT dosyasının adını ya da bir klasör adını içeriyor" in metin
+        assert ("satır 2 (holdout) ve satır 3 (B002, gelistirme): aynı içerik (SHA-256) hem holdout hem "
+                "gelistirme") in metin
+        assert "R4QX" not in metin and "zephyra" not in metin.casefold() and "musteri" not in metin.casefold()
+
+
+@pytest.mark.parametrize("kod, ret", [("Xyz1", True), ("Qwe2", True), ("B001-Xyz", True), ("AQweA", True),
+                                      ("Xyz_", True), ("xYZx", True), ("Bx", True),
+                                      ("A1", False), ("B001", False), ("Xy1", False), ("Bx01", False)])
+def test_uc_ve_daha_uzun_ad_kodun_icinde_olamaz(tmp_path, kod, ret):
+    """Review of B1 (e): a 3-letter folder (a short person name) or file stem inside a code passed,
+    because only equality and shared 4-character runs were checked. Names of 3 or more characters
+    may not appear inside a code; 1-2 character names are compared for equality only."""
+    klasor = tmp_path / "Xyz" / "Bx"
+    klasor.mkdir(parents=True)
+    gt = klasor / "Qwe.dxf"
+    gt.write_bytes(b"x")
+    yol = _manifest(tmp_path, [(kod, str(gt), "holdout")])
+    if not ret:
+        assert len(bt.manifest_oku(yol)) == 1
+        return
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(yol)
+    assert "satır 2: kod GT dosyasının adını ya da bir klasör adını içeriyor" in str(e.value)
+    assert kod not in str(e.value)
+
+
+def test_anonim_referans_durumunda_handle_olmayan_anahtari_tasimaz():
+    """Review of B1 (d): free-text keys of the reference states were copied into the record."""
+    sonuc = {"referans_durumu": {"referans_hatasi": {"2F": "a", "OZEL R4QX anahtar": "b"},
+                                 "inceleme_bekliyor": {"3a": "c"},
+                                 "dogrulanmis_ek": {"1A-2B": "d", "OZEL_R4QX serbest": "e"},
+                                 "dogrulanmis_bos": ["kiris", "R4QX"], "R4QX_ek_durum": {"4C": "f"}}}
+    temiz = bt.anonim(sonuc, "B001")
+    assert temiz["referans_durumu"] == {"referans_hatasi": ["2F"], "inceleme_bekliyor": ["3a"],
+                                        "dogrulanmis_ek": ["1A-2B"], "dogrulanmis_bos": ["kiris"]}
+    assert "R4QX" not in json.dumps(temiz, ensure_ascii=False)
+
+
+def test_serbest_metin_referans_durumu_kodla_olculmez_iz_birakmaz(tmp_path, capfd):
+    gizli = tmp_path / "OZEL_R4QX"
+    gizli.mkdir()
+    gt1 = _gt_belgesi(tmp_path).rename(gizli / "R4QX_bir.dxf")
+    gt2 = _gt_belgesi(tmp_path, eksik_kolon=(600, 0)).rename(gizli / "R4QX_iki.dxf")
+    iyi, kotu = gizli / "R4QX_durum_iyi.json", gizli / "R4QX_durum_kotu.json"
+    iyi.write_text(json.dumps({"inceleme_bekliyor": {"ffff": "R4QX gerekçe"}}), encoding="utf-8")
+    kotu.write_text(json.dumps({"referans_hatasi": {"R4QX gerekçe anahtarı": "x"},
+                                "dogrulanmis_ek": {"R4QX serbest": "y"}}), encoding="utf-8")
+    yol = tmp_path / "m.csv"
+    with open(yol, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(bt.SUTUNLAR)
+        for kod, gt, durum in (("B001", gt1, iyi), ("B002", gt2, kotu)):
+            w.writerow([kod, str(gt), "cm", "KOLON", "KIRIS", "", "", str(durum), "M1", "O1", "holdout", "", "F1"])
+    bt.main([str(yol), "--cikti", str(tmp_path / "cikti")])
+    konsol = capfd.readouterr()
+    metinler = [konsol.out, konsol.err] + [p.read_text(encoding="utf-8")
+                                           for p in (tmp_path / "cikti").rglob("*") if p.is_file()]
+    assert not any("R4QX" in m or str(tmp_path) in m for m in metinler)
+    ozet = json.loads((tmp_path / "cikti" / "ozet.json").read_text(encoding="utf-8"))
+    assert ozet["olculmeyen"] == {"B002": {"durum": "OLCULMEDI", "kod": "REFERANS_DURUMU_HATALI"}}
+    kayit = json.loads((tmp_path / "cikti" / "paftalar" / "B001.json").read_text(encoding="utf-8"))
+    assert kayit["sonuc"]["referans_durumu"]["inceleme_bekliyor"] == ["ffff"]
+
+
+def test_cikti_yazilamazsa_yol_yazilmaz_ayrinti_yalniz_ozel_gunlukte(tmp_path, monkeypatch):
+    """A failing output write (no right, disk full) raised an OSError whose traceback names the
+    output folder; now a coded stop, the text only in the private log the user chose."""
+    gizli = tmp_path / "OZEL_R4QX"
+    gizli.mkdir()
+    yol = _manifest(tmp_path, [("B001", str(gizli / "yok.dxf"), "holdout")])
+
+    def dolu(hedef, veri):
+        raise OSError(28, "No space left on device", str(hedef))
+
+    monkeypatch.setattr(bt, "_yeni_dosya", dolu)
+    gunluk = tmp_path / "gunluk.txt"
+    with pytest.raises(SystemExit) as e:
+        bt.calistir(yol, gizli / "cikti", gunluk)
+    assert str(e.value).startswith("Çıktı yazılamadı (YAZMA_HATASI)")
+    assert "R4QX" not in str(e.value) and str(tmp_path) not in str(e.value)
+    assert e.value.__cause__ is None and e.value.__suppress_context__
+    assert "OZEL_R4QX" in gunluk.read_text(encoding="utf-8")

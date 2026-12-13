@@ -25,20 +25,25 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 
 ## 3. Hakemlik ve referans durumları
 - Mümkünse aynı paftayı iki kişi bağımsız işaretler. Ayrıştıkları elemanlar üçüncü kişiye (ya da proje sahibine) sorulur.
-- Referansın kendisi yanlış olabilir. Kanıta dayalı düzeltmeler `referans_durumu.json` dosyasına yazılır (`tools/benchmark.py` açıklaması): `referans_hatasi`, `inceleme_bekliyor`, `dogrulanmis_ek`, `dogrulanmis_bos`. Sonuçlar iki kez verilir: işaretlendiği gibi ("ham") ve durumlar uygulanmış ("durumlu"). Durumlar uygulanınca bir türün hiç işareti kalmazsa (hepsi hatalı ya da beklemede) o türün "durumlu" sonucu da ölçülmedi olur; tür `dogrulanmis_bos` değilse gerçek sıfır sayılmaz.
+- Referansın kendisi yanlış olabilir. Kanıta dayalı düzeltmeler `referans_durumu.json` dosyasına yazılır (`tools/benchmark.py` açıklaması): `referans_hatasi`, `inceleme_bekliyor`, `dogrulanmis_ek`, `dogrulanmis_bos`. İlk üçünün anahtarları çizim handle'ıdır (onaltılık; `dogrulanmis_ek`'te birden çok kaynak handle'ı `-` ya da `,` ile birleşebilir); başka bir anahtar (serbest metin, boşluklu handle) ya da JSON nesnesi olmayan bir durum ölçümü `REFERANS_DURUMU_HATALI` ile durdurur. Sonuçlar iki kez verilir: işaretlendiği gibi ("ham") ve durumlar uygulanmış ("durumlu"). Durumlar uygulanınca bir türün hiç işareti kalmazsa (hepsi hatalı ya da beklemede) o türün "durumlu" sonucu da ölçülmedi olur; tür `dogrulanmis_bos` değilse gerçek sıfır sayılmaz.
 - Aynı elemanı iki kez işaretleyen referanslar (`CIFT_DIKEY_ISARET`, `CIFT_KIRIS_ISARETI`) pafta sonucunda `gt_uyarilari` alanında, toplu özette her grup için `cift_isaretli_pafta` altında pafta koduyla listelenir. Sayılar işaretlendiği gibi hesaplanır; uyarı gizlenmez, referans düzeltilene kadar o paftanın sayıları şüphelidir.
 - SCA'nın bulup referansta olmayan bir elemanın gerçek olduğu sonradan doğrulanırsa, bu durum `dogrulanmis_ek` ile kaydedilir ve yanlılık notu düşülür: o elemanı bulmak için SCA çıktısına bakılmıştır.
 
 ## 4. Anonimlik
-- Manifestte pafta yalnız anonim kodla (`B001`), işaretleyen (`M1`) ve ofis (`O1`) yalnız kodla geçer. Kod–gerçek ad eşlemesi depo dışındaki özel klasörde tutulur.
-- Çıktı klasörüne dosya adı, yol ve not sütunu yazılmaz (test: `testler/test_benchmark_toplu.py`). Nesne tanıtıcıları (handle) yazılır: kişiyi değil çizim nesnesini adlandırır.
-- Çıktı yine de özel klasörde tutulur; depoya yalnız toplam sayılar (pafta adı olmadan) girebilir.
+- Manifestte pafta yalnız anonim kodla (`B001`), işaretleyen (`M1`), ofis (`O1`) ve aile (`A1`) yalnız kodla geçer. Kod–gerçek ad eşlemesi depo dışındaki özel klasörde tutulur.
+- Bu dört alan pafta koduyla aynı deseni izler (5. bölüm) ve GT dosyasının adını (uzantısız) ya da yolundaki herhangi bir klasör adını taşıyamaz: NFKC + harf katlamasından sonra eşitse, 3 ya da daha uzun karakterli bir adı içeriyorsa (ör. üç harfli bir kişi adı olan `Xyz` klasörü için `Xyz1`, `B001-Xyz`) ya da 4 veya daha uzun ortak ardışık karakter dizisi varsa manifest reddedilir. 1–2 karakterli adlar yalnız eşitlikle karşılaştırılır (alt dize olarak neredeyse her kodu reddederdi). Kısaltma (ör. proje adının baş harfleri) yakalanamaz; kodu veren kişi gerçek addan türetmemelidir. İleti alan adını ve satır numarasını verir, değeri tekrarlamaz. Araç "koddan adlandırılmış dosya" ile "dosya adından türetilmiş kod"u ayırt edemez; bu yüzden GT dosyası ve klasörleri pafta koduyla da adlandırılmaz (ör. `B001` için `B001_gt.dxf` reddedilir; `pafta_gt.dxf` gibi nötr bir ad kullanılır).
+- Çıktı klasörüne (kayıtlar ve özet), konsola ve hata iletilerine dosya adı, yol, istisna metni ve not sütunu yazılmaz. Pafta sonucu alan alan beyaz listeyle aktarılır (`anonim`): sayılar, metrikler, cm değerleri ve nesne tanıtıcıları (handle; kişiyi değil çizim nesnesini adlandırır). GT dosya adı yazılmaz (`dosya` alanı pafta kodudur); `GT_BOLGE` köşeleri çizim koordinatıyla yazılmaz (yer bulmaya yarayabilir), yalnız bölge genişliği/yüksekliği cm olarak (`bolge_boyutu_cm`); referans durumlarının serbest metin gerekçeleri yazılmaz, yalnız handle biçimindeki anahtarlar (başka anahtar `tools/benchmark.py`'de zaten reddedilir; başka yoldan gelen sonuçta da düşürülür).
+- Ölçülemeyen satır yalnız durum ve kodla yazılır: `{"durum": "HATA", "kod": ...}` (`DOSYA_YOK`, `IZIN_YOK`, `OKUMA_HATASI`, `BEKLENMEYEN`: yalnız istisnanın sınıfı, metni değil) ya da `{"durum": "OLCULMEDI", "kod": ...}` (aracın kendi retleri: `GT_BOLGE_SAYISI`, `ETIKET_OLCEGI_YOK`, `REFERANS_DURUMU_HATALI`, `REFERANS_DURUMU_CELISKILI`). Bozuk bir satır diğer satırların sonucunu silmez. Çıktı klasörü ya da özel günlük yazılamazsa (izin, dolu disk) araç yalnız kodla durur (`DOSYA_YOK`, `IZIN_YOK`, `YAZMA_HATASI`); istisna metni ve izi (klasör yolunu içerir) konsola yazılmaz, yalnız özel günlüğe.
+- Ayrıntılı teşhis (istisnanın tam metni ve izi) yalnız kullanıcının açıkça verdiği özel günlüğe yazılır: `--ozel-gunluk /özel/klasör/gunluk.txt`. Günlük çıktı klasörünün içinde olamaz ve var olan dosyanın üzerine yazılmaz. Varsayılan: ayrıntılı günlük yok.
+- `tools/benchmark.py`, GT katmanları silinmiş özel çizim kopyasını (`sca-bench-*` geçici klasörü) ve DWG dönüşümünü her çıkışta, hata ve ret dahil, siler.
+- Çıktı yine de özel klasörde tutulur; depoya yalnız toplam sayılar (pafta adı olmadan) girebilir. Testler: `testler/test_benchmark_toplu.py` (özel işaretli klasör ve dosya adlarıyla başarılı, eksik, bozuk ve reddedilen satırlar; konsol dosya tanımlayıcısı düzeyinde ve bütün çıktı dosyaları özyinelemeli taranır).
 
 ## 5. Çalıştırma
 ```
 .venv/bin/python -m tools.benchmark_toplu --sablon /özel/klasör/manifest.csv
 # manifesti doldur
-.venv/bin/python -m tools.benchmark_toplu /özel/klasör/manifest.csv --cikti /özel/klasör/sonuc_YYYYMMDD
+.venv/bin/python -m tools.benchmark_toplu /özel/klasör/manifest.csv --cikti /özel/klasör/sonuc_YYYYMMDD \
+    [--ozel-gunluk /özel/klasör/gunluk_YYYYMMDD.txt]
 ```
 `birim` sütunu `mm|cm|m` ise birim elle verilir; `etiket` ise motorun etiket ölçeği önerisi kullanılır ve öneri yoksa pafta "ölçülmedi" sayılır (yanlış ya da eksik öneri ölçümün parçasıdır).
 
@@ -47,7 +52,7 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 - aynı dosya ya da aynı içerik bir grupta iki kez (iki kez sayılırdı);
 - isteğe bağlı `aile` sütunundaki aynı aile kodu iki grupta. `aile`, aynı projeden ya da aynı kaynak çizim setinden gelen paftalara verilen anonim koddur (kod ile aynı kural); aynı aile bir grupta birden çok kez bulunabilir.
 
-Hata iletileri yalnız satır numarası ve pafta kodu verir, yol yazmaz. Eksik ya da okunamayan dosya manifest hatası değildir: o satır ölçümde hata koduyla raporlanır, diğer satırlar ölçülür.
+Hata iletileri yalnız satır numarası verir; pafta kodu ve grup yalnız bütün kuralları geçtiyse yazılır (yol olan, desene uymayan ya da GT dosyasının/klasörünün adını taşıyan kod hiçbir iletide tekrarlanmaz; grubu geçersiz satır "hem holdout hem gelistirme" diye anılmaz). Yol yazılmaz. Eksik ya da okunamayan dosya manifest hatası değildir: o satır ölçümde hata koduyla raporlanır, diğer satırlar ölçülür.
 
 **Sınır:** içerik özeti yalnız bayt bayt aynı dosyayı yakalar. Başka program sürümüyle yeniden kaydedilmiş, başka biçimde dışa aktarılmış ya da aynı paftanın başka bir GT kopyası olan eşdeğer pafta farklı baytlara sahiptir ve **yakalanamaz**. Bu yüzden aile kodu ve insan denetimi gerekir. Aile kodu verilmeyen satır varsa özet `kopya_denetimi.uyari` alanında bunu açıkça söyler.
 

@@ -164,8 +164,10 @@ def test_dogrulanmis_bos_referans_gt_sifirla_olculur(tmp_path):
 def test_dogrulanmis_bos_celiskili_ya_da_gecersizse_olcum_durur(tmp_path, durum):
     """Verified empty while marks of that type exist, or an unknown type: refused, not guessed."""
     path = _gt_belgesi(tmp_path)
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as e:
         benchmark.calistir(_args(path, _durum_dosyasi(tmp_path, durum)))
+    assert e.value.kod == ("REFERANS_DURUMU_CELISKILI" if durum["dogrulanmis_bos"] in (["dikey"], ["kiris"])
+                           else "REFERANS_DURUMU_HATALI")
 
 
 def test_butun_isaretler_beklemedeyse_durumlu_olculmedi(tmp_path):
@@ -377,3 +379,98 @@ def test_bes_bes_orneginde_butun_permutasyonlar_ayni_eslesme():
                     assert len(m) == en_cok and sum(c for *_, c in m) == pytest.approx(en_ucuz, abs=1e-9)
                     beklenen = _kimlikli(m, a2, b2)
                 assert _kimlikli(m, a2, b2) == beklenen
+
+
+def test_gecici_kopya_ve_dwg_donusumu_her_cikista_silinir(tmp_path, monkeypatch):
+    """Codex B1 (f): the GT-free copy of the private drawing (sca-bench-*) and the DWG conversion
+    were left behind on every run; now removed on success, on a refusal and on an engine error."""
+    import shutil
+    import tempfile
+    import pafta.dwg_okuyucu
+    import pafta.kat
+    gecici = tmp_path / "gecici"
+    gecici.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(gecici))
+    path = _gt_belgesi(tmp_path)
+    assert benchmark.calistir(_args(path))["dikey"]["TP"] == 6                        # success
+    args = _args(path)
+    args.etiket_olcegi, args.birim = True, None
+    with pytest.raises(SystemExit) as e:                                               # refusal after the copy
+        benchmark.calistir(args)
+    assert e.value.kod == "ETIKET_OLCEGI_YOK" and "Etiket ölçeği önerisi yok" in str(e.value)
+    sahipler = []
+
+    def donustur(kaynak):                                                              # stands in for ACadSharp
+        sahip = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
+        hedef = Path(sahip.name) / "converted.dxf"
+        shutil.copyfile(path, hedef)
+        sahipler.append(Path(sahip.name))
+        return sahip, hedef, {}
+
+    monkeypatch.setattr(pafta.dwg_okuyucu, "acadsharp_dxf_hazirla", donustur)
+    dwg = tmp_path / "pafta.dwg"
+    dwg.write_bytes(b"dwg")
+    assert benchmark.calistir(_args(dwg))["dikey"]["TP"] == 6                         # DWG success
+
+    def bozuk(*a, **k):
+        raise RuntimeError("motor hatası")
+
+    monkeypatch.setattr(pafta.kat.KatPaftasi, "__init__", bozuk)
+    for girdi in (path, dwg):                                                          # engine error after the copy
+        with pytest.raises(RuntimeError):
+            benchmark.calistir(_args(girdi))
+    assert len(sahipler) == 2 and not any(p.exists() for p in sahipler)
+    assert sorted(p.name for p in gecici.iterdir()) == []
+
+
+@pytest.mark.parametrize("bolge_sayisi", [0, 2])
+def test_bolge_reddi_kodlu_systemexit(tmp_path, bolge_sayisi):
+    path = _gt_belgesi(tmp_path)
+    doc = ezdxf.readfile(path)
+    if bolge_sayisi == 0:
+        for e in [e for e in doc.modelspace() if e.dxf.layer == "GT_BOLGE"]:
+            doc.modelspace().delete_entity(e)
+    else:
+        doc.modelspace().add_lwpolyline([(0, 0), (10, 0), (10, 10), (0, 10)], close=True, dxfattribs={"layer": "GT_BOLGE"})
+    doc.saveas(path)
+    with pytest.raises(SystemExit) as e:
+        benchmark.calistir(_args(path))
+    assert e.value.kod == "GT_BOLGE_SAYISI" and f"bulunan: {bolge_sayisi}" in str(e.value)
+    assert isinstance(e.value, benchmark.OlcumReddi)
+
+
+@pytest.mark.parametrize("icerik", ["{bozuk json", "[\"dikey\"]", "\"metin\""])
+def test_okunamayan_referans_durumu_kodlu_red(tmp_path, icerik):
+    path = _gt_belgesi(tmp_path)
+    durum = tmp_path / "durum.json"
+    durum.write_text(icerik, encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        benchmark.calistir(_args(path, str(durum)))
+    assert e.value.kod == "REFERANS_DURUMU_HATALI"
+
+
+@pytest.mark.parametrize("durum", [
+    {"referans_hatasi": {"OZEL_R4QX gerekçe anahtarı": "x"}},
+    {"inceleme_bekliyor": {"2F ": "boşluklu handle hiçbir işaretle eşleşmezdi"}},
+    {"dogrulanmis_ek": {"OZEL_R4QX serbest": "y"}},
+    {"dogrulanmis_ek": {"1A-": "boş parça"}},
+    {"referans_hatasi": {"12345678901234567": "17 onaltılık hane"}},
+    {"referans_hatasi": ["2F"]},
+    {"dogrulanmis_ek": "1A"},
+])
+def test_referans_durumu_anahtari_handle_degilse_kodlu_red(tmp_path, durum):
+    """Review of B1 (d): the keys of the reference states reached the anonymous record as written,
+    free text included. A key that is not a drawing handle (or a state that is not a JSON object)
+    now refuses the measurement with a code; the message does not repeat the key."""
+    path = _gt_belgesi(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        benchmark.calistir(_args(path, _durum_dosyasi(tmp_path, durum)))
+    assert e.value.kod == "REFERANS_DURUMU_HATALI" and "R4QX" not in str(e.value)
+
+
+def test_referans_durumu_handle_bicimleri_kabul_edilir(tmp_path):
+    path = _gt_belgesi(tmp_path)
+    durum = {"_kaynak": "serbest açıklama: okunmaz, yazılmaz", "referans_hatasi": {"ffff": "x"},
+             "inceleme_bekliyor": {"1a2B": "x"}, "dogrulanmis_ek": {"1A-2B": "x", "3C,4D": "y", "5E": "z"}}
+    s = benchmark.calistir(_args(path, _durum_dosyasi(tmp_path, durum)))
+    assert (s["dikey"]["TP"], s["dikey_durumlu"]["TP"]) == (6, 6)
