@@ -549,19 +549,31 @@ ORTAK = Politika(azami_derinlik=15, gorunmezleri_atla=False, kirpilmisi_atla=Fal
                  azami_hucre=250_000, azami_yaprak=5_000_000)   # one reference; more is reported, never silent
 
 
-def ortak_olaylar(ref, geo=None):
+def ortak_olaylar(ref, geo=None, kaydet=True):
     """Walker events of one top-level reference under ``ORTAK``; expanded once
     per source-geometry table and replayed afterwards (consumers copy before
-    they edit: nothing in the list is ever changed)."""
+    they edit: nothing in the list is ever changed).
+
+    ``kaydet=False``: use a stored expansion if there is one, but do not store
+    a new one. The passes over the WHOLE sheet (the ink of the drawing
+    clusters, the profile's inventory) touch every reference of the sheet;
+    storing their expansions kept the expanded copies of the entire sheet
+    until the analysis ended (G04: 173 000 events, ~240 MB of Python memory,
+    the analysis peak 1.040 -> 1.182 MB). Only the region builder stores, so
+    the table holds the region's references; the result is the same either
+    way (the expansion is deterministic).
+    """
     katman = str(ref.dxf.get("layer", "0"))
     if geo is None or ref.is_virtual:
         return list(_butceli(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK), ORTAK, ref))
     kayit = geo.gezgin.get(id(ref))
-    if kayit is None or kayit[0] is not ref:
-        olaylar = list(_butceli(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK), ORTAK, ref))
-        kayit = geo.gezgin[id(ref)] = (ref, olaylar)
+    if kayit is not None and kayit[0] is ref:
+        return kayit[1]
+    olaylar = list(_butceli(_referans(ref, katman, BIRIM, (), (), (), 0, ORTAK), ORTAK, ref))
+    if kaydet:
+        geo.gezgin[id(ref)] = (ref, olaylar)
         geo.canli.update(id(o.nesne) for o in olaylar if isinstance(o, Yaprak))
-    return kayit[1]
+    return olaylar
 
 
 # --- Adapters: what each consumer would receive from the walker ---------------------------

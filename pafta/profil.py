@@ -127,7 +127,8 @@ def _entity_occurrences(doc):
             yield entity, str(entity.dxf.get("layer", "0")), str(source.dxf.get("handle", "")), [], "SOURCE_ENTITY", bos
             continue
         try:
-            olaylar = bg.ortak_olaylar(entity, geo)
+            # Whole-sheet inventory: read the shared table, never add to it.
+            olaylar = bg.ortak_olaylar(entity, geo, kaydet=False)
         except Exception:  # noqa: BLE001 - the reference stays in the count; a failed expansion is not an empty block
             yield entity, str(entity.dxf.get("layer", "0")), str(entity.dxf.get("handle", "")), [], "INSERT_CONTAINER", bos
             continue

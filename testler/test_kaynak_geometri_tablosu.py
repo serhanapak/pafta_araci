@@ -101,3 +101,43 @@ def test_unit_stop_releases_shared_geometry_and_private_conversion(tmp_path, mon
     assert ("geo", True) in olaylar or ("geo", False) in olaylar
     assert ("close",) in olaylar
     assert bilgi.value.birim_sonucu is not None      # the evidence for the caller is kept
+
+
+def _referansli_cizim(n=30):
+    doc = ezdxf.new("R2010")
+    b = doc.blocks.new("K")
+    b.add_lwpolyline([(0, 0), (40, 0), (40, 60), (0, 60)], close=True, dxfattribs={"layer": "KOLON"})
+    b.add_line((0, 0), (40, 60))
+    ic = doc.blocks.new("IC")
+    ic.add_blockref("K", (100, 0), dxfattribs={"rotation": 90})
+    msp = doc.modelspace()
+    for i in range(n):
+        msp.add_blockref("K" if i % 2 else "IC", (i * 500.0, (i % 3) * 700.0), dxfattribs={"xscale": 1 + i % 2})
+    msp.add_text("S101 40/60", dxfattribs={"insert": (0, -100), "height": 20})
+    return doc
+
+
+def test_tum_pafta_gecisleri_tabloya_yazmaz_ama_sonuclari_ayni():
+    """Whole-sheet passes (cluster ink, profile inventory) read the table but never fill it (2026-12-13):
+    storing them kept every expanded child of the sheet until the analysis ended (G04: ~240 MB)."""
+    from pafta.cizim_kume import cizim_parcalari
+    from pafta.profil import _entity_occurrences
+
+    def gozlem(doc):
+        return [(e.dxftype(), katman, handle, zincir, tur) for e, katman, handle, zincir, tur, _ek
+                in _entity_occurrences(doc)]
+    yalin = _referansli_cizim()
+    beklenen_parca, beklenen_gozlem = list(cizim_parcalari(yalin)), gozlem(yalin)
+    doc = _referansli_cizim()
+    kaynak_geometrisini_ac(doc)
+    geo = kaynak_geometrisi(doc)
+    assert list(cizim_parcalari(doc)) == beklenen_parca
+    assert gozlem(doc) == beklenen_gozlem
+    assert geo.gezgin == {} and geo.canli == set()
+    # an expansion stored by the region builder is replayed by them, not expanded again
+    from pafta import blok_gezgini as bg
+    ref = next(iter(doc.modelspace().query("INSERT")))
+    tutulan = bg.ortak_olaylar(ref, geo)
+    assert bg.ortak_olaylar(ref, geo, kaydet=False) is tutulan
+    assert list(cizim_parcalari(doc)) == beklenen_parca and gozlem(doc) == beklenen_gozlem
+    assert set(geo.gezgin) == {id(ref)}

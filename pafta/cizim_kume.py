@@ -156,7 +156,9 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
                 from pafta import blok_gezgini as bg
                 from pafta.kirpma import DISARIDA
                 izl = _iz.etkin()
-                for olay in bg.ortak_olaylar(e, geo):
+                # Whole-sheet pass: read the shared table, never add to it (see
+                # blok_gezgini.ortak_olaylar, ``kaydet``).
+                for olay in bg.ortak_olaylar(e, geo, kaydet=False):
                     if isinstance(olay, bg.Atlanan) and not olay.yerlesim and olay.neden != "blok_tanimi_yok":
                         # the reference was not opened (grid above the limit, leaf
                         # budget): its ink is not lost, it is taken as one box
