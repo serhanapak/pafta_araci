@@ -206,8 +206,14 @@ def test_check_marks_export_without_file_names(qapp, tmp_path, monkeypatch):
     window = MainWindow()
     try:
         window._kontrol_deposu = kontrol.KontrolDeposu(tmp_path / "k.json")
+        # The marks are keyed by the drawing's digest; export checks that the
+        # file on disk still has it (Codex B2), so the file exists here.
+        kaynak = tmp_path / "GIZLI MUSTERI.dwg"
+        kaynak.write_bytes(b"synthetic drawing bytes")
         window._source_sha256 = "d" * 64
-        window._file_path = str(tmp_path / "GIZLI MUSTERI.dwg")
+        monkeypatch.setattr("gui.kaynak_surumu.source_sha256",
+                            lambda yol: "d" * 64 if Path(yol) == kaynak else pytest.fail(str(yol)))
+        window._file_path = str(kaynak)
         window._append_result_row("Kolon", "S1 30/60", "kanıt", "1F2", "ayrıntı", overlay_category="columns")
         window.results_table.setCurrentCell(0, 0)
         window._mark_current_result(kontrol.DOGRU)

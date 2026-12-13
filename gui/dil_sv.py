@@ -1364,4 +1364,22 @@ SV = {
         'Resultaten beräknades före språkbytet. Koder och etiketter följer det nya språket; motorns egna motiveringar står kvar på analysens språk. Kör analysen igen för att få dem på det nya språket.',
     'Results carried over to the new language; engine reasons keep the language of the analysis.':
         'Resultaten överfördes till det nya språket; motorns motiveringar behåller analysens språk.',
+    'The carried results do not belong to the reopened drawing or analysis region; they were discarded. Run the analysis again.':
+        'De överförda resultaten hör inte till den återöppnade ritningen eller analysområdet; de förkastades. Kör analysen igen.',
+    'The drawing could not be opened again after the language change; previous results were discarded.':
+        'Ritningen kunde inte öppnas igen efter språkbytet; tidigare resultat förkastades.',
+    'missing or unreadable':
+        'saknas eller kan inte läsas',
+    'Export refused':
+        'Exporten avvisades',
+    'The drawing on disk is no longer the version this output belongs to (analysed SHA-256 {0}…, on disk: {1}). Nothing was written. Open the drawing again and run the analysis on the current file.':
+        'Ritningen på disken är inte längre den version som denna utdata hör till (analyserad SHA-256 {0}…, på disken: {1}). Inget skrevs. Öppna ritningen igen och kör analysen på den aktuella filen.',
+    'Source file':
+        'Källfil',
+    'Results belong to the previous version':
+        'Resultaten hör till föregående version',
+    'The file on disk changed after the analysis (analysed SHA-256 {0}…, on disk: {1}). These results belong to the previous version of the file; exports are disabled. Open the drawing again and run the analysis on the current file.':
+        'Filen på disken ändrades efter analysen (analyserad SHA-256 {0}…, på disken: {1}). Dessa resultat hör till filens föregående version; exporten är avstängd. Öppna ritningen igen och kör analysen på den aktuella filen.',
+    'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
+        'Resultaten hör till filens föregående version (analyserad SHA-256 {0}…); exporten är avstängd.',
 }

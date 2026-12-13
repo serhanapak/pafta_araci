@@ -1364,4 +1364,22 @@ FR = {
         'Ces résultats ont été calculés avant le changement de langue. Les codes et libellés suivent la nouvelle langue ; les justifications du moteur restent dans la langue de l’analyse. Relancez l’analyse pour les obtenir dans la nouvelle langue.',
     'Results carried over to the new language; engine reasons keep the language of the analysis.':
         'Résultats conservés dans la nouvelle langue ; les justifications du moteur gardent la langue de l’analyse.',
+    'The carried results do not belong to the reopened drawing or analysis region; they were discarded. Run the analysis again.':
+        "Les résultats transférés n'appartiennent pas au dessin rouvert ou à la zone d'analyse ; ils ont été écartés. Relancez l'analyse.",
+    'The drawing could not be opened again after the language change; previous results were discarded.':
+        "Le dessin n'a pas pu être rouvert après le changement de langue ; les résultats précédents ont été écartés.",
+    'missing or unreadable':
+        'absent ou illisible',
+    'Export refused':
+        'Export refusé',
+    'The drawing on disk is no longer the version this output belongs to (analysed SHA-256 {0}…, on disk: {1}). Nothing was written. Open the drawing again and run the analysis on the current file.':
+        "Le dessin sur le disque n'est plus la version à laquelle appartient cette sortie (SHA-256 analysé {0}…, sur le disque : {1}). Rien n'a été écrit. Rouvrez le dessin et relancez l'analyse sur le fichier actuel.",
+    'Source file':
+        'Fichier source',
+    'Results belong to the previous version':
+        'Résultats de la version précédente',
+    'The file on disk changed after the analysis (analysed SHA-256 {0}…, on disk: {1}). These results belong to the previous version of the file; exports are disabled. Open the drawing again and run the analysis on the current file.':
+        "Le fichier sur le disque a changé après l'analyse (SHA-256 analysé {0}…, sur le disque : {1}). Ces résultats appartiennent à la version précédente du fichier ; l'export est désactivé. Rouvrez le dessin et relancez l'analyse sur le fichier actuel.",
+    'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
+        "Les résultats appartiennent à la version précédente du fichier (SHA-256 analysé {0}…) ; l'export est désactivé.",
 }

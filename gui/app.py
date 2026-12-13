@@ -129,7 +129,9 @@ from gui.yukleme import (  # noqa: F401 - re-exported
     _collect_display,
     _load_error_text,
     DrawingLoadWorker,
+    YuklemeSonucu,
 )
+from gui.kaynak_surumu import DevirPaketi, KaynakSurumu, diskteki_ozet
 from gui.bicim import (  # noqa: F401 - re-exported
     _path_distance,
     _analysis_color,
@@ -322,6 +324,9 @@ class AnalysisWorker(QThread):
         self._cancel_requested = threading.Event()
         self._temp_owner = None
         self.output_dxf_path: str | None = None
+        # The source version (document, digest, region) the results will
+        # belong to; set by the window that starts the analysis (Codex B2).
+        self.sonuc_surumu: KaynakSurumu | None = None
         self.release_memory_after = False
         from pafta.dil import etkin_dil
         self.engine_language = etkin_dil()
@@ -520,6 +525,15 @@ class MainWindow(QMainWindow):
         self._calibration_region_bounds = None
         self._calibration_from_labels = False
         self._source_sha256: str | None = None
+        # Which source version the open document and the shown results belong
+        # to (gui.kaynak_surumu; Codex B2). ``_yuklenen_devir``: the open
+        # document was handed over by another window, not read afresh.
+        self._kaynak_surumu: KaynakSurumu | None = None
+        self._yuklenen_devir = False
+        self._sonuc_surumu: KaynakSurumu | None = None
+        # The shown results belong to an older version of the file (export
+        # found the file changed); exports stay disabled.
+        self._sonuc_eski = False
         self._calibration_dialog: ScaleCalibrationDialog | None = None
         self._calibration_store = calibration_store or self._default_calibration_store()
         self._calibration_overlay_items: list[Any] = []
@@ -1488,14 +1502,14 @@ class MainWindow(QMainWindow):
                 self.scene.addItem(text)
                 self._calibration_overlay_items.append(text)
 
-    def open_drawing(self, file_path: str, devralinan=None):
+    def open_drawing(self, file_path: str, devralinan: DevirPaketi | None = None):
         """Read a drawing; ``devralinan`` (see ``_devir_paketi``) hands over one already read."""
         if self._calibration_dialog is not None:
             self._calibration_dialog.reject()
         busy = ((self._analysis_worker is not None and self._analysis_worker.isRunning())
                 or (self._load_worker is not None and self._load_worker.isRunning()))
-        if busy and devralinan is not None and devralinan[1] is not None:
-            devralinan[1].cleanup()      # never left without an owner
+        if busy and devralinan is not None and devralinan.owner is not None:
+            devralinan.owner.cleanup()      # never left without an owner
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             self.statusBar().showMessage(
                 _t("Wait for the current analysis to finish before opening another drawing"), 8000
@@ -1511,10 +1525,69 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(_t("Reading CAD drawing…"))
         self._busy_start(_t("Reading CAD drawing…"))
         self._load_worker = DrawingLoadWorker(file_path, self, devralinan=devralinan)
-        self._load_worker.completed.connect(self._drawing_loaded)
-        self._load_worker.failed.connect(self._drawing_load_failed)
-        self._load_worker.finished.connect(self._drawing_load_finished)
+        self._load_worker.completed.connect(self._load_worker_completed)
+        self._load_worker.failed.connect(self._load_worker_failed)
+        self._load_worker.finished.connect(self._load_worker_finished)
         self._load_worker.start()
+
+    # Queued worker signals. Qt still delivers a worker's queued signals after
+    # this window let the worker go (closed, or replaced it while its signals
+    # waited), with sender() None once the worker was deleted. Only the
+    # current worker's signals reach the handlers below; a late result is
+    # released, never shown (Codex B2 lifecycle).
+    def _gecikmis_isci(self, current) -> bool:
+        return current is None or self.sender() is not current
+
+    def _load_worker_completed(self, payload):
+        if self._gecikmis_isci(self._load_worker):
+            loaded = payload if isinstance(payload, YuklemeSonucu) else YuklemeSonucu(*payload)
+            if loaded.owner is not None:
+                loaded.owner.cleanup()
+            worker = self.sender()
+            if worker is not None:
+                worker._reader_owner = None
+            return
+        self._drawing_loaded(payload)
+
+    def _load_worker_failed(self, message: str):
+        if not self._gecikmis_isci(self._load_worker):
+            self._drawing_load_failed(message)
+
+    def _load_worker_finished(self):
+        if self._gecikmis_isci(self._load_worker):
+            worker = self.sender()
+            if worker is not None:
+                worker.deleteLater()
+            return
+        self._drawing_load_finished()
+
+    def _analysis_worker_completed(self, results):
+        if self._gecikmis_isci(self._analysis_worker):
+            worker = self.sender()
+            if worker is not None:
+                worker.release_output()
+            return
+        self._analysis_completed(results)
+
+    def _analysis_worker_failed(self, message: str):
+        if not self._gecikmis_isci(self._analysis_worker):
+            self._analysis_failed(message)
+
+    def _analysis_worker_cancelled(self):
+        if self._gecikmis_isci(self._analysis_worker):
+            worker = self.sender()
+            if worker is not None:
+                worker.release_output()
+            return
+        self._analysis_cancelled()
+
+    def _analysis_worker_finished(self):
+        if self._gecikmis_isci(self._analysis_worker):
+            worker = self.sender()
+            if worker is not None:
+                worker.deleteLater()
+            return
+        self._analysis_finished()
 
     def _drawing_load_failed(self, message: str):
         _message_box(QMessageBox.Icon.Critical, self, _t("CAD drawing could not be opened"), message)
@@ -1523,8 +1596,25 @@ class MainWindow(QMainWindow):
     def _drawing_load_finished(self):
         self._busy_stop()
         worker, self._load_worker = self._load_worker, None
+        source_changed = bool(getattr(worker, "kaynak_degisti", False))
         if worker is not None:
             worker.deleteLater()
+        carried, self._carried_state = getattr(self, "_carried_state", None), None
+        if carried:
+            # The read ended without a drawing (cancel, close, failure, e.g. the
+            # file was deleted during a language change): nothing can vouch
+            # for the carried results; their output is released once here.
+            # The status names the reason the loader found: a changed file,
+            # or a read that failed for another reason (e.g. low memory).
+            self._pending_region = None
+            if carried.get("output_owner") is not None:
+                carried["output_owner"].cleanup()
+            if carried.get("report") is not None and not self._close_pending:
+                self.statusBar().showMessage(
+                    _t("The drawing changed on disk while the language was changed; previous results were discarded.")
+                    if source_changed else
+                    _t("The drawing could not be opened again after the language change; previous results were "
+                       "discarded."), 10000)
         previous, self._released_for_load = self._released_for_load, None
         if previous and not self._close_pending:
             # The previous drawing was let go to make room and the new one did
@@ -1580,7 +1670,10 @@ class MainWindow(QMainWindow):
             self._drawing_loaded_unpaused(payload)
 
     def _drawing_loaded_unpaused(self, payload):
-        file_path, doc, reader_owner, reader_summary, start, rss_before, source_digest, snapshot_path, *rest = payload
+        loaded = payload if isinstance(payload, YuklemeSonucu) else YuklemeSonucu(*payload)
+        file_path, doc, reader_owner = loaded.file_path, loaded.doc, loaded.owner
+        reader_summary, start, rss_before = loaded.reader_summary, loaded.start, loaded.rss_before
+        source_digest, snapshot_path = loaded.source_digest, loaded.snapshot_path
         # A queued result can arrive after closeEvent requested cancellation.
         # Release it before constructing the potentially large scene.
         if self._close_pending or (self._load_worker is not None
@@ -1590,7 +1683,7 @@ class MainWindow(QMainWindow):
             if self._load_worker is not None:
                 self._load_worker._reader_owner = None
             return
-        self._set_plan_choices(rest[0] if rest else [])
+        self._set_plan_choices(loaded.plans or [])
         if self._load_worker is not None:
             self._load_worker._reader_owner = None
             self._drawing_memory = self._load_worker.memory_increase
@@ -1651,11 +1744,13 @@ class MainWindow(QMainWindow):
         self._remember_recent_file(self._file_path)
         self._analysis_source_path = snapshot_path
         self._source_sha256 = source_digest
+        self._kaynak_surumu = loaded.kaynak
+        self._yuklenen_devir = bool(loaded.devir)
         self._dxf_version = str(doc.dxfversion)
         self._unit_code = doc.header.get("$INSUNITS")
         self._reset_unit_status()
         model = doc.modelspace()
-        display = rest[1] if len(rest) > 1 and rest[1] is not None else _collect_display(doc)
+        display = loaded.display if loaded.display is not None else _collect_display(doc)
         self._unsupported.update(display.unsupported)
         self._layer_counts.update(display.layer_counts)
         self._source_counts.update(display.source_counts)
@@ -1905,10 +2000,11 @@ class MainWindow(QMainWindow):
             whole_plan=whole_plan,
             design_code=self._design_code,
         )
-        self._analysis_worker.completed.connect(self._analysis_completed)
-        self._analysis_worker.failed.connect(self._analysis_failed)
-        self._analysis_worker.cancelled.connect(self._analysis_cancelled)
-        self._analysis_worker.finished.connect(self._analysis_finished)
+        self._analysis_worker.sonuc_surumu = self._analiz_surumu()
+        self._analysis_worker.completed.connect(self._analysis_worker_completed)
+        self._analysis_worker.failed.connect(self._analysis_worker_failed)
+        self._analysis_worker.cancelled.connect(self._analysis_worker_cancelled)
+        self._analysis_worker.finished.connect(self._analysis_worker_finished)
         self._analysis_worker.stage.connect(self._analysis_stage)
         self.cancel_analysis_action.setEnabled(True)
         self._analysis_worker.release_memory_after = self._hardware.sinif == "DUSUK"
@@ -1920,6 +2016,16 @@ class MainWindow(QMainWindow):
             self._analysis_worker.start()
         self.statusBar().showMessage(_t("Analysis running in background…"))
         self._busy_start(_t("Analysis running in background…"))
+
+    def _analiz_surumu(self) -> KaynakSurumu | None:
+        """The source version a new analysis is bound to: the open document and the region."""
+        loaded = self._kaynak_surumu
+        if loaded is not None and loaded.sha256 == self._source_sha256:
+            return loaded.bolgeyle(self._region_bounds)
+        if self._source_sha256 and self._file_path:
+            return KaynakSurumu(os.path.abspath(self._file_path), self._source_sha256,
+                                None, None).bolgeyle(self._region_bounds)
+        return None
 
     def _confirm_memory_for_analysis(self) -> bool:
         """Warn when the analysis is expected to need more memory than is free."""
@@ -1941,14 +2047,74 @@ class MainWindow(QMainWindow):
             self._analysis_output_owner.cleanup()
         self._analysis_output_owner = None
         self._analysis_output_path = None
+        self._sonuc_surumu = None          # the results these belonged to are gone too
+        self._sonuc_eski = False
         if hasattr(self, "export_result_action"):
             self.export_result_action.setEnabled(False)
             self.export_table_action.setEnabled(False)
+
+    def _sonuc_kaynagi(self) -> tuple[str | None, str | None]:
+        """Digest and path of the source version the shown results belong to."""
+        bound = self._sonuc_surumu
+        if bound is not None:
+            return bound.sha256, bound.yol
+        return self._source_sha256, self._file_path
+
+    def _cikti_kaynagi_guncel(self, digest: str | None, path: str | None) -> bool:
+        """Output time: the file on disk still has the digest the output belongs to (Codex B2).
+
+        Hashing here is a user action (SHA-256: about 45 ms per 100 MB on the
+        development machine). A changed or missing file refuses the export,
+        nothing is written, and the shown results are marked as belonging to
+        the previous version: old results are never written out as the
+        results of the file now on disk.
+        """
+        on_disk = diskteki_ozet(path)
+        if digest and on_disk == digest:
+            return True
+        analysed = (digest or "")[:12] or "—"
+        disk_text = f"{on_disk[:12]}…" if on_disk else _t("missing or unreadable")
+        self._sonuclari_eski_isaretle(analysed, disk_text)
+        _message_box(QMessageBox.Icon.Warning, self, _t("Export refused"), _tf(
+            "The drawing on disk is no longer the version this output belongs to (analysed SHA-256 {0}…, "
+            "on disk: {1}). Nothing was written. Open the drawing again and run the analysis on the "
+            "current file.", analysed, disk_text))
+        return False
+
+    def _sonuclari_eski_isaretle(self, analysed: str, disk_text: str) -> None:
+        """Show that the results belong to an older version of the file; disable their exports."""
+        if self._last_report is None:
+            return
+        self.export_result_action.setEnabled(False)
+        self.export_table_action.setEnabled(False)
+        if not self._sonuc_eski:
+            self._sonuc_eski = True
+            self._append_result_row(
+                _t("Source file"), _t("Results belong to the previous version"), "WARNING", "",
+                _tf("The file on disk changed after the analysis (analysed SHA-256 {0}…, on disk: {1}). "
+                    "These results belong to the previous version of the file; exports are disabled. "
+                    "Open the drawing again and run the analysis on the current file.", analysed, disk_text))
+            self.results_dock.show()
+        self.statusBar().showMessage(_tf(
+            "Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.",
+            analysed), 10000)
+
+    def _eski_sonuc_reddi(self) -> bool:
+        """True (and a status message) when the shown results are known to be old."""
+        if not self._sonuc_eski:
+            return False
+        digest, _path = self._sonuc_kaynagi()
+        self.statusBar().showMessage(_tf(
+            "Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.",
+            (digest or "")[:12] or "—"), 10000)
+        return True
 
     def _export_analysis_dxf(self):
         source = self._analysis_output_path
         if not source or not Path(source).is_file() or self._last_report is None or self._last_axis_report is None:
             self.statusBar().showMessage(_t("No successful analysis result is available to export"), 6000)
+            return
+        if self._eski_sonuc_reddi():
             return
         default_name = Path(self._file_path or "analysis").with_suffix(".analysis.dxf").name
         target_text, _ = QFileDialog.getSaveFileName(
@@ -1961,6 +2127,8 @@ class MainWindow(QMainWindow):
             target = target.with_suffix(".dxf")
         if self._file_path and target.resolve() == Path(self._file_path).resolve():
             _message_box(QMessageBox.Icon.Warning, self, _t("Separate output required"), _t("The source drawing cannot be used as the analysis output target."))
+            return
+        if not self._cikti_kaynagi_guncel(*self._sonuc_kaynagi()):
             return
         temporary = None
         try:
@@ -1979,6 +2147,8 @@ class MainWindow(QMainWindow):
         if self._last_report is None:
             self.statusBar().showMessage(_t("No successful analysis result is available to export"), 6000)
             return
+        if self._eski_sonuc_reddi():
+            return
         from gui.tablo import eleman_listesi_yaz
         default_name = Path(self._file_path or "analysis").with_suffix(".elements.csv").name
         target_text, _ = QFileDialog.getSaveFileName(
@@ -1988,6 +2158,8 @@ class MainWindow(QMainWindow):
         target = Path(target_text).expanduser()
         if target.suffix.lower() != ".csv":
             target = target.with_suffix(".csv")
+        if not self._cikti_kaynagi_guncel(*self._sonuc_kaynagi()):
+            return
         try:
             count = eleman_listesi_yaz(self._last_report, target)
         except OSError as exc:
@@ -2025,6 +2197,9 @@ class MainWindow(QMainWindow):
         target = Path(target_text).expanduser()
         if target.suffix.lower() != ".json":
             target = target.with_suffix(".json")
+        # The marks are keyed by this digest: the file must still be that version.
+        if not self._cikti_kaynagi_guncel(digest, self._file_path):
+            return
         data = {"surum": 1, "cizim_sha256": digest, "kayitlar": records}
         try:
             from gui.tablo import atomik_yaz
@@ -2189,10 +2364,13 @@ class MainWindow(QMainWindow):
         if self._analysis_worker is not None:
             self._analysis_output_owner = self._analysis_worker._temp_owner
             self._analysis_worker._temp_owner = None
+            # The worker checked the source digest before and after the run.
+            self._sonuc_surumu = self._analysis_worker.sonuc_surumu
         self._present_analysis(report, axis_report, output_path)
 
     def _present_analysis(self, report, axis_report, output_path):
         """Show a completed analysis (a new one, or one carried over by a language change)."""
+        self._sonuc_eski = False
         self._analysis_output_path = output_path
         self.export_result_action.setEnabled(bool(output_path and Path(output_path).is_file()))
         self.export_table_action.setEnabled(report is not None)
@@ -3217,13 +3395,15 @@ class MainWindow(QMainWindow):
         choice. The report objects, the temporary analysis DXF (its owner moves
         with it, so this window's close does not delete it), the unit choice,
         the explicit layer roles and the calibration are carried over; the new
-        window shows them again once it has read the same source (same
-        SHA-256), else it discards them.
+        window shows them again only after its loader verified the file again
+        and the results' source version (digest, generation, region) matches
+        what it opened (``_restore_carried_state``), else it discards them.
         """
         if not self._file_path:
             return None
         state = {
             "source_sha256": self._source_sha256,
+            "results_version": self._sonuc_surumu,
             "report": self._last_report,
             "axis_report": self._last_axis_report,
             "output_path": self._analysis_output_path,
@@ -3237,14 +3417,41 @@ class MainWindow(QMainWindow):
         }
         self._analysis_output_owner = None          # owned by the new window from now on
         self._analysis_output_path = None
+        self._sonuc_surumu = None
         return state
+
+    def _tasinan_kaynak_gecerli(self, state: dict) -> bool:
+        """The carried state belongs to the document just opened, and the file is still it.
+
+        (a) the digests agree; (b) an O(1) stat of the file equals the
+        fingerprint the loader took around its own final hash, so a change
+        after the loader's check (or a deleted file) is seen without hashing
+        on the GUI thread.
+        """
+        loaded = self._kaynak_surumu
+        return (loaded is not None and loaded.sha256 == self._source_sha256
+                and state.get("source_sha256") == loaded.sha256 and loaded.diskte_ayni())
+
+    def _tasinan_sonuc_gecerli(self, state: dict) -> bool:
+        """The carried results were computed on this content, document and region."""
+        loaded, results = self._kaynak_surumu, state.get("results_version")
+        if loaded is None or results is None or results.sha256 != loaded.sha256:
+            return False
+        # (c) a handed-over document must be the one the results were computed
+        # on. A document read afresh is judged on content (a, b, d); results
+        # accepted that way are bound to it (``_restore_carried_state``).
+        if self._yuklenen_devir and results.nesil != loaded.nesil:
+            return False
+        # (d) the restored region is the analysed one.
+        region = None if self._region_bounds is None else tuple(float(v) for v in self._region_bounds)
+        return results.bolge == region
 
     def _restore_carried_state(self) -> None:
         state, self._carried_state = getattr(self, "_carried_state", None), None
         if not state:
             return
         owner = state["output_owner"]
-        if state["source_sha256"] != self._source_sha256:
+        if not self._tasinan_kaynak_gecerli(state):
             if owner is not None:
                 owner.cleanup()
             self.statusBar().showMessage(
@@ -3270,8 +3477,23 @@ class MainWindow(QMainWindow):
             if owner is not None:
                 owner.cleanup()
             return
+        if not self._tasinan_sonuc_gecerli(state):
+            if owner is not None:
+                owner.cleanup()
+            self.statusBar().showMessage(
+                _t("The carried results do not belong to the reopened drawing or analysis region; they were "
+                   "discarded. Run the analysis again."), 10000)
+            return
         self._analysis_layer_selection = state["layer_selection"]
         self._analysis_output_owner = owner
+        results = state["results_version"]
+        if not self._yuklenen_devir:
+            # Read afresh (no hand-over, or the hand-over could not be verified,
+            # e.g. its snapshot was gone, and the same content was read again):
+            # the results were accepted on content (a, b, d) and from now on
+            # belong to this document, so its next hand-over passes (c) too.
+            results = self._kaynak_surumu.bolgeyle(results.bolge)
+        self._sonuc_surumu = results
         self._present_analysis(state["report"], state["axis_report"], state["output_path"])
         self._append_result_row(
             _t("Language"), _t("Results carried over"), "", "",
@@ -3282,32 +3504,29 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(_t("Results carried over to the new language; engine reasons keep the "
                                         "language of the analysis."), 10000)
 
-    def _devir_paketi(self):
+    def _devir_paketi(self) -> DevirPaketi | None:
         """The drawing this window has read, handed to its replacement (language change).
 
         Field test: a language change read the sheet from disk again (R05:
         ~35 s, a second document in memory meanwhile). The parsed document,
         the owner of its temporary files (snapshot, converted DXF), the
-        reader summary, the snapshot's SHA-256 and path and the plan regions
-        move to the new window, which only builds the view again. The
-        carried results were computed on this very document, so they always
-        match it. None when there is no complete read drawing or the file
-        on disk no longer matches the read one: the new window then reads
-        the file and drops the carried results, as before.
+        reader summary, its source version and snapshot path and the plan
+        regions move to the new window, which builds the view again.
+
+        Nothing is hashed here (the GUI thread): a check made here could not
+        see a change after it anyway (Codex B2). The new window's loader
+        hashes the file and the snapshot after it prepared the view; if the
+        file is no longer this version it reads the file afresh, and the
+        carried results are dropped. None when there is no complete read
+        drawing: the new window then reads the file.
         """
-        doc, owner = self._doc_for_color, self._reader_tempdir
-        if (doc is None or owner is None or not self._file_path or not self._source_sha256
-                or not self._analysis_source_path):
+        doc, owner, version = self._doc_for_color, self._reader_tempdir, self._kaynak_surumu
+        if (doc is None or owner is None or version is None or not self._file_path
+                or version.sha256 != self._source_sha256 or not self._analysis_source_path):
             return None
-        try:
-            changed = source_sha256(self._file_path) != self._source_sha256
-        except OSError:
-            changed = True
-        if changed:
-            return None                              # read again; carried results are dropped
         self._reader_tempdir = None                  # owned by the new window from now on
-        return (doc, owner, self._reader_summary, self._source_sha256, self._analysis_source_path,
-                list(self._plan_regions))
+        return DevirPaketi(doc=doc, owner=owner, reader_summary=self._reader_summary, kaynak=version,
+                           snapshot_path=self._analysis_source_path, plans=tuple(self._plan_regions))
 
     def _rebuild_in_language(self) -> None:
         view_rect = self.view.mapToScene(self.view.viewport().rect()).boundingRect()

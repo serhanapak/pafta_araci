@@ -1481,4 +1481,22 @@ TR = {
         'Bu sonuçlar dil değişiminden önce hesaplandı. Kodlar ve etiketler yeni dildedir; motorun kendi gerekçeleri analizin yapıldığı dilde kalır. Bunları yeni dilde görmek için analizi yeniden çalıştırın.',
     'Results carried over to the new language; engine reasons keep the language of the analysis.':
         'Sonuçlar yeni dile aktarıldı; motor gerekçeleri analizin dilinde kalır.',
+    'The carried results do not belong to the reopened drawing or analysis region; they were discarded. Run the analysis again.':
+        'Aktarılan sonuçlar yeniden açılan çizime veya analiz bölgesine ait değil; atıldı. Analizi yeniden çalıştırın.',
+    'The drawing could not be opened again after the language change; previous results were discarded.':
+        'Dil değişiminden sonra çizim yeniden açılamadı; önceki sonuçlar atıldı.',
+    'missing or unreadable':
+        'yok veya okunamıyor',
+    'Export refused':
+        'Dışa aktarma reddedildi',
+    'The drawing on disk is no longer the version this output belongs to (analysed SHA-256 {0}…, on disk: {1}). Nothing was written. Open the drawing again and run the analysis on the current file.':
+        'Diskteki çizim artık bu çıktının ait olduğu sürüm değil (analiz edilen SHA-256 {0}…, diskte: {1}). Hiçbir şey yazılmadı. Çizimi yeniden açın ve analizi güncel dosyada çalıştırın.',
+    'Source file':
+        'Kaynak dosya',
+    'Results belong to the previous version':
+        'Sonuçlar dosyanın önceki sürümüne ait',
+    'The file on disk changed after the analysis (analysed SHA-256 {0}…, on disk: {1}). These results belong to the previous version of the file; exports are disabled. Open the drawing again and run the analysis on the current file.':
+        'Diskteki dosya analizden sonra değişti (analiz edilen SHA-256 {0}…, diskte: {1}). Bu sonuçlar dosyanın önceki sürümüne aittir; dışa aktarma kapatıldı. Çizimi yeniden açın ve analizi güncel dosyada çalıştırın.',
+    'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
+        'Sonuçlar dosyanın önceki sürümüne ait (analiz edilen SHA-256 {0}…); dışa aktarma kapatıldı.',
 }
