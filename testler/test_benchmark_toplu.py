@@ -2,6 +2,7 @@
 import csv
 import json
 import math
+import os
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -368,6 +369,45 @@ def test_eksik_dosya_manifesti_reddetmez_digerleri_olculur(tmp_path):
     assert d["pafta"] == ["B001"] and (d["TP"], d["FP"], d["FN"]) == (5, 1, 0)
     assert list(ozet["olculmeyen"]) == ["B002"]
     assert ozet["kopya_denetimi"]["aile_kodu_olmayan_satir"] == 0 and "uyari" not in ozet["kopya_denetimi"]
+
+
+def _sinirli_sure(islev, sure=20):
+    """Run in a daemon thread; the old code hashed /dev/zero (never ends) or blocked on a pipe."""
+    import threading
+    sonuc = {}
+
+    def calis():
+        try:
+            islev()
+        except BaseException as exc:                # noqa: BLE001 - the outcome is checked below
+            sonuc["hata"] = exc
+
+    t = threading.Thread(target=calis, daemon=True)
+    t.start()
+    t.join(sure)
+    assert not t.is_alive(), "manifest check did not finish (it opened a non-regular file)"
+    return sonuc.get("hata")
+
+
+@pytest.mark.parametrize("tur", ["klasor", "aygit", "boru"])
+def test_normal_olmayan_gt_dosyasi_acilmadan_reddedilir(tmp_path, tur):
+    if tur == "klasor":
+        gt = tmp_path / "klasor"
+        gt.mkdir()
+    elif tur == "aygit":
+        if not os.path.exists("/dev/zero"):
+            pytest.skip("no /dev/zero on this platform")
+        gt = Path("/dev/zero")
+    else:
+        if not hasattr(os, "mkfifo"):
+            pytest.skip("no named pipes on this platform")
+        gt = tmp_path / "boru"
+        os.mkfifo(gt)
+    yol = _manifest(tmp_path, [("B001", str(gt), "holdout")])
+    hata = _sinirli_sure(lambda: bt.manifest_oku(yol))
+    assert isinstance(hata, SystemExit)
+    assert str(hata) == ("Manifest hatalı:\n  satır 2: GT dosyası normal bir dosya değil "
+                         "(aygıt, klasör ya da adlandırılmış boru)")
 
 
 def test_aile_kodu_yoksa_ozet_icerik_ozetinin_sinirini_soyler(tmp_path):
