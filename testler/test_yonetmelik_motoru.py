@@ -83,3 +83,49 @@ def test_her_etkin_kontrolun_birincil_kaynagi_var():
         for k in profil.kontroller:
             if k.etkin:
                 assert k.kaynak.kanit == ym.BIRINCIL and k.kaynak.belge and k.kaynak.madde, (profil.kod, k.kod)
+
+
+def _gecici(**ek):
+    k = ym.Kontrol("W", ("PERDE_ADAYI",), "kisa_kenar", 150.0, True, ym.Kaynak("T", "1", "1", kanit=ym.BIRINCIL,
+                   belge="deneme"), geometrik_sekiller=("DIKDORTGEN",),
+                   girdiye_bagli_esik=("net_kat_yuksekligi_mm", 20.0), **ek)
+    return ym.UlkeProfili("T", "deneme", "XX", (k,))
+
+
+@pytest.mark.parametrize("kisa,h,beklenen", [
+    (14.0, None, "UYGUN_DEGIL"),      # below the fixed part: fails without the storey height
+    (15.0, None, "YETERSIZ_VERI"),    # meets the fixed part only: never UYGUN without h_s
+    (15.0, 3000.0, "UYGUN"),          # max(150, 150) = 150
+    (15.0, 3200.0, "UYGUN_DEGIL"),    # max(150, 160) = 160
+    (20.0, 3200.0, "UYGUN"),
+])
+def test_girdiye_bagli_esik_gerekli_kosul(kisa, h, beklenen):
+    girdi = {} if h is None else {"net_kat_yuksekligi_mm": h}
+    out = ym.degerlendir(_gecici(), {"dikey_elemanlar": [_eleman("PERDE_ADAYI", kisa=kisa, uzun=300.0,
+                                                                  tur="POLYLINE") | {"geometrik_sekil": "DIKDORTGEN"}]},
+                         girdi)
+    s = out["sonuclar"][0]
+    assert s["durum"] == beklenen, s
+    if beklenen == "YETERSIZ_VERI":
+        assert s["eksik_girdiler"] == ["net_kat_yuksekligi_mm"]
+
+
+def test_sekil_disi_eleman_uygulanamaz():
+    out = ym.degerlendir(_gecici(), {"dikey_elemanlar": [_eleman("PERDE_ADAYI", kisa=10.0) | {"geometrik_sekil": "L"}]})
+    assert out["sonuclar"][0]["durum"] == "UYGULANAMAZ"
+
+
+def test_isvec_profili_deprem_hukmu_uygulanmaz_ve_etkin_kontrol_yok():
+    p = profil_al("SE-BFS2024-6")
+    assert p.deprem_hukumleri_uygulanir is False and not any(k.etkin for k in p.kontroller)
+    assert p.desteklenmeyen and all("1998" not in (d.kaynak.standart if d.kaynak else "") for d in p.desteklenmeyen)
+    eu = profil_al("EU-EN1998-1-2004")
+    sismik = ym.UlkeProfili("SE-deneme", "x", "SE", eu.kontroller, deprem_hukumleri_uygulanir=False)
+    out = ym.degerlendir(sismik, {"dikey_elemanlar": [_eleman(kisa=20.0)]},
+                         {"suneklik_sinifi": "DCH", "birincil_deprem_elemani": True, "deprem_hukmu_uygulanir": True})
+    assert {s["kontrol"]: s["durum"] for s in out["sonuclar"]}["EN1998_DCH_KOLON_MIN_BOYUT"] == "UYGULANAMAZ"
+
+
+def test_dogrulanmamis_perde_govde_kontrolu_etkin_degil():
+    k = {x.kod: x for x in profil_al("EU-EN1998-1-2004").kontroller}["EN1998_SUNEK_PERDE_GOVDE_MIN"]
+    assert not k.etkin

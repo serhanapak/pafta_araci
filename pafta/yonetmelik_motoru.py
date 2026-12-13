@@ -58,9 +58,9 @@ KANIT_DUZEYLERI = (BIRINCIL, IKINCIL, DOGRULANMADI)
 GIRDI_SUNEKLIK_SINIFI = "suneklik_sinifi"            # e.g. DCH / DCM (EN 1998-1), yüksek/sınırlı (TBDY)
 GIRDI_BIRINCIL_DEPREM_ELEMANI = "birincil_deprem_elemani"   # primary seismic member (EN 1998-1 4.2.2)
 GIRDI_DEPREM_HUKMU = "deprem_hukmu_uygulanir"         # seismic design applies to this building
-GIRDI_KAT_YUKSEKLIGI = "kat_yuksekligi_mm"
+GIRDI_NET_KAT_YUKSEKLIGI = "net_kat_yuksekligi_mm"   # clear storey height h_s, mm
 BILINEN_GIRDILER = (GIRDI_SUNEKLIK_SINIFI, GIRDI_BIRINCIL_DEPREM_ELEMANI, GIRDI_DEPREM_HUKMU,
-                    GIRDI_KAT_YUKSEKLIGI)
+                    GIRDI_NET_KAT_YUKSEKLIGI)
 
 _MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0}
 
@@ -107,6 +107,11 @@ class Kontrol:
     girdi_kosullari: tuple[tuple[str, tuple], ...] = ()
     geometri_turleri: tuple[str, ...] = ()   # restrict to geometry types, e.g. ("CIRCLE",); empty = any
     disla_geometri_turleri: tuple[str, ...] = ()
+    geometrik_sekiller: tuple[str, ...] = ()  # restrict to plan shapes, e.g. ("DIKDORTGEN",); empty = any
+    # Threshold that grows with an input: max(esik, girdi / bolen), e.g. b_wo >= max(150 mm, h_s/20).
+    # Without the input only the fixed part is known: below it the check fails (a necessary
+    # condition), at or above it the result is YETERSIZ_VERI, never UYGUN.
+    girdiye_bagli_esik: tuple[str, float] | None = None
 
     @property
     def etkin(self) -> bool:
@@ -173,6 +178,10 @@ def _olcu_mm(eleman: dict, olcu: str) -> float | None:
     raise ValueError(f"unknown measured dimension: {olcu!r}")
 
 
+def _gecer(olculen: float, esik: float, dahil: bool) -> bool:
+    return olculen >= esik if dahil else olculen > esik
+
+
 def kontrol_et(kontrol: Kontrol, eleman: dict, girdiler: dict, profil: UlkeProfili) -> KontrolSonucu:
     """Evaluate one check on one vertical element of a report (``dikey_elemanlar`` item)."""
     handle = str(eleman.get("kaynak_handle") or eleman.get("handle") or "")
@@ -192,9 +201,14 @@ def kontrol_et(kontrol: Kontrol, eleman: dict, girdiler: dict, profil: UlkeProfi
                             eleman.get("sinif"))
         return sonuc
     tur = str(eleman.get("geometri_turu") or "")
+    sekil = str(eleman.get("geometrik_sekil") or "")
     if (kontrol.geometri_turleri and tur not in kontrol.geometri_turleri) or tur in kontrol.disla_geometri_turleri:
         sonuc.durum = UYGULANAMAZ
         sonuc.gerekce = _mf("Hüküm bu geometri türü için değil ({0}).", tur)
+        return sonuc
+    if kontrol.geometrik_sekiller and sekil not in kontrol.geometrik_sekiller:
+        sonuc.durum = UYGULANAMAZ
+        sonuc.gerekce = _mf("Hüküm bu geometri türü için değil ({0}).", sekil or "-")
         return sonuc
     eksik = [g for g in kontrol.gerekli_girdiler if girdiler.get(g) is None]
     for ad, uygun_degerler in kontrol.girdi_kosullari:
@@ -208,12 +222,24 @@ def kontrol_et(kontrol: Kontrol, eleman: dict, girdiler: dict, profil: UlkeProfi
     sonuc.olculen = olculen
     if olculen is None:
         eksik.append("dogrulanmis_fiziksel_olcu")
+    esik = kontrol.esik
+    if kontrol.girdiye_bagli_esik is not None:
+        ad, bolen = kontrol.girdiye_bagli_esik
+        deger = girdiler.get(ad)
+        if deger is None:
+            if olculen is not None and not _gecer(olculen, esik, kontrol.esik_dahil):
+                eksik = [g for g in eksik if g != ad]
+            else:
+                eksik.append(ad)
+        else:
+            esik = max(esik, float(deger) / bolen)
+    sonuc.esik = esik
     if eksik:
         sonuc.durum = YETERSIZ_VERI
         sonuc.eksik_girdiler = eksik
         sonuc.gerekce = _mf("Eksik girdi: {0}.", ", ".join(eksik))
         return sonuc
-    gecer = olculen >= kontrol.esik if kontrol.esik_dahil else olculen > kontrol.esik
+    gecer = _gecer(olculen, esik, kontrol.esik_dahil)
     sonuc.durum = UYGUN if gecer else UYGUN_DEGIL
     sonuc.gerekce = _m("Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.")
     return sonuc
