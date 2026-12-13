@@ -1586,6 +1586,20 @@ class KatPaftasi:
                 except Exception:  # noqa: BLE001 - a hint must never hide the stop
                     oneri = None
                 hata.kiris_katmani_onerisi = None
+                # Labels inside blocks are not read as scale evidence; when there is no
+                # suggestion the limit is said instead of leaving the user without a reason.
+                hata.blok_ici_etiket_adedi = 0
+                if oneri is None or oneri.durum != "ONERI":
+                    try:
+                        from pafta.etiket_olcek import blok_ici_etiket_adedi
+                        hata.blok_ici_etiket_adedi = blok_ici_etiket_adedi(getattr(self.kaynak_doc, "_doc", self.kaynak_doc))
+                    except Exception:  # noqa: BLE001 - a hint must never hide the stop
+                        hata.blok_ici_etiket_adedi = 0
+                    if hata.blok_ici_etiket_adedi:
+                        hata.args = (hata.args[0] + _mf(
+                            " Çizimde blok içine yazılmış {0} kesit etiketi var; etiketten ölçek önerisi blok "
+                            "içindeki yazıları kullanmaz (desteklenmiyor), bu yüzden etiketlerden ölçek önerilemedi.",
+                            hata.blok_ici_etiket_adedi),) + hata.args[1:]
                 if oneri is not None and oneri.durum == "ONERI":
                     hata.etiket_olcek_onerisi = oneri
                     # Pen-layer sheets have no beam-named layer; at the
@@ -2183,11 +2197,26 @@ class KatPaftasi:
                             "Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.",
                             kayit["etiket_metni"], f"{y_kisa:g}", f"{y_uzun:g}", f"{uzun / kisa:.3g}")
             else:
-                mesaj = _mf("Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. "
-                            "Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.",
-                            kayit["etiket_metni"], f"{y_kisa:g}", f"{y_uzun:g}", f"{kisa:g}", f"{uzun:g}")
+                # Same shape, another size: drawn larger or smaller than the labels that agree.
+                yakin = min(kayit["desteklenen_carpanlar"], key=lambda c: abs(math.log(c / kayit["carpan"])))
+                mesaj = _mf("Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) aynı oranda ama "
+                            "farklı büyüklükte: kesit, çizimin uyumlu etiketlerine göre {5} kat çizilmiş. Büyütülmüş "
+                            "ya da küçültülmüş bir detay olabilir; etiket ile eleman ilişkisi yakınlığa dayanır, "
+                            "geometri değiştirilmedi.",
+                            kayit["etiket_metni"], f"{y_kisa:g}", f"{y_uzun:g}", f"{kisa:g}", f"{uzun:g}",
+                            f"{yakin / kayit['carpan']:.3g}")
             rapor.bulgular.append(Bulgu("KESIT_ETIKETI_UYUSMUYOR", "UYARI", mesaj,
                                         konum=tuple(kayit["merkez"]), handle=kayit["handle"], detay=dict(kayit)))
+        if kesit["bildirilmeyen_aday"]:
+            kodlar = [a["aile"] for a in kesit["aileler"] if a["aday"] and not a["adlandirildi"]]
+            rapor.bulgular.append(Bulgu(
+                "KESIT_ETIKETI_DOGRULANAMADI", "BILGI",
+                _mf("{0} kesit etiketi yanındaki elemanın kesitiyle uyuşmuyor, ancak bu kodların ({1}) tespit edilen "
+                    "elemanlara ait olduğu gösterilemedi: etiketlerin ait olduğu elemanlar tespit edilmemiş olabilir. "
+                    "Hiçbir eleman adlandırılmadı.",
+                    kesit["bildirilmeyen_aday"], ", ".join(kodlar)),
+                detay={"aileler": kesit["aileler"], "bildirilmeyen_aday": kesit["bildirilmeyen_aday"]},
+            ))
         if kesit["ortak_carpan"]:
             ortak = kesit["ortak_carpan"]
             rapor.bulgular.append(Bulgu(

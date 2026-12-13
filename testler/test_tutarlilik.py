@@ -170,7 +170,9 @@ def _etiketli(yazilar, kenarlar=None, adim=500.0):
 def test_uyumlu_etiketler_bulgu_uretmez():
     elemanlar, etiketler = _etiketli([f"S{i} 40/40" for i in range(8)])
     sonuc = kesit_etiketi_denetimi(elemanlar, etiketler, 1.0)
-    assert sonuc == {"uyusmazliklar": [], "ortak_carpan": None, "eslesen": 8, "bildirilmeyen_aday": 0}
+    assert (sonuc["uyusmazliklar"], sonuc["ortak_carpan"], sonuc["eslesen"], sonuc["bildirilmeyen_aday"]) == (
+        [], None, 8, 0)
+    assert sonuc["aileler"] == [{"aile": "S", "eslesen": 8, "uyumlu": 8, "aday": 0, "adlandirildi": True}]
 
 
 def test_milimetre_yazilan_etiket_uyumludur():
@@ -223,12 +225,15 @@ def test_cogu_etiket_uyusmuyorsa_iliski_guvenilmezdir_eleman_adlandirilmaz():
     assert sonuc["uyusmazliklar"] == [] and sonuc["bildirilmeyen_aday"] == 6
 
 
-def test_azinlik_siniri_asilinca_eleman_adlandirilmaz():
+def test_uyusmazliklarin_payi_artinca_bildirim_kaybolmaz():
+    """Contract change (Astra A07): three wrong labels among eight used to be hidden
+    because they were more than a fifth of the labels. The five that agree show that the
+    S labels of this drawing sit next to their elements; all three are reported."""
     yazilar = [f"S{i} 40/40" for i in range(8)]
     yazilar[1], yazilar[4], yazilar[6] = "S1 30/60", "S4 30/70", "S6 25/80"
     elemanlar, etiketler = _etiketli(yazilar)
     sonuc = kesit_etiketi_denetimi(elemanlar, etiketler, 1.0)
-    assert sonuc["uyusmazliklar"] == [] and sonuc["bildirilmeyen_aday"] == 3
+    assert [u["handle"] for u in sonuc["uyusmazliklar"]] == ["e1", "e4", "e6"] and sonuc["bildirilmeyen_aday"] == 0
 
 
 def test_perde_etiketi_kolon_sinifli_elemanla_karsilastirilmaz():
@@ -254,7 +259,8 @@ def test_yuvarlama_payi_icindeki_fark_uyusmazlik_degildir():
 def test_iki_elemanin_ortasindaki_etiket_hicbirine_baglanmaz():
     elemanlar = [_eleman(0.0, 0.0, handle="a"), _eleman(60.0, 0.0, handle="b")]
     sonuc = kesit_etiketi_denetimi(elemanlar, [(30.0, 5.0, "S1 90/90", "t")], 1.0)
-    assert sonuc == {"uyusmazliklar": [], "ortak_carpan": None, "eslesen": 0, "bildirilmeyen_aday": 0}
+    assert sonuc == {"uyusmazliklar": [], "ortak_carpan": None, "eslesen": 0, "bildirilmeyen_aday": 0,
+                     "aileler": [], "desteklenen_carpanlar": []}
 
 
 def test_bir_elemana_yakin_iki_etiket_belirsizdir():
@@ -452,4 +458,7 @@ def test_ortak_carpan_yoksa_tek_uyusmazlik_da_adlandirilmaz():
     yazilar[4] = "S4 30/90"
     elemanlar, etiketler = _etiketli(yazilar)
     sonuc = kesit_etiketi_denetimi(elemanlar, etiketler, 1.0)
-    assert sonuc["uyusmazliklar"] == [] and sonuc["bildirilmeyen_aday"] == 1
+    # Under a trusted scale every one of the ten differs from its section; none agrees,
+    # so the family has not shown that its labels belong to these elements.
+    assert sonuc["uyusmazliklar"] == [] and sonuc["bildirilmeyen_aday"] == 10
+    assert kesit_etiketi_denetimi(elemanlar, etiketler, None)["bildirilmeyen_aday"] == 1

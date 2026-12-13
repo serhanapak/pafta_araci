@@ -148,6 +148,8 @@ TR = {
         "Kesit etiketi çizilen kesitle uyuşmuyor",
     "Section labels differ by a common factor":
         "Kesit etiketleri ortak bir çarpanla ayrılıyor",
+    "Section labels could not be related to detected elements":
+        "Kesit etiketleri tespit edilen elemanlarla ilişkilendirilemedi",
     "Vertical-element count is an interval":
         "Düşey eleman sayımı bir aralıktır",
     "overlapping outlines: {0} to {1} separate elements":

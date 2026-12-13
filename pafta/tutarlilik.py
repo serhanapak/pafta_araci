@@ -46,14 +46,19 @@ _YUVARLAMA_CM = 0.5
 _ORAN_TOLERANSI = 0.02
 ETIKET_ARAMA_KATSAYISI = 1.5    # label within this many long sides of the centre
 ETIKET_BELIRSIZLIK_ORANI = 1.5  # runner-up must be this much farther away
-ORTAK_CARPAN_EN_AZ = 5
-ORTAK_CARPAN_PAYI = 0.8
+ORTAK_CARPAN_EN_AZ = 5          # labels behind a statement about the whole drawing
+ORTAK_CARPAN_PAYI = 0.8         # share of them that must agree on one factor for that statement
+DESTEK_CARPAN_EN_AZ = 3         # labels that must share a factor before it is a scale of the drawing
+ETIKET_AILE_EN_AZ = 3           # agreeing labels a code family needs before its disagreements are named
 
 # Code + section size: "S12 30/60", "SZ01 (70/70)", "P3 25x300", "C4 500×500".
+# The number of the code and the first size are separated by a space or a
+# bracket: "CMK 120/250" is not the element CMK1 with the section 20/250.
 _KESIT_ETIKETI = re.compile(
-    r"^\s*([A-ZÇĞİÖŞÜ]{1,5})\s*-?\s*(\d{1,5}[A-Z']?)\s*\(?\s*"
+    r"^\s*([A-ZÇĞİÖŞÜ]{1,5})\s*-?\s*(\d{1,5}[A-Z']?)(?:\s+\(?|\s*\()\s*"
     r"(\d{2,4}(?:[.,]\d+)?)\s*[/xX×]\s*(\d{2,4}(?:[.,]\d+)?)\s*\)?\s*$"
 )
+_KOD_AILESI = re.compile(r"^[A-ZÇĞİÖŞÜ]+")
 # Codes that name columns and walls.  Beam (K...), slab (D...) and rib (N...)
 # tags also carry a section size and must never be compared with a column.
 _DIKEY_KOD = re.compile(r"^(S[A-Z]{0,2}|P[A-Z]{0,2}|C[A-Z]{0,3}|W|SW)$")
@@ -857,20 +862,24 @@ def _oran_uyumlu(yazilan_uzun, yazilan_kisa, uzun, kisa):
     return alt <= uzun / kisa <= ust
 
 
-def _eslestir(elemanlar, etiketler):
+def _eslestir(elemanlar, etiketler, rakipler=None):
     """Mutually nearest element/label pairs with an unambiguous runner-up.
 
-    ``elemanlar``: (x, y, long side); ``etiketler``: (x, y).  A pair is kept
-    only when the label is the element's nearest label, the element is the
-    label's nearest element, the distance is within the search radius and,
-    on both sides, the runner-up is clearly farther.  Returns index pairs.
+    ``elemanlar``: (x, y, long side); ``etiketler``: (x, y); ``rakipler``: centres of
+    every other detected element a label may belong to instead (elements whose section
+    cannot be compared: circles, polygons, unverified outlines).  A pair is kept only
+    when the label is the element's nearest label, the element is the label's nearest
+    element among ``elemanlar`` and ``rakipler``, the distance is within the search
+    radius and, on both sides, the runner-up is clearly farther.  Returns index pairs.
     """
     def en_yakin_iki(nokta, adaylar):
         d = np.hypot(adaylar[:, 0] - nokta[0], adaylar[:, 1] - nokta[1])
         sira = np.lexsort((np.arange(len(d)), d))[:2]
         return [(float(d[i]), int(i)) for i in sira]
 
-    eleman_xy = np.asarray([(x, y) for x, y, _ in elemanlar], dtype=float)
+    eleman_xy = np.asarray([(x, y) for x, y, _ in elemanlar], dtype=float).reshape(-1, 2)
+    if rakipler:
+        eleman_xy = np.vstack([eleman_xy, np.asarray(rakipler, dtype=float).reshape(-1, 2)])
     etiket_xy = np.asarray(etiketler, dtype=float)
     ciftler = []
     for ei, (ex, ey, uzun) in enumerate(elemanlar):
@@ -889,23 +898,67 @@ def _eslestir(elemanlar, etiketler):
     return ciftler
 
 
+def _desteklenen_carpanlar(carpanlar):
+    """Label factors shared by at least ``DESTEK_CARPAN_EN_AZ`` labels: the scales at which
+    the drawing shows its sections (a plan and an enlarged detail have one each).
+
+    The best supported value is taken first (most labels within the comparison
+    allowance of it; the smaller value on a tie), its labels are removed, and so on.
+    The result does not depend on the order of the labels.  Returns ``(mean, count)``.
+    """
+    kalan = sorted(carpanlar)
+    sonuc = []
+    while len(kalan) >= DESTEK_CARPAN_EN_AZ:
+        en_iyi = None
+        for c in kalan:
+            uyeler = [v for v in kalan if abs(v - c) <= _ORAN_TOLERANSI * c]
+            if en_iyi is None or len(uyeler) > len(en_iyi):
+                en_iyi = uyeler
+        if len(en_iyi) < DESTEK_CARPAN_EN_AZ:
+            break
+        sonuc.append((sum(en_iyi) / len(en_iyi), len(en_iyi)))
+        for v in en_iyi:
+            kalan.remove(v)
+    return sorted(sonuc)
+
+
 def kesit_etiketi_denetimi(dikey_elemanlar, etiketler, cm_per_birim=None):
     """Compare section labels with the drawn sections they sit on.
 
     ``etiketler``: iterable of ``(x, y, text, handle)`` in the elements'
     coordinates.  ``cm_per_birim``: centimetres per drawing unit when the
-    physical scale is trusted, else None (then only the unit-free ratio and a
-    common factor can speak).
+    physical scale is trusted, else None.
 
-    Returns ``{"uyusmazliklar": [...], "ortak_carpan": {...} | None,
-    "eslesen": n, "bildirilmeyen_aday": n}``.  Only verified rectangles take
-    part; an ambiguous association produces nothing, and elements are named
-    only when most labels of the drawing agree with their sections.
+    Which label belongs to which element is known only from position, and position is
+    weak evidence: the label of an element that was not detected (a wall drawn as open
+    lines) sits next to a detected column just as its own label would.  The check
+    therefore asks the drawing itself, family by family.  A family is the letters of the
+    code ("S", "SZ", "PB").  A label AGREES when its sides equal the drawn sides at a
+    factor the drawing supports: a factor shared by at least ``DESTEK_CARPAN_EN_AZ``
+    labels, or the declared unit when the scale is trusted.  A family in which at least
+    ``ETIKET_AILE_EN_AZ`` labels agree has shown that its labels are found next to the
+    elements they describe; every disagreement of that family is then reported with its
+    element, however many there are.  The disagreements of a family that never agrees
+    are counted and reported together, without naming an element.
+
+    No share of agreeing labels is required: a real mismatch is not hidden because
+    other labels of the drawing also disagree, and adding a mismatch to a drawing never
+    removes a finding that was there without it.
+
+    Returns ``{"uyusmazliklar": [...], "ortak_carpan": {...} | None, "eslesen": n,
+    "bildirilmeyen_aday": n, "aileler": [...], "desteklenen_carpanlar": [...]}``.
+    Each mismatch: ``tur`` ("KENAR_ORANI": the written ratio cannot be the drawn one,
+    whatever the scale; "OLCU": same shape, sides differ), ``guven`` ("YUKSEK" when one
+    written side equals the drawn side, a tie between this label and this element that
+    does not rest on position; else "ORTA") and ``gerekce``.
     """
-    elemanlar, kaynak = [], []
+    elemanlar, kaynak, rakipler = [], [], []
     for e in dikey_elemanlar:
         o = _olculebilir(e)
         if o is None or e.get("geometrik_sekil") != "DIKDORTGEN" or e.get("olcu_guveni") != "KESIN":
+            m = _merkezli(e)
+            if m is not None:
+                rakipler.append((m[0], m[1]))
             continue
         elemanlar.append((o[0], o[1], o[3]))
         kaynak.append((e, o[2], o[3]))
@@ -915,10 +968,12 @@ def kesit_etiketi_denetimi(dikey_elemanlar, etiketler, cm_per_birim=None):
         if c is not None and all(map(math.isfinite, (x, y))):
             cozulen.append((float(x), float(y), c, str(metin).strip()[:60], handle))
     cozulen.sort(key=lambda item: (item[0], item[1], item[3], str(item[4])))
+    bos = {"uyusmazliklar": [], "ortak_carpan": None, "eslesen": 0, "bildirilmeyen_aday": 0,
+           "aileler": [], "desteklenen_carpanlar": []}
     if not elemanlar or not cozulen:
-        return {"uyusmazliklar": [], "ortak_carpan": None, "eslesen": 0, "bildirilmeyen_aday": 0}
+        return bos
 
-    ciftler = _eslestir(elemanlar, [(c[0], c[1]) for c in cozulen])
+    ciftler = _eslestir(elemanlar, [(c[0], c[1]) for c in cozulen], rakipler)
     kayitlar, carpanlar = [], []
     for ei, li in ciftler:
         eleman, kisa, uzun = kaynak[ei]
@@ -930,53 +985,71 @@ def kesit_etiketi_denetimi(dikey_elemanlar, etiketler, cm_per_birim=None):
         kayit = {
             "handle": eleman.get("handle"), "merkez": [elemanlar[ei][0], elemanlar[ei][1]],
             "etiket_handle": etiket_handle, "etiket_metni": metin, "etiket_kodu": kod,
+            "etiket_ailesi": _KOD_AILESI.match(kod).group(0),
             "yazilan_olculer": [y_kisa, y_uzun], "cizilen_olculer_ham": [kisa, uzun],
+            "oran_uyumlu": _oran_uyumlu(y_uzun, y_kisa, uzun, kisa),
         }
-        if not _oran_uyumlu(y_uzun, y_kisa, uzun, kisa):
-            kayit["tur"] = "KENAR_ORANI"
-            kayitlar.append(kayit)
-            continue
-        kayit["carpan"] = (y_uzun + y_kisa) / (uzun + kisa)
+        if kayit["oran_uyumlu"]:
+            kayit["carpan"] = (y_uzun + y_kisa) / (uzun + kisa)
+            carpanlar.append(kayit["carpan"])
         kayitlar.append(kayit)
-        carpanlar.append(kayit["carpan"])
 
-    # A factor shared by most labels is a property of the drawing (its unit or
-    # scale), not a fault of each element.
-    ortak = None
-    if len(carpanlar) >= ORTAK_CARPAN_EN_AZ:
+    destek = _desteklenen_carpanlar(carpanlar)
+    carpan_listesi = [c for c, _ in destek]
+    if cm_per_birim is not None:
+        # Labels in centimetres or in millimetres are both ordinary.
+        carpan_listesi += [k * cm_per_birim for k in (1.0, 10.0)
+                           if not any(abs(c - k * cm_per_birim) <= _ORAN_TOLERANSI * c for c in carpan_listesi)]
+
+    def kenarlar(kayit, carpan):
+        kisa, uzun = kayit["cizilen_olculer_ham"]
+        y_kisa, y_uzun = kayit["yazilan_olculer"]
+        return _kenar_uyumlu(y_kisa, kisa * carpan), _kenar_uyumlu(y_uzun, uzun * carpan)
+
+    aileler = {}
+    for kayit in kayitlar:
+        durum = [kenarlar(kayit, c) for c in carpan_listesi]
+        kayit["uyumlu"] = kayit["oran_uyumlu"] and any(a and b for a, b in durum)
+        kayit["bir_kenar_uyumlu"] = any(a != b for a, b in durum)
+        # Same shape and no scale to compare the sizes at (no factor shared by three
+        # labels, no trusted unit): neither an agreement nor a disagreement.
+        kayit["olculemedi"] = kayit["oran_uyumlu"] and not carpan_listesi
+        aile = aileler.setdefault(kayit["etiket_ailesi"], {"aile": kayit["etiket_ailesi"], "eslesen": 0,
+                                                             "uyumlu": 0, "aday": 0})
+        aile["eslesen"] += 1
+        if not kayit["olculemedi"]:
+            aile["uyumlu" if kayit["uyumlu"] else "aday"] += 1
+
+    uyusmazliklar, bildirilmeyen = [], 0
+    for kayit in kayitlar:
+        if kayit["uyumlu"] or kayit["olculemedi"]:
+            continue
+        aile = aileler[kayit["etiket_ailesi"]]
+        if aile["uyumlu"] < ETIKET_AILE_EN_AZ:
+            bildirilmeyen += 1
+            continue
+        gerekce = [f"AILE_UYUMLU:{aile['uyumlu']}/{aile['eslesen']}"]
+        if kayit["bir_kenar_uyumlu"]:
+            gerekce.append("BIR_KENAR_UYUMLU")
+        cikti = {k: v for k, v in kayit.items() if k not in ("uyumlu", "oran_uyumlu", "bir_kenar_uyumlu", "olculemedi")}
+        cikti.update(tur="OLCU" if kayit["oran_uyumlu"] else "KENAR_ORANI",
+                     guven="YUKSEK" if kayit["bir_kenar_uyumlu"] else "ORTA", gerekce=gerekce,
+                     desteklenen_carpanlar=list(carpan_listesi))
+        uyusmazliklar.append(cikti)
+    for aile in aileler.values():
+        aile["adlandirildi"] = aile["uyumlu"] >= ETIKET_AILE_EN_AZ
+
+    # A factor shared by most labels is a property of the drawing (its unit or scale).
+    # This statement is about the drawing as a whole, so it does need most labels.
+    ortak_kaydi = None
+    if cm_per_birim is not None and len(carpanlar) >= ORTAK_CARPAN_EN_AZ:
         orta = median(carpanlar)
         uyanlar = [c for c in carpanlar if abs(c - orta) <= _ORAN_TOLERANSI * orta]
         if len(uyanlar) >= ORTAK_CARPAN_PAYI * len(carpanlar):
             ortak = sum(uyanlar) / len(uyanlar)
-
-    def beklenenle_uyumlu(carpan):
-        # Labels in centimetres or in millimetres are both ordinary.
-        return cm_per_birim is not None and any(
-            abs(carpan - k * cm_per_birim) <= _ORAN_TOLERANSI * k * cm_per_birim for k in (1.0, 10.0))
-
-    adaylar = []
-    for kayit in kayitlar:
-        if kayit.get("tur") == "KENAR_ORANI":
-            adaylar.append(kayit)
-        elif ortak is not None and abs(kayit["carpan"] - ortak) > _ORAN_TOLERANSI * ortak:
-            # Sides compared at the drawing's own label factor.
-            kisa, uzun = kayit["cizilen_olculer_ham"]
-            y_kisa, y_uzun = kayit["yazilan_olculer"]
-            if not (_kenar_uyumlu(y_uzun, uzun * ortak) and _kenar_uyumlu(y_kisa, kisa * ortak)):
-                adaylar.append({**kayit, "tur": "OLCU", "beklenen_carpan": ortak})
-
-    # Proximity is weak evidence: a label may belong to an element that was
-    # not detected (a wall drawn as open lines beside a column).  An element
-    # is named only where the drawing itself shows that proximity works:
-    # enough labels agree with their sections at one common factor, and the
-    # disagreeing ones are the exception.  Otherwise only the count is kept.
-    iliski_guvenilir = (ortak is not None
-                        and len(adaylar) <= (1.0 - ORTAK_CARPAN_PAYI) * len(kayitlar) + 1e-9)
-    uyusmazliklar = adaylar if iliski_guvenilir else []
-
-    ortak_kaydi = None
-    if ortak is not None and cm_per_birim is not None and not beklenenle_uyumlu(ortak):
-        ortak_kaydi = {"carpan": ortak, "beklenen_carpan": cm_per_birim,
-                       "etiket_adedi": len(carpanlar)}
+            if not any(abs(ortak - k * cm_per_birim) <= _ORAN_TOLERANSI * k * cm_per_birim for k in (1.0, 10.0)):
+                ortak_kaydi = {"carpan": ortak, "beklenen_carpan": cm_per_birim, "etiket_adedi": len(carpanlar)}
     return {"uyusmazliklar": uyusmazliklar, "ortak_carpan": ortak_kaydi, "eslesen": len(ciftler),
-            "bildirilmeyen_aday": 0 if iliski_guvenilir else len(adaylar)}
+            "bildirilmeyen_aday": bildirilmeyen,
+            "aileler": [aileler[ad] for ad in sorted(aileler)],
+            "desteklenen_carpanlar": [{"carpan": c, "etiket_adedi": n} for c, n in destek]}

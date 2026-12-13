@@ -31,6 +31,8 @@ ES = {
         "La etiqueta de sección difiere de la sección dibujada",
     "Section labels differ by a common factor":
         "Las etiquetas de sección difieren en un factor común",
+    "Section labels could not be related to detected elements":
+        "Etiquetas de sección no relacionadas con elementos detectados",
     "Vertical-element count is an interval":
         "El recuento de elementos verticales es un intervalo",
     "overlapping outlines: {0} to {1} separate elements":

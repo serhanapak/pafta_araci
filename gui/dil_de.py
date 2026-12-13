@@ -31,6 +31,8 @@ DE = {
         "Querschnittsbeschriftung weicht vom gezeichneten Querschnitt ab",
     "Section labels differ by a common factor":
         "Querschnittsbeschriftungen weichen um einen gemeinsamen Faktor ab",
+    "Section labels could not be related to detected elements":
+        "Querschnittsbeschriftungen ließen sich erkannten Bauteilen nicht zuordnen",
     "Vertical-element count is an interval":
         "Anzahl der vertikalen Bauteile ist ein Intervall",
     "overlapping outlines: {0} to {1} separate elements":

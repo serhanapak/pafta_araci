@@ -321,6 +321,7 @@ def _friendly_codes():
         "DIKEY_KUME_DUZEN_TEKRARI": _t("Same element layout repeated"),
         "DIKEY_KUME_AYRIMI_BELIRSIZ": _t("Group separation on the threshold"),
         "KESIT_ETIKETI_UYUSMUYOR": _t("Section label differs from drawn section"),
+        "KESIT_ETIKETI_DOGRULANAMADI": _t("Section labels could not be related to detected elements"),
         "KESIT_ETIKETLERI_ORTAK_CARPAN": _t("Section labels differ by a common factor"),
         "KAYNAK_HANDLE_BELIRSIZ": _t("Source handle unresolved"),
         "BIRIM_SECIM_BASLIK_CELISKISI": _t("Selected unit conflicts with drawing header"),

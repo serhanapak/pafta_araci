@@ -31,6 +31,8 @@ FR = {
         "L'étiquette de section diffère de la section dessinée",
     "Section labels differ by a common factor":
         "Les étiquettes de section diffèrent d'un facteur commun",
+    "Section labels could not be related to detected elements":
+        "Étiquettes de section non rattachées aux éléments détectés",
     "Vertical-element count is an interval":
         "Le décompte des éléments verticaux est un intervalle",
     "overlapping outlines: {0} to {1} separate elements":

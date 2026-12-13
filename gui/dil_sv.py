@@ -31,6 +31,8 @@ SV = {
         "Tvärsnittsetiketten avviker från ritat tvärsnitt",
     "Section labels differ by a common factor":
         "Tvärsnittsetiketter avviker med en gemensam faktor",
+    "Section labels could not be related to detected elements":
+        "Tvärsnittsetiketter kunde inte kopplas till detekterade element",
     "Vertical-element count is an interval":
         "Antalet vertikala element är ett intervall",
     "overlapping outlines: {0} to {1} separate elements":

@@ -346,6 +346,42 @@ def _etiketler(msp):
                        neden="KESIT_ARALIK_DISI")
 
 
+def blok_ici_etiket_adedi(doc) -> int:
+    """Section labels that reach model space through block placements: every placement
+    of a block counts its labels again (an array placement once per cell), nested blocks
+    included; a block that places itself is followed once.
+
+    The label-scale reader uses model-space texts only: a label inside a block is not
+    evidence for a scale suggestion (not supported). This count exists so that the
+    missing support is said, not hidden: no suggestion is derived from it.
+    """
+    bellek, yolda = {}, set()
+
+    def yerlesimler(yerlesim):
+        toplam = 0
+        for ref in yerlesim.query("INSERT"):
+            ad = ref.dxf.get("name")
+            hucre = max(1, int(ref.dxf.get("row_count", 1) or 1)) * max(1, int(ref.dxf.get("column_count", 1) or 1))
+            toplam += hucre * blok_adedi(ad)
+        return toplam
+
+    def blok_adedi(ad):
+        if ad in bellek:
+            return bellek[ad]
+        blok = doc.blocks.get(ad) if ad else None
+        if blok is None or ad in yolda:
+            return 0
+        yolda.add(ad)
+        try:
+            adet = sum(1 for _ in _etiketler(blok)) + yerlesimler(blok)
+        finally:
+            yolda.discard(ad)
+        bellek[ad] = adet
+        return adet
+
+    return yerlesimler(doc.modelspace())
+
+
 def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     """Return the best-supported (scale, column layer) or why there is none."""
     msp = doc.modelspace()

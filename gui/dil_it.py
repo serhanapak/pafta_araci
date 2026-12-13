@@ -31,6 +31,8 @@ IT = {
         "L'etichetta di sezione differisce dalla sezione disegnata",
     "Section labels differ by a common factor":
         "Le etichette di sezione differiscono per un fattore comune",
+    "Section labels could not be related to detected elements":
+        "Etichette di sezione non riferibili agli elementi rilevati",
     "Vertical-element count is an interval":
         "Il conteggio degli elementi verticali è un intervallo",
     "overlapping outlines: {0} to {1} separate elements":
