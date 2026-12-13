@@ -1,18 +1,41 @@
 """The multi-sheet benchmark must pool correctly and keep holdout and development sheets apart."""
 import csv
 import json
+import math
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tools import benchmark as bm  # noqa: E402
 from tools import benchmark_toplu as bt  # noqa: E402
 from test_benchmark_araci import _gt_belgesi  # noqa: E402
 
 
 def _m(tp, fp, fn):
     return {"TP": tp, "FP": fp, "FN": fn}
+
+
+def _kesir(a, b):
+    """Correctly rounded float of a/b, computed independently of the tool."""
+    return float(Fraction(a, b))
+
+
+def _wilson_kok(basari, n, z=1.959963984540054):
+    """Wilson bounds as the roots of n (p - pi)^2 = z^2 pi (1 - pi): a route independent of
+    the closed form used by the tool."""
+    p, k = basari / n, z * z / n
+    a, b, c = 1 + k, -(2 * p + k), p * p
+    kok = math.sqrt(b * b - 4 * a * c)
+    return (-b - kok) / (2 * a), (-b + kok) / (2 * a)
+
+
+def _havuz(*sayimlar, olcum="dikey"):
+    satirlar = [{"kod": f"S{i}", "kullanim": "holdout", "sonuc": {olcum: bm._metrik(gt, det, tp)}}
+                for i, (gt, det, tp) in enumerate(sayimlar)]
+    return bt.topla(satirlar)["holdout"]["olcumler"][olcum]
 
 
 def test_wilson_elle_hesaplanan():
@@ -41,6 +64,15 @@ def test_holdout_ve_gelistirme_ayri_toplanir_ve_olculmeyen_sifir_sayilmaz():
     assert (h["dikey"]["TP"], h["dikey"]["FP"], h["dikey"]["FN"]) == (15, 1, 2)
     assert h["dikey"]["precision"] == pytest.approx(15 / 16)
     assert h["dikey"]["recall"] == pytest.approx(15 / 17)
+    # exact pooled values: one metric definition, F1 = 2TP / (2TP + FP + FN)
+    assert h["dikey"]["precision"] == _kesir(15, 16) and h["dikey"]["recall"] == _kesir(15, 17)
+    assert h["dikey"]["f1"] == _kesir(30, 33) and h["dikey"]["tanimsiz"] == {}
+    assert h["kiris_geometrik"]["f1"] == _kesir(6, 8) and h["kiris_tum_adaylar"]["f1"] == _kesir(8, 10)
+    assert t["gelistirme"]["olcumler"]["dikey"]["f1"] == 1.0
+    for alt, ust in (h["dikey"]["precision_wilson95"], h["dikey"]["recall_wilson95"]):
+        assert 0.0 < alt < ust < 1.0
+    assert h["dikey"]["precision_wilson95"] == pytest.approx(_wilson_kok(15, 16), abs=1e-12)
+    assert h["dikey"]["recall_wilson95"] == pytest.approx(_wilson_kok(15, 17), abs=1e-12)
     assert h["kiris_geometrik"]["pafta"] == ["B"] and h["kiris_geometrik"]["olculmedi"] == ["A"]
     assert (h["kiris_geometrik"]["TP"], h["kiris_geometrik"]["FN"]) == (3, 1)
     assert t["holdout"]["pafta_sayisi"] == 2                  # D has no result
@@ -81,7 +113,59 @@ def test_uctan_uca_cikti_dosya_adini_icermez(tmp_path):
     ozet = bt.calistir(yol, tmp_path / "cikti")
     d = ozet["toplam"]["holdout"]["olcumler"]["dikey"]
     assert (d["TP"], d["FP"], d["FN"]) == (5, 1, 0)           # one real column left unmarked -> FP
+    assert (d["precision"], d["recall"], d["f1"]) == (_kesir(5, 6), 1.0, _kesir(10, 11))
+    assert d["precision_wilson95"] == pytest.approx(_wilson_kok(5, 6), abs=1e-12)
+    assert d["recall_wilson95"][1] == 1.0 and d["recall_wilson95"][0] == pytest.approx(_wilson_kok(5, 5)[0], abs=1e-12)
     for dosya in (tmp_path / "cikti").iterdir():
         metin = dosya.read_text(encoding="utf-8")
         assert "gizli_musteri_adi" not in metin and "özel not" not in metin
     assert json.loads((tmp_path / "cikti" / "B001.json").read_text(encoding="utf-8"))["sonuc"]["dosya"] == "B001"
+
+
+def test_mikro_havuz_kesin_degerler():
+    """(TP, FP, FN) = (0, 1, 1) + (3, 0, 0) pooled is (3, 1, 1): P = R = F1 = 3/4 exactly."""
+    d = _havuz((1, 1, 0), (3, 3, 3))
+    assert (d["TP"], d["FP"], d["FN"]) == (3, 1, 1)
+    assert (d["precision"], d["recall"], d["f1"]) == (0.75, 0.75, 0.75) and d["tanimsiz"] == {}
+    assert d["precision_wilson95"] == pytest.approx(_wilson_kok(3, 4), abs=1e-12)
+    assert d["recall_wilson95"] == pytest.approx(_wilson_kok(3, 4), abs=1e-12)
+    # the roots really satisfy the Wilson equation n (p - pi)^2 = z^2 pi (1 - pi)
+    for pi in d["precision_wilson95"]:
+        assert 4 * (0.75 - pi) ** 2 == pytest.approx(bt.Z95 ** 2 * pi * (1 - pi), abs=1e-12)
+
+
+def test_sifir_tp_gercek_sifirdir_tek_pafta_ve_havuzda():
+    """One reference element, one detection, no match: P = R = F1 = 0, not undefined (Codex B6)."""
+    tek = bm._metrik(1, 1, 0)
+    assert (tek["precision"], tek["recall"], tek["f1"]) == (0.0, 0.0, 0.0) and tek["tanimsiz"] == {}
+    d = _havuz((1, 1, 0))
+    assert (d["TP"], d["FP"], d["FN"]) == (0, 1, 1)
+    for ad in ("precision", "recall", "f1"):
+        assert d[ad] is not None and d[ad] == 0.0
+    assert d["tanimsiz"] == {}
+    for aralik in (d["precision_wilson95"], d["recall_wilson95"]):   # 0 of 1 element
+        assert aralik[0] == 0.0 and aralik[1] == pytest.approx(_wilson_kok(0, 1)[1], abs=1e-12)
+
+
+@pytest.mark.parametrize("sayim, beklenen, nedenler", [
+    # (gt, tespit, TP) -> (P, R, F1), undefined metrics with their reasons
+    ((0, 0, 0), (None, None, None), {"precision": "TESPIT_YOK", "recall": "REFERANS_ELEMANI_YOK",
+                                     "f1": "TESPIT_VE_REFERANS_ELEMANI_YOK"}),
+    ((0, 2, 0), (0.0, None, 0.0), {"recall": "REFERANS_ELEMANI_YOK"}),        # only false positives
+    ((3, 0, 0), (None, 0.0, 0.0), {"precision": "TESPIT_YOK"}),               # only misses
+    ((2, 2, 2), (1.0, 1.0, 1.0), {}),
+])
+def test_tanimsiz_ile_sifir_ayrilir(sayim, beklenen, nedenler):
+    for d in (bm._metrik(*sayim), _havuz(sayim)):
+        assert (d["precision"], d["recall"], d["f1"]) == beklenen
+        for v in (d["precision"], d["recall"], d["f1"]):
+            assert v is None or type(v) is float
+        assert d["tanimsiz"] == nedenler
+    gt, tespit, tp = sayim
+    assert bm.metrik_hesapla(tp, tespit - tp, gt - tp) == {
+        "precision": beklenen[0], "recall": beklenen[1], "f1": beklenen[2], "tanimsiz": nedenler}
+
+
+def test_ozet_wilson_bagimsizlik_uyarisini_tasir():
+    assert "bağımsız" in bt.WILSON_NOTU and "garanti etmez" in bt.WILSON_NOTU
+    assert "bağımsız" in bt.wilson.__doc__ or "independent" in bt.wilson.__doc__
