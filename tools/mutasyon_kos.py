@@ -390,6 +390,13 @@ M = [
     ("R07", "pafta/kat.py", "            iptal_kontrol=self._iptal_kontrol_et,      # raises when the user cancelled\n",
      "            iptal_kontrol=self.iptal_kontrol,\n", "beam/wall: the cancellation answer is ignored in the wall pass",
      ["testler/test_iptal_ic_asamalar.py"], False),
+    # ---- title box holding plan sections (pafta/cizim_baglam.py) ----
+    ("Z01", "pafta/cizim_baglam.py", "                         or A._desteklenmeyen_destek(s_ic, e_ic) >= A.MIN_ESLESME):",
+     "                         or False):", "title box: agreement outside the standard scale list ignored",
+     ["testler/test_cizim_baglam.py"], False),
+    ("Z02", "pafta/cizim_baglam.py", "                         or A._desteklenmeyen_destek(s_ic, e_ic) >= A.MIN_ESLESME):",
+     "                         or A._desteklenmeyen_destek(s_ic, e_ic) >= 1):", "title box: one agreeing position is enough",
+     ["testler/test_cizim_baglam.py"], False),
     # ---- exploded-dimension search shortcuts (pafta/olcu_ipucu.py) ----
     ("O01", "pafta/olcu_ipucu.py", "        if abs(own_n) > height * 7.0 + 1e-9 * (",
      "        if abs(own_n) > height * 3.0 + 1e-9 * (", "dimension: one-line prune tighter than the pair tests",

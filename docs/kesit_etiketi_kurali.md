@@ -2,7 +2,7 @@
 
 Kaynak: `pafta/tutarlilik.py` (bölüm 2), `pafta/kat.py::_tutarlilik_denetimi`.
 Testler: `testler/test_kesit_etiketi_kanit.py`, `testler/test_tutarlilik.py`,
-`testler/test_blok_ici_etiket_siniri.py`. Mutasyon girdileri: T05–T09, T20–T26, L01–L04.
+`testler/test_blok_ici_etiket_siniri.py`. Mutasyon girdileri: T05–T09, T20–T26, N01–N04.
 
 Bu denetim geometriyi değiştirmez, eleman silmez, sınıf değiştirmez.
 

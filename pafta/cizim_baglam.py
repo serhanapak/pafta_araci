@@ -240,7 +240,16 @@ def _kutu_olabilir(msp, baslik: bool) -> bool:
 
 
 def _baslik_celiskilerini_isaretle(msp, bolgeler) -> None:
-    """Mark title boxes that hold size-labelled closed shapes at a standard scale."""
+    """Mark title boxes that hold closed shapes drawn to the sizes written on their labels.
+
+    The question is whether the box holds plan sections (shapes whose sides are in one
+    common proportion to their size labels), not what the drawing unit is. Agreement at
+    a standard scale answers it, and so does the same number of positions agreeing at
+    one common scale that is not in the standard list: that list is the hypothesis
+    space for SUGGESTING a unit and has no bearing here. With the standard list alone
+    the mark, and with it the class of every beam in the box, changed when the same
+    drawing was scaled by 3 or by 10 (real sheet K100 in the metamorphic test).
+    """
     try:
         from pafta import etiket_olcek as A
         etiketler, sekiller = list(A._etiketler(msp)), list(A._sekiller(msp))
@@ -249,7 +258,8 @@ def _baslik_celiskilerini_isaretle(msp, bolgeler) -> None:
             if len(e_ic) < A.MIN_ESLESME:
                 continue
             s_ic = [s for s in sekiller if b.icinde((s[2] + s[4]) / 2, (s[3] + s[5]) / 2)]
-            if s_ic and A._kaynaklardan_oneri(e_ic, s_ic, lambda: []).durum in ("ONERI", "CELISKILI"):
+            if s_ic and (A._kaynaklardan_oneri(e_ic, s_ic, lambda: []).durum in ("ONERI", "CELISKILI")
+                         or A._desteklenmeyen_destek(s_ic, e_ic) >= A.MIN_ESLESME):
                 bolgeler[i] = replace(b, celiskili=True)
     except Exception:  # noqa: BLE001 - without the check the boxes stay as found
         return

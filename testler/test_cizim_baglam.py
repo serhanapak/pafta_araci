@@ -261,3 +261,51 @@ def test_on_kosul_kutu_cikabilecek_cizimi_elemez():
             finally:
                 cb._kutu_olabilir = asil
             assert cb.dusey_gorunus_bolgeleri(doc, baslik=baslik) == tam, deneme
+
+
+@pytest.mark.parametrize("olcek", [1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 0.1, 100.0, 1 / 3, 1234.5])
+def test_baslik_kutusundaki_etiketli_kesitler_her_olcekte_ayni_karari_verir(olcek):
+    """Eight 30/60 sections with their labels inside a title box: the box holds plan
+    sections whatever the drawing unit. The mark must not depend on whether the scale of
+    the drawing happens to be in the standard list (1 unit = 1 cm is; 3 units = 1 cm is not)."""
+    import ezdxf
+
+    from pafta.cizim_baglam import DuseyGorunusBolgesi, _baslik_celiskilerini_isaretle
+
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    for i in range(8):
+        x, y = (i % 4) * 400.0 * olcek, (i // 4) * 500.0 * olcek
+        msp.add_lwpolyline([(x, y), (x + 30 * olcek, y), (x + 30 * olcek, y + 60 * olcek), (x, y + 60 * olcek)],
+                           close=True, dxfattribs={"layer": "KOLON"})
+        msp.add_text(f"S{i + 1} 30/60", dxfattribs={"layer": "KOLON", "height": 12 * olcek}).set_placement(
+            (x + 35 * olcek, y + 65 * olcek))
+    kutu = [DuseyGorunusBolgesi(-100 * olcek, -100 * olcek, 1500 * olcek, 700 * olcek, "BASLIK")]
+    _baslik_celiskilerini_isaretle(msp, kutu)
+    assert kutu[0].celiskili is True
+
+
+@pytest.mark.parametrize("olcek", [1.0, 3.0, 10.0])
+def test_baslik_kutusunda_etiketiyle_orantisiz_sekiller_kutuyu_plan_yapmaz(olcek):
+    """The same labels beside shapes of unrelated sizes (every one a different proportion):
+    no common scale, the box stays a view. Four agreeing positions are not enough either."""
+    import ezdxf
+
+    from pafta.cizim_baglam import DuseyGorunusBolgesi, _baslik_celiskilerini_isaretle
+
+    def ciz(boyutlar):
+        doc = ezdxf.new("R2010")
+        msp = doc.modelspace()
+        for i, (w, h) in enumerate(boyutlar):
+            x, y = (i % 4) * 400.0 * olcek, (i // 4) * 500.0 * olcek
+            msp.add_lwpolyline([(x, y), (x + w * olcek, y), (x + w * olcek, y + h * olcek), (x, y + h * olcek)],
+                               close=True, dxfattribs={"layer": "KOLON"})
+            msp.add_text(f"S{i + 1} 30/60", dxfattribs={"layer": "KOLON", "height": 12 * olcek}).set_placement(
+                (x + 35 * olcek, y + 65 * olcek))
+        kutu = [DuseyGorunusBolgesi(-100 * olcek, -100 * olcek, 1500 * olcek, 700 * olcek, "BASLIK")]
+        _baslik_celiskilerini_isaretle(msp, kutu)
+        return kutu[0].celiskili
+
+    assert ciz([(30 + 7 * i, 60 + 19 * i * i) for i in range(1, 9)]) is False
+    assert ciz([(33, 66)] * 4 + [(30 + 7 * i, 60 + 19 * i * i) for i in range(1, 5)]) is False
+    assert ciz([(33, 66)] * 5 + [(30 + 7 * i, 60 + 19 * i * i) for i in range(1, 4)]) is True
