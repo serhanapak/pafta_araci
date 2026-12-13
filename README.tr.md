@@ -20,9 +20,11 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
 [README](README.md)'de; tüm denetim kaydı
 [`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md)'de.
 
-> **Test edecek mühendisler için indirme — v0.2.2-beta.1 (ön sürüm).**
-> Windows x64 ve macOS Apple Silicon paketleri, SHA-256 dosyaları ve üretilmiş
-> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> **Test edecek mühendisler için indirme — ön sürüm paketleri.**
+> Paketler, SHA-256 dosyaları ve üretilmiş örnek pafta
+> [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases) (son yayımlanan:
+> v0.2.2-beta.2). Windows ve Linux masaüstü saha testi tamamlanmadı; Linux paketi glibc 2.43
+> ya da üstünü ister.
 > Önce kısa [test rehberini](docs/beta_test_rehberi.md#türkçe) okuyun: kurulum, ilk
 > deneme, bilinen sınırlamalar ve sorun bildirme. Paketler kod imzalı ya da
 > notarize edilmiş değildir.

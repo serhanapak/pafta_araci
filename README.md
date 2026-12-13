@@ -11,10 +11,11 @@
 
 English | [Türkçe](README.tr.md)
 
-> **Download for testers — v0.2.2-beta.1 (pre-release).**
-> Windows x64 and macOS Apple Silicon packages, SHA-256 files and a generated
-> sample plan are on the
-> [release page](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> **Download for testers — pre-release builds.**
+> Packages, SHA-256 files and a generated sample plan are on the
+> [releases page](https://github.com/serhanapak/pafta_araci/releases)
+> (latest published: v0.2.2-beta.2). Windows and Linux desktop field testing
+> is incomplete; the Linux package needs glibc 2.43 or newer.
 > Start with the short [tester guide](docs/beta_test_rehberi.md) (English and
 > Turkish): installation, first run, known limitations and how to report a
 > problem. The packages are not code-signed or notarized.

@@ -601,7 +601,7 @@ bakar) ve aynı üyelerden oluşan gruplar bir kez bileşenlere ayrılır. G02 t
 416 → 382 s. G01 zemin ve K100 bölge raporları bit düzeyinde aynı.
 
 ### Birim kuralı ve eşik gürültüsü (proje sahibi kararı)
-- Proje sahibinin (inşaat mühendisi) kararı: kullanıcı birimi açıkça seçmişse ve sıkı geometrik hipotez
+- Proje sahibinin (inşaat mühendisliği öğrencisi) kararı: kullanıcı birimi açıkça seçmişse ve sıkı geometrik hipotez
   (≥5 bağımsız örnek, hepsi aynı birim aralığında) aynı birimi gösteriyorsa, tek çelişki başlık
   olduğunda fiziksel ön kontrol `KOSULLU_ON_TARAMA` olarak yapılır; `BIRIM_SECIM_BASLIK_CELISKISI`
   raporda kalır, ek olarak `BIRIM_BASLIK_SECIM_VE_GEOMETRIYLE_ASILDI` uyarısı yazılır.
