@@ -2595,6 +2595,14 @@ class KatPaftasi:
             if kaynak_aks_sonuc is not None:
                 rapor.kaynak_aks_adaylari = kaynak_aks_sonuc.kaynak_aks_adaylari
             if not kolon_sonuc.merkezler:
+                if self.bolge_profili and self.profil_aks_asamasinda:
+                    # This early return keeps the clean pass's profile when
+                    # temizle built it; deferred to this pass, it is built here.
+                    rapor.bolgesel_cizim_profili = build_region_profile(
+                        self.kaynak_doc, self.analiz_bolgesi, rapor, self.secimler
+                    )
+                    from pafta.geometri import kaynak_geometrisini_kapat
+                    kaynak_geometrisini_kapat(self.kaynak_doc)
                 if kaynak_aks_sonuc is not None:
                     rapor.bulgular.extend(kaynak_aks_sonuc.bulgular)
                 rapor.bulgular.append(

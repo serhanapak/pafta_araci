@@ -285,3 +285,24 @@ def test_tembel_yazitipi_ayni_metin_kutusu():
         temizle()
     assert loaded and all(f.lazy is True for f in loaded)     # the second pass really read lazily
     assert lazy == full
+
+
+def test_profil_aks_asamasinda_kolonsuz_paftada_da_kurulur(tmp_path):
+    """aks_uret returns early when there are no columns; the deferred profile is built there too."""
+    src = tmp_path / "kolonsuz.dxf"
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 5
+    doc.layers.add("KIRIS")
+    doc.layers.add("KOLON")                      # selected, but holds no column
+    msp = doc.modelspace()
+    for y in (10, 40):
+        msp.add_line((30, y), (500, y), dxfattribs={"layer": "KIRIS"})
+    msp.add_text("A-A KESITI", dxfattribs={"layer": "KIRIS", "insert": (600, 200), "height": 10})
+    doc.saveas(src)
+    once = _iki_gecis(src, tmp_path, ezdxf.readfile(src))
+    deferred = _iki_gecis(src, tmp_path, ezdxf.readfile(src), profil_aks_asamasinda=True)
+    assert any(b.kod == "KOLON_BULUNAMADI" for b in deferred.bulgular)
+    assert deferred.bolgesel_cizim_profili is not None
+    a, b = _rapor(once), _rapor(deferred)
+    assert a["bolgesel_cizim_profili"] == b["bolgesel_cizim_profili"]
+    assert a["manuel_inceleme_kuyrugu"] == b["manuel_inceleme_kuyrugu"]
