@@ -21,9 +21,9 @@ import threading
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 try:
     import resource
@@ -42,6 +42,7 @@ from pafta.yazitipi import tembel_yazitipi_yukle
 tembel_yazitipi_yukle()   # plan regions measure text in the load worker (pafta.yazitipi)
 from gui import donanim
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
+from gui.kaynak_surumu import DevirPaketi, KaynakDegisti, KaynakSurumu, dogrulanmis_ozet, yeni_nesil
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPainterPath, QPen, QPixmap, QTransform
@@ -86,6 +87,27 @@ from PySide6.QtWidgets import (
 
 
 from gui.gorunum import EntityRecord, _entity_color_spec, _entity_path, _finite_bbox, _rss_bytes
+
+
+class YuklemeSonucu(NamedTuple):
+    """What a loader hands to the window (fields by name; a tuple for older callers)."""
+
+    file_path: str
+    doc: Any
+    owner: Any                          # temporary files of the document (snapshot, DWG output)
+    reader_summary: Any
+    start: float
+    rss_before: Any
+    source_digest: str
+    snapshot_path: str
+    plans: Any = ()
+    # The source version the worker verified last: digest, the fingerprint
+    # taken around that hash, the load generation (gui.kaynak_surumu).
+    kaynak: KaynakSurumu | None = None
+    # True when the document was handed over by another window (language
+    # change) and verified again; False for a fresh read from disk.
+    devir: bool = False
+    display: Any = None                 # view geometry; None = build on the GUI thread
 
 
 class _TemporaryOwnerBundle:
@@ -391,18 +413,21 @@ class DrawingLoadWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, file_path: str, parent=None, devralinan=None):
+    def __init__(self, file_path: str, parent=None, devralinan: DevirPaketi | None = None):
         super().__init__(parent)
         self.file_path = file_path
-        # A drawing already read by another window (language change): the
-        # parsed document, its temporary files' owner, the reader summary,
-        # the snapshot's SHA-256 and path, the plan regions. Nothing is read
-        # from disk again; only the view geometry is built.
+        # A drawing already read by another window (language change, see
+        # gui.kaynak_surumu.DevirPaketi). The view geometry is built from it;
+        # the file and the snapshot are hashed again before anything is
+        # handed on, and a changed file is read afresh (``_devral``).
         self._devralinan = devralinan
         self._reader_owner = None
         self._cancel_requested = threading.Event()
         # Process memory added by reading this drawing (any platform).
         self.memory_increase: int | None = None
+        # The hand-over check found the file itself changed (or missing):
+        # the window then names that reason, not another one.
+        self.kaynak_degisti = False
 
     def request_cancel(self):
         self._cancel_requested.set()
@@ -415,6 +440,10 @@ class DrawingLoadWorker(QThread):
         if self._devralinan is not None:
             self._devral()
             return
+        self._oku()
+
+    def _oku(self):
+        """Read the drawing from disk through a verified read-only snapshot."""
         start = time.perf_counter()
         memory_before = donanim.surec_bellegi()
         reader_owner = None
@@ -461,8 +490,6 @@ class DrawingLoadWorker(QThread):
                     reader_owner.cleanup()
                 snapshot_owner.cleanup()
                 return
-            if source_sha256(self.file_path) != source_digest or source_sha256(snapshot_path) != source_digest:
-                raise RuntimeError(_t("Drawing changed while it was being loaded; loaded data was discarded"))
             # The viewer never changes this document: whole-sheet results that
             # do not depend on the analysis are kept on it between analyses.
             from pafta.onbellek import salt_okunur_isaretle
@@ -485,13 +512,24 @@ class DrawingLoadWorker(QThread):
                     reader_owner.cleanup()
                 snapshot_owner.cleanup()
                 return
+            # Last check, after the view was prepared: the file and the
+            # snapshot still hold the content that was read, and the stat
+            # fingerprint is taken around this very hash (gui.kaynak_surumu).
+            try:
+                final_digest, fingerprint = dogrulanmis_ozet(self.file_path)
+            except KaynakDegisti:
+                final_digest = fingerprint = None
+            if final_digest != source_digest or source_sha256(snapshot_path) != source_digest:
+                raise RuntimeError(_t("Drawing changed while it was being loaded; loaded data was discarded"))
+            kaynak = KaynakSurumu(os.path.abspath(self.file_path), source_digest, fingerprint, yeni_nesil())
             bundle = _TemporaryOwnerBundle(snapshot_owner, reader_owner)
             self._reader_owner = bundle
             memory_after = donanim.surec_bellegi()
             if memory_before is not None and memory_after is not None:
                 self.memory_increase = max(0, memory_after - memory_before)
-            self.completed.emit((self.file_path, doc, bundle, reader_summary,
-                                 start, _rss_bytes(), source_digest, str(snapshot_path), plans, display))
+            self.completed.emit(YuklemeSonucu(
+                self.file_path, doc, bundle, reader_summary, start, _rss_bytes(), source_digest,
+                str(snapshot_path), plans, kaynak=kaynak, devir=False, display=display))
         except Exception as exc:
             if reader_owner is not None:
                 reader_owner.cleanup()
@@ -502,26 +540,77 @@ class DrawingLoadWorker(QThread):
             self.failed.emit(_load_error_text(exc))
 
     def _devral(self):
+        """Build the view of a handed-over document, then verify its source again.
+
+        Codex B2: the old window's single check of the file could not see a
+        change made after it. The file and the snapshot are hashed here, off
+        the GUI thread and after the view was prepared (a change while the
+        view was built is seen too). When the file no longer holds the
+        handed-over content (changed, missing, unreadable) nothing of the old
+        read is handed on: its owner is released once and the file is read
+        afresh; the new digest then makes the window drop the carried
+        results, and a failed read takes the normal failure path.
+        """
         start = time.perf_counter()
-        doc, bundle, reader_summary, source_digest, snapshot_path, plans = self._devralinan
-        self._devralinan = None
+        paket, self._devralinan = self._devralinan, None
+        owner = paket.owner
+        kaynak = None
         try:
-            display = _collect_display(doc, self._cancel_requested.is_set)
+            display = _collect_display(paket.doc, self._cancel_requested.is_set)
             if not display.cancelled:
                 gc.collect()
+            if not display.cancelled and not self._cancel_requested.is_set():
+                kaynak = self._devri_dogrula(paket)
             if display.cancelled or self._cancel_requested.is_set():
-                if bundle is not None:
-                    bundle.cleanup()
+                owner.cleanup()
                 return
-            self._reader_owner = bundle
-            self.completed.emit((self.file_path, doc, bundle, reader_summary,
-                                 start, _rss_bytes(), source_digest, snapshot_path, plans, display))
         except Exception as exc:
-            if bundle is not None:
-                bundle.cleanup()
+            owner.cleanup()
             if self._cancel_requested.is_set():
                 return
             self.failed.emit(_load_error_text(exc))
+            return
+        if kaynak is None:
+            owner.cleanup()
+            paket = display = None
+            self._oku()
+            return
+        self._reader_owner = owner
+        self.completed.emit(YuklemeSonucu(
+            self.file_path, paket.doc, owner, paket.reader_summary, start, _rss_bytes(),
+            kaynak.sha256, paket.snapshot_path, list(paket.plans), kaynak=kaynak, devir=True,
+            display=display))
+
+    def _devri_dogrula(self, paket: DevirPaketi) -> KaynakSurumu | None:
+        """The handed-over version with a fresh fingerprint, or None if it cannot be vouched for.
+
+        ``kaynak_degisti`` records why: True when the file itself no longer
+        holds the handed-over content (changed, missing, changed while
+        hashed); False when it cannot be read (e.g. permission removed: its
+        content may be the same, so the window must not claim a change) or
+        when only the snapshot failed (e.g. a cleaner of temporary files
+        removed it) and the file is the same.
+        """
+        expected = paket.kaynak
+        if os.path.abspath(self.file_path) != expected.yol:
+            return None
+        try:
+            digest, fingerprint = dogrulanmis_ozet(self.file_path)
+        except (FileNotFoundError, KaynakDegisti):
+            self.kaynak_degisti = True
+            return None
+        except OSError:
+            return None
+        if digest != expected.sha256:
+            self.kaynak_degisti = True
+            return None
+        try:
+            snapshot = source_sha256(paket.snapshot_path)
+        except OSError:
+            return None
+        if snapshot != expected.sha256:
+            return None
+        return replace(expected, parmak_izi=fingerprint)
 
     def release_output(self):
         if self._reader_owner is not None:

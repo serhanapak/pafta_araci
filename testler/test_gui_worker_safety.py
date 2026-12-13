@@ -101,6 +101,7 @@ def test_cad_read_runs_in_worker_and_installs_document_offscreen(tmp_path):
 
 
 def test_analysis_dxf_export_uses_separate_target_and_atomic_copy(monkeypatch, tmp_path):
+    import hashlib
     import ezdxf
     from PySide6.QtWidgets import QApplication, QFileDialog
     from gui.app import MainWindow
@@ -115,6 +116,8 @@ def test_analysis_dxf_export_uses_separate_target_and_atomic_copy(monkeypatch, t
     doc.saveas(output)
     window = MainWindow()
     window._file_path = str(source)
+    # Results belong to this content (Codex B2: export verifies it on disk).
+    window._source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
     window._analysis_output_path = str(output)
     window._last_report = object()
     window._last_axis_report = object()
