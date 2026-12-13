@@ -43,8 +43,12 @@ jobs:
             exe: dist/SCA/SCA.exe
             reader: PaftaDwgReader.exe
             artifact: dist/SCA
-          - os: ubuntu-latest
+          # Pinned on purpose: a package built on the newest image needs that
+          # image's glibc (beta.2 built on ubuntu-latest needed 2.43 and did not
+          # start on Ubuntu 24.04). The glibc step below enforces this floor.
+          - os: ubuntu-24.04
             rid: linux-x64
+            glibc: "2.39"
             exe: dist/SCA/SCA
             reader: PaftaDwgReader
             artifact: dist/SCA
@@ -116,6 +120,9 @@ jobs:
           dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "$RUNNER_TEMP/synthetic.dwg"
           "${{ matrix.exe }}" --dwg-duman-testi "$RUNNER_TEMP/synthetic.dwg" "$RUNNER_TEMP/dwg-smoke"
           python -c "import json,sys; e=json.load(open(sys.argv[1])); assert e['status']=='passed' and e['source_unchanged'], e" "$RUNNER_TEMP/dwg-smoke/dwg.json"
+      - name: glibc floor of the package (Linux)
+        if: runner.os == 'Linux'
+        run: python paketleme/glibc_tabani.py dist/SCA --en-fazla "${{ matrix.glibc }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: No private or test data in the package
         shell: bash
         run: |
