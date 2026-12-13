@@ -672,3 +672,29 @@ def test_ejes_sembol_isaret_cizgisinin_cizim_yonu_sonucu_degistirmez(ters):
     ticks = {candidate["kaynak_handle"] for candidate in result.kaynak_aks_adaylari
              if candidate["durum"] == "AKS_BALON_ISARET_CIZGISI"}
     assert ticks == child_handles
+
+
+def test_iki_yonlu_halka_cizgileri_balon_isareti_sayilmaz():
+    """A double ring crossed by strokes in only two directions is not the
+    tick-mark bubble: three distinct directions are required before strokes
+    are set aside as symbol graphics. Two opposite strokes (plus a near
+    duplicate) are what an axis line passing through a ring looks like."""
+    from math import cos, radians, sin
+    doc = ezdxf.new()
+    for name in ("EJES", "EJES-SIMBOLO", "EJES-TEXT"):
+        doc.layers.add(name)
+    block = doc.blocks.new("iki_yon")
+    block.add_circle((0, 0), 0.28538, dxfattribs={"layer": "EJES-TEXT"})
+    block.add_circle((0, 0), 0.20, dxfattribs={"layer": "EJES-TEXT"})
+    for angle in (0, 1, 180):
+        a = radians(angle)
+        block.add_line((0.28538*cos(a), 0.28538*sin(a)), (0.37258*cos(a), 0.37258*sin(a)),
+                       dxfattribs={"layer": "EJES-TEXT"})
+    doc.modelspace().add_blockref("iki_yon", (0, 0), dxfattribs={"layer": "EJES-SIMBOLO"})
+    doc.modelspace().add_blockref("iki_yon", (100, 0), dxfattribs={"layer": "EJES-SIMBOLO"})
+    doc.modelspace().add_line((0, 0), (100, 0), dxfattribs={"layer": "EJES"})
+
+    result = kaynak_akslari_oku(doc, doc.modelspace(), ["EJES"], Ayar.olustur("m"))
+
+    assert result is not None
+    assert not [c for c in result.kaynak_aks_adaylari if c["durum"] == "AKS_BALON_ISARET_CIZGISI"]

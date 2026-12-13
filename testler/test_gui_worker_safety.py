@@ -532,3 +532,34 @@ def test_loader_cancel_during_final_gc_discards_result_and_cleans_snapshot(monke
     assert worker._reader_owner is None
     assert owners and all(not Path(owner.name).exists() for owner in owners)
     assert source.read_bytes() == original
+
+
+def test_analysis_worker_refuses_source_changed_between_load_and_analysis(monkeypatch, tmp_path):
+    """The drawing shown on screen was loaded from one content; if the file on
+    disk differs when the analysis starts, the engine must not run at all:
+    results would belong to bytes the user never saw."""
+    from gui.app import AnalysisWorker
+    from gui.calibration import source_sha256
+    import pafta.kat as kat_module
+
+    source = tmp_path / "source.dxf"
+    source.write_bytes(b"content shown in the window")
+    expected = source_sha256(source)
+    source.write_bytes(b"saved again in the CAD program")
+    opened = []
+
+    class Drawing:
+        def __init__(self, *args, **kwargs):
+            opened.append(args)
+
+    monkeypatch.setattr(kat_module, "KatPaftasi", Drawing)
+    worker = AnalysisWorker(str(source), (0, 0, 1, 1), "cm", expected_sha256=expected)
+    completed, failed = [], []
+    worker.completed.connect(completed.append)
+    worker.failed.connect(failed.append)
+    worker.run()
+
+    assert not opened
+    assert not completed
+    assert len(failed) == 1
+    assert source.read_bytes() == b"saved again in the CAD program"
