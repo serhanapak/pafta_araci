@@ -36,6 +36,9 @@ I risultati sono **candidati**. Non usateli per il progetto, i computi o decisio
 - **Mai** modifiche al DWG/DXF sorgente. Ogni uscita è un file separato.
 - Calcoli strutturali, verifiche delle armature né decisioni di conformità normativa.
 - Conteggi di piante architettoniche, sezioni, dettagli e tabelle come piante di piano. Invece avvisa.
+- Indicare nell'elenco dei contorni di estremità se una trave tocca una parete: l'elenco esamina solo i layer del ruolo **pilastro**, non quelli delle pareti. L'assenza di una parete non significa assenza di contatto. Un contatto è un'osservazione geometrica, non un appoggio verificato.
+- Proporre una scala dai testi all'interno dei blocchi. Su queste tavole scegliete l'unità a mano o calibrate.
+- Misurare correttamente con una sola scala una tavola mista (piante e dettagli a scale diverse): se la proposta di scala vede scale in conflitto, si ferma. Limitate la zona di analisi a una sola pianta.
 
 ## 2. Guida rapida
 

@@ -36,6 +36,9 @@ Les résultats sont des **candidats**. Ne les utilisez pas pour le calcul, les m
 - Modifier **jamais** le DWG/DXF source. Chaque sortie est un fichier séparé.
 - De calcul de structure, de vérification des armatures ni de décision de conformité réglementaire.
 - Compter les plans d'architecture, coupes, détails et tableaux comme plans d'étage. Il avertit à la place.
+- Indiquer dans la liste des contours d'extrémité si une poutre touche un voile : cette liste ne parcourt que les calques du rôle **poteau**, pas ceux des voiles. L'absence d'un voile n'y signifie pas l'absence de contact. Un contact est une observation géométrique, pas un appui vérifié.
+- Proposer une échelle à partir des textes situés dans des blocs. Sur ces plans, choisissez l'unité à la main ou étalonnez.
+- Mesurer correctement avec une seule échelle un plan mixte (plans et détails à des échelles différentes) : si la proposition d'échelle voit des échelles contradictoires, elle s'arrête. Limitez la zone d'analyse à un seul plan d'étage.
 
 ## 2. Démarrage rapide
 

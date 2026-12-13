@@ -436,8 +436,8 @@ SV = {
         "Källgeometrin kunde inte verifieras mot beteckningen.",
     "Kaynak geometrisinde sonlu olmayan koordinat var":
         "Källgeometrin innehåller en icke ändlig koordinat",
-    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz.":
-        "Ändkontakten på den slutna vertikala källkonturen är en geometrisk iakttagelse; den verifierar varken fysiskt upplag eller bärverkets tillräcklighet.",
+    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.":
+        "Ändkontakten på den slutna vertikala källkonturen är en geometrisk iakttagelse; den verifierar varken fysiskt upplag eller bärverkets tillräcklighet. Listan söker bara konturer på lager som valts för rollen pelare; lager med rollen vägg genomsöks inte. Att en vägg saknas i listan betyder inte att balkänden inte når en vägg.",
     "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.":
         "Källans sektionsmått stöder inte ett enda standardantagande mm/cm/m. Användarens uttryckliga enhet är bara ett analysantagande; den fysiska skalan verifierades inte.",
     "Kaynak sınır çizgileri aynı seçili katmanda değil.":

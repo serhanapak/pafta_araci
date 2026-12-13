@@ -287,6 +287,13 @@ Proje lisansı **MIT**: [LICENSE](LICENSE). Qt/PySide6 LGPL/GPL metinleri ve
 üçüncü taraf bildirimleri [lisanslar/](lisanslar/THIRD_PARTY_NOTICES.md) altında,
 wheel ve masaüstü paketinde bulunur.
 
+**Kiriş ucu temas listesi.** `kanitlar.uc_destegi.kontur_temas_adaylari` listesi
+(kapsam kodu `kontur_temas_kapsami: "KOLON_ROLU"`) yalnız kolon rolüne seçilen
+katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde
+olmaması kiriş ucunun perdeye değmediği anlamına gelmez (perdenin kendi kaydı,
+ekseni konturuna değen kirişleri listeler). Temas geometrik bir gözlemdir,
+doğrulanmış mesnet değildir.
+
 ## Proje geçmişi
 
 SCA, Kasım 2026'da DXF temizleyici ve aks üretici olarak paylaşılan `pafta_araci`dan

@@ -36,6 +36,9 @@ Los resultados son **candidatos**. No los use para el cálculo, las mediciones n
 - **Nunca** modifica el DWG/DXF de origen. Cada salida es un archivo aparte.
 - Cálculo estructural, comprobación de armaduras ni decisiones de conformidad normativa.
 - Contar planos de arquitectura, secciones, detalles y cuadros como plantas. En su lugar, avisa.
+- Indicar en la lista de contornos de extremo si una viga toca un muro: la lista solo examina las capas del rol **pilar**, no las de muros. Que falte un muro no significa que no haya contacto. Un contacto es una observación geométrica, no un apoyo verificado.
+- Proponer una escala a partir de textos dentro de bloques. En esos planos elija la unidad a mano o calibre.
+- Medir correctamente con una sola escala un plano mixto (plantas y detalles a escalas distintas): si la propuesta de escala ve escalas en conflicto, se detiene. Limite la zona de análisis a una sola planta.
 
 ## 2. Inicio rápido
 

@@ -36,6 +36,9 @@ The results are **candidates**. Do not use them for design, quantities or code d
 - **Ever change** the source DWG/DXF. Every output is a separate file.
 - Do structural calculations, reinforcement checks or code-compliance decisions.
 - Count architectural plans, sections, details and schedules as floor plans. It warns instead.
+- Show in the end-contour list whether a beam end touches a wall: that list searches only the layers of the **column** role, not the wall layers. A wall missing from it does not mean there is no contact. A contact is a geometric observation, not a verified support.
+- Suggest a scale from labels inside blocks. On such sheets choose the unit by hand or calibrate.
+- Measure a mixed sheet (plans and details at different scales) correctly with one scale: when the scale suggestion sees conflicting scales it stops. Limit the analysis region to one floor plan.
 
 ## 2. Quick start
 

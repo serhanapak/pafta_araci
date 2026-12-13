@@ -36,6 +36,9 @@ Resultaten är **kandidater**. Använd dem inte för dimensionering, mängdberä
 - Ändrar **aldrig** käll-DWG/DXF. Varje utdata är en separat fil.
 - Bärverksberäkningar, armeringskontroller eller beslut om överensstämmelse med regelverk.
 - Räknar arkitektritningar, sektioner, detaljer och tabeller som planer. Det varnar i stället.
+- Visar inte i listan över ändkonturer om en balkände når en vägg: listan söker bara i lager med rollen **pelare**, inte i vägglager. Att en vägg saknas där betyder inte att kontakt saknas. En kontakt är en geometrisk iakttagelse, inte ett verifierat upplag.
+- Föreslår ingen skala utifrån texter inuti block. Välj enheten för hand eller kalibrera på sådana ritningar.
+- Mäter inte en blandad ritning (planer och detaljer i olika skalor) korrekt med en enda skala: ser skalförslaget motstridiga skalor stoppar det. Begränsa analysområdet till en plan.
 
 ## 2. Snabbstart
 

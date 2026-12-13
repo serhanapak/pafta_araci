@@ -36,6 +36,9 @@ Die Ergebnisse sind **Kandidaten**. Verwenden Sie sie erst für Bemessung, Menge
 - Die Quell-DWG/DXF **jemals ändern**. Jede Ausgabe ist eine eigene Datei.
 - Statische Berechnungen, Bewehrungsnachweise oder Entscheidungen zur Normkonformität.
 - Architekturpläne, Schnitte, Details und Tabellen als Grundrisse zählen. Es warnt stattdessen.
+- In der Endkonturliste anzeigen, ob ein Balkenende eine Wand berührt: Die Liste durchsucht nur die Layer der Rolle **Stütze**, nicht die Wand-Layer. Fehlt dort eine Wand, heißt das nicht, dass kein Kontakt besteht. Ein Kontakt ist eine geometrische Beobachtung, kein nachgewiesenes Auflager.
+- Aus Beschriftungen innerhalb von Blöcken einen Maßstab vorschlagen. Wählen Sie bei solchen Plänen die Einheit von Hand oder kalibrieren Sie.
+- Einen gemischten Plan (Grundrisse und Details in verschiedenen Maßstäben) mit einem Maßstab richtig messen: Sieht der Maßstabsvorschlag widersprüchliche Maßstäbe, hält er an. Begrenzen Sie den Analysebereich auf einen Grundriss.
 
 ## 2. Schnellstart
 

@@ -5451,9 +5451,14 @@ def kirisleri_isle(
                     p, q, tasiyici_geometrileri, tasiyici_handle_eslemesi,
                     getattr(doc, "_bolge_kaynak_insert", None) or {}
                 ),
+                # Only carriers of the column role are searched (Codex X3): walls of the wall role
+                # are not, so a wall missing here is not "no contact". Stable code for readers.
+                "kontur_temas_kapsami": "KOLON_ROLU",
                 "kontur_temas_semantigi": (
                     _m("Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; "
-                    "fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz.")
+                    "fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon "
+                    "rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. "
+                    "Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.")
                 ),
             },
             "fiziksel_kiris_dogrulandi": False,
@@ -5461,7 +5466,8 @@ def kirisleri_isle(
         if iz_ is not None:
             support = candidate["kanitlar"]["uc_destegi"]
             _iz_aday_kaydet(iz_, "kolon_perde_iliskisi", "gozlem", candidate,
-                            olculen={k: v for k, v in support.items() if k != "kontur_temas_semantigi"},
+                            olculen={k: v for k, v in support.items()
+                                     if k not in ("kontur_temas_semantigi", "kontur_temas_kapsami")},
                             neden=support.get("durum"))
     _kaynak_etiket_eslesmeleri(
         adaylar,

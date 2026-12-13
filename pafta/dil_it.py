@@ -436,8 +436,8 @@ IT = {
         "Non è stato possibile verificare la geometria sorgente rispetto all'etichetta.",
     "Kaynak geometrisinde sonlu olmayan koordinat var":
         "La geometria sorgente contiene una coordinata non finita",
-    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz.":
-        "Il contatto di estremità sul contorno verticale sorgente chiuso è un'osservazione geometrica; non verifica un appoggio fisico né l'adeguatezza del sistema strutturale.",
+    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.":
+        "Il contatto di estremità sul contorno verticale sorgente chiuso è un'osservazione geometrica; non verifica un appoggio fisico né l'adeguatezza del sistema strutturale. Questo elenco cerca solo i contorni sui layer scelti per il ruolo pilastro; i layer del ruolo parete non vengono esaminati. L'assenza di una parete in questo elenco non significa che l'estremità della trave non tocchi una parete.",
     "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.":
         "Le dimensioni di sezione sorgente non sostengono un'unica ipotesi standard mm/cm/m. L'unità esplicita dell'utente è solo un'ipotesi di analisi; la scala fisica non è stata verificata.",
     "Kaynak sınır çizgileri aynı seçili katmanda değil.":

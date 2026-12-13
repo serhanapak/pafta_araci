@@ -36,6 +36,9 @@ Sonuçlar **adaydır**. Bir mühendis bakmadan proje, metraj veya yönetmelik ka
 - Kaynak DWG/DXF dosyasını **asla değiştirmez**. Her çıktı ayrı bir dosyadır.
 - Statik hesap, donatı kontrolü veya yönetmelik uygunluk kararı vermez.
 - Mimari plan, kesit, detay ve tablo paftalarını kat planı gibi saymaz. Uyarı verir.
+- Kirişin perdeye değip değmediğini uç kontur listesinde göstermez: bu liste yalnız **kolon** rolündeki katmanları arar, perde katmanlarını aramaz. Listede perde olmaması temas olmadığı anlamına gelmez. Temas geometrik bir gözlemdir, mesnet doğrulaması değildir.
+- Blok içindeki etiketlerden ölçek önerisi çıkarmaz. Böyle paftalarda birimi elle seçin ya da kalibre edin.
+- Farklı ölçekli plan ve detayların bir arada olduğu (karma) paftayı tek ölçekle doğru ölçmez: ölçek önerisi çelişki görürse durur. Analiz bölgesini tek bir kat planıyla sınırlayın.
 
 ## 2. Hızlı başlangıç
 

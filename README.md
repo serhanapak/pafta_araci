@@ -329,6 +329,12 @@ physical checks run only when the unit and the drawing scope are established.
   listed with formwork plans. Its frames were checked by eye on two files only.
 - Label-scale suggestions read modelspace shapes only (labels inside blocks
   are not used); 49 of 128 real files got no suggestion.
+- The beam end-contact list (`kanitlar.uc_destegi.kontur_temas_adaylari`,
+  scope code `kontur_temas_kapsami: "KOLON_ROLU"`) searches only the outlines on
+  the layers of the column role; wall-role layers are not searched. A wall
+  missing from that list does not mean the beam end does not touch it (the
+  wall's own record lists the beams whose axis meets its outline). A contact is
+  a geometric observation, never a verified support.
 - Unit and synthetic tests run on every push on Linux, Windows and macOS (Python
   3.14; 3.11 on Linux). Real-drawing analysis validation remains local to macOS.
   The first Windows manual check opened demos and, after retries, real drawings;

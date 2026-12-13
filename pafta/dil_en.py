@@ -435,8 +435,8 @@ EN = {
         "The source geometry could not be verified against the label.",
     "Kaynak geometrisinde sonlu olmayan koordinat var":
         "The source geometry contains a non-finite coordinate",
-    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz.":
-        "The end contact on the closed vertical source contour is a geometric observation; it does not verify a physical support or the adequacy of the structural system.",
+    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.":
+        "The end contact on the closed vertical source contour is a geometric observation; it does not verify a physical support or the adequacy of the structural system. This list searches only the contours on the layers chosen for the column role; layers of the wall role are not searched. A wall missing from this list does not mean that the beam end does not touch a wall.",
     "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.":
         "The source section dimensions do not support a single standard mm/cm/m hypothesis. The explicit user unit is only an analysis assumption; the physical scale was not verified.",
     "Kaynak sınır çizgileri aynı seçili katmanda değil.":

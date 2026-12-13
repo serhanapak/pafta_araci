@@ -436,8 +436,8 @@ ES = {
         "No se pudo verificar la geometría de origen respecto a la etiqueta.",
     "Kaynak geometrisinde sonlu olmayan koordinat var":
         "La geometría de origen contiene una coordenada no finita",
-    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz.":
-        "El contacto de extremo en el contorno vertical de origen cerrado es una observación geométrica; no verifica un apoyo físico ni la suficiencia del sistema estructural.",
+    "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.":
+        "El contacto de extremo en el contorno vertical de origen cerrado es una observación geométrica; no verifica un apoyo físico ni la suficiencia del sistema estructural. Esta lista solo busca los contornos de las capas elegidas para el rol pilar; las capas del rol muro no se examinan. Que un muro no figure en esta lista no significa que el extremo de la viga no toque un muro.",
     "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.":
         "Las dimensiones de sección de origen no respaldan una única hipótesis estándar mm/cm/m. La unidad explícita del usuario es solo una hipótesis de análisis; la escala física no se verificó.",
     "Kaynak sınır çizgileri aynı seçili katmanda değil.":
