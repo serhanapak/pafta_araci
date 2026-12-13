@@ -36,6 +36,8 @@ Kullanılan maddelerin hiçbiri Ulusal olarak belirlenen parametre (NDP) değild
 
 ## İsveç — `SE-BFS2024-6` (deneysel, etkin kontrol yok)
 
+**İsveç mevzuatına uygunluk iddiası yoktur.** Profil yalnız hangi hükümlerin uygulanamaz ya da desteklenmez olduğunu kaynaklarıyla söyler; hiçbir İsveç kontrolü etkin değildir.
+
 | Bulgu | Kaynak | Kanıt |
 |---|---|---|
 | Taşıyıcılık kuralı BFS 2024:6; EKS (BFS 2011:10) yürürlükten kalktı; yeni kurallar 1 Temmuz 2025'ten, geçiş 30 Haziran 2026'ya kadar | [BFS 2024:6](https://rinfo.boverket.se/BFS2024-6/pdf/BFS2024-6.pdf), [Boverket: nya byggregler](https://www.boverket.se/sv/PBL-kunskapsbanken/regler-om-byggande/byggregelsystemet/nya-byggregler) | Arama alıntısı (Boverket sayfaları otomatik okumaya kapalıydı): elle doğrulanmalı |
