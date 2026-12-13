@@ -384,3 +384,24 @@ def test_stored_conversion_is_dropped_when_tampered_reader_changes_or_source_rac
     finally:
         dwg_mod.donusum_onbellegini_ac(False)
     assert not son.exists() and dwg_mod._DONUSUM_ONBELLEGI["dizin"] is None
+
+
+def test_missing_reader_creates_no_private_folder(tmp_path, monkeypatch):
+    """A missing reader raised after the private conversion folder was created; the folder was then
+    left to the garbage collector, which removed it later with a ResourceWarning naming the
+    temporary path (the user name on Windows). The reader is now found first."""
+    import tempfile
+    gecici = tmp_path / "gecici"
+    gecici.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(gecici))
+    source = tmp_path / "pafta.dwg"
+    source.write_bytes(b"AC1032")
+
+    def okuyucu_yok():
+        raise DwgDonusumHatasi("reader missing")
+
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", okuyucu_yok)
+    with pytest.raises(DwgDonusumHatasi) as hata:
+        dwg_mod.acadsharp_belge_hazirla(source)
+    # the exception keeps the failed call's frame alive: a folder created there would still exist
+    assert hata.value.__traceback__ is not None and list(gecici.iterdir()) == []

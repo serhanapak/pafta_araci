@@ -172,9 +172,12 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
     source = Path(kaynak).expanduser().resolve()
     if not source.is_file():
         raise FileNotFoundError(_mf("DWG dosyası bulunamadı: {0}", source))
+    # Find the reader before creating the private folder: a missing reader used to leave the
+    # folder to the garbage collector (a ResourceWarning naming the temporary path).
+    reader = _acadsharp_command()
     owner = tempfile.TemporaryDirectory(prefix="pafta-acadsharp-")
     output = Path(owner.name) / "converted.dxf"
-    command = [*_acadsharp_command(), "convert", str(source), str(output)]
+    command = [*reader, "convert", str(source), str(output)]
     kaynak_sha = None
     if _DONUSUM_ONBELLEGI["acik"]:
         try:
