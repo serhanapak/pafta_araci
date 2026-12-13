@@ -97,6 +97,7 @@ import json
 import math
 import os
 import re
+import stat
 import sys
 import time
 import traceback
@@ -239,6 +240,18 @@ def _sha256(yol: Path) -> str:
     return ozet.hexdigest()
 
 
+def _normal_dosya_degil(gt: str) -> bool:
+    """True when the path exists but is not a regular file (device, folder, named pipe).
+
+    Such a path is refused before it is hashed or opened: /dev/zero never ends
+    and opening a named pipe waits for a writer, so the check would hang.
+    """
+    try:
+        return not stat.S_ISREG(os.stat(gt).st_mode)
+    except (OSError, ValueError):
+        return False                               # missing: reported when measured
+
+
 def _satir_etiketi(no: int, s: dict) -> str:
     """"satır N (kod, kullanim)" for messages, with only values that passed the manifest rules.
 
@@ -276,6 +289,8 @@ def kopya_denetimi(satirlar: list[dict]) -> list[str]:
             continue
         try:
             st = os.stat(gt)
+            if not stat.S_ISREG(st.st_mode):
+                continue                           # refused in manifest_oku, never opened
             okunan.append((_satir_etiketi(no, s), (s.get("kullanim") or "").strip(),
                            _sha256(Path(gt)), (st.st_dev, st.st_ino), os.path.realpath(gt)))
         except (OSError, ValueError):
@@ -368,6 +383,8 @@ def manifest_oku(yol: Path) -> list[dict]:
         gt = (s.get("gt_dosyasi") or "").strip()
         if not gt:
             continue
+        if _normal_dosya_degil(gt):
+            hatalar.append(f"satır {no}: GT dosyası normal bir dosya değil (aygıt, klasör ya da adlandırılmış boru)")
         try:
             adlar = _yol_adlari(gt)
         except (OSError, ValueError):
