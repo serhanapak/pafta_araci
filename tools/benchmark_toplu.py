@@ -26,6 +26,10 @@ truth; the program's own output is never the reference; a sheet used during
 development is never reported as independent accuracy. The summary pools
 ``holdout`` and ``gelistirme`` rows separately and never into one figure.
 
+Every per-sheet result and the summary carry ``eslestirme_protokolu`` (the
+matching rule of tools/benchmark.py; 2 since 2026-12-13, results without it
+are protocol 1); results of different protocols are never pooled.
+
 Pooled figures are micro sums (TP, FP, FN summed over sheets); precision,
 recall and F1 come from the same function as the per-sheet figures
 (``tools.benchmark.metrik_hesapla``): an undefined metric is None and named in
@@ -50,7 +54,7 @@ KOK = Path(__file__).resolve().parents[1]
 if str(KOK) not in sys.path:
     sys.path.insert(0, str(KOK))
 
-from tools.benchmark import metrik_hesapla  # noqa: E402  (one metric definition)
+from tools.benchmark import ESLESTIRME_PROTOKOLU, metrik_hesapla  # noqa: E402  (one metric definition)
 
 SUTUNLAR = ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "perde", "aks", "referans_durumu",
             "isaretleyen", "ofis", "kullanim", "not")
@@ -92,6 +96,11 @@ def topla(satirlar: list[dict]) -> dict:
     listed per group under ``cift_isaretli_pafta`` by warning type: their
     counts are pooled as marked, so the warning must stay visible.
     """
+    # A result without the field was matched by protocol 1 (greedy); never pool two protocols.
+    protokoller = {s["sonuc"].get("eslestirme_protokolu") for s in satirlar if "sonuc" in s}
+    if len(protokoller) > 1:
+        raise ValueError("Farklı eşleştirme protokolüyle üretilmiş sonuçlar tek havuzda toplanmaz: "
+                         + ", ".join(sorted(str(p or 1) for p in protokoller)))
     out: dict = {}
     for kullanim in KULLANIMLAR:
         grup = [s for s in satirlar if s["kullanim"] == kullanim and "sonuc" in s]
@@ -193,6 +202,7 @@ def calistir(manifest: Path, cikti: Path) -> dict:
         print(f"{kod}: {'tamam' if 'sonuc' in kayit else kayit.get('olculmedi') or kayit.get('hata')}", flush=True)
     ozet = {"aciklama": "Gerçek paftalarda insan işaretli referansa göre; holdout ve geliştirme ayrı. "
                         "Geliştirme paftalarının sayıları bağımsız doğruluk değildir.",
+            "eslestirme_protokolu": ESLESTIRME_PROTOKOLU,
             "metrik_tanimi": METRIK_TANIMI,
             "wilson_notu": WILSON_NOTU,
             "toplam": topla(kayitlar),

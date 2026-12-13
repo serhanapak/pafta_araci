@@ -9,12 +9,26 @@ at SCA output, on these layers:
   GT_KIRIS  LINE along the axis of every beam (support face to face or centre to centre)
 
 The GT layers are removed from a temporary copy before SCA runs, so they can
-never act as evidence. Matching is one-to-one and greedy by distance:
+never act as evidence. A GT element and a detection may match (admissible
+pair) when:
 
   vertical: GT point inside the detected contour, or within half its short side
             of the detected centre (fallback when no contour is reported)
   beam:     angle <= 5 deg, axis offset <= max(detected width, 30 cm),
             overlap >= 50 % of the shorter axis
+
+Matching protocol 2 (``ESLESTIRME_PROTOKOLU``; written into every result):
+one-to-one, with the largest possible number of matched pairs among the
+admissible pairs; among those the smallest total cost (vertical: centre
+distance, beam: axis offset); remaining ties are broken by a canonical order
+of the elements (handle, then coordinates, then the other fields), never by
+their position in the input lists, so the score does not depend on the order
+of the marks or detections. Solved exactly per connected component of the
+admissible-pair graph (successive shortest paths, min-cost max-flow).
+Protocol 1 (results without the field, before 2026-12-13) took the pairs
+greedily by distance; its TP could be lower and depended on input order
+(two marks x = 0, 20 and two detections x = 10, -12 within 15 cm gave 1 or 2
+TP). Scores of the two protocols are not comparable without re-running.
 
 Usage:
   python tools/benchmark.py GT.dwg|GT.dxf --birim cm --kolon L1 [L2] --kiris L3 \
@@ -67,6 +81,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import heapq
 import json
 import math
 import os
@@ -88,6 +103,8 @@ sys.path.insert(0, str(ROOT))
 import ezdxf  # noqa: E402
 
 GT_LAYERS = {"GT_BOLGE", "GT_DIKEY", "GT_PERDE", "GT_KIRIS"}
+# Matching protocol (module docstring). 1: greedy by distance (results without this field).
+ESLESTIRME_PROTOKOLU = 2
 # Types a reference-state file may declare independently verified empty (module docstring).
 DOGRULANMIS_BOS_TURLERI = ("dikey", "kiris")
 OLCULMEDI_DIKEY = "GT_DIKEY/GT_PERDE işaretlenmedi"
@@ -168,7 +185,7 @@ def _dikey_eslestir(gt, det, ham_per_cm):
                   else dist <= max(float(d.get("kisa_kenar") or 0) / 2, 15 * ham_per_cm))
             if ok:
                 pairs.append((dist, i, j))
-    return _greedy(pairs)
+    return _eslestir(pairs, gt, det)
 
 
 def _kiris_eslestir(gt, det, ham_per_cm):
@@ -197,16 +214,132 @@ def _kiris_eslestir(gt, det, ham_per_cm):
             if overlap < 0.5 * min(gl, dl):
                 continue
             pairs.append((offset, i, j))
-    return _greedy(pairs)
+    return _eslestir(pairs, gt, det)
 
 
-def _greedy(pairs):
-    used_i, used_j, matches = set(), set(), []
-    for dist, i, j in sorted(pairs):
-        if i in used_i or j in used_j:
-            continue
-        used_i.add(i); used_j.add(j); matches.append((i, j, dist))
-    return matches
+_KOORDINAT_ALANLARI = ("xy", "merkez", "p", "q")
+
+
+def _kanonik_anahtar(e: dict):
+    """Identity of a GT mark or detection that does not depend on its list position:
+    handle first (when present), then coordinates, then every other field."""
+    h = e.get("handle")
+    handle = (1, "") if h is None else (0, json.dumps(h, sort_keys=True, default=str))
+    koordinat = tuple(float(c) for alan in _KOORDINAT_ALANLARI if e.get(alan) is not None
+                      for c in tuple(e[alan])[:2])
+    kalan = json.dumps({k: v for k, v in e.items() if k != "handle" and k not in _KOORDINAT_ALANLARI},
+                       sort_keys=True, default=str)
+    return handle, koordinat, kalan
+
+
+def _kanonik_sira(ogeler: list) -> list[int]:
+    """Rank of every element in the canonical order (list position only splits exact duplicates)."""
+    sira = sorted(range(len(ogeler)), key=lambda k: (_kanonik_anahtar(ogeler[k]), k))
+    rank = [0] * len(ogeler)
+    for r, k in enumerate(sira):
+        rank[k] = r
+    return rank
+
+
+def _en_cok_en_ucuz(n: int, m: int, kenarlar: list) -> list[tuple[int, int]]:
+    """Exact maximum-cardinality, minimum-cost bipartite matching (successive shortest paths).
+
+    ``kenarlar``: [(row, col, cost >= 0)]. Every augmentation adds one pair
+    along a cheapest augmenting path (Dijkstra with node potentials), so after
+    k steps the matching is the cheapest of size k; it stops when no
+    augmenting path is left, i.e. at the maximum size. Cardinality therefore
+    always dominates cost, without mixing them into one number. Ties are
+    resolved by the fixed order of rows, columns and edges given by the caller.
+    """
+    kaynak, hedef = 0, n + m + 1
+    graf: list[list[list]] = [[] for _ in range(n + m + 2)]
+
+    def ekle(u, v, maliyet):
+        graf[u].append([v, 1, maliyet, len(graf[v])])
+        graf[v].append([u, 0, -maliyet, len(graf[u]) - 1])
+
+    for r in range(n):
+        ekle(kaynak, 1 + r, 0.0)
+    for r, c, maliyet in kenarlar:
+        ekle(1 + r, 1 + n + c, float(maliyet))
+    for c in range(m):
+        ekle(1 + n + c, hedef, 0.0)
+    potansiyel = [0.0] * len(graf)
+    while True:
+        uzak = [math.inf] * len(graf)
+        onceki: list = [None] * len(graf)
+        bitti = [False] * len(graf)
+        uzak[kaynak] = 0.0
+        yigin = [(0.0, kaynak)]
+        while yigin:
+            d, u = heapq.heappop(yigin)
+            if bitti[u]:
+                continue
+            bitti[u] = True        # every node is settled once: rounding can never make the search cycle
+            for k, (v, kapasite, maliyet, _) in enumerate(graf[u]):
+                if kapasite <= 0 or bitti[v]:
+                    continue
+                # reduced costs are >= 0 in exact arithmetic; a negative value is rounding noise
+                nd = d + max(0.0, maliyet + potansiyel[u] - potansiyel[v])
+                if nd < uzak[v]:
+                    uzak[v] = nd
+                    onceki[v] = (u, k)
+                    heapq.heappush(yigin, (nd, v))
+        if uzak[hedef] == math.inf:
+            break
+        for v in range(len(graf)):
+            potansiyel[v] += min(uzak[v], uzak[hedef])
+        v = hedef
+        while v != kaynak:
+            u, k = onceki[v]
+            kenar = graf[u][k]
+            kenar[1] -= 1
+            graf[v][kenar[3]][1] += 1
+            v = u
+    return [(r, kenar[0] - 1 - n) for r in range(n) for kenar in graf[1 + r]
+            if 1 + n <= kenar[0] <= n + m and kenar[1] == 0]
+
+
+def _eslestir(pairs: list, gt: list, det: list) -> list[tuple[int, int, float]]:
+    """Matching protocol 2 (module docstring): [(gt index, detection index, cost)].
+
+    ``pairs``: admissible (cost, i, j). Solved per connected component of the
+    admissible-pair graph; inside a component rows, columns and edges are put
+    in canonical order first, so the same marks and detections give the same
+    matches whatever their order in the input lists. The result is sorted by
+    (cost, canonical GT rank, canonical detection rank).
+    """
+    if not pairs:
+        return []
+    gt_sira, det_sira = _kanonik_sira(gt), _kanonik_sira(det)
+    ata = list(range(len(gt) + len(det)))
+
+    def bul(x):
+        while ata[x] != x:
+            ata[x] = ata[ata[x]]
+            x = ata[x]
+        return x
+
+    for _, i, j in pairs:
+        a, b = bul(i), bul(len(gt) + j)
+        if a != b:
+            ata[max(a, b)] = min(a, b)
+    bilesenler: dict[int, list] = {}
+    for cift in pairs:
+        bilesenler.setdefault(bul(cift[1]), []).append(cift)
+    eslesmeler = []
+    for bilesen in bilesenler.values():
+        satirlar = sorted({i for _, i, _ in bilesen}, key=gt_sira.__getitem__)
+        sutunlar = sorted({j for _, _, j in bilesen}, key=det_sira.__getitem__)
+        r_no = {i: r for r, i in enumerate(satirlar)}
+        c_no = {j: c for c, j in enumerate(sutunlar)}
+        maliyet = {(i, j): d for d, i, j in bilesen}
+        kenarlar = sorted((r_no[i], c_no[j], d) for d, i, j in bilesen)
+        for r, c in _en_cok_en_ucuz(len(satirlar), len(sutunlar), kenarlar):
+            i, j = satirlar[r], sutunlar[c]
+            eslesmeler.append((i, j, maliyet[(i, j)]))
+    eslesmeler.sort(key=lambda e: (e[2], gt_sira[e[0]], det_sira[e[1]]))
+    return eslesmeler
 
 
 def _hata_ozeti(degerler):
@@ -385,7 +518,8 @@ def calistir(args):
     for u in gt_uyarilari:
         print(f"UYARI: referans tutarsız ({u['tur']}): {' '.join(u['handle'])}; sonuçlar bu işaretlerle hesaplandı")
     sonuc = {
-        "dosya": Path(args.gt).name, "bolge": region, "birim": args.birim, "gt_uyarilari": gt_uyarilari,
+        "dosya": Path(args.gt).name, "eslestirme_protokolu": ESLESTIRME_PROTOKOLU,
+        "bolge": region, "birim": args.birim, "gt_uyarilari": gt_uyarilari,
         "sure_s": round(sure, 2), "tepe_rss_mb": None if tepe_mb is None else round(tepe_mb, 1),
         "dikey": ({**_metrik(len(gt_v), len(det_v), len(vm)),
                    "dogrulanmis_bos_referans": not gt_v,
