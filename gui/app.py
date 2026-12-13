@@ -538,6 +538,10 @@ class MainWindow(QMainWindow):
         self._calibration_store = calibration_store or self._default_calibration_store()
         self._calibration_overlay_items: list[Any] = []
         self._close_pending = False
+        # A language rebuild is queued for this window: a further choice
+        # before it runs only changes the language it is built in.
+        self._dil_kurulumu_sirada = False
+        self._yeniden_kuruldu = False
         self._calibration_snap_points: list[tuple[float, float, str, str, str]] = []
         self._calibration_snap_x: list[float] = []
         self._calibration_snap_dirty = False
@@ -3386,6 +3390,11 @@ class MainWindow(QMainWindow):
         except Exception as exc:  # noqa: BLE001 - a preference failure must not disturb analysis
             self.statusBar().showMessage(f"{_t('Language / Dil')}: {exc}", 8000)
         arayuz_dili.dil_degistir(code)
+        if self._dil_kurulumu_sirada:
+            # Two choices in one event-loop turn: the queued rebuild reads
+            # the current language, so one replacement window is built.
+            return
+        self._dil_kurulumu_sirada = True
         QTimer.singleShot(0, self._rebuild_in_language)
 
     def _carry_over_state(self) -> dict | None:
@@ -3529,6 +3538,10 @@ class MainWindow(QMainWindow):
                            snapshot_path=self._analysis_source_path, plans=tuple(self._plan_regions))
 
     def _rebuild_in_language(self) -> None:
+        if self._yeniden_kuruldu:
+            return
+        self._yeniden_kuruldu = True
+        self._dil_kurulumu_sirada = False
         view_rect = self.view.mapToScene(self.view.viewport().rect()).boundingRect()
         view_window = (view_rect.left(), -view_rect.bottom(), view_rect.right(), -view_rect.top())
         file_path, region = self._file_path, self._region_bounds
