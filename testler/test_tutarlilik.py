@@ -121,11 +121,17 @@ def test_eleman_sirasi_sonucu_degistirmez():
         assert dikey_kume_denetimi(karisik) == beklenen
 
 
-def test_olcusu_dogrulanmamis_eleman_denetime_girmez_ve_liste_degismez():
+def test_olcusu_dogrulanmamis_eleman_yeriyle_denetime_girer_ve_liste_degismez():
+    """Contract change (Astra A05): an element whose section is not measured still has a
+    place. It used to be left out, so a group of unmeasured elements was invisible; now it
+    takes part with its centre and is counted as unmeasured in its group."""
     elemanlar = _plan() + [{"merkez": [9e4, 9e4], "kisa_kenar": None, "uzun_kenar": None, "handle": "x"}]
     kopya = [dict(e) for e in elemanlar]
-    assert _ozet(elemanlar) == ([], [])
+    assert _ozet(elemanlar) == ([1, 9], [])
+    assert sorted(k["kesiti_olculmeyen_adedi"] for k in dikey_kume_denetimi(elemanlar)["kumeler"]) == [0, 1]
     assert elemanlar == kopya
+    merkezsiz = _plan() + [{"merkez": None, "kisa_kenar": 40.0, "uzun_kenar": 40.0, "handle": "y"}]
+    assert _ozet(merkezsiz) == ([], [])
 
 
 def test_uc_elemandan_az_kume_iliski_kurmaz():
@@ -328,7 +334,11 @@ def test_tek_plan_ek_bulgu_uretmez(tmp_path):
     rapor, kodlar = _analiz(tmp_path, lambda d, m: _izgara(m))
     assert rapor.kolon_sayisi == 9
     assert not {"DIKEY_KUMELER_AYRIK", "DIKEY_KUME_OLCEKLI_KOPYA", "DIKEY_KUME_DUZEN_TEKRARI"} & set(kodlar)
-    assert rapor.dikey_kume_denetimi == {"kumeler": [], "iliskiler": []}
+    denetim = rapor.dikey_kume_denetimi
+    assert (denetim["kumeler"], denetim["iliskiler"], denetim["tekrar_siniflari"], denetim["esikte"],
+            denetim["kararlar"]) == ([], [], [], [], [])
+    assert denetim["olcutler"] == {"bosluk_aralik_orani": 2.0, "aralik_ceyregi": 0.75, "en_az_grup": 6,
+                                   "benzerlik_toleransi": 1e-3, "olcek_ayni_toleransi": 1e-3}
 
 
 def test_plan_ve_buyutulmus_detay_uyarir_ve_eleman_silmez(tmp_path):

@@ -913,8 +913,10 @@ EN = {
         "The vertical elements form {0} separate drawing groups (element counts: {1}). The count covers every group; if a single floor plan is expected, select a region and analyse again.",
     "Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
         "Group {0} and group {1} show the same element layout at different scales (scale ratio {2}): possibly a plan and its enlarged or reduced copy. No element was removed; both groups are counted.",
-    "Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
-        "Group {0} and group {1} repeat the same element layout at the same scale: possibly two floor plans or a copy of the same plan. No element was removed; both groups are counted.",
+    "Aynı eleman düzeni {0} kümede aynı ölçekte tekrarlanıyor (kümeler: {1}; küme başına {2} eleman). Ayrı çizilmiş kat planları, aynı planın kopyaları ya da tek yapının eş blokları olabilir. Eleman silinmedi; bütün kümeler sayıma dahildir.":
+        "The same element layout is repeated at the same scale in {0} groups (groups: {1}; {2} elements each). They may be floor plans drawn separately, copies of one plan, or identical blocks of one building. No element was removed; all groups are counted.",
+    "{0} düşey elemanı öbürlerinden ayıran boşluk ayrım eşiğinin tam üstünde (boşluk {1}, eşik {2} çizim birimi): sayısal hata payı içinde karar verilemedi. Elemanlar aynı kümede bırakıldı.":
+        "The gap that separates {0} vertical elements from the others is exactly on the separation threshold (gap {1}, threshold {2} drawing units): it could not be decided within the rounding error. The elements were left in the same group.",
     "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
         "Section label \"{0}\" ({1}/{2}) does not agree with the side ratio of the drawn section ({3}). The label is linked to the element by proximity; the geometry was not changed.",
     "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":

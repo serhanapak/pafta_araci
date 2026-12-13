@@ -19,6 +19,18 @@ ES = {
         "Valor",
     "Vertical outlines overlap in plan":
         "Contornos verticales superpuestos en planta",
+    "Vertical elements form separate groups":
+        "Los elementos verticales forman grupos separados",
+    "Group is a scaled copy of another":
+        "Grupo copia a escala de otro",
+    "Same element layout repeated":
+        "Misma disposición de elementos repetida",
+    "Group separation on the threshold":
+        "Separación de grupos en el umbral",
+    "Section label differs from drawn section":
+        "La etiqueta de sección difiere de la sección dibujada",
+    "Section labels differ by a common factor":
+        "Las etiquetas de sección difieren en un factor común",
     "Vertical-element count is an interval":
         "El recuento de elementos verticales es un intervalo",
     "overlapping outlines: {0} to {1} separate elements":

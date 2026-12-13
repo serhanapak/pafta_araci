@@ -19,6 +19,18 @@ FR = {
         "Valeur",
     "Vertical outlines overlap in plan":
         "Des contours verticaux se chevauchent en plan",
+    "Vertical elements form separate groups":
+        "Les éléments verticaux forment des groupes séparés",
+    "Group is a scaled copy of another":
+        "Groupe copie à l'échelle d'un autre",
+    "Same element layout repeated":
+        "Même disposition d'éléments répétée",
+    "Group separation on the threshold":
+        "Séparation des groupes sur le seuil",
+    "Section label differs from drawn section":
+        "L'étiquette de section diffère de la section dessinée",
+    "Section labels differ by a common factor":
+        "Les étiquettes de section diffèrent d'un facteur commun",
     "Vertical-element count is an interval":
         "Le décompte des éléments verticaux est un intervalle",
     "overlapping outlines: {0} to {1} separate elements":

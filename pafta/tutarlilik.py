@@ -29,14 +29,15 @@ from statistics import median
 
 import numpy as np
 
-# A group is split off only when the gap to it exceeds both its own extent
-# and twice the longest spacing found inside the group being split.  Both
-# comparisons are length against length; there is no fixed distance.
-BOSLUK_ARALIK_ORANI = 2.0       # gap / longest spacing inside the group (ratio)
+# Every comparison of the partition is length against length; there is no
+# fixed distance (the rule and its limits are stated above ``_en_kisa_agac``).
+BOSLUK_ARALIK_ORANI = 2.0       # gap / typical spacing of the groups on both sides (ratio)
+ARALIK_CEYREGI = 0.75           # typical spacing: this share of a group's links is not longer
+EN_AZ_GRUP = 6                  # places a group needs before it has a spacing of its own
 EN_AZ_KUME_UYESI = 3            # members needed before two groups are compared
-BENZERLIK_TOLERANSI = 1e-3      # relative: a copy made with SCALE is exact
+BENZERLIK_TOLERANSI = 1e-3      # of the group's RMS radius: a copy made with COPY/SCALE is exact
 OLCEK_AYNI_TOLERANSI = 1e-3     # |s - 1| below this: a repeat, not a scaled copy
-IKILI_UZAKLIK_SINIRI = 60       # pairwise distance profile up to this many members
+_SAYISAL_ULP = 64.0             # rounding bound of a centre distance, in ulp of the largest coordinate
 
 # Labels are written in whole centimetres (or millimetres); a drawn side may
 # be half a centimetre off before rounding, plus the 2 % allowance the label
@@ -61,23 +62,88 @@ _DIKEY_KOD = re.compile(r"^(S[A-Z]{0,2}|P[A-Z]{0,2}|C[A-Z]{0,3}|W|SW)$")
 # --------------------------------------------------------------------------
 # 1. Separate groups, scaled copies and repeats
 # --------------------------------------------------------------------------
+#
+# Partition.  The centres are joined by their minimum spanning tree and its
+# links are taken shortest first, so that groups grow from their closest
+# elements.  A group has a TYPICAL SPACING: the length that three quarters of
+# its own links do not exceed (a rank, so a few long links inside a group, a
+# stray element attached to it or a wide bay do not change it).  When a link
+# of length L would join two groups A and B it is a GAP, and is not made, when
+#
+#     L > BOSLUK_ARALIK_ORANI * max(spacing(A), spacing(B))
+#
+# that is, when the white band between two drawings is more than twice as
+# wide as the usual distance between neighbours inside either of them.  The
+# comparison is made with the two groups themselves, never with the sheet as
+# a whole: a sheet that holds a 1:50 plan, its 1:20 details and a key plan has
+# no single spacing, and a rule that looks for one either sees nothing or
+# breaks the sparsest drawing into single elements.
+#
+# A group with fewer than EN_AZ_GRUP places has too few links to have a
+# spacing.  Two such groups are always joined (a lattice of column pairs is
+# one drawing, not a hundred); against a larger group only the larger group's
+# spacing is used, so a stray element or a small detail far from a plan stays
+# apart from it and is listed, and does not change the plan it lies next to.
+#
+# Links of the same length (to within rounding) are decided together, from
+# the groups as they were before any of them was made.  After the last link
+# every gap is looked at again with the final groups on its two sides and is
+# closed when it is no longer a gap for them, until nothing changes.
+#
+# The moment two small groups together reach EN_AZ_GRUP places, the group
+# they would form has a spacing, and the links that were made without a
+# judgement (the new one and those inside the two) are judged by it: one that
+# is more than twice that spacing is a gap after all.  Two details of four
+# elements far from each other are two groups, and the short rows of a wide
+# grid are separated here and joined again by the row rule below.
+#
+#   Rows.  Two groups that are both single rows lying across the gap between
+#   them are kept together.  A row has no link in the direction across
+#   itself, so for two facing rows the comparison above says nothing: they
+#   are the rows of one frame (a hall, a grid with long spans), whose spacing
+#   in that direction is the gap itself.  A group is "a row across the gap"
+#   when it has at least two elements and one line perpendicular to the gap
+#   passes within half the long side of every one of them.
+#
+# Elements drawn on the same point (copies on top of each other) are one
+# place: they are always in the same group and add no link.
+#
+# Nothing in the rule refers to an axis, an origin or the order of the
+# elements, so translation, rotation, mirroring, uniform scaling and
+# reordering cannot change the partition except through rounding.
+#
+# Rounding.  Every length is known to within a few ulp of the largest
+# coordinate.  When the two sides of the comparison differ by less than that
+# bound the link is made (no gap) and the case is listed under ``esikte``
+# (reported as DIKEY_KUME_AYRIMI_BELIRSIZ), whatever the rotation of the
+# drawing.
+#
+# Why 2.  A regular grid with one grid line left out has a bay exactly twice
+# the spacing; 2 is the smallest ratio that never calls such a bay a gap.
+# docs/kume_algoritmasi.md gives the measured sensitivity to the ratio, the
+# quarter and the group size.
+#
+# What the rule cannot see.  Fewer than six places are never split.  Drawings
+# placed closer than twice their typical spacing are one group.  A grid whose
+# rows are short (three to five elements) and more than twice as far apart as
+# the elements of a row, at unequal distances, can be split after its first
+# two rows.  Two blocks of one building on either side of a wide column-free
+# zone look exactly like two plans drawn side by side: the finding says
+# "separate groups", never "separate plans".
 
-def _en_kisa_agac(noktalar):
-    """Minimum spanning tree (Prim, O(n^2) with vector rows) as (length, i, j).
-
-    Ties are broken by the lowest index, so the tree is a function of the
-    (canonically ordered) points alone.
-    """
-    n = len(noktalar)
+def _en_kisa_agac(xy):
+    """Minimum spanning tree (Prim, O(n^2) with vector rows): (lengths, i, j) arrays."""
+    n = len(xy)
     if n < 2:
-        return []
-    xy = np.asarray(noktalar, dtype=float)
+        return np.zeros(0), np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
     uzak = np.full(n, np.inf)
-    ebeveyn = np.full(n, -1, dtype=np.int64)
+    ebeveyn = np.zeros(n, dtype=np.int64)
     disarida = np.ones(n, dtype=bool)
-    kenarlar = []
+    boy = np.empty(n - 1)
+    bas = np.empty(n - 1, dtype=np.int64)
+    son = np.empty(n - 1, dtype=np.int64)
     u = 0
-    for _ in range(n - 1):
+    for adim in range(n - 1):
         disarida[u] = False
         d = np.hypot(xy[:, 0] - xy[u, 0], xy[:, 1] - xy[u, 1])
         yakin = disarida & (d < uzak)
@@ -85,190 +151,679 @@ def _en_kisa_agac(noktalar):
         ebeveyn[yakin] = u
         aday = np.where(disarida, uzak, np.inf)
         u = int(np.argmin(aday))
-        kenarlar.append((float(aday[u]), int(ebeveyn[u]), u))
-    return kenarlar
+        boy[adim], bas[adim], son[adim] = aday[u], ebeveyn[u], u
+    return boy, bas, son
 
 
-def _yayilim(uyeler, noktalar, uzunlar):
-    """Rotation-invariant extent of a group: twice the largest distance from
-    its centroid, plus the largest member (a single element has its own size)."""
-    cx = sum(noktalar[i][0] for i in uyeler) / len(uyeler)
-    cy = sum(noktalar[i][1] for i in uyeler) / len(uyeler)
-    yaricap = max(math.hypot(noktalar[i][0] - cx, noktalar[i][1] - cy) for i in uyeler)
-    return 2.0 * yaricap + max(uzunlar[i] for i in uyeler)
+def _agac_bilesenleri(n, bas, son):
+    """Connected components (index arrays, by smallest index) of a forest on ``n`` nodes."""
+    kok = list(range(n))
+
+    def bul(a):
+        while kok[a] != a:
+            kok[a] = kok[kok[a]]
+            a = kok[a]
+        return a
+
+    for a, b in zip(bas.tolist(), son.tolist()):
+        ka, kb = bul(a), bul(b)
+        if ka != kb:
+            kok[max(ka, kb)] = min(ka, kb)
+    gruplar = {}
+    for a in range(n):
+        gruplar.setdefault(bul(a), []).append(a)
+    return [np.asarray(g, dtype=np.int64) for _, g in sorted(gruplar.items())]
 
 
-def _bilesenler(uyeler, kenarlar):
-    komsu = {i: [] for i in uyeler}
-    for _, a, b in kenarlar:
-        komsu[a].append(b)
-        komsu[b].append(a)
-    gorulen, sonuc = set(), []
-    for baslangic in sorted(uyeler):
-        if baslangic in gorulen:
+def _cap(xy):
+    """Largest distance between two points of the set (its diameter)."""
+    n = len(xy)
+    if n < 2:
+        return 0.0
+    if n > 64:
+        # The diameter is attained on the convex hull (monotone chain).
+        sira = np.lexsort((xy[:, 1], xy[:, 0]))
+        p = xy[sira]
+
+        def zincir(noktalar):
+            yigin = []
+            for q in noktalar:
+                while len(yigin) >= 2:
+                    a, b = yigin[-2], yigin[-1]
+                    if (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0.0:
+                        break
+                    yigin.pop()
+                yigin.append(q)
+            return yigin
+
+        kabuk = zincir(p.tolist()) + zincir(p[::-1].tolist())
+        xy = np.asarray(kabuk, dtype=float)
+    en_cok = 0.0
+    for bas in range(0, len(xy), 512):
+        parca = xy[bas:bas + 512]
+        d = np.hypot(parca[:, None, 0] - xy[None, :, 0], parca[:, None, 1] - xy[None, :, 1])
+        en_cok = max(en_cok, float(d.max()))
+    return en_cok
+
+
+def _yayilim(xy, uzunlar):
+    """Size of a group: its diameter plus its largest member (reported, not decided on)."""
+    return _cap(xy) + float(uzunlar.max())
+
+
+def _karsilikli_siralar(xa, xb, yari_a, yari_b, pay):
+    """Are the two parts single rows lying across the gap between them?
+
+    A part is a row across the direction ``u`` when one line perpendicular to ``u``
+    passes within half the long side of every element (the elements can all touch that
+    line); one oversized element therefore does not turn a whole plan into a row.  The
+    gap direction is taken from every pair of centres that realises the smallest
+    distance (two parallel rows have many); the answer is yes when it is yes for one of
+    them.  A part of one element has no direction and is never a row.
+    """
+    if len(xa) < 2 or len(xb) < 2:
+        return False
+    en_az, ciftler = math.inf, []
+    for bas in range(0, len(xa), 256):
+        parca = xa[bas:bas + 256]
+        d = np.hypot(parca[:, None, 0] - xb[None, :, 0], parca[:, None, 1] - xb[None, :, 1])
+        yerel = float(d.min())
+        if yerel < en_az - 2.0 * pay:
+            ciftler = []
+        if yerel <= en_az + 2.0 * pay:
+            en_az = min(en_az, yerel)
+            ciftler.extend((bas + int(i), int(j), float(d[i, j])) for i, j in np.argwhere(d <= yerel + 2.0 * pay))
+    if not en_az > 0.0:
+        return False
+    denenen = set()
+    for i, j, uzak in ciftler:
+        if uzak > en_az + 2.0 * pay:
             continue
-        yigin, grup = [baslangic], []
-        gorulen.add(baslangic)
-        while yigin:
-            u = yigin.pop()
-            grup.append(u)
-            for v in komsu[u]:
-                if v not in gorulen:
-                    gorulen.add(v)
-                    yigin.append(v)
-        sonuc.append(sorted(grup))
-    return sonuc
+        ux, uy = (xb[j, 0] - xa[i, 0]) / uzak, (xb[j, 1] - xa[i, 1]) / uzak
+        anahtar = (round(ux, 9), round(uy, 9))
+        if anahtar in denenen:
+            continue
+        denenen.add(anahtar)
+        ia = xa[:, 0] * ux + xa[:, 1] * uy
+        ib = xb[:, 0] * ux + xb[:, 1] * uy
+        if (float((ia - yari_a).max() - (ia + yari_a).min()) <= 2.0 * pay
+                and float((ib - yari_b).max() - (ib + yari_b).min()) <= 2.0 * pay):
+            return True
+    return False
+
+
+def _siralari_birlestir(xy, uzunlar, parcalar, pay):
+    """Condition (c): parts joined through pairs of facing rows (connected components)."""
+    p = len(parcalar)
+    yari = 0.5 * uzunlar
+    bas, son = [], []
+    for a in range(p):
+        if len(parcalar[a]) < 2:
+            continue
+        for b in range(a + 1, p):
+            if len(parcalar[b]) >= 2 and _karsilikli_siralar(
+                    xy[parcalar[a]], xy[parcalar[b]], yari[parcalar[a]], yari[parcalar[b]], pay):
+                bas.append(a)
+                son.append(b)
+    if not bas:
+        return parcalar, 0
+    birlesik = _agac_bilesenleri(p, np.asarray(bas), np.asarray(son))
+    return [np.sort(np.concatenate([parcalar[a] for a in grup])) for grup in birlesik], len(bas)
+
+
+def _sayisal_pay(xy, uzunlar):
+    """Bound on the rounding error of a centre distance: a few ulp of the largest coordinate."""
+    buyukluk = max(float(np.abs(xy).max()) if len(xy) else 0.0, float(uzunlar.max()) if len(uzunlar) else 0.0)
+    return _SAYISAL_ULP * math.ulp(max(buyukluk, 1e-300))
+
+
+class _Gruplar:
+    """Groups under construction: places, links and the typical spacing of each."""
+
+    def __init__(self, n):
+        self.kok = list(range(n))
+        self.yer = [1] * n            # distinct places (coincident centres count once)
+        self.bag = [[] for _ in range(n)]
+        self.uye = [[a] for a in range(n)]
+        self.kenar = [[] for _ in range(n)]   # (link index, same place?) of the links made
+        self._aralik = {}
+
+    def bul(self, a):
+        kok = self.kok
+        while kok[a] != a:
+            kok[a] = kok[kok[a]]
+            a = kok[a]
+        return a
+
+    def aralik(self, r):
+        """Typical spacing: the link at rank ceil(ARALIK_CEYREGI * m) of the m links."""
+        deger = self._aralik.get(r)
+        if deger is None:
+            bag = self.bag[r]
+            if not bag:
+                deger = 0.0
+            else:
+                sira = max(0, math.ceil(ARALIK_CEYREGI * len(bag)) - 1)
+                deger = float(np.partition(np.asarray(bag), sira)[sira])
+            self._aralik[r] = deger
+        return deger
+
+    def ayir(self, r):
+        """Back to single elements (to rebuild a small group without some of its links)."""
+        uyeler, kenarlar = self.uye[r], self.kenar[r]
+        for a in uyeler:
+            self.kok[a], self.yer[a], self.bag[a], self.uye[a], self.kenar[a] = a, 1, [], [a], []
+            self._aralik.pop(a, None)
+        return kenarlar
+
+    def birlestir(self, ra, rb, boy, ayni_yer=False, kenar=None):
+        if (self.yer[ra], -ra) < (self.yer[rb], -rb):
+            ra, rb = rb, ra
+        self.kok[rb] = ra
+        self.uye[ra].extend(self.uye[rb])
+        self.uye[rb] = []
+        self.kenar[ra].extend(self.kenar[rb])
+        self.kenar[rb] = []
+        if kenar is not None:
+            self.kenar[ra].append((kenar, ayni_yer))
+        self.yer[ra] = self.yer[ra] + self.yer[rb] - (1 if ayni_yer else 0)
+        self.bag[ra].extend(self.bag[rb])
+        self.bag[rb] = []
+        if not ayni_yer:
+            self.bag[ra].append(boy)
+        self._aralik.pop(ra, None)
+        self._aralik.pop(rb, None)
+        return ra
+
+
+def _bosluk_karari(g, ra, rb, boy, pay):
+    """``(decision, threshold)`` for a link of length ``boy`` between groups ``ra`` and
+    ``rb``: "bag" (joined), "bosluk" (a gap) or "esik" (on the threshold within rounding:
+    joined and reported)."""
+    kucuk_a, kucuk_b = g.yer[ra] < EN_AZ_GRUP, g.yer[rb] < EN_AZ_GRUP
+    if kucuk_a and kucuk_b:
+        return "bag", None
+    if kucuk_a:
+        aralik = g.aralik(rb)
+    elif kucuk_b:
+        aralik = g.aralik(ra)
+    else:
+        aralik = max(g.aralik(ra), g.aralik(rb))
+    esik = BOSLUK_ARALIK_ORANI * aralik
+    hata = (1.0 + BOSLUK_ARALIK_ORANI) * pay
+    if boy - esik > hata:
+        return "bosluk", esik
+    if boy - esik < -hata:
+        return "bag", esik
+    return "esik", esik
+
+
+def kume_ayrimi(noktalar, uzunlar):
+    """Partition element centres into separate drawing groups, with the reasons.
+
+    Returns ``{"kumeler": [sorted index lists, by smallest index], "kararlar": [...],
+    "esikte": [...], "birlesen_sira_cifti": n}``.  ``kararlar`` holds one record per gap
+    that separates two of the groups (its length, the typical spacing and the size of the
+    group on either side, and the ratio of the length to the larger spacing that was
+    used); ``esikte`` one per link whose comparison could not be decided within the
+    rounding error (the link was made; ``ayrilan`` is the smaller side it joined).
+    """
+    n = len(noktalar)
+    bos = {"kumeler": [], "kararlar": [], "esikte": [], "birlesen_sira_cifti": 0}
+    if n == 0:
+        return bos
+    xy = np.asarray(noktalar, dtype=float).reshape(n, 2)
+    uz = np.asarray(uzunlar, dtype=float)
+    pay = _sayisal_pay(xy, uz)
+    # Distances are taken from local coordinates: the bound above is on the stored
+    # coordinates, the subtraction of a common point adds nothing to it.
+    yerel = xy - xy.mean(axis=0)
+    boy, bas, son = _en_kisa_agac(yerel)
+    sira = np.argsort(boy, kind="stable")
+    g = _Gruplar(n)
+    bosluklar, reddedilen, zorunlu, esikte = [], set(), set(), {}
+    hata = (1.0 + BOSLUK_ARALIK_ORANI) * pay
+
+    def isaretle(e, esik, kucuk_uyeler):
+        esikte[e] = {"bosluk": float(boy[e]), "esik": float(esik), "ayrilan": sorted(kucuk_uyeler)}
+
+    def ilk_aralik(ra, rb, e):
+        """Two small groups that together reach EN_AZ_GRUP places: the links made without
+        a judgement (and the new one) against the spacing of the group they would form.
+        Returns the links that are gaps after all and those exactly on the threshold."""
+        boylar = np.asarray(g.bag[ra] + g.bag[rb] + [float(boy[e])])
+        sirasi = max(0, math.ceil(ARALIK_CEYREGI * len(boylar)) - 1)
+        esik = BOSLUK_ARALIK_ORANI * float(np.partition(boylar, sirasi)[sirasi])
+        adaylar = [k for k, ayni in g.kenar[ra] + g.kenar[rb] if not ayni and k in zorunlu] + [e]
+        return ([k for k in adaylar if boy[k] - esik > hata],
+                [k for k in adaylar if abs(boy[k] - esik) <= hata], esik)
+
+    def uygula(e, karar, esik):
+        ra, rb = g.bul(int(bas[e])), g.bul(int(son[e]))
+        if karar == "bosluk":
+            bosluklar.append(e)
+            return
+        if karar == "esik":
+            kucuk = ra if (g.yer[ra], ra) < (g.yer[rb], rb) else rb
+            isaretle(e, esik, g.uye[kucuk])
+        elif esik is None:
+            zorunlu.add(e)
+            if g.yer[ra] + g.yer[rb] >= EN_AZ_GRUP:
+                kes, sinirda, ilk_esik = ilk_aralik(ra, rb, e)
+                if kes:
+                    # Rebuild the two small groups without the links that are gaps.
+                    kenarlar = g.ayir(ra) + g.ayir(rb) + [(e, False)]
+                    for k, ayni in sorted(kenarlar, key=lambda item: (float(boy[item[0]]), item[0])):
+                        if k in kes:
+                            zorunlu.discard(k)
+                            reddedilen.add(k)
+                            bosluklar.append(k)
+                        else:
+                            g.birlestir(g.bul(int(bas[k])), g.bul(int(son[k])), float(boy[k]), ayni_yer=ayni, kenar=k)
+                    return
+                for k in sinirda:
+                    yan = min((g.bul(int(bas[k])), g.bul(int(son[k]))), key=lambda r: (g.yer[r], r))
+                    isaretle(k, ilk_esik, g.uye[yan] if k == e else [int(bas[k])])
+        g.birlestir(ra, rb, float(boy[e]), kenar=e)
+
+    def yeniden(e):
+        ra, rb = g.bul(int(bas[e])), g.bul(int(son[e]))
+        if e in reddedilen and g.yer[ra] < EN_AZ_GRUP and g.yer[rb] < EN_AZ_GRUP:
+            return "bosluk", None         # judged when the two met; nothing new to judge it by
+        return _bosluk_karari(g, ra, rb, float(boy[e]), pay)
+
+    i = 0
+    while i < len(sira):
+        if boy[sira[i]] <= 2.0 * pay:
+            # The same place: one element drawn twice is not a neighbour of itself.
+            e = int(sira[i])
+            g.birlestir(g.bul(int(bas[e])), g.bul(int(son[e])), 0.0, ayni_yer=True, kenar=e)
+            i += 1
+            continue
+        j = i + 1
+        while j < len(sira) and boy[sira[j]] - boy[sira[j - 1]] <= 2.0 * pay:
+            j += 1
+        duzey = [int(e) for e in sira[i:j]]
+        kararlar = [_bosluk_karari(g, g.bul(int(bas[e])), g.bul(int(son[e])), float(boy[e]), pay) for e in duzey]
+        for e, (karar, esik) in zip(duzey, kararlar):
+            if karar == "bag" and esik is None:
+                # Both were small when the level began; they may not be any more.
+                karar, esik = _bosluk_karari(g, g.bul(int(bas[e])), g.bul(int(son[e])), float(boy[e]), pay)
+            uygula(e, karar, esik)
+        i = j
+    degisti = True
+    while degisti:
+        degisti = False
+        for e in sorted(bosluklar, key=lambda k: (float(boy[k]), k)):
+            if g.bul(int(bas[e])) == g.bul(int(son[e])):
+                bosluklar.remove(e)
+                continue
+            karar, esik = yeniden(e)
+            if karar != "bosluk":
+                bosluklar.remove(e)
+                uygula(e, karar, esik)
+                degisti = True
+    kesilen = set(bosluklar)
+    es = {k for r in set(g.bul(a) for a in range(n)) for k, ayni in g.kenar[r] if ayni}
+    tut = np.ones(len(boy), dtype=bool)
+    tut[sorted(kesilen)] = False
+    parcalar = _agac_bilesenleri(n, bas[tut], son[tut])
+    sira_cifti = 0
+    if len(parcalar) > 1:
+        parcalar, sira_cifti = _siralari_birlestir(yerel, uz, parcalar, pay)
+    no = np.empty(n, dtype=np.int64)
+    for k, parca in enumerate(parcalar):
+        no[parca] = k
+    # Places and typical spacing of the final groups, from the links inside them.
+    ic = [[] for _ in parcalar]
+    yer = [len(parca) for parca in parcalar]
+    for e in range(len(boy)):
+        a, b = int(bas[e]), int(son[e])
+        if no[a] == no[b]:
+            if e in es:
+                yer[no[a]] -= 1
+            else:
+                ic[no[a]].append(float(boy[e]))
+
+    def aralik(k):
+        if not ic[k]:
+            return 0.0
+        return sorted(ic[k])[max(0, math.ceil(ARALIK_CEYREGI * len(ic[k])) - 1)]
+
+    kararlar = []
+    for e in sorted(kesilen):
+        a, b = int(bas[e]), int(son[e])
+        if no[a] == no[b]:
+            continue                      # closed again by the row rule
+        buyuk = max((aralik(no[v]) for v in (a, b) if yer[no[v]] >= EN_AZ_GRUP), default=None)
+        if buyuk is None:
+            buyuk = max(aralik(no[a]), aralik(no[b]))
+        kararlar.append({
+            "bosluk": float(boy[e]), "oran": (float(boy[e]) / buyuk) if buyuk > 0.0 else None,
+            "aralik_a": aralik(no[a]), "aralik_b": aralik(no[b]), "yer_a": yer[no[a]], "yer_b": yer[no[b]],
+            "uclar": [a, b],
+        })
+    kararlar.sort(key=lambda k: (-k["bosluk"], k["uclar"]))
+    belirsiz = [{"bosluk": k["bosluk"], "esik": k["esik"], "ayrilan": k["ayrilan"]}
+                for _, k in sorted(esikte.items(), key=lambda item: (-item[1]["bosluk"], item[1]["ayrilan"]))
+                if len({int(no[v]) for v in (int(bas[_]), int(son[_]))}) == 1]
+    return {"kumeler": sorted((sorted(int(v) for v in parca) for parca in parcalar), key=lambda grup: grup[0]),
+            "kararlar": kararlar, "esikte": belirsiz, "birlesen_sira_cifti": sira_cifti}
 
 
 def ayrik_kumeler(noktalar, uzunlar):
-    """Partition element centres into separate drawing groups.
+    """Separate drawing groups of the centres: sorted index lists, by smallest index."""
+    return kume_ayrimi(noktalar, uzunlar)["kumeler"]
 
-    The longest tree edge of a group is cut when its length exceeds both the
-    extent of the smaller side and ``BOSLUK_ARALIK_ORANI`` times the longest
-    spacing left inside the group (so an irregular bay, a corridor or an
-    outlying column of the same building is not a gap); the two sides are
-    then examined the same way.  A group whose
-    longest edge does not qualify is final.  Returns sorted index lists,
-    ordered by their smallest index (deterministic for any input order of
-    equal-length edges because ties are broken by index).
+
+def _acisal_fark(a, b=0.0):
+    return (a - b + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def _tam_eslesme(komsular, n):
+    """Perfect matching of a bipartite graph (augmenting paths), or None.
+
+    ``komsular[i]``: partners allowed for left node ``i``, best first.  Returns the partner
+    of every left node.  With well-separated centres every list has one entry and the
+    answer is immediate; the search only matters where centres coincide within tolerance.
     """
-    n = len(noktalar)
-    if n == 0:
-        return []
-    if n == 1:
-        return [[0]]
-    agac = _en_kisa_agac(noktalar)
-
-    kesin, bekleyen = [], [(list(range(n)), agac)]
-    while bekleyen:
-        uyeler, kenarlar = bekleyen.pop()
-        if len(uyeler) < 2 or not kenarlar:
-            kesin.append(sorted(uyeler))
-            continue
-        en_uzun = max(kenarlar, key=lambda k: (k[0], -min(k[1], k[2]), -max(k[1], k[2])))
-        kalan = [k for k in kenarlar if k is not en_uzun]
-        yanlar = _bilesenler(uyeler, kalan)
-        if len(yanlar) != 2:
-            kesin.append(sorted(uyeler))
-            continue
-        kucuk_yayilim = min(_yayilim(yan, noktalar, uzunlar) for yan in yanlar)
-        ic_aralik = max((k[0] for k in kalan), default=None)
-        if (ic_aralik is not None and en_uzun[0] > kucuk_yayilim
-                and en_uzun[0] > BOSLUK_ARALIK_ORANI * ic_aralik):
-            for yan in yanlar:
-                kume = set(yan)
-                bekleyen.append((yan, [k for k in kalan if k[1] in kume]))
-        else:
-            kesin.append(sorted(uyeler))
-    return sorted(kesin, key=lambda grup: grup[0])
-
-
-def _yaricap_profili(uyeler, noktalar):
-    cx = sum(noktalar[i][0] for i in uyeler) / len(uyeler)
-    cy = sum(noktalar[i][1] for i in uyeler) / len(uyeler)
-    return sorted(math.hypot(noktalar[i][0] - cx, noktalar[i][1] - cy) for i in uyeler)
+    sahibi = [-1] * n
+    for baslangic in range(n):
+        # Iterative depth-first search for an augmenting path from ``baslangic``.
+        gorulen = set()
+        yol = [(baslangic, iter(komsular[baslangic]))]
+        secim = {}
+        bulundu = False
+        while yol and not bulundu:
+            i, adaylar = yol[-1]
+            for q in adaylar:
+                if q in gorulen:
+                    continue
+                gorulen.add(q)
+                secim[i] = q
+                if sahibi[q] < 0:
+                    bulundu = True
+                else:
+                    yol.append((sahibi[q], iter(komsular[sahibi[q]])))
+                break
+            else:
+                yol.pop()
+        if not bulundu:
+            return None
+        for i, _ in yol:
+            sahibi[secim[i]] = i
+    es = [-1] * n
+    for q, i in enumerate(sahibi):
+        es[i] = q
+    return es
 
 
-def _ikili_profil(uyeler, noktalar):
-    return sorted(math.hypot(noktalar[a][0] - noktalar[b][0], noktalar[a][1] - noktalar[b][1])
-                  for k, a in enumerate(uyeler) for b in uyeler[k + 1:])
+def _yakin_komsular(tx, ty, b0, hucre, yaricap, sira):
+    """For every moved centre the centres of B within ``yaricap``, nearest first; None as
+    soon as one has none (``sira``: the order in which the centres are examined)."""
+    komsular = [None] * len(tx)
+    for i in sira:
+        hx, hy = math.floor(tx[i] / yaricap), math.floor(ty[i] / yaricap)
+        yakin = []
+        for ex in (hx - 1, hx, hx + 1):
+            for ey in (hy - 1, hy, hy + 1):
+                for q in hucre.get((ex, ey), ()):
+                    uzak = math.hypot(b0[q][0] - tx[i], b0[q][1] - ty[i])
+                    if uzak <= yaricap:
+                        yakin.append((uzak, q))
+        if not yakin:
+            return None
+        yakin.sort()
+        komsular[i] = [q for _, q in yakin]
+    return komsular
 
 
-def _orantili(ilk, ikinci):
-    """Scale s with ``ikinci == s * ilk`` element by element, or None."""
-    toplam = sum(ilk)
-    if len(ilk) != len(ikinci) or not toplam > 0 or not all(map(math.isfinite, ilk + ikinci)):
+def kume_kaydi(ilk, ikinci, noktalar):
+    """Similarity that lays group ``ilk`` on group ``ikinci`` centre on centre, or None.
+
+    The transformation is fixed by two pairs of points: centroid on centroid, and the
+    centre of ``ilk`` farthest from its centroid on a centre of ``ikinci`` at the
+    matching distance (every such centre is tried, with and without mirroring).  The
+    scale is the ratio of the RMS radii.  A candidate is accepted only when every centre
+    of ``ilk`` then has a partner of its own in ``ikinci`` (a one-to-one assignment)
+    and, after the rotation is refitted to that assignment by least squares, no centre
+    is farther from its partner than ``BENZERLIK_TOLERANSI`` times the RMS radius of
+    ``ikinci``.  Among the accepted candidates the one without mirroring and with the
+    smallest rotation is reported.
+
+    Returns ``{"olcek", "donme", "aynali", "en_buyuk_sapma", "sapma_orani", "eslesme"}``.
+    """
+    n = len(ilk)
+    if n != len(ikinci) or n < 2:
         return None
-    s = sum(ikinci) / toplam
-    if not (s > 0 and math.isfinite(s)):
+    a = np.asarray([noktalar[i] for i in ilk], dtype=float)
+    b = np.asarray([noktalar[i] for i in ikinci], dtype=float)
+    if not (np.isfinite(a).all() and np.isfinite(b).all()):
         return None
-    sinir = BENZERLIK_TOLERANSI * s * max(ilk)
-    if all(abs(b - s * a) <= sinir for a, b in zip(ilk, ikinci)):
-        return s
-    return None
+    a0, b0 = a - a.mean(axis=0), b - b.mean(axis=0)
+    ra2, rb2 = float((a0 * a0).sum()), float((b0 * b0).sum())
+    if not (ra2 > 0.0 and rb2 > 0.0):
+        return None
+    s = math.sqrt(rb2 / ra2)
+    olcu = math.sqrt(rb2 / n)                       # RMS radius of the second group
+    esik = BENZERLIK_TOLERANSI * olcu
+    pay = _SAYISAL_ULP * math.ulp(max(float(np.abs(a).max()), float(np.abs(b).max()), 1e-300))
+    arama = 4.0 * esik + pay                        # the first fit goes through one centre only
+    ra, rb = np.hypot(a0[:, 0], a0[:, 1]), np.hypot(b0[:, 0], b0[:, 1])
+    capa = int(np.argmax(ra))
+    if not ra[capa] > 0.0:
+        return None
+    b_liste = b0.tolist()
+
+    def hucreler(yaricap):
+        tablo = {}
+        for q, (x, y) in enumerate(b_liste):
+            tablo.setdefault((math.floor(x / yaricap), math.floor(y / yaricap)), []).append(q)
+        return tablo
+
+    kaba, ince_tablo = hucreler(arama), None
+    sira = np.argsort(-ra, kind="stable").tolist()      # far centres tell a wrong rotation first
+    adaylar = []
+    for j in np.nonzero(np.abs(rb - s * ra[capa]) <= arama)[0].tolist():
+        for aynali in (False, True):
+            ay = -a0[capa, 1] if aynali else a0[capa, 1]
+            aci = _acisal_fark(math.atan2(b0[j, 1], b0[j, 0]) - math.atan2(ay, a0[capa, 0]))
+            adaylar.append((aynali, abs(aci), aci < 0.0, j, aci))
+    adaylar.sort()
+    aci_payi = 4.0 * BENZERLIK_TOLERANSI                # rotations this close are the same answer
+    en_iyi = None
+    for aynali, _, _, j, aci in adaylar:
+        if en_iyi is not None and (aynali, abs(aci) - aci_payi) > (en_iyi["aynali"], abs(en_iyi["aci"])):
+            break                                       # nothing better can follow
+        ax, ay = a0[:, 0], (-a0[:, 1] if aynali else a0[:, 1])
+        c, d = math.cos(aci), math.sin(aci)
+        tx, ty = s * (c * ax - d * ay), s * (d * ax + c * ay)
+        komsular = _yakin_komsular(tx.tolist(), ty.tolist(), b_liste, kaba, arama, sira)
+        if komsular is None:
+            continue
+        es = _tam_eslesme(komsular, n)
+        if es is None:
+            continue
+        # Rotation refitted to this assignment (least squares), then every centre again.
+        bx, by = b0[es, 0], b0[es, 1]
+        ince = _acisal_fark(math.atan2(float((ax * by - ay * bx).sum()), float((ax * bx + ay * by).sum())))
+        c, d = math.cos(ince), math.sin(ince)
+        tx, ty = s * (c * ax - d * ay), s * (d * ax + c * ay)
+        if ince_tablo is None:
+            ince_tablo = hucreler(esik + pay)
+        komsular = _yakin_komsular(tx.tolist(), ty.tolist(), b_liste, ince_tablo, esik + pay, sira)
+        if komsular is None:
+            continue
+        es = _tam_eslesme(komsular, n)
+        if es is None:
+            continue
+        sapma = float(np.hypot(tx - b0[es, 0], ty - b0[es, 1]).max())
+        anahtar = (aynali, abs(ince), ince < 0.0, sapma)
+        if en_iyi is None or anahtar < en_iyi["anahtar"]:
+            en_iyi = {"anahtar": anahtar, "aynali": aynali, "aci": ince, "sapma": sapma, "es": es}
+    if en_iyi is None:
+        return None
+    return {"olcek": s, "donme": math.degrees(en_iyi["aci"]), "aynali": bool(en_iyi["aynali"]),
+            "en_buyuk_sapma": en_iyi["sapma"], "sapma_orani": en_iyi["sapma"] / olcu,
+            "eslesme": [(ilk[i], ikinci[en_iyi["es"][i]]) for i in range(n)]}
 
 
-def kume_iliskisi(ilk, ikinci, noktalar, kisalar, uzunlar):
-    """Relation between two groups of equal size, or None.
+def kume_iliski_kaydi(ilk, ikinci, noktalar, kisalar, uzunlar):
+    """Relation between two groups of equal size as a record, or None.
 
-    ``("DUZEN_TEKRARI", 1.0)``: the centres form the same figure at the same
-    size (two plans of one building; sections may differ floor by floor).
-    ``("OLCEKLI_KOPYA", s)``: the centres form the same figure at scale ``s``
-    and every section is scaled by the same ``s`` (a plan and its detail).
-    The figure is compared through distances only, so rotation, mirroring and
-    translation do not matter.  Centres scaled without the sections, or the
-    reverse, are not a copy and give None.
+    ``DUZEN_TEKRARI``: the centres of one group lie on the centres of the other at the
+    same size (two plans of one building; sections may differ floor by floor, and
+    ``farkli_kesit_adedi`` says how many do).  ``OLCEKLI_KOPYA``: the centres lie on each
+    other at scale ``s`` AND every element's own section is scaled by the same ``s`` (a
+    plan and its detail).  Centres scaled without the sections are not a copy.  An
+    element whose section is not measured (None) cannot confirm a scaled copy.
     """
     if len(ilk) != len(ikinci) or len(ilk) < EN_AZ_KUME_UYESI:
         return None
-    s = _orantili(_yaricap_profili(ilk, noktalar), _yaricap_profili(ikinci, noktalar))
-    if s is None:
+    kayit = kume_kaydi(ilk, ikinci, noktalar)
+    if kayit is None:
         return None
-    if len(ilk) <= IKILI_UZAKLIK_SINIRI:
-        s_ikili = _orantili(_ikili_profil(ilk, noktalar), _ikili_profil(ikinci, noktalar))
-        if s_ikili is None or abs(s_ikili - s) > BENZERLIK_TOLERANSI * s:
-            return None
-    if abs(s - 1.0) <= OLCEK_AYNI_TOLERANSI:
-        return ("DUZEN_TEKRARI", 1.0)
-    kenar_ilk = sorted(kisalar[i] for i in ilk) + sorted(uzunlar[i] for i in ilk)
-    kenar_ikinci = sorted(kisalar[i] for i in ikinci) + sorted(uzunlar[i] for i in ikinci)
-    s_kenar = _orantili(kenar_ilk, kenar_ikinci)
-    if s_kenar is None or abs(s_kenar - s) > BENZERLIK_TOLERANSI * s:
+    s = kayit["olcek"]
+    ayni_olcek = abs(s - 1.0) <= OLCEK_AYNI_TOLERANSI
+    carpan = 1.0 if ayni_olcek else s
+    farkli = olculmeyen = 0
+    for i, j in kayit["eslesme"]:
+        if None in (kisalar[i], uzunlar[i], kisalar[j], uzunlar[j]):
+            olculmeyen += 1
+        elif not (abs(kisalar[j] - carpan * kisalar[i]) <= BENZERLIK_TOLERANSI * carpan * kisalar[i]
+                  and abs(uzunlar[j] - carpan * uzunlar[i]) <= BENZERLIK_TOLERANSI * carpan * uzunlar[i]):
+            farkli += 1
+    if not ayni_olcek and (farkli or olculmeyen):
         return None
-    return ("OLCEKLI_KOPYA", s)
+    return {"tur": "DUZEN_TEKRARI" if ayni_olcek else "OLCEKLI_KOPYA",
+            "olcek_b_bolu_a": 1.0 if ayni_olcek else s, "olculen_olcek": s,
+            "donme_derece": kayit["donme"], "aynali": kayit["aynali"],
+            "en_buyuk_sapma": kayit["en_buyuk_sapma"], "sapma_orani": kayit["sapma_orani"],
+            "farkli_kesit_adedi": farkli, "kesiti_olculmeyen_adedi": olculmeyen}
+
+
+def kume_iliskisi(ilk, ikinci, noktalar, kisalar, uzunlar):
+    """``("DUZEN_TEKRARI", 1.0)``, ``("OLCEKLI_KOPYA", s)`` or None (see kume_iliski_kaydi)."""
+    kayit = kume_iliski_kaydi(ilk, ikinci, noktalar, kisalar, uzunlar)
+    return None if kayit is None else (kayit["tur"], kayit["olcek_b_bolu_a"])
+
+
+def _merkezli(eleman):
+    """``(x, y, short, long)`` of an element with a finite centre; the sides are None when
+    the section is not measured."""
+    merkez = eleman.get("merkez")
+    try:
+        x, y = float(merkez[0]), float(merkez[1])
+    except (TypeError, ValueError, IndexError):
+        return None
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return None
+    try:
+        kisa, uzun = float(eleman.get("kisa_kenar")), float(eleman.get("uzun_kenar"))
+    except (TypeError, ValueError):
+        return x, y, None, None
+    if not (math.isfinite(kisa) and math.isfinite(uzun) and 0 < kisa <= uzun):
+        return x, y, None, None
+    return x, y, kisa, uzun
 
 
 def _olculebilir(eleman):
-    merkez = eleman.get("merkez")
-    kisa, uzun = eleman.get("kisa_kenar"), eleman.get("uzun_kenar")
-    try:
-        x, y = float(merkez[0]), float(merkez[1])
-        kisa, uzun = float(kisa), float(uzun)
-    except (TypeError, ValueError, IndexError):
-        return None
-    if not all(map(math.isfinite, (x, y, kisa, uzun))) or not 0 < kisa <= uzun:
-        return None
-    return x, y, kisa, uzun
+    kayit = _merkezli(eleman)
+    return None if kayit is None or kayit[2] is None else kayit
+
+
+def _tekrar_siniflari(adet, iliskiler):
+    """Groups that repeat one another at the same scale, as classes (connected through
+    DUZEN_TEKRARI relations): ten copies of a plan are one class, not forty-five pairs.
+    Each class: group numbers, whether any relation needed a mirror image or a rotation,
+    and the largest residual among its relations."""
+    kok = list(range(adet + 1))
+
+    def bul(a):
+        while kok[a] != a:
+            kok[a] = kok[kok[a]]
+            a = kok[a]
+        return a
+
+    tekrar = [r for r in iliskiler if r["tur"] == "DUZEN_TEKRARI"]
+    for r in tekrar:
+        a, b = bul(r["kume_a"]), bul(r["kume_b"])
+        if a != b:
+            kok[max(a, b)] = min(a, b)
+    siniflar = {}
+    for r in tekrar:
+        sinif = siniflar.setdefault(bul(r["kume_a"]), {"kumeler": set(), "aynali": False, "donmus": False,
+                                                       "en_buyuk_sapma_orani": 0.0, "farkli_kesit_adedi": 0})
+        sinif["kumeler"].update((r["kume_a"], r["kume_b"]))
+        sinif["aynali"] = sinif["aynali"] or bool(r["aynali"])
+        sinif["donmus"] = sinif["donmus"] or abs(r["donme_derece"]) > 1e-6
+        sinif["en_buyuk_sapma_orani"] = max(sinif["en_buyuk_sapma_orani"], r["sapma_orani"])
+        sinif["farkli_kesit_adedi"] = max(sinif["farkli_kesit_adedi"], r.get("farkli_kesit_adedi") or 0)
+    return [{**sinif, "kumeler": sorted(sinif["kumeler"])} for _, sinif in sorted(siniflar.items())]
 
 
 def dikey_kume_denetimi(dikey_elemanlar):
     """Groups of the vertical elements and the relations between them.
 
-    Returns ``{"kumeler": [...], "iliskiler": [...]}``; ``kumeler`` is empty
-    when everything forms one group.  Elements without a verified section are
-    left out (their size cannot take part in a scale comparison).
+    Returns ``{"kumeler": [...], "iliskiler": [...], "tekrar_siniflari": [...], "esikte": [...],
+    "kararlar": [...], "olcutler": {...}}``; ``kumeler`` is empty when everything forms one group.  Every
+    element with a finite centre takes part (an element whose section is not measured
+    counts with size zero and cannot confirm a scaled copy).
     """
-    kayit = [(e, _olculebilir(e)) for e in dikey_elemanlar]
+    kayit = [(e, _merkezli(e)) for e in dikey_elemanlar]
     kayit = [(e, o) for e, o in kayit if o is not None]
     # Canonical order: the answer must not depend on the order of the list.
-    kayit.sort(key=lambda item: (item[1], str(item[0].get("handle") or "")))
+    kayit.sort(key=lambda item: (item[1][0], item[1][1], item[1][2] or 0.0, item[1][3] or 0.0,
+                                 str(item[0].get("handle") or "")))
     noktalar = [(o[0], o[1]) for _, o in kayit]
     kisalar = [o[2] for _, o in kayit]
     uzunlar = [o[3] for _, o in kayit]
-    gruplar = ayrik_kumeler(noktalar, uzunlar)
+    olcutler = {"bosluk_aralik_orani": BOSLUK_ARALIK_ORANI, "aralik_ceyregi": ARALIK_CEYREGI,
+                "en_az_grup": EN_AZ_GRUP,
+                "benzerlik_toleransi": BENZERLIK_TOLERANSI, "olcek_ayni_toleransi": OLCEK_AYNI_TOLERANSI}
+    bos = {"kumeler": [], "iliskiler": [], "tekrar_siniflari": [], "esikte": [], "kararlar": [],
+           "olcutler": olcutler}
+    if not kayit:
+        return bos
+    ayrim = kume_ayrimi(noktalar, [u or 0.0 for u in uzunlar])
+    gruplar = ayrim["kumeler"]
+    xy = np.asarray(noktalar, dtype=float)
+    uz = np.asarray([u or 0.0 for u in uzunlar], dtype=float)
+
+    def handlelar(grup):
+        return [str(kayit[i][0].get("handle") or "") for i in grup]
+
+    esikte = [{
+        "eleman_adedi": len(b["ayrilan"]), "bosluk": b["bosluk"], "esik": b["esik"],
+        "konum": [float(xy[b["ayrilan"], 0].mean()), float(xy[b["ayrilan"], 1].mean())],
+        "handlelar": handlelar(b["ayrilan"]),
+    } for b in ayrim["esikte"]]
+    kararlar = [{**{k: v for k, v in karar.items() if k != "uclar"},
+                 "uc_handlelari": handlelar(karar["uclar"])} for karar in ayrim["kararlar"]]
     if len(gruplar) < 2:
-        return {"kumeler": [], "iliskiler": []}
+        return {**bos, "esikte": esikte}
     kumeler = []
     for sira, grup in enumerate(gruplar, 1):
-        cx = sum(noktalar[i][0] for i in grup) / len(grup)
-        cy = sum(noktalar[i][1] for i in grup) / len(grup)
+        olculen_kisa = [kisalar[i] for i in grup if kisalar[i] is not None]
+        olculen_uzun = [uzunlar[i] for i in grup if uzunlar[i] is not None]
         kumeler.append({
             "kume": sira,
             "eleman_adedi": len(grup),
-            "agirlik_merkezi": [cx, cy],
-            "yayilim": _yayilim(grup, noktalar, uzunlar),
-            "ortanca_kisa_kenar": median(kisalar[i] for i in grup),
-            "ortanca_uzun_kenar": median(uzunlar[i] for i in grup),
-            "handlelar": [str(kayit[i][0].get("handle") or "") for i in grup],
+            "agirlik_merkezi": [float(xy[grup, 0].mean()), float(xy[grup, 1].mean())],
+            "yayilim": _yayilim(xy[grup], uz[grup]),
+            "ortanca_kisa_kenar": median(olculen_kisa) if olculen_kisa else None,
+            "ortanca_uzun_kenar": median(olculen_uzun) if olculen_uzun else None,
+            "kesiti_olculmeyen_adedi": len(grup) - len(olculen_kisa),
+            "handlelar": handlelar(grup),
         })
     iliskiler = []
     for a in range(len(gruplar)):
         for b in range(a + 1, len(gruplar)):
-            iliski = kume_iliskisi(gruplar[a], gruplar[b], noktalar, kisalar, uzunlar)
+            iliski = kume_iliski_kaydi(gruplar[a], gruplar[b], noktalar, kisalar, uzunlar)
             if iliski is not None:
-                iliskiler.append({"kume_a": a + 1, "kume_b": b + 1, "tur": iliski[0],
-                                  "olcek_b_bolu_a": iliski[1]})
-    return {"kumeler": kumeler, "iliskiler": iliskiler}
+                iliskiler.append({"kume_a": a + 1, "kume_b": b + 1, **iliski})
+    return {"kumeler": kumeler, "iliskiler": iliskiler, "tekrar_siniflari": _tekrar_siniflari(len(gruplar), iliskiler),
+            "esikte": esikte, "kararlar": kararlar, "olcutler": olcutler}
 
 
 # --------------------------------------------------------------------------

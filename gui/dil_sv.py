@@ -19,6 +19,18 @@ SV = {
         "Värde",
     "Vertical outlines overlap in plan":
         "Vertikala konturer överlappar i plan",
+    "Vertical elements form separate groups":
+        "Vertikala element bildar skilda grupper",
+    "Group is a scaled copy of another":
+        "Grupp är en skalad kopia av en annan",
+    "Same element layout repeated":
+        "Samma elementuppställning upprepas",
+    "Group separation on the threshold":
+        "Gruppseparation på tröskeln",
+    "Section label differs from drawn section":
+        "Tvärsnittsetiketten avviker från ritat tvärsnitt",
+    "Section labels differ by a common factor":
+        "Tvärsnittsetiketter avviker med en gemensam faktor",
     "Vertical-element count is an interval":
         "Antalet vertikala element är ett intervall",
     "overlapping outlines: {0} to {1} separate elements":

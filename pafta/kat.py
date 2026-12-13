@@ -2111,25 +2111,47 @@ class KatPaftasi:
                 detay={"kumeler": [{k: v for k, v in item.items() if k != "handlelar"} | {
                     "ornek_handlelar": item["handlelar"][:5]} for item in kume["kumeler"]]},
             ))
+        for sinif in kume["tekrar_siniflari"]:
+            ilk = kume["kumeler"][sinif["kumeler"][0] - 1]
+            rapor.bulgular.append(Bulgu(
+                "DIKEY_KUME_DUZEN_TEKRARI", "UYARI",
+                _mf("Aynı eleman düzeni {0} kümede aynı ölçekte tekrarlanıyor (kümeler: {1}; küme başına {2} eleman). "
+                    "Ayrı çizilmiş kat planları, aynı planın kopyaları ya da tek yapının eş blokları olabilir. "
+                    "Eleman silinmedi; bütün kümeler sayıma dahildir.",
+                    len(sinif["kumeler"]), ", ".join(str(k) for k in sinif["kumeler"]), ilk["eleman_adedi"]),
+                konum=tuple(ilk["agirlik_merkezi"]), detay=dict(sinif),
+            ))
+        # A scaled copy is reported once per pair of classes (a class: the groups that
+        # repeat one another, or a single group).
+        sinif_no = {k: i for i, sinif in enumerate(kume["tekrar_siniflari"]) for k in sinif["kumeler"]}
+        gorulen = set()
         for iliski in kume["iliskiler"]:
+            if iliski["tur"] != "OLCEKLI_KOPYA":
+                continue
+            anahtar = (sinif_no.get(iliski["kume_a"], -iliski["kume_a"]), sinif_no.get(iliski["kume_b"], -iliski["kume_b"]))
+            if anahtar in gorulen:
+                continue
+            gorulen.add(anahtar)
             hedef = kume["kumeler"][iliski["kume_b"] - 1]
-            if iliski["tur"] == "OLCEKLI_KOPYA":
-                rapor.bulgular.append(Bulgu(
-                    "DIKEY_KUME_OLCEKLI_KOPYA", "UYARI",
-                    _mf("Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): "
-                        "bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; "
-                        "iki küme de sayıma dahildir.",
-                        iliski["kume_a"], iliski["kume_b"], f"{iliski['olcek_b_bolu_a']:.4g}"),
-                    konum=tuple(hedef["agirlik_merkezi"]), detay=dict(iliski),
-                ))
-            else:
-                rapor.bulgular.append(Bulgu(
-                    "DIKEY_KUME_DUZEN_TEKRARI", "UYARI",
-                    _mf("Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı "
-                        "ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.",
-                        iliski["kume_a"], iliski["kume_b"]),
-                    konum=tuple(hedef["agirlik_merkezi"]), detay=dict(iliski),
-                ))
+            rapor.bulgular.append(Bulgu(
+                "DIKEY_KUME_OLCEKLI_KOPYA", "UYARI",
+                _mf("Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): "
+                    "bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; "
+                    "iki küme de sayıma dahildir.",
+                    iliski["kume_a"], iliski["kume_b"], f"{iliski['olcek_b_bolu_a']:.4g}"),
+                konum=tuple(hedef["agirlik_merkezi"]), detay=dict(iliski),
+            ))
+        for belirsiz in kume["esikte"]:
+            rapor.bulgular.append(Bulgu(
+                "DIKEY_KUME_AYRIMI_BELIRSIZ", "UYARI",
+                _mf("{0} düşey elemanı öbürlerinden ayıran boşluk ayrım eşiğinin tam üstünde (boşluk {1}, eşik {2} "
+                    "çizim birimi): sayısal hata payı içinde karar verilemedi. Elemanlar aynı kümede bırakıldı.",
+                    belirsiz["eleman_adedi"], f"{belirsiz['bosluk']:.6g}", f"{belirsiz['esik']:.6g}"),
+                konum=tuple(belirsiz["konum"]),
+                handle=belirsiz["handlelar"][0] if belirsiz["handlelar"] else "",
+                detay={k: v for k, v in belirsiz.items() if k != "handlelar"} | {
+                    "ornek_handlelar": belirsiz["handlelar"][:5]},
+            ))
 
         # Section labels are read from the source drawing (its handles are the
         # ones a user can look up); only model-space TEXT/MTEXT is read.

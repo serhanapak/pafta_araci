@@ -136,6 +136,18 @@ TR = {
         "Değer",
     "Vertical outlines overlap in plan":
         "Düşey konturlar planda üst üste biniyor",
+    "Vertical elements form separate groups":
+        "Düşey elemanlar ayrı kümelerde",
+    "Group is a scaled copy of another":
+        "Küme başka bir kümenin ölçekli kopyası",
+    "Same element layout repeated":
+        "Aynı eleman düzeni tekrarlanıyor",
+    "Group separation on the threshold":
+        "Küme ayrımı eşik üstünde, belirsiz",
+    "Section label differs from drawn section":
+        "Kesit etiketi çizilen kesitle uyuşmuyor",
+    "Section labels differ by a common factor":
+        "Kesit etiketleri ortak bir çarpanla ayrılıyor",
     "Vertical-element count is an interval":
         "Düşey eleman sayımı bir aralıktır",
     "overlapping outlines: {0} to {1} separate elements":

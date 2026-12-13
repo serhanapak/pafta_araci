@@ -19,6 +19,18 @@ DE = {
         "Wert",
     "Vertical outlines overlap in plan":
         "Vertikale Umrisse überlappen sich im Grundriss",
+    "Vertical elements form separate groups":
+        "Vertikale Bauteile bilden getrennte Gruppen",
+    "Group is a scaled copy of another":
+        "Gruppe ist eine skalierte Kopie einer anderen",
+    "Same element layout repeated":
+        "Dieselbe Bauteilanordnung wiederholt",
+    "Group separation on the threshold":
+        "Gruppentrennung auf der Schwelle",
+    "Section label differs from drawn section":
+        "Querschnittsbeschriftung weicht vom gezeichneten Querschnitt ab",
+    "Section labels differ by a common factor":
+        "Querschnittsbeschriftungen weichen um einen gemeinsamen Faktor ab",
     "Vertical-element count is an interval":
         "Anzahl der vertikalen Bauteile ist ein Intervall",
     "overlapping outlines: {0} to {1} separate elements":

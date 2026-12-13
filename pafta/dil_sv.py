@@ -914,8 +914,10 @@ SV = {
         "De vertikala elementen bildar {0} åtskilda ritningsgrupper (antal element: {1}). Räkningen omfattar alla grupper; om en enda planritning förväntas, välj ett område och analysera igen.",
     "Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
         "Grupp {0} och grupp {1} visar samma elementuppställning i olika skala (skalförhållande {2}): möjligen en plan och dess förstorade eller förminskade kopia. Inget element togs bort; båda grupperna räknas.",
-    "Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
-        "Grupp {0} och grupp {1} upprepar samma elementuppställning i samma skala: möjligen två planritningar eller en kopia av samma plan. Inget element togs bort; båda grupperna räknas.",
+    "Aynı eleman düzeni {0} kümede aynı ölçekte tekrarlanıyor (kümeler: {1}; küme başına {2} eleman). Ayrı çizilmiş kat planları, aynı planın kopyaları ya da tek yapının eş blokları olabilir. Eleman silinmedi; bütün kümeler sayıma dahildir.":
+        "Samma elementuppställning upprepas i samma skala i {0} grupper (grupper: {1}; {2} element vardera). Det kan vara separat ritade planritningar, kopior av samma plan eller likadana block i en och samma byggnad. Inget element togs bort; alla grupper räknas.",
+    "{0} düşey elemanı öbürlerinden ayıran boşluk ayrım eşiğinin tam üstünde (boşluk {1}, eşik {2} çizim birimi): sayısal hata payı içinde karar verilemedi. Elemanlar aynı kümede bırakıldı.":
+        "Avståndet som skiljer {0} vertikala element från de övriga ligger exakt på separationströskeln (avstånd {1}, tröskel {2} ritningsenheter): det gick inte att avgöra inom avrundningsfelet. Elementen lämnades i samma grupp.",
     "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
         "Tvärsnittsetiketten \"{0}\" ({1}/{2}) stämmer inte med sidförhållandet hos det ritade tvärsnittet ({3}). Etiketten är kopplad till elementet genom närhet; geometrin ändrades inte.",
     "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":

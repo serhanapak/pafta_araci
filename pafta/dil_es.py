@@ -914,8 +914,10 @@ ES = {
         "Los elementos verticales forman {0} grupos de dibujo separados (número de elementos: {1}). El recuento abarca todos los grupos; si se espera una sola planta, seleccione una región y analice de nuevo.",
     "Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
         "El grupo {0} y el grupo {1} muestran la misma disposición de elementos a escalas distintas (relación de escala {2}): quizá una planta y su copia ampliada o reducida. No se eliminó ningún elemento; ambos grupos se cuentan.",
-    "Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
-        "El grupo {0} y el grupo {1} repiten la misma disposición de elementos a la misma escala: quizá dos plantas o una copia de la misma planta. No se eliminó ningún elemento; ambos grupos se cuentan.",
+    "Aynı eleman düzeni {0} kümede aynı ölçekte tekrarlanıyor (kümeler: {1}; küme başına {2} eleman). Ayrı çizilmiş kat planları, aynı planın kopyaları ya da tek yapının eş blokları olabilir. Eleman silinmedi; bütün kümeler sayıma dahildir.":
+        "La misma disposición de elementos se repite a la misma escala en {0} grupos (grupos: {1}; {2} elementos cada uno). Pueden ser plantas dibujadas por separado, copias de una misma planta o bloques iguales de un mismo edificio. No se eliminó ningún elemento; todos los grupos se cuentan.",
+    "{0} düşey elemanı öbürlerinden ayıran boşluk ayrım eşiğinin tam üstünde (boşluk {1}, eşik {2} çizim birimi): sayısal hata payı içinde karar verilemedi. Elemanlar aynı kümede bırakıldı.":
+        "El hueco que separa {0} elementos verticales de los demás está exactamente en el umbral de separación (hueco {1}, umbral {2} unidades de dibujo): no se pudo decidir dentro del error de redondeo. Los elementos quedaron en el mismo grupo.",
     "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
         "La etiqueta de sección \"{0}\" ({1}/{2}) no concuerda con la relación de lados de la sección dibujada ({3}). La etiqueta se asocia al elemento por proximidad; la geometría no se modificó.",
     "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
