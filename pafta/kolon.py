@@ -169,25 +169,6 @@ def poligon_alani(pts):
     return abs(a2) / 2.0
 
 
-def kolon_cakisik_mi(k1: KolonBilgi, k2: KolonBilgi, tol_mesafe: float) -> bool:
-    dist_m = math.dist(k1.merkez, k2.merkez)
-    if dist_m > tol_mesafe:
-        return False
-
-    if k1.alan > 0 and k2.alan > 0:
-        fark_alan = abs(k1.alan - k2.alan)
-        maks_alan = max(k1.alan, k2.alan)
-        if fark_alan / maks_alan > 0.05:
-            return False
-
-    w1, h1 = k1.kutu[2] - k1.kutu[0], k1.kutu[3] - k1.kutu[1]
-    w2, h2 = k2.kutu[2] - k2.kutu[0], k2.kutu[3] - k2.kutu[1]
-    if abs(w1 - w2) > tol_mesafe * 2 or abs(h1 - h2) > tol_mesafe * 2:
-        return False
-
-    return True
-
-
 _SONLU_DEGIL = ("SONLU_DEGIL",)
 
 
