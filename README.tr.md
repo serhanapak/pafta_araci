@@ -36,10 +36,21 @@ Güncel beta sürümünün test, CI ve gerçek pafta tutarlılık sonuçları
 [CHANGELOG](CHANGELOG.md) ve [sürüm notlarında](docs/github_release_v0.2.2-beta.1.md) yazılıdır.
 Sentetik test sayıları doğruluk ölçüsü değildir.
 
-H01: düzeltilmiş GT ile dikey **38/38**, sınıf **38/38**; kiriş ham TP/FP/FN **53/24/1**,
-çıktılar görüldükten sonraki insan incelemesiyle **77/0/1**. Bu sonradan inceleme kaçanları eksiksiz ölçmez.
-P047: dikey **25/25**, sınıf **25/25**, kiriş **38/0/0**; düzeltmelerde kullanıldığı için holdout değildir.
-Bu iki paftadan genel doğruluk yüzdesi çıkarılmaz; tarihsel ölçümler ve yanlılıklar
+Bağımsız mühendis doğrulaması henüz yoktur. Bütün referans işaretlemelerini proje sahibi
+(inşaat mühendisliği öğrencisi ve geliştirici) yaptı. Bağımsız referans (0 pafta), geliştiricinin
+çıktıyı görmeden yaptığı referans (H01 dikey elemanlar ve ilk 54 kiriş çizgisi) ve çıktıdan
+türetilmiş referans (H01 kiriş incelemesi, P047) birbirinden ayrıdır.
+
+H01 ham işaretleme: dikey TP/FP/FN **38/0/5**. Beş kaçan işaretin ikisi referans hatasıdır
+(aynı noktada çift işaret), **üçü incelenmedi**; kalan 38 işaretin 38'i ve sınıfları eşleşir.
+Kiriş, ham işaretleme (54 çizgi): 2026-12-06 motoru **53/24/1**, 2026-12-11 motoru **53/30/1**.
+Sahip ilk 24 fazla tespiti çıktıyı görerek kiriş/konsol kabul etti (çıktıdan türetilmiş **77/0/1**;
+iki tarafın birlikte kaçırdığını gösteremez). Güncel motorun altı ek adayı **incelenmedi**.
+P047: dikey **25/25**, sınıf **25/25**, kiriş **38/0/0** (ilk referansla 38/0/4); referansı SCA
+çıktısından başlatıldı ve geliştirmede kullanıldı, bağımsız doğruluk kanıtı değildir.
+128 dosyalık küme (128 ayrı içerik, yaklaşık 26 proje klasörü, 3 insan referansı, 0 bağımsız
+referans) regresyon kaydıdır, doğruluk testi değildir.
+Bu paftalardan genel doğruluk yüzdesi çıkarılmaz; tarihsel ölçümler ve yanlılıklar
 [teknik denetim §25–§28](docs/teknik_denetim_20261206.md) içinde korunur.
 
 ## Ne Yapar?

@@ -78,29 +78,46 @@ Software test counts are not accuracy. SCA is validated through the checks below
 and are kept private (codes
 `G01…`, `H01` are used in public files).
 
-**1. Ground truth (holdout).** A civil engineer marked every column and wall
-centre on a floor plan SCA had never been run on (`H01`, marked without seeing
-SCA output). Measured with [`tools/benchmark.py`](tools/benchmark.py):
+**1. Reference markings (three sheets, none independent).** No independent
+engineer has validated SCA yet. All reference markings were made by the project
+author, a civil engineering student, who is also the developer. Three kinds of
+reference must be kept apart:
 
-| Plan | Elements | Ground truth | Detected | TP | FP | FN | Precision | Recall |
-|---|---|---|---|---|---|---|---|---|
-| H01 (holdout) | columns + walls | 43 | 38 | 38 | 0 | 5 | 1.000 | 0.884 |
+| Kind | Meaning | Sheets today |
+|---|---|---|
+| Independent reference | marked by someone other than the developer, without seeing SCA output | **0** |
+| Developer-made reference | marked by the developer without seeing SCA output | H01 (vertical elements and the first 54 beam lines) |
+| Output-derived reference | started from, or revised after seeing, SCA output | H01 beams (revised), P047 |
 
-Historical first measurement (before the marking review in audit §25): mean
-centre error of matched elements was 8.7 cm. None of the five missed points
-lay on a drawn column (two were duplicate clicks in an axis bubble, three in
-slab areas). They were retained as misses pending human review.
-The later review confirmed that the five points were not vertical elements. With that
-corrected GT, H01 has 38/38 vertical matches and 38/38 column/wall-class matches.
-Its initial beam result was TP/FP/FN **53/24/1**. The engineer reviewed those
-24 apparent false positives and accepted all as beams or cantilevers; the
-revised result is **77/0/1**. This revision was informed by SCA output, so it
-cannot reveal beams missed by both SCA and the original marking.
+`H01` is a floor plan SCA had not been run on when it was marked; it shares the
+layer standard of a development sheet. Measured with
+[`tools/benchmark.py`](tools/benchmark.py):
 
-P047, from another Turkish office, has **25/25** vertical and class matches,
-and beam TP/FP/FN **38/0/0** after corrections. It was used for development and
-**is no longer a holdout**. Its GT also began with an inspection of SCA output.
-These are results on two specific plans, not a general accuracy claim.
+| H01 measurement | Reference | Detected | TP | FP | FN |
+|---|---|---|---|---|---|
+| Vertical elements, raw marking (2026-12-06) | 43 | 38 | 38 | 0 | 5 |
+| Beams, raw marking, engine of 2026-12-06 | 54 | 77 | 53 | 24 | 1 |
+| Beams, raw marking, engine of 2026-12-11 | 54 | 83 | 53 | 30 | 1 |
+
+Status of the five missed vertical marks (private record of 2026-12-11): two are
+a duplicate mark at one point with no column or wall geometry nearby (reference
+errors); **three have not been reviewed** and are counted neither as engine
+misses nor as reference errors. The 38 remaining marks are all matched, with
+38/38 column/wall classes agreeing with the section sizes written on the sheet.
+
+Beams: the author looked at the 24 extra detections of 2026-12-06 in AutoCAD
+and accepted all of them as beams or cantilevers. Counting them as reference
+gives 77/0/1 for that engine; this figure is output-derived and cannot reveal
+beams missed by both SCA and the marking. The single miss was later found to be
+a duplicate reference line. The 2026-12-11 engine, with the layer selection of
+that run, detects six more candidates (83); **those six have not been
+reviewed**, so no precision is stated for the current engine.
+
+P047, from another Turkish office, has 25/25 vertical and class matches and
+beam TP/FP/FN 38/0/0 against its corrected reference (38/0/4 against the first
+one). Its reference was started from SCA output and the sheet was used for
+development: it is **not independent evidence of accuracy**.
+These are results on single plans, not a general accuracy claim.
 Original measurements and review bias are preserved in [audit §25–§28](docs/teknik_denetim_20261206.md).
 
 **2. Metamorphic tests on real plans.** The same real plan must give the same
@@ -135,7 +152,11 @@ coordinates, corrupted and truncated files) must end with a result or a
 controlled stop, never a crash, and never touch the source file. The report
 shape is fixed by a JSON schema ([`docs/rapor_semasi_1.0.json`](docs/rapor_semasi_1.0.json)).
 
-**5. Every real drawing on the machine (128 files).** Run as a new user
+**5. Regression set of real drawings (128 files).** The set holds 128 files with
+128 distinct contents (SHA-256) from about 26 project folders; five folders
+hold 98 of them, so the files are not 128 independent samples. Three sheets
+have a human reference and none has an independent one. It is a regression
+record, not an accuracy test. Run as a new user
 would (whole file, automatic), one file at a time. 0 crashes and 0 source
 changes. Before the label-scale work 13 files could be analysed; now 84
 (78 through a confirmed label-scale suggestion). Most of the other 44 are not
@@ -308,8 +329,9 @@ physical checks run only when the unit and the drawing scope are established.
   written like section sizes ("P9 90/80") can be taken for column labels, and
   the window layer suggested as the column layer. The suggestion is never
   applied silently: check it against a dimension you know before accepting.
-- H01 and P047 have plan-specific human checks, including beams; the revised
-  GT and P047 development use introduce bias. General accuracy is unmeasured.
+- H01 and P047 were marked by the developer, partly after seeing SCA output
+  (see “How it is validated”). No independent engineer has checked any sheet.
+  General accuracy is unmeasured.
 - European support is experimental: no hand-checked European sheet exists yet.
   Mirrored TR and SV synthetic plans now pass the unit gate with unchanged
   answers; this does not establish accuracy on real European drawings.
