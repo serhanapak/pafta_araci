@@ -79,12 +79,18 @@ def _durulana_kadar(qapp, sayac, en_cok=60, sessiz=10):
 @pytest.mark.parametrize("tam_anahtar,kisa", ETIKETLER)
 def test_sabit_genislikte_yazi_tipi_buyuyunce_ok_kuculunce_tam_yazi(qapp, dil_kodu, tam_anahtar, kisa):
     """Audit reproduction: 195 px fixed, font 2.5x after show. Before the fix
-    the full label (216-276 px of text) stayed in all seven languages."""
+    the full label (216-276 px of text) stayed in all seven languages.
+
+    The width is 195 px or, where the platform font is wider, what the full
+    label needs at the normal size: on the Windows runner most labels need
+    more than 195 px, the button rightly showed the arrow from the start and
+    the test's starting state did not hold (CI 49093638956)."""
     from gui.app import _DarDugme
     tam = dil._t(tam_anahtar, dil_kodu)
     dugme = _DarDugme(tam, kisa)
     try:
-        dugme.setFixedSize(195, 90)
+        genislik = max(195, dugme._width_for(tam))
+        dugme.setFixedSize(genislik, 90)
         dugme.show()
         qapp.processEvents()
         temel = QFont(dugme.font())
@@ -92,15 +98,15 @@ def test_sabit_genislikte_yazi_tipi_buyuyunce_ok_kuculunce_tam_yazi(qapp, dil_ko
 
         dugme.setFont(_buyut(temel, 2.5))
         qapp.processEvents()
-        assert dugme.width() == 195                             # the width did not change
-        assert dugme._width_for(tam) > 195                      # the full label no longer fits
+        assert dugme.width() == genislik                        # the width did not change
+        assert dugme._width_for(tam) > genislik                 # the full label no longer fits
         assert dugme.text() == kisa
         assert _sigar(dugme)
         assert dugme.accessibleName() == tam                    # meaning kept for screen readers
         erisim = QAccessible.queryAccessibleInterface(dugme)
         assert erisim.text(QAccessible.Text.Name) == tam        # not the bare arrow
         assert dugme.toolTip()
-        assert dugme.minimumWidth() == 195                      # the caller's fixed width is kept
+        assert dugme.minimumWidth() == genislik                 # the caller's fixed width is kept
 
         dugme.setFont(temel)
         qapp.processEvents()
