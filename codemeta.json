@@ -1,0 +1,26 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "Structural CAD Analyzer",
+  "version": "0.2.2-beta.2",
+  "datePublished": "2026-12-12",
+  "description": "Open-source geometric review of structural DXF and DWG floor plans. Engineers can trace columns, beams, wall candidates and grids back to drawing entities. No structural analysis or compliance certification.",
+  "codeRepository": "https://github.com/serhanapak/pafta_araci",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "serhanapak",
+      "url": "https://github.com/serhanapak"
+    }
+  ],
+  "license": "https://spdx.org/licenses/MIT.html",
+  "programmingLanguage": "Python",
+  "keywords": [
+    "structural drawings",
+    "CAD quality control",
+    "DXF",
+    "DWG",
+    "computational geometry",
+    "civil engineering"
+  ]
+}

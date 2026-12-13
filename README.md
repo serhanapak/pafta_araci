@@ -11,13 +11,19 @@
 
 English | [Türkçe](README.tr.md)
 
-> **Download for testers — v0.2.2-beta.1 (pre-release).**
-> Windows x64 and macOS Apple Silicon packages, SHA-256 files and a generated
-> sample plan are on the
-> [release page](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
-> Start with the short [tester guide](docs/beta_test_rehberi.md) (English and
-> Turkish): installation, first run, known limitations and how to report a
-> problem. The packages are not code-signed or notarized.
+**Open-source geometric quality control for structural DWG and DXF plans.**
+Use SCA to compare detected elements with source linework. It cannot perform
+structural analysis or certify code compliance.
+
+[Download v0.2.2-beta.2](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2) ·
+[Tester guide](docs/beta_test_rehberi.md) · [Citation](CITATION.cff) ·
+[Contribute](CONTRIBUTING.md) · [Report a discrepancy](https://github.com/serhanapak/pafta_araci/issues)
+
+The MIT project offers beta archives, checksums and generated demos.
+Windows x64 and Linux x64 still need independent desktop field testing.
+The macOS package targets Apple Silicon. The packages are unsigned.
+[Product site source](website/index.html) · Planned Pages address
+`https://serhanapak.github.io/pafta_araci/` (pending publication).
 
 SCA reads structural floor-plan drawings (DXF, and DWG through an optional
 reader) and turns raw CAD linework into a reviewable inventory of columns,
