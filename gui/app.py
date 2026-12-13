@@ -173,14 +173,36 @@ class _DarDugme(QPushButton):
     with its wider fonts, the results panel then could not be narrower than
     the window: field test). This button prefers its full text but may
     shrink down to the short text, which it then shows; the full text stays
-    in the tooltip.
+    in the tooltip and is the accessible name (the short text may be only an
+    arrow).
+
+    Both widths depend on the font and the style, so the minimum width and
+    the label are worked out again when either changes, not only on resize:
+    a font made larger at an unchanged width must not leave the full label
+    overflowing the button (independent audit, 2026-12-13).
     """
 
     def __init__(self, text: str, short: str, parent=None):
         super().__init__(text, parent)
         self._full, self._short = text, short
+        self._refreshing = False
+        self._own_minimum = self._width_for(short)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, self.sizePolicy().verticalPolicy())
-        self.setMinimumWidth(self._width_for(short))
+        self.setMinimumWidth(self._own_minimum)
+        self.setAccessibleName(text)
+        self.setToolTip(text)          # the caller may give a longer one
+
+    def setText(self, text: str) -> None:
+        """Set the full label (the short one is chosen by the width)."""
+        if self.toolTip() == self._full:
+            self.setToolTip(text)
+        self._full = text
+        self.setAccessibleName(text)
+        # sizeHint asks for the full label, which has just changed; while the
+        # arrow stays shown QPushButton.setText is not called, so tell the
+        # layout here or it keeps the old full label's width.
+        self.updateGeometry()
+        self._show_label_for(self.width())
 
     def _width_for(self, text: str) -> int:
         # What QPushButton.sizeHint gives for this text (no icon, no menu).
@@ -198,11 +220,35 @@ class _DarDugme(QPushButton):
             hint.setWidth(self._width_for(self._full))
         return hint
 
+    def _show_label_for(self, width: int) -> None:
+        wanted = self._full if width >= self._width_for(self._full) else self._short
+        if self.text() != wanted:
+            # Does not change sizeHint (it always asks for the full label),
+            # so no new layout pass and no resize follow from this.
+            QPushButton.setText(self, wanted)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        wanted = self._full if event.size().width() >= self._width_for(self._full) else self._short
-        if self.text() != wanted:
-            self.setText(wanted)
+        self._show_label_for(event.size().width())
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._refresh()
+
+    def _refresh(self) -> None:
+        """Fit the minimum width and the label to the current font and style."""
+        if self._refreshing:
+            return
+        self._refreshing = True
+        try:
+            # A minimum the caller set (e.g. setFixedWidth) is left alone.
+            if self.minimumWidth() == self._own_minimum:
+                self._own_minimum = self._width_for(self._short)
+                self.setMinimumWidth(self._own_minimum)   # may resize: resizeEvent picks the label
+            self._show_label_for(self.width())
+        finally:
+            self._refreshing = False
 
 
 class _VisibilityDelegate(QStyledItemDelegate):
