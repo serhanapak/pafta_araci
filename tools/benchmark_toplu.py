@@ -22,9 +22,13 @@ Manifest columns (CSV, UTF-8, one row per sheet; empty optional cells allowed):
   isaretleyen      anonymous marker code (e.g. M1); marker identity stays private
   ofis             anonymous office/source code (e.g. O3)
                    kod, isaretleyen, ofis and aile follow the kod pattern and may not contain
-                   the GT file's name (stem) or any of its folder names: after NFKC +
-                   casefold, being equal to one, containing one of 3 or more characters, or
-                   sharing 4 or more consecutive characters with one refuses the manifest
+                   the name (stem) or any folder name of ANY GT file or reference-state file
+                   of the manifest (not only their own row's: a code copied from another row,
+                   or a table shifted by one row, would otherwise publish that row's file
+                   name): after NFKD, removing accents and casefold (İ, Ş, Ä, Å, Ö, ı, Ø... are
+                   compared as their ASCII letters), being equal to one, containing one of 3
+                   or more characters, or sharing 4 or more consecutive characters with one
+                   refuses the manifest; "/" and "\\" both separate folders
   kullanim         holdout | gelistirme
                    holdout: never looked at while changing the engine
                    gelistirme: used to find or fix defects (its numbers are biased)
@@ -252,35 +256,35 @@ def _normal_dosya_degil(gt: str) -> bool:
         return False                               # missing: reported when measured
 
 
-def _satir_etiketi(no: int, s: dict) -> str:
+def _satir_etiketi(no: int, s: dict, yasak: set[str] | None) -> str:
     """"satır N (kod, kullanim)" for messages, with only values that passed the manifest rules.
 
     A code that is not a safe anonymous code (it may be a file name or a whole
-    path), a code that carries the GT file's name or a folder name
-    (``yol_adi_iceriyor``) and an unknown group are left out: those cells are
-    refused with their own message, which never repeats them either.
+    path), a code that carries the name or a folder name of any file of the
+    manifest (``yasak``, from ``yasak_adlar``; None when a path could not be
+    resolved) and an unknown group are left out: those cells are refused with
+    their own message, which never repeats them either.
     """
     kod = (s.get("kod") or "").strip()
     kullanim = (s.get("kullanim") or "").strip()
-    try:
-        adlar = _yol_adlari((s.get("gt_dosyasi") or "").strip())
-    except (OSError, ValueError):
-        adlar = None                               # names unknown: the code is not shown
-    guvenli = bool(kod) and kod_hatasi(kod) is None and adlar is not None and not yol_adi_iceriyor(kod, adlar)
+    guvenli = bool(kod) and kod_hatasi(kod) is None and yasak is not None and not yol_adi_iceriyor(kod, yasak)
     parcalar = [kod] if guvenli else []
     if kullanim in KULLANIMLAR:
         parcalar.append(kullanim)
     return f"satır {no}" + (f" ({', '.join(parcalar)})" if parcalar else "")
 
 
-def kopya_denetimi(satirlar: list[dict]) -> list[str]:
+def kopya_denetimi(satirlar: list[dict], yasak: set[str] | None = None) -> list[str]:
     """Same sheet twice: by file identity and content (SHA-256), and by family code.
 
     ``satirlar``: manifest rows (row number = position + 2). Returns error
-    lines naming row numbers and validated codes only (``_satir_etiketi``).
+    lines naming row numbers and validated codes only (``_satir_etiketi``;
+    ``yasak`` defaults to the names of every file of ``satirlar``).
     Unreadable or missing files are skipped here (they are reported per row
     when measured).
     """
+    if yasak is None:
+        yasak = yasak_adlar(satirlar)
     hatalar: list[str] = []
     okunan = []                                    # (row label, kullanim, sha, file id, real path)
     for no, s in enumerate(satirlar, start=2):
@@ -291,7 +295,7 @@ def kopya_denetimi(satirlar: list[dict]) -> list[str]:
             st = os.stat(gt)
             if not stat.S_ISREG(st.st_mode):
                 continue                           # refused in manifest_oku, never opened
-            okunan.append((_satir_etiketi(no, s), (s.get("kullanim") or "").strip(),
+            okunan.append((_satir_etiketi(no, s, yasak), (s.get("kullanim") or "").strip(),
                            _sha256(Path(gt)), (st.st_dev, st.st_ino), os.path.realpath(gt)))
         except (OSError, ValueError):
             continue
@@ -324,23 +328,63 @@ def kopya_denetimi(satirlar: list[dict]) -> list[str]:
     return hatalar
 
 
+# Letters that NFKD does not decompose, compared as the ASCII a code could spell them with.
+_ASCII_ESI = str.maketrans({"ı": "i", "ø": "o", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "ł": "l",
+                            "þ": "th", "ŋ": "n", "ħ": "h"})
+
+
+def ad_anahtari(ad: str) -> str:
+    """Comparison form of a name against an anonymous code (codes are ASCII): NFKD, accents
+    removed, casefold, and the few letters NFKD keeps mapped to ASCII. "İSTANBUL", "ŞANTİYE",
+    "Göteborg", "Ørsted" and "ıspanak" compare as "istanbul", "santiye", "goteborg", "orsted"
+    and "ispanak"; without this a folder "İSTANBUL" casefolds to "i̇stanbul" (i + combining
+    dot) and the code "ISTANBUL" passed. File systems that store decomposed names (macOS) and
+    composed ones give the same key."""
+    ayrik = unicodedata.normalize("NFKD", ad)
+    return "".join(c for c in ayrik if not unicodedata.combining(c)).casefold().translate(_ASCII_ESI)
+
+
 def _yol_adlari(gt: str) -> set[str]:
-    """The GT file's stem and every folder name of its path (as written and resolved)."""
+    """The file's stem, the dot-separated pieces of the stem and every folder name of its path,
+    as written, absolute and resolved (a link's target), in ``ad_anahtari`` form. Both "/" and
+    "\\" separate folders on every system: a manifest written on Windows and read elsewhere
+    keeps its folder names apart."""
     adlar = set()
-    for yol in {os.path.abspath(gt), os.path.realpath(gt)}:
-        parcalar = Path(yol)
-        adlar.add(parcalar.stem)
-        adlar.update(parca for parca in parcalar.parent.parts if parca not in (parcalar.anchor, os.sep))
-    return {kod_anahtari(a) for a in adlar if a.strip()}
+    for yol in {gt, os.path.abspath(gt), os.path.realpath(gt)}:
+        parcalar = [p for p in re.split(r"[\\/]+", yol) if p]
+        if not parcalar:
+            continue
+        ad = parcalar[-1]
+        kok = ad.rsplit(".", 1)[0] if "." in ad.strip(".") else ad
+        adlar.add(kok)
+        adlar.update(kok.split("."))
+        adlar.update(p for p in parcalar[:-1] if not re.fullmatch(r"[A-Za-z]:", p))   # drive letter "C:"
+    return {ad_anahtari(a).strip() for a in adlar if a.strip()} - {""}
+
+
+def yasak_adlar(satirlar: list[dict]) -> set[str] | None:
+    """Names no anonymous code of the manifest may carry: those of every row's GT file and
+    reference-state file (``_yol_adlari``). None when a path cannot be resolved (then no code
+    is repeated in any message)."""
+    adlar: set[str] = set()
+    try:
+        for s in satirlar:
+            for alan in ("gt_dosyasi", "referans_durumu"):
+                yol = (s.get(alan) or "").strip()
+                if yol:
+                    adlar |= _yol_adlari(yol)
+    except (OSError, ValueError):
+        return None
+    return adlar
 
 
 def yol_adi_iceriyor(deger: str, adlar: set[str]) -> bool:
-    """True when an anonymous code could carry a private name (after NFKC + casefold): equal to
-    the file stem or a folder name, containing one that has 3 or more characters (a short person
-    name such as a three-letter folder), or sharing 4 or more consecutive characters with one.
-    Names of 1-2 characters are compared for equality only: as substrings they would refuse
-    nearly every code (a folder "T" or "B" against B001)."""
-    v = kod_anahtari(deger)
+    """True when an anonymous code could carry a private name (both in ``ad_anahtari`` form):
+    equal to a file stem or a folder name, containing one that has 3 or more characters (a
+    short person name such as a three-letter folder), or sharing 4 or more consecutive
+    characters with one. Names of 1-2 characters are compared for equality only: as substrings
+    they would refuse nearly every code (a folder "T" or "B" against B001)."""
+    v = ad_anahtari(deger)
     dortlu = {v[i:i + 4] for i in range(len(v) - 3)}
     return any(v == ad or (len(ad) >= 3 and ad in v) or any(d in ad for d in dortlu) for ad in adlar)
 
@@ -375,26 +419,27 @@ def manifest_oku(yol: Path) -> list[dict]:
                            "(büyük/küçük harf ve Unicode eşdeğerliği dahil): iki kez")
         else:
             kodlar[anahtar] = no
+    # Every file name of the manifest, not only the row's own (Codex N1: a code equal to another
+    # row's GT file name was published). Messages name the row, never the other row or the name.
+    yasak = yasak_adlar(satirlar)
     for no, s in enumerate(satirlar, start=2):
         for alan in ANONIM_ALANLAR[1:]:
             deger = (s.get(alan) or "").strip()
             if deger and not KOD_DESENI.fullmatch(deger):
                 hatalar.append(f"satır {no}: {alan} güvenli anonim kod değil (kod ile aynı kural)")
         gt = (s.get("gt_dosyasi") or "").strip()
-        if not gt:
-            continue
-        if _normal_dosya_degil(gt):
+        if gt and _normal_dosya_degil(gt):
             hatalar.append(f"satır {no}: GT dosyası normal bir dosya değil (aygıt, klasör ya da adlandırılmış boru)")
-        try:
-            adlar = _yol_adlari(gt)
-        except (OSError, ValueError):
-            adlar = set()
         for alan in ANONIM_ALANLAR:
             deger = (s.get(alan) or "").strip()
-            if deger and KOD_DESENI.fullmatch(deger) and yol_adi_iceriyor(deger, adlar):
+            if not deger or not KOD_DESENI.fullmatch(deger):
+                continue
+            if yasak is None:
+                hatalar.append(f"satır {no}: {alan} denetlenemedi (manifestteki bir dosya yolu çözülemedi)")
+            elif yol_adi_iceriyor(deger, yasak):
                 hatalar.append(f"satır {no}: {alan} GT dosyasının adını ya da bir klasör adını içeriyor; "
                                "anonim kod kullanın")
-    hatalar.extend(kopya_denetimi(satirlar))
+    hatalar.extend(kopya_denetimi(satirlar, yasak))
     if hatalar:
         raise SystemExit("Manifest hatalı:\n  " + "\n  ".join(hatalar))
     return satirlar

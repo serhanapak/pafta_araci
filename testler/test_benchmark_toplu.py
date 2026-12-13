@@ -697,3 +697,116 @@ def test_cikti_yazilamazsa_yol_yazilmaz_ayrinti_yalniz_ozel_gunlukte(tmp_path, m
     assert "R4QX" not in str(e.value) and str(tmp_path) not in str(e.value)
     assert e.value.__cause__ is None and e.value.__suppress_context__
     assert "OZEL_R4QX" in gunluk.read_text(encoding="utf-8")
+
+
+# --- Codex second audit N1: a code equal to ANOTHER row's file name was published ---
+
+def _satirlar_dosyasi(tmp_path, satirlar, ad="m.csv"):
+    """Manifest from dicts (missing columns empty)."""
+    yol = tmp_path / ad
+    with open(yol, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=bt.SUTUNLAR)
+        w.writeheader()
+        for s in satirlar:
+            w.writerow({"birim": "cm", "kolon": "KOLON", "kiris": "KIRIS", "isaretleyen": "M1", "ofis": "O1", **s})
+    return yol
+
+
+def test_baska_satirin_dosya_adi_kod_olarak_yayimlanmaz(tmp_path, capfd):
+    """Codex N1 (kanit/benchmark2.py, ek_kabul.py test_cross_row_name): row 2's code was row 3's
+    GT file name; only the row's own path was checked, so EASTSITE reached the console and the
+    JSON. The manifest is now refused before anything is measured and the name is not repeated."""
+    a = _gt_belgesi(tmp_path).rename(tmp_path / "DELTA99.dxf")
+    b = _gt_belgesi(tmp_path, eksik_kolon=(0, 0)).rename(tmp_path / "EASTSITE.dxf")
+    yol = _satirlar_dosyasi(tmp_path, [
+        {"kod": "EASTSITE", "gt_dosyasi": str(a), "kullanim": "holdout", "aile": "F43"},
+        {"kod": "M72", "gt_dosyasi": str(b), "kullanim": "gelistirme", "aile": "F89"}])
+    with pytest.raises(SystemExit) as e:
+        bt.calistir(yol, tmp_path / "cikti")
+    metin = str(e.value) + "".join(capfd.readouterr())
+    assert "satır 2: kod GT dosyasının adını ya da bir klasör adını içeriyor" in metin
+    assert "eastsite" not in metin.casefold() and "delta99" not in metin.casefold() and str(tmp_path) not in metin
+    assert not (tmp_path / "cikti").exists()                      # refused before measuring
+
+
+@pytest.mark.parametrize("alan", ["kod", "isaretleyen", "ofis", "aile"])
+def test_baska_satirin_klasor_adi_hicbir_anonim_alanda_olamaz(tmp_path, alan):
+    for klasor in ("Proje_Alfa", "KUNDE_Bravo"):
+        (tmp_path / klasor).mkdir()
+        (tmp_path / klasor / "plan.dxf").write_bytes(klasor.encode())
+    satirlar = [{"kod": "B001", "gt_dosyasi": str(tmp_path / "Proje_Alfa" / "plan.dxf"), "kullanim": "holdout",
+                 "aile": "F1"},
+                {"kod": "B002", "gt_dosyasi": str(tmp_path / "KUNDE_Bravo" / "plan.dxf"), "kullanim": "holdout",
+                 "aile": "F2"}]
+    satirlar[0][alan] = "KUNDE7"                  # shares "kunde" with row 3's folder only
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(_satirlar_dosyasi(tmp_path, satirlar))
+    assert f"satır 2: {alan} GT dosyasının adını ya da bir klasör adını içeriyor" in str(e.value)
+    assert "kunde" not in str(e.value).casefold() and "satır 3:" not in str(e.value)
+
+
+def test_baska_satirin_referans_durumu_dosya_adi_da_yasaktir(tmp_path):
+    durum = tmp_path / "Zorvak_durum.json"
+    durum.write_text("{}", encoding="utf-8")
+    yol = _satirlar_dosyasi(tmp_path, [
+        {"kod": "ZORVAK1", "gt_dosyasi": str(tmp_path / "a.dxf"), "kullanim": "holdout"},
+        {"kod": "B002", "gt_dosyasi": str(tmp_path / "b.dxf"), "kullanim": "holdout", "referans_durumu": str(durum)}])
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(yol)
+    assert "satır 2: kod GT dosyasının adını" in str(e.value) and "zorvak" not in str(e.value).casefold()
+
+
+@pytest.mark.parametrize("klasor, kod", [
+    ("ŞEN", "SEN01"),                    # 3-letter Turkish name; casefold kept "ş"
+    ("Åsa", "ASA1"),                     # Swedish
+    ("I\u0307nan", "INAN2"),             # "İnan" decomposed: i + combining dot
+    ("Go\u0308ran", "GORAN"),            # NFD (macOS) "Göran"
+    ("Øya", "OYA7"),                     # NFKD keeps "ø"
+    ("Işık", "ISIK"),                    # dotless ı
+])
+def test_aksanli_ve_ayrik_unicode_adlar_ascii_koda_karsi_karsilastirilir(tmp_path, klasor, kod):
+    """A code spelled with ASCII letters of a private name (İ, Ş, Å, Ö, Ø, ı) passed: NFKC +
+    casefold keeps the accents, so "şen" was not inside "sen01"."""
+    (tmp_path / klasor).mkdir()
+    gt = tmp_path / klasor / "plan.dxf"
+    gt.write_bytes(b"x")
+    yol = _satirlar_dosyasi(tmp_path, [{"kod": "B001", "gt_dosyasi": str(gt), "kullanim": "holdout"},
+                                       {"kod": kod, "gt_dosyasi": str(tmp_path / "b.dxf"), "kullanim": "holdout"}])
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(yol)
+    assert "satır 3: kod GT dosyasının adını ya da bir klasör adını içeriyor" in str(e.value)
+    assert kod not in str(e.value)
+
+
+def test_ters_egik_cizgili_windows_yolu_her_sistemde_klasorlere_ayrilir(tmp_path):
+    """A manifest written on Windows and read on macOS/Linux: "C:\\Ali\\plan.dxf" was one name, so
+    the 3-letter folder "Ali" inside the code ALI7 was not seen."""
+    yol = _satirlar_dosyasi(tmp_path, [{"kod": "ALI7", "gt_dosyasi": "C:\\Ali\\plan.dxf", "kullanim": "holdout"}])
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(yol)
+    assert "satır 2: kod GT dosyasının adını" in str(e.value) and "ali" not in str(e.value).casefold()
+    assert "c" not in bt._yol_adlari("C:\\Ali\\plan.dxf")          # the drive letter is not a name
+
+
+def test_gecerli_anonim_kodlar_coklu_satirda_korunur(tmp_path):
+    """No new refusal for ordinary codes: 40 rows, 40 folders of realistic project names, codes
+    B001-B040, markers M1-M3, offices O1-O4, families F1-F20."""
+    adlar = ["Konut_Projesi", "Ofis_Blogu", "Okul_Ek_Bina", "Hastane", "Depo", "Fabrika", "Villa", "Kooperatif",
+             "Bostadshus", "Kontorshus", "Skola", "Lager", "Garage", "Vaard", "Butik", "Hotell", "Spor_Salonu",
+             "Cami", "Kres", "Yurt"]
+    satirlar = []
+    for i in range(40):
+        klasor = tmp_path / f"{adlar[i % 20]}_{2020 + i % 5}" / ("statik" if i % 2 else "kalip")
+        klasor.mkdir(parents=True, exist_ok=True)
+        gt = klasor / f"{'zemin' if i % 3 else 'normal'}_kat_plani_{i}.dxf"
+        gt.write_bytes(f"pafta {i}".encode())
+        satirlar.append({"kod": f"B{i + 1:03d}", "gt_dosyasi": str(gt), "isaretleyen": f"M{i % 3 + 1}",
+                         "ofis": f"O{i % 4 + 1}", "kullanim": "holdout" if i < 20 else "gelistirme",
+                         "aile": f"F{i // 2 + 1}"})
+    assert len(bt.manifest_oku(_satirlar_dosyasi(tmp_path, satirlar))) == 40
+
+
+def test_ad_anahtari_ascii_karsiliklari():
+    assert [bt.ad_anahtari(a) for a in ("İSTANBUL", "ŞANTİYE", "Göteborg", "Ørsted", "ıspanak", "Straße")] == [
+        "istanbul", "santiye", "goteborg", "orsted", "ispanak", "strasse"]
+    assert bt.ad_anahtari("Go\u0308teborg") == bt.ad_anahtari("Göteborg")
