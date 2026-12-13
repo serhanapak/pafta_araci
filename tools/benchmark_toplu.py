@@ -48,6 +48,19 @@ sheet saved or exported again (different bytes: another program version, a
 re-saved copy, another GT copy of the same sheet), so family codes and a
 person's review are required; without family codes the summary says so.
 
+The bytes measured are the bytes checked (Codex N2: a file replaced after the
+check by a copy of another group's sheet was counted in both groups). Right
+before a row is measured, its GT file and its reference-state file are read
+once into a private temporary folder (``sca-bench-gt-*``, removed on every
+exit, also on an error or Ctrl+C) while their SHA-256 is computed; the
+measurement reads only that copy. A digest that differs from the check's, a
+file that was missing at the check and exists now, or a path that is no longer
+a regular file makes the row OLCULMEDI KAYNAK_DEGISTI: it enters no pool.
+Comparing digests before and after the measurement would miss a file that
+changes and changes back; reading the measured bytes once does not. Files are
+opened without blocking and checked to be regular on the open handle, so a
+path swapped for a named pipe or a device cannot hang the run.
+
 Output (``--cikti``, a folder that must not exist yet; nothing is ever
 overwritten, every file is created exclusively):
 
@@ -60,7 +73,7 @@ as {"durum": "HATA" | "OLCULMEDI", "kod": <code>}: HATA codes DOSYA_YOK,
 IZIN_YOK, OKUMA_HATASI, BEKLENMEYEN (exception category only, never its
 text); OLCULMEDI codes are tools/benchmark.py's own refusals (OlcumReddi:
 GT_BOLGE_SAYISI, ETIKET_OLCEGI_YOK, REFERANS_DURUMU_HATALI,
-REFERANS_DURUMU_CELISKILI). The full exception text and traceback go only
+REFERANS_DURUMU_CELISKILI) and KAYNAK_DEGISTI (above). The full exception text and traceback go only
 into ``--ozel-gunluk`` when the user names such a file (refused inside the
 output folder; no detailed log by default). Results are whitelisted field
 by field (``anonim``): no GT file name, no drawing coordinates (the region
@@ -101,8 +114,10 @@ import json
 import math
 import os
 import re
+import shutil
 import stat
 import sys
+import tempfile
 import time
 import traceback
 import unicodedata
@@ -138,6 +153,11 @@ KOD_DESENI = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", re.ASCII)
 AYRILMIS_KODLAR = frozenset({"ozet", "con", "prn", "aux", "nul",
                              *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))})
 PAFTA_KLASORU = "paftalar"
+# Private keys a checked manifest row carries (never written out): the SHA-256 of the GT file and
+# of the reference-state file at the check, or None when it could not be read then.
+ON_OZET = "_on_ozet_gt"
+ON_OZET_DURUM = "_on_ozet_durum"
+KAYNAK_DEGISTI = "KAYNAK_DEGISTI"
 OZET_DOSYASI = "ozet.json"
 METRIK_TANIMI = ("P = TP/(TP+FP), R = TP/(TP+FN), F1 = 2TP/(2TP+FP+FN); paydası sıfır olan metrik "
                  "None (tanımsız) olur ve 'tanimsiz' alanında nedeniyle yazılır; 0.0 gerçek sıfırdır.")
@@ -236,12 +256,49 @@ def kod_hatasi(kod: str) -> str | None:
     return None
 
 
-def _sha256(yol: Path) -> str:
+class KaynakDegisti(Exception):
+    """The file is not the one the manifest check read (changed, appeared, or no longer regular)."""
+
+
+def _ac_normal(yol) -> int:
+    """Open ``yol`` for reading without blocking; refuse anything but a regular file.
+
+    The check is made on the open handle (fstat), not on the path: a path
+    checked with stat and opened afterwards can be swapped for a named pipe in
+    between, and opening a pipe waits for a writer. O_NONBLOCK makes that open
+    return at once; regular files ignore the flag.
+    """
+    fd = os.open(yol, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise KaynakDegisti("normal bir dosya değil")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _sha256(yol: Path, kopya: Path | None = None) -> str:
+    """SHA-256 of a regular file, read once; with ``kopya`` the same bytes are written there
+    (exclusive create) so that what is hashed is what is measured."""
     ozet = hashlib.sha256()
-    with open(yol, "rb") as f:
+    with open(_ac_normal(yol), "rb") as f, (open(kopya, "xb") if kopya is not None else _Bos()) as hedef:
         for parca in iter(lambda: f.read(1 << 20), b""):
             ozet.update(parca)
+            hedef.write(parca)
     return ozet.hexdigest()
+
+
+class _Bos:
+    """A sink that drops what it is given (no copy wanted)."""
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def write(self, _):
+        pass
 
 
 def _normal_dosya_degil(gt: str) -> bool:
@@ -288,6 +345,13 @@ def kopya_denetimi(satirlar: list[dict], yasak: set[str] | None = None) -> list[
     hatalar: list[str] = []
     okunan = []                                    # (row label, kullanim, sha, file id, real path)
     for no, s in enumerate(satirlar, start=2):
+        s[ON_OZET] = s[ON_OZET_DURUM] = None       # None: not read at the check (measured only if
+        durum = (s.get("referans_durumu") or "").strip()   # still unreadable: KAYNAK_DEGISTI otherwise)
+        if durum:
+            try:
+                s[ON_OZET_DURUM] = _sha256(Path(durum))
+            except (OSError, ValueError, KaynakDegisti):
+                pass
         gt = (s.get("gt_dosyasi") or "").strip()
         if not gt:
             continue
@@ -295,9 +359,10 @@ def kopya_denetimi(satirlar: list[dict], yasak: set[str] | None = None) -> list[
             st = os.stat(gt)
             if not stat.S_ISREG(st.st_mode):
                 continue                           # refused in manifest_oku, never opened
+            s[ON_OZET] = _sha256(Path(gt))
             okunan.append((_satir_etiketi(no, s, yasak), (s.get("kullanim") or "").strip(),
-                           _sha256(Path(gt)), (st.st_dev, st.st_ino), os.path.realpath(gt)))
-        except (OSError, ValueError):
+                           s[ON_OZET], (st.st_dev, st.st_ino), os.path.realpath(gt)))
+        except (OSError, ValueError, KaynakDegisti):
             continue
     gruplar: dict[str, list] = {}
     for kayit in okunan:
@@ -430,6 +495,9 @@ def manifest_oku(yol: Path) -> list[dict]:
         gt = (s.get("gt_dosyasi") or "").strip()
         if gt and _normal_dosya_degil(gt):
             hatalar.append(f"satır {no}: GT dosyası normal bir dosya değil (aygıt, klasör ya da adlandırılmış boru)")
+        durum = (s.get("referans_durumu") or "").strip()
+        if durum and _normal_dosya_degil(durum):
+            hatalar.append(f"satır {no}: referans_durumu normal bir dosya değil (aygıt, klasör ya da adlandırılmış boru)")
         for alan in ANONIM_ALANLAR:
             deger = (s.get(alan) or "").strip()
             if not deger or not KOD_DESENI.fullmatch(deger):
@@ -548,7 +616,10 @@ def calistir(manifest: Path, cikti: Path, ozel_gunluk: Path | None = None) -> di
                 "wilson_notu": WILSON_NOTU,
                 "kopya_denetimi": {
                     "yontem": "Ölçümden önce: aynı dosya (gerçek yol, aygıt+düğüm) ve aynı içerik (SHA-256) iki "
-                              "grupta ya da bir grupta iki kez reddedildi; aynı aile kodu iki grupta reddedildi.",
+                              "grupta ya da bir grupta iki kez reddedildi; aynı aile kodu iki grupta reddedildi. "
+                              "Ölçülen baytlar denetlenen baytlardır: her satır ölçümden hemen önce özel bir "
+                              "geçici kopyaya bir kez okunup özeti karşılaştırıldı; değişen satır ölçülmedi "
+                              "(KAYNAK_DEGISTI).",
                     "aile_kodu_olmayan_satir": sum(1 for s in satirlar if not (s.get("aile") or "").strip()),
                     **({"uyari": AILE_UYARISI} if any(not (s.get("aile") or "").strip() for s in satirlar) else {})},
                 "toplam": topla(kayitlar),
@@ -576,9 +647,16 @@ def _olc_satir(benchmark, s: dict, paftalar: Path, gunluk) -> dict:
     kayit = {"kod": kod, "kullanim": s["kullanim"].strip(), "isaretleyen": (s.get("isaretleyen") or "").strip(),
              "ofis": (s.get("ofis") or "").strip(), "aile": (s.get("aile") or "").strip()}
     t0 = time.perf_counter()
+    dondurulmus = None
     try:
-        kayit["sonuc"] = anonim(benchmark.calistir(_args(s)), kod)
+        args = _args(s)
+        dondurulmus = Path(tempfile.mkdtemp(prefix="sca-bench-gt-"))
+        _dondur(s, args, dondurulmus)
+        kayit["sonuc"] = anonim(benchmark.calistir(args), kod)
         kayit["durum"] = "TAMAM"
+    except KaynakDegisti as exc:
+        kayit["durum"], kayit["neden_kodu"] = "OLCULMEDI", KAYNAK_DEGISTI
+        _gunluge_yaz(gunluk, kayit, exc)
     except SystemExit as exc:
         red = getattr(exc, "kod", None)    # the tool's own refusals carry a stable code
         kayit["durum"], kayit["neden_kodu"] = ("OLCULMEDI", red) if red else ("HATA", "BEKLENMEYEN")
@@ -586,10 +664,33 @@ def _olc_satir(benchmark, s: dict, paftalar: Path, gunluk) -> dict:
     except Exception as exc:               # one sheet's failure must not hide the others
         kayit["durum"], kayit["neden_kodu"] = "HATA", hata_kodu(exc)
         _gunluge_yaz(gunluk, kayit, exc)
+    finally:
+        if dondurulmus is not None:        # also on Ctrl+C: the private copies never stay behind
+            shutil.rmtree(dondurulmus, ignore_errors=True)
     kayit["sure_s"] = round(time.perf_counter() - t0, 2)
     _yeni_dosya(paftalar / f"{kod}.json", kayit)
     print(f"{kod}: {'tamam' if kayit['durum'] == 'TAMAM' else kayit['durum'] + ' ' + kayit['neden_kodu']}", flush=True)
     return kayit
+
+
+def _dondur(s: dict, args, klasor: Path) -> None:
+    """Point ``args`` at private copies of the row's GT and reference-state files whose bytes are
+    the bytes the manifest check hashed (module docstring); raise KaynakDegisti otherwise.
+
+    A row with no GT path (a test double) is left as it is. An OSError while reading (the file
+    is gone, no right) propagates and is reported with its category, as before.
+    """
+    for alan, ozellik, on_anahtar, ad in (("gt_dosyasi", "gt", ON_OZET, "gt"),
+                                          ("referans_durumu", "referans_durumu", ON_OZET_DURUM, "durum")):
+        yol = (s.get(alan) or "").strip()
+        if not yol:
+            continue
+        uzanti = re.fullmatch(r"\.[A-Za-z0-9]{1,8}", Path(yol.replace("\\", "/")).suffix)
+        kopya = klasor / (ad + (uzanti.group(0).lower() if uzanti else ""))
+        ozet = _sha256(Path(yol), kopya)
+        if ozet != s.get(on_anahtar):
+            raise KaynakDegisti(f"{alan} ön kontrolden sonra değişti ya da o sırada okunamamıştı")
+        setattr(args, ozellik, str(kopya))
 
 
 def _gunluge_yaz(gunluk, kayit: dict, exc: BaseException) -> None:

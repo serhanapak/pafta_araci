@@ -3,7 +3,10 @@ import csv
 import json
 import math
 import os
+import shutil
 import sys
+import tempfile
+import types
 from fractions import Fraction
 from pathlib import Path
 
@@ -810,3 +813,150 @@ def test_ad_anahtari_ascii_karsiliklari():
     assert [bt.ad_anahtari(a) for a in ("İSTANBUL", "ŞANTİYE", "Göteborg", "Ørsted", "ıspanak", "Straße")] == [
         "istanbul", "santiye", "goteborg", "orsted", "ispanak", "strasse"]
     assert bt.ad_anahtari("Go\u0308teborg") == bt.ad_anahtari("Göteborg")
+
+
+# --- Codex second audit N2: the bytes measured must be the bytes checked ---
+
+def _iki_grup(tmp_path, kod1="M71"):
+    a = _gt_belgesi(tmp_path).rename(tmp_path / "hold_a.dxf")                      # 6 columns marked
+    b = _gt_belgesi(tmp_path, eksik_kolon=(0, 0)).rename(tmp_path / "dev_b.dxf")   # one left unmarked
+    yol = _satirlar_dosyasi(tmp_path, [
+        {"kod": kod1, "gt_dosyasi": str(a), "kullanim": "holdout", "aile": "F43"},
+        {"kod": "M72", "gt_dosyasi": str(b), "kullanim": "gelistirme", "aile": "F89"}])
+    return a, b, yol
+
+
+def _bos_gecici(monkeypatch, tmp_path):
+    gecici = tmp_path / "gecici"
+    gecici.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(gecici))
+    return gecici
+
+
+def test_onkontrolden_sonra_degisen_dosya_olculmez(tmp_path, monkeypatch, capfd):
+    """Codex N2 (ek_kabul.py test_changed_input): the development file was replaced by a copy of
+    the holdout file after the check; both groups counted the same bytes (6 TP each). That row
+    is now OLCULMEDI KAYNAK_DEGISTI and enters no pool; the holdout row is measured as before."""
+    gecici = _bos_gecici(monkeypatch, tmp_path)
+    a, b, yol = _iki_grup(tmp_path)
+    asil = bt._olc_satir
+
+    def satirda(mod, s, klasor, gunluk):
+        if s["kod"] == "M72":
+            shutil.copyfile(a, b)
+        return asil(mod, s, klasor, gunluk)
+
+    monkeypatch.setattr(bt, "_olc_satir", satirda)
+    gunluk = tmp_path / "gunluk.txt"
+    ozet = bt.calistir(yol, tmp_path / "cikti", gunluk)
+    assert ozet["olculmeyen"] == {"M72": {"durum": "OLCULMEDI", "kod": "KAYNAK_DEGISTI"}}
+    assert "gelistirme" not in ozet["toplam"]
+    d = ozet["toplam"]["holdout"]["olcumler"]["dikey"]
+    assert d["pafta"] == ["M71"] and (d["TP"], d["FP"], d["FN"]) == (6, 0, 0)
+    assert "M72: OLCULMEDI KAYNAK_DEGISTI" in capfd.readouterr().out
+    assert "gt_dosyasi ön kontrolden sonra değişti" in gunluk.read_text(encoding="utf-8")
+    assert list(gecici.iterdir()) == []
+
+
+def test_olcum_sirasinda_degisip_geri_donen_dosya_olcumu_etkilemez(tmp_path, monkeypatch):
+    """A file that changes while it is measured and changes back would pass a before/after digest
+    comparison; the measurement reads the private copy made at the check's digest, so it counts
+    the checked bytes (5 TP, 1 FP), not the swapped-in holdout copy (6 TP)."""
+    gecici = _bos_gecici(monkeypatch, tmp_path)
+    a, b, yol = _iki_grup(tmp_path)
+    asil_icerik = b.read_bytes()
+    gercek = bm.calistir
+
+    def degistir_olc_geri_al(args):
+        shutil.copyfile(a, b)                 # changed while measured...
+        try:
+            return gercek(args)
+        finally:
+            b.write_bytes(asil_icerik)        # ...and changed back
+
+    satirlar = bt.manifest_oku(yol)
+    monkeypatch.setattr(bm, "calistir", degistir_olc_geri_al)
+    kayit = bt._olc_satir(bm, satirlar[1], tmp_path, None)
+    assert kayit["durum"] == "TAMAM"
+    d = kayit["sonuc"]["dikey"]
+    assert (d["TP"], d["FP"], d["FN"]) == (5, 1, 0)
+    assert b.read_bytes() == asil_icerik and list(gecici.iterdir()) == []
+
+
+def test_onkontrolde_olmayan_sonra_beliren_dosya_olculmez(tmp_path, monkeypatch):
+    """A file missing at the check took no part in the duplicate check; it must not be measured
+    if it appears later (it may be a copy of the other group's sheet)."""
+    _bos_gecici(monkeypatch, tmp_path)
+    a = _gt_belgesi(tmp_path).rename(tmp_path / "hold_a.dxf")
+    sonra = tmp_path / "sonra.dxf"
+    yol = _satirlar_dosyasi(tmp_path, [
+        {"kod": "M71", "gt_dosyasi": str(a), "kullanim": "holdout", "aile": "F43"},
+        {"kod": "M72", "gt_dosyasi": str(sonra), "kullanim": "gelistirme", "aile": "F89"}])
+    asil = bt._olc_satir
+
+    def satirda(mod, s, klasor, gunluk):
+        if s["kod"] == "M72":
+            shutil.copyfile(a, sonra)
+        return asil(mod, s, klasor, gunluk)
+
+    monkeypatch.setattr(bt, "_olc_satir", satirda)
+    ozet = bt.calistir(yol, tmp_path / "cikti")
+    assert ozet["olculmeyen"] == {"M72": {"durum": "OLCULMEDI", "kod": "KAYNAK_DEGISTI"}}
+    assert list(ozet["toplam"]) == ["holdout"]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes on this platform")
+def test_onkontrolden_sonra_boruya_donusen_yol_takilmaz(tmp_path, monkeypatch):
+    """The path passed the regular-file check, then became a named pipe: opening it waited for a
+    writer for ever. It is opened without blocking and refused on the handle."""
+    _bos_gecici(monkeypatch, tmp_path)
+    a, b, yol = _iki_grup(tmp_path)
+    satirlar = bt.manifest_oku(yol)
+    b.unlink()
+    os.mkfifo(b)
+    sonuc = {}
+    hata = _sinirli_sure(lambda: sonuc.setdefault("k", bt._olc_satir(bm, satirlar[1], tmp_path, None)))
+    assert hata is None and (sonuc["k"]["durum"], sonuc["k"]["neden_kodu"]) == ("OLCULMEDI", "KAYNAK_DEGISTI")
+
+
+def test_referans_durumu_dosyasi_da_dondurulur(tmp_path, monkeypatch):
+    _bos_gecici(monkeypatch, tmp_path)
+    a = _gt_belgesi(tmp_path).rename(tmp_path / "hold_a.dxf")
+    durum = tmp_path / "durum.json"
+    durum.write_text(json.dumps({"inceleme_bekliyor": {}}), encoding="utf-8")
+    yol = _satirlar_dosyasi(tmp_path, [{"kod": "M71", "gt_dosyasi": str(a), "kullanim": "holdout",
+                                        "referans_durumu": str(durum)}])
+    satirlar = bt.manifest_oku(yol)
+    (tmp_path / "p1").mkdir()
+    assert bt._olc_satir(bm, dict(satirlar[0]), tmp_path / "p1", None)["durum"] == "TAMAM"
+    durum.write_text(json.dumps({"inceleme_bekliyor": {"ffff": "sonradan"}}), encoding="utf-8")
+    (tmp_path / "p2").mkdir()
+    kayit = bt._olc_satir(bm, dict(satirlar[0]), tmp_path / "p2", None)
+    assert (kayit["durum"], kayit["neden_kodu"]) == ("OLCULMEDI", "KAYNAK_DEGISTI")
+
+
+def test_referans_durumu_normal_dosya_degilse_acilmadan_reddedilir(tmp_path):
+    (tmp_path / "klasor").mkdir()
+    yol = _satirlar_dosyasi(tmp_path, [{"kod": "B001", "gt_dosyasi": str(tmp_path / "a.dxf"), "kullanim": "holdout",
+                                        "referans_durumu": str(tmp_path / "klasor")}])
+    hata = _sinirli_sure(lambda: bt.manifest_oku(yol))
+    assert isinstance(hata, SystemExit) and "satır 2: referans_durumu normal bir dosya değil" in str(hata)
+
+
+def test_ozel_kopyalar_iptalde_de_silinir(tmp_path, monkeypatch):
+    """Ctrl+C (KeyboardInterrupt) in the middle of a measurement: the private copy of the GT file
+    is removed before the interruption goes on."""
+    gecici = _bos_gecici(monkeypatch, tmp_path)
+    a, b, yol = _iki_grup(tmp_path)
+    satirlar = bt.manifest_oku(yol)
+    gorulen = {}
+
+    def kes(args):
+        gorulen["gt"] = args.gt
+        assert Path(args.gt).read_bytes() == a.read_bytes()
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        bt._olc_satir(types.SimpleNamespace(calistir=kes), satirlar[0], tmp_path, None)
+    assert Path(gorulen["gt"]).parent.parent == gecici and not Path(gorulen["gt"]).exists()
+    assert list(gecici.iterdir()) == []
