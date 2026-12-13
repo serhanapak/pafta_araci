@@ -1985,7 +1985,9 @@ class MainWindow(QMainWindow):
             target = target.with_suffix(".json")
         data = {"surum": 1, "cizim_sha256": digest, "kayitlar": records}
         try:
-            target.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            from gui.tablo import atomik_yaz
+            atomik_yaz(target, lambda stream: stream.write(json.dumps(data, ensure_ascii=False, indent=1)),
+                       encoding="utf-8")
         except OSError as exc:
             _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
             return

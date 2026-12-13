@@ -105,3 +105,36 @@ def test_arayuzde_disk_dolu_hatasi_basarili_sonuc_gostermez(qapp, tmp_path, monk
         win._analysis_worker = None
         win.close()
         qapp.processEvents()
+
+
+def test_tablo_disa_aktarimi_disk_dolunca_yarim_dosya_birakmaz(tmp_path, monkeypatch):
+    from gui import tablo
+    target = tmp_path / "liste.csv"
+    target.write_text("eski içerik", encoding="utf-8")
+
+    def yarim(stream):
+        stream.write("yarım satır;")
+        stream.flush()
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with pytest.raises(OSError):
+        tablo.atomik_yaz(target, yarim, encoding="utf-8")
+    assert target.read_text(encoding="utf-8") == "eski içerik"     # old file untouched
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["liste.csv"]   # no temporary left
+    tablo.atomik_yaz(target, lambda s: s.write("yeni"), encoding="utf-8")
+    assert target.read_text(encoding="utf-8") == "yeni"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_atomik_yazim_dosya_iznini_degistirmez(tmp_path):
+    from gui import tablo
+    yeni = tmp_path / "yeni.csv"
+    tablo.atomik_yaz(yeni, lambda s: s.write("x"), encoding="utf-8")
+    mask = os.umask(0)
+    os.umask(mask)
+    assert yeni.stat().st_mode & 0o777 == 0o666 & ~mask
+    var = tmp_path / "var.csv"
+    var.write_text("a", encoding="utf-8")
+    var.chmod(0o640)
+    tablo.atomik_yaz(var, lambda s: s.write("b"), encoding="utf-8")
+    assert var.stat().st_mode & 0o777 == 0o640

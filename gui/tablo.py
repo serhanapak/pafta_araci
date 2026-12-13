@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import tempfile
 from pathlib import Path
 
 from gui import dil
@@ -119,9 +121,36 @@ def eleman_listesi_yaz(report, target) -> int:
     rows = eleman_satirlari(report)
     target = Path(target)
     decimal_comma = dil.DIL != "en"
-    with target.open("w", encoding="utf-8-sig", newline="") as stream:
+
+    def yaz(stream):
         writer = csv.writer(stream, delimiter=";")
         writer.writerow(BASLIKLAR.get(dil.DIL, BASLIKLAR["en"]))
         for row in rows:
             writer.writerow([_hucre(row[name], decimal_comma) for name in SUTUNLAR])
+
+    atomik_yaz(target, yaz, encoding="utf-8-sig", newline="")
     return len(rows)
+
+
+def atomik_yaz(target, yaz, **open_kwargs) -> None:
+    """Write through a temporary file in the target's folder, then replace the target.
+
+    A failed write (disk full, no permission) leaves neither a partial target
+    nor the temporary file; an existing target stays as it was.
+    """
+    target = Path(target)
+    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", **open_kwargs) as stream:
+            yaz(stream)
+        try:                                    # mkstemp makes 0600; keep what a plain write gives
+            mode = target.stat().st_mode & 0o777
+        except FileNotFoundError:
+            mask = os.umask(0)
+            os.umask(mask)
+            mode = 0o666 & ~mask
+        os.chmod(temporary, mode)
+        os.replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
