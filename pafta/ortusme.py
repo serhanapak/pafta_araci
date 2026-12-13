@@ -8,7 +8,10 @@ each other. The engine removed only bit-identical copies; a copy shifted by
 
 Nothing is deleted or merged here. Every pair whose bounding boxes meet is
 measured with real areas, the measurements are kept, and the pair is put in
-one of four classes. The element count is then stated as an interval.
+one of four classes. The element count is then stated as an interval: at most
+the number of candidates, and at least the number of groups the candidates
+must be split into when only outlines that overlap one another may be the same
+element (``en_az_eleman``).
 
 Quantities (all in raw drawing units; they do not depend on where the drawing
 is, how it is turned or mirrored, where an outline starts or which way round
@@ -103,6 +106,9 @@ _SAYISAL_ULP = 64.0
 # Congruence is searched over every start corner up to this many corners; above it only
 # over the start corners whose first edge has the same length.
 _TAM_ESLEME_KOSE = 64
+# Search steps spent on the exact smallest element count of one overlap group; a group
+# that needs more keeps the two bounds that were proven (see ``en_az_eleman``).
+_SAYIM_ARAMA_ADIMI = 200_000
 
 
 @dataclass(frozen=True)
@@ -1029,6 +1035,107 @@ def sinifla(olcum, tolerans):
     return "KISMI_ORTUSME"
 
 
+# --- how many separate elements a group of overlapping outlines can stand for ----------------
+
+def en_az_eleman(uyeler, komsu, adim_siniri=None):
+    """Smallest number of separate elements the outlines ``uyeler`` can stand for.
+
+    Two outlines that do not overlap are two elements, so the outlines of one element
+    overlap pairwise: the drawings of the same element form a clique of the overlap graph
+    and the number of elements is at least the smallest number of cliques the group can be
+    split into (its clique partition number).  A connected group is one element only when
+    every pair in it overlaps; a frame around ten columns is at least ten elements, and a
+    chain A-B-C whose ends do not overlap is at least two.
+
+    ``komsu[i]`` is the set of outlines overlapping ``i``.  Returns ``(alt, ust, kesin)``
+    with ``alt <= that number <= ust``: ``alt`` is the size of a set of pairwise
+    non-overlapping outlines (they are certainly separate elements), ``ust`` the size of a
+    split into cliques that was really built.  When the two differ, the number is searched
+    exactly (branch and bound over the maximal cliques of the lowest outline, which loses
+    nothing: any split can be changed so that this clique is maximal without adding a
+    clique); ``kesin`` is False only when that search ran out of steps, and the two proven
+    bounds are returned as they stand.
+    """
+    uyeler = sorted(uyeler)
+    kume = set(uyeler)
+    kom = {i: (set(komsu.get(i, ())) & kume) - {i} for i in uyeler}
+    n = len(uyeler)
+    if n <= 1:
+        return n, n, True
+    if all(len(kom[i]) == n - 1 for i in uyeler):
+        return 1, 1, True
+    # Lower bound: a maximal set of pairwise non-overlapping outlines, fewest neighbours first.
+    kalan = set(uyeler)
+    alt = 0
+    while kalan:
+        i = min(kalan, key=lambda v: (len(kom[v] & kalan), v))
+        alt += 1
+        kalan -= kom[i] | {i}
+
+    def acgozlu(dugumler):
+        """Split into cliques, each grown from the outline with the fewest neighbours left."""
+        kalan = set(dugumler)
+        adet = 0
+        while kalan:
+            i = min(kalan, key=lambda v: (len(kom[v] & kalan), v))
+            aday = kom[i] & kalan
+            kalan.discard(i)
+            while aday:
+                j = max(aday, key=lambda v: (len(kom[v] & aday), -v))
+                kalan.discard(j)
+                aday &= kom[j]
+            adet += 1
+        return adet
+
+    ust = acgozlu(uyeler)
+    if alt == ust:
+        return alt, ust, True
+    sinir = _SAYIM_ARAMA_ADIMI if adim_siniri is None else adim_siniri
+    durum = {"adim": 0, "en_iyi": ust, "tam": True}
+
+    def en_buyuk_klikler(v, aday):
+        """Maximal cliques of ``aday`` (all neighbours of v) as sets, by Bron-Kerbosch."""
+        sonuc = []
+
+        def bk(r, p, x):
+            if not p and not x:
+                sonuc.append(r)
+                return
+            pivot = max(p | x, key=lambda u: (len(kom[u] & p), -u))
+            for u in sorted(p - kom[pivot]):
+                bk(r | {u}, p & kom[u], x & kom[u])
+                p = p - {u}
+                x = x | {u}
+
+        bk({v}, set(aday), set())
+        return sonuc
+
+    def ara(kalan, kullanilan):
+        if not kalan:
+            durum["en_iyi"] = min(durum["en_iyi"], kullanilan)
+            return
+        if kullanilan + 1 >= durum["en_iyi"] or not durum["tam"]:
+            return
+        durum["adim"] += 1
+        if durum["adim"] > sinir:
+            durum["tam"] = False
+            return
+        v = min(kalan)
+        for klik in sorted(en_buyuk_klikler(v, kom[v] & kalan), key=lambda k: (-len(k), sorted(k))):
+            ara(kalan - klik, kullanilan + 1)
+            if durum["en_iyi"] <= alt:
+                return
+
+    try:
+        ara(frozenset(uyeler), 0)
+    except RecursionError:
+        # A group too deep for the search keeps its proven bounds, like one that ran out of steps.
+        durum["tam"] = False
+    if durum["tam"]:
+        return durum["en_iyi"], durum["en_iyi"], True
+    return alt, durum["en_iyi"], False
+
+
 # --- every pair of a drawing -----------------------------------------------------------------
 
 def _kutu_ciftleri(kutular, iptal_kontrol=None):
@@ -1058,8 +1165,12 @@ def ortusme_denetimi(elemanlar, tolerans, iptal_kontrol=None):
                      shares area is in exactly one of the three lists)
     ``olculemeyen``  pairs that may overlap but could not be decided, with the reason
     ``gruplar``      connected groups of the findings, each a sorted index list
+    ``grup_sayimi``  per group ``(alt, ust, kesin)`` of ``en_az_eleman``
     ``sayim``        the number of candidates and the interval of physically separate
-                     elements they can stand for (each group is at least one element)
+                     elements they can stand for: outlines that overlap pairwise may be one
+                     element drawn more than once, outlines that do not overlap are separate
+                     (``en_az`` is proven; ``en_az_kesin`` says whether it is also the
+                     smallest value that reading allows, ``en_az_ust`` bounds it otherwise)
     """
     tolerans = float(tolerans)
     kutular = []
@@ -1117,21 +1228,34 @@ def ortusme_denetimi(elemanlar, tolerans, iptal_kontrol=None):
     for x in list(ust):
         gruplar.setdefault(kok(x), []).append(x)
     gruplar = sorted(sorted(g) for g in gruplar.values())
+    komsu = {}
+    for cift in ciftler:
+        komsu.setdefault(cift["a"], set()).add(cift["b"])
+        komsu.setdefault(cift["b"], set()).add(cift["a"])
+    grup_sayimi = []
+    for grup in gruplar:
+        if iptal_kontrol is not None:
+            iptal_kontrol()
+        grup_sayimi.append(en_az_eleman(grup, komsu))
     aday = len(elemanlar)
+    ortusen = sum(len(g) for g in gruplar)
     return {
         "tolerans_ham": tolerans,
         "incelenen_eleman": aday,
         "konturu_dogrulanmayan": sum(1 for e in elemanlar if e.get("bolge") is None),
         "ciftler": ciftler,
         "gruplar": gruplar,
+        "grup_sayimi": grup_sayimi,
         "tolerans_ici_temas": len(temaslar),
         "temaslar": temaslar,
         "olculemeyen": olculemeyen,
         "sinif_sayilari": {s: sum(1 for c in ciftler if c["sinif"] == s) for s in SINIFLAR},
-        # Each group covers one connected plan region: it is at least one element and at
-        # most as many as its candidates.
-        "sayim": {"aday": aday, "en_az": aday - sum(len(g) - 1 for g in gruplar), "en_cok": aday,
-                  "ortusen_eleman": sum(len(g) for g in gruplar), "grup": len(gruplar)},
+        # A group is at least as many elements as the cliques it must be split into and at
+        # most as many as its candidates; an outline outside every group is one element.
+        "sayim": {"aday": aday, "en_az": aday - ortusen + sum(alt for alt, _ust, _kesin in grup_sayimi),
+                  "en_az_ust": aday - ortusen + sum(ust for _alt, ust, _kesin in grup_sayimi),
+                  "en_az_kesin": all(kesin for _alt, _ust, kesin in grup_sayimi),
+                  "en_cok": aday, "ortusen_eleman": ortusen, "grup": len(gruplar)},
     }
 
 
@@ -1220,8 +1344,10 @@ def dusey_ortusme_raporu(dikey_geometrileri, tolerans, iptal_kontrol=None):
         uye_ciftleri = [c for c in sonuc["ciftler"] if grup_no[c["a"]] == no]
         en_derin = max(uye_ciftleri, key=lambda c: (c["derinlik"], -c["a"], -c["b"]))
         konum = en_derin["derinlik_merkezi"] or dikey_geometrileri[grup[0]][0].get("merkez")
+        alt, ust, kesin = sonuc["grup_sayimi"][no - 1]
         gruplar.append({
             "no": no, "eleman_adedi": len(grup), "elemanlar": [kimlik(i) for i in grup],
+            "ayri_eleman_en_az": alt, "ayri_eleman_en_az_ust": ust, "ayri_eleman_en_az_kesin": kesin,
             "sinif_sayilari": {s: sum(1 for c in uye_ciftleri if c["sinif"] == s) for s in SINIFLAR},
             "yalniz_ayni_kontur": all(c["sinif"] == "AYNI_KONTUR" for c in uye_ciftleri),
             "en_buyuk_derinlik": en_derin["derinlik"], "konum": list(konum) if konum else None,
@@ -1248,6 +1374,8 @@ def ortusme_bulgulari(sonuc):
     bulgular = []
     for grup in sonuc["gruplar"]:
         ozet = {"grup": grup["no"], "eleman_adedi": grup["eleman_adedi"],
+                "ayri_eleman_en_az": grup["ayri_eleman_en_az"],
+                "ayri_eleman_en_az_kesin": grup["ayri_eleman_en_az_kesin"],
                 "sinif_sayilari": {k: v for k, v in grup["sinif_sayilari"].items() if v},
                 "en_buyuk_derinlik_ham": grup["en_buyuk_derinlik"],
                 "ornek_handlelar": [uye["handle"] for uye in grup["elemanlar"][:5]]}

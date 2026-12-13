@@ -787,7 +787,10 @@ def test_denetim_gruplar_ve_sayim_araligi():
     ]
     sonuc = o.ortusme_denetimi(elemanlar, T)
     assert sonuc["gruplar"] == [[0, 1], [2, 3, 4], [8, 9]]
-    assert sonuc["sayim"] == {"aday": 11, "en_az": 7, "en_cok": 11, "ortusen_eleman": 7, "grup": 3}
+    # The chain 2-3-4 is at least two elements: its ends only touch, so they cannot be one.
+    assert sonuc["grup_sayimi"] == [(1, 1, True), (2, 2, True), (1, 1, True)]
+    assert sonuc["sayim"] == {"aday": 11, "en_az": 8, "en_az_ust": 8, "en_az_kesin": True, "en_cok": 11,
+                              "ortusen_eleman": 7, "grup": 3}
     assert {(c["a"], c["b"]): c["sinif"] for c in sonuc["ciftler"]} == {
         (0, 1): "AYNI_KONTUR", (2, 3): "KAYMIS_KOPYA", (3, 4): "KAYMIS_KOPYA", (8, 9): "KISMI_ORTUSME"}
     assert sonuc["tolerans_ici_temas"] == 1
@@ -802,7 +805,124 @@ def test_denetim_gruplar_ve_sayim_araligi():
     assert sorted(sorted(sira[i] for i in g) for g in karisik["gruplar"]) == sonuc["gruplar"]
     assert karisik["sayim"] == sonuc["sayim"]
     bos = o.ortusme_denetimi([], T)
-    assert bos["ciftler"] == [] and bos["sayim"] == {"aday": 0, "en_az": 0, "en_cok": 0, "ortusen_eleman": 0, "grup": 0}
+    assert bos["ciftler"] == [] and bos["sayim"] == {"aday": 0, "en_az": 0, "en_az_ust": 0, "en_az_kesin": True,
+                                                     "en_cok": 0, "ortusen_eleman": 0, "grup": 0}
+
+
+# --- the smallest number of separate elements ------------------------------------------------
+
+def _kaba_klik_bolunmesi(n, kenarlar):
+    """Clique partition number by dynamic programming over every subset (independent of the
+    module: no bounds, no maximal cliques, no branch and bound)."""
+    komsu = [0] * n
+    for a, b in kenarlar:
+        komsu[a] |= 1 << b
+        komsu[b] |= 1 << a
+    klik = [False] * (1 << n)
+    klik[0] = True
+    for m in range(1, 1 << n):
+        dusuk = (m & -m).bit_length() - 1
+        geri = m & (m - 1)
+        klik[m] = klik[geri] and (komsu[dusuk] & geri) == geri
+    en_az = [0] + [n] * ((1 << n) - 1)
+    for m in range(1, 1 << n):
+        dusuk = m & -m
+        alt = m
+        while alt:
+            if alt & dusuk and klik[alt]:
+                en_az[m] = min(en_az[m], 1 + en_az[m ^ alt])
+            alt = (alt - 1) & m
+    return en_az[-1]
+
+
+def _komsuluk(n, kenarlar):
+    komsu = {i: set() for i in range(n)}
+    for a, b in kenarlar:
+        komsu[a].add(b)
+        komsu[b].add(a)
+    return komsu
+
+
+def _halka(n):
+    return [(i, (i + 1) % n) for i in range(n)]
+
+
+@pytest.mark.parametrize("n, kenarlar, beklenen", [
+    (1, [], 1),
+    (2, [(0, 1)], 1),
+    (3, [(0, 1), (1, 2), (0, 2)], 1),                         # every pair overlaps: may be one element
+    (3, [(0, 1), (1, 2)], 2),                                 # chain: the ends are separate
+    (4, [(0, 1), (1, 2), (2, 3)], 2),
+    (5, [(0, 1), (1, 2), (2, 3), (3, 4)], 3),
+    (6, [(0, i) for i in range(1, 6)], 5),                    # a frame around five columns
+    (7, [(0, 1)] + [(f, i) for f in (0, 1) for i in range(2, 7)], 5),      # a double frame around five
+    (5, _halka(5), 3),                                        # odd ring: 2 separate at most, yet 3 cliques
+    (7, _halka(7), 4),
+    (9, _halka(9), 5),
+    (6, _halka(6), 3),
+])
+def test_en_az_eleman_bilinen_cizgeler(n, kenarlar, beklenen):
+    assert _kaba_klik_bolunmesi(n, kenarlar) == beklenen
+    assert o.en_az_eleman(range(n), _komsuluk(n, kenarlar)) == (beklenen, beklenen, True)
+
+
+@pytest.mark.parametrize("tohum", range(8))
+def test_en_az_eleman_rastgele_cizgelerde_kaba_kuvvetle_ayni(tohum):
+    rng = random.Random(tohum)
+    for _ in range(60):
+        n = rng.randint(2, 10)
+        yogunluk = rng.choice([0.15, 0.3, 0.5, 0.7, 0.9])
+        kenarlar = [(a, b) for a in range(n) for b in range(a + 1, n) if rng.random() < yogunluk]
+        beklenen = _kaba_klik_bolunmesi(n, kenarlar)
+        komsu = _komsuluk(n, kenarlar)
+        assert o.en_az_eleman(range(n), komsu) == (beklenen, beklenen, True)
+        # Other names for the same outlines, and a group that is only part of the graph.
+        ad = list(range(100, 100 + n))
+        rng.shuffle(ad)
+        baska = {ad[i]: {ad[j] for j in komsu[i]} for i in range(n)}
+        baska[999] = {ad[0]}
+        baska[ad[0]] = baska[ad[0]] | {999}
+        assert o.en_az_eleman(ad, baska) == (beklenen, beklenen, True)
+        # Out of steps: the two proven bounds bracket the value and say that they are bounds.
+        alt, ust, kesin = o.en_az_eleman(range(n), komsu, adim_siniri=0)
+        assert alt <= beklenen <= ust and kesin == (alt == ust)
+
+
+def test_en_az_eleman_arama_gerektiren_cizgede_sinirlar_durur():
+    komsu = _komsuluk(5, _halka(5))
+    assert o.en_az_eleman(range(5), komsu, adim_siniri=0) == (2, 3, False)
+    assert o.en_az_eleman(range(5), komsu) == (3, 3, True)
+
+
+def test_cerceve_icindeki_kolonlar_tek_eleman_sayilmaz():
+    """A frame on the column layer around every column joins them into one connected group.
+    The columns do not overlap one another, so they stay separate elements: the interval
+    does not collapse to one."""
+    kolonlar = [B(kare(100 + 300 * i, 100 + 300 * j, 40, 40)) for i in range(4) for j in range(3)]
+    cerceveler = [B(kare(0, 0, 1200, 900)), B(kare(-10, -10, 1220, 920))]
+    sonuc = o.ortusme_denetimi([{"bolge": b} for b in cerceveler + kolonlar], T)
+    assert sonuc["gruplar"] == [list(range(14))]
+    assert sonuc["sinif_sayilari"] == {"AYNI_KONTUR": 0, "KAYMIS_KOPYA": 0, "IC_ICE": 25, "KISMI_ORTUSME": 0}
+    assert sonuc["grup_sayimi"] == [(12, 12, True)]
+    assert sonuc["sayim"] == {"aday": 14, "en_az": 12, "en_az_ust": 12, "en_az_kesin": True, "en_cok": 14,
+                              "ortusen_eleman": 14, "grup": 1}
+
+
+def test_bes_halkali_ortusme_uc_elemandan_az_olamaz():
+    """Five bars laid as a ring, each overlapping only its two neighbours: no three of them
+    overlap pairwise, so they are at least three elements although only two of them can be
+    chosen without an overlap."""
+    cubuk = kare(-60, -10, 120, 20)
+    r = 60.0 / math.tan(math.radians(36.0)) * 0.9
+    bolgeler = []
+    for k in range(5):
+        aci = 72.0 * k
+        merkez = (r * math.cos(math.radians(aci)), r * math.sin(math.radians(aci)))
+        bolgeler.append(B(otele(don(cubuk, aci + 90.0), *merkez)))
+    sonuc = o.ortusme_denetimi([{"bolge": b} for b in bolgeler], T)
+    assert sorted((c["a"], c["b"]) for c in sonuc["ciftler"]) == [(0, 1), (0, 4), (1, 2), (2, 3), (3, 4)]
+    assert sonuc["grup_sayimi"] == [(3, 3, True)]
+    assert sonuc["sayim"]["en_az"] == 3 and sonuc["sayim"]["en_cok"] == 5
 
 
 def test_denetim_iptali_yoklar():

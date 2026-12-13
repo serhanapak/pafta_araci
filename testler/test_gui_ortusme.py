@@ -60,7 +60,8 @@ def test_sayim_araligi_ve_bulgular_sonuc_panelinde(qapp, tmp_path, monkeypatch):
     try:
         report = win._last_report
         assert report.kolon_sayisi == 6
-        assert report.dikey_ortusme_denetimi["sayim"] == {"aday": 6, "en_az": 4, "en_cok": 6, "ortusen_eleman": 4, "grup": 2}
+        assert report.dikey_ortusme_denetimi["sayim"] == {"aday": 6, "en_az": 4, "en_az_ust": 4, "en_az_kesin": True,
+                                                          "en_cok": 6, "ortusen_eleman": 4, "grup": 2}
         (sayac,) = _satirlar(win, "Counters")
         assert "Vertical classes: columns 6" in sayac[1]
         assert "overlapping outlines: 4 to 6 separate elements" in sayac[1]

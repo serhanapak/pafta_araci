@@ -150,7 +150,8 @@ def test_pafta_duzeyinde_bulgular_bir_kez_uretilir_ve_hicbir_sey_silinmez(tmp_pa
     assert rapor.cakisik_kolon_silinen == 0 and rapor.gecersiz_kolon_silinen == 0
     # The report stays valid JSON (no NaN or infinity) and the console report names the finding.
     kayit = json.loads(rapor.to_json())
-    assert kayit["dikey_ortusme_denetimi"]["sayim"] == {"aday": 2, "en_az": 1, "en_cok": 2, "ortusen_eleman": 2, "grup": 1}
+    assert kayit["dikey_ortusme_denetimi"]["sayim"] == {"aday": 2, "en_az": 1, "en_az_ust": 1, "en_az_kesin": True,
+                                                        "en_cok": 2, "ortusen_eleman": 2, "grup": 1}
     assert kayit["dikey_elemanlar"][0]["ortusme_grubu"] == 1
     metin = rapor.konsol_raporu()
     assert "DIKEY_KONTUR_TEKRARI" in metin and "DIKEY_SAYIM_ARALIGI" in metin
@@ -357,11 +358,44 @@ def test_zincir_ve_ayri_gruplar_sayim_araligi(tmp_path):
             kapali(msp, dikdortgen(2000.0 + i * 400.0, 0.0, 40.0, 40.0))
     rapor, kodlar = analiz(tmp_path, ciz)
     sayim = rapor.dikey_ortusme_denetimi["sayim"]
-    assert sayim == {"aday": 10, "en_az": 7, "en_cok": 10, "ortusen_eleman": 5, "grup": 2}
+    assert sayim == {"aday": 10, "en_az": 7, "en_az_ust": 7, "en_az_kesin": True, "en_cok": 10,
+                     "ortusen_eleman": 5, "grup": 2}
     assert siniflar(rapor) == {"AYNI_KONTUR": 1, "KAYMIS_KOPYA": 3}
     (metin,) = [b.mesaj for b in kodlar["DIKEY_SAYIM_ARALIGI"]]
     assert all(str(n) in metin for n in (10, 5, 2, 7))
     assert len(kodlar["DIKEY_KONTUR_ORTUSUYOR"]) == 1 and len(kodlar["DIKEY_KONTUR_TEKRARI"]) == 1
+
+
+def test_uclari_ortusmeyen_zincir_tek_eleman_sayilmaz(tmp_path):
+    """Three columns in a row, each drawn into the next but the first and third apart: the
+    first and third cannot be the same column, so three candidates are two elements at least."""
+    def ciz(doc, msp):
+        for kayma in (0.0, 25.0, 50.0):
+            kapali(msp, dikdortgen(kayma, 0.0, 40.0, 40.0))
+    rapor, kodlar = analiz(tmp_path, ciz)
+    assert rapor.kolon_sayisi == 3 and siniflar(rapor) == {"KAYMIS_KOPYA": 2}
+    assert aralik(rapor) == (2, 3)
+    (grup,) = rapor.dikey_ortusme_denetimi["gruplar"]
+    assert (grup["eleman_adedi"], grup["ayri_eleman_en_az"], grup["ayri_eleman_en_az_kesin"]) == (3, 2, True)
+    (bulgu,) = kodlar["DIKEY_KONTUR_ORTUSUYOR"]
+    assert bulgu.detay["eleman_adedi"] == 3 and bulgu.detay["ayri_eleman_en_az"] == 2
+    (sayim,) = kodlar["DIKEY_SAYIM_ARALIGI"]
+    assert sayim.detay["en_az"] == 2 and sayim.detay["en_az_kesin"] is True
+
+
+def test_icinde_iki_kolon_duran_kontur_sayimi_bire_indirmez(tmp_path):
+    """One long outline with two columns drawn inside it: each column overlaps the long
+    outline, the columns do not overlap each other. Whatever the long outline is, the two
+    columns are two elements."""
+    def ciz(doc, msp):
+        kapali(msp, dikdortgen(0.0, 0.0, 400.0, 30.0))
+        kapali(msp, dikdortgen(5.0, 5.0, 20.0, 20.0))
+        kapali(msp, dikdortgen(375.0, 5.0, 20.0, 20.0))
+        kapali(msp, dikdortgen(1000.0, 0.0, 40.0, 40.0))
+    rapor, kodlar = analiz(tmp_path, ciz)
+    assert len(rapor.dikey_elemanlar) == 4 and siniflar(rapor) == {"IC_ICE": 2}
+    assert rapor.dikey_ortusme_denetimi["sayim"] == {"aday": 4, "en_az": 3, "en_az_ust": 3, "en_az_kesin": True,
+                                                     "en_cok": 4, "ortusen_eleman": 3, "grup": 1}
 
 
 # --- the same drawing somewhere else -------------------------------------------------------------
