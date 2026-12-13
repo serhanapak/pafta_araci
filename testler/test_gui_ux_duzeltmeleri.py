@@ -314,3 +314,44 @@ def test_dil_degisiminde_kaynak_degistiyse_sonuclar_atilir(analysed, qapp, monke
                 w.close()
                 app_module._OPEN_WINDOWS.remove(w)
         qapp.processEvents()
+
+
+def test_dil_degisimi_paftayi_diskten_yeniden_okumaz(analysed, qapp, monkeypatch):
+    """The new window takes over the read document and its temporary files (no second read)."""
+    from pathlib import Path
+    from gui import app as app_module
+    from gui import dil
+    monkeypatch.setattr(dil, "dili_kaydet", lambda code: None)
+    monkeypatch.setattr(app_module, "_install_qt_translation", lambda code: True)
+    old = analysed
+    doc, owner, snapshot = old._doc_for_color, old._reader_tempdir, old._analysis_source_path
+    records = len(old.records)
+    reads = []
+    import pafta.dxf_onfiltre as onfiltre
+    original = onfiltre.dxf_oku_ayiklayarak
+    monkeypatch.setattr(onfiltre, "dxf_oku_ayiklayarak", lambda *a, **k: (reads.append(a), original(*a, **k))[1])
+    before = set(app_module._OPEN_WINDOWS)
+    try:
+        dil.dil_degistir("de")
+        old._rebuild_in_language()
+        new = next(w for w in app_module._OPEN_WINDOWS if w not in before)
+        monkeypatch.setattr(new, "_confirm_memory_for_analysis", lambda: True)
+        _bekle(qapp, lambda: new._load_worker is None and new._last_report is not None)
+        assert reads == []                                   # nothing read from disk again
+        assert new._doc_for_color is doc and new._reader_tempdir is owner
+        assert new._analysis_source_path == snapshot and Path(snapshot).is_file()   # old close kept it
+        assert len(new.records) == records
+        new._start_analysis(whole_plan=True)                 # the handed-over document still analyses
+        _bekle(qapp, lambda: new._analysis_worker is None)
+        assert new._last_report is not None
+        new.close()
+        qapp.processEvents()
+        assert not Path(snapshot).exists()                   # the new owner cleans up on close
+    finally:
+        dil.dil_degistir("en")
+        for w in list(app_module._OPEN_WINDOWS):
+            if w not in before:
+                w._analysis_worker = None
+                w.close()
+                app_module._OPEN_WINDOWS.remove(w)
+        qapp.processEvents()

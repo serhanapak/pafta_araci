@@ -391,9 +391,14 @@ class DrawingLoadWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, file_path: str, parent=None):
+    def __init__(self, file_path: str, parent=None, devralinan=None):
         super().__init__(parent)
         self.file_path = file_path
+        # A drawing already read by another window (language change): the
+        # parsed document, its temporary files' owner, the reader summary,
+        # the snapshot's SHA-256 and path, the plan regions. Nothing is read
+        # from disk again; only the view geometry is built.
+        self._devralinan = devralinan
         self._reader_owner = None
         self._cancel_requested = threading.Event()
         # Process memory added by reading this drawing (any platform).
@@ -407,6 +412,9 @@ class DrawingLoadWorker(QThread):
             self._run()
 
     def _run(self):
+        if self._devralinan is not None:
+            self._devral()
+            return
         start = time.perf_counter()
         memory_before = donanim.surec_bellegi()
         reader_owner = None
@@ -489,6 +497,28 @@ class DrawingLoadWorker(QThread):
                 reader_owner.cleanup()
             if snapshot_owner is not None:
                 snapshot_owner.cleanup()
+            if self._cancel_requested.is_set():
+                return
+            self.failed.emit(_load_error_text(exc))
+
+    def _devral(self):
+        start = time.perf_counter()
+        doc, bundle, reader_summary, source_digest, snapshot_path, plans = self._devralinan
+        self._devralinan = None
+        try:
+            display = _collect_display(doc, self._cancel_requested.is_set)
+            if not display.cancelled:
+                gc.collect()
+            if display.cancelled or self._cancel_requested.is_set():
+                if bundle is not None:
+                    bundle.cleanup()
+                return
+            self._reader_owner = bundle
+            self.completed.emit((self.file_path, doc, bundle, reader_summary,
+                                 start, _rss_bytes(), source_digest, snapshot_path, plans, display))
+        except Exception as exc:
+            if bundle is not None:
+                bundle.cleanup()
             if self._cancel_requested.is_set():
                 return
             self.failed.emit(_load_error_text(exc))

@@ -1446,9 +1446,14 @@ class MainWindow(QMainWindow):
                 self.scene.addItem(text)
                 self._calibration_overlay_items.append(text)
 
-    def open_drawing(self, file_path: str):
+    def open_drawing(self, file_path: str, devralinan=None):
+        """Read a drawing; ``devralinan`` (see ``_devir_paketi``) hands over one already read."""
         if self._calibration_dialog is not None:
             self._calibration_dialog.reject()
+        busy = ((self._analysis_worker is not None and self._analysis_worker.isRunning())
+                or (self._load_worker is not None and self._load_worker.isRunning()))
+        if busy and devralinan is not None and devralinan[1] is not None:
+            devralinan[1].cleanup()      # never left without an owner
         if self._analysis_worker is not None and self._analysis_worker.isRunning():
             self.statusBar().showMessage(
                 _t("Wait for the current analysis to finish before opening another drawing"), 8000
@@ -1463,7 +1468,7 @@ class MainWindow(QMainWindow):
             self._release_drawing_memory()
         self.statusBar().showMessage(_t("Reading CAD drawing…"))
         self._busy_start(_t("Reading CAD drawing…"))
-        self._load_worker = DrawingLoadWorker(file_path, self)
+        self._load_worker = DrawingLoadWorker(file_path, self, devralinan=devralinan)
         self._load_worker.completed.connect(self._drawing_loaded)
         self._load_worker.failed.connect(self._drawing_load_failed)
         self._load_worker.finished.connect(self._drawing_load_finished)
@@ -3233,11 +3238,39 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(_t("Results carried over to the new language; engine reasons keep the "
                                         "language of the analysis."), 10000)
 
+    def _devir_paketi(self):
+        """The drawing this window has read, handed to its replacement (language change).
+
+        Field test: a language change read the sheet from disk again (R05:
+        ~35 s, a second document in memory meanwhile). The parsed document,
+        the owner of its temporary files (snapshot, converted DXF), the
+        reader summary, the snapshot's SHA-256 and path and the plan regions
+        move to the new window, which only builds the view again. The
+        carried results were computed on this very document, so they always
+        match it. None when there is no complete read drawing or the file
+        on disk no longer matches the read one: the new window then reads
+        the file and drops the carried results, as before.
+        """
+        doc, owner = self._doc_for_color, self._reader_tempdir
+        if (doc is None or owner is None or not self._file_path or not self._source_sha256
+                or not self._analysis_source_path):
+            return None
+        try:
+            changed = source_sha256(self._file_path) != self._source_sha256
+        except OSError:
+            changed = True
+        if changed:
+            return None                              # read again; carried results are dropped
+        self._reader_tempdir = None                  # owned by the new window from now on
+        return (doc, owner, self._reader_summary, self._source_sha256, self._analysis_source_path,
+                list(self._plan_regions))
+
     def _rebuild_in_language(self) -> None:
         view_rect = self.view.mapToScene(self.view.viewport().rect()).boundingRect()
         view_window = (view_rect.left(), -view_rect.bottom(), view_rect.right(), -view_rect.top())
         file_path, region = self._file_path, self._region_bounds
         carried = self._carry_over_state()
+        devir = self._devir_paketi() if file_path else None
         self._save_window_state()
         _install_qt_translation(arayuz_dili.DIL)
         replacement = MainWindow(None, view_window if file_path else None,
@@ -3247,7 +3280,7 @@ class MainWindow(QMainWindow):
         _OPEN_WINDOWS.append(replacement)
         replacement.show()
         if file_path:
-            replacement.open_drawing(file_path)
+            replacement.open_drawing(file_path, devralinan=devir)
         self.close()
         if self in _OPEN_WINDOWS:
             _OPEN_WINDOWS.remove(self)
