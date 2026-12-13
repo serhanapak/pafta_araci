@@ -84,10 +84,12 @@ jobs:
           exit 1
       - name: DWG reader (self-contained)
         run: dotnet publish pafta/dwg_sidecar/PaftaDwgReader.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -o pafta/dwg_sidecar/publish/${{ matrix.rid }}
+      # One command per step: on Windows the default shell (pwsh) reports only the
+      # exit code of the LAST native command of a multi-line script.
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
       - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[gui]" pyinstaller
+        run: python -m pip install -e ".[gui]" pyinstaller
       - name: Build
         run: pyinstaller --noconfirm paketleme/sca.spec
       - name: Packaged filter worker (no Python CLI or fallback)
@@ -120,13 +122,31 @@ jobs:
           dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "$RUNNER_TEMP/synthetic.dwg"
           "${{ matrix.exe }}" --dwg-duman-testi "$RUNNER_TEMP/synthetic.dwg" "$RUNNER_TEMP/dwg-smoke"
           python -c "import json,sys; e=json.load(open(sys.argv[1])); assert e['status']=='passed' and e['source_unchanged'], e" "$RUNNER_TEMP/dwg-smoke/dwg.json"
+      - name: glibc checker rejects what it must (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python paketleme/glibc_tabani.py --oz-sinama
       - name: glibc floor of the package (Linux)
         if: runner.os == 'Linux'
-        run: python paketleme/glibc_tabani.py dist/SCA --en-fazla "${{ matrix.glibc }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        run: |
+          # The checker's own exit code decides this step. Its output goes to a file
+          # first: no pipe stands between the checker and the shell (a `| tee` under
+          # the default `bash -e` reported tee's success for a failed check).
+          set -euo pipefail
+          durum=0
+          python paketleme/glibc_tabani.py dist/SCA --en-fazla "${{ matrix.glibc }}" --zorunlu SCA --zorunlu "_internal/pafta/dwg_sidecar/publish/${{ matrix.rid }}/${{ matrix.reader }}" --json "$RUNNER_TEMP/glibc.json" > "$RUNNER_TEMP/glibc.txt" 2>&1 || durum=$?
+          cat "$RUNNER_TEMP/glibc.txt"
+          cat "$RUNNER_TEMP/glibc.txt" >> "$GITHUB_STEP_SUMMARY"
+          exit "$durum"
       - name: No private or test data in the package
         shell: bash
         run: |
-          found=$(find dist -type f \( -path '*/dogrulama/*' -o -path '*/test_verileri/*' -o -iname '*.dwg' -o -iname '*.rvt' -o -iname 'eslesme.json' -o -iname 'dosya_eslemesi*' -o -iname 'sonuclar_v*.jsonl' -o -iname 'direct_url.json' \) | grep -v 'SCA-macos-arm64.zip' || true)
+          # find's own failure fails the step (no pipe, no `|| true`): a search that
+          # could not look is not a clean result.
+          set -euo pipefail
+          test -d dist
+          found=$(find dist -type f \( -path '*/dogrulama/*' -o -path '*/test_verileri/*' -o -iname '*.dwg' -o -iname '*.rvt' -o -iname 'eslesme.json' -o -iname 'dosya_eslemesi*' -o -iname 'sonuclar_v*.jsonl' -o -iname 'direct_url.json' \) ! -name 'SCA-macos-arm64.zip')
           if [ -n "$found" ]; then echo "$found"; exit 1; fi
       - name: Archive macOS app preserving bundle and executable permissions
         if: runner.os == 'macOS'
