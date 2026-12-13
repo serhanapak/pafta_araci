@@ -220,17 +220,123 @@ def test_hucre_doldurma_uzun_parca_kurali_varsayilanda():
         assert bool(hucreler) is dolu
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="cizim_kume._hucreleri_doldur: sample count capped at 4000, so with the "
-                          "long-piece rule disabled (uzun_sinir=None) a piece longer than 4000 cells "
-                          "leaves gaps; not reachable with the default rule (30 cells)")
 def test_hucre_doldurma_kural_kapaliyken_cok_uzun_parca_kopmaz():
-    """A straight piece is one connected run of cells (it is one stroke of ink). Length 5000 cells:
-    samples 1.25 cells apart, so whole cells are skipped and the piece falls apart into 1000s
-    of components. The module doc says the long-piece rule can be disabled with None."""
+    """A straight piece is one connected run of cells (it is one stroke of ink). Length 5000 cells,
+    long-piece rule disabled (None, which the module doc allows). Until 2026-12-13 the sample
+    count was capped at 4000: samples 1.25 cells apart skipped whole cells and the piece fell
+    apart into 1000s of components (strict xfail X5). Now it is sampled every half cell."""
     h = 1.0
     hucreler = cizim_kume._hucreleri_doldur(None, h, None, [0.5, 0.5, 5000.5, 0.5])
     assert hucreler == {(i, 0) for i in range(0, 5001)}, len(hucreler)
+
+
+def _hucreleri_doldur_94dcc9e(hucre, uzun_sinir, parcalar):
+    """Frozen copy of cizim_kume._hucreleri_doldur at 94dcc9e (before the X5 change), trace removed."""
+    hucreler = set()
+    for i4 in range(0, len(parcalar), 4):
+        ax, ay, bx, by = parcalar[i4:i4 + 4]
+        boy = math.hypot(bx - ax, by - ay)
+        if uzun_sinir is not None and boy > uzun_sinir * hucre:
+            continue
+        adim = min(4_000, int(boy / (hucre * 0.5)) + 1)
+        for i in range(adim + 1):
+            t = i / adim
+            hucreler.add((math.floor((ax + (bx - ax) * t) / hucre), math.floor((ay + (by - ay) * t) / hucre)))
+    return hucreler
+
+
+def _eski_adim(parca, h):
+    ax, ay, bx, by = parca
+    return int(math.hypot(bx - ax, by - ay) / (h * 0.5)) + 1
+
+
+def test_hucre_doldurma_sinir_altindaki_parcalarda_eskisiyle_bit_bit_ayni():
+    """Every piece whose step count is within the old cap (4000; always so under the default
+    30-cell rule and the 8-cell title rule) gives exactly the old cell set, piece by piece and
+    for batches, with the rule off (None), 30 and 8. Seeds 0..699; lengths 0..~2000 cells
+    (log-uniform), the last cells below the cap, axis-parallel pieces and cell-edge ends."""
+    sinira_yakin = 0
+    for tohum in range(700):
+        rng = random.Random(tohum)
+        h = rng.choice((1.0, 0.06, 18.0, 600.0, rng.uniform(0.01, 1000.0)))
+        o = rng.choice((0.0, 1e4, -1e6, 1e8))
+        parcalar = []
+        for _ in range(rng.randint(1, 4)):
+            ax, ay = o + rng.uniform(-50 * h, 50 * h), -o + rng.uniform(-50 * h, 50 * h)
+            if rng.random() < 0.2:
+                ax, ay = math.floor(ax / h) * h, math.floor(ay / h) * h          # on a cell corner
+            tur = rng.random()
+            if tur < 0.15:
+                uz = h * rng.uniform(1990.0, 2000.0)                             # just below the cap
+            elif tur < 0.2:
+                uz = 0.0
+            else:
+                uz = h * 10 ** rng.uniform(-2, math.log10(1999.0))
+            t = rng.choice((0.0, math.pi / 2, math.pi, rng.uniform(0, 2 * math.pi)))
+            parcalar.append((ax, ay, ax + uz * math.cos(t), ay + uz * math.sin(t)))
+        parcalar = [p for p in parcalar if _eski_adim(p, h) <= cizim_kume._PARCA_ADIM_SINIRI]
+        sinira_yakin += sum(_eski_adim(p, h) > 3_950 for p in parcalar)
+        duz = [v for p in parcalar for v in p]
+        for kural in (None, cizim_kume.UZUN_PARCA_HUCRE, 8.0):
+            assert cizim_kume._hucreleri_doldur(None, h, kural, duz) == _hucreleri_doldur_94dcc9e(h, kural, duz), \
+                (tohum, kural, h, parcalar)
+            for p in parcalar:
+                assert cizim_kume._hucreleri_doldur(None, h, kural, list(p)) == \
+                    _hucreleri_doldur_94dcc9e(h, kural, list(p)), (tohum, kural, h, p)
+    assert sinira_yakin > 50
+
+
+def test_hucre_doldurma_cok_uzun_parca_her_hucreye_degir_ve_bagli():
+    """Pieces of 2 000..30 000 cells (above the old cap) with the rule off: every filled cell is
+    touched by the piece (exact, up to the sample rounding 4u M + 4u h, on 40 seeded cells),
+    both end cells are filled and the cells are one 8-connected run. Seeds 0..39."""
+    for tohum in range(40):
+        rng = random.Random(tohum)
+        h = rng.choice((1.0, 0.06, 18.0, 600.0))
+        o = rng.choice((0.0, 1e4, -1e6))
+        a = (o + rng.uniform(-50 * h, 50 * h), -o + rng.uniform(-50 * h, 50 * h))
+        uz = h * rng.uniform(2_000.0, 30_000.0)
+        t = rng.choice((0.0, math.pi / 2, rng.uniform(0, 2 * math.pi)))
+        b = (a[0] + uz * math.cos(t), a[1] + uz * math.sin(t))
+        assert _eski_adim((*a, *b), h) > cizim_kume._PARCA_ADIM_SINIRI
+        hucreler = cizim_kume._hucreleri_doldur(None, h, None, [*a, *b])
+        m = max(abs(v) for v in (*a, *b))
+        pay2 = Fraction(4 * U * m + 4 * U * h) ** 2
+        for k in rng.sample(sorted(hucreler), 40):
+            assert _parca_hucre_mesafesi_kare(a, b, k, h) <= pay2, (tohum, k, a, b, h)
+        for uc in (a, b):
+            assert (math.floor(uc[0] / h), math.floor(uc[1] / h)) in hucreler, (tohum, uc, h)
+        baslangic = next(iter(hucreler))
+        gorulen, yigin = {baslangic}, [baslangic]
+        while yigin:
+            gx, gy = yigin.pop()
+            for i in (-1, 0, 1):
+                for j in (-1, 0, 1):
+                    k = (gx + i, gy + j)
+                    if k in hucreler and k not in gorulen:
+                        gorulen.add(k)
+                        yigin.append(k)
+        assert gorulen == hucreler, (tohum, a, b, h, len(gorulen), len(hucreler))
+
+
+def test_hucre_doldurma_uzun_parca_butcesi_acikca_bildirilir(monkeypatch):
+    """The cost of pieces above the old cap is bounded per call: a piece of 1e12 cells or a
+    non-finite length raises ParcaOrnekButcesiAsildi at once (no hang, no memory, no gaps);
+    the default rule still drops such a piece silently, as before; several long pieces share
+    one budget (lowered here to keep the test small)."""
+    for parca in ([0.0, 0.0, 1e12, 0.0], [-1.7e308, 0.0, 1.7e308, 0.0]):
+        with pytest.raises(cizim_kume.ParcaOrnekButcesiAsildi):
+            cizim_kume._hucreleri_doldur(None, 1.0, None, parca)
+        assert cizim_kume._hucreleri_doldur(None, 1.0, cizim_kume.UZUN_PARCA_HUCRE, parca) == set()
+    assert issubclass(cizim_kume.ParcaOrnekButcesiAsildi, ValueError)
+    monkeypatch.setattr(cizim_kume, "_UZUN_PARCA_ORNEK_BUTCESI", 25_000)
+    iki = [0.5, 0.5, 5000.5, 0.5, 0.5, 9.5, 5000.5, 9.5]                   # 2 x 10 001 steps
+    assert len(cizim_kume._hucreleri_doldur(None, 1.0, None, iki)) == 2 * 5001
+    with pytest.raises(cizim_kume.ParcaOrnekButcesiAsildi):
+        cizim_kume._hucreleri_doldur(None, 1.0, None, iki + [0.5, 20.5, 5000.5, 20.5])
+    # pieces within the old cap never draw from the budget
+    kisa = [v for i in range(40) for v in (0.5, 30.5 + i, 1999.0, 30.5 + i)]   # 40 x 3998 steps
+    assert len(cizim_kume._hucreleri_doldur(None, 1.0, None, iki + kisa)) == 2 * 5001 + 40 * 2000
 
 
 def test_ortusen_aralik_bulucu_kaba_kuvvetle_ayni():

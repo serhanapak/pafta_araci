@@ -36,7 +36,16 @@ from pafta import iz as _iz
 HUCRE_YAZI_KATSAYISI = 6.0
 # Leaf entities taken out of block references before falling back to boxes.
 _BLOK_YAPRAK_BUTCESI = 300_000
+# A piece is sampled every half cell, so its cells are 8-connected. Pieces
+# that need more than _PARCA_ADIM_SINIRI samples (longer than about 2000
+# cells: reachable only with the long-piece rule disabled or set above that)
+# are still sampled every half cell, never more sparsely (a sparser walk left
+# whole cells out and broke one stroke into many components). Their samples
+# share _UZUN_PARCA_ORNEK_BUTCESI steps per call (about 500 000 cells); a call that
+# needs more raises ParcaOrnekButcesiAsildi instead of leaving gaps. Pieces
+# within _PARCA_ADIM_SINIRI are sampled exactly as before.
 _PARCA_ADIM_SINIRI = 4_000
+_UZUN_PARCA_ORNEK_BUTCESI = 1_000_000
 # A straight piece longer than this many cells does not join drawings: sheet
 # borders, panel dividers, ground lines and axis lines run from one drawing
 # to the next, while the members, labels and dimensions that make up one
@@ -58,6 +67,12 @@ _HALKA_PAYI = 0.8
 # drawing and owns them. An elevation with large openings is taken for a
 # frame and comes apart into its openings: the conservative direction, since
 # a cluster then carries less evidence, never the evidence of two drawings.
+
+
+class ParcaOrnekButcesiAsildi(ValueError):
+    """Pieces longer than ``_PARCA_ADIM_SINIRI`` half cells need more samples than
+    ``_UZUN_PARCA_ORNEK_BUTCESI`` (or a non-finite count): the cells are not filled
+    rather than filled with gaps. Not reachable with the default long-piece rule."""
 
 
 @dataclass(frozen=True)
@@ -230,6 +245,7 @@ def _hucreleri_doldur(msp, hucre, uzun_sinir=None, parcalar=None):
     if parcalar is None:
         parcalar = cizim_parcalari(msp.doc)
     izl = _iz.etkin()
+    kalan = _UZUN_PARCA_ORNEK_BUTCESI
     for i4 in range(0, len(parcalar), 4):
         ax, ay, bx, by = parcalar[i4:i4 + 4]
         if True:
@@ -240,7 +256,23 @@ def _hucreleri_doldur(msp, hucre, uzun_sinir=None, parcalar=None):
                                neden="UZUN_PARCA", kosul="parca boyu <= UZUN_PARCA_HUCRE * hucre (cizimleri baglamaz)",
                                olculen=boy, esik=uzun_sinir * hucre)
                 continue
-            adim = min(_PARCA_ADIM_SINIRI, int(boy / (hucre * 0.5)) + 1)
+            yarim = boy / (hucre * 0.5)
+            if yarim < _PARCA_ADIM_SINIRI:
+                adim = int(yarim) + 1
+            else:
+                # Longer than the cap: the same half-cell step, from the shared budget.
+                adim = int(yarim) + 1 if math.isfinite(yarim) else None
+                if adim is None or adim > kalan:
+                    if izl is not None:
+                        izl.kaydet("kume", "uzun_parca", "durdu", geometri=((ax, ay), (bx, by)),
+                                   neden="PARCA_ORNEK_BUTCESI",
+                                   kosul="uzun parcalarin ornek toplami <= _UZUN_PARCA_ORNEK_BUTCESI",
+                                   olculen=adim, esik=kalan)
+                    raise ParcaOrnekButcesiAsildi(
+                        f"piece of {boy!r} drawing units needs {adim} half-cell steps at cell {hucre!r}; "
+                        f"{kalan} of {_UZUN_PARCA_ORNEK_BUTCESI} steps left for pieces longer than "
+                        f"{_PARCA_ADIM_SINIRI} half cells (cells not filled rather than filled with gaps)")
+                kalan -= adim
             for i in range(adim + 1):
                 t = i / adim
                 hucreler.add((math.floor((ax + (bx - ax) * t) / hucre), math.floor((ay + (by - ay) * t) / hucre)))
