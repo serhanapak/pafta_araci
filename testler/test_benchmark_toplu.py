@@ -169,3 +169,33 @@ def test_tanimsiz_ile_sifir_ayrilir(sayim, beklenen, nedenler):
 def test_ozet_wilson_bagimsizlik_uyarisini_tasir():
     assert "bağımsız" in bt.WILSON_NOTU and "garanti etmez" in bt.WILSON_NOTU
     assert "bağımsız" in bt.wilson.__doc__ or "independent" in bt.wilson.__doc__
+
+
+def test_eksik_referans_havuza_girmez_dogrulanmis_bos_girer():
+    """Missing reference: listed as not measured. Verified-empty reference: pooled with gt = 0."""
+    satirlar = [
+        {"kod": "E1", "kullanim": "holdout",
+         "sonuc": {"dikey": {"olculmedi": bm.OLCULMEDI_DIKEY, "tespit": 6}, "kiris_geometrik": _m(2, 0, 0)}},
+        {"kod": "E2", "kullanim": "holdout",
+         "sonuc": {"dikey": {**bm._metrik(0, 3, 0), "dogrulanmis_bos_referans": True}}},
+        {"kod": "E3", "kullanim": "holdout", "sonuc": {"dikey": bm._metrik(4, 4, 4)}},
+    ]
+    d = bt.topla(satirlar)["holdout"]["olcumler"]["dikey"]
+    assert d["pafta"] == ["E2", "E3"] and d["olculmedi"] == ["E1"]
+    assert (d["TP"], d["FP"], d["FN"]) == (4, 3, 0)
+    assert (d["precision"], d["recall"], d["f1"]) == (_kesir(4, 7), 1.0, _kesir(8, 11))
+
+
+def test_cift_isaretli_paftalar_grup_basina_listelenir():
+    uyari = lambda tur: {"tur": tur, "handle": ["A", "B"]}
+    satirlar = [
+        {"kod": "C1", "kullanim": "holdout", "sonuc": {"dikey": _m(1, 0, 0), "gt_uyarilari": [uyari("CIFT_DIKEY_ISARET")]}},
+        {"kod": "C2", "kullanim": "holdout", "sonuc": {"dikey": _m(1, 0, 0), "gt_uyarilari": [
+            uyari("CIFT_KIRIS_ISARETI"), uyari("CIFT_KIRIS_ISARETI"), uyari("CIFT_DIKEY_ISARET")]}},
+        {"kod": "C3", "kullanim": "holdout", "sonuc": {"dikey": _m(1, 0, 0), "gt_uyarilari": []}},
+        {"kod": "C4", "kullanim": "gelistirme", "sonuc": {"dikey": _m(1, 0, 0), "gt_uyarilari": [uyari("CIFT_KIRIS_ISARETI")]}},
+    ]
+    t = bt.topla(satirlar)
+    assert t["holdout"]["cift_isaretli_pafta"] == {"CIFT_DIKEY_ISARET": ["C1", "C2"], "CIFT_KIRIS_ISARETI": ["C2"]}
+    assert t["gelistirme"]["cift_isaretli_pafta"] == {"CIFT_KIRIS_ISARETI": ["C4"]}
+    assert t["holdout"]["olcumler"]["dikey"]["TP"] == 3        # pooled as marked, but visible

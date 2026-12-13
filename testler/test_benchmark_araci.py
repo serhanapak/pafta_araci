@@ -34,9 +34,23 @@ def _gt_belgesi(tmp_path, eksik_kolon=None, sahte_kolon=None):
     return path
 
 
-def _args(path):
+def _args(path, referans_durumu=None):
     return type("A", (), {"gt": str(path), "birim": "cm", "kolon": ["KOLON"], "kiris": ["KIRIS"],
-                          "perde": [], "aks": []})()
+                          "perde": [], "aks": [], "referans_durumu": referans_durumu})()
+
+
+def _katmani_sil(path, katman):
+    doc = ezdxf.readfile(path)
+    for e in [e for e in doc.modelspace() if e.dxf.layer == katman]:
+        doc.modelspace().delete_entity(e)
+    doc.saveas(path)
+
+
+def _durum_dosyasi(tmp_path, durum):
+    import json
+    yol = tmp_path / "referans_durumu.json"
+    yol.write_text(json.dumps(durum), encoding="utf-8")
+    return str(yol)
 
 
 def test_kusursuz_gt_ile_tam_skor(tmp_path):
@@ -118,3 +132,48 @@ def test_kiris_hatalari_elle_hesaplanan():
     assert h["eksen_kaymasi_cm"]["ortanca"] == 3.0
     assert h["boy_farki_cm"]["ortanca"] == 10.0
     assert h["uc_noktasi_uzakligi_cm"]["en_buyuk"] == round(math.hypot(10, 3), 3)
+
+
+def test_dikey_referansi_yoksa_olculmedi_gercek_sifir_sayilmaz(tmp_path):
+    """No GT_DIKEY / GT_PERDE marks: the six detected columns are not six false positives."""
+    path = _gt_belgesi(tmp_path)
+    _katmani_sil(path, "GT_DIKEY")
+    s = benchmark.calistir(_args(path))
+    assert s["dikey"] == {"olculmedi": benchmark.OLCULMEDI_DIKEY, "tespit": 6}
+    assert (s["kiris_geometrik"]["TP"], s["kiris_geometrik"]["FN"]) == (4, 0)   # beams still measured
+
+
+def test_dogrulanmis_bos_referans_gt_sifirla_olculur(tmp_path):
+    """A type a person verified empty is measured with gt = 0: every detection is a false positive."""
+    path = _gt_belgesi(tmp_path)
+    _katmani_sil(path, "GT_DIKEY")
+    _katmani_sil(path, "GT_KIRIS")
+    s = benchmark.calistir(_args(path, _durum_dosyasi(tmp_path, {"dogrulanmis_bos": ["dikey", "kiris"]})))
+    d = s["dikey"]
+    assert (d["gt"], d["tespit"], d["TP"], d["FP"], d["FN"]) == (0, 6, 0, 6, 0)
+    assert (d["precision"], d["recall"], d["f1"]) == (0.0, None, 0.0)
+    assert d["tanimsiz"] == {"recall": "REFERANS_ELEMANI_YOK"} and d["dogrulanmis_bos_referans"] is True
+    k = s["kiris_geometrik"]
+    assert (k["gt"], k["TP"], k["FP"], k["FN"]) == (0, 0, 4, 0) and k["f1"] == 0.0
+    assert s["referans_durumu"]["dogrulanmis_bos"] == ["dikey", "kiris"]
+    assert s["dikey_durumlu"]["FP"] == 6
+
+
+@pytest.mark.parametrize("durum", [{"dogrulanmis_bos": ["dikey"]}, {"dogrulanmis_bos": ["kiris"]},
+                                   {"dogrulanmis_bos": ["kolon"]}, {"dogrulanmis_bos": "dikey"}])
+def test_dogrulanmis_bos_celiskili_ya_da_gecersizse_olcum_durur(tmp_path, durum):
+    """Verified empty while marks of that type exist, or an unknown type: refused, not guessed."""
+    path = _gt_belgesi(tmp_path)
+    with pytest.raises(SystemExit):
+        benchmark.calistir(_args(path, _durum_dosyasi(tmp_path, durum)))
+
+
+def test_butun_isaretler_beklemedeyse_durumlu_olculmedi(tmp_path):
+    """All vertical marks unsettled: the raw figure stays, the state-applied one is not a real zero."""
+    path = _gt_belgesi(tmp_path)
+    handles = [e.dxf.handle for e in ezdxf.readfile(path).modelspace() if e.dxf.layer == "GT_DIKEY"]
+    s = benchmark.calistir(_args(path, _durum_dosyasi(
+        tmp_path, {"inceleme_bekliyor": {h: "bekliyor" for h in handles}})))
+    assert (s["dikey"]["TP"], s["dikey"]["FP"]) == (6, 0)
+    assert s["dikey_durumlu"] == {"olculmedi": benchmark.OLCULMEDI_DURUMLU, "tespit": 6}
+    assert s["kiris_geometrik_durumlu"]["TP"] == 4
