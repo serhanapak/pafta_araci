@@ -394,3 +394,14 @@ def test_eski_adim_kalibi_basarisizligi_gizliyordu(tmp_path):
     boru_korumali = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "eski.sh")],
                                    capture_output=True, text=True, timeout=120)
     assert boru_korumali.returncode == 1
+
+
+def test_ci_test_adimi_atlananlari_adiyla_kaydeder():
+    """The CI log showed dots only: 62 skips had to be mapped to tests by position (Astra
+    A12). The step must print skip/xfail reasons and keep a JUnit file even when it fails."""
+    yol = next(y for y in IS_AKISLARI if y.name == "testler.yml")
+    adimlar = _adimlar(yol.read_text(encoding="utf-8"))
+    test = next(a for a in adimlar if a.get("name") == "Tests")
+    assert "-rsx" in test["run"].split() and "--junitxml=pytest-junit.xml" in test["run"].split()
+    kayit = adimlar[adimlar.index(test) + 1]
+    assert kayit.get("uses", "").startswith("actions/upload-artifact@") and kayit.get("if") == "always()"

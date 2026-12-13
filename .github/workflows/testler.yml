@@ -78,5 +78,15 @@ jobs:
         run: python -m pip install --upgrade pip
       - name: Install
         run: python -m pip install -e ".[dev,gui]" pytest-github-actions-annotate-failures
+      # -rsx prints every skipped and expected-failure test with its reason, and the JUnit
+      # file names each test: a skip can be identified without counting dots (Astra A12).
       - name: Tests
-        run: python -m pytest -q -p no:cacheprovider
+        run: python -m pytest -q -p no:cacheprovider -rsx --junitxml=pytest-junit.xml
+      - name: Keep the test record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-junit-${{ matrix.os }}-py${{ matrix.python }}
+          path: pytest-junit.xml
+          if-no-files-found: warn
+          retention-days: 30
