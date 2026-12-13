@@ -42,7 +42,17 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 
 ## 6. Raporlama
 - Her tür için TP, FP, FN, kesinlik (precision), duyarlılık (recall), F1 ve **Wilson %95 aralığı** verilir. Aralık, sayının kaç elemana dayandığını gösterir; başka ofislerin paftalarında da geçerli olduğu anlamına gelmez.
+- **Metrik tanımı tektir** (`tools/benchmark.py::metrik_hesapla`; pafta başına ve toplamda aynı fonksiyon):
+
+  | Metrik | Formül | Tanımlı olduğu durum | Tanımsızsa `tanimsiz` nedeni |
+  |---|---|---|---|
+  | Kesinlik (P) | TP / (TP + FP) | TP + FP > 0 | `TESPIT_YOK` |
+  | Duyarlılık (R) | TP / (TP + FN) | TP + FN > 0 | `REFERANS_ELEMANI_YOK` |
+  | F1 | 2TP / (2TP + FP + FN) | 2TP + FP + FN > 0 | `TESPIT_VE_REFERANS_ELEMANI_YOK` |
+
+  Tanımsız metrik `None` yazılır ve `tanimsiz` alanında nedeniyle adlandırılır; **0.0 her zaman gerçek sıfırdır**. Örnekler: bir referans eleman + bir tespit, eşleşme yok → P = R = F1 = 0 (pafta başına ve toplamda); yalnız yanlış tespit → P = 0, R tanımsız, F1 = 0; yalnız kaçırılan → P tanımsız, R = 0, F1 = 0; ikisi de boş → üçü de tanımsız. F1, P ve R'den değil sayılardan hesaplanır.
 - Toplam mikro toplamdır (paftaların TP/FP/FN'si toplanır). Pafta başına sonuçlar ayrı dosyalardadır; büyük bir pafta toplamı domine edebilir, bu yüzden pafta başına dağılım da incelenir.
+- **Wilson aralığının sınırı:** aralık eleman düzeyindedir ve elemanları bağımsız denemeler sayar. Aynı paftanın, aynı işaretleyenin ya da aynı ofisin elemanları bağımsız değildir (aynı çizim alışkanlığı, aynı katman düzeni); bu yüzden aralık belirsizliği olduğundan **dar** gösterir ve paftalar ya da ofisler arası hiçbir şeyi garanti etmez. Özet dosyası bu notu `wilson_notu` alanında taşır.
 - Rapor, işaretleyen ve ofis sayısını belirtir. Tek ofis/tek işaretleyen sonucu genellenmez.
 - Kiriş için iki ölçüm verilir: yalnız `GEOMETRIK` güvenli adaylar ve `BELIRSIZ` dahil tüm adaylar.
 

@@ -26,9 +26,15 @@ truth; the program's own output is never the reference; a sheet used during
 development is never reported as independent accuracy. The summary pools
 ``holdout`` and ``gelistirme`` rows separately and never into one figure.
 
-Pooled figures are micro sums (TP, FP, FN summed over sheets) with a Wilson
-95 % interval for precision and recall: the interval says how few elements
-stand behind a figure, not how good the engine is on other offices' sheets.
+Pooled figures are micro sums (TP, FP, FN summed over sheets); precision,
+recall and F1 come from the same function as the per-sheet figures
+(``tools.benchmark.metrik_hesapla``): an undefined metric is None and named in
+``tanimsiz``, 0.0 is a real zero. Precision and recall carry a Wilson 95 %
+interval. It is an element-level interval that assumes independent elements;
+the elements of one sheet, one marker or one office are not independent, so
+the interval understates the uncertainty and guarantees nothing across sheets
+or offices. It says how few elements stand behind a figure, not how good the
+engine is on other offices' sheets.
 """
 from __future__ import annotations
 
@@ -44,15 +50,28 @@ KOK = Path(__file__).resolve().parents[1]
 if str(KOK) not in sys.path:
     sys.path.insert(0, str(KOK))
 
+from tools.benchmark import metrik_hesapla  # noqa: E402  (one metric definition)
+
 SUTUNLAR = ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "perde", "aks", "referans_durumu",
             "isaretleyen", "ofis", "kullanim", "not")
 KULLANIMLAR = ("holdout", "gelistirme")
 OLCUMLER = ("dikey", "kiris_geometrik", "kiris_tum_adaylar")
 Z95 = 1.959963984540054
+METRIK_TANIMI = ("P = TP/(TP+FP), R = TP/(TP+FN), F1 = 2TP/(2TP+FP+FN); paydası sıfır olan metrik "
+                 "None (tanımsız) olur ve 'tanimsiz' alanında nedeniyle yazılır; 0.0 gerçek sıfırdır.")
+WILSON_NOTU = ("Wilson %95 aralığı eleman düzeyindedir ve elemanları bağımsız sayar; aynı paftanın ya da "
+               "ofisin elemanları bağımsız değildir, bu yüzden aralık belirsizliği olduğundan dar gösterir "
+               "ve paftalar ya da ofisler arası hiçbir şeyi garanti etmez.")
 
 
 def wilson(basari: int, n: int) -> tuple[float, float] | None:
-    """Wilson score interval (95 %) for a proportion; None when n == 0."""
+    """Wilson score interval (95 %) for a proportion; None when n == 0.
+
+    Element level: it assumes the n elements are independent trials. Elements
+    of one sheet or one office are not (same drafter, same conventions), so
+    for pooled benchmark counts the interval is too narrow and says nothing
+    about other sheets or offices.
+    """
     if n <= 0:
         return None
     p = basari / n
@@ -88,11 +107,8 @@ def topla(satirlar: list[dict]) -> dict:
             if not dahil:
                 olcumler[olcum] = {"olculmedi": olculmedi}
                 continue
-            p = tp / (tp + fp) if tp + fp else None
-            r = tp / (tp + fn) if tp + fn else None
-            f1 = 2 * p * r / (p + r) if p is not None and r is not None and p + r > 0 else None
             olcumler[olcum] = {"pafta": dahil, "olculmedi": olculmedi, "TP": tp, "FP": fp, "FN": fn,
-                               "precision": p, "recall": r, "f1": f1,
+                               **metrik_hesapla(tp, fp, fn),
                                "precision_wilson95": wilson(tp, tp + fp),
                                "recall_wilson95": wilson(tp, tp + fn)}
         out[kullanim] = {"pafta_sayisi": len(grup),
@@ -166,6 +182,8 @@ def calistir(manifest: Path, cikti: Path) -> dict:
         print(f"{kod}: {'tamam' if 'sonuc' in kayit else kayit.get('olculmedi') or kayit.get('hata')}", flush=True)
     ozet = {"aciklama": "Gerçek paftalarda insan işaretli referansa göre; holdout ve geliştirme ayrı. "
                         "Geliştirme paftalarının sayıları bağımsız doğruluk değildir.",
+            "metrik_tanimi": METRIK_TANIMI,
+            "wilson_notu": WILSON_NOTU,
             "toplam": topla(kayitlar),
             "olculmeyen": {k["kod"]: k.get("olculmedi") or k.get("hata") for k in kayitlar if "sonuc" not in k}}
     (cikti / "ozet.json").write_text(json.dumps(ozet, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
@@ -194,6 +212,9 @@ def _yazdir(ozet: dict) -> None:
             print(f"  {olcum:18s} TP={m['TP']} FP={m['FP']} FN={m['FN']} P={fmt(m['precision'])} "
                   f"[{fmt(pw[0]) if pw else '-'}–{fmt(pw[1]) if pw else '-'}] R={fmt(m['recall'])} "
                   f"[{fmt(rw[0]) if rw else '-'}–{fmt(rw[1]) if rw else '-'}] F1={fmt(m['f1'])}")
+            if m.get("tanimsiz"):
+                print(f"  {'':18s} tanımsız: " + ", ".join(f"{k} ({v})" for k, v in m["tanimsiz"].items()))
+    print(f"\n{ozet['wilson_notu']}")
     if ozet["olculmeyen"]:
         print("\nölçülmeyen:", ozet["olculmeyen"])
 

@@ -23,6 +23,13 @@ Usage:
 No accuracy figure is produced without ground truth; counts alone are never
 reported as accuracy.
 
+Metrics have one definition (``metrik_hesapla``), used per sheet and by the
+pooled summary of tools/benchmark_toplu.py: precision = TP/(TP+FP), recall =
+TP/(TP+FN), F1 = 2TP/(2TP+FP+FN), each only when its denominator is positive.
+An undefined metric is None and ``tanimsiz`` names it with the reason
+(TESPIT_YOK, REFERANS_ELEMANI_YOK, TESPIT_VE_REFERANS_ELEMANI_YOK); 0.0 is
+always a real zero.
+
 Reference states (``--referans-durumu state.json``; optional): a reference is
 made by a person and can be wrong. The file sorts marks and detections into
 the states below, from evidence only (owner answers, programmatic checks);
@@ -233,12 +240,41 @@ def _durumlu(ad_metrik, gt_handles_kalan, det_handles, eslesen_det, dogrulanmis_
     return sonuc
 
 
+# Why a metric is undefined (its denominator is zero); 0.0 is always a real zero.
+TANIMSIZ_TESPIT_YOK = "TESPIT_YOK"                        # precision: TP + FP = 0
+TANIMSIZ_REFERANS_YOK = "REFERANS_ELEMANI_YOK"            # recall: TP + FN = 0
+TANIMSIZ_IKISI_DE_YOK = "TESPIT_VE_REFERANS_ELEMANI_YOK"  # F1: 2TP + FP + FN = 0
+
+
+def metrik_hesapla(tp: int, fp: int, fn: int) -> dict:
+    """The one definition of precision, recall and F1 (per sheet and pooled alike).
+
+    precision = TP / (TP + FP)          if TP + FP > 0
+    recall    = TP / (TP + FN)          if TP + FN > 0
+    F1        = 2TP / (2TP + FP + FN)   if 2TP + FP + FN > 0
+
+    A zero denominator gives None, never 0.0, and ``tanimsiz`` names every
+    undefined metric with the reason. A defined metric can be a real 0.0: one
+    reference element and one detection that do not match give P = R = F1 = 0.
+    F1 is taken from the counts, not from P and R, so it is defined whenever
+    either side is non-empty (only false positives: P = 0, R undefined, F1 = 0).
+    """
+    p = tp / (tp + fp) if tp + fp > 0 else None
+    r = tp / (tp + fn) if tp + fn > 0 else None
+    f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn > 0 else None
+    tanimsiz = {}
+    if p is None:
+        tanimsiz["precision"] = TANIMSIZ_TESPIT_YOK
+    if r is None:
+        tanimsiz["recall"] = TANIMSIZ_REFERANS_YOK
+    if f1 is None:
+        tanimsiz["f1"] = TANIMSIZ_IKISI_DE_YOK
+    return {"precision": p, "recall": r, "f1": f1, "tanimsiz": tanimsiz}
+
+
 def _metrik(n_gt, n_det, n_tp):
-    p = n_tp / n_det if n_det else None
-    r = n_tp / n_gt if n_gt else None
-    f1 = 2 * p * r / (p + r) if p and r else (0.0 if p is not None and r is not None else None)
     return {"gt": n_gt, "tespit": n_det, "TP": n_tp, "FP": n_det - n_tp, "FN": n_gt - n_tp,
-            "precision": p, "recall": r, "f1": f1}
+            **metrik_hesapla(n_tp, n_det - n_tp, n_gt - n_tp)}
 
 
 def calistir(args):
