@@ -138,3 +138,27 @@ def test_atomik_yazim_dosya_iznini_degistirmez(tmp_path):
     var.chmod(0o640)
     tablo.atomik_yaz(var, lambda s: s.write("b"), encoding="utf-8")
     assert var.stat().st_mode & 0o777 == 0o640
+
+
+def test_atomik_yazim_umask_degistirmez(tmp_path, monkeypatch):
+    """Independent audit (2026-12-13): reading the umask with os.umask(0) set it to
+    0 for a moment for every thread of the process. The write must never touch it."""
+    from gui import tablo
+    calls = []
+    real = os.umask
+    monkeypatch.setattr(os, "umask", lambda mask: (calls.append(mask), real(mask))[1])
+    tablo.atomik_yaz(tmp_path / "yeni.csv", lambda s: s.write("x"), encoding="utf-8")
+    tablo.atomik_yaz(tmp_path / "yeni.csv", lambda s: s.write("y"), encoding="utf-8")
+    assert calls == []
+    assert (tmp_path / "yeni.csv").read_text(encoding="utf-8") == "y"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["yeni.csv"]
+
+
+def test_atomik_yazim_satir_sonlarini_degistirmez(tmp_path):
+    """The temporary file is opened in binary mode on every platform: newline=""
+    keeps CSV line ends as written (a text-mode descriptor on Windows would
+    turn \\n into \\r\\n below Python)."""
+    from gui import tablo
+    target = tmp_path / "satir.csv"
+    tablo.atomik_yaz(target, lambda s: s.write("a;b\r\nc;d\n"), encoding="utf-8", newline="")
+    assert target.read_bytes() == b"a;b\r\nc;d\n"

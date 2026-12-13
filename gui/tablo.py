@@ -11,9 +11,10 @@ Nothing here verifies a member physically: classes stay candidates.
 from __future__ import annotations
 
 import csv
+import errno
 import math
 import os
-import tempfile
+import secrets
 from pathlib import Path
 
 from gui import dil
@@ -132,25 +133,46 @@ def eleman_listesi_yaz(report, target) -> int:
     return len(rows)
 
 
+_GECICI_BAYRAKLAR = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+                     | getattr(os, "O_NOINHERIT", 0) | getattr(os, "O_NOFOLLOW", 0))
+
+
+def _gecici_ac(target: Path) -> tuple[int, Path]:
+    """Create a new temporary file next to ``target``; the OS applies the umask.
+
+    Opening with mode 0o666 gives a new file exactly the permissions a plain
+    write would (0o666 minus the process umask) without reading the umask:
+    reading it means setting it (os.umask), which for a moment changed it for
+    every thread of the process (independent audit, 2026-12-13).
+    """
+    for _ in range(100):
+        temporary = target.parent / f".{target.name}.{secrets.token_hex(6)}.tmp"
+        try:
+            return os.open(temporary, _GECICI_BAYRAKLAR, 0o666), temporary
+        except FileExistsError:
+            continue
+    raise FileExistsError(errno.EEXIST, "no free temporary name", str(target.parent))
+
+
 def atomik_yaz(target, yaz, **open_kwargs) -> None:
     """Write through a temporary file in the target's folder, then replace the target.
 
     A failed write (disk full, no permission) leaves neither a partial target
-    nor the temporary file; an existing target stays as it was.
+    nor the temporary file; an existing target stays as it was and keeps its
+    permission bits; a new target gets what a plain write would give. Not a
+    power-loss guarantee (no fsync), and a killed process can leave the
+    hidden ``.<name>.<random>.tmp`` file behind.
     """
     target = Path(target)
-    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    fd, temporary = _gecici_ac(target)
     try:
         with os.fdopen(fd, "w", **open_kwargs) as stream:
             yaz(stream)
-        try:                                    # mkstemp makes 0600; keep what a plain write gives
-            mode = target.stat().st_mode & 0o777
+        try:
+            os.chmod(temporary, target.stat().st_mode & 0o777)
         except FileNotFoundError:
-            mask = os.umask(0)
-            os.umask(mask)
-            mode = 0o666 & ~mask
-        os.chmod(temporary, mode)
+            pass                                # new target: the umask already applied
         os.replace(temporary, target)
     except BaseException:
-        Path(temporary).unlink(missing_ok=True)
+        temporary.unlink(missing_ok=True)
         raise
