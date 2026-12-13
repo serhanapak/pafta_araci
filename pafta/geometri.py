@@ -72,25 +72,31 @@ def basit_poligon_ozellikleri(noktalar):
     if any(math.dist(a, b) <= eps for a, b in edges):
         return None
 
+    # orient(a, b, p) = |AB| * (signed distance of p from line AB): a length squared. "p is
+    # within eps of line AB" is therefore |orient| <= eps * |AB|, each orientation against the
+    # length of ITS OWN line. The former eps * max(1, |AB|, |CD|) mixed a length with the
+    # implicit drawing unit 1 and with the other edge's length: below one unit (or next to a
+    # much longer edge) the sign of a real crossing was zeroed and the crossing missed (Codex
+    # X1/X2). Every edge is longer than eps here, so no threshold is zero.
     def orient(a, b, c):
         return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
-    def on_segment(a, b, p):
+    def on_segment(a, b, p, tol):
         return (min(a[0], b[0]) - eps <= p[0] <= max(a[0], b[0]) + eps
                 and min(a[1], b[1]) - eps <= p[1] <= max(a[1], b[1]) + eps
-                and abs(orient(a, b, p)) <= eps * max(1.0, math.dist(a, b)))
+                and abs(orient(a, b, p)) <= tol)
 
     def intersects(a, b, c, d):
         o1, o2, o3, o4 = orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)
-        scale = eps * max(1.0, math.dist(a, b), math.dist(c, d))
-        if ((o1 > scale and o2 < -scale) or (o1 < -scale and o2 > scale)) and (
-            (o3 > scale and o4 < -scale) or (o3 < -scale and o4 > scale)
+        sab, scd = eps * math.dist(a, b), eps * math.dist(c, d)
+        if ((o1 > sab and o2 < -sab) or (o1 < -sab and o2 > sab)) and (
+            (o3 > scd and o4 < -scd) or (o3 < -scd and o4 > scd)
         ):
             return True
-        return ((abs(o1) <= scale and on_segment(a, b, c))
-                or (abs(o2) <= scale and on_segment(a, b, d))
-                or (abs(o3) <= scale and on_segment(c, d, a))
-                or (abs(o4) <= scale and on_segment(c, d, b)))
+        return ((abs(o1) <= sab and on_segment(a, b, c, sab))
+                or (abs(o2) <= sab and on_segment(a, b, d, sab))
+                or (abs(o3) <= scd and on_segment(c, d, a, scd))
+                or (abs(o4) <= scd and on_segment(c, d, b, scd)))
 
     count = len(edges)
     for i, (a, b) in enumerate(edges):

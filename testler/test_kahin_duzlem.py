@@ -137,13 +137,13 @@ def test_basit_poligon_ozellikleri_kahinle_tutarli():
     <= u |local|) and sums n cross products; forward error <= (n + 4) 2u
     Sigma |x_i y_{i+1}| + |x_{i+1} y_i| (local, exact) / 2; used with factor 2.
     Simple star polygons are accepted; a self-crossing ring (exact test) never is.
-    Feature sizes >= 1 drawing unit only: below one unit SCA's crossing test
-    has a known defect, pinned by ``test_basit_poligon_birimden_kucuk_kesisen_halka``.
+    Every feature size, also below one drawing unit (the crossing test compared
+    an orientation with eps * max(1, length) until Codex X1/X2 was fixed).
     """
     for tohum in TOHUMLAR:
         rng = random.Random(tohum)
         ox, oy = ofset(rng)
-        s = rng.choice([b for b in BOYUTLAR if b >= 1.0])
+        s = rng.choice(BOYUTLAR)
         cokgen = yildiz(rng, rng.randint(3, 10), (ox, oy), 0.3 * s, s)
         if rng.random() < 0.3:                       # swap two vertices: usually self-crossing
             i, j = rng.sample(range(len(cokgen)), 2)
@@ -166,20 +166,19 @@ def test_basit_poligon_ozellikleri_kahinle_tutarli():
         assert abs(Fraction(sonuc["alan"]) - kesin) <= 2 * (n + 4) * 2 * Fraction(U) * toplam, bilgi
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="geometri.basit_poligon_ozellikleri: crossing test compares an orientation "
-                          "(length^2) with eps * max(1, length) (length): edges shorter than one unit "
-                          "can cross undetected")
 @pytest.mark.parametrize("o, L", [(1.0, 1e-8), (1e6, 1e-5)])
 def test_basit_poligon_birimden_kucuk_kesisen_halka(o, L):
     """Smallest reproduction found (from seed 79 of the random test, then reduced by hand).
+    Fixed (Codex X1/X2, proposal A): each orientation is compared with eps times the length of
+    its own line, no implicit unit; ``test_basit_poligon_olcek_oteleme_donme_kahin`` covers the
+    transformations around it.
 
     Ring (0,0) (2L,0) (2L,L) (L,L) (L,-L) (0,-L), shifted by (o, o): edge 0
     lies on y = 0 for x in [0, 2L], edge 3 on x = L for y in [-L, L]; they meet
     at (L, 0) (hand proof; the exact oracle agrees), so the ring is not simple.
-    SCA accepts it: |orient| = 2 L^2 is below eps * max(1, |edge|) = eps for
+    SCA accepted it: |orient| = 2 L^2 was below eps * max(1, |edge|) = eps for
     sub-unit edges, and neither end of one edge lies in the other's box, so the
-    collinear fallback does not catch it either.
+    collinear fallback did not catch it either.
     """
     r = [(o, o), (o + 2 * L, o), (o + 2 * L, o + L), (o + L, o + L), (o + L, o - L), (o, o - L)]
     assert not kg.basit_mi(r)
@@ -436,3 +435,57 @@ def test_cizgi_acisi_paralellik_kahinle_tutarli():
         ters = kiris.cizgi_acisi(b, a)
         fark = min(abs(ters - aci1), 180 - abs(ters - aci1))
         assert math.radians(fark) <= 2 * e, (tohum, aci1, ters)
+
+
+def _x12_halkalar(L, g):
+    """Rings of the X1/X2 study (pinned): crossing ones and simple ones with a known clearance."""
+    return {
+        "codex_halka": ([(0, 0), (2 * L, 0), (2 * L, L), (L, L), (L, -L), (0, -L)], False),
+        "papyon": ([(0, 0), (L, L), (L, 0), (0, L)], False),
+        "dikdortgen": ([(0, 0), (L, 0), (L, L / 3), (0, L / 3)], True),
+        "L_kesit": ([(0, 0), (L, 0), (L, L / 4), (L / 4, L / 4), (L / 4, L), (0, L)], True),
+        "centik": ([(0, 0), (L, 0), (L, L), (0.5 * L, L), (0.5 * L, g * L), (0.45 * L, L), (0, L)], True),
+        "centik_gecen": ([(0, 0), (L, 0), (L, L), (0.5 * L, L), (0.5 * L, -g * L), (0.45 * L, L), (0, L)], False),
+        "uzun_kisa": ([(0, 0), (1000 * L, 0), (1000 * L, L), (2 * L, L), (2 * L, -g * L), (L, -g * L), (L, L),
+                       (0, L)], False),
+    }
+
+
+def _x12_eps(pts):
+    span = max(max(p[0] for p in pts) - min(p[0] for p in pts), max(p[1] for p in pts) - min(p[1] for p in pts))
+    return max(span * 1e-12, math.ulp(max(1.0, *(abs(v) for p in pts for v in p))) * 16)
+
+
+@pytest.mark.parametrize("L", [1e-9, 1e-5, 1e-3, 0.1, 1.0, 12.0, 1e3, 1e5])
+@pytest.mark.parametrize("o", [0.0, 1.0, 1e6, 1e8])
+def test_basit_poligon_olcek_oteleme_donme_kahin(L, o):
+    """Codex X1/X2: the answer must not depend on the drawing unit. Each ring is scaled
+    (0.01-1000), rotated (0, 17, 45, 123.4 degrees), shifted by o and reversed; the exact
+    oracle (Fraction arithmetic on the very floats passed in) decides. A crossing ring is
+    always rejected; a simple ring whose non-adjacent edges are farther apart than 4 eps (eps
+    as the function computes it) and whose edges are longer than 4 eps is always accepted.
+    Before the fix 488 crossings were accepted and 842 clear rings rejected over the full
+    study grid (25 200 rings, report 02 of the 2026-12-13 development)."""
+    for s in (0.01, 1.0, 1000.0):
+        for aci in (0.0, 17.0, 45.0, 123.4):
+            c, sn = math.cos(math.radians(aci)), math.sin(math.radians(aci))
+            for g in (1e-1, 1e-4):
+                for ad, (halka, basit_beklenen) in _x12_halkalar(L, g).items():
+                    for ters in (False, True):
+                        r = [(o + s * (c * x - sn * y), o + s * (sn * x + c * y)) for x, y in halka]
+                        r = r[::-1] if ters else r
+                        bilgi = (ad, L, o, s, aci, g, ters)
+                        if len(set(r)) < len(r):
+                            continue                          # rounding merged two vertices
+                        if not kg.basit_mi(r):
+                            assert geometri.basit_poligon_ozellikleri(r) is None, bilgi
+                            continue
+                        e = _x12_eps(r)
+                        kenar = kg.kenarlar(r)
+                        n = len(kenar)
+                        yakin = any(kg.parca_parca_kare(*kenar[i], *kenar[j]) <= Fraction(4 * e) ** 2
+                                    for i in range(n) for j in range(i + 2, n) if not (i == 0 and j == n - 1))
+                        kisa = any((Fraction(b[0]) - Fraction(a[0])) ** 2 + (Fraction(b[1]) - Fraction(a[1])) ** 2
+                                   <= Fraction(4 * e) ** 2 for a, b in kenar)
+                        if not (yakin or kisa):
+                            assert geometri.basit_poligon_ozellikleri(r) is not None, bilgi
