@@ -1,6 +1,6 @@
 # PROJECT_STATE — Structural CAD Analyzer
 
-Güncelleme: 2026-12-10. Bu dosya oturumlar arası kısa ve doğrulanabilir durum kaynağıdır. Ayrıntılı kronoloji `docs/gece_calisma_raporu.md`; plan ve kabul ölçütleri `docs/yol_haritasi.md` içindedir. Özel çizim/kişi verisi buraya yazılmaz.
+Güncelleme: 2026-12-14 (gece optimizasyonu, “P.” bölümü). Bu dosya oturumlar arası kısa ve doğrulanabilir durum kaynağıdır. Ayrıntılı kronoloji `docs/gece_calisma_raporu.md`; plan ve kabul ölçütleri `docs/yol_haritasi.md` içindedir. Özel çizim/kişi verisi buraya yazılmaz.
 
 Okuma sırası: önce aşağıdaki vizyon bölümü (kalıcı), sonra teknik durum (kanıt günlüğü), en sonda “Tamamlanan çalışmalar” ve “Açık problemler ve kalan görevler”.
 
@@ -123,6 +123,18 @@ Ayrıntı ve kanıt yukarıdaki teknik durumda ve `docs/teknik_denetim_20261206.
 Katman sırası proje önceliğidir (motor doğruluğu → performans → kullanıcı deneyimi → güvenlik ve dağıtım → kapsam). 1. katman proje sahibinin 2026-12-09 talimatındaki sıradır. Katman içi sıra ve kabul ölçütleri `docs/yol_haritasi.md` içindedir; proje sahibi sırayı değiştirirse o geçerlidir. Motor işlerinde geometri/birim/tolerans değişikliğinden önce onay, sonra gerçek pafta ölçümü gerekir.
 
 ### P. Performans, bellek ve arayüz (2026-12-13; yerel dal `performans/bellek-ux`, gönderilmedi)
+- **Gece turu (2026-12-13/14), uç `87f3102` + belge commit'i; 6 yeni yerel commit, GÖNDERİLMEDİ.** Rapor masaüstü `SCA-Gece-Profesyonel-Optimizasyon-20261213/` (00–16, ILERLEME); ham kayıtlar/araçlar `dogrulama/gece_20261213/` (özel).
+  - G04 bellek gerilemesi GİDERİLDİ (`e0e1b09`): ortak geometri tablosu tüm-pafta geçişlerinin (kiriş aşamasındaki mürekkep geçişi, profil envanteri) blok açılımlarını saklıyordu (G04: 2.008 referans, 173 bin olay, ~242 MB). Artık okur, yazmaz. İlk analiz tepesi (10 ms örnekleyici, yalnız analiz penceresi) G04 1.183 → 995 MB (taban 1.040), G02 1.138 → 1.096 (1.154), P073 1.102 → 1.065 (1.133); bedel ilk analizde +1–3 s (tabana göre yine −%16…−%23). Önceki "tepe" ölçümü raporun JSON'a çevrilmesini de içeriyordu (~+200 MB).
+  - Perde: ortak katmandaki kolon taraması için yanlış "çözülemeyen sınır" uyarısı kaldırıldı (`5ba4189`, katı xfail kapandı); 128 paftada tek etki bu uyarının 4 paftada azalması.
+  - Dil değişimi okunmuş paftayı devrediyor (`1534b08`): G02 15,9–16,1 → 4,8–4,9 s, RSS −240 MB; dosya diskte değiştiyse eski yol.
+  - Çok paftalı anonim benchmark (`3848055`, `tools/benchmark_toplu.py`, `docs/dogruluk_benchmark_protokolu.md`): holdout/geliştirme ayrı, Wilson aralığı. Gerçek paftada yanlılıksız holdout referansı YOK.
+  - Güvenlik: disk dolu/izin yok/Unicode yol testleri (`8edde23`); CSV/JSON dışa aktarımı atomik (`87f3102`).
+  - Dayanıklılık (gerçek pencere, G02+P073): aynı belgede 10 analiz, birim/iptal/tema/panel/dil/bozuk dosya/belge geçişi: Python belleğinde birikim yok; belge geçişinde döngü başına ~130 blok kalıyor (önemsiz, kaynağı aranmadı).
+  - ÖLÇÜM UYARISI: GUI süresini 20 ms `processEvents`/`qWait` döngüsüyle ölçme; analizi GIL yüzünden 3 kat yavaşlatır (77 s ↔ gerçek 23,5 s). `dogrulama/gece_20261213/dil_olc.py` gibi `QEventLoop.exec()` kullan.
+  - Reddedilen: spekülatif paralel ayrıştırma (yavaş, bellek 2×), sanal kayıtların tembel üretimi (−3…−15 MB), `gc.freeze()` (etkisiz), .NET sunucu GC'si (yan süreç −%23–29 ama bellek 2×; sahip kararı).
+  - Matematik: 40 yeni tohum × 34 metamorfik varyant fark 0 (sentetik). Kalan 5 katı xfail: b10 (politika), kiriş ucu–perde iki çıktı (sahip), `basit_poligon` boyut uyuşmazlığı ×2 (tolerans, sahip onayı), hücre doldurma sınırı (erişilemez yol).
+  - Doğrulama: tam takım 4446 passed / 5 xfailed; 128 pafta `sonuclar_v46_gece_tam.jsonl` ↔ v45: 4 pafta farklı, hepsi `PERDE_HATCH_SINIRI_DESTEKLENMIYOR` azalması (P015'te `most_common(12)` kesmesi yüzünden bir kod listeye girdi), kaynak SHA aynı; GUI yolu 5 pafta (G02, P073, G04, P105, G01) gece başı ↔ sonu rapor SHA aynı. Sonraki koşu v47. Windows/Linux'ta denenmedi.
+  - Hedefler: bellek −%30–50 ULAŞILMADI (−%4…−%6 tabana göre); yükleme −%20–40 ULAŞILMADI (ilk açılışta değişiklik yok).
 - Taban `b959355` (`main`); uç `c10ef15`, 14 yerel commit; push/merge/release yok. Rapor masaüstü `SCA-Performans-Bellek-Optimizasyonu/` (00–06, ILERLEME).
 - Performans/bellek (hepsi GUI yolu; CLI'de yalnız tembel yazı tipi): GUI bölge analizinde ortak geometri tablosu (058bb47); profil bir kez, aks aşamasında, `profil_aks_asamasinda` (54ac784, erken dönüş düzeltmesi c10ef15); görüntüleyici yabancı XDATA okumuyor (93320bb); salt-okunur görüntü belgesinde tüm pafta sonuçları analizler arası (5383edf); yazı öğesi verisi hafif eşleme (981a1e7); ezdxf yazı tipleri `lazy=True` + yükleme sırasında analiz engeli (e8c8d1e).
 - Ölçüm (macOS arm64, dönüşümlü): ilk analiz G02 28,0→20,8 s, P073 23,6→18,1, G04 34,2→23,2; aynı belgede sonraki analiz −%47…−%56; yüklü pencere G02 1.495→1.243 MB; analiz tepesi G02 −%17, P073 −%11, **G04 +%11 (gerileme)**; yükleme yalnız −%6 (yan süreç 4,2 + ön filtre 1,6 + ezdxf 4,5 s, sıralı). 12 küçük paftada gerileme yok. Bellek hedefi ve yükleme hedefi ULAŞILMADI.

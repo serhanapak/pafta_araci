@@ -157,3 +157,12 @@ Gece talimatı etkileşimli oturumda sürdürüldü. Sıra: uzak etiket denetimi
 
 Yanlış beklentim: §58 karşılaştırması 128/128 aynı çıkınca etiket ölçeği grubunu güvenli saydım ve commit ettim; oysa o karşılaştırma yalnız son adımı ölçüyordu, önceki adımlar (SCA-001/002) hiç ölçülmemişti. Tam koşu bunu yakaladı. Ders: bir dosyadaki değişiklik zincirinin yalnız son halkasını ölçmek, dosyanın tamamını doğrulamaz; sürüm kapısı her zaman commit edilmiş son kayıtla tam karşılaştırmadır.
 
+
+# Otonom gece çalışması — 2026-12-13/14 (performans, bellek, kararlılık)
+
+Dal `performans/bellek-ux`, gece başı `4e96b29`, taban `main` `b959355`. Yerel commit'ler (gönderilmedi): `e0e1b09` ortak geometri tablosu tüm-pafta geçişlerinde yazılmıyor (G04 bellek gerilemesi), `5ba4189` perde ortak katman tarama uyarısı, `1534b08` dil değişiminde belge devri, `3848055` çok paftalı anonim benchmark, `8edde23` disk dolu/izin/Unicode testleri, `87f3102` atomik dışa aktarım. Ayrıntılı rapor proje sahibinin masaüstünde (`SCA-Gece-Profesyonel-Optimizasyon-20261213/`, 00–16); özel ölçüm kayıtları `dogrulama/gece_20261213/`.
+
+- Ölçüm yöntemi düzeltmeleri: analiz tepesi 10 ms örnekleyiciyle yalnız analiz penceresinde (önceki `ru_maxrss` JSON çevrimini de sayıyordu); GUI süreleri gerçek `QEventLoop` beklemesiyle (20 ms `processEvents`/`qWait` döngüsü GIL yüzünden arka plan işini 3 kat yavaşlatıyordu).
+- Sonuçlar: ilk analiz tepesi G04 1.183 → 995 MB, G02 1.138 → 1.096, P073 1.102 → 1.065 (taban 1.040 / 1.154 / 1.133); ilk analiz +1–3 s; dil değişimi G02 16 → 4,9 s. Bellek (−%30–50) ve yükleme (−%20–40) hedeflerine ulaşılmadı.
+- Reddedilenler: spekülatif paralel ayrıştırma, sanal kayıtların tembel üretimi, `gc.freeze()`, .NET sunucu GC'si (sahip kararına bırakıldı).
+- Doğrulama: tam takım 4446 passed / 5 xfailed; 128 pafta v46 ↔ v45 yalnız beklenen perde uyarısı farkı (4 pafta); GUI yolu 5 pafta rapor SHA aynı; 40 yeni tohum × 34 metamorfik varyant fark 0 (sentetik); dayanıklılık koşusunda Python belleğinde birikim yok.

@@ -9,8 +9,9 @@
 Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` tamamlayıcı kuralları taşır;
 güncel proje durumu çelişirse `PROJECT_STATE.md` geçerlidir. Kullanıcıyla Türkçe konuş; övgü yok, açık ve dürüst eleştiri istenir.
 
-## Son durum (2026-12-13)
+## Son durum (2026-12-14)
 
+- Gece optimizasyon turu (2026-12-13/14) aynı dalda: uç `87f3102` + belge commit'i, gönderilmedi; tam takım 4446 passed / 5 xfailed; 128 pafta v46 ↔ v45 yalnız beklenen perde uyarısı farkı (4 pafta). Özet `PROJECT_STATE.md` → “P.”; rapor masaüstü `SCA-Gece-Profesyonel-Optimizasyon-20261213/` (15_CODEX_DEVIR_TESLIM.md).
 - Performans/bellek/arayüz turu (2026-12-13) yerel `performans/bellek-ux` dalında (uç `c10ef15`, taban `main` `b959355`, gönderilmedi; 4431 passed / 6 xfailed; 128 pafta v45 = v44). Özet `PROJECT_STATE.md` → “P.”; rapor masaüstü `SCA-Performans-Bellek-Optimizasyonu/`.
 
 ## Güncel Claude Code devri (2026-12-09)
