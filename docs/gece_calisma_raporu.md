@@ -166,3 +166,12 @@ Dal `performans/bellek-ux`, gece başı `4e96b29`, taban `main` `b959355`. Yerel
 - Sonuçlar: ilk analiz tepesi G04 1.183 → 995 MB, G02 1.138 → 1.096, P073 1.102 → 1.065 (taban 1.040 / 1.154 / 1.133); ilk analiz +1–3 s; dil değişimi G02 16 → 4,9 s. Bellek (−%30–50) ve yükleme (−%20–40) hedeflerine ulaşılmadı.
 - Reddedilenler: spekülatif paralel ayrıştırma, sanal kayıtların tembel üretimi, `gc.freeze()`, .NET sunucu GC'si (sahip kararına bırakıldı).
 - Doğrulama: tam takım 4446 passed / 5 xfailed; 128 pafta v46 ↔ v45 yalnız beklenen perde uyarısı farkı (4 pafta); GUI yolu 5 pafta rapor SHA aynı; 40 yeni tohum × 34 metamorfik varyant fark 0 (sentetik); dayanıklılık koşusunda Python belleğinde birikim yok.
+
+## Codex bağımsız denetimi NO-GO bulgularının giderilmesi (2026-12-13; §95)
+
+- Girdi: Codex'in Beta.3 NO-GO kararı (yedi kusur B1–B7, ek kanıt istekleri). Dal `performans/bellek-ux`, taban `94dcc9e`, ürün ucu `bf1e28a` (13 commit, kusur başına ayrı); gönderilmedi.
+- Yöntem: dört iş dalında uygulama + bağımsız ters denetim; sahip talimatıyla ajan döngüsü ikinci denetimden sonra durduruldu, kalan bulgular elle düzeltildi (normal olmayan GT yolu, okunamaz kaynakta yanlış durum metni, aynı turda iki dil seçimi). Her kusurun regresyon testi eski kodda kalıyor.
+- Benchmark: tek metrik tanımı ve tanımsız neden kodları; eksik referans ölçülmez; eşleştirme protokolü 2 (en çok eşleşme, en küçük maliyet, kanonik kimlik); güvenli kod ve ayrı kayıt klasörü; holdout/geliştirme kopya reddi (içerik, yol takma adı, sabit bağlantı, aile kodu); anonim çıktıda yol/ad/hata metni yok.
+- GUI: dil değişiminde sonuçlar doğrulanmış kaynak sürümüne bağlı (worker'da yeniden hash, GUI'de O(1) stat, dışa aktarmada SHA denetimi); düğmeler yazı tipi/stil değişiminde yeniden uyar; atomik yazım umask'ı değiştirmez. Motor: X5 hücre doldurma boşluksuz (varsayılan yol bit bit aynı).
+- Doğrulama: tam takım 4656 passed / 4 xfailed; v47 = v46 (128/128); tam rapor 127/127 bayt eşit; H01/P047 GT eski = yeni; gerçek GT'de sıra bağımsızlığı (200 permütasyon, fark 0); GUI bölge yolu 5 pafta rapor SHA aynı; G02 dil değişimi süresi değişmedi. Windows/Linux/CI doğrulanmadı.
+- Sahip kararı bekleyenler: X1/X2 (`basit_poligon` tolerans uygulanışı), X3 (kiriş uç listesi sözleşmesi), eski `sca-bench-*` geçici klasörlerinin silinmesi.
