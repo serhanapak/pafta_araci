@@ -24,6 +24,20 @@ Manifest columns (CSV, UTF-8, one row per sheet; empty optional cells allowed):
                    holdout: never looked at while changing the engine
                    gelistirme: used to find or fix defects (its numbers are biased)
   not              free text (kept out of the summary)
+  aile             optional anonymous project-family code (e.g. A3), same pattern as kod: every
+                   sheet of one project or source drawing set gets the same family code; one
+                   family may not appear in both holdout and gelistirme
+
+Before anything is measured, every readable GT file is hashed (SHA-256) and
+path aliases are resolved (os.path.realpath, (st_dev, st_ino)). The manifest
+is refused when the same file or the same content appears in both groups, or
+twice in one group (it would be counted twice), and when one family code is
+in both groups; messages name row numbers and codes only. A missing or
+unreadable file is not a manifest error: that row is reported with an error
+code and the others are measured. A content hash cannot catch an equivalent
+sheet saved or exported again (different bytes: another program version, a
+re-saved copy, another GT copy of the same sheet), so family codes and a
+person's review are required; without family codes the summary says so.
 
 Output (``--cikti``, a folder that must not exist yet; nothing is ever
 overwritten, every file is created exclusively):
@@ -54,8 +68,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -69,7 +85,11 @@ if str(KOK) not in sys.path:
 from tools.benchmark import ESLESTIRME_PROTOKOLU, metrik_hesapla  # noqa: E402  (one metric definition)
 
 SUTUNLAR = ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "perde", "aks", "referans_durumu",
-            "isaretleyen", "ofis", "kullanim", "not")
+            "isaretleyen", "ofis", "kullanim", "not", "aile")
+AILE_UYARISI = ("Aile kodu verilmeyen satır var: içerik özeti (SHA-256) yalnız bayt bayt aynı dosyayı "
+                "yakalar; yeniden kaydedilmiş ya da başka biçimde dışa aktarılmış eşdeğer bir pafta, ya da "
+                "aynı paftanın başka bir GT kopyası holdout ve geliştirme gruplarına birlikte girmiş olabilir. "
+                "Aile kodu ve insan denetimi gerekir.")
 KULLANIMLAR = ("holdout", "gelistirme")
 OLCUMLER = ("dikey", "kiris_geometrik", "kiris_tum_adaylar")
 Z95 = 1.959963984540054
@@ -151,6 +171,7 @@ def topla(satirlar: list[dict]) -> dict:
         out[kullanim] = {"pafta_sayisi": len(grup),
                          "isaretleyen": sorted({s.get("isaretleyen") or "?" for s in grup}),
                          "ofis": sorted({s.get("ofis") or "?" for s in grup}),
+                         "aile": sorted({s.get("aile") or "?" for s in grup}),
                          "cift_isaretli_pafta": {tur: cift[tur] for tur in sorted(cift)},
                          "olcumler": olcumler}
     return out
@@ -173,6 +194,78 @@ def kod_hatasi(kod: str) -> str | None:
     if kod_anahtari(kod) in AYRILMIS_KODLAR:
         return "kod ayrılmış bir ad (ozet ya da Windows aygıt adı: CON, PRN, AUX, NUL, COM1–9, LPT1–9)"
     return None
+
+
+def _sha256(yol: Path) -> str:
+    ozet = hashlib.sha256()
+    with open(yol, "rb") as f:
+        for parca in iter(lambda: f.read(1 << 20), b""):
+            ozet.update(parca)
+    return ozet.hexdigest()
+
+
+def _satir_etiketi(no: int, s: dict) -> str:
+    """"satır N (kod, kullanim)" for messages, with only values that passed the manifest rules.
+
+    A code that is not a safe anonymous code (it may be a file name or a whole
+    path) and an unknown group are left out: those cells are refused with
+    their own message, which never repeats them either.
+    """
+    kod = (s.get("kod") or "").strip()
+    kullanim = (s.get("kullanim") or "").strip()
+    parcalar = [kod] if kod and kod_hatasi(kod) is None else []
+    if kullanim in KULLANIMLAR:
+        parcalar.append(kullanim)
+    return f"satır {no}" + (f" ({', '.join(parcalar)})" if parcalar else "")
+
+
+def kopya_denetimi(satirlar: list[dict]) -> list[str]:
+    """Same sheet twice: by file identity and content (SHA-256), and by family code.
+
+    ``satirlar``: manifest rows (row number = position + 2). Returns error
+    lines naming row numbers and validated codes only (``_satir_etiketi``).
+    Unreadable or missing files are skipped here (they are reported per row
+    when measured).
+    """
+    hatalar: list[str] = []
+    okunan = []                                    # (row label, kullanim, sha, file id, real path)
+    for no, s in enumerate(satirlar, start=2):
+        gt = (s.get("gt_dosyasi") or "").strip()
+        if not gt:
+            continue
+        try:
+            st = os.stat(gt)
+            okunan.append((_satir_etiketi(no, s), (s.get("kullanim") or "").strip(),
+                           _sha256(Path(gt)), (st.st_dev, st.st_ino), os.path.realpath(gt)))
+        except (OSError, ValueError):
+            continue
+    gruplar: dict[str, list] = {}
+    for kayit in okunan:
+        gruplar.setdefault(kayit[2], []).append(kayit)
+    for ayni in gruplar.values():
+        for k, a in enumerate(ayni):
+            for b in ayni[k + 1:]:
+                ne = "aynı dosya" if a[3] == b[3] or a[4] == b[4] else "aynı içerik (SHA-256)"
+                yer = f"{a[0]} ve {b[0]}"
+                if a[1] not in KULLANIMLAR or b[1] not in KULLANIMLAR:
+                    # the group itself is refused separately; the copy is an error in any group
+                    hatalar.append(f"{yer}: {ne} iki satırda; iki kez sayılırdı")
+                elif a[1] != b[1]:
+                    hatalar.append(f"{yer}: {ne} hem holdout hem gelistirme grubunda")
+                else:
+                    hatalar.append(f"{yer}: {ne} aynı grupta iki kez; iki kez sayılırdı")
+    aileler: dict[str, dict[str, list[int]]] = {}
+    for no, s in enumerate(satirlar, start=2):
+        aile = (s.get("aile") or "").strip()
+        if aile and not KOD_DESENI.fullmatch(aile):
+            continue                               # reported by manifest_oku
+        if aile:
+            aileler.setdefault(kod_anahtari(aile), {}).setdefault((s.get("kullanim") or "").strip(), []).append(no)
+    for aile, kullanimlar in aileler.items():
+        if len(set(kullanimlar) & set(KULLANIMLAR)) > 1:
+            satir = ", ".join(str(n) for k in KULLANIMLAR for n in kullanimlar.get(k, []))
+            hatalar.append(f"satırlar {satir}: aynı aile kodu hem holdout hem gelistirme grubunda")
+    return hatalar
 
 
 def manifest_oku(yol: Path) -> list[dict]:
@@ -200,6 +293,11 @@ def manifest_oku(yol: Path) -> list[dict]:
                            "(büyük/küçük harf ve Unicode eşdeğerliği dahil): iki kez")
         else:
             kodlar[anahtar] = no
+    for no, s in enumerate(satirlar, start=2):
+        aile = (s.get("aile") or "").strip()
+        if aile and not KOD_DESENI.fullmatch(aile):
+            hatalar.append(f"satır {no}: aile güvenli anonim kod değil (kod ile aynı kural)")
+    hatalar.extend(kopya_denetimi(satirlar))
     if hatalar:
         raise SystemExit("Manifest hatalı:\n  " + "\n  ".join(hatalar))
     return satirlar
@@ -240,7 +338,7 @@ def calistir(manifest: Path, cikti: Path) -> dict:
     for s in satirlar:
         kod = s["kod"].strip()
         kayit = {"kod": kod, "kullanim": s["kullanim"].strip(), "isaretleyen": (s.get("isaretleyen") or "").strip(),
-                 "ofis": (s.get("ofis") or "").strip()}
+                 "ofis": (s.get("ofis") or "").strip(), "aile": (s.get("aile") or "").strip()}
         t0 = time.perf_counter()
         try:
             kayit["sonuc"] = anonim(benchmark.calistir(_args(s)), kod)
@@ -257,6 +355,11 @@ def calistir(manifest: Path, cikti: Path) -> dict:
             "eslestirme_protokolu": ESLESTIRME_PROTOKOLU,
             "metrik_tanimi": METRIK_TANIMI,
             "wilson_notu": WILSON_NOTU,
+            "kopya_denetimi": {
+                "yontem": "Ölçümden önce: aynı dosya (gerçek yol, aygıt+düğüm) ve aynı içerik (SHA-256) iki "
+                          "grupta ya da bir grupta iki kez reddedildi; aynı aile kodu iki grupta reddedildi.",
+                "aile_kodu_olmayan_satir": sum(1 for s in satirlar if not (s.get("aile") or "").strip()),
+                **({"uyari": AILE_UYARISI} if any(not (s.get("aile") or "").strip() for s in satirlar) else {})},
             "toplam": topla(kayitlar),
             "olculmeyen": {k["kod"]: k.get("olculmedi") or k.get("hata") for k in kayitlar if "sonuc" not in k}}
     _yeni_dosya(cikti / OZET_DOSYASI, ozet)
@@ -272,7 +375,7 @@ def sablon_yaz(yol: Path) -> None:
         w = csv.writer(f)
         w.writerow(SUTUNLAR)
         w.writerow(["B001", "/özel/klasör/B001_gt.dwg", "cm", "KOLON", "KIRIS", "PERDE", "AKS", "",
-                    "M1", "O1", "holdout", "örnek satır: silin"])
+                    "M1", "O1", "holdout", "örnek satır: silin", "A1"])
 
 
 def _yazdir(ozet: dict) -> None:
@@ -292,6 +395,8 @@ def _yazdir(ozet: dict) -> None:
             if m.get("tanimsiz"):
                 print(f"  {'':18s} tanımsız: " + ", ".join(f"{k} ({v})" for k, v in m["tanimsiz"].items()))
     print(f"\n{ozet['wilson_notu']}")
+    if ozet.get("kopya_denetimi", {}).get("uyari"):
+        print(f"\nUYARI: {ozet['kopya_denetimi']['uyari']}")
     if ozet["olculmeyen"]:
         print("\nölçülmeyen:", ozet["olculmeyen"])
 

@@ -5,7 +5,7 @@ Bu belge, SCA'nın gerçek statik paftalarda ne kadar doğru eleman bulduğunu *
 ## 1. Temel kurallar
 1. **Referans (ground truth) bir insan tarafından, SCA çıktısına bakmadan çizilir.** Programın kendi çıktısı hiçbir zaman referans değildir; "SCA şunu buldu, doğru mu?" sorusuyla hazırlanan işaretler yanlıdır ve ayrı raporlanır.
 2. **Referans yoksa doğruluk yüzdesi yazılmaz.** Eleman sayıları doğruluk değildir.
-3. **Holdout ile geliştirme paftaları ayrılır.** Motor değiştirilirken bakılan (hata bulmak ya da düzeltmek için kullanılan) her pafta `gelistirme` sınıfına geçer ve bir daha bağımsız doğruluk olarak raporlanmaz. Araç iki grubu hiçbir zaman tek sayıda birleştirmez.
+3. **Holdout ile geliştirme paftaları ayrılır.** Motor değiştirilirken bakılan (hata bulmak ya da düzeltmek için kullanılan) her pafta `gelistirme` sınıfına geçer ve bir daha bağımsız doğruluk olarak raporlanmaz. Araç iki grubu hiçbir zaman tek sayıda birleştirmez. Aynı paftanın iki gruba birden girmesi 5. bölümdeki kopya ve aile denetimiyle engellenir.
 4. **Sentetik sonuç gerçek doğruluk diye yazılmaz.** `tools/sentetik_dogruluk.py` motorun bilinen çizimlerde tutarlılığını ölçer; gerçek paftadaki başarıyı değil.
 
 ## 2. Referansın hazırlanması (işaretleyen için)
@@ -41,6 +41,15 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 .venv/bin/python -m tools.benchmark_toplu /özel/klasör/manifest.csv --cikti /özel/klasör/sonuc_YYYYMMDD
 ```
 `birim` sütunu `mm|cm|m` ise birim elle verilir; `etiket` ise motorun etiket ölçeği önerisi kullanılır ve öneri yoksa pafta "ölçülmedi" sayılır (yanlış ya da eksik öneri ölçümün parçasıdır).
+
+**Kopya ve aile denetimi (ölçümden önce).** Araç okunabilen her GT dosyasının SHA-256 özetini alır ve yol takma adlarını çözer (`os.path.realpath`, aygıt + düğüm numarası; sembolik ve sabit bağlantılar, `..` içeren yollar). Şu durumlarda manifest reddedilir ve hiçbir şey ölçülmez:
+- aynı dosya ya da aynı içerik hem `holdout` hem `gelistirme` grubunda;
+- aynı dosya ya da aynı içerik bir grupta iki kez (iki kez sayılırdı);
+- isteğe bağlı `aile` sütunundaki aynı aile kodu iki grupta. `aile`, aynı projeden ya da aynı kaynak çizim setinden gelen paftalara verilen anonim koddur (kod ile aynı kural); aynı aile bir grupta birden çok kez bulunabilir.
+
+Hata iletileri yalnız satır numarası ve pafta kodu verir, yol yazmaz. Eksik ya da okunamayan dosya manifest hatası değildir: o satır ölçümde hata koduyla raporlanır, diğer satırlar ölçülür.
+
+**Sınır:** içerik özeti yalnız bayt bayt aynı dosyayı yakalar. Başka program sürümüyle yeniden kaydedilmiş, başka biçimde dışa aktarılmış ya da aynı paftanın başka bir GT kopyası olan eşdeğer pafta farklı baytlara sahiptir ve **yakalanamaz**. Bu yüzden aile kodu ve insan denetimi gerekir. Aile kodu verilmeyen satır varsa özet `kopya_denetimi.uyari` alanında bunu açıkça söyler.
 
 **Çıktı düzeni.** `--cikti` henüz var olmayan bir klasör olmalıdır; varsa araç hiçbir şey ölçmeden durur ve klasöre dokunmaz. Her dosya yalnız yeni oluşturulabilir kipte açılır; hiçbir dosyanın üzerine yazılmaz. Tek pafta aracının `tools/benchmark.py --json <dosya>` çıktısı için de aynısı geçerlidir: dosya varsa araç ölçüme başlamadan durur; yeni dosya UTF-8 ile yalnız oluşturma kipinde yazılır.
 

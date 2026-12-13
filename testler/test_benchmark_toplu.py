@@ -219,8 +219,8 @@ def _manifest(tmp_path, satirlar, ad="m.csv"):
     with open(yol, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(bt.SUTUNLAR)
-        for kod, gt, kullanim in satirlar:
-            w.writerow([kod, gt, "cm", "KOLON", "KIRIS", "", "", "", "M1", "O1", kullanim, ""])
+        for kod, gt, kullanim, *aile in satirlar:
+            w.writerow([kod, gt, "cm", "KOLON", "KIRIS", "", "", "", "M1", "O1", kullanim, "", *aile])
     return yol
 
 
@@ -273,3 +273,104 @@ def test_var_olan_cikti_klasorune_yazilmaz(tmp_path):
         bt.calistir(yol, cikti)
     assert [p.name for p in cikti.iterdir()] == ["ozet.json"]
     assert (cikti / "ozet.json").read_text(encoding="utf-8") == "kullanıcının dosyası"
+
+
+def _kopya_reddi(tmp_path, satirlar):
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(_manifest(tmp_path, satirlar))
+    metin = str(e.value)
+    assert str(tmp_path) not in metin and ".dxf" not in metin          # rows and codes only, never paths
+    return metin
+
+
+def test_ayni_icerik_iki_ad_iki_grupta_reddedilir(tmp_path):
+    """Codex B4 (kanit/olcut.py): the same bytes under two names in holdout and gelistirme were accepted."""
+    for ad in ("sheet_a.dxf", "sheet_b.dxf"):
+        (tmp_path / ad).write_bytes(b"ayni")
+    metin = _kopya_reddi(tmp_path, [("A1", str(tmp_path / "sheet_a.dxf"), "holdout"),
+                                    ("B1", str(tmp_path / "sheet_b.dxf"), "gelistirme")])
+    assert "satır 2 (A1, holdout) ve satır 3 (B1, gelistirme): aynı içerik (SHA-256) hem holdout hem gelistirme" in metin
+
+
+def test_yol_takma_adi_ve_sabit_baglanti_ayni_dosya_sayilir(tmp_path):
+    import os
+    asil = tmp_path / "asil.dxf"
+    asil.write_bytes(b"pafta")
+    (tmp_path / "alt").mkdir()
+    takma_adlar = [str(tmp_path / "alt" / ".." / "asil.dxf")]
+    try:
+        os.symlink(asil, tmp_path / "bag.dxf")
+        takma_adlar.append(str(tmp_path / "bag.dxf"))
+    except (OSError, NotImplementedError):
+        pass                                          # no symlink right (Windows): the other aliases remain
+    os.link(asil, tmp_path / "sert.dxf")
+    takma_adlar.append(str(tmp_path / "sert.dxf"))
+    for takma in takma_adlar:
+        metin = _kopya_reddi(tmp_path, [("A1", str(asil), "holdout"), ("B1", takma, "gelistirme")])
+        assert "aynı dosya hem holdout hem gelistirme" in metin
+
+
+def test_ayni_grupta_ayni_icerik_iki_kez_reddedilir(tmp_path):
+    for ad in ("x1.dxf", "x2.dxf", "x3.dxf"):
+        (tmp_path / ad).write_bytes(b"ayni" if ad != "x3.dxf" else b"farkli")
+    metin = _kopya_reddi(tmp_path, [("A1", str(tmp_path / "x1.dxf"), "holdout"),
+                                    ("A2", str(tmp_path / "x2.dxf"), "holdout"),
+                                    ("A3", str(tmp_path / "x3.dxf"), "holdout")])
+    assert "satır 2 (A1, holdout) ve satır 3 (A2, holdout): aynı içerik (SHA-256) aynı grupta iki kez" in metin
+    assert "A3" not in metin
+
+
+def test_kopya_iletisi_gecersiz_kodu_ve_grubu_yinelemez(tmp_path):
+    """Review of B4: the copy message printed the raw kod and kullanim cells, so a path given as
+    the code or as the group reached the console. Only validated values are named, and a row whose
+    group is invalid is not described as "holdout and gelistirme"."""
+    gizli = tmp_path / "OZEL_KLASOR_R4QX"
+    gizli.mkdir()
+    asil, kopya = gizli / "Musteri_R4QX_plan.dxf", gizli / "kopya.dxf"
+    for yol in (asil, kopya):
+        yol.write_bytes(b"ayni")
+    durumlar = [
+        ([(str(asil), str(asil), "holdout"), ("B002", str(asil), "holdout")],
+         "satır 2 (holdout) ve satır 3 (B002, holdout): aynı dosya aynı grupta iki kez"),
+        ([("B001", str(asil), str(asil)), ("B002", str(kopya), "holdout")],
+         "satır 2 (B001) ve satır 3 (B002, holdout): aynı içerik (SHA-256) iki satırda; iki kez sayılırdı"),
+        ([("B001", str(asil), "holdout"), ("B002", str(kopya), "gelistirme")],
+         "satır 2 (B001, holdout) ve satır 3 (B002, gelistirme): aynı içerik (SHA-256) hem holdout hem gelistirme"),
+    ]
+    for satirlar, beklenen in durumlar:
+        metin = _kopya_reddi(tmp_path, satirlar)
+        assert beklenen in metin
+        for iz in (str(gizli), gizli.name, asil.name, asil.stem, "R4QX"):
+            assert iz not in metin and iz.casefold() not in metin.casefold(), iz
+
+
+def test_ayni_aile_iki_grupta_reddedilir_ayni_grupta_kabul(tmp_path):
+    for ad in ("y1.dxf", "y2.dxf", "y3.dxf"):
+        (tmp_path / ad).write_bytes(ad.encode())     # different bytes: only the family links them
+    metin = _kopya_reddi(tmp_path, [("A1", str(tmp_path / "y1.dxf"), "holdout", "F7"),
+                                    ("A2", str(tmp_path / "y2.dxf"), "gelistirme", "f7"),
+                                    ("A3", str(tmp_path / "y3.dxf"), "holdout", "F8")])
+    assert "satırlar 2, 3: aynı aile kodu hem holdout hem gelistirme" in metin
+    assert len(bt.manifest_oku(_manifest(tmp_path, [("A1", str(tmp_path / "y1.dxf"), "holdout", "F7"),
+                                                    ("A2", str(tmp_path / "y2.dxf"), "holdout", "F7")]))) == 2
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(_manifest(tmp_path, [("A1", str(tmp_path / "y1.dxf"), "holdout", "F 7/x")]))
+    assert "aile güvenli anonim kod değil" in str(e.value) and "F 7/x" not in str(e.value)
+
+
+def test_eksik_dosya_manifesti_reddetmez_digerleri_olculur(tmp_path):
+    gt = _gt_belgesi(tmp_path, eksik_kolon=(600, 0))
+    yol = _manifest(tmp_path, [("B001", str(gt), "holdout", "F1"), ("B002", str(tmp_path / "yok.dxf"), "holdout", "F2")])
+    assert len(bt.manifest_oku(yol)) == 2
+    ozet = bt.calistir(yol, tmp_path / "cikti")
+    d = ozet["toplam"]["holdout"]["olcumler"]["dikey"]
+    assert d["pafta"] == ["B001"] and (d["TP"], d["FP"], d["FN"]) == (5, 1, 0)
+    assert list(ozet["olculmeyen"]) == ["B002"]
+    assert ozet["kopya_denetimi"]["aile_kodu_olmayan_satir"] == 0 and "uyari" not in ozet["kopya_denetimi"]
+
+
+def test_aile_kodu_yoksa_ozet_icerik_ozetinin_sinirini_soyler(tmp_path):
+    yol = _manifest(tmp_path, [("B001", str(tmp_path / "yok.dxf"), "holdout")])
+    ozet = bt.calistir(yol, tmp_path / "cikti")
+    assert ozet["kopya_denetimi"]["aile_kodu_olmayan_satir"] == 1
+    assert ozet["kopya_denetimi"]["uyari"] == bt.AILE_UYARISI and "yeniden kaydedilmiş" in bt.AILE_UYARISI
