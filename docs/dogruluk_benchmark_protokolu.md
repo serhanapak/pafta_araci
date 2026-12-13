@@ -1,0 +1,54 @@
+# Gerçek paftada doğruluk ölçümü: protokol
+
+Bu belge, SCA'nın gerçek statik paftalarda ne kadar doğru eleman bulduğunu **bağımsız** biçimde ölçmenin kurallarını tanımlar. Araçlar: tek pafta için `tools/benchmark.py`, çok pafta için `tools/benchmark_toplu.py`.
+
+## 1. Temel kurallar
+1. **Referans (ground truth) bir insan tarafından, SCA çıktısına bakmadan çizilir.** Programın kendi çıktısı hiçbir zaman referans değildir; "SCA şunu buldu, doğru mu?" sorusuyla hazırlanan işaretler yanlıdır ve ayrı raporlanır.
+2. **Referans yoksa doğruluk yüzdesi yazılmaz.** Eleman sayıları doğruluk değildir.
+3. **Holdout ile geliştirme paftaları ayrılır.** Motor değiştirilirken bakılan (hata bulmak ya da düzeltmek için kullanılan) her pafta `gelistirme` sınıfına geçer ve bir daha bağımsız doğruluk olarak raporlanmaz. Araç iki grubu hiçbir zaman tek sayıda birleştirmez.
+4. **Sentetik sonuç gerçek doğruluk diye yazılmaz.** `tools/sentetik_dogruluk.py` motorun bilinen çizimlerde tutarlılığını ölçer; gerçek paftadaki başarıyı değil.
+
+## 2. Referansın hazırlanması (işaretleyen için)
+Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanlar eklenir:
+
+| Katman | Nesne | Anlamı |
+|---|---|---|
+| `GT_BOLGE` | Tek kapalı dikdörtgen | Ölçülecek kat planı (analiz bölgesi) |
+| `GT_DIKEY` | NOKTA, her kolonun merkezinde | Kolon |
+| `GT_PERDE` | NOKTA, her perdenin merkezinde | Perde |
+| `GT_KIRIS` | ÇİZGİ, kirişin ekseni boyunca | Kiriş (mesnet yüzünden yüzüne ya da akstan aksa) |
+
+- Bir pafta için yalnız kolonlar işaretlenebilir; işaretlenmeyen tür "ölçülmedi" olur, sıfır sayılmaz.
+- Emin olunmayan eleman işaretlenmez; ayrı bir not dosyasına "inceleme bekliyor" olarak yazılır.
+- İşaretleme süresi ve kullanılan çizim programı not edilir.
+
+## 3. Hakemlik ve referans durumları
+- Mümkünse aynı paftayı iki kişi bağımsız işaretler. Ayrıştıkları elemanlar üçüncü kişiye (ya da proje sahibine) sorulur.
+- Referansın kendisi yanlış olabilir. Kanıta dayalı düzeltmeler `referans_durumu.json` dosyasına yazılır (`tools/benchmark.py` açıklaması): `referans_hatasi`, `inceleme_bekliyor`, `dogrulanmis_ek`. Sonuçlar iki kez verilir: işaretlendiği gibi ("ham") ve durumlar uygulanmış ("durumlu").
+- SCA'nın bulup referansta olmayan bir elemanın gerçek olduğu sonradan doğrulanırsa, bu durum `dogrulanmis_ek` ile kaydedilir ve yanlılık notu düşülür: o elemanı bulmak için SCA çıktısına bakılmıştır.
+
+## 4. Anonimlik
+- Manifestte pafta yalnız anonim kodla (`B001`), işaretleyen (`M1`) ve ofis (`O1`) yalnız kodla geçer. Kod–gerçek ad eşlemesi depo dışındaki özel klasörde tutulur.
+- Çıktı klasörüne dosya adı, yol ve not sütunu yazılmaz (test: `testler/test_benchmark_toplu.py`). Nesne tanıtıcıları (handle) yazılır: kişiyi değil çizim nesnesini adlandırır.
+- Çıktı yine de özel klasörde tutulur; depoya yalnız toplam sayılar (pafta adı olmadan) girebilir.
+
+## 5. Çalıştırma
+```
+.venv/bin/python -m tools.benchmark_toplu --sablon /özel/klasör/manifest.csv
+# manifesti doldur
+.venv/bin/python -m tools.benchmark_toplu /özel/klasör/manifest.csv --cikti /özel/klasör/sonuc_YYYYMMDD
+```
+`birim` sütunu `mm|cm|m` ise birim elle verilir; `etiket` ise motorun etiket ölçeği önerisi kullanılır ve öneri yoksa pafta "ölçülmedi" sayılır (yanlış ya da eksik öneri ölçümün parçasıdır).
+
+## 6. Raporlama
+- Her tür için TP, FP, FN, kesinlik (precision), duyarlılık (recall), F1 ve **Wilson %95 aralığı** verilir. Aralık, sayının kaç elemana dayandığını gösterir; başka ofislerin paftalarında da geçerli olduğu anlamına gelmez.
+- Toplam mikro toplamdır (paftaların TP/FP/FN'si toplanır). Pafta başına sonuçlar ayrı dosyalardadır; büyük bir pafta toplamı domine edebilir, bu yüzden pafta başına dağılım da incelenir.
+- Rapor, işaretleyen ve ofis sayısını belirtir. Tek ofis/tek işaretleyen sonucu genellenmez.
+- Kiriş için iki ölçüm verilir: yalnız `GEOMETRIK` güvenli adaylar ve `BELIRSIZ` dahil tüm adaylar.
+
+## 7. Eşleştirme ölçütleri (sabit, önceden ilan edilmiş)
+`tools/benchmark.py` açıklamasındadır: dikey eleman için referans noktası tespit edilen konturun içinde (ya da kontur yoksa kısa kenarın yarısı kadar yakın); kiriş için açı ≤ 5°, eksen kayması ≤ max(genişlik, 30 cm), örtüşme ≥ kısa eksenin %50'si. Eşleştirme bire bir ve mesafeye göre açgözlüdür. Bu ölçütler sonuç görüldükten sonra değiştirilmez.
+
+## 8. Bugünkü durum (2026-12-13)
+- Referanslı gerçek paftalar: P047 (düzeltmelerde kullanıldı: `gelistirme`) ve H01 (motor ona göre ayarlanmadı, ama kiriş referansının bir kısmı SCA çıktısına bakılarak onaylandı ve referansta çift işaretler bulundu; yanlılık notu teknik denetim §25, §79). **Yanlılıksız bağımsız holdout referansı yok.**
+- Sıradaki adım: başka ofislerden en az 5–10 paftanın, SCA'yı görmemiş iki kişi tarafından işaretlenmesi.
