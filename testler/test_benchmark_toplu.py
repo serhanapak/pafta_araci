@@ -117,10 +117,12 @@ def test_uctan_uca_cikti_dosya_adini_icermez(tmp_path):
     assert (d["precision"], d["recall"], d["f1"]) == (_kesir(5, 6), 1.0, _kesir(10, 11))
     assert d["precision_wilson95"] == pytest.approx(_wilson_kok(5, 6), abs=1e-12)
     assert d["recall_wilson95"][1] == 1.0 and d["recall_wilson95"][0] == pytest.approx(_wilson_kok(5, 5)[0], abs=1e-12)
-    for dosya in (tmp_path / "cikti").iterdir():
+    dosyalar = sorted(p for p in (tmp_path / "cikti").rglob("*") if p.is_file())
+    assert [p.relative_to(tmp_path / "cikti").as_posix() for p in dosyalar] == ["ozet.json", "paftalar/B001.json"]
+    for dosya in dosyalar:
         metin = dosya.read_text(encoding="utf-8")
         assert "gizli_musteri_adi" not in metin and "özel not" not in metin
-    assert json.loads((tmp_path / "cikti" / "B001.json").read_text(encoding="utf-8"))["sonuc"]["dosya"] == "B001"
+    assert json.loads((tmp_path / "cikti" / "paftalar" / "B001.json").read_text(encoding="utf-8"))["sonuc"]["dosya"] == "B001"
 
 
 def test_mikro_havuz_kesin_degerler():
@@ -210,3 +212,64 @@ def test_farkli_eslestirme_protokolleri_tek_havuzda_toplanmaz():
         bt.topla([eski, yeni])
     assert bt.topla([yeni])["holdout"]["olcumler"]["dikey"]["TP"] == 2
     assert bt.topla([eski])["holdout"]["olcumler"]["dikey"]["TP"] == 1
+
+
+def _manifest(tmp_path, satirlar, ad="m.csv"):
+    yol = tmp_path / ad
+    with open(yol, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(bt.SUTUNLAR)
+        for kod, gt, kullanim in satirlar:
+            w.writerow([kod, gt, "cm", "KOLON", "KIRIS", "", "", "", "M1", "O1", kullanim, ""])
+    return yol
+
+
+@pytest.mark.parametrize("kod", ["ozet", "OZET", "Ozet", "con", "CON", "prn", "Aux", "nul", "COM1", "com9",
+                                 "lpt1", "LPT9"])
+def test_ayrilmis_kod_reddedilir(tmp_path, kod):
+    """Codex B5: kod "ozet" made a sheet record overwrite the summary; device names break Windows."""
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(_manifest(tmp_path, [(kod, "a.dxf", "holdout")]))
+    assert str(e.value) == "Manifest hatalı:\n  satır 2: " + bt.kod_hatasi(kod)     # the code is not echoed
+    assert "ayrılmış" in bt.kod_hatasi(kod)
+
+
+@pytest.mark.parametrize("kod", ["../B001", "a/b", "a\\b", "B.001", "B 001", "-B001", "_B001", "Ｂ００１", "B001é",
+                                 "x" * 33, "B001.json", "ozet.json", "C:", "~B001"])
+def test_guvensiz_kod_reddedilir_ve_metinde_tekrarlanmaz(tmp_path, kod):
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(_manifest(tmp_path, [(kod, "a.dxf", "holdout")]))
+    assert str(e.value) == "Manifest hatalı:\n  satır 2: " + bt.kod_hatasi(kod)     # the code is not echoed
+    assert "güvenli anonim kod değil" in bt.kod_hatasi(kod) and kod not in str(e.value)
+
+
+@pytest.mark.parametrize("ikinci", ["B001", "b001", "B001 "])
+def test_harf_buyuklugu_ve_unicode_esdegeri_cakisir(tmp_path, ikinci):
+    with pytest.raises(SystemExit) as e:
+        bt.manifest_oku(_manifest(tmp_path, [("B001", "a.dxf", "holdout"), (ikinci, "b.dxf", "holdout")]))
+    assert "satır 3: kod satır 2 ile aynı" in str(e.value)
+    assert bt.kod_anahtari("ｂ００１") == bt.kod_anahtari("B001")        # NFKC + casefold: same key
+
+
+def test_n_satir_n_ayri_kayit_ve_bir_ozet(tmp_path):
+    kodlar = ["B001", "B002", "b_3", "X-4"]
+    yol = _manifest(tmp_path, [(k, str(tmp_path / f"yok_{i}.dxf"), "holdout") for i, k in enumerate(kodlar)])
+    bt.calistir(yol, tmp_path / "cikti")
+    dosyalar = sorted(p.relative_to(tmp_path / "cikti").as_posix()
+                      for p in (tmp_path / "cikti").rglob("*") if p.is_file())
+    assert dosyalar == ["ozet.json"] + sorted(f"paftalar/{k}.json" for k in kodlar)
+    for k in kodlar:
+        assert json.loads((tmp_path / "cikti" / "paftalar" / f"{k}.json").read_text(encoding="utf-8"))["kod"] == k
+    ozet = json.loads((tmp_path / "cikti" / "ozet.json").read_text(encoding="utf-8"))
+    assert sorted(ozet["olculmeyen"]) == sorted(kodlar)
+
+
+def test_var_olan_cikti_klasorune_yazilmaz(tmp_path):
+    cikti = tmp_path / "cikti"
+    cikti.mkdir()
+    (cikti / "ozet.json").write_text("kullanıcının dosyası", encoding="utf-8")
+    yol = _manifest(tmp_path, [("B001", str(tmp_path / "yok.dxf"), "holdout")])
+    with pytest.raises(SystemExit):
+        bt.calistir(yol, cikti)
+    assert [p.name for p in cikti.iterdir()] == ["ozet.json"]
+    assert (cikti / "ozet.json").read_text(encoding="utf-8") == "kullanıcının dosyası"

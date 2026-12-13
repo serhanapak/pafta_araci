@@ -580,10 +580,17 @@ def main(argv=None):
     ap.add_argument("--json")
     ap.add_argument("--referans-durumu", help="JSON of reference states (see module docstring)")
     args = ap.parse_args(argv)
+    # Checked before measuring (minutes on a large sheet): an earlier result is never overwritten.
+    if args.json and os.path.lexists(args.json):
+        raise SystemExit("--json dosyası zaten var; üzerine yazılmaz (yeni bir dosya adı verin).")
     sonuc = calistir(args)
     text = json.dumps(sonuc, ensure_ascii=False, indent=2, default=str)
     if args.json:
-        Path(args.json).write_text(text)
+        try:
+            with open(args.json, "x", encoding="utf-8") as f:     # exclusive create, UTF-8 on every platform
+                f.write(text)
+        except FileExistsError:
+            raise SystemExit("--json dosyası ölçüm sırasında oluşturulmuş; üzerine yazılmaz.") from None
     for key in ("dikey", "kiris_geometrik", "kiris_tum_adaylar"):
         m = sonuc[key]
         if "olculmedi" in m:

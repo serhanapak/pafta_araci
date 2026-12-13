@@ -332,6 +332,31 @@ def test_sonuc_eslestirme_protokolunu_tasir(tmp_path):
     assert s["eslestirme_protokolu"] == benchmark.ESLESTIRME_PROTOKOLU == 2
 
 
+def test_json_ciktisi_var_olan_dosyanin_uzerine_yazmaz(tmp_path, monkeypatch, capsys):
+    """Review of B5: tools/benchmark.py --json overwrote an earlier result without a word. An
+    existing file is refused before anything is measured; a new file is created exclusively."""
+    import json
+    gt = _gt_belgesi(tmp_path)
+    arg = [str(gt), "--birim", "cm", "--kolon", "KOLON", "--kiris", "KIRIS", "--json"]
+    onceki = tmp_path / "onceki_sonuc.json"
+    onceki.write_text('{"ESKI_DEGERLI_SONUC": 1}', encoding="utf-8")
+    gercek = benchmark.calistir
+
+    def olcme(args):
+        raise AssertionError("var olan --json dosyasında ölçüm başlamamalı")
+
+    monkeypatch.setattr(benchmark, "calistir", olcme)
+    with pytest.raises(SystemExit) as e:
+        benchmark.main(arg + [str(onceki)])
+    assert "zaten var" in str(e.value) and str(tmp_path) not in str(e.value)
+    assert onceki.read_text(encoding="utf-8") == '{"ESKI_DEGERLI_SONUC": 1}'
+    monkeypatch.setattr(benchmark, "calistir", gercek)
+    yeni = tmp_path / "yeni_sonuc.json"
+    benchmark.main(arg + [str(yeni)])
+    assert json.loads(yeni.read_text(encoding="utf-8"))["dikey"]["TP"] == 6
+    assert "GT=   6" in capsys.readouterr().out
+
+
 def test_bes_bes_orneginde_butun_permutasyonlar_ayni_eslesme():
     """Dense 5 x 5 instances with equal costs: all 120 x 120 orders of both lists give one match set."""
     import itertools

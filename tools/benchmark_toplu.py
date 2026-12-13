@@ -8,7 +8,11 @@ counts. Protocol (who marks, how, what is reported): docs/dogruluk_benchmark_pro
 
 Manifest columns (CSV, UTF-8, one row per sheet; empty optional cells allowed):
 
-  kod              anonymous sheet code (e.g. B001); the only name written out
+  kod              anonymous sheet code (e.g. B001); the only name written out. It becomes a
+                   file name, so it must be 1-32 ASCII letters, digits, "_" or "-", starting
+                   with a letter or digit (no dots, slashes, spaces); reserved names (ozet and
+                   the Windows device names CON PRN AUX NUL COM1-9 LPT1-9) are refused in any
+                   letter case, and two codes that are equal after NFKC + casefold collide
   gt_dosyasi       path of the GT copy (stays private; never written out)
   birim            mm | cm | m | etiket   (etiket = the engine's label-scale suggestion)
   kolon kiris      layer names, separated by ';'
@@ -20,6 +24,12 @@ Manifest columns (CSV, UTF-8, one row per sheet; empty optional cells allowed):
                    holdout: never looked at while changing the engine
                    gelistirme: used to find or fix defects (its numbers are biased)
   not              free text (kept out of the summary)
+
+Output (``--cikti``, a folder that must not exist yet; nothing is ever
+overwritten, every file is created exclusively):
+
+  <cikti>/ozet.json             pooled summary
+  <cikti>/paftalar/<kod>.json   one record per manifest row
 
 Rules carried from the project (CLAUDE.md): no accuracy figure without ground
 truth; the program's own output is never the reference; a sheet used during
@@ -46,8 +56,10 @@ import argparse
 import csv
 import json
 import math
+import re
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parents[1]
@@ -61,6 +73,12 @@ SUTUNLAR = ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "perde", "aks", "ref
 KULLANIMLAR = ("holdout", "gelistirme")
 OLCUMLER = ("dikey", "kiris_geometrik", "kiris_tum_adaylar")
 Z95 = 1.959963984540054
+# kod becomes a file name (paftalar/<kod>.json): a safe anonymous pattern, no reserved names.
+KOD_DESENI = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", re.ASCII)
+AYRILMIS_KODLAR = frozenset({"ozet", "con", "prn", "aux", "nul",
+                             *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))})
+PAFTA_KLASORU = "paftalar"
+OZET_DOSYASI = "ozet.json"
 METRIK_TANIMI = ("P = TP/(TP+FP), R = TP/(TP+FN), F1 = 2TP/(2TP+FP+FN); paydası sıfır olan metrik "
                  "None (tanımsız) olur ve 'tanimsiz' alanında nedeniyle yazılır; 0.0 gerçek sıfırdır.")
 WILSON_NOTU = ("Wilson %95 aralığı eleman düzeyindedir ve elemanları bağımsız sayar; aynı paftanın ya da "
@@ -142,10 +160,25 @@ def _liste(hucre: str) -> list[str]:
     return [p.strip() for p in (hucre or "").split(";") if p.strip()]
 
 
+def kod_anahtari(kod: str) -> str:
+    """Comparison form of a code: two codes with the same key would name the same file."""
+    return unicodedata.normalize("NFKC", kod).casefold()
+
+
+def kod_hatasi(kod: str) -> str | None:
+    """Why ``kod`` cannot name an output file, or None. Never echoes the code itself."""
+    if not KOD_DESENI.fullmatch(kod):
+        return ("kod güvenli anonim kod değil (1–32 karakter; harf ya da rakamla başlar; "
+                "yalnız A–Z, a–z, 0–9, _ ve -; nokta, eğik çizgi, boşluk yok)")
+    if kod_anahtari(kod) in AYRILMIS_KODLAR:
+        return "kod ayrılmış bir ad (ozet ya da Windows aygıt adı: CON, PRN, AUX, NUL, COM1–9, LPT1–9)"
+    return None
+
+
 def manifest_oku(yol: Path) -> list[dict]:
     with open(yol, encoding="utf-8-sig", newline="") as f:
         satirlar = list(csv.DictReader(f))
-    hatalar, kodlar = [], set()
+    hatalar, kodlar = [], {}
     for no, s in enumerate(satirlar, start=2):
         eksik = [k for k in ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "kullanim") if not (s.get(k) or "").strip()]
         if eksik:
@@ -155,9 +188,18 @@ def manifest_oku(yol: Path) -> list[dict]:
         if (s.get("birim") or "").strip() not in ("mm", "cm", "m", "etiket"):
             hatalar.append(f"satır {no}: birim mm, cm, m ya da etiket olmalı")
         kod = (s.get("kod") or "").strip()
-        if kod in kodlar:
-            hatalar.append(f"satır {no}: kod {kod} iki kez")
-        kodlar.add(kod)
+        if not kod:
+            continue
+        neden = kod_hatasi(kod)
+        if neden:
+            hatalar.append(f"satır {no}: {neden}")
+            continue
+        anahtar = kod_anahtari(kod)
+        if anahtar in kodlar:
+            hatalar.append(f"satır {no}: kod satır {kodlar[anahtar]} ile aynı dosyayı adlandırır "
+                           "(büyük/küçük harf ve Unicode eşdeğerliği dahil): iki kez")
+        else:
+            kodlar[anahtar] = no
     if hatalar:
         raise SystemExit("Manifest hatalı:\n  " + "\n  ".join(hatalar))
     return satirlar
@@ -179,10 +221,21 @@ def anonim(sonuc: dict, kod: str) -> dict:
     return temiz
 
 
+def _yeni_dosya(yol: Path, veri) -> None:
+    """Write JSON into a file that must not exist yet (exclusive create: never overwrites)."""
+    with open(yol, "x", encoding="utf-8") as f:
+        f.write(json.dumps(veri, ensure_ascii=False, indent=2, default=str))
+
+
 def calistir(manifest: Path, cikti: Path) -> dict:
     from tools import benchmark
     satirlar = manifest_oku(manifest)
+    # checked before anything is measured; an existing folder is never written into
+    if cikti.exists() or cikti.is_symlink():
+        raise SystemExit("Çıktı klasörü zaten var; üzerine yazılmaz (yeni bir klasör adı verin).")
     cikti.mkdir(parents=True, exist_ok=False)
+    paftalar = cikti / PAFTA_KLASORU
+    paftalar.mkdir()
     kayitlar = []
     for s in satirlar:
         kod = s["kod"].strip()
@@ -196,8 +249,7 @@ def calistir(manifest: Path, cikti: Path) -> dict:
         except Exception as exc:           # one sheet's failure must not hide the others
             kayit["hata"] = f"{type(exc).__name__}: {exc}"
         kayit["sure_s"] = round(time.perf_counter() - t0, 2)
-        (cikti / f"{kod}.json").write_text(json.dumps(kayit, ensure_ascii=False, indent=2, default=str),
-                                           encoding="utf-8")
+        _yeni_dosya(paftalar / f"{kod}.json", kayit)
         kayitlar.append(kayit)
         print(f"{kod}: {'tamam' if 'sonuc' in kayit else kayit.get('olculmedi') or kayit.get('hata')}", flush=True)
     ozet = {"aciklama": "Gerçek paftalarda insan işaretli referansa göre; holdout ve geliştirme ayrı. "
@@ -207,14 +259,16 @@ def calistir(manifest: Path, cikti: Path) -> dict:
             "wilson_notu": WILSON_NOTU,
             "toplam": topla(kayitlar),
             "olculmeyen": {k["kod"]: k.get("olculmedi") or k.get("hata") for k in kayitlar if "sonuc" not in k}}
-    (cikti / "ozet.json").write_text(json.dumps(ozet, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    _yeni_dosya(cikti / OZET_DOSYASI, ozet)
     return ozet
 
 
 def sablon_yaz(yol: Path) -> None:
-    if yol.exists():
-        raise SystemExit(f"{yol} zaten var; üzerine yazılmaz")
-    with open(yol, "w", encoding="utf-8", newline="") as f:
+    try:
+        f = open(yol, "x", encoding="utf-8", newline="")
+    except FileExistsError:
+        raise SystemExit("Şablon dosyası zaten var; üzerine yazılmaz.") from None
+    with f:
         w = csv.writer(f)
         w.writerow(SUTUNLAR)
         w.writerow(["B001", "/özel/klasör/B001_gt.dwg", "cm", "KOLON", "KIRIS", "PERDE", "AKS", "",
@@ -245,7 +299,7 @@ def _yazdir(ozet: dict) -> None:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("manifest", type=Path, nargs="?")
-    ap.add_argument("--cikti", type=Path, help="new directory for per-sheet JSON and ozet.json")
+    ap.add_argument("--cikti", type=Path, help="new directory (must not exist): ozet.json and paftalar/<kod>.json")
     ap.add_argument("--sablon", type=Path, help="write an empty manifest template and stop")
     args = ap.parse_args(argv)
     if args.sablon:

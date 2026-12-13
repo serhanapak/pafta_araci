@@ -42,6 +42,15 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 ```
 `birim` sütunu `mm|cm|m` ise birim elle verilir; `etiket` ise motorun etiket ölçeği önerisi kullanılır ve öneri yoksa pafta "ölçülmedi" sayılır (yanlış ya da eksik öneri ölçümün parçasıdır).
 
+**Çıktı düzeni.** `--cikti` henüz var olmayan bir klasör olmalıdır; varsa araç hiçbir şey ölçmeden durur ve klasöre dokunmaz. Her dosya yalnız yeni oluşturulabilir kipte açılır; hiçbir dosyanın üzerine yazılmaz. Tek pafta aracının `tools/benchmark.py --json <dosya>` çıktısı için de aynısı geçerlidir: dosya varsa araç ölçüme başlamadan durur; yeni dosya UTF-8 ile yalnız oluşturma kipinde yazılır.
+
+| Yol | İçerik |
+|---|---|
+| `<cikti>/ozet.json` | Toplu özet |
+| `<cikti>/paftalar/<kod>.json` | Manifestin her satırı için bir kayıt |
+
+**Pafta kodu kuralları.** `kod` dosya adı olduğu için: 1–32 karakter, harf ya da rakamla başlar, yalnız ASCII harf, rakam, `_` ve `-` içerir (nokta, eğik çizgi, boşluk, Unicode harf yok). Ayrılmış adlar her harf büyüklüğünde reddedilir: `ozet` ve Windows aygıt adları `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`. NFKC normalleştirmesi ve harf katlamasından (casefold) sonra eşit olan iki kod (ör. `B001` ve `b001`) aynı dosyayı adlandıracağı için manifest reddedilir. N kabul edilmiş satır N ayrı kayıt ve bir özet üretir. Hata iletileri satır numarası verir, kodu ya da yolu tekrarlamaz.
+
 ## 6. Raporlama
 - Her tür için TP, FP, FN, kesinlik (precision), duyarlılık (recall), F1 ve **Wilson %95 aralığı** verilir. Aralık, sayının kaç elemana dayandığını gösterir; başka ofislerin paftalarında da geçerli olduğu anlamına gelmez.
 - **Metrik tanımı tektir** (`tools/benchmark.py::metrik_hesapla`; pafta başına ve toplamda aynı fonksiyon):
