@@ -67,11 +67,13 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QHBoxLayout,
     QWidget,
     QStatusBar,
     QStyle,
+    QStyleOptionButton,
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
@@ -163,6 +165,46 @@ from gui.bicim import (  # noqa: F401 - re-exported
     _format_value,
     _QT_TRANSLATOR,
 )
+class _DarDugme(QPushButton):
+    """A push button that shows a short text when its row is too narrow.
+
+    A QPushButton never gets narrower than its full text, so a row of long
+    labels sets the minimum width of the panel that holds it (on Windows,
+    with its wider fonts, the results panel then could not be narrower than
+    the window: field test). This button prefers its full text but may
+    shrink down to the short text, which it then shows; the full text stays
+    in the tooltip.
+    """
+
+    def __init__(self, text: str, short: str, parent=None):
+        super().__init__(text, parent)
+        self._full, self._short = text, short
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, self.sizePolicy().verticalPolicy())
+        self.setMinimumWidth(self._width_for(short))
+
+    def _width_for(self, text: str) -> int:
+        # What QPushButton.sizeHint gives for this text (no icon, no menu).
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.text = text
+        metrics = self.fontMetrics()
+        content = QSize(metrics.size(Qt.TextFlag.TextShowMnemonic, text).width(),
+                        max(metrics.height(), option.iconSize.height() if not option.icon.isNull() else 0))
+        return self.style().sizeFromContents(QStyle.ContentsType.CT_PushButton, option, content, self).width()
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        if self.text() != self._full:
+            hint.setWidth(self._width_for(self._full))
+        return hint
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        wanted = self._full if event.size().width() >= self._width_for(self._full) else self._short
+        if self.text() != wanted:
+            self.setText(wanted)
+
+
 class _VisibilityDelegate(QStyledItemDelegate):
     def paint(self, painter, option, index):
         if option.state & QStyle.StateFlag.State_Selected:
@@ -665,10 +707,10 @@ class MainWindow(QMainWindow):
         filter_row.setContentsMargins(0, 0, 0, 0)
         filter_row.setSpacing(4)
         filter_row.addWidget(self.results_filter, 1)
-        self.previous_uncertain_button = QPushButton(_t("◀ Previous uncertain"), results_panel)
+        self.previous_uncertain_button = _DarDugme(_t("◀ Previous uncertain"), "◀", results_panel)
         self.previous_uncertain_button.setToolTip(_t("Go to the previous uncertain item (Shift+F3)"))
         self.previous_uncertain_button.clicked.connect(lambda: self._go_to_uncertain(-1))
-        self.next_uncertain_button = QPushButton(_t("Next uncertain ▶"), results_panel)
+        self.next_uncertain_button = _DarDugme(_t("Next uncertain ▶"), "▶", results_panel)
         self.next_uncertain_button.setToolTip(_t("Go to the next uncertain item (F3)"))
         self.next_uncertain_button.clicked.connect(lambda: self._go_to_uncertain(1))
         filter_row.addWidget(self.previous_uncertain_button)

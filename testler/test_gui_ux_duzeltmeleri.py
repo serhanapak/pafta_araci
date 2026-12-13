@@ -355,3 +355,41 @@ def test_dil_degisimi_paftayi_diskten_yeniden_okumaz(analysed, qapp, monkeypatch
                 w.close()
                 app_module._OPEN_WINDOWS.remove(w)
         qapp.processEvents()
+
+
+def test_sonuc_paneli_genis_yazi_tipinde_de_daralir_dugmeler_kisalir(qapp, monkeypatch):
+    """Windows CI: with its wider fonts the two "uncertain" buttons alone made
+    the results panel 484–544 px wide (labels never shrink below their text).
+    A large font stands in for those metrics on every platform."""
+    from PySide6.QtGui import QFont
+    from gui import dil
+    from gui.app import MainWindow
+    monkeypatch.setattr(dil, "DIL", "de")
+    win = MainWindow()
+    try:
+        font = QFont(win.font())
+        font.setPointSizeF(font.pointSizeF() * 2.5)
+        win.setFont(font)
+        win.resize(1600, 700)
+        win.show()
+        win.results_dock.show()
+        qapp.processEvents()
+        prev, nxt = win.previous_uncertain_button, win.next_uncertain_button
+        full = (dil._t("◀ Previous uncertain"), dil._t("Next uncertain ▶"))
+        assert (prev.text(), nxt.text()) == full                 # room: full labels
+        assert win.results_dock.minimumSizeHint().width() < 400
+        wide = prev.width()
+        dock = win.results_dock
+        dock.setFloating(True)                                  # a panel only as wide as it allows
+        dock.setFont(font)                                      # a floating panel is its own window
+        dock.resize(dock.minimumSizeHint().width(), 300)
+        qapp.processEvents()
+        assert dock.width() < 400
+        assert (prev.text(), nxt.text()) == ("◀", "▶")          # no room: short labels
+        assert prev.toolTip() and nxt.toolTip()                 # meaning kept in the tooltip
+        assert prev.sizeHint().width() >= wide                  # still asks for the full label
+        dock.resize(1500, 300)
+        qapp.processEvents()
+        assert (prev.text(), nxt.text()) == full
+    finally:
+        win.close()
