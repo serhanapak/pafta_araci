@@ -190,3 +190,19 @@ def test_gorunmez_nesne_geri_konunca_eski_sirasina_doner():
     assert [e.dxf.handle for e in msp] == [a.dxf.handle, c.dxf.handle]
     kayit.geri_koy()
     assert [e.dxf.handle for e in msp] == [a.dxf.handle, b.dxf.handle, c.dxf.handle]
+
+
+def test_mutasyon_listesi_guncel_her_girdi_tam_bir_kez_bulunur():
+    """A mutation whose old text is no longer in the file is reported INVALID and tests
+    nothing. Twelve entries had gone stale that way after refactors; the list is now
+    checked with the ordinary suite, so a refactor that orphans one fails here."""
+    from pathlib import Path
+
+    from tools import mutasyon_kos
+
+    kok = Path(mutasyon_kos.__file__).resolve().parents[1]
+    liste = next(v for v in vars(mutasyon_kos).values()
+                 if isinstance(v, list) and v and isinstance(v[0], tuple) and len(v[0]) >= 6)
+    assert len(liste) >= 160 and len({g[0] for g in liste}) == len(liste)
+    bozuk = [g[0] for g in liste if (kok / g[1]).read_text(encoding="utf-8").count(g[2]) != 1 or g[2] == g[3]]
+    assert bozuk == []
