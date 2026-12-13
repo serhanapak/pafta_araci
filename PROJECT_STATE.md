@@ -122,7 +122,7 @@ Ayrıntı ve kanıt yukarıdaki teknik durumda ve `docs/teknik_denetim_20261206.
 
 Katman sırası proje önceliğidir (motor doğruluğu → performans → kullanıcı deneyimi → güvenlik ve dağıtım → kapsam). 1. katman proje sahibinin 2026-12-09 talimatındaki sıradır. Katman içi sıra ve kabul ölçütleri `docs/yol_haritasi.md` içindedir; proje sahibi sırayı değiştirirse o geçerlidir. Motor işlerinde geometri/birim/tolerans değişikliğinden önce onay, sonra gerçek pafta ölçümü gerekir.
 
-### P. Performans, bellek ve arayüz (2026-12-13; yerel dal `performans/bellek-ux`, gönderilmedi)
+### P. Performans, bellek ve arayüz (2026-12-13; dal `performans/bellek-ux`, GÖNDERİLDİ 2026-12-13, uç `32b0398`, CI 49079306455 4/4 geçti; merge/release yok)
 - **Gece turu (2026-12-13/14), uç `87f3102` + belge commit'i; 6 yeni yerel commit, GÖNDERİLMEDİ.** Rapor masaüstü `SCA-Gece-Profesyonel-Optimizasyon-20261213/` (00–16, ILERLEME); ham kayıtlar/araçlar `dogrulama/gece_20261213/` (özel).
   - G04 bellek gerilemesi GİDERİLDİ (`e0e1b09`): ortak geometri tablosu tüm-pafta geçişlerinin (kiriş aşamasındaki mürekkep geçişi, profil envanteri) blok açılımlarını saklıyordu (G04: 2.008 referans, 173 bin olay, ~242 MB). Artık okur, yazmaz. İlk analiz tepesi (10 ms örnekleyici, yalnız analiz penceresi) G04 1.183 → 995 MB (taban 1.040), G02 1.138 → 1.096 (1.154), P073 1.102 → 1.065 (1.133); bedel ilk analizde +1–3 s (tabana göre yine −%16…−%23). Önceki "tepe" ölçümü raporun JSON'a çevrilmesini de içeriyordu (~+200 MB).
   - Perde: ortak katmandaki kolon taraması için yanlış "çözülemeyen sınır" uyarısı kaldırıldı (`5ba4189`, katı xfail kapandı); 128 paftada tek etki bu uyarının 4 paftada azalması.
