@@ -1,0 +1,2 @@
+# Only a host-root file controls crawling. No crawler policy changes.
+Sitemap: https://serhanapak.github.io/pafta_araci/sitemap.xml
