@@ -1580,6 +1580,9 @@ class MainWindow(QMainWindow):
         self._load_worker.finished.connect(self._load_worker_finished)
         self._load_worker.start()
 
+    # A worker's result and its ``finished`` are two queued signals; the busy
+    # clock stops when the result is handled, so a timeout between the two
+    # cannot write "Reading… 0 s" over the result message.
     # Queued worker signals. Qt still delivers a worker's queued signals after
     # this window let the worker go (closed, or replaced it while its signals
     # waited), with sender() None once the worker was deleted. Only the
@@ -1597,10 +1600,12 @@ class MainWindow(QMainWindow):
             if worker is not None:
                 worker._reader_owner = None
             return
+        self._busy_stop()       # the clock must not overwrite the result before ``finished``
         self._drawing_loaded(payload)
 
     def _load_worker_failed(self, message: str):
         if not self._gecikmis_isci(self._load_worker):
+            self._busy_stop()
             self._drawing_load_failed(message)
 
     def _load_worker_finished(self):
@@ -1617,10 +1622,12 @@ class MainWindow(QMainWindow):
             if worker is not None:
                 worker.release_output()
             return
+        self._busy_stop()
         self._analysis_completed(results)
 
     def _analysis_worker_failed(self, message: str):
         if not self._gecikmis_isci(self._analysis_worker):
+            self._busy_stop()
             self._analysis_failed(message)
 
     def _analysis_worker_cancelled(self):
@@ -1629,6 +1636,7 @@ class MainWindow(QMainWindow):
             if worker is not None:
                 worker.release_output()
             return
+        self._busy_stop()
         self._analysis_cancelled()
 
     def _analysis_worker_finished(self):
