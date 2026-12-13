@@ -99,12 +99,17 @@ jobs:
           $mods = (Get-Process -Id $p.Id).Modules | ForEach-Object { $_.FileName } | Sort-Object -Unique
           $mods | Out-File -Encoding utf8 "$kanit\moduller.txt"
           $paket = (Resolve-Path $env:SCA_KOK).Path
-          $dis = $mods | Where-Object { -not $_.StartsWith($paket, 'OrdinalIgnoreCase') -and -not $_.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase') }
+          # Windows Defender loads its antimalware provider (MpOav.dll) into every process from its own
+          # platform folder under ProgramData: an operating-system component, reported separately.
+          $defender = Join-Path $env:ProgramData 'Microsoft\Windows Defender\Platform\'
+          $av = $mods | Where-Object { $_.StartsWith($defender, 'OrdinalIgnoreCase') }
+          $dis = $mods | Where-Object { -not $_.StartsWith($paket, 'OrdinalIgnoreCase') -and -not $_.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase') -and -not $_.StartsWith($defender, 'OrdinalIgnoreCase') }
           $icu = $mods | Where-Object { $_ -match '\\icu[a-z]*\.dll$' }
           $rt = $mods | Where-Object { $_ -match '\\(python3\d*|vcruntime140(_1)?|msvcp140(_\d)?)\.dll$' }
           "modules: $($mods.Count)" | Tee-Object "$kanit\ozet.txt"
           "ICU from: $($icu -join ', ')" | Tee-Object -Append "$kanit\ozet.txt"
           "Python/VC runtime from: $($rt -join ', ')" | Tee-Object -Append "$kanit\ozet.txt"
+          "Windows Defender (OS, injected): $(if ($av) { $av -join ', ' } else { 'none' })" | Tee-Object -Append "$kanit\ozet.txt"
           "outside package and Windows: $(if ($dis) { $dis -join ', ' } else { 'none' })" | Tee-Object -Append "$kanit\ozet.txt"
           [void]$p.CloseMainWindow(); if (-not $p.WaitForExit(15000)) { $p.Kill() }
           # A runtime taken from System32 here is reported, not failed: the package ships its own
