@@ -1824,7 +1824,7 @@ class KatPaftasi:
             from pafta.olcu_ipucu import exploded_dimension_evidence
 
             rapor.patlatilmis_olcu_kanitlari = exploded_dimension_evidence(
-                self.kaynak_doc, self.analiz_bolgesi
+                self.kaynak_doc, self.analiz_bolgesi, iptal_kontrol=self.iptal_kontrol
             )
             distinct_factors = {
                 item.get("effective_dimlfac")

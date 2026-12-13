@@ -14,6 +14,8 @@ from dataclasses import asdict, dataclass
 import math
 import re
 
+import numpy as np
+
 from ezdxf import bbox
 from pafta.dil import _m, _mf
 
@@ -70,13 +72,16 @@ class ExplodedDimensionEvidence:
     physical_scale_verified: bool = False
 
 
-def exploded_dimension_evidence(doc, region=None) -> dict:
+def exploded_dimension_evidence(doc, region=None, iptal_kontrol=None) -> dict:
     """Extract conservative exploded-measurement candidates from modelspace.
 
     `region` is a WCS (xmin, ymin, xmax, ymax) tuple.  Candidate scale values
     are intentionally hypotheses: unitless text yields separate mm/cm/m
     interpretations, while explicit inch text remains outside the analyzer's
     supported physical-unit gate.
+
+    ``iptal_kontrol`` is polled between texts: on a whole-drawing region of a
+    large sheet this search is the longest step before the column pass.
     """
     try:
         msp = doc.modelspace()
@@ -159,7 +164,11 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
             continue
 
     evidence = []
-    for text, raw, value, unit, (tx, ty), height, text_width, insert_wcs, text_bounds in texts:
+    axis_index = _axis_label_index(texts)
+    for sira, (text, raw, value, unit, (tx, ty), height, text_width, insert_wcs, text_bounds) in enumerate(texts):
+        if sira % 32 == 0 and iptal_kontrol is not None and iptal_kontrol():
+            from pafta.hata import AnalizIptalEdildi
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
         # Search radius follows the annotation scale, not a physical-unit or
         # drawing-specific constant. Geometry must still form a full dimension
         # pattern below, so nearby structure lines alone are insufficient.
@@ -181,13 +190,14 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
                       if _bbox_intersects(lines[i], tx - radius, ty - radius, tx + radius, ty + radius)
                       and lines[i]["length"] <= 2.0 * radius
                       and _distance_point_segment((tx, ty), lines[i]) <= radius]
-        axis_context = _axis_label_sequence_context(
-            (text, raw, value, unit, (tx, ty), height, text_width, insert_wcs, text_bounds),
-            texts,
-        )
         found = _match_dimension_pattern(candidates, (tx, ty), height, text_width)
         if found is None:
             continue
+        # Only a text that forms a dimension needs its axis-label context.
+        axis_context = _axis_label_sequence_context(
+            (text, raw, value, unit, (tx, ty), height, text_width, insert_wcs, text_bounds),
+            texts, axis_index,
+        )
         witness, baseline, distance, direction, score, alternatives = found
         if distance <= 0 or not math.isfinite(distance):
             continue
@@ -309,6 +319,9 @@ def exploded_dimension_evidence(doc, region=None) -> dict:
     }
 
 
+_TOPLU_ESIK = 48  # nearby lines from which the array pre-filter pays off
+
+
 def _match_dimension_pattern(lines, text, height, text_width=0.0):
     """Find two parallel extension lines and their possibly split baseline."""
     tx, ty = text
@@ -317,6 +330,22 @@ def _match_dimension_pattern(lines, text, height, text_width=0.0):
     parallel_cos = math.cos(math.radians(7.0))
     perpendicular_sin = math.sin(math.radians(12.0))
     matches = {}
+    # With many nearby lines the partner tests run as array arithmetic first.
+    # The arrays repeat the scalar expressions below operation by operation
+    # (IEEE double either way), and every surviving pair still goes through
+    # the scalar code, so the result is the same as the plain double loop.
+    toplu = len(lines) >= _TOPLU_ESIK
+    if toplu:
+        l_ax = np.array([line["a"][0] for line in lines], dtype=float)
+        l_ay = np.array([line["a"][1] for line in lines], dtype=float)
+        l_bx = np.array([line["b"][0] for line in lines], dtype=float)
+        l_by = np.array([line["b"][1] for line in lines], dtype=float)
+        l_len = np.array([line["length"] for line in lines], dtype=float)
+        l_dx = (l_bx - l_ax) / l_len
+        l_dy = (l_by - l_ay) / l_len
+        l_mx = (l_ax + l_bx) / 2
+        l_my = (l_ay + l_by) / 2
+        l_uzun = l_len >= minimum
     for i, first in enumerate(lines):
         if first["length"] < minimum:
             continue
@@ -324,7 +353,30 @@ def _match_dimension_pattern(lines, text, height, text_width=0.0):
         fdy = (first["b"][1] - first["a"][1]) / first["length"]
         fmid = ((first["a"][0] + first["b"][0]) / 2,
                 (first["a"][1] + first["b"][1]) / 2)
-        for second in lines[i + 1:]:
+        # Every pair accepted below has |text_n - mid_n| <= 5h and
+        # normal_gap <= 4h, and mid_n differs from this line's own midpoint
+        # projection by half the normal gap: the text must project within 7h
+        # of this line's midpoint, whatever the partner is. The allowance
+        # covers rounding of the projections at large coordinates.
+        own_n = tx * fdx + ty * fdy - (fmid[0] * fdx + fmid[1] * fdy)
+        if abs(own_n) > height * 7.0 + 1e-9 * (
+                height + abs(tx) + abs(ty) + abs(fmid[0]) + abs(fmid[1])):
+            continue
+        if toplu:
+            ux, uy = -fdy, fdx
+            d0, d1 = l_mx[i + 1:] - fmid[0], l_my[i + 1:] - fmid[1]
+            span = np.abs(d0 * ux + d1 * uy)
+            center_s = ((fmid[0] + l_mx[i + 1:]) / 2) * ux + ((fmid[1] + l_my[i + 1:]) / 2) * uy
+            mid_n = (fmid[0] + l_mx[i + 1:]) / 2 * fdx + (fmid[1] + l_my[i + 1:]) / 2 * fdy
+            uygun = (l_uzun[i + 1:]
+                     & ~(np.abs(fdx * l_dx[i + 1:] + fdy * l_dy[i + 1:]) < parallel_cos)
+                     & ~((span < height * 2.0) | (np.abs(d0 * fdx + d1 * fdy) > height * 4.0))
+                     & ~((np.abs((tx * ux + ty * uy) - center_s) > span * 0.55)
+                         | (np.abs((tx * fdx + ty * fdy) - mid_n) > height * 5.0)))
+            partners = [lines[i + 1 + int(j)] for j in np.flatnonzero(uygun)]
+        else:
+            partners = lines[i + 1:]
+        for second in partners:
             if second["length"] < minimum:
                 continue
             sdx = (second["b"][0] - second["a"][0]) / second["length"]
@@ -359,7 +411,18 @@ def _match_dimension_pattern(lines, text, height, text_width=0.0):
                 continue
             baseline_candidates = []
             intervals = []
-            for line in lines:
+            if toplu:
+                # Same three tests as the loop body, as a pre-filter.
+                orta_n = ((l_ax * fdx + l_ay * fdy) + (l_bx * fdx + l_by * fdy)) / 2
+                a_s, b_s = l_ax * ux + l_ay * uy, l_bx * ux + l_by * uy
+                ortusme = np.maximum(0.0, np.minimum(np.maximum(a_s, b_s), high_s)
+                                     - np.maximum(np.minimum(a_s, b_s), low_s))
+                havuz = [lines[int(j)] for j in np.flatnonzero(
+                    ~(np.abs(l_dx * ux + l_dy * uy) < parallel_cos)
+                    & ~(np.abs(orta_n - mid_n) > height * 1.25) & (ortusme > 0))]
+            else:
+                havuz = lines
+            for line in havuz:
                 length = line["length"]
                 dx = (line["b"][0] - line["a"][0]) / length
                 dy = (line["b"][1] - line["a"][1]) / length
@@ -482,7 +545,27 @@ def _scale_hypothesis_groups(evidence):
     return result
 
 
-def _axis_label_sequence_context(candidate, texts):
+def _axis_label_index(texts):
+    """Axis-label token of every text, parsed once and grouped by kind.
+
+    The context test below compares one label with every other label of the
+    same kind; parsing each text again for each candidate was quadratic in
+    the number of texts (two thirds of this module's time on a large sheet).
+    Items keep the order of ``texts``.
+    """
+    groups = {}
+    for item in texts:
+        value = _axis_label_token(item[1])
+        if value is not None:
+            groups.setdefault(value[0], []).append((item, value))
+    return {kind: (pairs,
+                   np.array([item[5] for item, _ in pairs], dtype=float),
+                   np.array([item[4][0] for item, _ in pairs], dtype=float),
+                   np.array([item[4][1] for item, _ in pairs], dtype=float))
+            for kind, pairs in groups.items()}
+
+
+def _axis_label_sequence_context(candidate, texts, axis_index=None):
     """Flag single-token labels embedded in a geometric axis-name sequence.
 
     This is a review warning, not a categorical rejection: a short numeric
@@ -495,22 +578,21 @@ def _axis_label_sequence_context(candidate, texts):
     candidate_entity, *_ = candidate
     cx, cy = candidate[4]
     ch = max(candidate[5], 1e-12)
-    peers = []
-    for item in texts:
-        value = _axis_label_token(item[1])
-        if value is None or value[0] != token[0]:
-            continue
-        entity = item[0]
-        if abs(item[5] - ch) > max(ch, item[5]) * 0.5:
-            continue
-        peers.append((str(entity.dxf.get("handle", "")), value, item[4], max(ch, item[5])))
-    if len(peers) < 4:
+    if axis_index is None:
+        axis_index = _axis_label_index(texts)
+    if token[0] not in axis_index:
+        return ()
+    pairs, heights, xs, ys = axis_index[token[0]]
+    sizes = np.maximum(ch, heights)
+    similar = ~(np.abs(heights - ch) > sizes * 0.5)  # peers: same kind, similar height
+    if int(np.count_nonzero(similar)) < 4:
         return ()
     peer_handles = set()
     for axis in (0, 1):
         cross = 1 - axis
-        aligned = [item for item in peers
-                   if abs(item[2][cross] - (cx, cy)[cross]) <= item[3] * 2.0]
+        on_line = similar & (np.abs((ys if axis == 0 else xs) - (cx, cy)[cross]) <= sizes * 2.0)
+        aligned = [(str(pairs[j][0][0].dxf.get("handle", "")), pairs[j][1], pairs[j][0][4],
+                    max(ch, pairs[j][0][5])) for j in map(int, np.flatnonzero(on_line))]
         aligned.sort(key=lambda item: (item[2][axis], item[0]))
         components = []
         for item in aligned:
