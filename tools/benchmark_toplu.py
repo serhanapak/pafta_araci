@@ -5,6 +5,7 @@ counts. Protocol (who marks, how, what is reported): docs/dogruluk_benchmark_pro
 
     python -m tools.benchmark_toplu --sablon manifest.csv          # empty template
     python -m tools.benchmark_toplu manifest.csv --cikti <new dir>  # run
+        [--ozel-gunluk <private file outside the output folder>]    # detailed diagnostics
 
 Manifest columns (CSV, UTF-8, one row per sheet; empty optional cells allowed):
 
@@ -20,6 +21,10 @@ Manifest columns (CSV, UTF-8, one row per sheet; empty optional cells allowed):
   referans_durumu  optional JSON of reference states (tools/benchmark.py docstring)
   isaretleyen      anonymous marker code (e.g. M1); marker identity stays private
   ofis             anonymous office/source code (e.g. O3)
+                   kod, isaretleyen, ofis and aile follow the kod pattern and may not contain
+                   the GT file's name (stem) or any of its folder names: after NFKC +
+                   casefold, being equal to one, containing one of 3 or more characters, or
+                   sharing 4 or more consecutive characters with one refuses the manifest
   kullanim         holdout | gelistirme
                    holdout: never looked at while changing the engine
                    gelistirme: used to find or fix defects (its numbers are biased)
@@ -44,6 +49,25 @@ overwritten, every file is created exclusively):
 
   <cikti>/ozet.json             pooled summary
   <cikti>/paftalar/<kod>.json   one record per manifest row
+
+Anonymity: records, summary and console carry anonymous codes, counts, cm
+values and drawing handles only. A sheet that was not measured is written
+as {"durum": "HATA" | "OLCULMEDI", "kod": <code>}: HATA codes DOSYA_YOK,
+IZIN_YOK, OKUMA_HATASI, BEKLENMEYEN (exception category only, never its
+text); OLCULMEDI codes are tools/benchmark.py's own refusals (OlcumReddi:
+GT_BOLGE_SAYISI, ETIKET_OLCEGI_YOK, REFERANS_DURUMU_HATALI,
+REFERANS_DURUMU_CELISKILI). The full exception text and traceback go only
+into ``--ozel-gunluk`` when the user names such a file (refused inside the
+output folder; no detailed log by default). Results are whitelisted field
+by field (``anonim``): no GT file name, no drawing coordinates (the region
+is given as its width and height in cm), no free-text reasons of the
+reference states and only handle-shaped keys (tools/benchmark.py refuses any
+other key); the ``not`` column is never written. Manifest messages name row
+numbers, and codes and groups only when the cell passed every rule (a code
+that is a path, or carries the GT file's name or a folder name, is never
+repeated). An output folder or private log that cannot be written stops the
+run with a code (DOSYA_YOK, IZIN_YOK, YAZMA_HATASI), never with the
+exception text or traceback.
 
 Rules carried from the project (CLAUDE.md): no accuracy figure without ground
 truth; the program's own output is never the reference; a sheet used during
@@ -75,6 +99,7 @@ import os
 import re
 import sys
 import time
+import traceback
 import unicodedata
 from pathlib import Path
 
@@ -82,7 +107,8 @@ KOK = Path(__file__).resolve().parents[1]
 if str(KOK) not in sys.path:
     sys.path.insert(0, str(KOK))
 
-from tools.benchmark import ESLESTIRME_PROTOKOLU, metrik_hesapla  # noqa: E402  (one metric definition)
+from tools.benchmark import (  # noqa: E402  (one metric definition, one reference-state format)
+    DOGRULANMIS_BOS_TURLERI, DURUM_DESENLERI, ESLESTIRME_PROTOKOLU, metrik_hesapla)
 
 SUTUNLAR = ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "perde", "aks", "referans_durumu",
             "isaretleyen", "ofis", "kullanim", "not", "aile")
@@ -90,6 +116,15 @@ AILE_UYARISI = ("Aile kodu verilmeyen satır var: içerik özeti (SHA-256) yaln�
                 "yakalar; yeniden kaydedilmiş ya da başka biçimde dışa aktarılmış eşdeğer bir pafta, ya da "
                 "aynı paftanın başka bir GT kopyası holdout ve geliştirme gruplarına birlikte girmiş olabilir. "
                 "Aile kodu ve insan denetimi gerekir.")
+ANONIM_ALANLAR = ("kod", "isaretleyen", "ofis", "aile")
+# Fields of a tools/benchmark.py result that may leave the private machine (anonim()).
+SONUC_ALANLARI = ("eslestirme_protokolu", "birim", "bolge_boyutu_cm", "sure_s", "tepe_rss_mb")
+OLCUM_ALANLARI = ("dikey", "dikey_durumlu", "kiris_geometrik", "kiris_tum_adaylar",
+                  "kiris_geometrik_durumlu", "kiris_tum_adaylar_durumlu")
+METRIK_ALANLARI = ("olculmedi", "gt", "tespit", "TP", "FP", "FN", "precision", "recall", "f1", "tanimsiz",
+                   "dogrulanmis_bos_referans", "sinif_dogru_eslesen_icinde", "eslesen_sca_sinif_dagilimi",
+                   "eslesen_gt_tur_dagilimi", "ortalama_merkez_hatasi_cm", "FN_gt_handle", "FP_sca_handle",
+                   "hatalar", "sahip_onayli_ek_eleman", "degerlendirilmemis_fazla_tespit")
 KULLANIMLAR = ("holdout", "gelistirme")
 OLCUMLER = ("dikey", "kiris_geometrik", "kiris_tum_adaylar")
 Z95 = 1.959963984540054
@@ -208,12 +243,18 @@ def _satir_etiketi(no: int, s: dict) -> str:
     """"satır N (kod, kullanim)" for messages, with only values that passed the manifest rules.
 
     A code that is not a safe anonymous code (it may be a file name or a whole
-    path) and an unknown group are left out: those cells are refused with
-    their own message, which never repeats them either.
+    path), a code that carries the GT file's name or a folder name
+    (``yol_adi_iceriyor``) and an unknown group are left out: those cells are
+    refused with their own message, which never repeats them either.
     """
     kod = (s.get("kod") or "").strip()
     kullanim = (s.get("kullanim") or "").strip()
-    parcalar = [kod] if kod and kod_hatasi(kod) is None else []
+    try:
+        adlar = _yol_adlari((s.get("gt_dosyasi") or "").strip())
+    except (OSError, ValueError):
+        adlar = None                               # names unknown: the code is not shown
+    guvenli = bool(kod) and kod_hatasi(kod) is None and adlar is not None and not yol_adi_iceriyor(kod, adlar)
+    parcalar = [kod] if guvenli else []
     if kullanim in KULLANIMLAR:
         parcalar.append(kullanim)
     return f"satır {no}" + (f" ({', '.join(parcalar)})" if parcalar else "")
@@ -268,9 +309,35 @@ def kopya_denetimi(satirlar: list[dict]) -> list[str]:
     return hatalar
 
 
+def _yol_adlari(gt: str) -> set[str]:
+    """The GT file's stem and every folder name of its path (as written and resolved)."""
+    adlar = set()
+    for yol in {os.path.abspath(gt), os.path.realpath(gt)}:
+        parcalar = Path(yol)
+        adlar.add(parcalar.stem)
+        adlar.update(parca for parca in parcalar.parent.parts if parca not in (parcalar.anchor, os.sep))
+    return {kod_anahtari(a) for a in adlar if a.strip()}
+
+
+def yol_adi_iceriyor(deger: str, adlar: set[str]) -> bool:
+    """True when an anonymous code could carry a private name (after NFKC + casefold): equal to
+    the file stem or a folder name, containing one that has 3 or more characters (a short person
+    name such as a three-letter folder), or sharing 4 or more consecutive characters with one.
+    Names of 1-2 characters are compared for equality only: as substrings they would refuse
+    nearly every code (a folder "T" or "B" against B001)."""
+    v = kod_anahtari(deger)
+    dortlu = {v[i:i + 4] for i in range(len(v) - 3)}
+    return any(v == ad or (len(ad) >= 3 and ad in v) or any(d in ad for d in dortlu) for ad in adlar)
+
+
 def manifest_oku(yol: Path) -> list[dict]:
-    with open(yol, encoding="utf-8-sig", newline="") as f:
-        satirlar = list(csv.DictReader(f))
+    try:
+        with open(yol, encoding="utf-8-sig", newline="") as f:
+            satirlar = list(csv.DictReader(f))
+    except OSError as exc:
+        raise SystemExit(f"Manifest okunamadı ({hata_kodu(exc)}).") from None
+    except (UnicodeDecodeError, csv.Error):
+        raise SystemExit("Manifest okunamadı (OKUMA_HATASI): UTF-8 CSV olmalı.") from None
     hatalar, kodlar = [], {}
     for no, s in enumerate(satirlar, start=2):
         eksik = [k for k in ("kod", "gt_dosyasi", "birim", "kolon", "kiris", "kullanim") if not (s.get(k) or "").strip()]
@@ -294,9 +361,22 @@ def manifest_oku(yol: Path) -> list[dict]:
         else:
             kodlar[anahtar] = no
     for no, s in enumerate(satirlar, start=2):
-        aile = (s.get("aile") or "").strip()
-        if aile and not KOD_DESENI.fullmatch(aile):
-            hatalar.append(f"satır {no}: aile güvenli anonim kod değil (kod ile aynı kural)")
+        for alan in ANONIM_ALANLAR[1:]:
+            deger = (s.get(alan) or "").strip()
+            if deger and not KOD_DESENI.fullmatch(deger):
+                hatalar.append(f"satır {no}: {alan} güvenli anonim kod değil (kod ile aynı kural)")
+        gt = (s.get("gt_dosyasi") or "").strip()
+        if not gt:
+            continue
+        try:
+            adlar = _yol_adlari(gt)
+        except (OSError, ValueError):
+            adlar = set()
+        for alan in ANONIM_ALANLAR:
+            deger = (s.get(alan) or "").strip()
+            if deger and KOD_DESENI.fullmatch(deger) and yol_adi_iceriyor(deger, adlar):
+                hatalar.append(f"satır {no}: {alan} GT dosyasının adını ya da bir klasör adını içeriyor; "
+                               "anonim kod kullanın")
     hatalar.extend(kopya_denetimi(satirlar))
     if hatalar:
         raise SystemExit("Manifest hatalı:\n  " + "\n  ".join(hatalar))
@@ -313,10 +393,59 @@ def _args(s: dict):
 
 
 def anonim(sonuc: dict, kod: str) -> dict:
-    """Per-sheet result without the file name (handles stay: they name drawing objects, not people)."""
-    temiz = dict(sonuc)
-    temiz["dosya"] = kod
+    """Per-sheet result, whitelisted field by field: counts, metrics, cm values and drawing
+    handles (they name drawing objects, not people). No GT file name (``dosya`` becomes the
+    code), no region corners in drawing coordinates (only ``bolge_boyutu_cm``), no free-text
+    reasons of the reference states (only their handles), nothing a later field adds."""
+    temiz: dict = {"dosya": kod}
+    for alan in SONUC_ALANLARI:
+        if alan in sonuc:
+            temiz[alan] = sonuc[alan]
+    temiz["gt_uyarilari"] = [{"tur": u.get("tur"), "handle": u.get("handle")} for u in sonuc.get("gt_uyarilari") or []]
+    for alan in OLCUM_ALANLARI:
+        if isinstance(sonuc.get(alan), dict):
+            temiz[alan] = {a: sonuc[alan][a] for a in METRIK_ALANLARI if a in sonuc[alan]}
+    if isinstance(sonuc.get("referans_durumu"), dict):
+        # tools/benchmark.py refuses keys that are not handles; a result built elsewhere keeps
+        # only handle-shaped keys and the known empty-reference types, never free text
+        temiz["referans_durumu"] = {}
+        for durum, degerler in sonuc["referans_durumu"].items():
+            if durum in DURUM_DESENLERI:
+                temiz["referans_durumu"][durum] = sorted(
+                    str(h) for h in degerler if DURUM_DESENLERI[durum].fullmatch(str(h)))
+            elif durum == "dogrulanmis_bos":
+                temiz["referans_durumu"][durum] = sorted(str(t) for t in degerler if t in DOGRULANMIS_BOS_TURLERI)
     return temiz
+
+
+def hata_kodu(exc: BaseException) -> str:
+    """Category of an exception for anonymous output; its text (paths) never leaves."""
+    if isinstance(exc, FileNotFoundError):
+        return "DOSYA_YOK"
+    if isinstance(exc, PermissionError):
+        return "IZIN_YOK"
+    if isinstance(exc, (OSError, UnicodeError)):
+        return "OKUMA_HATASI"
+    try:
+        from ezdxf.lldxf.const import DXFError
+        if isinstance(exc, DXFError):
+            return "OKUMA_HATASI"
+    except ImportError:
+        pass
+    if any(t.__name__ == "DwgDonusumHatasi" for t in type(exc).__mro__):
+        return "OKUMA_HATASI"
+    return "BEKLENMEYEN"
+
+
+def yazma_kodu(exc: OSError) -> str:
+    """Category of a failed output write (DOSYA_YOK, IZIN_YOK, YAZMA_HATASI); never its text."""
+    kod = hata_kodu(exc)
+    return "YAZMA_HATASI" if kod == "OKUMA_HATASI" else kod
+
+
+def _icinde(yol: Path, klasor: Path) -> bool:
+    a, b = os.path.realpath(yol), os.path.realpath(klasor)
+    return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
 
 
 def _yeni_dosya(yol: Path, veri) -> None:
@@ -325,45 +454,90 @@ def _yeni_dosya(yol: Path, veri) -> None:
         f.write(json.dumps(veri, ensure_ascii=False, indent=2, default=str))
 
 
-def calistir(manifest: Path, cikti: Path) -> dict:
+def calistir(manifest: Path, cikti: Path, ozel_gunluk: Path | None = None) -> dict:
+    """Measure every manifest row; write anonymous records and the summary (module docstring).
+
+    ``ozel_gunluk``: optional private file (must not exist, may not be inside
+    ``cikti``) that receives the full exception text and traceback of every
+    row that failed; nothing detailed is written anywhere else.
+    """
     from tools import benchmark
     satirlar = manifest_oku(manifest)
     # checked before anything is measured; an existing folder is never written into
     if cikti.exists() or cikti.is_symlink():
         raise SystemExit("Çıktı klasörü zaten var; üzerine yazılmaz (yeni bir klasör adı verin).")
-    cikti.mkdir(parents=True, exist_ok=False)
-    paftalar = cikti / PAFTA_KLASORU
-    paftalar.mkdir()
-    kayitlar = []
-    for s in satirlar:
-        kod = s["kod"].strip()
-        kayit = {"kod": kod, "kullanim": s["kullanim"].strip(), "isaretleyen": (s.get("isaretleyen") or "").strip(),
-                 "ofis": (s.get("ofis") or "").strip(), "aile": (s.get("aile") or "").strip()}
-        t0 = time.perf_counter()
+    if ozel_gunluk is not None and _icinde(ozel_gunluk, cikti):
+        raise SystemExit("Özel günlük çıktı klasörünün içinde olamaz: çıktı paylaşılabilir, günlük özeldir.")
+    gunluk = None
+    if ozel_gunluk is not None:
         try:
-            kayit["sonuc"] = anonim(benchmark.calistir(_args(s)), kod)
-        except SystemExit as exc:          # the tool's own refusals (no region, no label scale, ...)
-            kayit["olculmedi"] = str(exc)
-        except Exception as exc:           # one sheet's failure must not hide the others
-            kayit["hata"] = f"{type(exc).__name__}: {exc}"
-        kayit["sure_s"] = round(time.perf_counter() - t0, 2)
-        _yeni_dosya(paftalar / f"{kod}.json", kayit)
-        kayitlar.append(kayit)
-        print(f"{kod}: {'tamam' if 'sonuc' in kayit else kayit.get('olculmedi') or kayit.get('hata')}", flush=True)
-    ozet = {"aciklama": "Gerçek paftalarda insan işaretli referansa göre; holdout ve geliştirme ayrı. "
-                        "Geliştirme paftalarının sayıları bağımsız doğruluk değildir.",
-            "eslestirme_protokolu": ESLESTIRME_PROTOKOLU,
-            "metrik_tanimi": METRIK_TANIMI,
-            "wilson_notu": WILSON_NOTU,
-            "kopya_denetimi": {
-                "yontem": "Ölçümden önce: aynı dosya (gerçek yol, aygıt+düğüm) ve aynı içerik (SHA-256) iki "
-                          "grupta ya da bir grupta iki kez reddedildi; aynı aile kodu iki grupta reddedildi.",
-                "aile_kodu_olmayan_satir": sum(1 for s in satirlar if not (s.get("aile") or "").strip()),
-                **({"uyari": AILE_UYARISI} if any(not (s.get("aile") or "").strip() for s in satirlar) else {})},
-            "toplam": topla(kayitlar),
-            "olculmeyen": {k["kod"]: k.get("olculmedi") or k.get("hata") for k in kayitlar if "sonuc" not in k}}
-    _yeni_dosya(cikti / OZET_DOSYASI, ozet)
+            gunluk = open(ozel_gunluk, "x", encoding="utf-8")
+        except OSError as exc:
+            raise SystemExit(f"Özel günlük açılamadı ({yazma_kodu(exc)}); var olan dosyanın üzerine yazılmaz.") from None
+    try:
+        cikti.mkdir(parents=True, exist_ok=False)
+        paftalar = cikti / PAFTA_KLASORU
+        paftalar.mkdir()
+        kayitlar = [_olc_satir(benchmark, s, paftalar, gunluk) for s in satirlar]
+        ozet = {"aciklama": "Gerçek paftalarda insan işaretli referansa göre; holdout ve geliştirme ayrı. "
+                            "Geliştirme paftalarının sayıları bağımsız doğruluk değildir.",
+                "eslestirme_protokolu": ESLESTIRME_PROTOKOLU,
+                "metrik_tanimi": METRIK_TANIMI,
+                "wilson_notu": WILSON_NOTU,
+                "kopya_denetimi": {
+                    "yontem": "Ölçümden önce: aynı dosya (gerçek yol, aygıt+düğüm) ve aynı içerik (SHA-256) iki "
+                              "grupta ya da bir grupta iki kez reddedildi; aynı aile kodu iki grupta reddedildi.",
+                    "aile_kodu_olmayan_satir": sum(1 for s in satirlar if not (s.get("aile") or "").strip()),
+                    **({"uyari": AILE_UYARISI} if any(not (s.get("aile") or "").strip() for s in satirlar) else {})},
+                "toplam": topla(kayitlar),
+                "olculmeyen": {k["kod"]: {"durum": k["durum"], "kod": k["neden_kodu"]}
+                               for k in kayitlar if k["durum"] != "TAMAM"}}
+        _yeni_dosya(cikti / OZET_DOSYASI, ozet)
+    except OSError as exc:
+        # The output folder or the private log cannot be written (no right, disk full): the
+        # exception text and its traceback name the folder, so only the category is printed.
+        try:
+            _gunluge_yaz(gunluk, {"kod": "-", "durum": "HATA", "neden_kodu": "CIKTI_YAZILAMADI"}, exc)
+        except OSError:
+            pass
+        raise SystemExit(f"Çıktı yazılamadı ({yazma_kodu(exc)}); ölçüm durduruldu, çıktı klasörü eksik "
+                         "kalmış olabilir. Ayrıntı yalnız özel günlükte.") from None
+    finally:
+        if gunluk is not None:
+            gunluk.close()
     return ozet
+
+
+def _olc_satir(benchmark, s: dict, paftalar: Path, gunluk) -> dict:
+    """One manifest row -> its anonymous record (written at once); a failure never stops the others."""
+    kod = s["kod"].strip()
+    kayit = {"kod": kod, "kullanim": s["kullanim"].strip(), "isaretleyen": (s.get("isaretleyen") or "").strip(),
+             "ofis": (s.get("ofis") or "").strip(), "aile": (s.get("aile") or "").strip()}
+    t0 = time.perf_counter()
+    try:
+        kayit["sonuc"] = anonim(benchmark.calistir(_args(s)), kod)
+        kayit["durum"] = "TAMAM"
+    except SystemExit as exc:
+        red = getattr(exc, "kod", None)    # the tool's own refusals carry a stable code
+        kayit["durum"], kayit["neden_kodu"] = ("OLCULMEDI", red) if red else ("HATA", "BEKLENMEYEN")
+        _gunluge_yaz(gunluk, kayit, exc)
+    except Exception as exc:               # one sheet's failure must not hide the others
+        kayit["durum"], kayit["neden_kodu"] = "HATA", hata_kodu(exc)
+        _gunluge_yaz(gunluk, kayit, exc)
+    kayit["sure_s"] = round(time.perf_counter() - t0, 2)
+    _yeni_dosya(paftalar / f"{kod}.json", kayit)
+    print(f"{kod}: {'tamam' if kayit['durum'] == 'TAMAM' else kayit['durum'] + ' ' + kayit['neden_kodu']}", flush=True)
+    return kayit
+
+
+def _gunluge_yaz(gunluk, kayit: dict, exc: BaseException) -> None:
+    """Full diagnostics, only into the private log the user chose (none by default)."""
+    if gunluk is None:
+        return
+    gunluk.write(f"== {kayit['kod']}: {kayit['durum']} {kayit['neden_kodu']}\n")
+    gunluk.write("".join(traceback.format_exception(exc)))
+    gunluk.write("\n")
+    gunluk.flush()
 
 
 def sablon_yaz(yol: Path) -> None:
@@ -374,7 +548,9 @@ def sablon_yaz(yol: Path) -> None:
     with f:
         w = csv.writer(f)
         w.writerow(SUTUNLAR)
-        w.writerow(["B001", "/özel/klasör/B001_gt.dwg", "cm", "KOLON", "KIRIS", "PERDE", "AKS", "",
+        # the GT file is not named after the code: the code check cannot tell a file named after an
+        # anonymous code from a code derived from a private file name, and refuses both
+        w.writerow(["B001", "/özel/klasör/pafta_gt.dwg", "cm", "KOLON", "KIRIS", "PERDE", "AKS", "",
                     "M1", "O1", "holdout", "örnek satır: silin", "A1"])
 
 
@@ -398,7 +574,7 @@ def _yazdir(ozet: dict) -> None:
     if ozet.get("kopya_denetimi", {}).get("uyari"):
         print(f"\nUYARI: {ozet['kopya_denetimi']['uyari']}")
     if ozet["olculmeyen"]:
-        print("\nölçülmeyen:", ozet["olculmeyen"])
+        print("\nölçülmeyen: " + ", ".join(f"{k} {v['durum']} {v['kod']}" for k, v in ozet["olculmeyen"].items()))
 
 
 def main(argv=None):
@@ -406,13 +582,15 @@ def main(argv=None):
     ap.add_argument("manifest", type=Path, nargs="?")
     ap.add_argument("--cikti", type=Path, help="new directory (must not exist): ozet.json and paftalar/<kod>.json")
     ap.add_argument("--sablon", type=Path, help="write an empty manifest template and stop")
+    ap.add_argument("--ozel-gunluk", type=Path,
+                    help="new private file for full error texts and tracebacks (never inside --cikti)")
     args = ap.parse_args(argv)
     if args.sablon:
         sablon_yaz(args.sablon)
         return
     if args.manifest is None or args.cikti is None:
         ap.error("manifest and --cikti are required")
-    _yazdir(calistir(args.manifest, args.cikti))
+    _yazdir(calistir(args.manifest, args.cikti, args.ozel_gunluk))
 
 
 if __name__ == "__main__":

@@ -57,6 +57,10 @@ nothing is moved by guess:
                                                      # absent from the region (see below)
 
 Unsettled marks and unconfirmed extra detections are never counted as correct.
+The keys must be drawing handles (hexadecimal; a confirmed detection may join
+several with "-" or ","); a key that is not, or a state that is not a JSON
+object, refuses the measurement (REFERANS_DURUMU_HATALI): only the handles
+leave the private machine, the reasons never do.
 
 Missing reference versus verified empty reference: a sheet without GT_DIKEY /
 GT_PERDE marks, or without GT_KIRIS lines, has not been measured for that
@@ -73,6 +77,16 @@ states applied ("durumlu"); in the latter a confirmed extra detection is a TP
 of a real element the reference missed (recall is then relative to the
 reference plus the confirmations, not to every element of the sheet).
 
+Refusals (no single GT_BOLGE rectangle, no label-scale suggestion, an
+unreadable or contradictory reference-state file) raise ``OlcumReddi``, a
+SystemExit with a stable ``kod`` (GT_BOLGE_SAYISI, ETIKET_OLCEGI_YOK,
+REFERANS_DURUMU_HATALI, REFERANS_DURUMU_CELISKILI) that tools/benchmark_toplu.py
+writes instead of the message. The GT-free temporary copy of the drawing
+(``sca-bench-*``) and a DWG conversion are removed on every exit. The result
+gives the region both as drawing coordinates ("bolge", private use) and as
+width/height in cm ("bolge_boyutu_cm", the only form the anonymous
+multi-sheet output keeps).
+
 Errors of matched beams (same one-to-one matching): angle (deg), axis offset
 (cm), length difference (cm) and the end-point distance (cm) of each end;
 reported as median and maximum.
@@ -85,6 +99,8 @@ import heapq
 import json
 import math
 import os
+import re
+import shutil
 import sys
 import tempfile
 import time
@@ -103,6 +119,13 @@ sys.path.insert(0, str(ROOT))
 import ezdxf  # noqa: E402
 
 GT_LAYERS = {"GT_BOLGE", "GT_DIKEY", "GT_PERDE", "GT_KIRIS"}
+# Keys of the reference states: drawing handles (hexadecimal, at most 64 bits); a confirmed
+# detection may name several source handles joined by "-" or ",". Anything else is refused, so
+# the anonymous output (tools/benchmark_toplu.py) can carry these keys and nothing else.
+HANDLE_DESENI = re.compile(r"[0-9A-Fa-f]{1,16}", re.ASCII)
+EK_HANDLE_DESENI = re.compile(r"[0-9A-Fa-f]{1,16}(?:[-,][0-9A-Fa-f]{1,16})*", re.ASCII)
+DURUM_DESENLERI = {"referans_hatasi": HANDLE_DESENI, "inceleme_bekliyor": HANDLE_DESENI,
+                   "dogrulanmis_ek": EK_HANDLE_DESENI}
 # Matching protocol (module docstring). 1: greedy by distance (results without this field).
 ESLESTIRME_PROTOKOLU = 2
 # Types a reference-state file may declare independently verified empty (module docstring).
@@ -428,35 +451,76 @@ def _metrik(n_gt, n_det, n_tp):
             **metrik_hesapla(n_tp, n_det - n_tp, n_gt - n_tp)}
 
 
+class OlcumReddi(SystemExit):
+    """The tool's own refusal to measure a sheet.
+
+    A SystemExit, so the command line stops with the same message as before;
+    ``kod`` is a stable code without private data (no path, no file name)
+    that tools/benchmark_toplu.py writes into anonymous records.
+    """
+
+    def __init__(self, kod: str, mesaj: str):
+        super().__init__(mesaj)
+        self.kod = kod
+
+
 def calistir(args):
+    """Measure one sheet. The GT-free temporary copy of the drawing (``sca-bench-*``)
+    and a DWG conversion are removed on every exit, also when the measurement fails."""
+    gecici: dict = {"owner": None, "work": None}
+    try:
+        return _olc(args, gecici)
+    finally:
+        if gecici["work"] is not None:
+            shutil.rmtree(gecici["work"], ignore_errors=True)
+        if gecici["owner"] is not None:
+            gecici["owner"].cleanup()
+
+
+def _olc(args, gecici):
     from pafta.kat import KatPaftasi
 
     source = Path(args.gt)
-    tmp_owner = None
     if source.suffix.lower() == ".dwg":
         from pafta.dwg_okuyucu import acadsharp_dxf_hazirla
-        tmp_owner, path, _ = acadsharp_dxf_hazirla(source)
+        gecici["owner"], path, _ = acadsharp_dxf_hazirla(source)
         source = Path(path)
     doc = ezdxf.readfile(source)
     regions, gt_v, gt_b = _gt_oku(doc)
-    durum = json.loads(Path(args.referans_durumu).read_text(encoding="utf-8")) if getattr(
-        args, "referans_durumu", None) else {}
+    durum = {}
+    if getattr(args, "referans_durumu", None):
+        try:
+            durum = json.loads(Path(args.referans_durumu).read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise OlcumReddi("REFERANS_DURUMU_HATALI", "referans_durumu JSON olarak okunamadı") from None
+        if not isinstance(durum, dict):
+            raise OlcumReddi("REFERANS_DURUMU_HATALI", "referans_durumu bir JSON nesnesi olmalı")
+        for alan, desen in DURUM_DESENLERI.items():
+            degerler = durum.get(alan, {})
+            if not isinstance(degerler, dict) or not all(desen.fullmatch(h) for h in degerler):
+                # the key is not repeated: it may be free text
+                raise OlcumReddi("REFERANS_DURUMU_HATALI",
+                                 f"referans_durumu: {alan} bir JSON nesnesi olmalı ve anahtarları çizim "
+                                 "handle'ı olmalı (onaltılık; dogrulanmis_ek'te '-' ya da ',' ile birleşik)")
     disari = {**durum.get("referans_hatasi", {}), **durum.get("inceleme_bekliyor", {})}
     disari = {str(h).upper() for h in disari}
     # a confirmed detection is named by its source handles ("A-B"): all of them must be the detection's
     dogrulanmis_ek = [frozenset(_handle_parcalari(h)) for h in durum.get("dogrulanmis_ek", {})]
     dogrulanmis_bos = durum.get("dogrulanmis_bos", [])
     if not isinstance(dogrulanmis_bos, list) or not set(dogrulanmis_bos) <= set(DOGRULANMIS_BOS_TURLERI):
-        raise SystemExit("referans_durumu: dogrulanmis_bos yalnız \"dikey\" ve \"kiris\" içeren bir liste olmalı")
+        raise OlcumReddi("REFERANS_DURUMU_HATALI",
+                         "referans_durumu: dogrulanmis_bos yalnız \"dikey\" ve \"kiris\" içeren bir liste olmalı")
     dogrulanmis_bos = set(dogrulanmis_bos)
     if ("dikey" in dogrulanmis_bos and gt_v) or ("kiris" in dogrulanmis_bos and gt_b):
-        raise SystemExit("referans_durumu çelişkili: dogrulanmis_bos olarak verilen türde işaret var")
+        raise OlcumReddi("REFERANS_DURUMU_CELISKILI",
+                         "referans_durumu çelişkili: dogrulanmis_bos olarak verilen türde işaret var")
     if len(regions) != 1:
-        raise SystemExit(f"GT_BOLGE katmanında tam olarak bir kapalı dikdörtgen olmalı (bulunan: {len(regions)})")
+        raise OlcumReddi("GT_BOLGE_SAYISI",
+                         f"GT_BOLGE katmanında tam olarak bir kapalı dikdörtgen olmalı (bulunan: {len(regions)})")
     region = regions[0]
     for e in [e for e in doc.modelspace() if str(e.dxf.get("layer", "")).upper() in GT_LAYERS]:
         doc.modelspace().delete_entity(e)
-    work = Path(tempfile.mkdtemp(prefix="sca-bench-"))
+    work = gecici["work"] = Path(tempfile.mkdtemp(prefix="sca-bench-"))
     clean = work / "kaynak_gt_siz.dxf"
     doc.saveas(clean)
     # Release the GT copy before SCA loads the drawing again: on a 143 MB DXF
@@ -474,7 +538,7 @@ def calistir(args):
         from pafta.kalibrasyon import kalibrasyon_hesapla
         oneri = etiket_olcek_onerisi(ezdxf.readfile(clean))
         if oneri.durum != "ONERI":
-            raise SystemExit(f"Etiket ölçeği önerisi yok (durum: {oneri.durum}); ölçüm yapılmadı.")
+            raise OlcumReddi("ETIKET_OLCEGI_YOK", f"Etiket ölçeği önerisi yok (durum: {oneri.durum}); ölçüm yapılmadı.")
         olcek = {"kalibrasyon_sonucu": kalibrasyon_hesapla(kalibrasyon_referanslari(oneri), "cm")}
         args.birim = f"etiket ölçeği {oneri.cm_per_birim:g} cm/birim ({oneri.eslesme_adedi} eşleşme)"
     else:
@@ -519,7 +583,9 @@ def calistir(args):
         print(f"UYARI: referans tutarsız ({u['tur']}): {' '.join(u['handle'])}; sonuçlar bu işaretlerle hesaplandı")
     sonuc = {
         "dosya": Path(args.gt).name, "eslestirme_protokolu": ESLESTIRME_PROTOKOLU,
-        "bolge": region, "birim": args.birim, "gt_uyarilari": gt_uyarilari,
+        "bolge": region, "bolge_boyutu_cm": [round((region[2] - region[0]) / ham_per_cm, 1),
+                                             round((region[3] - region[1]) / ham_per_cm, 1)],
+        "birim": args.birim, "gt_uyarilari": gt_uyarilari,
         "sure_s": round(sure, 2), "tepe_rss_mb": None if tepe_mb is None else round(tepe_mb, 1),
         "dikey": ({**_metrik(len(gt_v), len(det_v), len(vm)),
                    "dogrulanmis_bos_referans": not gt_v,
@@ -560,8 +626,6 @@ def calistir(args):
                      "hatalar": _kiris_hatalari(gt_b, det_b, bm, ham_per_cm),
                      "FN_gt_handle": [gt_b[i]["handle"] for i in set(range(len(gt_b))) - {i for i, *_ in bm}],
                      "FP_sca_handle": [det_b[j]["handle"] for j in set(range(len(det_b))) - {j for _, j, _ in bm}]}
-    if tmp_owner is not None:
-        tmp_owner.cleanup()
     return sonuc
 
 
