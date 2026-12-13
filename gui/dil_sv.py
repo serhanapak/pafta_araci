@@ -5,6 +5,10 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 SV = {
+    "Overlap of vertical outlines not decidable":
+        "Överlappning av vertikala konturer kan inte avgöras",
+    "Same vertical outline drawn more than once":
+        "Samma vertikala kontur ritad flera gånger",
     "System check…":
         "Systemkontroll…",
     "System check":
@@ -13,6 +17,12 @@ SV = {
         "Post",
     "Value":
         "Värde",
+    "Vertical outlines overlap in plan":
+        "Vertikala konturer överlappar i plan",
+    "Vertical-element count is an interval":
+        "Antalet vertikala element är ett intervall",
+    "overlapping outlines: {0} to {1} separate elements":
+        "överlappande konturer: {0} till {1} separata element",
     "unknown":
         "okänt",
     "{0:.1f} GB":

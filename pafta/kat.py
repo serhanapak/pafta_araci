@@ -847,8 +847,12 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
 def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        source_doc=None, analiz_bolgesi=None, olcek_modeli=None,
                        fiziksel_olcek_guvenli=True, kiris_adaylari=None,
-                       ortak_katman_kullanici_celiskisi=True):
-    """Kesit boyutu ve katman kanıtını korur; yapı türünü kesinleştirmez."""
+                       ortak_katman_kullanici_celiskisi=True, geometri_kaydi=None):
+    """Kesit boyutu ve katman kanıtını korur; yapı türünü kesinleştirmez.
+
+    ``geometri_kaydi``: optional list that receives ``(record, source object)`` for every
+    record returned, so a later pass can use the measured outline the record does not carry.
+    """
     kaynak = getattr(doc, '_bolge_kaynak_handle', {})
     kaynak_insertleri = getattr(doc, '_bolge_kaynak_insert', {})
     isolated = hasattr(doc, '_bolge_kaynak_handle')
@@ -1188,6 +1192,8 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         elif semantic_evidence and semantic_evidence['durum'] == 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI':
             item['sinif_guveni'] = 'KAYNAK_BAGLAMI_ADAYI'
         result.append(item)
+        if geometri_kaydi is not None:
+            geometri_kaydi.append((item, k))
         if k.tur != 'INSERT': by_entity[k.handle]=item
     for p in perdeler:
         if p.handle in by_entity:
@@ -1268,6 +1274,8 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        'yerlesim_sutun':p.yerlesim_sutun,
                        'kaynak_iliskileri':wall_links,
                        'kaynak_baglam_kanitlari':wall_context_notes, **contour})
+        if geometri_kaydi is not None:
+            geometri_kaydi.append((result[-1], p))
     return result
 
 
@@ -2069,6 +2077,24 @@ class KatPaftasi:
                 detay=oneri.ozet(),
             ))
 
+    def _ortusme_denetimi(self, rapor, dikey_geometrileri):
+        """Measure plan overlaps between the vertical-element outlines; delete nothing.
+
+        Two solid elements cannot share plan area, so outlines that overlap deeper than the
+        drawing tolerance are one element drawn more than once or outlines drawn into each
+        other. Which it is cannot be read from the geometry: every candidate stays in the
+        lists and the count is stated as an interval (Astra A01).
+        """
+        from pafta.ortusme import dusey_ortusme_raporu, ortusme_bulgulari
+
+        sonuc = dusey_ortusme_raporu(dikey_geometrileri, float(self.ayar.tol_uc),
+                                     iptal_kontrol=self._iptal_kontrol_et)
+        rapor.dikey_ortusme_denetimi = sonuc
+        for grup in sonuc["gruplar"]:
+            for uye in grup["elemanlar"]:
+                dikey_geometrileri[uye["sira"]][0]["ortusme_grubu"] = grup["no"]
+        rapor.bulgular.extend(ortusme_bulgulari(sonuc))
+
     def _tutarlilik_denetimi(self, rapor, fiziksel_olcek_guvenli):
         from pafta.geometri import metin_wcs_noktasi
         from pafta.tutarlilik import dikey_kume_denetimi, kesit_etiketi_denetimi
@@ -2364,6 +2390,8 @@ class KatPaftasi:
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True,
             kaynak_doc=self.kaynak_doc,
             iptal_kontrol=self.iptal_kontrol,
+            # Columns and walls are checked together once the vertical elements are known.
+            ortusme_denetimi=False,
         )
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
         rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP"))
@@ -2469,6 +2497,7 @@ class KatPaftasi:
         self._iptal_kontrol_et()
 
         self._ilerle("dikey")
+        dikey_geometrileri = []
         rapor.dikey_elemanlar = _dikey_siniflandir(self.doc, kolon_sonuc.kolonlar, perde_sonuc.perdeler, self.ayar.birim, bool(self.birim_zorla), self.kolon_katmanlari,
                                                    source_doc=self.kaynak_doc, analiz_bolgesi=self.analiz_bolgesi,
                                                    olcek_modeli=self.ayar.olcek_modeli,
@@ -2477,7 +2506,9 @@ class KatPaftasi:
                                                    ortak_katman_kullanici_celiskisi=bool(
                                                        set(self.secimler.get('KOLON', ()))
                                                        & set(self.secimler.get('PERDE', ()))
-                                                   ))
+                                                   ), geometri_kaydi=dikey_geometrileri)
+        self._ortusme_denetimi(rapor, dikey_geometrileri)
+        self._iptal_kontrol_et()
         _perde_semantigini_dikeylere_aktar(rapor.dikey_elemanlar, rapor.geometrik_perde_adaylari)
         rapor.dikey_cizim_profili = link_hatch_and_carrier_evidence(
             self.kaynak_doc, rapor.dikey_elemanlar, rapor.geometrik_perde_adaylari,
@@ -2602,6 +2633,7 @@ class KatPaftasi:
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=False,
             kaynak_doc=self.kaynak_doc,
             iptal_kontrol=self.iptal_kontrol,
+            ortusme_denetimi=False,  # the axis pass reads the column centres only
         )
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
         # Region-isolated polylines carry temporary analysis handles. Resolve

@@ -122,12 +122,34 @@ def cizim(tohum):
     return doc, ["KOLON"] + (["0"] if rng.random() < 0.1 else [])
 
 
-def kos(tohum):
+def kos(tohum, ortusme_denetimi=False):
+    """The golden record is of the column detection itself. The overlap pass (pafta.ortusme)
+    came later and only appends findings; it is switched off here and its "appends only"
+    property is tested on the same drawings below."""
     from pafta.birim import Ayar
     from pafta.kolon import kolonlari_isle
 
     doc, katmanlar = cizim(tohum)
-    return ozet(kolonlari_isle(doc, doc.modelspace(), katmanlar, Ayar.olustur("cm"), duzelt=False))
+    return ozet(kolonlari_isle(doc, doc.modelspace(), katmanlar, Ayar.olustur("cm"), duzelt=False,
+                               ortusme_denetimi=ortusme_denetimi))
+
+
+ORTUSME_KODLARI = {"DIKEY_KONTUR_TEKRARI", "DIKEY_KONTUR_ORTUSUYOR", "DIKEY_SAYIM_ARALIGI",
+                   "DIKEY_ORTUSME_OLCULEMEDI"}
+
+
+def test_ortusme_gecisi_yalniz_bulgu_ekler():
+    """With the overlap pass on, columns, counters and every earlier finding are unchanged and
+    in the same order; the new findings come after them."""
+    eklenen = 0
+    for t in range(0, TOHUM_SAYISI, 5):
+        kapali, acik = kos(TOHUM_TABANI + t), kos(TOHUM_TABANI + t, ortusme_denetimi=True)
+        assert {k: v for k, v in acik.items() if k != "bulgular"} == {k: v for k, v in kapali.items() if k != "bulgular"}
+        n = len(kapali["bulgular"])
+        assert acik["bulgular"][:n] == kapali["bulgular"]
+        assert all(b["kod"] in ORTUSME_KODLARI and b["siddet"] == "UYARI" for b in acik["bulgular"][n:])
+        eklenen += len(acik["bulgular"]) - n
+    assert eklenen > 0, "the random block drawings do contain overlapping columns"
 
 
 def parmak_izi(tohum):

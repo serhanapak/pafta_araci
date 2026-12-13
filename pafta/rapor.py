@@ -75,6 +75,9 @@ class AnalizRaporu:
     tekil_dikey_geometri_adedi: int | None = None
     # Result-level consistency (pafta/tutarlilik.py); never changes the element list.
     dikey_kume_denetimi: dict = field(default_factory=dict)
+    # Plan overlaps between vertical-element outlines (pafta/ortusme.py): measured pairs,
+    # groups and the interval of physically separate elements the candidates stand for.
+    dikey_ortusme_denetimi: dict = field(default_factory=dict)
     kesit_etiketi_denetimi: dict = field(default_factory=dict)
     kolon_perde_sayilari_anlami: str = field(default_factory=lambda: _m(
         'Kolon ve perde sayıları geometri adaylarıdır, fiziksel eleman adedi değildir; '

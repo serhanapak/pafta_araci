@@ -2494,6 +2494,7 @@ class MainWindow(QMainWindow):
                 _tf("wall candidates {0}", report.dikey_sinif_sayilari.get('PERDE_ADAYI', 0)),
                 _tf("boundary review {0}", report.dikey_sinif_sayilari.get('SINIRDA_BELIRSIZ', 0)),
                 _tf("uncertain {0}", report.dikey_sinif_sayilari.get('BELIRSIZ', 0)),
+                *self._overlap_count_note(report),
             )),
             _t("Classification categories; not verified physical member counts"), "",
             _tf("Vertical geometry paths: {0} column-path records + {1} dedicated-wall-path records; {2} unique vertical geometries. Beam pairs {3} geometric + {4} uncertain; Axis motor separately: {5} vertical / {6} horizontal ({7})", report.kolon_sayisi, report.perde_sayisi, report.tekil_dikey_geometri_adedi, report.guvenilir_kiris_sayisi, report.belirsiz_kiris_sayisi, axis_report.dusey_aks_sayisi, axis_report.yatay_aks_sayisi, _friendly_code(getattr(axis_report, 'aks_kaynagi', '')) or _t('not reported')),
@@ -2730,6 +2731,14 @@ class MainWindow(QMainWindow):
 
     _GROUP_FILTER_ROLE = Qt.ItemDataRole.UserRole + 1
     _SEVERITY_ORDER = {"HATA": 0, "UYARI": 1, "BILGI": 2}
+
+    @staticmethod
+    def _overlap_count_note(report):
+        """The interval of separate vertical elements when candidate outlines overlap."""
+        count = (getattr(report, "dikey_ortusme_denetimi", None) or {}).get("sayim") or {}
+        if not count or count.get("en_az") == count.get("en_cok"):
+            return ()
+        return (_tf("overlapping outlines: {0} to {1} separate elements", count["en_az"], count["en_cok"]),)
 
     def _append_finding_groups(self, findings, axis_findings):
         """One summary row per (severity, finding type), errors first, before the findings.

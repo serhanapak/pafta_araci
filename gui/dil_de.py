@@ -5,6 +5,10 @@ Maßstab, Kalibrierung). Not yet reviewed by a native-speaking engineer.
 """
 
 DE = {
+    "Overlap of vertical outlines not decidable":
+        "Überlappung vertikaler Umrisse nicht entscheidbar",
+    "Same vertical outline drawn more than once":
+        "Derselbe vertikale Umriss mehrfach gezeichnet",
     "System check…":
         "Systemprüfung…",
     "System check":
@@ -13,6 +17,12 @@ DE = {
         "Eintrag",
     "Value":
         "Wert",
+    "Vertical outlines overlap in plan":
+        "Vertikale Umrisse überlappen sich im Grundriss",
+    "Vertical-element count is an interval":
+        "Anzahl der vertikalen Bauteile ist ein Intervall",
+    "overlapping outlines: {0} to {1} separate elements":
+        "überlappende Umrisse: {0} bis {1} getrennte Bauteile",
     "unknown":
         "unbekannt",
     "{0:.1f} GB":

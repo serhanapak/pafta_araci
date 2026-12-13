@@ -122,6 +122,10 @@ def _tf(template, *args, dil=None):
 
 
 TR = {
+    "Overlap of vertical outlines not decidable":
+        "Düşey konturların örtüşmesi karara bağlanamadı",
+    "Same vertical outline drawn more than once":
+        "Aynı düşey kontur birden çok kez çizilmiş",
     "System check…":
         "Sistem denetimi…",
     "System check":
@@ -130,6 +134,12 @@ TR = {
         "Öğe",
     "Value":
         "Değer",
+    "Vertical outlines overlap in plan":
+        "Düşey konturlar planda üst üste biniyor",
+    "Vertical-element count is an interval":
+        "Düşey eleman sayımı bir aralıktır",
+    "overlapping outlines: {0} to {1} separate elements":
+        "üst üste binen konturlar: {0} ile {1} arasında ayrı eleman",
     "unknown":
         "bilinmiyor",
     "{0:.1f} GB":

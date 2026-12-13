@@ -5,6 +5,10 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 ES = {
+    "Overlap of vertical outlines not decidable":
+        "Superposición de contornos verticales no decidible",
+    "Same vertical outline drawn more than once":
+        "Mismo contorno vertical dibujado más de una vez",
     "System check…":
         "Comprobación del sistema…",
     "System check":
@@ -13,6 +17,12 @@ ES = {
         "Elemento",
     "Value":
         "Valor",
+    "Vertical outlines overlap in plan":
+        "Contornos verticales superpuestos en planta",
+    "Vertical-element count is an interval":
+        "El recuento de elementos verticales es un intervalo",
+    "overlapping outlines: {0} to {1} separate elements":
+        "contornos superpuestos: de {0} a {1} elementos distintos",
     "unknown":
         "desconocido",
     "{0:.1f} GB":

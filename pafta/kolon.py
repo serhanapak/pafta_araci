@@ -141,6 +141,9 @@ class KolonBilgi:
     yerlesim_sutun: int | None = None
     kaynak_iliskileri: tuple[dict, ...] = ()
     daire_wcs: tuple | None = None  # ((cx, cy), r) of a block circle without a measured section
+    # (x, y, bulge) per WCS vertex of an outline with arcs, bulges in plan orientation: the
+    # real boundary of a section whose straight-vertex polygon is not it (overlap check).
+    yayli_kontur: tuple = ()
 
 
 @dataclass
@@ -154,6 +157,9 @@ class KolonAnalizSonucu:
     cakisik_blok_sayisi: int = 0
     sifir_olcek_sayisi: int = 0
     bulgular: list[Bulgu] = field(default_factory=list)
+    # Plan overlaps between the column outlines (pafta.ortusme); empty when the caller
+    # checks the columns together with the walls itself.
+    ortusme_denetimi: dict = field(default_factory=dict)
 
 
 def poligon_alani(pts):
@@ -964,7 +970,7 @@ def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, siniflar=None):
 
 
 def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
-                   iptal_kontrol=None) -> KolonAnalizSonucu:
+                   iptal_kontrol=None, ortusme_denetimi=True) -> KolonAnalizSonucu:
     from pafta.hata import AnalizIptalEdildi
     def check_cancel():
         if iptal_kontrol is not None and iptal_kontrol():
@@ -1166,6 +1172,8 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             else (),
             kaynak_handle=handle,
             kaynak_handleleri=(handle,) if handle else (),
+            yayli_kontur=tuple((float(x), float(y), float(b) * ext[2])
+                               for (x, y), b in zip(pts, bulges)) if yay is not None else (),
         )
 
         if iz_ is not None:
@@ -2016,6 +2024,16 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
                        olculen={"tur": kb.tur, "kisa_kenar": kb.kisa_kenar, "uzun_kenar": kb.uzun_kenar,
                                 "olcu_durumu": kb.olcu_durumu.value, "merkez": kb.merkez},
                        neden="KOLON", ek={"katman": kb.katman, "yerlesim_kimligi": kb.yerlesim_kimligi})
+    if ortusme_denetimi:
+        # Only bit-identical copies were dropped above. Outlines that overlap in any other
+        # way stay in the result; they are measured and reported (Astra A01).
+        from pafta.ortusme import dusey_ortusme_raporu, ortusme_bulgulari
+
+        kayitlar = [({"handle": kb.handle, "katman": kb.katman, "sinif": "KOLON", "geometri_turu": kb.tur,
+                      "merkez": kb.merkez, "kaynak_handleleri": kb.kaynak_handleleri}, kb)
+                    for kb in sonuc.kolonlar]
+        sonuc.ortusme_denetimi = dusey_ortusme_raporu(kayitlar, float(tol_uc), iptal_kontrol=check_cancel)
+        sonuc.bulgular.extend(ortusme_bulgulari(sonuc.ortusme_denetimi))
     return sonuc
 
 

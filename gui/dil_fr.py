@@ -5,6 +5,10 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 FR = {
+    "Overlap of vertical outlines not decidable":
+        "Chevauchement de contours verticaux non décidable",
+    "Same vertical outline drawn more than once":
+        "Même contour vertical dessiné plusieurs fois",
     "System check…":
         "Vérification du système…",
     "System check":
@@ -13,6 +17,12 @@ FR = {
         "Élément",
     "Value":
         "Valeur",
+    "Vertical outlines overlap in plan":
+        "Des contours verticaux se chevauchent en plan",
+    "Vertical-element count is an interval":
+        "Le décompte des éléments verticaux est un intervalle",
+    "overlapping outlines: {0} to {1} separate elements":
+        "contours qui se chevauchent : {0} à {1} éléments distincts",
     "unknown":
         "inconnu",
     "{0:.1f} GB":
