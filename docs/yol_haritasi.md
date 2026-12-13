@@ -279,3 +279,15 @@ Motorun geometri, birim ve tolerans algoritmaları bu turda değiştirilmedi. P0
 
 - [x] Dönüşüm ve sıra hatalarını yeniden üret, simetrik eşleştirmeyi sınır örneklerinde ve seçilen gerçek bölgelerde karşılaştır (teknik denetim Astra K1).
 - [ ] Uzun gerçek pafta regresyonu kullanıcının isteğiyle durduruldu. Seçili bölge karşılaştırmasının durumu PROJECT_STATE.md içinde.
+
+## Sahip kararları ve sonraki işler (2026-12-13; Beta.3 adayı sonrası)
+
+Kabul ölçütü her maddede: davranış değişikliği ayrı dalda, tam takım + 128 pafta + 127 tam rapor karşılaştırması, her fark açıklanır.
+
+| Konu | Karar (2026-12-13) | Sonraki iş |
+|---|---|---|
+| X3 kiriş ucu–perde teması | Beta.3 davranışı değişmez; uç listesi yalnız kolon rolünü kapsar (`kontur_temas_kapsami: KOLON_ROLU`) | Ayrı alan `perde_kontur_temas_adaylari` (perde rolü konturları, aynı geometrik ölçüt; fiziksel temas, uç konumu ve genişlik zarfı ayrı alanlarda; mesnet doğrulaması iddiası yok). Mevcut tüketiciler için geriye uyumlu |
+| Kolon/perde oranı tam 4 | Mevcut güvenli politika korunur (EN profili > 4 perde, EN 1998-1 5.1.2) | EN 1992-1-1 (≥ 4 perde, ≤ 4 kolon) ile çelişki lisanslı metinle doğrulanmadan sınıflandırma değişmez; doğrulanırsa tam 4 `SINIRDA_BELIRSIZ` önerisi |
+| İsveç profili | Doğrulanmamış kontrol eklenmez; tam uygunluk iddiası yok | Uygulanabilirlik kararları ve kaynakları `docs/yonetmelik_kaynaklari.md`; Boverket sayfalarının elle doğrulanması; lisanslı SS-EN 1992-1-1 + İsveç ulusal eki okunursa kontroller `BIRINCIL` olarak eklenebilir |
+| İptal gecikmesi | Beta.3'e performans değişikliği girmez | Kök neden kanıtlandı: kiriş son işlemesi (`_kaynak_etiket_eslesmeleri`, `_baglamsal_kiris_siniflandir` → `cizim_baglam.dusey_gorunus_bolgeleri`) ve aks aşamasındaki `profil.build_region_profile` (`_drawing_region_proposals`, `_extent`) iptal denetimi yapmıyor; G02/G04/P073'te 6,1–11,2 s denetimsiz aralık. Bu döngülere `iptal_kontrol` geçirmek (çıktı değişmez; yalnız erken çıkış) ayrı dalda |
+| X1/X2 poligon toleransı | Beta.3'e girmez | Geliştirme dalında (`bd4fdb2`); Codex bağımsız denetimi sonrası sürüm kararı |
