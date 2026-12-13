@@ -111,6 +111,7 @@ def test_uctan_uca_cikti_dosya_adini_icermez(tmp_path):
         w.writerow(bt.SUTUNLAR)
         w.writerow(["B001", str(gizli), "cm", "KOLON", "KIRIS", "", "", "", "M1", "O1", "holdout", "özel not"])
     ozet = bt.calistir(yol, tmp_path / "cikti")
+    assert ozet["eslestirme_protokolu"] == 2
     d = ozet["toplam"]["holdout"]["olcumler"]["dikey"]
     assert (d["TP"], d["FP"], d["FN"]) == (5, 1, 0)           # one real column left unmarked -> FP
     assert (d["precision"], d["recall"], d["f1"]) == (_kesir(5, 6), 1.0, _kesir(10, 11))
@@ -199,3 +200,13 @@ def test_cift_isaretli_paftalar_grup_basina_listelenir():
     assert t["holdout"]["cift_isaretli_pafta"] == {"CIFT_DIKEY_ISARET": ["C1", "C2"], "CIFT_KIRIS_ISARETI": ["C2"]}
     assert t["gelistirme"]["cift_isaretli_pafta"] == {"CIFT_KIRIS_ISARETI": ["C4"]}
     assert t["holdout"]["olcumler"]["dikey"]["TP"] == 3        # pooled as marked, but visible
+
+
+def test_farkli_eslestirme_protokolleri_tek_havuzda_toplanmaz():
+    """Protocol 1 results (no field) and protocol 2 results are not comparable (docs section 7)."""
+    eski = {"kod": "V1", "kullanim": "holdout", "sonuc": {"dikey": _m(1, 1, 1)}}
+    yeni = {"kod": "V2", "kullanim": "holdout", "sonuc": {"dikey": _m(2, 0, 0), "eslestirme_protokolu": 2}}
+    with pytest.raises(ValueError):
+        bt.topla([eski, yeni])
+    assert bt.topla([yeni])["holdout"]["olcumler"]["dikey"]["TP"] == 2
+    assert bt.topla([eski])["holdout"]["olcumler"]["dikey"]["TP"] == 1

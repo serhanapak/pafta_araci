@@ -177,3 +177,178 @@ def test_butun_isaretler_beklemedeyse_durumlu_olculmedi(tmp_path):
     assert (s["dikey"]["TP"], s["dikey"]["FP"]) == (6, 0)
     assert s["dikey_durumlu"] == {"olculmedi": benchmark.OLCULMEDI_DURUMLU, "tespit": 6}
     assert s["kiris_geometrik_durumlu"]["TP"] == 4
+
+
+# --- Matching protocol 2: maximum cardinality, then minimum cost, order-independent (Codex B3) ---
+
+def _tum_eslesmeler(n, m, uygun):
+    """Every one-to-one set of admissible pairs (brute force); uygun: {(i, j): cost}."""
+    sonuc = []
+
+    def gez(i, kullanilan, secilen):
+        if i == n:
+            sonuc.append(list(secilen))
+            return
+        gez(i + 1, kullanilan, secilen)                       # GT i unmatched
+        for j in range(m):
+            if (i, j) in uygun and j not in kullanilan:
+                secilen.append((i, j))
+                gez(i + 1, kullanilan | {j}, secilen)
+                secilen.pop()
+
+    gez(0, frozenset(), [])
+    return sonuc
+
+
+def _kaba_optimum(gt, det, esle):
+    """(maximum cardinality, minimum total cost at that cardinality) by enumeration; admissibility
+    is taken pair by pair from the tool itself (its geometry is not under test here)."""
+    uygun = {}
+    for i, g in enumerate(gt):
+        for j, d in enumerate(det):
+            tek = esle([g], [d], 1.0)
+            if tek:
+                uygun[(i, j)] = tek[0][2]
+    en_iyi = (0, 0.0)
+    for secim in _tum_eslesmeler(len(gt), len(det), uygun):
+        aday = (len(secim), sum(uygun[c] for c in secim))
+        if aday[0] > en_iyi[0] or (aday[0] == en_iyi[0] and aday[1] < en_iyi[1]):
+            en_iyi = aday
+    return en_iyi, uygun
+
+
+def _kimlikli(eslesme, gt, det):
+    return sorted((benchmark._kanonik_anahtar(gt[i]), benchmark._kanonik_anahtar(det[j])) for i, j, _ in eslesme)
+
+
+@pytest.mark.parametrize("gt_x", [(0, 20), (20, 0)])
+@pytest.mark.parametrize("det_x", [(10, -12), (-12, 10)])
+def test_codex_karsi_ornegi_dikey_her_sirada_iki_tp(gt_x, det_x):
+    """Codex olcut.py: marks x = 0, 20; detections x = 10, -12; radius 15 cm. Protocol 1 found 1 TP
+    in one order (0-10 taken first blocks 20); the optimum is 2 (0 with -12, 20 with 10)."""
+    gt = [{"xy": (float(x), 0.0)} for x in gt_x]
+    det = [{"merkez": (float(x), 0.0)} for x in det_x]
+    m = benchmark._dikey_eslestir(gt, det, 1)
+    assert sorted((gt[i]["xy"][0], det[j]["merkez"][0], c) for i, j, c in m) == [(0.0, -12.0, 12.0), (20.0, 10.0, 10.0)]
+    s = benchmark._metrik(len(gt), len(det), len(m))
+    assert (s["TP"], s["FP"], s["FN"], s["f1"]) == (2, 0, 0, 1.0)
+
+
+@pytest.mark.parametrize("gt_y", [(0, 20), (20, 0)])
+@pytest.mark.parametrize("det_y", [(10, -12), (-12, 10)])
+def test_codex_karsi_ornegi_kiris_her_sirada_iki_tp(gt_y, det_y):
+    """The same counter-example for beams: parallel lines, offsets 10 / 10 / 12, 32 > 30 cm not admissible."""
+    gt = [{"p": (0.0, float(y)), "q": (500.0, float(y)), "handle": f"G{y}"} for y in gt_y]
+    det = [{"p": (0.0, float(y)), "q": (500.0, float(y)), "genislik": None, "handle": f"D{y}"} for y in det_y]
+    m = benchmark._kiris_eslestir(gt, det, 1)
+    assert sorted((gt[i]["handle"], det[j]["handle"], c) for i, j, c in m) == [("G0", "D-12", 12.0), ("G20", "D10", 10.0)]
+    s = benchmark._metrik(len(gt), len(det), len(m))
+    assert (s["TP"], s["FP"], s["FN"], s["f1"]) == (2, 0, 0, 1.0)
+
+
+def _rastgele_dikey(rnd):
+    n, m = rnd.randint(1, 5), rnd.randint(1, 5)
+    noktalar = rnd.sample([(x, y) for x in range(0, 31, 3) for y in range(0, 31, 3)], n + m)
+    gt = [{"xy": (float(x), float(y)), "tur": "KOLON", "handle": None} for x, y in noktalar[:n]]
+    det = []
+    for x, y in noktalar[n:]:
+        d = {"merkez": (float(x), float(y)), "kisa_kenar": float(rnd.choice((0, 10, 40))), "sinif": "KOLON"}
+        if rnd.random() < 0.3:                                    # some detections carry a contour
+            a = rnd.choice((4, 9, 16))
+            d["source_contour_wcs_raw"] = [(x - a, y - a), (x + a, y - a), (x + a, y + a), (x - a, y + a)]
+        det.append(d)
+    return gt, det
+
+
+def _rastgele_kiris(rnd):
+    n, m = rnd.randint(1, 5), rnd.randint(1, 5)
+
+    def cizgi(k, onek):
+        y = float(rnd.choice(range(0, 61, 4)))
+        x0 = float(rnd.choice((0, 50, 100)))
+        boy = float(rnd.choice((200, 300, 400)))
+        if rnd.random() < 0.2:                                    # some lines vertical: never admissible with horizontal
+            return {"p": (y, x0), "q": (y, x0 + boy), "handle": f"{onek}{k}"}
+        return {"p": (x0, y), "q": (x0 + boy, y), "handle": f"{onek}{k}"}
+
+    return [cizgi(k, "G") for k in range(n)], [{**cizgi(k, "D"), "genislik": None} for k in range(m)]
+
+
+def _benzersiz(ogeler):
+    anahtarlar = [benchmark._kanonik_anahtar(e) for e in ogeler]
+    return len(set(anahtarlar)) == len(anahtarlar)
+
+
+@pytest.mark.parametrize("tur", ["dikey", "kiris"])
+def test_eslestirme_kaba_kuvvetle_ayni_optimum_ve_sira_bagimsiz(tur):
+    """Random small instances (up to 5 x 5): same maximum cardinality and minimum total cost as the
+    enumeration of every one-to-one assignment, and the identical match set (by canonical identity)
+    under permutations of both lists (all of them up to 4 x 4)."""
+    import itertools
+    import random
+    esle = benchmark._dikey_eslestir if tur == "dikey" else benchmark._kiris_eslestir
+    uret = _rastgele_dikey if tur == "dikey" else _rastgele_kiris
+    sinanan = ciftli = 0
+    for tohum in range(160):
+        rnd = random.Random(tohum)
+        gt, det = uret(rnd)
+        if not (_benzersiz(gt) and _benzersiz(det)):
+            continue
+        (en_cok, en_ucuz), uygun = _kaba_optimum(gt, det, esle)
+        m = esle(gt, det, 1.0)
+        assert len(m) == en_cok, tohum
+        assert sum(c for *_, c in m) == pytest.approx(en_ucuz, abs=1e-9), tohum
+        assert len({i for i, *_ in m}) == len(m) == len({j for _, j, _ in m})
+        assert all((i, j) in uygun and uygun[(i, j)] == c for i, j, c in m)
+        beklenen = _kimlikli(m, gt, det)
+        if len(gt) <= 4 and len(det) <= 4:
+            permutasyonlar = itertools.product(itertools.permutations(range(len(gt))),
+                                               itertools.permutations(range(len(det))))
+        else:
+            permutasyonlar = [([*rnd.sample(range(len(gt)), len(gt))], [*rnd.sample(range(len(det)), len(det))])
+                              for _ in range(60)]
+        for pg, pd in permutasyonlar:
+            gt2, det2 = [gt[k] for k in pg], [det[k] for k in pd]
+            assert _kimlikli(esle(gt2, det2, 1.0), gt2, det2) == beklenen, tohum
+        sinanan += 1
+        ciftli += len(uygun) > len(m)                             # instances where a choice had to be made
+    assert sinanan >= 120 and ciftli >= 40
+
+
+def test_buyuk_bilesen_dogrudaki_siralama_optimumuna_esit():
+    """One 40 x 40 component (every pair admissible) on a line: the cheapest perfect matching for
+    |x - y| costs pairs the sorted lists in order (a known closed-form optimum)."""
+    import random
+    rnd = random.Random(7)
+    gt = [{"xy": (rnd.uniform(0, 10), 0.0), "handle": f"G{k}"} for k in range(40)]
+    det = [{"merkez": (rnd.uniform(0, 10), 0.0)} for _ in range(40)]
+    m = benchmark._dikey_eslestir(gt, det, 1.0)
+    beklenen = sum(abs(a - b) for a, b in zip(sorted(g["xy"][0] for g in gt), sorted(d["merkez"][0] for d in det)))
+    assert len(m) == 40 and sum(c for *_, c in m) == pytest.approx(beklenen, abs=1e-9)
+
+
+def test_sonuc_eslestirme_protokolunu_tasir(tmp_path):
+    s = benchmark.calistir(_args(_gt_belgesi(tmp_path)))
+    assert s["eslestirme_protokolu"] == benchmark.ESLESTIRME_PROTOKOLU == 2
+
+
+def test_bes_bes_orneginde_butun_permutasyonlar_ayni_eslesme():
+    """Dense 5 x 5 instances with equal costs: all 120 x 120 orders of both lists give one match set."""
+    import itertools
+    gt = [{"xy": (float(x), 0.0), "tur": "KOLON", "handle": None} for x in (0, 6, 12, 18, 24)]
+    det = [{"merkez": (float(x), float(y))} for x, y in ((3, 4), (3, -4), (9, 0), (15, 3), (27, 0))]
+    gt_b = [{"p": (0.0, float(y)), "q": (400.0, float(y)), "handle": f"G{y}"} for y in (0, 10, 20, 30, 40)]
+    det_b = [{"p": (0.0, float(y)), "q": (400.0, float(y)), "genislik": None, "handle": f"D{y}"}
+             for y in (-25, 5, 15, 25, 70)]
+    for esle, a, b in ((benchmark._dikey_eslestir, gt, det), (benchmark._kiris_eslestir, gt_b, det_b)):
+        (en_cok, en_ucuz), uygun = _kaba_optimum(a, b, esle)
+        assert len(uygun) >= 10
+        beklenen = None
+        for pg in itertools.permutations(range(5)):
+            for pd in itertools.permutations(range(5)):
+                a2, b2 = [a[k] for k in pg], [b[k] for k in pd]
+                m = esle(a2, b2, 1.0)
+                if beklenen is None:
+                    assert len(m) == en_cok and sum(c for *_, c in m) == pytest.approx(en_ucuz, abs=1e-9)
+                    beklenen = _kimlikli(m, a2, b2)
+                assert _kimlikli(m, a2, b2) == beklenen

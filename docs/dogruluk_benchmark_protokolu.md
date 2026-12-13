@@ -59,7 +59,16 @@ Paftanın **kopyası** açılır (asıl dosyaya yazılmaz). Aşağıdaki katmanl
 - Kiriş için iki ölçüm verilir: yalnız `GEOMETRIK` güvenli adaylar ve `BELIRSIZ` dahil tüm adaylar.
 
 ## 7. Eşleştirme ölçütleri (sabit, önceden ilan edilmiş)
-`tools/benchmark.py` açıklamasındadır: dikey eleman için referans noktası tespit edilen konturun içinde (ya da kontur yoksa kısa kenarın yarısı kadar yakın); kiriş için açı ≤ 5°, eksen kayması ≤ max(genişlik, 30 cm), örtüşme ≥ kısa eksenin %50'si. Eşleştirme bire bir ve mesafeye göre açgözlüdür. Bu ölçütler sonuç görüldükten sonra değiştirilmez.
+`tools/benchmark.py` açıklamasındadır. **Uygunluk geometrisi** (bir referans eleman ile bir tespitin eşleşebilmesi): dikey eleman için referans noktası tespit edilen konturun içinde (ya da kontur yoksa kısa kenarın yarısı kadar yakın, en az 15 cm); kiriş için açı ≤ 5°, eksen kayması ≤ max(genişlik, 30 cm), örtüşme ≥ kısa eksenin %50'si. Bu ölçütler sonuç görüldükten sonra değiştirilmez.
+
+**Eşleştirme protokolü 2** (2026-12-13'ten beri; her pafta sonucunda ve özette `eslestirme_protokolu: 2`):
+1. Bire birdir: bir referans eleman en çok bir tespitle, bir tespit en çok bir referans elemanla eşleşir.
+2. Uygun çiftler arasında **en çok eşleşme sayısı** (en büyük kardinalite) seçilir.
+3. Aynı sayıdaki eşleşmeler arasında **toplam maliyeti en küçük** olan seçilir (dikeyde merkez uzaklığı, kirişte eksen kayması).
+4. Kalan eşitlikler, elemanların liste sırasıyla değil, sıradan bağımsız kanonik kimlikleriyle çözülür (önce handle, sonra koordinatlar, sonra diğer alanlar). Aynı işaretler ve tespitler hangi sırada verilirse verilsin aynı eşleşmeler ve aynı TP/FP/FN çıkar.
+5. Çözüm, uygun çift grafiğinin her bağlı bileşeninde kesin bir algoritmayla yapılır (ardışık en kısa yollar, en küçük maliyetli en büyük akış). Kardinalite maliyetle tek sayıda karıştırılmaz; büyük sabit (big-M) hilesi yoktur. 400 × 400 elemanlı sentetik pafta düzeninde dikey eşleştirme yaklaşık 0,1 s sürer (büyük kısmı uygun çiftlerin hesabı).
+
+**Protokol 1** (bu alanı taşımayan eski sonuçlar): uygun çiftler mesafeye göre sıralanıp açgözlü seçiliyordu. Bu kural en çok eşleşmeyi garanti etmiyor ve sonucu girdi sırasına bağlıyordu: referans x = 0, 20 ve tespit x = 10, −12 (15 cm yarıçap) örneğinde bir sırada 1 TP (F1 0,5), öbür sırada 2 TP (F1 1,0) veriyordu (Codex denetimi B3). Protokol 1 ile üretilmiş skorlar protokol 2 skorlarıyla **karşılaştırılamaz**; eski bir sonuç yeniden koşturulmadan yenisinin yanına yazılmaz ve toplu araç iki protokolün sonuçlarını tek havuzda toplamayı reddeder. Protokol 2'nin TP sayısı aynı referans ve tespitlerde protokol 1'inkinden hiçbir zaman küçük değildir.
 
 ## 8. Bugünkü durum (2026-12-13)
 - Referanslı gerçek paftalar: P047 (düzeltmelerde kullanıldı: `gelistirme`) ve H01 (motor ona göre ayarlanmadı, ama kiriş referansının bir kısmı SCA çıktısına bakılarak onaylandı ve referansta çift işaretler bulundu; yanlılık notu teknik denetim §25, §79). **Yanlılıksız bağımsız holdout referansı yok.**
