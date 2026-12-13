@@ -22,8 +22,7 @@ structural analysis or certify code compliance.
 The MIT project offers beta archives, checksums and generated demos.
 Windows x64 and Linux x64 still need independent desktop field testing.
 The macOS package targets Apple Silicon. The packages are unsigned.
-[Product site source](website/index.html) · Planned Pages address
-`https://serhanapak.github.io/pafta_araci/` (pending publication).
+[Product website](https://serhanapak.github.io/pafta_araci/) · [Türkçe](https://serhanapak.github.io/pafta_araci/tr/) · [Svenska](https://serhanapak.github.io/pafta_araci/sv/)
 
 SCA reads structural floor-plan drawings (DXF, and DWG through an optional
 reader) and turns raw CAD linework into a reviewable inventory of columns,
