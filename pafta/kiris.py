@@ -2148,38 +2148,105 @@ def _tasiyici_kimligi(contact):
             tuple(contact.get("carrier_insert_chain") or ()), contact.get("carrier_placement_id", ""))
 
 
+def _cokgen_icinde(point, polygon):
+    x, y = point
+    inside = False
+    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+        ax, ay = a[:2]
+        bx, by = b[:2]
+        if (ay > y) != (by > y):
+            crossing_x = (bx - ax) * (y - ay) / (by - ay) + ax
+            if x < crossing_x:
+                inside = not inside
+    return inside
+
+
+def _cokgen_kenar_uzakligi(point, polygon):
+    best = math.inf
+    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+        ax, ay = a[:2]
+        bx, by = b[:2]
+        dx, dy = bx - ax, by - ay
+        length_sq = dx * dx + dy * dy
+        if length_sq <= 0:
+            best = min(best, math.dist(point, (ax, ay)))
+            continue
+        t = max(0.0, min(1.0, ((point[0] - ax) * dx + (point[1] - ay) * dy) / length_sq))
+        best = min(best, math.dist(point, (ax + t * dx, ay + t * dy)))
+    return best
+
+
+def _kontur_hazirla(tasiyicilar, insert_map):
+    """Outline, numeric tolerance, widened box and placement of every carrier that has a
+    closed outline: the same for every beam candidate."""
+    prepared = []
+    for carrier in tasiyicilar or ():
+        polygon = tuple(getattr(carrier, "geometri_noktalari", ()) or ())
+        if len(polygon) < 3:
+            continue
+        try:
+            values = [float(value) for vertex in polygon for value in vertex[:2]]
+            if not all(math.isfinite(value) for value in values):
+                continue
+            box = getattr(carrier, "kutu", None)
+            span = max((box[2] - box[0]), (box[3] - box[1])) if box else 0.0
+            numeric_tol = max(math.ulp(max(1.0, *(abs(value) for value in values))) * 16,
+                              math.ulp(max(1.0, span)) * 16)
+            xs, ys = values[0::2], values[1::2]
+            prepared.append((carrier, polygon, numeric_tol,
+                             (min(xs) - numeric_tol, min(ys) - numeric_tol,
+                              max(xs) + numeric_tol, max(ys) + numeric_tol),
+                             _tasiyici_yerlesimi(carrier, insert_map)))
+        except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+            continue
+    return prepared
+
+
+def _kontur_temas_kaydi(endpoint_name, point, hazir, handle_map, rol):
+    """The contact record of one beam-axis end with one prepared outline, or None.
+
+    One predicate for every role: the end lies inside the outline or within the numeric
+    tolerance of its boundary."""
+    carrier, polygon, numeric_tol, (x0, y0, x1, y1), yerlesim = hazir
+    try:
+        if not (x0 <= point[0] <= x1 and y0 <= point[1] <= y1):
+            return None
+        inside = _cokgen_icinde(point, list(polygon))
+        distance = _cokgen_kenar_uzakligi(point, list(polygon))
+        if not inside and distance > numeric_tol:
+            return None
+        mapping = handle_map or {}
+        handles = tuple(dict.fromkeys(
+            str(mapping.get(str(handle), handle)) for handle in
+            (getattr(carrier, "kaynak_handleleri", ()) or
+             (getattr(carrier, "kaynak_handle", ""),)) if handle
+        ))
+        contact = {
+            "beam_axis_endpoint": endpoint_name,
+            "endpoint_wcs_raw": tuple(point),
+            "carrier_source_handles": list(handles),
+            "carrier_layer": str(getattr(carrier, "katman", "") or ""),
+            "carrier_geometry_type": str(getattr(carrier, "tur", "")),
+            "endpoint_inside_or_on_outline": bool(inside or distance <= numeric_tol),
+            "outline_distance_raw": 0.0 if inside else distance,
+            "physical_support_verified": False,
+        }
+        if yerlesim is not None:
+            contact["carrier_insert_chain"] = list(yerlesim[0])
+            contact["carrier_placement_id"] = yerlesim[1]
+        if rol is not None:
+            contact["carrier_role"] = rol
+        return contact
+    except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+        return None
+
+
 def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None, insert_map=None):
     """Report beam-axis endpoints lying on or inside a source carrier outline.
 
     This is geometric contact evidence only. It does not infer a support,
     structural adequacy, or a physical beam/column classification.
     """
-    def icinde(point, polygon):
-        x, y = point
-        inside = False
-        for a, b in zip(polygon, polygon[1:] + polygon[:1]):
-            ax, ay = a[:2]
-            bx, by = b[:2]
-            if (ay > y) != (by > y):
-                crossing_x = (bx - ax) * (y - ay) / (by - ay) + ax
-                if x < crossing_x:
-                    inside = not inside
-        return inside
-
-    def edge_distance(point, polygon):
-        best = math.inf
-        for a, b in zip(polygon, polygon[1:] + polygon[:1]):
-            ax, ay = a[:2]
-            bx, by = b[:2]
-            dx, dy = bx - ax, by - ay
-            length_sq = dx * dx + dy * dy
-            if length_sq <= 0:
-                best = min(best, math.dist(point, (ax, ay)))
-                continue
-            t = max(0.0, min(1.0, ((point[0] - ax) * dx + (point[1] - ay) * dy) / length_sq))
-            best = min(best, math.dist(point, (ax + t * dx, ay + t * dy)))
-        return best
-
     # Carrier outlines and their tolerances are the same for every beam
     # candidate; G02 recomputed them for 10 340 candidates x all carriers
     # (106 s). A point outside an outline's box widened by its tolerance is
@@ -2189,61 +2256,91 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None, insert_map
         insert_map = _BOS_ESLEME       # one object: an empty map must not invalidate the cache
     signature = (id(insert_map), *(id(carrier) for carrier in tasiyicilar or ()))
     if cache.get("kaynak") is not tasiyicilar or cache.get("imza") != signature:
-        prepared = []
-        for carrier in tasiyicilar or ():
-            polygon = tuple(getattr(carrier, "geometri_noktalari", ()) or ())
-            if len(polygon) < 3:
-                continue
-            try:
-                values = [float(value) for vertex in polygon for value in vertex[:2]]
-                if not all(math.isfinite(value) for value in values):
-                    continue
-                box = getattr(carrier, "kutu", None)
-                span = max((box[2] - box[0]), (box[3] - box[1])) if box else 0.0
-                numeric_tol = max(math.ulp(max(1.0, *(abs(value) for value in values))) * 16,
-                                  math.ulp(max(1.0, span)) * 16)
-                xs, ys = values[0::2], values[1::2]
-                prepared.append((carrier, polygon, numeric_tol,
-                                 (min(xs) - numeric_tol, min(ys) - numeric_tol,
-                                  max(xs) + numeric_tol, max(ys) + numeric_tol),
-                                 _tasiyici_yerlesimi(carrier, insert_map)))
-            except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
-                continue
+        prepared = _kontur_hazirla(tasiyicilar, insert_map)
         cache.clear()
         cache.update(kaynak=tasiyicilar, imza=signature, hazir=prepared)
 
     contacts = []
     for endpoint_name, point in (("START", p), ("END", q)):
-        for carrier, polygon, numeric_tol, (x0, y0, x1, y1), yerlesim in cache["hazir"]:
-            try:
-                if not (x0 <= point[0] <= x1 and y0 <= point[1] <= y1):
-                    continue
-                inside = icinde(point, list(polygon))
-                distance = edge_distance(point, list(polygon))
-                if not inside and distance > numeric_tol:
-                    continue
-                mapping = handle_map or {}
-                handles = tuple(dict.fromkeys(
-                    str(mapping.get(str(handle), handle)) for handle in
-                    (getattr(carrier, "kaynak_handleleri", ()) or
-                     (getattr(carrier, "kaynak_handle", ""),)) if handle
-                ))
-                contacts.append({
-                    "beam_axis_endpoint": endpoint_name,
-                    "endpoint_wcs_raw": tuple(point),
-                    "carrier_source_handles": list(handles),
-                    "carrier_layer": str(getattr(carrier, "katman", "") or ""),
-                    "carrier_geometry_type": str(getattr(carrier, "tur", "")),
-                    "endpoint_inside_or_on_outline": bool(inside or distance <= numeric_tol),
-                    "outline_distance_raw": 0.0 if inside else distance,
-                    "physical_support_verified": False,
-                })
-                if yerlesim is not None:
-                    contacts[-1]["carrier_insert_chain"] = list(yerlesim[0])
-                    contacts[-1]["carrier_placement_id"] = yerlesim[1]
-            except (AttributeError, IndexError, TypeError, ValueError, ZeroDivisionError, OverflowError):
-                continue
+        for hazir in cache["hazir"]:
+            contact = _kontur_temas_kaydi(endpoint_name, point, hazir, handle_map, None)
+            if contact is not None:
+                contacts.append(contact)
     return contacts
+
+
+_KONTUR_IZGARA_HUCRE_SINIRI = 4096     # an outline covering more cells is looked at for every end
+
+
+def perde_kontur_temaslarini_ekle(adaylar, perdeler, handle_map=None, insert_map=None, iptal_kontrol=None):
+    """Add ``uc_destegi.perde_kontur_temas_adaylari`` to the beam candidates: the closed
+    outlines of the wall role that a beam-axis end lies on or in.
+
+    The beam engine runs before the wall engine and knows the column-role outlines only,
+    so a beam whose axis ends on a wall face named its column end and not its wall end,
+    while the wall named the beam (``tasiyici_baglanti_kanitlari``): two outputs of one
+    drawing that disagreed. The same predicate (``_kontur_temas_kaydi``) is applied here
+    to the wall outlines once they exist. The result is a field of its own:
+    ``kontur_temas_adaylari`` and its scope code keep their meaning for existing readers.
+    Walls drawn as open lines have no outline and are not searched; the scope code of the
+    new field says so.
+
+    ``iptal_kontrol`` is called every 512 candidates and must raise to stop the pass.
+
+    Nothing is classified from the result: it is added after the beam decisions are
+    made. An outline already in the column-role list for the same end (a shared layer
+    read by both engines) is not repeated. Returns the number of contacts added.
+    """
+    kapsam = _m("Perde rolüne seçilen katmanlardaki kapalı konturlar üzerindeki uç temasıdır; kolon rolü "
+                "listesiyle aynı geometrik ölçüt kullanılır. Geometrik gözlemdir; fiziksel mesnet veya taşıyıcı "
+                "sistem uygunluğu doğrulamaz. Açık çizgilerle çizilmiş perdelerin konturu yoktur ve aranmaz.")
+    hazir = _kontur_hazirla(perdeler, insert_map or _BOS_ESLEME)
+    # Uniform grid over the widened boxes: an end is compared only with the outlines of
+    # its own cell.
+    izgara, her_zaman = {}, []
+    if hazir:
+        boyutlar = sorted(max(k[3][2] - k[3][0], k[3][3] - k[3][1]) for k in hazir)
+        hucre = max(boyutlar[len(boyutlar) // 2], 1e-300)
+        for sira, kayit in enumerate(hazir):
+            x0, y0, x1, y1 = kayit[3]
+            ix0, ix1 = math.floor(x0 / hucre), math.floor(x1 / hucre)
+            iy0, iy1 = math.floor(y0 / hucre), math.floor(y1 / hucre)
+            if (ix1 - ix0 + 1) * (iy1 - iy0 + 1) > _KONTUR_IZGARA_HUCRE_SINIRI:
+                her_zaman.append(sira)
+                continue
+            for ix in range(ix0, ix1 + 1):
+                for iy in range(iy0, iy1 + 1):
+                    izgara.setdefault((ix, iy), []).append(sira)
+    eklenen = 0
+    for sayac, aday in enumerate(adaylar or ()):
+        if iptal_kontrol is not None and sayac % 512 == 0:
+            iptal_kontrol()
+        uc = (aday.get("kanitlar") or {}).get("uc_destegi")
+        if not isinstance(uc, dict) or "kontur_temas_adaylari" not in uc:
+            continue
+        liste = uc["perde_kontur_temas_adaylari"] = []
+        uc["perde_kontur_temas_kapsami"] = "PERDE_ROLU_KAPALI_KONTUR"
+        uc["perde_kontur_temas_semantigi"] = kapsam
+        geometri = aday.get("geometri")
+        if not hazir or not isinstance(geometri, (tuple, list)) or len(geometri) < 2:
+            continue
+        mevcut = {(c.get("beam_axis_endpoint"), _tasiyici_kimligi(c)) for c in uc["kontur_temas_adaylari"]}
+        for endpoint_name, point in (("START", geometri[0]), ("END", geometri[-1])):
+            try:
+                x, y = float(point[0]), float(point[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if not (math.isfinite(x) and math.isfinite(y)):
+                continue
+            siralar = sorted(set(izgara.get((math.floor(x / hucre), math.floor(y / hucre)), ())) | set(her_zaman))
+            for sira in siralar:
+                contact = _kontur_temas_kaydi(endpoint_name, point, hazir[sira], handle_map, "PERDE")
+                if contact is None or (endpoint_name, _tasiyici_kimligi(contact)) in mevcut:
+                    continue
+                mevcut.add((endpoint_name, _tasiyici_kimligi(contact)))
+                liste.append(contact)
+                eklenen += 1
+    return eklenen
 
 
 def _hucre(pt, boyut):

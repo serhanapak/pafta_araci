@@ -2546,6 +2546,15 @@ class KatPaftasi:
         )
         rapor.bulgular.extend(perde_sonuc.bulgular)
         self._iptal_kontrol_et()
+        # The beam engine ran before the walls existed: complete its end-contact lists
+        # with the wall outlines, by the same predicate (Astra A04).
+        from pafta.kiris import perde_kontur_temaslarini_ekle
+        perde_kontur_temaslarini_ekle(
+            rapor.kiris_adaylari, perde_sonuc.perdeler,
+            getattr(self.doc, "_bolge_kaynak_handle", {}),
+            getattr(self.doc, "_bolge_kaynak_insert", None) or {},
+            iptal_kontrol=self._iptal_kontrol_et,      # raises when the user cancelled
+        )
 
         self._ilerle("dikey")
         dikey_geometrileri = []

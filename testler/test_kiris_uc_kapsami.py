@@ -1,7 +1,8 @@
 """Codex X3 (second audit, beta condition): the beam end-contact list searches only the carriers of
 the column role. The report must say so in a stable code and in the explanation text, so that a
 wall missing from the list is not read as "the beam does not touch a wall". The list itself is not
-widened here: that is a scope decision for the owner (xfail in test_dogruluk_bulgular.py stays)."""
+widened: wall-role outlines are reported in the separate field ``perde_kontur_temas_adaylari``
+(roadmap X3 option b; testler/test_kiris_tasiyici_iki_yon.py)."""
 import pytest
 
 from pafta import dil

@@ -436,6 +436,8 @@ DE = {
         "Die Quellgeometrie konnte nicht gegen die Beschriftung bestätigt werden.",
     "Kaynak geometrisinde sonlu olmayan koordinat var":
         "Die Quellgeometrie enthält eine nicht endliche Koordinate",
+    "Perde rolüne seçilen katmanlardaki kapalı konturlar üzerindeki uç temasıdır; kolon rolü listesiyle aynı geometrik ölçüt kullanılır. Geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Açık çizgilerle çizilmiş perdelerin konturu yoktur ve aranmaz.":
+        "Endkontakte auf den geschlossenen Konturen der für die Wandrolle gewählten Layer; dasselbe geometrische Kriterium wie bei der Liste der Stützenrolle. Eine geometrische Beobachtung; sie bestätigt weder ein physisches Auflager noch die Eignung des Tragsystems. Mit offenen Linien gezeichnete Wände haben keine Kontur und werden nicht durchsucht.",
     "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.":
         "Der Endkontakt an der geschlossenen vertikalen Quellkontur ist eine geometrische Beobachtung; er bestätigt weder eine physische Auflagerung noch die Tragfähigkeit des Tragwerks. Diese Liste durchsucht nur die Konturen auf den für die Rolle Stütze gewählten Layern; Layer der Rolle Wand werden nicht durchsucht. Fehlt eine Wand in dieser Liste, heißt das nicht, dass das Balkenende keine Wand berührt.",
     "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.":

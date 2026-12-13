@@ -436,6 +436,8 @@ FR = {
         "La géométrie source n'a pas pu être vérifiée par rapport à l'étiquette.",
     "Kaynak geometrisinde sonlu olmayan koordinat var":
         "La géométrie source contient une coordonnée non finie",
+    "Perde rolüne seçilen katmanlardaki kapalı konturlar üzerindeki uç temasıdır; kolon rolü listesiyle aynı geometrik ölçüt kullanılır. Geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Açık çizgilerle çizilmiş perdelerin konturu yoktur ve aranmaz.":
+        "Contacts d'extrémité sur les contours fermés des calques choisis pour le rôle voile ; même critère géométrique que la liste du rôle poteau. Observation géométrique ; elle ne vérifie ni un appui physique ni l'adéquation du système porteur. Les voiles dessinés en lignes ouvertes n'ont pas de contour et ne sont pas parcourus.",
     "Kaynak kapalı düşey kontur üzerindeki uç teması geometrik gözlemdir; fiziksel mesnet veya taşıyıcı sistem uygunluğu doğrulamaz. Bu liste yalnız kolon rolüne seçilen katmanlardaki konturları arar; perde rolündeki katmanlar aranmaz. Listede perde bulunmaması kiriş ucunun perdeye değmediği anlamına gelmez.":
         "Le contact d'extrémité sur le contour vertical source fermé est une observation géométrique ; il ne vérifie ni un appui physique ni la capacité du système porteur. Cette liste ne recherche que les contours des calques choisis pour le rôle poteau ; les calques du rôle voile ne sont pas parcourus. L'absence d'un voile dans cette liste ne signifie pas que l'extrémité de la poutre ne touche pas un voile.",
     "Kaynak kesit ölçüleri tek bir standart mm/cm/m hipotezini desteklemiyor. Açık kullanıcı birimi yalnız analiz varsayımıdır; fiziksel ölçek doğrulanmadı.":

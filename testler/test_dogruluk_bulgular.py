@@ -175,21 +175,21 @@ def test_dort_cizgili_perdenin_tum_kaynaklari_raporlanir(tmp_path):
 
 
 # ------------------------------------------------------------------ B3
-@xfail
 def test_kiris_ucu_perde_yuzunde_iki_ciktida_ayni(tmp_path):
     """Consistency of the engine's two relation outputs: the wall lists the
-    beam in ``tasiyici_baglanti_kanitlari`` (beam axis touches its outline),
-    but the beam's ``uc_destegi.kontur_temas_adaylari`` lists only the column
-    end, not the wall end. (The beam-side list may be meant for columns only;
-    if so this is a documentation question for the owner, see report.)"""
+    beam in ``tasiyici_baglanti_kanitlari`` (beam axis touches its outline)
+    and the beam lists the wall end. The column-role list
+    ``uc_destegi.kontur_temas_adaylari`` keeps its scope; the wall end is in
+    the separate field ``perde_kontur_temas_adaylari`` (roadmap X3 option b,
+    Astra A04). Was a strict xfail while the beam side had no wall field."""
     rapor, hs, yatay = _tek_perde(tmp_path, "lwpoly")
     wall = _perde(rapor)
     listed = [set(map(str, b["kaynak_handleleri"])) for b in wall["tasiyici_baglanti_kanitlari"]]
     assert yatay in listed
-    beam = _kiris_adayi(rapor, yatay)
-    carriers = {h for t in beam["kanitlar"]["uc_destegi"].get("kontur_temas_adaylari", [])
-                for h in t.get("carrier_source_handles", [])}
+    uc = _kiris_adayi(rapor, yatay)["kanitlar"]["uc_destegi"]
+    carriers = {h for t in uc["perde_kontur_temas_adaylari"] for h in t.get("carrier_source_handles", [])}
     assert set(hs) <= carriers
+    assert not set(hs) & {h for t in uc["kontur_temas_adaylari"] for h in t["carrier_source_handles"]}
 
 
 # ------------------------------------------------------------------ B4
