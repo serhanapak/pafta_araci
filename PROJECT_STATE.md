@@ -122,6 +122,15 @@ Ayrıntı ve kanıt yukarıdaki teknik durumda ve `docs/teknik_denetim_20261206.
 
 Katman sırası proje önceliğidir (motor doğruluğu → performans → kullanıcı deneyimi → güvenlik ve dağıtım → kapsam). 1. katman proje sahibinin 2026-12-09 talimatındaki sıradır. Katman içi sıra ve kabul ölçütleri `docs/yol_haritasi.md` içindedir; proje sahibi sırayı değiştirirse o geçerlidir. Motor işlerinde geometri/birim/tolerans değişikliğinden önce onay, sonra gerçek pafta ölçümü gerekir.
 
+### P. Performans, bellek ve arayüz (2026-12-13; yerel dal `performans/bellek-ux`, gönderilmedi)
+- Taban `b959355` (`main`); uç `c10ef15`, 14 yerel commit; push/merge/release yok. Rapor masaüstü `SCA-Performans-Bellek-Optimizasyonu/` (00–06, ILERLEME).
+- Performans/bellek (hepsi GUI yolu; CLI'de yalnız tembel yazı tipi): GUI bölge analizinde ortak geometri tablosu (058bb47); profil bir kez, aks aşamasında, `profil_aks_asamasinda` (54ac784, erken dönüş düzeltmesi c10ef15); görüntüleyici yabancı XDATA okumuyor (93320bb); salt-okunur görüntü belgesinde tüm pafta sonuçları analizler arası (5383edf); yazı öğesi verisi hafif eşleme (981a1e7); ezdxf yazı tipleri `lazy=True` + yükleme sırasında analiz engeli (e8c8d1e).
+- Ölçüm (macOS arm64, dönüşümlü): ilk analiz G02 28,0→20,8 s, P073 23,6→18,1, G04 34,2→23,2; aynı belgede sonraki analiz −%47…−%56; yüklü pencere G02 1.495→1.243 MB; analiz tepesi G02 −%17, P073 −%11, **G04 +%11 (gerileme)**; yükleme yalnız −%6 (yan süreç 4,2 + ön filtre 1,6 + ezdxf 4,5 s, sıralı). 12 küçük paftada gerileme yok. Bellek hedefi ve yükleme hedefi ULAŞILMADI.
+- Sızıntı: aynı belgede 3 analizde canlı Python yığını sabit (262 MB; ~200 MB'ı yazı tipleriydi) → sızıntı kanıtı yok.
+- Arayüz (saha testi): iptal sonrası birim durumu (3b863d4), birim duruşu açıklaması (a7465ca), bulgu gruplama (9f32b2a), panel pencereyi ekrandan taşırmıyor (4244426), tema yenileme (4110785), dil değişiminde sonuçlar korunuyor (17ff0a2). Yedi dil kataloğu.
+- Doğrulama: tam takım 4431 passed / 6 xfailed; 128 pafta `sonuclar_v45_perf_tam.jsonl` = v44 (fark 0); GUI yolu 15 pafta taban↔yeni alan alan aynı, tek fark büyük üç paftada iki kez eklenen `BOLGE_KARISIK_CIZIM_BAGLAMI` uyarısının bir kez eklenmesi. Sonraki koşu v46. Windows'ta doğrulanmadı.
+- Kalan: yükleme (yan süreç/ikili DXF), sanal blok kayıtları (~130 MB), katman bölmeleri, dil değişiminde yeniden okuma, G04 tepe artışı, yerel Qt belleği.
+
 ### K. Kapanış durumu ve gerçek sürüm engelleri (2026-12-11; teknik denetim §89)
 
 Deney dalı `deney/ortak-geometri` ucu `16e883c` (yerel; `main`'e motor kodu ve yeni sürüm yok). Kapanış görevleri tamamlandı; gerçek pafta kanıtı: 127 tam rapor bayt eşit, 128 tam mod v41 = v40. Sürüme geçmek için kalanlar, sırayla:

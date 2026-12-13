@@ -9,6 +9,10 @@
 Bu dosya Codex ve diğer kodlama ajanları içindir. `CLAUDE.md` tamamlayıcı kuralları taşır;
 güncel proje durumu çelişirse `PROJECT_STATE.md` geçerlidir. Kullanıcıyla Türkçe konuş; övgü yok, açık ve dürüst eleştiri istenir.
 
+## Son durum (2026-12-13)
+
+- Performans/bellek/arayüz turu (2026-12-13) yerel `performans/bellek-ux` dalında (uç `c10ef15`, taban `main` `b959355`, gönderilmedi; 4431 passed / 6 xfailed; 128 pafta v45 = v44). Özet `PROJECT_STATE.md` → “P.”; rapor masaüstü `SCA-Performans-Bellek-Optimizasyonu/`.
+
 ## Güncel Claude Code devri (2026-12-09)
 
 - **v0.2.2-beta.1 (2026-12-10):** aday dal `release-candidate/v0.2.2-beta.1` kuruldu ve gerçek paftada ölçüldü (teknik denetim §66). 128 pafta: önceki kayıtla 125/127 aynı, iki fark SCA-003'ün açıklanmış sonucu. Sürüme alınmayanlar: `pafta/etiket_olcek.py` değişiklikleri (SCA-001/002/§58; 11 paftada ölçek önerisini kaldırıyor) ve SCA-004 zincir kuralı (§61). İkisi çalışma ağacında ve deney dalında durur; nedenleri anlaşılmadan sürüme alma. Yayın sonucu `PROJECT_STATE.md` “0. v0.2.2-beta.1” maddesinde.
