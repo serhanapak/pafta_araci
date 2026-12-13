@@ -894,4 +894,20 @@ IT = {
         'La geometria del pilastro interseca il contorno di ritaglio del blocco (XCLIP); la parte visibile è incerta, quindi non è stata conteggiata come pilastro.',
     'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
         'Il contorno di ritaglio del blocco (XCLIP) non è stato risolto in modo affidabile; per la geometria di questo blocco non è stato prodotto alcun risultato certo di pilastro.',
+    "Hükmün kaynağı ve sayısı birincil metinden doğrulanmadı; kontrol etkin değil.":
+        "La fonte e il valore della clausola non sono stati verificati su un testo primario; la verifica non è attiva.",
+    "Profil, deprem tasarım hükümlerinin bu ülkede uygulanmadığını belirtiyor.":
+        "Il profilo indica che le regole di progettazione sismica non si applicano in questo paese.",
+    "Hüküm {0} için; eleman sınıfı {1}.":
+        "La clausola riguarda {0}; la classe dell'elemento è {1}.",
+    "Hüküm bu geometri türü için değil ({0}).":
+        "La clausola non riguarda questo tipo di geometria ({0}).",
+    "Hüküm {0} = {1} için; verilen değer {2}.":
+        "La clausola si applica per {0} = {1}; il valore dato è {2}.",
+    "Eksik girdi: {0}.":
+        "Dato mancante: {0}.",
+    "Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.":
+        "Confronto della dimensione della sezione in pianta con la soglia; non è una decisione di conformità normativa.",
+    "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
+        "Pre-verifica geometrica: SCA non decide la conformità normativa e non esegue calcoli strutturali.",
 }

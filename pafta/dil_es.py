@@ -894,4 +894,20 @@ ES = {
         'La geometría del pilar cruza el contorno de delimitación del bloque (XCLIP); su parte visible es incierta, por lo que no se contó como pilar.',
     'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
         'El contorno de delimitación del bloque (XCLIP) no pudo resolverse de forma fiable; no se produjo ningún resultado definitivo de pilar para la geometría de este bloque.',
+    "Hükmün kaynağı ve sayısı birincil metinden doğrulanmadı; kontrol etkin değil.":
+        "La fuente y el valor de la cláusula no se verificaron en un texto primario; la comprobación no está activa.",
+    "Profil, deprem tasarım hükümlerinin bu ülkede uygulanmadığını belirtiyor.":
+        "El perfil indica que las reglas de diseño sísmico no se aplican en este país.",
+    "Hüküm {0} için; eleman sınıfı {1}.":
+        "La cláusula se refiere a {0}; la clase del elemento es {1}.",
+    "Hüküm bu geometri türü için değil ({0}).":
+        "La cláusula no se refiere a este tipo de geometría ({0}).",
+    "Hüküm {0} = {1} için; verilen değer {2}.":
+        "La cláusula se aplica para {0} = {1}; el valor dado es {2}.",
+    "Eksik girdi: {0}.":
+        "Dato que falta: {0}.",
+    "Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.":
+        "Comparación de la dimensión de la sección en planta con el umbral; no es una decisión de conformidad normativa.",
+    "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
+        "Precomprobación geométrica: SCA no decide la conformidad normativa ni realiza cálculos estructurales.",
 }

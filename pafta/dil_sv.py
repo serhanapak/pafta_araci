@@ -894,4 +894,20 @@ SV = {
         'Pelargeometrin korsar blockets beskärningsgräns (XCLIP); den synliga delen är osäker och den räknades därför inte som pelare.',
     'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
         'Blockets beskärningsgräns (XCLIP) kunde inte lösas tillförlitligt; inget säkert pelarresultat togs fram för geometrin i detta block.',
+    "Hükmün kaynağı ve sayısı birincil metinden doğrulanmadı; kontrol etkin değil.":
+        "Bestämmelsens källa och värde har inte verifierats i en primärtext; kontrollen är inte aktiv.",
+    "Profil, deprem tasarım hükümlerinin bu ülkede uygulanmadığını belirtiyor.":
+        "Profilen anger att regler för seismisk dimensionering inte tillämpas i detta land.",
+    "Hüküm {0} için; eleman sınıfı {1}.":
+        "Bestämmelsen gäller {0}; elementets klass är {1}.",
+    "Hüküm bu geometri türü için değil ({0}).":
+        "Bestämmelsen gäller inte denna geometrityp ({0}).",
+    "Hüküm {0} = {1} için; verilen değer {2}.":
+        "Bestämmelsen gäller för {0} = {1}; angivet värde är {2}.",
+    "Eksik girdi: {0}.":
+        "Indata saknas: {0}.",
+    "Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.":
+        "En jämförelse av planmåttet med gränsvärdet; inget beslut om överensstämmelse med regelverk.",
+    "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
+        "Geometrisk förgranskning: SCA beslutar inte om överensstämmelse med regelverk och utför inga bärverksberäkningar.",
 }

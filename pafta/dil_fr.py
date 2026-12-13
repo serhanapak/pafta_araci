@@ -894,4 +894,20 @@ FR = {
         "La géométrie du poteau coupe la limite de délimitation du bloc (XCLIP) ; sa partie visible est incertaine, elle n'a donc pas été comptée comme poteau.",
     'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
         "La limite de délimitation du bloc (XCLIP) n'a pas pu être résolue de façon fiable ; aucun résultat de poteau certain n'a été produit pour la géométrie de ce bloc.",
+    "Hükmün kaynağı ve sayısı birincil metinden doğrulanmadı; kontrol etkin değil.":
+        "La source et la valeur de la clause n'ont pas été vérifiées dans un texte primaire ; la vérification n'est pas active.",
+    "Profil, deprem tasarım hükümlerinin bu ülkede uygulanmadığını belirtiyor.":
+        "Le profil indique que les règles de conception parasismique ne sont pas appliquées dans ce pays.",
+    "Hüküm {0} için; eleman sınıfı {1}.":
+        "La clause vise {0} ; la classe de l'élément est {1}.",
+    "Hüküm bu geometri türü için değil ({0}).":
+        "La clause ne vise pas ce type de géométrie ({0}).",
+    "Hüküm {0} = {1} için; verilen değer {2}.":
+        "La clause s'applique pour {0} = {1} ; la valeur donnée est {2}.",
+    "Eksik girdi: {0}.":
+        "Donnée manquante : {0}.",
+    "Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.":
+        "Comparaison de la dimension de la section en plan avec le seuil ; ce n'est pas une décision de conformité réglementaire.",
+    "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
+        "Pré-contrôle géométrique : SCA ne décide pas de la conformité réglementaire et n'effectue pas de calcul de structure.",
 }

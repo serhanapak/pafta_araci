@@ -893,4 +893,20 @@ EN = {
         'The column geometry crosses the block clip (XCLIP) boundary; its visible part is uncertain, so it was not counted as a column.',
     'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
         'The block clip (XCLIP) boundary could not be resolved reliably; no definite column result was produced for the geometry in this block.',
+    "Hükmün kaynağı ve sayısı birincil metinden doğrulanmadı; kontrol etkin değil.":
+        "The source and the value of the clause were not verified from a primary text; the check is not active.",
+    "Profil, deprem tasarım hükümlerinin bu ülkede uygulanmadığını belirtiyor.":
+        "The profile states that seismic design rules are not applied in this country.",
+    "Hüküm {0} için; eleman sınıfı {1}.":
+        "The clause covers {0}; the element class is {1}.",
+    "Hüküm bu geometri türü için değil ({0}).":
+        "The clause does not cover this geometry type ({0}).",
+    "Hüküm {0} = {1} için; verilen değer {2}.":
+        "The clause applies for {0} = {1}; the given value is {2}.",
+    "Eksik girdi: {0}.":
+        "Missing input: {0}.",
+    "Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.":
+        "A comparison of the plan-section dimension with the threshold; not a code-compliance decision.",
+    "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
+        "Geometric pre-screen: SCA does not decide code compliance and does not perform structural calculations.",
 }

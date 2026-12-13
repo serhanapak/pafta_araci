@@ -894,4 +894,20 @@ DE = {
         'Die Stützengeometrie schneidet die Blockzuschneidegrenze (XCLIP); ihr sichtbarer Teil ist ungewiss, daher wurde sie nicht als Stütze gezählt.',
     'Blok kırpma (XCLIP) sınırı güvenilir biçimde çözülemedi; bu bloktaki geometri için kesin kolon sonucu üretilmedi.':
         'Die Blockzuschneidegrenze (XCLIP) konnte nicht zuverlässig aufgelöst werden; für die Geometrie in diesem Block wurde kein eindeutiges Stützenergebnis erzeugt.',
+    "Hükmün kaynağı ve sayısı birincil metinden doğrulanmadı; kontrol etkin değil.":
+        "Quelle und Wert der Bestimmung wurden nicht aus einem Primärtext verifiziert; die Prüfung ist nicht aktiv.",
+    "Profil, deprem tasarım hükümlerinin bu ülkede uygulanmadığını belirtiyor.":
+        "Das Profil gibt an, dass Erdbebenbemessungsregeln in diesem Land nicht angewendet werden.",
+    "Hüküm {0} için; eleman sınıfı {1}.":
+        "Die Bestimmung gilt für {0}; die Elementklasse ist {1}.",
+    "Hüküm bu geometri türü için değil ({0}).":
+        "Die Bestimmung gilt nicht für diesen Geometrietyp ({0}).",
+    "Hüküm {0} = {1} için; verilen değer {2}.":
+        "Die Bestimmung gilt für {0} = {1}; der angegebene Wert ist {2}.",
+    "Eksik girdi: {0}.":
+        "Fehlende Eingabe: {0}.",
+    "Plan kesitindeki ölçünün eşikle karşılaştırılmasıdır; yönetmelik uygunluk kararı değildir.":
+        "Ein Vergleich des Grundrissquerschnittsmaßes mit dem Grenzwert; keine Entscheidung über die Normkonformität.",
+    "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
+        "Geometrische Vorprüfung: SCA entscheidet nicht über die Normkonformität und führt keine statischen Berechnungen durch.",
 }
