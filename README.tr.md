@@ -307,6 +307,13 @@ olmaması kiriş ucunun perdeye değmediği anlamına gelmez (perdenin kendi kay
 ekseni konturuna değen kirişleri listeler). Temas geometrik bir gözlemdir,
 doğrulanmış mesnet değildir.
 
+**Tutarlılık uyarıları (geliştirme dalında; yayımlanmış sürümde yok).** SCA, düşey elemanlar ayrık
+çizim öbeklerinde toplandığında, bir öbek bir başkasını aynı ya da farklı ölçekte tekrarladığında ve
+kesit etiketi ("S12 30/60") çizilen kesitle uyuşmadığında uyarır. Bunlar yalnız uyarıdır: sayımdan
+eleman silinmez ve gerçek paftalarda henüz kimse gözle doğrulamamıştır. Etiket denetimi, çizimdeki
+etiketlerin çoğu okunup kesitleriyle uyuşmadıkça susar; örtüşen ya da hafif kaymış kopya kolonlar hâlâ
+uyarısız iki kez sayılır.
+
 ## Proje geçmişi
 
 SCA, Kasım 2026'da DXF temizleyici ve aks üretici olarak paylaşılan `pafta_araci`dan

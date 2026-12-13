@@ -330,6 +330,14 @@ physical checks run only when the unit and the drawing scope are established.
   written like section sizes ("P9 90/80") can be taken for column labels, and
   the window layer suggested as the column layer. The suggestion is never
   applied silently: check it against a dimension you know before accepting.
+- Consistency warnings (development branch, not in a released build): SCA
+  warns when the vertical elements form separate drawing groups, when one
+  group repeats another at the same or another scale, and when a section
+  label ("S12 30/60") disagrees with the drawn section. These are warnings
+  only: nothing is removed from the count, and nobody has yet checked them by
+  eye on real sheets. The label check stays silent unless most labels of the
+  drawing can be read and agree with their sections; overlapping or slightly
+  shifted duplicate columns are still counted twice without a warning.
 - H01 and P047 were marked by the developer, partly after seeing SCA output
   (see “How it is validated”). No independent engineer has checked any sheet.
   General accuracy is unmeasured.
