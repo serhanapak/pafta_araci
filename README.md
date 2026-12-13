@@ -151,7 +151,7 @@ rotated (37°), moved to survey coordinates and wrapped in a rotated block; the
 answer must not change. Stress cases (100k entities, 20 000 block inserts, 1e7
 coordinates, corrupted and truncated files) must end with a result or a
 controlled stop, never a crash, and never touch the source file. The report
-shape is fixed by a JSON schema ([`docs/rapor_semasi_1.0.json`](docs/rapor_semasi_1.0.json)).
+shape is fixed by a JSON schema ([`docs/rapor_semasi_1.1.json`](docs/rapor_semasi_1.1.json)).
 
 **5. Regression set of real drawings (128 files).** The set holds 128 files with
 128 distinct contents (SHA-256) from about 26 project folders; five folders

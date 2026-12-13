@@ -1,4 +1,4 @@
-"""The JSON report keeps the documented shape (docs/rapor_semasi_1.0.json).
+"""The JSON report keeps the documented shape (docs/rapor_semasi_<version>.json).
 
 A renamed or removed field breaks consumers silently (the GUI and scripts read
 them with .get()); this test makes such a change fail loudly. Changing the
@@ -76,3 +76,21 @@ def test_empty_drawing_report_matches_schema(tmp_path):
 def test_validator_reports_a_renamed_field():
     rapor = {"sema_surumu": RAPOR_SEMA_SURUMU}
     assert any("missing" in h for h in _dogrula(rapor, SEMA))
+
+
+def test_every_top_level_field_is_in_the_schema(tmp_path):
+    """A field added to the report without the schema (and its version) following is a
+    silent contract change: three fields had been added under "1.0" before this test."""
+    yol = tmp_path / "bos.dxf"
+    ezdxf.new().saveas(yol)
+    rapor = _rapor(yol, tmp_path, birim_zorla="cm")
+    assert sorted(set(rapor) - set(SEMA["properties"])) == []
+    assert SEMA["properties"]["sema_surumu"] == {"const": RAPOR_SEMA_SURUMU}
+
+
+def test_previous_schema_is_kept_and_only_grew():
+    onceki = json.loads((Path(__file__).resolve().parents[1] / "docs" / "rapor_semasi_1.0.json").read_text(encoding="utf-8"))
+    assert set(onceki["required"]) <= set(SEMA["required"])
+    for ad, tanim in onceki["properties"].items():
+        if ad != "sema_surumu":
+            assert SEMA["properties"][ad] == tanim, ad

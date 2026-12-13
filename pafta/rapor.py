@@ -10,7 +10,9 @@ from pafta.yonetmelik import profil_al
 # MINOR grows when fields are added (old readers keep working); MAJOR grows
 # only when a field is removed, renamed or changes meaning. Reports written
 # before this field existed have no ``sema_surumu``: treat them as "1.0".
-RAPOR_SEMA_SURUMU = "1.0"
+# 1.1: dikey_kume_denetimi, kesit_etiketi_denetimi, dikey_ortusme_denetimi; the wall-role
+# contact list of a beam end; ortusme_grubu on vertical elements (docs/rapor_semasi_1.1.json).
+RAPOR_SEMA_SURUMU = "1.1"
 
 
 @dataclass
