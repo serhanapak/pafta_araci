@@ -414,3 +414,32 @@ def test_uyumlu_etiketli_plan_bulgu_uretmez(tmp_path):
     rapor, kodlar = _analiz(tmp_path, ciz)
     assert rapor.kesit_etiketi_denetimi["eslesen"] == 9
     assert not {"KESIT_ETIKETI_UYUSMUYOR", "KESIT_ETIKETLERI_ORTAK_CARPAN"} & set(kodlar)
+
+
+# ---- cases added after the mutation run (T04, T06, T07 survived) -----------
+
+def test_ayni_yaricap_profili_ama_farkli_sekil_iliski_degildir():
+    """Four elements on a circle: a square and a rectangle share every
+    centroid distance; only the pairwise distances tell them apart."""
+    def cember(ox, acilar, on_ek):
+        return [_eleman(ox + 1000 * math.cos(math.radians(a)), 1000 * math.sin(math.radians(a)), handle=f"{on_ek}{a}")
+                for a in acilar]
+    assert _ozet(cember(0.0, (0, 90, 180, 270), "a") + cember(20000.0, (0, 60, 180, 240), "b")) == ([4, 4], [])
+    assert _ozet(cember(0.0, (0, 90, 180, 270), "a") + cember(20000.0, (10, 100, 190, 280), "b")) == (
+        [4, 4], [("DUZEN_TEKRARI", 1.0)])
+
+
+def test_etiket_kendisine_daha_yakin_elemana_aittir():
+    elemanlar = [_eleman(0.0, 0.0, handle="uzak"), _eleman(70.0, 0.0, 10.0, 10.0, handle="yakin")]
+    sonuc = kesit_etiketi_denetimi(elemanlar, [(60.0, 0.0, "S1 10/10", "t")], 1.0)
+    assert sonuc["eslesen"] == 1
+
+
+def test_ortak_carpan_yoksa_tek_uyusmazlik_da_adlandirilmaz():
+    """Labels that agree on no common factor do not show that proximity works
+    on this drawing, even if only one of them contradicts its section."""
+    yazilar = [f"S{i} {30 + 7 * i}/{30 + 7 * i}" for i in range(10)]
+    yazilar[4] = "S4 30/90"
+    elemanlar, etiketler = _etiketli(yazilar)
+    sonuc = kesit_etiketi_denetimi(elemanlar, etiketler, 1.0)
+    assert sonuc["uyusmazliklar"] == [] and sonuc["bildirilmeyen_aday"] == 1

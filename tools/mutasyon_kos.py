@@ -35,6 +35,9 @@ import time
 
 KOK = Path(__file__).resolve().parent.parent
 
+TUTARLILIK_TEST = ["testler/test_tutarlilik.py"]
+OLCU_TEST = ["testler/test_olcu_ipucu_hiz.py", "testler/test_patlatilmis_olcu_kaniti.py"]
+
 KIRIS_TEST = ["testler/test_kiris_*.py", "testler/test_nervurlu_kiris.py", "testler/test_ortak_ray_kiris.py"]
 KOLON_TEST = ["testler/test_kolon_*.py", "testler/test_esik_toleransi.py", "testler/test_mutasyon_bosluklari.py"]
 PERDE_TEST = ["testler/test_perde_*.py", "testler/test_perde_ve_kurallar.py", "testler/test_mutasyon_bosluklari.py"]
@@ -283,6 +286,51 @@ M = [
     ("S11", "pafta/etiket_olcek.py", "    if not olcek_sayisi or olcek_sayisi.most_common(1)[0][1] < MIN_ESLESME:",
      "    if not olcek_sayisi or olcek_sayisi.most_common(1)[0][1] < MIN_ESLESME - 1:",
      "suggestion with 4 positions", OLCEK_TEST, False),
+    # ---- result-level consistency (pafta/tutarlilik.py) ----
+    ("T01", "pafta/tutarlilik.py", "                and en_uzun[0] > BOSLUK_ARALIK_ORANI * ic_aralik):",
+     "                and en_uzun[0] > 0.5 * BOSLUK_ARALIK_ORANI * ic_aralik):",
+     "groups: a corridor between bays splits the plan", TUTARLILIK_TEST, False),
+    ("T02", "pafta/tutarlilik.py", "    if s_kenar is None or abs(s_kenar - s) > BENZERLIK_TOLERANSI * s:",
+     "    if s_kenar is None:", "groups: sections scaled by another factor still a scaled copy",
+     TUTARLILIK_TEST, False),
+    ("T03", "pafta/tutarlilik.py", "    if len(ilk) != len(ikinci) or len(ilk) < EN_AZ_KUME_UYESI:",
+     "    if len(ilk) != len(ikinci) or len(ilk) < 2:", "groups: two elements are enough for a relation",
+     TUTARLILIK_TEST, False),
+    ("T04", "pafta/tutarlilik.py", "        if s_ikili is None or abs(s_ikili - s) > BENZERLIK_TOLERANSI * s:",
+     "        if False:", "groups: pairwise distance profile not compared", TUTARLILIK_TEST, False),
+    ("T05", "pafta/tutarlilik.py",
+     "        if len(yakin) > 1 and yakin[1][0] <= ETIKET_BELIRSIZLIK_ORANI * yakin[0][0]:",
+     "        if False:", "labels: a second label just as near is ignored", TUTARLILIK_TEST, False),
+    ("T06", "pafta/tutarlilik.py", "        if geri[0][1] != ei:", "        if False:",
+     "labels: label taken although another element is nearer to it", TUTARLILIK_TEST, False),
+    ("T07", "pafta/tutarlilik.py", "    iliski_guvenilir = (ortak is not None\n",
+     "    iliski_guvenilir = (True\n", "labels: elements named without agreeing labels", TUTARLILIK_TEST, False),
+    ("T08", "pafta/tutarlilik.py",
+     "        if eleman.get(\"sinif\") is not None and perde_etiketi != perde_sinifi:", "        if False:",
+     "labels: wall label compared with a column", TUTARLILIK_TEST, False),
+    ("T09", "pafta/tutarlilik.py",
+     "    return abs(yazilan - cizilen) <= max(_YUVARLAMA_CM, _ORAN_TOLERANSI * cizilen)",
+     "    return abs(yazilan - cizilen) <= max(20 * _YUVARLAMA_CM, _ORAN_TOLERANSI * cizilen)",
+     "labels: 10 cm difference accepted", TUTARLILIK_TEST, False),
+    ("T10", "pafta/tutarlilik.py", "    if abs(s - 1.0) <= OLCEK_AYNI_TOLERANSI:", "    if abs(s - 1.0) <= 1.5:",
+     "groups: a 2x copy reported as a repeat", TUTARLILIK_TEST, False),
+    # ---- exploded-dimension search shortcuts (pafta/olcu_ipucu.py) ----
+    ("O01", "pafta/olcu_ipucu.py", "        if abs(own_n) > height * 7.0 + 1e-9 * (",
+     "        if abs(own_n) > height * 3.0 + 1e-9 * (", "dimension: one-line prune tighter than the pair tests",
+     OLCU_TEST, False),
+    ("O02", "pafta/olcu_ipucu.py", "                    & ~(np.abs(orta_n - mid_n) > height * 1.25) & (ortusme > 0))]",
+     "                    & ~(np.abs(orta_n - mid_n) > height * 0.25) & (ortusme > 0))]",
+     "dimension: array baseline filter narrower than the scalar test", OLCU_TEST, False),
+    ("O03", "pafta/olcu_ipucu.py",
+     "        if sira % 32 == 0 and iptal_kontrol is not None and iptal_kontrol():", "        if False:",
+     "dimension: cancel not polled", OLCU_TEST, False),
+    ("O04", "pafta/olcu_ipucu.py", "    similar = ~(np.abs(heights - ch) > sizes * 0.5)",
+     "    similar = ~(np.abs(heights - ch) > sizes * 0.05)", "dimension: axis-label peers need equal height",
+     OLCU_TEST, False),
+    ("O05", "pafta/olcu_ipucu.py",
+     "                     & ~((span < height * 2.0) | (np.abs(d0 * fdx + d1 * fdy) > height * 4.0))",
+     "                     & ~((span < height * 2.0) | (np.abs(d0 * fdx + d1 * fdy) > height * 1.0))",
+     "dimension: array pair filter stricter than the scalar test", OLCU_TEST, False),
     # ---- cancellation swallowed ----
     ("X01", "pafta/bolge.py",
      "            except AnalizIptalEdildi:\n                raise\n            except Exception:\n                blok_yaprak_turleri[name] = None",
