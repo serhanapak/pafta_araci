@@ -19,7 +19,8 @@ Contract:
   no CAD entity or document is kept alive by a trace.
 
 A record is a dict:
-    motor     engine: "kiris", "kolon", "perde", "aks", "birim", "bolge", "kume", "etiket", "gezgin"
+    motor     engine: "kiris", "kolon", "perde", "aks", "birim", "bolge", "kume", "etiket", "gezgin",
+              "ortusme"
     asama     stage name inside the engine (stable identifiers, see each engine)
     karar     what happened: "aday", "elendi", "gecti", "eslesti", "siniflandi", ...
     handles   source handles involved (tuple of str)

@@ -921,4 +921,12 @@ EN = {
         "Section label \"{0}\" ({1}/{2}) does not agree with the drawn section ({3}/{4} drawing units). The label is linked to the element by proximity; the geometry was not changed.",
     "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
         "{0} section labels differ from the drawn sizes by a common factor (label cm per drawing unit = {1}; expected {2} for the selected unit). The unit or scale selection, or the labels, may be wrong.",
+    "Aynı düşey eleman konturu birden çok kez çizilmiş: konturlar çizim toleransı içinde çakışıyor. Eleman silinmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "The same vertical-element outline is drawn more than once: the outlines coincide within the drawing tolerance. No element was removed; each outline stays a separate candidate in the count.",
+    "Düşey eleman konturları planda üst üste biniyor (kaydırılmış ya da döndürülmüş aynı kontur, iç içe ya da kısmen örtüşen konturlar). Eleman silinmedi ya da birleştirilmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Vertical-element outlines overlap in plan (the same outline shifted or turned, one outline inside another, or outlines that partly overlap). No element was removed or merged; each outline stays a separate candidate in the count.",
+    "{0} düşey eleman adayının {1} tanesi {2} grupta üst üste biniyor. Adaylar en az {3}, en çok {0} ayrı elemanı gösterir; sayım satırları aday sayısını verir.":
+        "{1} of the {0} vertical-element candidates overlap in {2} groups. The candidates stand for at least {3} and at most {0} separate elements; the count lines give the number of candidates.",
+    "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
+        "For {0} pairs of vertical elements it could not be decided whether they overlap in plan (element without a verified outline: {1}; tolerance larger than the element: {2}; depth not determined: {3}). These pairs are not part of the count interval.",
 }

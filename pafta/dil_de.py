@@ -922,4 +922,12 @@ DE = {
         "Querschnittsbeschriftung \"{0}\" ({1}/{2}) stimmt nicht mit dem gezeichneten Querschnitt ({3}/{4} Zeichnungseinheiten) überein. Die Beschriftung ist dem Bauteil über die Nähe zugeordnet; die Geometrie wurde nicht geändert.",
     "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
         "{0} Querschnittsbeschriftungen weichen um einen gemeinsamen Faktor von den gezeichneten Maßen ab (Beschriftung cm je Zeichnungseinheit = {1}; erwartet {2} für die gewählte Einheit). Die Einheiten- oder Maßstabswahl oder die Beschriftungen können falsch sein.",
+    "Aynı düşey eleman konturu birden çok kez çizilmiş: konturlar çizim toleransı içinde çakışıyor. Eleman silinmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Derselbe Umriss eines vertikalen Bauteils ist mehrfach gezeichnet: Die Umrisse decken sich innerhalb der Zeichentoleranz. Es wurde kein Bauteil entfernt; jeder Umriss bleibt in der Zählung ein eigener Kandidat.",
+    "Düşey eleman konturları planda üst üste biniyor (kaydırılmış ya da döndürülmüş aynı kontur, iç içe ya da kısmen örtüşen konturlar). Eleman silinmedi ya da birleştirilmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Umrisse vertikaler Bauteile überlappen sich im Grundriss (derselbe Umriss verschoben oder gedreht, ein Umriss in einem anderen oder teilweise überlappende Umrisse). Es wurde kein Bauteil entfernt oder zusammengefasst; jeder Umriss bleibt in der Zählung ein eigener Kandidat.",
+    "{0} düşey eleman adayının {1} tanesi {2} grupta üst üste biniyor. Adaylar en az {3}, en çok {0} ayrı elemanı gösterir; sayım satırları aday sayısını verir.":
+        "{1} der {0} Kandidaten für vertikale Bauteile überlappen sich in {2} Gruppen. Die Kandidaten stehen für mindestens {3} und höchstens {0} getrennte Bauteile; die Zählzeilen geben die Anzahl der Kandidaten an.",
+    "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
+        "Für {0} Paare vertikaler Bauteile konnte nicht entschieden werden, ob sie sich im Grundriss überlappen (Bauteil ohne geprüften Umriss: {1}; Toleranz größer als das Bauteil: {2}; Tiefe nicht bestimmt: {3}). Diese Paare gehen nicht in das Zählintervall ein.",
 }

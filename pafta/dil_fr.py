@@ -922,4 +922,12 @@ FR = {
         "L'étiquette de section \"{0}\" ({1}/{2}) ne correspond pas à la section dessinée ({3}/{4} unités de dessin). L'étiquette est liée à l'élément par proximité ; la géométrie n'a pas été modifiée.",
     "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
         "{0} étiquettes de section s'écartent des dimensions dessinées d'un facteur commun (cm d'étiquette par unité de dessin = {1} ; attendu {2} pour l'unité choisie). Le choix de l'unité ou de l'échelle, ou les étiquettes, peuvent être erronés.",
+    "Aynı düşey eleman konturu birden çok kez çizilmiş: konturlar çizim toleransı içinde çakışıyor. Eleman silinmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Le même contour d'élément vertical est dessiné plusieurs fois : les contours coïncident dans la tolérance de dessin. Aucun élément n'a été supprimé ; chaque contour reste un candidat distinct dans le décompte.",
+    "Düşey eleman konturları planda üst üste biniyor (kaydırılmış ya da döndürülmüş aynı kontur, iç içe ya da kısmen örtüşen konturlar). Eleman silinmedi ya da birleştirilmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Des contours d'éléments verticaux se chevauchent en plan (même contour décalé ou tourné, contour à l'intérieur d'un autre ou contours qui se chevauchent en partie). Aucun élément n'a été supprimé ni fusionné ; chaque contour reste un candidat distinct dans le décompte.",
+    "{0} düşey eleman adayının {1} tanesi {2} grupta üst üste biniyor. Adaylar en az {3}, en çok {0} ayrı elemanı gösterir; sayım satırları aday sayısını verir.":
+        "{1} des {0} candidats d'éléments verticaux se chevauchent en {2} groupes. Les candidats représentent au moins {3} et au plus {0} éléments distincts ; les lignes de décompte donnent le nombre de candidats.",
+    "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
+        "Pour {0} paires d'éléments verticaux, il n'a pas pu être décidé si elles se chevauchent en plan (élément sans contour vérifié : {1} ; tolérance plus grande que l'élément : {2} ; profondeur non déterminée : {3}). Ces paires n'entrent pas dans l'intervalle de décompte.",
 }

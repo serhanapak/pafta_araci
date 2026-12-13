@@ -922,4 +922,12 @@ SV = {
         "Tvärsnittsetiketten \"{0}\" ({1}/{2}) stämmer inte med det ritade tvärsnittet ({3}/{4} ritningsenheter). Etiketten är kopplad till elementet genom närhet; geometrin ändrades inte.",
     "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
         "{0} tvärsnittsetiketter avviker från de ritade måtten med en gemensam faktor (etikett-cm per ritningsenhet = {1}; förväntat {2} för vald enhet). Valet av enhet eller skala, eller etiketterna, kan vara fel.",
+    "Aynı düşey eleman konturu birden çok kez çizilmiş: konturlar çizim toleransı içinde çakışıyor. Eleman silinmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Samma kontur för ett vertikalt element är ritad flera gånger: konturerna sammanfaller inom rittoleransen. Inget element togs bort; varje kontur står kvar som en egen kandidat i räkningen.",
+    "Düşey eleman konturları planda üst üste biniyor (kaydırılmış ya da döndürülmüş aynı kontur, iç içe ya da kısmen örtüşen konturlar). Eleman silinmedi ya da birleştirilmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Konturer för vertikala element överlappar varandra i plan (samma kontur förskjuten eller vriden, en kontur inuti en annan eller konturer som delvis överlappar). Inget element togs bort eller slogs ihop; varje kontur står kvar som en egen kandidat i räkningen.",
+    "{0} düşey eleman adayının {1} tanesi {2} grupta üst üste biniyor. Adaylar en az {3}, en çok {0} ayrı elemanı gösterir; sayım satırları aday sayısını verir.":
+        "{1} av de {0} kandidaterna för vertikala element överlappar varandra i {2} grupper. Kandidaterna motsvarar minst {3} och högst {0} separata element; räkneraderna anger antalet kandidater.",
+    "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
+        "För {0} par av vertikala element gick det inte att avgöra om de överlappar varandra i plan (element utan verifierad kontur: {1}; tolerans större än elementet: {2}; djup inte bestämt: {3}). Dessa par ingår inte i räkneintervallet.",
 }

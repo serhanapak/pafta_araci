@@ -922,4 +922,12 @@ ES = {
         "La etiqueta de sección \"{0}\" ({1}/{2}) no concuerda con la sección dibujada ({3}/{4} unidades de dibujo). La etiqueta se asocia al elemento por proximidad; la geometría no se modificó.",
     "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
         "{0} etiquetas de sección difieren de las dimensiones dibujadas en un factor común (cm de etiqueta por unidad de dibujo = {1}; esperado {2} para la unidad seleccionada). La selección de unidad o de escala, o las etiquetas, pueden ser erróneas.",
+    "Aynı düşey eleman konturu birden çok kez çizilmiş: konturlar çizim toleransı içinde çakışıyor. Eleman silinmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "El mismo contorno de elemento vertical está dibujado más de una vez: los contornos coinciden dentro de la tolerancia de dibujo. No se eliminó ningún elemento; cada contorno sigue siendo un candidato distinto en el recuento.",
+    "Düşey eleman konturları planda üst üste biniyor (kaydırılmış ya da döndürülmüş aynı kontur, iç içe ya da kısmen örtüşen konturlar). Eleman silinmedi ya da birleştirilmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Contornos de elementos verticales se superponen en planta (el mismo contorno desplazado o girado, un contorno dentro de otro o contornos que se superponen en parte). No se eliminó ni se unió ningún elemento; cada contorno sigue siendo un candidato distinto en el recuento.",
+    "{0} düşey eleman adayının {1} tanesi {2} grupta üst üste biniyor. Adaylar en az {3}, en çok {0} ayrı elemanı gösterir; sayım satırları aday sayısını verir.":
+        "{1} de los {0} candidatos de elementos verticales se superponen en {2} grupos. Los candidatos representan como mínimo {3} y como máximo {0} elementos distintos; las líneas de recuento indican el número de candidatos.",
+    "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
+        "Para {0} pares de elementos verticales no se pudo decidir si se superponen en planta (elemento sin contorno verificado: {1}; tolerancia mayor que el elemento: {2}; profundidad no determinada: {3}). Estos pares no entran en el intervalo de recuento.",
 }

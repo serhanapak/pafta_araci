@@ -922,4 +922,12 @@ IT = {
         "L'etichetta di sezione \"{0}\" ({1}/{2}) non concorda con la sezione disegnata ({3}/{4} unità di disegno). L'etichetta è associata all'elemento per vicinanza; la geometria non è stata modificata.",
     "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
         "{0} etichette di sezione differiscono dalle dimensioni disegnate per un fattore comune (cm di etichetta per unità di disegno = {1}; atteso {2} per l'unità selezionata). La scelta dell'unità o della scala, oppure le etichette, possono essere errate.",
+    "Aynı düşey eleman konturu birden çok kez çizilmiş: konturlar çizim toleransı içinde çakışıyor. Eleman silinmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Lo stesso contorno di elemento verticale è disegnato più volte: i contorni coincidono entro la tolleranza di disegno. Nessun elemento è stato rimosso; ogni contorno resta un candidato distinto nel conteggio.",
+    "Düşey eleman konturları planda üst üste biniyor (kaydırılmış ya da döndürülmüş aynı kontur, iç içe ya da kısmen örtüşen konturlar). Eleman silinmedi ya da birleştirilmedi; her kontur sayımda ayrı aday olarak duruyor.":
+        "Contorni di elementi verticali si sovrappongono in pianta (lo stesso contorno spostato o ruotato, un contorno dentro un altro o contorni che si sovrappongono in parte). Nessun elemento è stato rimosso o unito; ogni contorno resta un candidato distinto nel conteggio.",
+    "{0} düşey eleman adayının {1} tanesi {2} grupta üst üste biniyor. Adaylar en az {3}, en çok {0} ayrı elemanı gösterir; sayım satırları aday sayısını verir.":
+        "{1} dei {0} candidati di elementi verticali si sovrappongono in {2} gruppi. I candidati rappresentano almeno {3} e al massimo {0} elementi distinti; le righe di conteggio riportano il numero di candidati.",
+    "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
+        "Per {0} coppie di elementi verticali non è stato possibile stabilire se si sovrappongono in pianta (elemento senza contorno verificato: {1}; tolleranza maggiore dell'elemento: {2}; profondità non determinata: {3}). Queste coppie non rientrano nell'intervallo di conteggio.",
 }
