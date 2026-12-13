@@ -31,6 +31,6 @@ precision, recall, F1, merkez hatası (cm), süre ve bellek. FP/FN listesindeki 
 AutoCAD'de `SELECT` ile bulup nedenini inceleyebilirsin.
 
 ## Eşleştirme ölçütleri
-- Dikey eleman: GT noktası SCA konturunun içinde (kontur yoksa merkeze yarım kısa kenar mesafesinde).
+- Dikey eleman: GT noktası SCA kaynak konturunun içinde (kontur yoksa SCA merkezine en çok max(kısa kenarın yarısı, 15 cm) uzaklıkta).
 - Kiriş: açı ≤ 5°, eksen kayması ≤ max(kiriş genişliği, 30 cm), örtüşme ≥ kısa eksenin %50'si.
-- Bire bir, mesafeye göre açgözlü eşleştirme. Sınıf (kolon/perde) doğruluğu eşleşenler içinde ayrıca raporlanır.
+- Bire bir eşleştirme, protokol 2 (2026-12-13): önce en çok eşleşen çift, sonra en küçük toplam mesafe, eşitlikte çizim kimliği. Eski açgözlü eşleştirmenin (protokol 1) sonuçları protokol 2 ile aynı havuzda toplanmaz. Sınıf (kolon/perde) doğruluğu eşleşenler içinde ayrıca raporlanır.
