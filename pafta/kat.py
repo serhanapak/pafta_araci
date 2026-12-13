@@ -2069,6 +2069,87 @@ class KatPaftasi:
                 detay=oneri.ozet(),
             ))
 
+    def _tutarlilik_denetimi(self, rapor, fiziksel_olcek_guvenli):
+        from pafta.geometri import metin_wcs_noktasi
+        from pafta.tutarlilik import dikey_kume_denetimi, kesit_etiketi_denetimi
+
+        kume = dikey_kume_denetimi(rapor.dikey_elemanlar)
+        rapor.dikey_kume_denetimi = kume
+        if kume["kumeler"]:
+            rapor.bulgular.append(Bulgu(
+                "DIKEY_KUMELER_AYRIK", "UYARI",
+                _mf("Düşey elemanlar {0} ayrık çizim kümesinde toplanıyor (eleman adetleri: {1}). "
+                    "Sayım bütün kümeleri kapsar; tek bir kat planı bekleniyorsa bölge seçerek yeniden analiz edin.",
+                    len(kume["kumeler"]), ", ".join(str(k["eleman_adedi"]) for k in kume["kumeler"])),
+                konum=tuple(kume["kumeler"][0]["agirlik_merkezi"]),
+                detay={"kumeler": [{k: v for k, v in item.items() if k != "handlelar"} | {
+                    "ornek_handlelar": item["handlelar"][:5]} for item in kume["kumeler"]]},
+            ))
+        for iliski in kume["iliskiler"]:
+            hedef = kume["kumeler"][iliski["kume_b"] - 1]
+            if iliski["tur"] == "OLCEKLI_KOPYA":
+                rapor.bulgular.append(Bulgu(
+                    "DIKEY_KUME_OLCEKLI_KOPYA", "UYARI",
+                    _mf("Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): "
+                        "bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; "
+                        "iki küme de sayıma dahildir.",
+                        iliski["kume_a"], iliski["kume_b"], f"{iliski['olcek_b_bolu_a']:.4g}"),
+                    konum=tuple(hedef["agirlik_merkezi"]), detay=dict(iliski),
+                ))
+            else:
+                rapor.bulgular.append(Bulgu(
+                    "DIKEY_KUME_DUZEN_TEKRARI", "UYARI",
+                    _mf("Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı "
+                        "ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.",
+                        iliski["kume_a"], iliski["kume_b"]),
+                    konum=tuple(hedef["agirlik_merkezi"]), detay=dict(iliski),
+                ))
+
+        # Section labels are read from the source drawing (its handles are the
+        # ones a user can look up); only model-space TEXT/MTEXT is read.
+        etiketler = []
+        bolge = self.analiz_bolgesi
+        for metin in self.kaynak_doc.modelspace().query("TEXT MTEXT"):
+            try:
+                yazi = metin.plain_text() if metin.dxftype() == "MTEXT" else metin.dxf.text
+                nokta = metin_wcs_noktasi(metin)
+                x, y = float(nokta.x), float(nokta.y)
+            except Exception:  # noqa: BLE001 - an unreadable text is not a label
+                continue
+            if bolge is not None and not (bolge[0] <= x <= bolge[2] and bolge[1] <= y <= bolge[3]):
+                continue
+            etiketler.append((x, y, yazi, metin.dxf.handle))
+        cm_per_birim = None
+        if fiziksel_olcek_guvenli and self.ayar.olcek_modeli is not None:
+            try:
+                cm_per_birim = float(self.ayar.olcek_modeli.uzunluk_hamdan_fiziksele(1.0, "cm"))
+            except (ArithmeticError, TypeError, ValueError):
+                cm_per_birim = None
+        kesit = kesit_etiketi_denetimi(rapor.dikey_elemanlar, etiketler, cm_per_birim)
+        rapor.kesit_etiketi_denetimi = kesit
+        for kayit in kesit["uyusmazliklar"]:
+            y_kisa, y_uzun = kayit["yazilan_olculer"]
+            kisa, uzun = kayit["cizilen_olculer_ham"]
+            if kayit["tur"] == "KENAR_ORANI":
+                mesaj = _mf("Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. "
+                            "Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.",
+                            kayit["etiket_metni"], f"{y_kisa:g}", f"{y_uzun:g}", f"{uzun / kisa:.3g}")
+            else:
+                mesaj = _mf("Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. "
+                            "Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.",
+                            kayit["etiket_metni"], f"{y_kisa:g}", f"{y_uzun:g}", f"{kisa:g}", f"{uzun:g}")
+            rapor.bulgular.append(Bulgu("KESIT_ETIKETI_UYUSMUYOR", "UYARI", mesaj,
+                                        konum=tuple(kayit["merkez"]), handle=kayit["handle"], detay=dict(kayit)))
+        if kesit["ortak_carpan"]:
+            ortak = kesit["ortak_carpan"]
+            rapor.bulgular.append(Bulgu(
+                "KESIT_ETIKETLERI_ORTAK_CARPAN", "UYARI",
+                _mf("{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; "
+                    "seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.",
+                    ortak["etiket_adedi"], f"{ortak['carpan']:.4g}", f"{ortak['beklenen_carpan']:.4g}"),
+                detay=dict(ortak),
+            ))
+
     def _fiziksel_on_kontrol_durumunu_ayarla(self, rapor):
         """Keep geometry analysis available while gating physical prescreens on unit evidence."""
         if self.analiz_bolgesi is None and not self.kapsam_onayli:
@@ -2423,6 +2504,11 @@ class KatPaftasi:
                         konum=e['merkez'], handle='',
                         detay={'analiz_handle':label.get('analiz_handle', ''), 'alan':label_key},
                     ))
+
+        # 2b'. Result-level consistency: separate groups, scaled copies and
+        # section labels. The element list is not changed by any of these.
+        self._tutarlilik_denetimi(rapor, fiziksel_olcek_guvenli)
+        self._iptal_kontrol_et()
 
         # 2c. Enkesit ön kontrolleri
         # A geometrically exact section on a selected vertical-element layer

@@ -910,4 +910,16 @@ SV = {
         "En jämförelse av planmåttet med gränsvärdet; inget beslut om överensstämmelse med regelverk.",
     "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
         "Geometrisk förgranskning: SCA beslutar inte om överensstämmelse med regelverk och utför inga bärverksberäkningar.",
+    "Düşey elemanlar {0} ayrık çizim kümesinde toplanıyor (eleman adetleri: {1}). Sayım bütün kümeleri kapsar; tek bir kat planı bekleniyorsa bölge seçerek yeniden analiz edin.":
+        "De vertikala elementen bildar {0} åtskilda ritningsgrupper (antal element: {1}). Räkningen omfattar alla grupper; om en enda planritning förväntas, välj ett område och analysera igen.",
+    "Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
+        "Grupp {0} och grupp {1} visar samma elementuppställning i olika skala (skalförhållande {2}): möjligen en plan och dess förstorade eller förminskade kopia. Inget element togs bort; båda grupperna räknas.",
+    "Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
+        "Grupp {0} och grupp {1} upprepar samma elementuppställning i samma skala: möjligen två planritningar eller en kopia av samma plan. Inget element togs bort; båda grupperna räknas.",
+    "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
+        "Tvärsnittsetiketten \"{0}\" ({1}/{2}) stämmer inte med sidförhållandet hos det ritade tvärsnittet ({3}). Etiketten är kopplad till elementet genom närhet; geometrin ändrades inte.",
+    "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
+        "Tvärsnittsetiketten \"{0}\" ({1}/{2}) stämmer inte med det ritade tvärsnittet ({3}/{4} ritningsenheter). Etiketten är kopplad till elementet genom närhet; geometrin ändrades inte.",
+    "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
+        "{0} tvärsnittsetiketter avviker från de ritade måtten med en gemensam faktor (etikett-cm per ritningsenhet = {1}; förväntat {2} för vald enhet). Valet av enhet eller skala, eller etiketterna, kan vara fel.",
 }

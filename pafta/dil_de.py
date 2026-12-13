@@ -910,4 +910,16 @@ DE = {
         "Ein Vergleich des Grundrissquerschnittsmaßes mit dem Grenzwert; keine Entscheidung über die Normkonformität.",
     "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
         "Geometrische Vorprüfung: SCA entscheidet nicht über die Normkonformität und führt keine statischen Berechnungen durch.",
+    "Düşey elemanlar {0} ayrık çizim kümesinde toplanıyor (eleman adetleri: {1}). Sayım bütün kümeleri kapsar; tek bir kat planı bekleniyorsa bölge seçerek yeniden analiz edin.":
+        "Die vertikalen Bauteile bilden {0} getrennte Zeichnungsgruppen (Bauteilanzahl: {1}). Die Zählung umfasst alle Gruppen; wird ein einzelner Grundriss erwartet, einen Bereich wählen und erneut analysieren.",
+    "Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
+        "Gruppe {0} und Gruppe {1} zeigen dieselbe Bauteilanordnung in unterschiedlichem Maßstab (Maßstabsverhältnis {2}): möglicherweise ein Grundriss und seine vergrößerte oder verkleinerte Kopie. Kein Bauteil wurde entfernt; beide Gruppen werden gezählt.",
+    "Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
+        "Gruppe {0} und Gruppe {1} wiederholen dieselbe Bauteilanordnung im selben Maßstab: möglicherweise zwei Grundrisse oder eine Kopie desselben Grundrisses. Kein Bauteil wurde entfernt; beide Gruppen werden gezählt.",
+    "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
+        "Querschnittsbeschriftung \"{0}\" ({1}/{2}) stimmt nicht mit dem Seitenverhältnis des gezeichneten Querschnitts ({3}) überein. Die Beschriftung ist dem Bauteil über die Nähe zugeordnet; die Geometrie wurde nicht geändert.",
+    "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
+        "Querschnittsbeschriftung \"{0}\" ({1}/{2}) stimmt nicht mit dem gezeichneten Querschnitt ({3}/{4} Zeichnungseinheiten) überein. Die Beschriftung ist dem Bauteil über die Nähe zugeordnet; die Geometrie wurde nicht geändert.",
+    "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
+        "{0} Querschnittsbeschriftungen weichen um einen gemeinsamen Faktor von den gezeichneten Maßen ab (Beschriftung cm je Zeichnungseinheit = {1}; erwartet {2} für die gewählte Einheit). Die Einheiten- oder Maßstabswahl oder die Beschriftungen können falsch sein.",
 }

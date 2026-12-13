@@ -910,4 +910,16 @@ IT = {
         "Confronto della dimensione della sezione in pianta con la soglia; non è una decisione di conformità normativa.",
     "Geometrik ön taramadır: SCA yönetmelik uygunluk kararı vermez, statik hesap yapmaz.":
         "Pre-verifica geometrica: SCA non decide la conformità normativa e non esegue calcoli strutturali.",
+    "Düşey elemanlar {0} ayrık çizim kümesinde toplanıyor (eleman adetleri: {1}). Sayım bütün kümeleri kapsar; tek bir kat planı bekleniyorsa bölge seçerek yeniden analiz edin.":
+        "Gli elementi verticali formano {0} gruppi di disegno separati (numero di elementi: {1}). Il conteggio comprende tutti i gruppi; se è attesa una sola pianta, selezionare una regione e ripetere l'analisi.",
+    "Küme {0} ile küme {1} aynı eleman düzenini farklı ölçekte gösteriyor (ölçek oranı {2}): bir plan ile büyütülmüş ya da küçültülmüş kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
+        "Il gruppo {0} e il gruppo {1} mostrano la stessa disposizione di elementi a scale diverse (rapporto di scala {2}): forse una pianta e la sua copia ingrandita o ridotta. Nessun elemento è stato rimosso; entrambi i gruppi sono conteggiati.",
+    "Küme {0} ile küme {1} aynı eleman düzenini aynı ölçekte tekrarlıyor: iki ayrı kat planı ya da aynı planın kopyası olabilir. Eleman silinmedi; iki küme de sayıma dahildir.":
+        "Il gruppo {0} e il gruppo {1} ripetono la stessa disposizione di elementi alla stessa scala: forse due piante o una copia della stessa pianta. Nessun elemento è stato rimosso; entrambi i gruppi sono conteggiati.",
+    "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitin kenar oranıyla ({3}) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
+        "L'etichetta di sezione \"{0}\" ({1}/{2}) non concorda con il rapporto dei lati della sezione disegnata ({3}). L'etichetta è associata all'elemento per vicinanza; la geometria non è stata modificata.",
+    "Kesit etiketi \"{0}\" ({1}/{2}) çizilen kesitle ({3}/{4} çizim birimi) uyuşmuyor. Etiket ile eleman ilişkisi yakınlığa dayanır; geometri değiştirilmedi.":
+        "L'etichetta di sezione \"{0}\" ({1}/{2}) non concorda con la sezione disegnata ({3}/{4} unità di disegno). L'etichetta è associata all'elemento per vicinanza; la geometria non è stata modificata.",
+    "{0} kesit etiketi çizilen ölçülerden ortak bir çarpanla ayrılıyor (etiket cm / çizim birimi = {1}; seçili birime göre beklenen {2}). Birim ya da ölçek seçimi ya da etiketler hatalı olabilir.":
+        "{0} etichette di sezione differiscono dalle dimensioni disegnate per un fattore comune (cm di etichetta per unità di disegno = {1}; atteso {2} per l'unità selezionata). La scelta dell'unità o della scala, oppure le etichette, possono essere errate.",
 }

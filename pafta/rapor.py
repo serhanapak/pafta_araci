@@ -73,6 +73,9 @@ class AnalizRaporu:
     dikey_sinif_sayilari: dict = field(default_factory=dict)
     # None means the vertical-element analysis was not run (e.g. aks-only API).
     tekil_dikey_geometri_adedi: int | None = None
+    # Result-level consistency (pafta/tutarlilik.py); never changes the element list.
+    dikey_kume_denetimi: dict = field(default_factory=dict)
+    kesit_etiketi_denetimi: dict = field(default_factory=dict)
     kolon_perde_sayilari_anlami: str = field(default_factory=lambda: _m(
         'Kolon ve perde sayıları geometri adaylarıdır, fiziksel eleman adedi değildir; '
         'tekil LINE perde sınırı kayıtları perde_sayisi alanına katılmaz'))
