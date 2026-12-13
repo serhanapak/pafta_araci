@@ -472,6 +472,33 @@ def test_okunamayan_kaynakta_diskte_degisti_denmez(ortam, monkeypatch):
     ortam.temizlik_dogrula()
 
 
+def test_ayni_turda_iki_dil_secimi_tek_pencere_kurar(ortam):
+    """Two language choices before the queued rebuild runs build one window, in the last language."""
+    from shiboken6 import isValid
+    from gui import app as app_module
+    from gui import dil
+    old = ortam.analiz(ortam.pencere())
+    report = old._last_report
+    app_module._OPEN_WINDOWS.append(old)
+    onceki = list(app_module._OPEN_WINDOWS)
+    old._choose_language("de")
+    old._choose_language("fr")
+    _bekle(ortam.qapp, lambda: not isValid(old) or old.isHidden())
+    yeni = [w for w in app_module._OPEN_WINDOWS if not any(w is o for o in onceki)]
+    assert len(yeni) == 1, len(yeni)
+    new = yeni[0]
+    ortam._hazirla(new)
+    _bekle(ortam.qapp, lambda: new._load_worker is None)
+    ortam.ertelenenleri_sil()
+    gorunen = [w for w in gc.get_objects()
+               if isinstance(w, app_module.MainWindow) and isValid(w) and w.isVisible()]
+    assert gorunen == [new]
+    assert dil.DIL == "fr" and new._last_report is report
+    assert ortam.mesajlar == []
+    ortam.kapat()
+    ortam.temizlik_dogrula()
+
+
 def test_kaynak_surumu_parmak_izi_icerikle_birlikte_alinir(tmp_path, monkeypatch):
     from gui import kaynak_surumu as ks
     path = tmp_path / "a.dxf"
