@@ -120,7 +120,8 @@ Tam tablo (`python -m tools.esik_haritasi --markdown` çıktısı):
 | `pafta/birim.py:235` | (satir ici) | `tol = max(a.olcu, b.olcu) * 1e-8 + 1e-10` | oran | ham taban | ayni fiziksel geometri (birim kaniti tekillestirme) |  |
 | `pafta/birim.py:219` | (satir ici) | `if kisa == 0 or d_uc > kisa * 0.2:` | oran | birimsiz | acik polyline kapanabilir sayilir: uc boslugu <= 0,2 kisa kenar |  |
 | `pafta/birim.py:381` | (satir ici) | `if KISA_KENAR_CM[0] <= deger * carpan <= KISA_KENAR_CM[1]` | cm | evet | birim penceresi karsilastirmasi (bant yok) | birim_kisa_kenar_alt/ust |
-| `pafta/kat.py:714` | (satir ici) | `tolerance = max(math.ulp(coordinate_scale) * 32, 1e-12)` | ULP | konuma bagli | kolon-kiris yakinlik iliskisi (yalniz sayisal) |  |
+| `pafta/geometri.py` | (satir ici) | `return max(math.ulp(max(1.0, olcek)) * TEMAS_ULP_KATI, TEMAS_MUTLAK_TABAN)` | ULP | konuma bagli | kiris ucu / kolon / perde kontur temasi, tek tanim: 32 ULP, en az 1e-12 (yalniz sayisal) |  |
+| `pafta/kiris_eslestirme.py` | (satir ici) | `_ORTUSME_GORELI_PAY = 1e-12` | oran | birimsiz | kiris cifti 4/5 ortusme sinirinda goreli sayisal pay (esik 0,8 degismez) |  |
 | `pafta/kat.py:1013` | (satir ici) | `and oran is not None and 3.0 <= oran and perde_orani_esik_altinda(oran)` | oran | birimsiz | dikey siniflama 3 <= oran |  |
 | `pafta/donusum.py:152` | (satir ici) | `if abs((ax / lx) * (by / ly) - (ay / lx) * (bx / ly)) <= math.ldexp(1.0, bit - 52):` | ULP | birimsiz | eksen goruntuleri paralel: TEKIL |  |
 | `pafta/aks.py:1290` | (satir ici) | `coor_tol = ayar.tol_uc * 5e-3` | cm | evet | aks koordinat esitligi 0,005 tol_uc |  |
