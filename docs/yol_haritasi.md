@@ -291,3 +291,20 @@ Kabul ölçütü her maddede: davranış değişikliği ayrı dalda, tam takım 
 | İsveç profili | Doğrulanmamış kontrol eklenmez; tam uygunluk iddiası yok | Uygulanabilirlik kararları ve kaynakları `docs/yonetmelik_kaynaklari.md`; Boverket sayfalarının elle doğrulanması; lisanslı SS-EN 1992-1-1 + İsveç ulusal eki okunursa kontroller `BIRINCIL` olarak eklenebilir |
 | İptal gecikmesi | Beta.3'e performans değişikliği girmez | Kök neden kanıtlandı: kiriş son işlemesi (`_kaynak_etiket_eslesmeleri`, `_baglamsal_kiris_siniflandir` → `cizim_baglam.dusey_gorunus_bolgeleri`) ve aks aşamasındaki `profil.build_region_profile` (`_drawing_region_proposals`, `_extent`) iptal denetimi yapmıyor; G02/G04/P073'te 6,1–11,2 s denetimsiz aralık. Bu döngülere `iptal_kontrol` geçirmek (çıktı değişmez; yalnız erken çıkış) ayrı dalda |
 | X1/X2 poligon toleransı | Beta.3'e girmez | Geliştirme dalında (`bd4fdb2`); Codex bağımsız denetimi sonrası sürüm kararı |
+
+## Beta.4 yol haritası (2026-12-14; kritik mühendislik turundan aktarılanlar)
+
+Yayını tek başına engellemeyen, ama kapatılması gereken işler. Yayın engelleri ayrıca
+masaüstü raporunun `15_KALAN_ANA_SURUM_ENGELLERI.csv` dosyasındadır.
+
+| No | İş | Kaynak | Not |
+|---|---|---|---|
+| B4-1 | Kiriş eşleştirme 0,8 örtüşme sınırının ölçek + öteleme altında kararlılığı | `-m gercek` K100 | Tolerans kararı; sahip onayı; altın kayıt + 128 pafta ile ölçülür |
+| B4-2 | Bellek bütçesi; okuma ve yazma sırasında iptal; gerçek Qt olay döngüsünde ölçüm | Astra A09 | Taban ↔ dal dönüşümlü ölçüm aracı hazır, koşturulmadı |
+| B4-3 | Platformdan bağımsız, toleranslı altın karşılaştırma | Astra A10 | macOS dışında yedi test atlanıyor |
+| B4-4 | Açık çizgili perdeye kiriş ucu teması | Astra A04, X3 | Yeni alan 128 gerçek paftada boş |
+| B4-5 | Hayatta kalan 10 mutasyon için test ya da eşdeğerlik kanıtı | mutasyon koşusu | C01 C04 L06 P02 P04 P06 S04 S08 S11 X01 |
+| B4-6 | `kiris.py` ve `kat.py` davranış koruyan bölme | mimari | Altın kayıt korumasıyla |
+| B4-7 | Küme ve etiket kurallarındaki tercih sabitlerinin gerçek veriyle sınanması | Astra A05, A07 | Elle işaretli referans ister |
+| B4-8 | Blok içi kesit etiketinden ölçek önerisi | Astra A08, b10 | Sahip kararıyla kapalı; karar değişirse |
+| B4-9 | `-m gercek` testlerinin düzenli koşturulması için yerel yordam | bu tur | CI'da seçim dışı; tabanda kalan test fark edilmemişti |

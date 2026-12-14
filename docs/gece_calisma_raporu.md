@@ -177,3 +177,10 @@ Dal `performans/bellek-ux`, gece başı `4e96b29`, taban `main` `b959355`. Yerel
 - Push ve CI: CI 49093638956: Ubuntu 3.11/3.14 ve macOS geçti, Windows'ta 13 test kaldı: `test_gui_dar_dugme` başlangıç denetimi 195 px sabitini varsayıyordu; Windows yazı tipinde tam etiket sığmıyor, düğme doğru olarak ok gösteriyordu (ürün kusuru değil). `0dfface` genişliği max(195, tam etiketin ölçülen genişliği) yapar; bütün doğrulamalar aynı, eski `_DarDugme` ile her yazı tipi ölçeğinde 14/14 kalıyor. CI 49094980030 4/4 GEÇTİ (Windows 4644, macOS 4656, Ubuntu 3.14 4640, Ubuntu 3.11 4623 passed; hepsi 4 xfailed).
 - Temizlik: eski koddan kalan 1.949 `sca-bench-*` geçici klasörü sahip talimatıyla denetlenip silindi (hepsi `tools/benchmark.py` kalıbı, çıktılarda `PAFTA_ARACI` işareti; açık tanıtıcı, süreç, sembolik bağlantı yok; 1,76 GB; 128 kaynak paftanın SHA'sı önce = sonra).
 - X1/X2 (`basit_poligon` tolerans uygulanışı) ve X3 (kiriş uç listesi sözleşmesi) değiştirilmedi, Codex ikinci bağımsız denetimine bırakıldı. Merge ve Beta.3 yok.
+
+## 2026-12-13/14 — Kritik mühendislik turu (dal `gelistirme/fable-critical-engineering`, yerel)
+- Astra bulguları: A01, A02, A04, A05, A07, A08, A12 için yerel düzeltmeler; A11 açıklandı; A14 kök nedeni (RC'de `bd4fdb2` yok) yalıtılmış kopyada kanıtlandı; A03, A06, A09, A10 açık.
+- Tur içi hatalar: A04 geçişi iptali yok sayıyordu (test yakaladı, düzeltildi); mutasyon kimlikleri çakıştı (yeniden adlandırıldı); senaryo kâhini komşu kenarı sınamıyordu (bant eklendi).
+- `-m gercek`: K100 ölçek varyantı kalıyor (tabanda da). Başlık kutusu nedeni düzeltildi (`1a0dd47`), kiriş eşleştirme sınırı değiştirilmedi.
+- Sahip talimatıyla durdurulan/başlatılmayan: RC + `bd4fdb2` 128 pafta (11'de durdu), `1a0dd47` 128 pafta, performans ölçümü.
+- Push/merge/etiket/yayın yok.

@@ -122,6 +122,15 @@ Ayrıntı ve kanıt yukarıdaki teknik durumda ve `docs/teknik_denetim_20261206.
 
 Katman sırası proje önceliğidir (motor doğruluğu → performans → kullanıcı deneyimi → güvenlik ve dağıtım → kapsam). 1. katman proje sahibinin 2026-12-09 talimatındaki sıradır. Katman içi sıra ve kabul ölçütleri `docs/yol_haritasi.md` içindedir; proje sahibi sırayı değiştirirse o geçerlidir. Motor işlerinde geometri/birim/tolerans değişikliğinden önce onay, sonra gerçek pafta ölçümü gerekir.
 
+### E. Kritik mühendislik turu (2026-12-13/14; dal `gelistirme/fable-critical-engineering`, taban `10d8bc0`, YEREL, GÖNDERİLMEDİ; merge/etiket/yayın YOK; AŞAMA SAHİP TALİMATIYLA KAPATILDI)
+- Kapsam: Astra bağımsız denetiminin bulguları. Astra'nın hükmü BEKLENİYOR; aşağıdakiler geliştiricinin beyanıdır.
+- Düzeltilen (yerel commit'ler): A01 kaymış/dönük/iç içe dikey kontur kopyası artık bildirilir, sayım aralık olarak (`pafta/ortusme.py`); A02 glibc denetimi kapalı başarısız, CI adımı hata kodunu yutmaz; A04 kirişin perde konturuna uç teması ayrı alanda (`perde_kontur_temas_adaylari`); A05 küme ayrımı grupların kendi aralığıyla, tekrar bire bir eşleşmeyle (`docs/kume_algoritmasi.md`); A07 kesit etiketi uyuşmazlığı aile başına, %80 kapısı kalktı (`docs/kesit_etiketi_kurali.md`); A08 blok içi etiket sayılır ve söylenir (öneri kapalı); A12 CI atlama nedenleri ve JUnit; rapor şeması 1.1; mutasyon listesinde 12 eskimiş girdi onarıldı.
+- Yeni bulgu: `-m gercek` K100 ölçek varyantı KALIYOR (tabanda da). İki neden: başlık kutusu standart ölçek listesine bağlıydı (düzeltildi, `1a0dd47`; DAVRANIŞ DEĞİŞİKLİĞİ, sahip onayı bekliyor, 128 paftada ÖLÇÜLMEDİ); kiriş eşleştirmede 0,8 örtüşme sınırı ölçek + öteleme altında kararsız (DEĞİŞTİRİLMEDİ, tolerans kararı).
+- Kanıt: tam takım 5188 passed / 4 deselected / 1 xfailed (`1a0dd47` motoru; sonraki belge commit'inde koşmadı). Senaryolar 50.400: yanlış kabul 0, yanlış ret 0 (iki kâhin de geliştiricinin). 128 pafta tam rapor taban ↔ `77db026`: durum farkı 0; kiriş ve dikey eleman listeleri yeni alanlar dışında 366/366 raporda aynı; kaynak SHA 128/128 aynı.
+- Ölçülmeyen / yapılmayan: performans, bellek ve iptal aralığı (A09); `1a0dd47` için 128 pafta; RC + `bd4fdb2` yalnız 11/128 paftada (36/36 rapor bayt eşit); A03, A10; CI'da hiçbir şey koşmadı; Windows/Linux masaüstü; bağımsız mühendis doğrulaması. A04 alanı 128 gerçek paftada boş (etkisi yalnız sentetikte kanıtlı).
+- RC: kök neden RC'de `bd4fdb2` yokluğu; yalıtılmış kopyada 488 + 842 hata → 0. RC dalına DOKUNULMADI.
+- Rapor: masaüstü `SCA-Fable-Critical-Engineering-20261213/` (00–19, `astra_denetim_paketi/`); özel kayıtlar `dogrulama/fable_critical_20261213/`. Kalanlar `docs/yol_haritasi.md` → “Beta.4”.
+
 ### D. Derin mühendislik turu (2026-12-13; dal `gelistirme/fable-deep-engineering`, taban `c00f319`, YEREL, GÖNDERİLMEDİ; merge/etiket/yayın YOK)
 
 - **Beyanlar (`8ed1bbf`, `5ec4cfc`, yalnız belge):** README referans türleri (bağımsız 0, geliştirici yapımı, çıktıdan türetilmiş), H01 sayıları koşu koşu, P047 bağımsız kanıt değil, 128 dosyanın bileşimi, indirme kutusu, "inşaat mühendisliği öğrencisi". Beta.3 dalına ayrı alınabilir.
