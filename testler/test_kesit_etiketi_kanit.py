@@ -230,3 +230,27 @@ def test_motor_uyan_ailenin_yanlisini_adlandirir_uymayan_aileyi_bilgi_olarak_ver
     (bilgi,) = kodlar["KESIT_ETIKETI_DOGRULANAMADI"]
     assert bilgi.siddet == "BILGI" and bilgi.detay["bildirilmeyen_aday"] == 6 and "SB" in bilgi.mesaj
     assert rapor.kolon_sayisi == 6
+
+
+def test_baska_rolun_yazisi_gercek_uyusmazligi_gizlemez():
+    """Astra B02: a wall label written on a column neither pairs with the column nor
+    hides the column's own (mismatching) label; adding it changes nothing."""
+    from pafta.tutarlilik import kesit_etiketi_denetimi
+
+    def kos(yanlis_rol):
+        e = [dict(merkez=[i * 500, 0], kisa_kenar=40, uzun_kenar=40, handle=str(i), sinif="KOLON",
+                  geometrik_sekil="DIKDORTGEN", olcu_guveni="KESIN") for i in range(8)]
+        l = [(500 * i + 20, 0, "S%d " % (i + 1) + ("30/60" if not i else "40/40"), str(i)) for i in range(8)]
+        if yanlis_rol:
+            l.append((0, 0, "P07 30/240", "wall"))
+        z = kesit_etiketi_denetimi(e, l, 1)
+        return z["eslesen"], [(u["handle"], u["etiket_handle"]) for u in z["uyusmazliklar"]]
+
+    assert kos(False) == (8, [("0", "0")])
+    assert kos(True) == kos(False)
+
+
+def test_rolu_bilinmeyen_eleman_her_etiketle_eslesebilir():
+    from pafta.tutarlilik import _eslestir
+    assert _eslestir([(0, 0, 40)], [(5, 0), (50, 0)], None, [None], ["PERDE", "KOLON"]) == [(0, 0)]
+    assert _eslestir([(0, 0, 40)], [(5, 0), (50, 0)], None, ["KOLON"], ["PERDE", "KOLON"]) == [(0, 1)]

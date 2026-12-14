@@ -862,7 +862,7 @@ def _oran_uyumlu(yazilan_uzun, yazilan_kisa, uzun, kisa):
     return alt <= uzun / kisa <= ust
 
 
-def _eslestir(elemanlar, etiketler, rakipler=None):
+def _eslestir(elemanlar, etiketler, rakipler=None, eleman_rolu=None, etiket_rolu=None):
     """Mutually nearest element/label pairs with an unambiguous runner-up.
 
     ``elemanlar``: (x, y, long side); ``etiketler``: (x, y); ``rakipler``: centres of
@@ -871,26 +871,49 @@ def _eslestir(elemanlar, etiketler, rakipler=None):
     when the label is the element's nearest label, the element is the label's nearest
     element among ``elemanlar`` and ``rakipler``, the distance is within the search
     radius and, on both sides, the runner-up is clearly farther.  Returns index pairs.
+
+    ``eleman_rolu`` / ``etiket_rolu`` (optional, one value per element / label; None =
+    unknown): a label of one role (a wall code) is never a candidate of an element of
+    another role (a column), in either direction.  The search is made among the
+    candidates of the right role, so a label of another role written on an element
+    neither pairs with it nor hides that element's own label (Astra B02).
     """
-    def en_yakin_iki(nokta, adaylar):
+    def en_yakin_iki(nokta, adaylar, izinli=None):
         d = np.hypot(adaylar[:, 0] - nokta[0], adaylar[:, 1] - nokta[1])
+        if izinli is not None:
+            d = np.where(izinli, d, np.inf)
         sira = np.lexsort((np.arange(len(d)), d))[:2]
-        return [(float(d[i]), int(i)) for i in sira]
+        return [(float(d[i]), int(i)) for i in sira if math.isfinite(d[i])]
+
+    def roller(dizi, n, ek=0):
+        if dizi is None:
+            return None
+        return np.asarray(list(dizi) + [None] * ek, dtype=object).reshape(n + ek)
 
     eleman_xy = np.asarray([(x, y) for x, y, _ in elemanlar], dtype=float).reshape(-1, 2)
+    ek = 0
     if rakipler:
+        ek = len(rakipler)
         eleman_xy = np.vstack([eleman_xy, np.asarray(rakipler, dtype=float).reshape(-1, 2)])
     etiket_xy = np.asarray(etiketler, dtype=float)
+    e_rol = roller(eleman_rolu, len(elemanlar), ek)
+    l_rol = roller(etiket_rolu, len(etiketler))
+
+    def uyar(rol, karsi):
+        if rol is None or karsi is None:
+            return None
+        return np.asarray([k is None or k == rol for k in karsi], dtype=bool)
+
     ciftler = []
     for ei, (ex, ey, uzun) in enumerate(elemanlar):
-        yakin = en_yakin_iki((ex, ey), etiket_xy)
+        yakin = en_yakin_iki((ex, ey), etiket_xy, uyar(None if e_rol is None else e_rol[ei], l_rol))
         if not yakin or yakin[0][0] > ETIKET_ARAMA_KATSAYISI * uzun:
             continue
         if len(yakin) > 1 and yakin[1][0] <= ETIKET_BELIRSIZLIK_ORANI * yakin[0][0]:
             continue
         li = yakin[0][1]
-        geri = en_yakin_iki(etiketler[li], eleman_xy)
-        if geri[0][1] != ei:
+        geri = en_yakin_iki(etiketler[li], eleman_xy, uyar(None if l_rol is None else l_rol[li], e_rol))
+        if not geri or geri[0][1] != ei:
             continue
         if len(geri) > 1 and geri[1][0] <= ETIKET_BELIRSIZLIK_ORANI * geri[0][0]:
             continue
@@ -973,7 +996,13 @@ def kesit_etiketi_denetimi(dikey_elemanlar, etiketler, cm_per_birim=None):
     if not elemanlar or not cozulen:
         return bos
 
-    ciftler = _eslestir(elemanlar, [(c[0], c[1]) for c in cozulen], rakipler)
+    def rol(perde):
+        return "PERDE" if perde else "KOLON"
+
+    ciftler = _eslestir(elemanlar, [(c[0], c[1]) for c in cozulen], rakipler,
+                        eleman_rolu=[None if e.get("sinif") is None else rol("PERDE" in str(e.get("sinif")))
+                                     for e, _, _ in kaynak],
+                        etiket_rolu=[rol(c[2][0].startswith(("P", "W", "SW"))) for c in cozulen])
     kayitlar, carpanlar = [], []
     for ei, li in ciftler:
         eleman, kisa, uzun = kaynak[ei]
