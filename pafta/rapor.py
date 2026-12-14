@@ -12,7 +12,8 @@ from pafta.yonetmelik import profil_al
 # before this field existed have no ``sema_surumu``: treat them as "1.0".
 # 1.1: dikey_kume_denetimi, kesit_etiketi_denetimi, dikey_ortusme_denetimi; the wall-role
 # contact list of a beam end; ortusme_grubu on vertical elements (docs/rapor_semasi_1.1.json).
-RAPOR_SEMA_SURUMU = "1.1"
+# 1.2: belirsiz_envanter and belirsiz_ozet (pafta/belirsiz_envanter.py); additive only.
+RAPOR_SEMA_SURUMU = "1.2"
 
 
 @dataclass
@@ -164,6 +165,8 @@ class AnalizRaporu:
         sonuc.update({ad: _json_deger(deger) for ad, deger in vars(self).items()})
         sonuc["bulgu_ozeti"] = self.bulgu_ozeti()
         sonuc["kategori_ozeti"] = self.kategori_ozeti()
+        from pafta.belirsiz_envanter import envanter_kur
+        sonuc["belirsiz_envanter"], sonuc["belirsiz_ozet"] = envanter_kur(sonuc)
         return sonuc
 
     def to_json(self, indent: int = 2) -> str:

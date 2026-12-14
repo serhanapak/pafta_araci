@@ -89,8 +89,9 @@ def test_every_top_level_field_is_in_the_schema(tmp_path):
 
 
 def test_previous_schema_is_kept_and_only_grew():
-    onceki = json.loads((Path(__file__).resolve().parents[1] / "docs" / "rapor_semasi_1.0.json").read_text(encoding="utf-8"))
-    assert set(onceki["required"]) <= set(SEMA["required"])
-    for ad, tanim in onceki["properties"].items():
-        if ad != "sema_surumu":
-            assert SEMA["properties"][ad] == tanim, ad
+    for eski in ("1.0", "1.1"):
+        onceki = json.loads((Path(__file__).resolve().parents[1] / "docs" / f"rapor_semasi_{eski}.json").read_text(encoding="utf-8"))
+        assert set(onceki["required"]) <= set(SEMA["required"])
+        for ad, tanim in onceki["properties"].items():
+            if ad != "sema_surumu":
+                assert SEMA["properties"][ad] == tanim, (eski, ad)
