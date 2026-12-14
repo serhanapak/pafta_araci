@@ -17,10 +17,15 @@ Lisanssız kopyalardan okunan maddeler bilerek `IKINCIL` sayıldı: metin doğru
 
 | Kontrol | Madde | Değer | Kanıt |
 |---|---|---|---|
-| Dikdörtgen kolon en küçük kenar | TBDY 2018 7.3.1.1 | 300 mm | BIRINCIL (resmî metin; `docs/standart_kapsami.md`) |
-| Dairesel kolon en küçük çap | TBDY 2018 7.3.1.1 | 350 mm | BIRINCIL |
+| Dikdörtgen kolon en küçük kenar | TBDY 2018 7.3.1.1 (7.7.1) | 300 mm | BIRINCIL (resmî metin; `docs/standart_kapsami.md`) |
+| Dairesel kolon en küçük çap | TBDY 2018 7.3.1.1 (7.7.1) | 350 mm | BIRINCIL |
 
-Gerekli girdi: süneklik düzeyi (7.3 yüksek süneklikli sistem kolonları içindir). Perde tanımı (7.6.1.2) sınıflandırmadır, kontrol değildir.
+Gerekli girdi: süneklik düzeyi, `YUKSEK` ya da `SINIRLI`. 7.3.1.1 yüksek süneklik bölümündedir; 7.7.1
+(Denklem 7.23'ten sonra) aynı enkesit boyutu koşullarının süneklik düzeyi sınırlı kolonlar için de geçerli
+olduğunu söyler (Resmî Gazete 18.03.2018 eki, PDF s.135 ve s.155; 2026-12-14'te okundu). 7.3.1.2 / Denk.
+7.23 eksenel kuvvet koşulu plan geometrisinden çıkmaz ve denetlenmez. Sonlu ve pozitif olmayan, mm'ye
+çevrilirken taşan ya da kısa kenarı uzun kenarından büyük ölçü ölçü sayılmaz: sonuç `YETERSIZ_VERI`.
+Perde tanımı (7.6.1.2) sınıflandırmadır, kontrol değildir.
 
 ## Genel Eurocode — `EU-EN1998-1-2004` (Ulusal Ek yok, deneysel)
 
