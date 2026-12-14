@@ -698,3 +698,12 @@ def test_iki_yonlu_halka_cizgileri_balon_isareti_sayilmaz():
 
     assert result is not None
     assert not [c for c in result.kaynak_aks_adaylari if c["durum"] == "AKS_BALON_ISARET_CIZGISI"]
+
+
+def test_sifir_boylu_ve_tam_capraz_kiris_ekseni_yon_kaniti_degildir():
+    """Astra B03: a zero-length axis and an exactly 45-degree one give no direction evidence."""
+    from pafta.aks import _aks_kiris_eksen_kanitlari as f
+    for seg in ([(0, 0), (100, 100)], [(1, 1), (1, 1)], [(5, 0), (0, 5)]):
+        assert f("Y", 0, [{"geometri": seg}]) == [] and f("D", 0, [{"geometri": seg}]) == []
+    assert len(f("D", 0, [{"geometri": [(0, 0), (0.5, 100)]}])) == 1
+    assert len(f("Y", 0, [{"geometri": [(0, 0), (100, 0.5)]}])) == 1

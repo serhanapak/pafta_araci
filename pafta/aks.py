@@ -546,7 +546,11 @@ def _aks_kiris_eksen_kanitlari(yon, coordinate, candidates):
         if not axis:
             continue
         p, q = axis
-        parallel = abs(p[0] - q[0]) <= abs(p[1] - q[1]) if yon == "D" else abs(p[1] - q[1]) <= abs(p[0] - q[0])
+        dx, dy = abs(p[0] - q[0]), abs(p[1] - q[1])
+        # A zero-length axis has no direction, and an exactly diagonal one (|dx| == |dy|)
+        # belongs to neither axis direction: neither is evidence for either (Astra B03).
+        # Other directions stay a diagnostic grouping by the dominant component.
+        parallel = dy > dx if yon == "D" else dx > dy
         if not parallel:
             continue
         beam_coordinate = (p[0] + q[0]) / 2 if yon == "D" else (p[1] + q[1]) / 2
