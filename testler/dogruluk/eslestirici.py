@@ -324,8 +324,9 @@ def degerlendir(rapor, truth) -> dict:
                 rec["guven"] = d["guven"]
                 if d["genislik"] is not None:
                     rec["genislik_cm"] = float(d["genislik"]) / k
-                    rec["boyut_cm"] = abs(rec["genislik_cm"] - g["genislik_cm"])
-                    s["boyut"].append(rec["boyut_cm"])
+                    if g.get("genislik_cm") is not None:      # human GT may omit the width
+                        rec["boyut_cm"] = abs(rec["genislik_cm"] - g["genislik_cm"])
+                        s["boyut"].append(rec["boyut_cm"])
                 # Two engine outputs state the same relation: the beam's end
                 # contact list and each vertical element's beam list.
                 kiris_tarafi = set()
