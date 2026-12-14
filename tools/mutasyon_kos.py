@@ -305,7 +305,7 @@ M = [
     ("T05", "pafta/tutarlilik.py",
      "        if len(yakin) > 1 and yakin[1][0] <= ETIKET_BELIRSIZLIK_ORANI * yakin[0][0]:",
      "        if False:", "labels: a second label just as near is ignored", ETIKET_TEST, False),
-    ("T06", "pafta/tutarlilik.py", "        if geri[0][1] != ei:", "        if False:",
+    ("T06", "pafta/tutarlilik.py", "        if not geri or geri[0][1] != ei:", "        if not geri:",
      "labels: label taken although another element is nearer to it", ETIKET_TEST, False),
     ("T07", "pafta/tutarlilik.py", "        if aile[\"uyumlu\"] < ETIKET_AILE_EN_AZ:\n",
      "        if aile[\"uyumlu\"] < 0:\n", "labels: elements named without agreeing labels in the family",
