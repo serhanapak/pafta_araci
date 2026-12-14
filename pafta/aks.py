@@ -35,6 +35,32 @@ _GEZGIN = _bg.Politika(
     turler=frozenset({"LINE", "CIRCLE", "TEXT", "MTEXT", "LWPOLYLINE", "POLYLINE", "ARC", "SPLINE", "HATCH"}))
 
 
+# Two axis lines are on the same coordinate when they differ by a rounding
+# error of the numbers they are stored in. Double precision: 1e-12 relative.
+# A drawing whose axis coordinates are all single-precision values (written
+# by a single-precision exporter) carries single-precision noise on lines
+# drawn at one coordinate (P047: 0.14288043975830078 and 0.14288045465946198
+# for one axis and its balloon stub, 1.0e-7 relative); there the bound is two
+# units in the last place of a single-precision number. At 1 km in a cm
+# drawing that is 0.24 mm, far below any spacing between separate axes.
+_AYNI_KOORDINAT_GORELI = 1e-12
+_AYNI_KOORDINAT_GORELI_TEK_DUYARLIK = 2.0 ** -22
+
+
+def _tek_duyarlikli(degerler) -> bool:
+    """True when every value is exactly representable in single precision (and there are some)."""
+    import struct
+    bulundu = False
+    for deger in degerler:
+        bulundu = True
+        try:
+            if struct.unpack("f", struct.pack("f", deger))[0] != deger:
+                return False
+        except (OverflowError, struct.error):
+            return False
+    return bulundu
+
+
 class _GezginUyusmazligi(Exception):
     """The walker and the reader's own expansion would not open the same references."""
 
@@ -1491,6 +1517,14 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                     abs(hi-other_lo) <= coor_tol or abs(other_hi-lo) <= coor_tol
                 ):
                     return True
+                # A balloon stub drawn apart from its axis (the dimension
+                # chains run through the gap; P047 A-H): the longer collinear
+                # line on the same layer is its continuation when the gap is
+                # one the component rule below joins (half the longer run).
+                if other_index != segment_index and other_hi - other_lo > hi - lo:
+                    gap = max(other_lo - hi, lo - other_hi)
+                    if 0 < gap <= max((other_hi - other_lo) * 0.5, coor_tol * 2):
+                        return True
         perpendicular_key = (context, layer, "Y" if orient == "D" else "D")
         perpendicular_index = segment_indexes.get(perpendicular_key)
         if perpendicular_index is not None:
@@ -1544,6 +1578,10 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 iz_aday("balon_parca", "gecti", handle, chain, None, geometri=endpoints,
                         kosul="balonlu uc sayisi != 1 ya da devam/kesisim var", olculen={"balonlu_uc": attached_count})
     segments = retained_segments
+    ayni_koordinat_goreli = (
+        _AYNI_KOORDINAT_GORELI_TEK_DUYARLIK
+        if _tek_duyarlikli(value for segment in segments for value in segment[1:4])
+        else _AYNI_KOORDINAT_GORELI)
     groups = []
     groups_by_context = {}
     for segment in sorted(segments, key=lambda s: (s[0], s[1], s[2], s[3], s[5], s[6])):
@@ -1563,7 +1601,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             # Close parallel lines whose longitudinal ranges overlap are
             # separate candidates. Slight coordinate drift is joined only
             # where source segments meet end-to-end.
-            if coordinate_delta <= max(abs(coord), abs(group['koordinat']), 1.0) * 1e-12:
+            if coordinate_delta <= max(abs(coord), abs(group['koordinat']), 1.0) * ayni_koordinat_goreli:
                 return True
             if layer not in group['katmanlar']:
                 return False
@@ -1579,7 +1617,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             )
 
         def exact_trace(group):
-            return abs(group['koordinat'] - coord) <= max(abs(coord), abs(group['koordinat']), 1.0) * 1e-12
+            return abs(group['koordinat'] - coord) <= max(abs(coord), abs(group['koordinat']), 1.0) * ayni_koordinat_goreli
 
         # The trace on exactly this coordinate wins over a drifted neighbour,
         # so the grouping does not depend on the order of the coordinates
@@ -1604,7 +1642,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             iz_aday("birlestirme", "aday" if len(group['parts']) == 1 else "eslesti",
                     handle, insert_chain, "YENI_GRUP" if len(group['parts']) == 1 else "AYNI_IZ",
                     geometri=((coord, lo), (coord, hi)) if orient == "D" else ((lo, coord), (hi, coord)),
-                    kosul="koordinat farki <= 1e-12 goreli; ya da ayni katmanda uc uca (<= coor_tol)",
+                    kosul="koordinat farki <= sayi gosterimi yuvarlamasi (1e-12; tek duyarlikta 2^-22) goreli; ya da ayni katmanda uc uca (<= coor_tol)",
                     olculen=abs(group['koordinat'] - coord), esik=coor_tol,
                     ek={"grup_koordinat": group['koordinat'], "grup_parca": len(group['parts'])})
     axes = []

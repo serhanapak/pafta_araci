@@ -5,6 +5,20 @@ message has an entry with the same placeholders.
 """
 
 EN = {
+    'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
+        'No grid layer was found by name; the lines running out of labelled grid bubbles point at layer {0} ({1} bubbles). That layer was read as the grid layer.',
+    'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':
+        'The analysed drawing holds room names ({0}) together with structural member labels: an architectural and a structural drawing may overlap. Element classes were not changed; compare the candidates with the source drawing.',
+    'Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Architectural plan context: the drawing has room names, no structural plan title and no source member label; not verified as a load-bearing element',
+    'Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.':
+        'The analysed drawing looks like an architectural plan (room names: {0}; no structural plan title and no member label). The {1} vertical and {2} beam geometries found were left as uncertain candidates; none was counted as a load-bearing element. Select the structural formwork plan as the analysis region.',
+    'Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı':
+        'Wall labels point at line pairs on the column layer ({0}): {1} labelled pairs counted as wall candidates',
+    'Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Wall labels point to line pairs on the beam layer ({0}): {1} labelled pairs were counted as wall candidates; the {2} beam candidates formed by these pairs were removed from the beam list',
+    'Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Wall label {0}: both of its dimensions match a line pair on the beam layer; geometric wall candidate only, structural type/code compliance not verified',
     " Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.":
         " The same grid label repeats in {0} separate closed loops of the source drawing.",
     " Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.":
@@ -421,6 +435,8 @@ EN = {
         "Analysis cancelled while reading source grid blocks",
     "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.":
         "No source grid lines found; grid lines were estimated from column centres.",
+    'Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.':
+        'No source grid line was found; the drawing looks like an architectural plan, so no grid line was estimated from its uncertain candidates.',
     "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.":
         "The source grid label could not be matched reliably.",
     "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.":
@@ -937,4 +953,16 @@ EN = {
         "{1} of the {0} vertical-element candidates overlap in {2} groups. The candidates stand for at least {3} and at most {0} separate elements; the count lines give the number of candidates.",
     "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
         "For {0} pairs of vertical elements it could not be decided whether they overlap in plan (element without a verified outline: {1}; tolerance larger than the element: {2}; depth not determined: {3}). These pairs are not part of the count interval.",
+    'Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı':
+        '{1} open line pairs with a wall ratio were found on the column layer ({0}); they were counted as wall candidates by geometry alone, without reading a label',
+    'Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Two parallel face lines on the column layer: their distance is a wall thickness, their common length has a wall ratio and an end stands at a vertical element; no label, a geometric wall candidate only, structure type/code compliance not verified',
+    'Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Two parallel face lines on a beam layer drawn with the column pen: their distance is a wall thickness, their common length has a wall ratio and an end stands at a vertical element; no label, a geometric wall candidate only, structure type/code compliance not verified',
+    'Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Beam layer {0} is drawn with the pen of the column outlines (colour and lineweight) and the other beam layer with a lighter one: {1} line pairs with a wall ratio on this layer were counted as wall candidates without reading a label, and the {2} beam candidates they gave were removed from the beam list',
+    'Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.':
+        'No column layer was found by name; most closed outlines of section size are on layer {0} ({1}/{2}). That layer was read as the column layer; no label was used.',
+    'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
+        'No beam layer was found by name; most lines ending at the columns are on layer {0} ({1}/{2}). That layer was read as the beam layer; no label was used.',
 }

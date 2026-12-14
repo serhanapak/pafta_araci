@@ -5,6 +5,32 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 IT = {
+    "{0}. {1} · {2} columns":
+        "{0}. {1} · {2} pilastri",
+    "untitled plan":
+        "pianta senza titolo",
+    " · same title, {0} of {1} from the left":
+        " · stesso titolo, {0} di {1} da sinistra",
+    "Unlabeled":
+        "Senza etichetta",
+    "Candidate":
+        "Candidato",
+    "Source geometry has not been classified as an axis":
+        "La geometria sorgente non è stata classificata come asse",
+    "Inclined line not supported":
+        "Linea inclinata non supportata",
+    "Inclined axis geometry not supported":
+        "Geometria d'asse inclinata non supportata",
+    "Axis piece joined to a bubble; unresolved":
+        "Tratto d'asse collegato a un pallino; non risolto",
+    "Header unit not supported":
+        "Unità dell'intestazione non supportata",
+    "User calibration":
+        "Calibrazione dell'utente",
+    "Calibration: several consistent references":
+        "Calibrazione: più riferimenti coerenti",
+    "Calibration: single reference":
+        "Calibrazione: un solo riferimento",
     "Overlap of vertical outlines not decidable":
         "Sovrapposizione di contorni verticali non decidibile",
     "Same vertical outline drawn more than once":
@@ -937,6 +963,8 @@ IT = {
         "Sono ipotesi ricavate dal disegno, raggruppate per intervalli di arrotondamento di visualizzazione sovrapposti e per handle sorgente distinti; grafiche ripetute non sono una prova indipendente. ",
     "This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)":
         "Questo file contiene {0} piante: sceglierne una nell'elenco Pianta della barra Analisi (analizzare tutto il file come una sola pianta non ha senso)",
+    'This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed':
+        "Questo file contiene una pianta accanto ad altri disegni con titolo (sezioni, dettagli, tabelle): sceglila nell'elenco Pianta della barra Analisi perché venga analizzata solo la pianta",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Questa geometria verticale è un candidato di analisi; il suo tipo strutturale fisico non è risolto.",
     "Topology evidence":
@@ -1406,4 +1434,14 @@ IT = {
         "Il file su disco è cambiato dopo l'analisi (SHA-256 analizzato {0}…, su disco: {1}). Questi risultati appartengono alla versione precedente del file; l'esportazione è disattivata. Riaprire il disegno ed eseguire l'analisi sul file attuale.",
     'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
         "I risultati appartengono alla versione precedente del file (SHA-256 analizzato {0}…); l'esportazione è disattivata.",
+    'shown':
+        'mostrata',
+    'not resolved in viewport':
+        'non risolta nella vista',
+    ' · four source LINEs; closed WCS contour':
+        ' · quattro LINE sorgente; contorno WCS chiuso',
+    'no approximate label or note':
+        'nessuna etichetta o nota vicina',
+    'source tag {0} #{1} · {2}':
+        'etichetta sorgente {0} #{1} · {2}',
 }

@@ -141,3 +141,169 @@ def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOne
     if oy < MIN_PAY * sum(oylar.values()):
         return PerdeKatmaniOnerisi("CELISKILI", oy=oy, etiket_adedi=len(etiketler), dagilim=dagilim)
     return PerdeKatmaniOnerisi("ONERI", katman, oy, len(etiketler), dagilim)
+
+
+@dataclass(frozen=True)
+class EtiketliPerdeSeridi:
+    """One wall tag and the face pair of its two sizes on a layer shared with beams.
+
+    Some offices draw the walls on the beam layer (G01/G02 audit, 2026-12-14:
+    "PD01 (25/580)" beside two BEAM4 lines 25 cm apart and 580 cm long). The
+    face pair is then a wall, not a beam. Raw WCS units; ``koseler`` is the
+    rectangle between the two faces over their common stretch.
+    """
+    etiket: str
+    katman: str
+    handles: tuple
+    koseler: tuple
+    kalinlik: float
+    uzunluk: float
+    eksen: tuple
+    etiket_handle: str = ""
+    etiket_katmani: str = ""
+    etiket_konumu: tuple = ()
+
+
+def _cizgi_kayitlari(msp, katmanlar):
+    """(handle, layer, x0, y0, dx, dy, L) of the straight LINE/LWPOLYLINE segments on ``katmanlar``."""
+    istenen = {str(k).casefold() for k in katmanlar}
+    for e in msp.query("LINE LWPOLYLINE"):
+        try:
+            lay = e.dxf.layer
+        except Exception:  # noqa: BLE001
+            continue
+        if str(lay).casefold() not in istenen:
+            continue
+        h = str(e.dxf.handle)
+        if e.dxftype() == "LINE":
+            try:
+                a, b = e.dxf.start, e.dxf.end
+            except Exception:  # noqa: BLE001
+                continue
+            L = math.hypot(b.x - a.x, b.y - a.y)
+            if L > 0 and math.isfinite(L):
+                yield h, lay, float(a.x), float(a.y), (b.x - a.x) / L, (b.y - a.y) / L, L
+            continue
+        try:
+            ext = tuple(float(v) for v in e.dxf.get("extrusion", (0, 0, 1)))
+            if ext not in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0)):
+                continue
+            raw = list(e.get_points("xyb"))
+            ocs = e.ocs()
+            elev = float(e.dxf.get("elevation", 0.0))
+            pts = [ocs.to_wcs((float(p[0]), float(p[1]), elev)) for p in raw]
+            pts = [(float(p.x), float(p.y)) for p in pts]
+            bulges = [float(p[2]) for p in raw]
+        except Exception:  # noqa: BLE001
+            continue
+        if e.closed and pts:
+            pts.append(pts[0])
+        for i, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+            if abs(bulges[i]) > 1e-12:
+                continue
+            L = math.hypot(x1 - x0, y1 - y0)
+            if L > 0 and math.isfinite(L):
+                yield h, lay, x0, y0, (x1 - x0) / L, (y1 - y0) / L, L
+
+
+def etiketli_perde_seritleri(doc, cm_per_birim: float, katmanlar) -> list[EtiketliPerdeSeridi]:
+    """Face pair of every wall tag on ``katmanlar`` (the same pairing rule as the layer vote).
+
+    A tag yields at most one strip: of the qualifying pairs, the one whose
+    centre line is nearest the tag. Identical pairs from repeated tags are
+    returned once.
+    """
+    if not (cm_per_birim and math.isfinite(cm_per_birim) and cm_per_birim > 0) or not katmanlar:
+        return []
+    msp = doc.modelspace()
+    gorulen_etiket = {}
+    for e in msp.query("TEXT MTEXT"):
+        metin = (_metin(e) or "").upper()
+        m = _PERDE_ETIKETI.match(metin)
+        if not m:
+            continue
+        a, b = int(m.group(1)), int(m.group(2))
+        kalinlik, boy = min(a, b), max(a, b)
+        if not (_KALINLIK_CM[0] <= kalinlik <= _KALINLIK_CM[1]) or boy < _MIN_ORAN * kalinlik:
+            continue
+        try:
+            p = metin_wcs_noktasi(e)
+            yon = metin_wcs_yonu(e)
+        except Exception:  # noqa: BLE001
+            continue
+        if yon is None:
+            continue
+        kod = metin.split("(")[0].split()[0] if metin.split() else metin
+        anahtar = (" ".join(metin.split()), float(p.x), float(p.y), yon[0], yon[1])
+        gorulen_etiket.setdefault(anahtar, (kod, float(p.x), float(p.y), kalinlik, boy,
+                                            str(e.dxf.handle), str(e.dxf.layer)))
+    etiketler = list(gorulen_etiket.values())
+    if not etiketler:
+        return []
+    hucre = 4 * max(t[3] for t in etiketler) / cm_per_birim
+    izgara: dict = {}
+    genis: list = []
+    for c in _cizgi_kayitlari(msp, katmanlar):
+        _h, _lay, x0, y0, dx, dy, L = c
+        adim = max(1, int(L / hucre) + 1)
+        if adim > 4096:
+            genis.append(c)
+            continue
+        for k in {(math.floor((x0 + dx * L * i / adim) / hucre), math.floor((y0 + dy * L * i / adim) / hucre))
+                  for i in range(adim + 1)}:
+            izgara.setdefault(k, []).append(c)
+    sonuc: dict = {}
+    for kod, x, y, kalinlik, boy, etiket_h, etiket_lay in etiketler:
+        aralik, uzunluk = kalinlik / cm_per_birim, boy / cm_per_birim
+        gx, gy = math.floor(x / hucre), math.floor(y / hucre)
+        yakin, gorulen = [], set()
+        for c in _komsu_cizgiler(izgara, genis, gx, gy):
+            if id(c) in gorulen:
+                continue
+            gorulen.add(id(c))
+            yakin.append(c)
+        en_iyi = None
+        for i in range(len(yakin)):
+            h1, l1, x1, y1, dx1, dy1, L1 = yakin[i]
+            for j in range(i + 1, len(yakin)):
+                h2, l2, x2, y2, dx2, dy2, L2 = yakin[j]
+                if l1 != l2 or h1 == h2:
+                    continue
+                hiza = dx1 * dx2 + dy1 * dy2
+                if abs(hiza) < _PARALEL_COS:
+                    continue
+                if not (max(L1, L2) >= (1 - _TOLERANS) * uzunluk and min(L1, L2) <= (1 + _TOLERANS) * uzunluk):
+                    continue
+                # Common frame: direction of the first face, normal to its left.
+                ux, uy = dx1, dy1
+                nx, ny = -uy, ux
+                o1 = x1 * nx + y1 * ny
+                o2 = x2 * nx + y2 * ny
+                if abs(abs(o2 - o1) - aralik) > _TOLERANS * aralik:
+                    continue
+                a1 = sorted((x1 * ux + y1 * uy, (x1 + dx1 * L1) * ux + (y1 + dy1 * L1) * uy))
+                a2 = sorted((x2 * ux + y2 * uy, (x2 + dx2 * L2) * ux + (y2 + dy2 * L2) * uy))
+                s0, s1 = max(a1[0], a2[0]), min(a1[1], a2[1])
+                if s1 - s0 <= 0:
+                    continue
+                # The tag stands at the wall: within its length and four thicknesses of its centre line.
+                st = x * ux + y * uy
+                ot = x * nx + y * ny
+                if not (s0 - aralik <= st <= s1 + aralik):
+                    continue
+                uzak = abs(ot - (o1 + o2) / 2)
+                if uzak > 4 * aralik:
+                    continue
+                if en_iyi is None or uzak < en_iyi[0]:
+                    en_iyi = (uzak, h1, h2, l1, ux, uy, nx, ny, o1, o2, s0, s1)
+        if en_iyi is None:
+            continue
+        _u, h1, h2, lay, ux, uy, nx, ny, o1, o2, s0, s1 = en_iyi
+        nokta = lambda s, o: (s * ux + o * nx, s * uy + o * ny)
+        koseler = (nokta(s0, o1), nokta(s1, o1), nokta(s1, o2), nokta(s0, o2))
+        om = (o1 + o2) / 2
+        anahtar = tuple(sorted((h1, h2)))
+        sonuc.setdefault(anahtar, EtiketliPerdeSeridi(
+            kod, lay, anahtar, koseler, abs(o2 - o1), s1 - s0, (nokta(s0, om), nokta(s1, om)),
+            etiket_h, etiket_lay, (x, y)))
+    return [sonuc[k] for k in sorted(sonuc)]

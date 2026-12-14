@@ -6,6 +6,20 @@ by a native-speaking engineer.
 """
 
 SV = {
+    'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
+        'Inget axellager hittades via namnet; linjerna som utgår från märkta axelbubblor pekar på lagret {0} ({1} bubblor). Det lagret lästes som axellager.',
+    'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':
+        'Den analyserade ritningen innehåller rumsnamn ({0}) tillsammans med beteckningar för bärande element: en arkitektritning och en konstruktionsritning kan överlappa. Elementklasserna har inte ändrats; jämför kandidaterna med källritningen.',
+    'Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Sammanhang arkitektplan: ritningen har rumsnamn, ingen rubrik för konstruktionsplan och ingen elementbeteckning från källan; inte verifierad som bärande element',
+    'Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.':
+        'Den analyserade ritningen ser ut som en arkitektplan (rumsnamn: {0}; ingen rubrik för konstruktionsplan och ingen elementbeteckning). De {1} vertikala geometrierna och {2} balkgeometrierna som hittades lämnades som osäkra kandidater; ingen räknades som bärande element. Välj formplanen som analysområde.',
+    'Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı':
+        'Väggetiketter pekar på linjepar i pelarlagret ({0}): {1} märkta par räknade som väggkandidater',
+    'Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Väggbeteckningar pekar på linjepar i balklagret ({0}): {1} märkta par räknades som väggkandidater; de {2} balkkandidater som bildades av dessa par togs bort från balklistan',
+    'Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Väggbeteckning {0}: båda måtten stämmer med ett linjepar i balklagret; endast geometrisk väggkandidat, bärverkstyp/normuppfyllelse inte verifierad',
     " Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.":
         " Samma axelbeteckning upprepas i {0} olika slutna slingor i källritningen.",
     " Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.":
@@ -422,6 +436,8 @@ SV = {
         "Analysen avbröts medan källans axelblock lästes",
     "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.":
         "Inga källaxlar hittades; axlarna uppskattades från pelarcentrum.",
+    'Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.':
+        'Ingen källaxel hittades; ritningen ser ut som en arkitektplan, så inga axlar uppskattades från dess osäkra kandidater.',
     "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.":
         "Källans axelbeteckning kunde inte matchas tillförlitligt.",
     "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.":
@@ -938,4 +954,16 @@ SV = {
         "{1} av de {0} kandidaterna för vertikala element överlappar varandra i {2} grupper. Kandidaterna motsvarar minst {3} och högst {0} separata element; räkneraderna anger antalet kandidater.",
     "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
         "För {0} par av vertikala element gick det inte att avgöra om de överlappar varandra i plan (element utan verifierad kontur: {1}; tolerans större än elementet: {2}; djup inte bestämt: {3}). Dessa par ingår inte i räkneintervallet.",
+    'Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı':
+        'På pelarlagret ({0}) hittades {1} öppna linjepar med väggproportion; de räknades som väggkandidater enbart av geometrin, utan att någon etikett lästes',
+    'Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Två parallella kantlinjer på pelarlagret: avståndet är en väggtjocklek, den gemensamma längden har väggproportion och en ände står mot ett vertikalt element; utan etikett, endast geometrisk väggkandidat, byggnadstyp/normuppfyllelse ej verifierad',
+    'Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Två parallella kantlinjer på ett balklager ritat med pelarnas penna: avståndet är en väggtjocklek, den gemensamma längden har väggproportion och en ände står mot ett vertikalt element; utan etikett, endast geometrisk väggkandidat, konstruktionstyp/normöverensstämmelse ej verifierad',
+    'Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Balklagret {0} är ritat med pelarkonturernas penna (färg och linjetjocklek) och det andra balklagret med en tunnare: {1} linjepar med väggproportion på detta lager räknades som väggkandidater utan att etiketter lästes, och de {2} balkkandidater de gav togs bort ur balklistan',
+    'Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.':
+        'Inget pelarlager hittades efter namn; de flesta slutna konturer i tvärsnittsstorlek ligger på lager {0} ({1}/{2}). Det lagret lästes som pelarlager; ingen etikett användes.',
+    'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
+        'Inget balklager hittades efter namn; de flesta linjer som slutar vid pelarna ligger på lager {0} ({1}/{2}). Det lagret lästes som balklager; ingen etikett användes.',
 }

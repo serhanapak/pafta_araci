@@ -33,6 +33,8 @@ Kalıcı bölüm: proje sahibinin 2026-12-09 talimatıyla eklendi. Teknik durum 
 
 ## Teknik durum
 
+- **§97 (2026-12-15; GEOMETRİ ÖNCELİKLİ MOTOR, yerel, COMMIT YOK):** dal `duzeltme/perde-bolge` (taban `e78fcb8`), worktree `/private/tmp/claude-501/s/301398157724/scratchpad/pb`; yama `dogrulama/nihai_motor_20261214/pb_asama9_nihai.patch` + `yeni_dosyalar_asama6/`. Düzeltilen: kolon katmanı geometri oyu konturun başka katmandan çizgi ucuyla desteklenmesini ister (P001 etiketsiz fazla düşey 80 → 0, kolon 22/22); aks katmanı kolon/kiriş oyuna girmez (P001 aks 0 → 26); kiriş oyu yüz çifti sayar, birden çok katman seçer (P016 katman adı anlamsız: kiriş 0/8 → 8/8); kolon kalemiyle çizilmiş ikinci kiriş katmanındaki perde çiftleri perde adayı olur, kirişten çıkar (P016 etiketsiz perde 0 → 10/10, fazla güvenilir kiriş 10 → 0; P026, G13; G01 etiketli 22 perde, kiriş 116 → 94); adla bulunan aks katmanı bölgede boşsa balon oyu (P038 aks 0 → 15); mimari planda tahmini aks yok. Dört koşul (orijinal/etiketsiz/katman adı anlamsız/ikisi) P047, P008, P001, P016'da aynı; P039 C/D perde 17/21, 16/21. Tam takım 5371 passed / 1 xfailed; 128 pafta v53 ↔ v52: 26 fark (hepsi perde artışı; G01 kiriş −22), kaynak değişikliği ve hata yok, 899 s. AÇIK RİSK: tüm çizim modunda kolon katmanı açık çift kuralı G16 +56, G12 +42, P038 +23, G14 +22 perde adayı (doğrulanmadı). Rapor masaüstü `SCA-Nihai-Motor-AutoCAD-Dogrulama/`. Sonraki koşu v54.
+
 - **SCA-001 durumu (2026-12-09):** bağımsız Kaggle bulgusu küçük sentetik çizimlerle yeniden üretildi. Kök neden: `_oneri` rakip ölçeği yalnızca lider sayısının en az yarısı olduğunda çelişki sayıyor; 5 ana plan kolonu 11 detay kolonu tarafından bastırılabiliyor. Ayrıca kapalı geometri çelişkisi LINE yedeğiyle örtülebiliyordu.
 - **SCA-001 düzeltmesi:** `pafta/etiket_olcek.py`, ikinci bağımsız ölçek en az `MIN_ESLESME=5` konumda destekleniyorsa çoğunluktan bağımsız `CELISKILI` döndürüyor. Aynı konumun tekrarları sayımı artırmıyor. Kapalı geometri sonucu `YETERSIZ` değilse LINE yedeği devreye girmiyor. Birim ve kullanıcı onay kapıları değişmedi.
 - **Kalıcı sentetik laboratuvarı:** `tools/scale_audit.py`, `testler/test_scale_conflict.py`; 450 senaryo (seed 86, üç temsil, beş katman, grup sayıları 0/4/5/11/30/100, beş ölçek). Önceki kod: **330 beklenen / 108 yanlış ölçek / 12 beklenmedik yetersiz**. Yeni kod: **450/450 beklenen**. Önceki odak testi 19 başarısız/16 başarılı, yeni 35/35 başarılı. Gerçek pafta ölçümü yapılmadı. Ham sentetik kayıtlar ve motor hash'leri `dogrulama/sca001_20261209/` içinde.
@@ -121,6 +123,26 @@ Ayrıntı ve kanıt yukarıdaki teknik durumda ve `docs/teknik_denetim_20261206.
 ## Açık problemler ve kalan görevler (öncelik sırasıyla)
 
 Katman sırası proje önceliğidir (motor doğruluğu → performans → kullanıcı deneyimi → güvenlik ve dağıtım → kapsam). 1. katman proje sahibinin 2026-12-09 talimatındaki sıradır. Katman içi sıra ve kabul ölçütleri `docs/yol_haritasi.md` içindedir; proje sahibi sırayı değiştirirse o geçerlidir. Motor işlerinde geometri/birim/tolerans değişikliğinden önce onay, sonra gerçek pafta ölçümü gerekir.
+
+### G. Gerçek pafta görsel denetimi sonrası perde ve bölge düzeltmesi (2026-12-14; dal `duzeltme/perde-bolge`, taban `e78fcb8`, YEREL, COMMIT YOK; merge/etiket/yayın YOK)
+
+- **Onay:** Proje sahibi KN-1 (perde) ve KN-2 (bölge) düzeltmelerini onayladı. Commit ayrıca onay ister. Rapor masaüstü `SCA-Tam-Gorsel-Dogrulama/` (00–06; düzeltme `05_DUZELTME_VE_REGRESYON.md`).
+- **KN-1 (`pafta/perde_etiket.py` `etiketli_perde_seritleri`, `pafta/kat.py` adım 2a):**
+  - Perde oylaması kiriş katmanı dahil bir kiriş katmanını seçiyorsa, o katmanda her perde etiketinin iki ölçüsüyle (±%3) eşleşen çizgi çifti perde adayı olur ve o çiftin kiriş adayları ayrılır. Yeni eşik yok.
+  - Ad ile bulunmuş perde katmanı (`WALL`) bunu engellemez.
+  - Örnekler: G01 p1 24 sahte kiriş → 24 PD perdesi; G02 p2 87 → 59 kiriş (= KB etiket sayısı).
+- **KN-2 (`pafta/plan_bolge.py` `_cizim_kumesine_kirp`):**
+  - Başlığın kolonları birden çok mürekkep kümesine dağılıyorsa yalnız başlığa en yakın kolonun kümesi tutulur. Kümede 4 kolon kalmıyorsa kesilmez.
+  - Tek plan ve yanında başlıklı başka çizim varsa (`baska_cizim_basligi`), arayüz tek planı da listeler.
+  - Kolon aralığına dayalı iki deneme, P073 üst sıra planlarının kendi kolonlarını kestiği için geri alındı.
+- **Yapılmadı:** "karışık bağlamda güvenilir kiriş verme". `BOLGE_KARISIK_CIZIM_BAGLAMI` olan 44 denetim planından 16'sı AutoCAD sayımıyla birebir doğruydu; kural onları bozardı.
+- **Doğrulama:**
+  - Tam takım 5302 passed / 4 deselected / 1 xfailed (taban 5292; yeni test 10; eski kodda kalan yeniden üretim testleri dahil).
+  - 128 pafta: `sonuclar_v50_fce_taban.jsonl` (taban) ↔ `sonuclar_v51_perde_bolge.jsonl`: 24 pafta farklı, hepsinde `PERDE_KIRIS_KATMANINDA_ETIKETLI`. 12 paftada KOLON → PERDE_ADAYI geçişi var: tam 6,0 oranlı eleman, eski KOLON sınıfı yalnız sahte kiriş temasıyla destekleniyordu. Kaynak değişimi 0.
+  - Bölge listesi 128 pafta: 103 aynı, 25 farklı; plan sayısı ve ≥4 kolonlu bölge sayısı hepsinde aynı.
+  - Bölge bulma süresi en fazla +5,2 s (G04).
+  - Sonraki koşu v52.
+- **Açık:** G04 bölge sınırının görsel kontrolü; G05 mimari plan bölgesi çok dar (KN-3); KN-3 ve KN-4 onay bekliyor; 22 pafta arayüz yolu yeniden sayımı yapılmadı.
 
 ### F. Opus nihai tamamlama (2026-12-14; aynı dal `gelistirme/fable-critical-engineering`, Fable ucu `c22cdae` üstüne 9 commit + belge, YEREL, GÖNDERİLMEDİ; merge/etiket/yayın YOK)
 - Kapsam: Astra ikinci denetiminin B01–B08 bulguları ve K100. Astra'nın hükmü BEKLENİYOR; aşağıdakiler geliştiricinin beyanıdır.

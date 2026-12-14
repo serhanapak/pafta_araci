@@ -5,6 +5,32 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 SV = {
+    "{0}. {1} · {2} columns":
+        "{0}. {1} · {2} pelare",
+    "untitled plan":
+        "plan utan rubrik",
+    " · same title, {0} of {1} from the left":
+        " · samma rubrik, {0} av {1} från vänster",
+    "Unlabeled":
+        "Omärkt",
+    "Candidate":
+        "Kandidat",
+    "Source geometry has not been classified as an axis":
+        "Källgeometrin har inte klassats som axel",
+    "Inclined line not supported":
+        "Lutande linje stöds inte",
+    "Inclined axis geometry not supported":
+        "Lutande axelgeometri stöds inte",
+    "Axis piece joined to a bubble; unresolved":
+        "Axeldel ansluten till en axelbubbla; olöst",
+    "Header unit not supported":
+        "Enheten i filhuvudet stöds inte",
+    "User calibration":
+        "Användarkalibrering",
+    "Calibration: several consistent references":
+        "Kalibrering: flera samstämmiga referenser",
+    "Calibration: single reference":
+        "Kalibrering: en referens",
     "Overlap of vertical outlines not decidable":
         "Överlappning av vertikala konturer kan inte avgöras",
     "Same vertical outline drawn more than once":
@@ -937,6 +963,8 @@ SV = {
         "Detta är hypoteser från ritningen, grupperade efter överlappande avrundningsintervall i visningen och olika källhandles; upprepad grafik är inget oberoende bevis. ",
     "This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)":
         "Filen innehåller {0} planritningar: välj en i listan Plan i verktygsfältet Analys (att analysera hela filen som en plan är meningslöst)",
+    'This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed':
+        'Filen innehåller en planritning bredvid andra ritningar med rubrik (sektioner, detaljer, tabeller): välj den i listan Plan i verktygsfältet Analys så att bara planen analyseras',
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Denna vertikala geometri är en analyskandidat; dess fysiska bärande typ är olöst.",
     "Topology evidence":
@@ -1406,4 +1434,14 @@ SV = {
         'Filen på disken ändrades efter analysen (analyserad SHA-256 {0}…, på disken: {1}). Dessa resultat hör till filens föregående version; exporten är avstängd. Öppna ritningen igen och kör analysen på den aktuella filen.',
     'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
         'Resultaten hör till filens föregående version (analyserad SHA-256 {0}…); exporten är avstängd.',
+    'shown':
+        'visas',
+    'not resolved in viewport':
+        'inte upplöst i vyn',
+    ' · four source LINEs; closed WCS contour':
+        ' · fyra käll-LINE; sluten WCS-kontur',
+    'no approximate label or note':
+        'ingen närliggande etikett eller anteckning',
+    'source tag {0} #{1} · {2}':
+        'källetikett {0} #{1} · {2}',
 }

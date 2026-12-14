@@ -6,6 +6,20 @@ by a native-speaking engineer.
 """
 
 IT = {
+    'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
+        "Nessun layer degli assi trovato per nome; le linee che partono dai pallini d'asse etichettati indicano il layer {0} ({1} pallini). Questo layer è stato letto come layer degli assi.",
+    'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':
+        'Il disegno analizzato contiene nomi di locali ({0}) insieme a etichette di elementi strutturali: un disegno architettonico e uno strutturale possono sovrapporsi. Le classi degli elementi non sono state modificate; confrontare i candidati con il disegno sorgente.',
+    'Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Contesto di pianta architettonica: il disegno contiene nomi di locali, nessun titolo di pianta strutturale e nessuna etichetta di elemento della sorgente; non verificato come elemento portante',
+    'Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.':
+        'Il disegno analizzato sembra una pianta architettonica (nomi di locali: {0}; nessun titolo di pianta strutturale né etichetta di elemento). Le {1} geometrie verticali e le {2} geometrie di trave trovate restano candidati incerti; nessuna è stata contata come elemento portante. Selezionare la pianta di carpenteria come regione di analisi.',
+    'Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı':
+        'Le etichette delle pareti indicano coppie di linee sul layer dei pilastri ({0}): {1} coppie etichettate sono state contate come pareti candidate',
+    'Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        "Le etichette delle pareti indicano coppie di linee sul layer delle travi ({0}): {1} coppie etichettate sono state contate come pareti candidate; le {2} travi candidate formate da queste coppie sono state rimosse dall'elenco delle travi",
+    'Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Etichetta parete {0}: entrambe le dimensioni corrispondono a una coppia di linee sul layer delle travi; solo parete candidata geometrica, tipo strutturale/conformità normativa non verificati',
     " Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.":
         " La stessa etichetta d'asse si ripete in {0} anelli chiusi distinti del disegno sorgente.",
     " Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.":
@@ -422,6 +436,8 @@ IT = {
         "Analisi annullata durante la lettura dei blocchi d'asse sorgente",
     "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.":
         "Nessun asse sorgente trovato; gli assi sono stati stimati dai centri dei pilastri.",
+    'Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.':
+        'Nessun asse sorgente trovato; il disegno sembra una pianta architettonica, quindi non è stato stimato alcun asse dai suoi candidati incerti.',
     "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.":
         "Non è stato possibile abbinare in modo affidabile l'etichetta d'asse sorgente.",
     "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.":
@@ -938,4 +954,16 @@ IT = {
         "{1} dei {0} candidati di elementi verticali si sovrappongono in {2} gruppi. I candidati rappresentano almeno {3} e al massimo {0} elementi distinti; le righe di conteggio riportano il numero di candidati.",
     "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
         "Per {0} coppie di elementi verticali non è stato possibile stabilire se si sovrappongono in pianta (elemento senza contorno verificato: {1}; tolleranza maggiore dell'elemento: {2}; profondità non determinata: {3}). Queste coppie non rientrano nell'intervallo di conteggio.",
+    'Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı':
+        'Sul layer dei pilastri ({0}) sono state trovate {1} coppie di linee aperte con rapporto da pareti; contate come pareti candidate per sola geometria, senza leggere etichette',
+    'Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        "Due linee di faccia parallele sul layer dei pilastri: distanza pari a uno spessore di pareti, lunghezza comune con rapporto da pareti e un'estremità su un elemento verticale; senza etichetta, solo pareti candidate geometriche, tipo di struttura/conformità non verificati",
+    'Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        "Due linee di faccia parallele su un layer delle travi disegnato con la penna dei pilastri: distanza pari a uno spessore di parete, lunghezza comune con rapporto da parete e un'estremità su un elemento verticale; senza etichetta, solo candidato parete geometrico, tipo strutturale/conformità normativa non verificati",
+    'Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        "Il layer delle travi {0} è disegnato con la penna dei contorni dei pilastri (colore e spessore di linea), l'altro layer delle travi con una più sottile: {1} coppie di linee con rapporto da parete su questo layer sono state contate come candidati pareti senza leggere etichette, e i {2} candidati travi che ne derivavano sono stati tolti dall'elenco delle travi",
+    'Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.':
+        'Nessun layer di pilastri trovato per nome; la maggior parte dei contorni chiusi di dimensione di sezione è sul layer {0} ({1}/{2}). Questo layer è stato letto come layer dei pilastri; nessuna etichetta usata.',
+    'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
+        'Nessun layer di travi trovato per nome; la maggior parte delle linee che terminano sui pilastri è sul layer {0} ({1}/{2}). Questo layer è stato letto come layer delle travi; nessuna etichetta usata.',
 }

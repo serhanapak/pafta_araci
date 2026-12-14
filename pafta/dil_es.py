@@ -6,6 +6,20 @@ by a native-speaking engineer.
 """
 
 ES = {
+    'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
+        'No se encontró ninguna capa de ejes por su nombre; las líneas que salen de los globos de eje etiquetados señalan la capa {0} ({1} globos). Esa capa se ha leído como capa de ejes.',
+    'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':
+        'El dibujo analizado contiene nombres de estancias ({0}) junto con etiquetas de elementos estructurales: un dibujo de arquitectura y uno de estructura pueden superponerse. Las clases de los elementos no se han modificado; compare los candidatos con el dibujo de origen.',
+    'Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Contexto de planta de arquitectura: el dibujo contiene nombres de estancias, ningún título de plano estructural y ninguna etiqueta de elemento del origen; no verificado como elemento portante',
+    'Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.':
+        'El dibujo analizado parece una planta de arquitectura (nombres de estancias: {0}; sin título de plano estructural ni etiqueta de elemento). Las {1} geometrías verticales y {2} geometrías de viga encontradas quedan como candidatos inciertos; ninguna se ha contado como elemento portante. Seleccione el plano de encofrado como región de análisis.',
+    'Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı':
+        'Las etiquetas de muro señalan pares de líneas en la capa de pilares ({0}): {1} pares etiquetados contados como muros candidatos',
+    'Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Las etiquetas de muro señalan pares de líneas en la capa de vigas ({0}): {1} pares etiquetados se contaron como muros candidatos; las {2} vigas candidatas formadas por estos pares se retiraron de la lista de vigas',
+    'Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Etiqueta de muro {0}: sus dos dimensiones coinciden con un par de líneas de la capa de vigas; solo muro candidato geométrico, tipo estructural/cumplimiento normativo no verificados',
     " Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.":
         " La misma etiqueta de eje se repite en {0} lazos cerrados distintos del dibujo de origen.",
     " Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.":
@@ -422,6 +436,8 @@ ES = {
         "Análisis cancelado durante la lectura de los bloques de ejes de origen",
     "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.":
         "No se encontraron ejes de origen; los ejes se estimaron a partir de los centros de los pilares.",
+    'Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.':
+        'No se encontró ningún eje de origen; el dibujo parece un plano de arquitectura, así que no se estimó ningún eje a partir de sus candidatos inciertos.',
     "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.":
         "No se pudo asociar de forma fiable la etiqueta de eje de origen.",
     "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.":
@@ -938,4 +954,16 @@ ES = {
         "{1} de los {0} candidatos de elementos verticales se superponen en {2} grupos. Los candidatos representan como mínimo {3} y como máximo {0} elementos distintos; las líneas de recuento indican el número de candidatos.",
     "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
         "Para {0} pares de elementos verticales no se pudo decidir si se superponen en planta (elemento sin contorno verificado: {1}; tolerancia mayor que el elemento: {2}; profundidad no determinada: {3}). Estos pares no entran en el intervalo de recuento.",
+    'Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı':
+        'En la capa de pilares ({0}) se hallaron {1} pares de líneas abiertas con proporción de muro; se contaron como muros candidatos solo por geometría, sin leer etiquetas',
+    'Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Dos líneas de cara paralelas en la capa de pilares: su separación es un espesor de muro, su longitud común tiene proporción de muro y un extremo se apoya en un elemento vertical; sin etiqueta, solo muro candidato geométrico, tipo de estructura/cumplimiento no verificados',
+    'Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Dos líneas de cara paralelas en una capa de vigas dibujada con la pluma de los pilares: su separación es un espesor de muro, su longitud común tiene proporción de muro y un extremo se apoya en un elemento vertical; sin etiqueta, solo candidato a muro geométrico, tipo estructural/conformidad normativa no verificados',
+    'Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'La capa de vigas {0} está dibujada con la pluma de los contornos de pilares (color y grosor de línea) y la otra capa de vigas con una más fina: {1} pares de líneas con proporción de muro en esta capa se contaron como candidatos a muro sin leer etiquetas, y los {2} candidatos a viga que daban se quitaron de la lista de vigas',
+    'Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.':
+        'No se halló capa de pilar por nombre; la mayoría de los contornos cerrados de tamaño de sección están en la capa {0} ({1}/{2}). Esa capa se leyó como capa de pilares; no se usó ninguna etiqueta.',
+    'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
+        'No se halló capa de viga por nombre; la mayoría de las líneas que terminan en los pilares están en la capa {0} ({1}/{2}). Esa capa se leyó como capa de vigas; no se usó ninguna etiqueta.',
 }

@@ -122,6 +122,32 @@ def _tf(template, *args, dil=None):
 
 
 TR = {
+    "{0}. {1} · {2} columns":
+        "{0}. {1} · {2} kolon",
+    "untitled plan":
+        "başlıksız plan",
+    " · same title, {0} of {1} from the left":
+        " · aynı başlık, soldan {0}/{1}",
+    "Unlabeled":
+        "Etiketsiz",
+    "Candidate":
+        "Aday",
+    "Source geometry has not been classified as an axis":
+        "Kaynak geometri aks olarak sınıflandırılmadı",
+    "Inclined line not supported":
+        "Eğik çizgi desteklenmiyor",
+    "Inclined axis geometry not supported":
+        "Eğik aks geometrisi desteklenmiyor",
+    "Axis piece joined to a bubble; unresolved":
+        "Balona bağlı aks parçası; belirsiz",
+    "Header unit not supported":
+        "Başlık birimi desteklenmiyor",
+    "User calibration":
+        "Kullanıcı kalibrasyonu",
+    "Calibration: several consistent references":
+        "Kalibrasyon: birden çok tutarlı referans",
+    "Calibration: single reference":
+        "Kalibrasyon: tek referans",
     "Overlap of vertical outlines not decidable":
         "Düşey konturların örtüşmesi karara bağlanamadı",
     "Same vertical outline drawn more than once":
@@ -1054,6 +1080,8 @@ TR = {
         "Bunlar çizimden türetilmiş varsayımlardır; örtüşen gösterim yuvarlama aralıklarına ve ayrı kaynak handle'larına göre gruplanmıştır; tekrarlanan grafikler bağımsız kanıt değildir. ",
     "This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)":
         "Bu dosyada {0} kat planı var: Analiz araç çubuğundaki Plan listesinden birini seçin (tüm dosyayı tek plan olarak analiz etmek anlamsızdır)",
+    'This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed':
+        'Bu dosyada kat planının yanında başlıklı başka çizimler de var (kesit, detay, tablo): yalnız planın analiz edilmesi için Analiz araç çubuğundaki Plan listesinden onu seçin',
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Bu düşey geometri bir analiz adayıdır; fiziksel taşıyıcı türü çözülmedi.",
     "Topology evidence":
@@ -1523,4 +1551,14 @@ TR = {
         'Diskteki dosya analizden sonra değişti (analiz edilen SHA-256 {0}…, diskte: {1}). Bu sonuçlar dosyanın önceki sürümüne aittir; dışa aktarma kapatıldı. Çizimi yeniden açın ve analizi güncel dosyada çalıştırın.',
     'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
         'Sonuçlar dosyanın önceki sürümüne ait (analiz edilen SHA-256 {0}…); dışa aktarma kapatıldı.',
+    'shown':
+        'gösteriliyor',
+    'not resolved in viewport':
+        'görünümde çözülemedi',
+    ' · four source LINEs; closed WCS contour':
+        ' · dört kaynak LINE; kapalı WCS konturu',
+    'no approximate label or note':
+        'yakın etiket ya da not yok',
+    'source tag {0} #{1} · {2}':
+        'kaynak etiketi {0} #{1} · {2}',
 }

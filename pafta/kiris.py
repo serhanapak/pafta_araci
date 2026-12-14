@@ -236,6 +236,11 @@ class _KirisEtiketDeseni:
 
 
 _KZ_ETIKETI = _KirisEtiketDeseni()
+# Label with its section note, and the layer vote thresholds, shared with the
+# beam layer suggestion (pafta/kiris_etiket.py).
+from pafta.kiris_etiket import _KIRIS_ETIKETI as _KESITLI_KIRIS_ETIKETI  # noqa: E402
+from pafta.perde_etiket import _PERDE_ETIKETI as _KESITLI_PERDE_ETIKETI  # noqa: E402
+from pafta.kiris_etiket import MIN_OY as _ETIKET_KATMANI_MIN_OY, MIN_PAY as _ETIKET_KATMANI_MIN_PAY  # noqa: E402
 
 
 def _kesit_notu_birimi(text):
@@ -1187,10 +1192,19 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
         source_msp = None
 
     labels = []
+    layer_text_counts: dict[str, int] = {}
+    layer_beam_label_counts: dict[str, int] = {}
+    layer_wall_label_counts: dict[str, int] = {}
     if source_msp is not None:
         for entity in metin_sorgusu(source_msp):
             text = _etiket_metni(entity)
             match = _KZ_ETIKETI.search(text)
+            text_layer = str(entity.dxf.get("layer", ""))
+            layer_text_counts[text_layer] = layer_text_counts.get(text_layer, 0) + 1
+            if _KESITLI_KIRIS_ETIKETI.match(text or ""):
+                layer_beam_label_counts[text_layer] = layer_beam_label_counts.get(text_layer, 0) + 1
+            elif _KESITLI_PERDE_ETIKETI.match((text or "").upper()):
+                layer_wall_label_counts[text_layer] = layer_wall_label_counts.get(text_layer, 0) + 1
             if not match:
                 continue
             handle = str(entity.dxf.get("handle", ""))
@@ -1242,6 +1256,33 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                 "kesit_notu_onbasamak": _kesit_notu_onbasamak(text),
                 "modelspace": handle in model_handles,
             })
+
+    # Beam labels drawn on their own annotation layer (pen-layer drafting:
+    # edges on BEAM, labels on BEAM3). Such a layer counts as every selected
+    # beam layer's label layer only on its own content: at least MIN_OY texts
+    # of the form "K101 (25/60)", member tags with a section (beam tags plus
+    # wall tags such as "PB53 (25/255)", which share the layer on basement
+    # plans) making up at least MIN_PAY of all its texts,
+    # and no line work of its own (a layer with edges is a beam layer the
+    # caller selects or not). Every geometric condition below still applies.
+    selected_layers = set(katmanlar or ())
+    shared_label_layers = {
+        layer for layer, votes in layer_beam_label_counts.items()
+        if layer not in selected_layers
+        and votes >= _ETIKET_KATMANI_MIN_OY
+        and votes + layer_wall_label_counts.get(layer, 0) >= _ETIKET_KATMANI_MIN_PAY * layer_text_counts.get(layer, 0)
+    }
+    if shared_label_layers and source_msp is not None:
+        try:
+            for entity in source_msp.query("LINE LWPOLYLINE POLYLINE"):
+                shared_label_layers.discard(str(entity.dxf.get("layer", "")))
+                if not shared_label_layers:
+                    break
+        except (AttributeError, TypeError):
+            shared_label_layers = set()
+
+    def on_layers(label, layers):
+        return label["katman"] in layers or label["katman"] in shared_label_layers
 
     edges = {}
     # (candidate, label) edges whose anchor lies inside the strip and whose
@@ -1446,7 +1487,7 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
         unresolved_scope_labels = []
         for li, label in enumerate(labels):
             point, angle = label["koordinat"], label["aci"]
-            if label["katman"] not in layers:
+            if not on_layers(label, layers):
                 continue
             if label.get("etiket_ankraji_cozulemedi"):
                 unresolved_scope_labels.append(label)
@@ -1639,8 +1680,8 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                         ))
                     reasons.extend(failed)
             if not reasons:
-                scoped_labels = [label for label in labels if label["katman"] in layers and label.get("ankraj_bolge_icinde")]
-                unresolved = [label for label in labels if label["katman"] in layers and label.get("etiket_ankraji_cozulemedi")]
+                scoped_labels = [label for label in labels if on_layers(label, layers) and label.get("ankraj_bolge_icinde")]
+                unresolved = [label for label in labels if on_layers(label, layers) and label.get("etiket_ankraji_cozulemedi")]
                 if unresolved:
                     if not unresolved_scope_labels:
                         reasons.append(ret_record(
@@ -1660,14 +1701,14 @@ def _kaynak_etiket_eslesmeleri(candidates, source_doc, katmanlar, region=None,
                                   if not scoped_labels else
                                   _m("Aynı katman ve analiz bölgesinde KZ etiketi var; kaynak geometriyle ilişki koşulları doğrulanamadı.")),
                     ))
-            elif any(label["katman"] in layers and label.get("bolge_kapsami_dogrulandi") for label in labels):
+            elif any(on_layers(label, layers) and label.get("bolge_kapsami_dogrulandi") for label in labels):
                 # Summary code distinguishes present-but-unmatched labels from
                 # the true absence case; detailed geometric rejection codes
                 # above remain separate and identify only the nearest text.
                 reasons.append(ret_record(
                     "ETIKET_ESLESMEDI", candidate,
                     kaynak_modelspace_kz_etiket_sayisi=sum(
-                        label["katman"] in layers and label.get("bolge_kapsami_dogrulandi")
+                        on_layers(label, layers) and label.get("bolge_kapsami_dogrulandi")
                         for label in labels
                     ),
                     gerekce=_m("Seçili katman ve bölgede KZ etiketleri var, ancak hiçbir ilişki doğrulanmadı."),

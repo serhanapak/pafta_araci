@@ -508,8 +508,18 @@ class LayerBatch(QGraphicsItem):
 
 class AnalysisGraphic(QGraphicsPathItem):
     """Selectable overlay for geometry emitted by the existing analysis API."""
-    def __init__(self, path: QPainterPath, key: str, category: str, color: QColor, parent=None):
+    # Pick width in scene (raw drawing) units. 10 suits a drawing in cm
+    # (10 cm); the window passes the same physical width for other scales, so
+    # a paper-scale drawing in metres (a column is 0.01 units) does not get a
+    # 10-unit halo around every element (2026-12-14 audit: zoom-to-row 125 to
+    # 2 649 times too wide, click test 0/63).
+    DEFAULT_HIT_WIDTH = 10.0
+
+    def __init__(self, path: QPainterPath, key: str, category: str, color: QColor, parent=None,
+                 hit_width: float | None = None):
         super().__init__(path, parent)
+        self._hit_width = (float(hit_width) if hit_width is not None and math.isfinite(hit_width) and hit_width > 0
+                           else self.DEFAULT_HIT_WIDTH)
         self.key = key
         self.category = category
         self.setData(0, {"analysis_key": key, "category": category})
@@ -523,7 +533,8 @@ class AnalysisGraphic(QGraphicsPathItem):
     def _set_pen(self, selected: bool):
         pen = QPen(QColor("#ffffff") if selected else self._base_color,
                    3.0 if selected else 2.0,
-                   Qt.PenStyle.DashLine if self.category.endswith("uncertain") or self.category in {"estimated_axes", "low_evidence_axes"}
+                   Qt.PenStyle.DashDotLine if self.category in {"estimated_axes", "low_evidence_axes"}
+                   else Qt.PenStyle.DashLine if self.category.endswith("uncertain")
                    else Qt.PenStyle.SolidLine,
                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         pen.setCosmetic(True)
@@ -537,8 +548,18 @@ class AnalysisGraphic(QGraphicsPathItem):
     def shape(self):
         from PySide6.QtGui import QPainterPathStroker
         stroker = QPainterPathStroker()
-        stroker.setWidth(10.0)
-        return stroker.createStroke(self.path())
+        stroker.setWidth(self._hit_width)
+        path = self.path()
+        shape = stroker.createStroke(path)
+        # A closed contour (column, wall) is picked by its inside too: the
+        # outline alone left a 30 cm column a ring a few centimetres wide.
+        count = path.elementCount()
+        if count >= 4:
+            first, last = path.elementAt(0), path.elementAt(count - 1)
+            if first.x == last.x and first.y == last.y:
+                shape.setFillRule(Qt.FillRule.WindingFill)
+                shape.addPath(path)
+        return shape
 
 
 class CadView(QGraphicsView):
@@ -832,6 +853,21 @@ class CadView(QGraphicsView):
             return
         if event.button() == Qt.MouseButton.LeftButton and self.select_callback:
             self.select_callback(self.mapToScene(event.position().toPoint()))
+        if event.button() == Qt.MouseButton.LeftButton:
+            # Overlays lie on one another (an axis along a column face, a beam
+            # axis through a column). Qt would take the topmost; the smallest
+            # one under the pointer is the one that was aimed at.
+            under = [item for item in self.items(event.position().toPoint())
+                     if isinstance(item, AnalysisGraphic) and item.isVisible()]
+            if under:
+                def size(item):
+                    box = item.path().boundingRect()
+                    return box.width() ** 2 + box.height() ** 2
+                target = min(under, key=size)
+                self.scene().clearSelection()
+                target.setSelected(True)
+                event.accept()
+                return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):

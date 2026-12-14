@@ -6,6 +6,20 @@ by a native-speaking engineer.
 """
 
 DE = {
+    'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
+        'Kein Achsenlayer über den Namen gefunden; die Linien, die von beschrifteten Achsblasen ausgehen, verweisen auf Layer {0} ({1} Blasen). Dieser Layer wurde als Achsenlayer gelesen.',
+    'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':
+        'Die analysierte Zeichnung enthält Raumnamen ({0}) zusammen mit Beschriftungen tragender Bauteile: Architektur- und Tragwerkszeichnung können sich überlagern. Die Bauteilklassen wurden nicht geändert; vergleichen Sie die Kandidaten mit der Quellzeichnung.',
+    'Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Kontext Architekturgrundriss: Die Zeichnung enthält Raumnamen, keinen Titel eines Tragwerksplans und keine Bauteilbeschriftung der Quelle; nicht als tragendes Bauteil bestätigt',
+    'Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.':
+        'Die analysierte Zeichnung sieht wie ein Architekturgrundriss aus (Raumnamen: {0}; kein Titel eines Tragwerksplans und keine Bauteilbeschriftung). Die gefundenen {1} vertikalen Geometrien und {2} Balkengeometrien bleiben unsichere Kandidaten; keine wurde als tragendes Bauteil gezählt. Wählen Sie den Schalplan als Analysebereich.',
+    'Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı':
+        'Wandbeschriftungen zeigen auf Linienpaare im Stützenlayer ({0}): {1} beschriftete Paare als Wandkandidaten gezählt',
+    'Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Wandbeschriftungen verweisen auf Linienpaare im Balkenlayer ({0}): {1} beschriftete Paare wurden als Wandkandidaten gezählt; die {2} aus diesen Paaren gebildeten Balkenkandidaten wurden aus der Balkenliste entfernt',
+    'Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Wandbeschriftung {0}: beide Abmessungen stimmen mit einem Linienpaar im Balkenlayer überein; nur geometrischer Wandkandidat, Tragwerkstyp/Normkonformität nicht geprüft',
     " Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.":
         " Dieselbe Achsbeschriftung wiederholt sich in {0} getrennten geschlossenen Schleifen der Quellzeichnung.",
     " Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.":
@@ -422,6 +436,8 @@ DE = {
         "Analyse beim Lesen der Quell-Achsblöcke abgebrochen",
     "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.":
         "Keine Quell-Achslinien gefunden; Achslinien wurden aus den Stützenmittelpunkten geschätzt.",
+    'Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.':
+        'Keine Quellachse gefunden; die Zeichnung sieht wie ein Architekturgrundriss aus, daher wurden aus ihren unsicheren Kandidaten keine Achsen geschätzt.',
     "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.":
         "Die Quell-Achsbeschriftung konnte nicht zuverlässig zugeordnet werden.",
     "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.":
@@ -938,4 +954,16 @@ DE = {
         "{1} der {0} Kandidaten für vertikale Bauteile überlappen sich in {2} Gruppen. Die Kandidaten stehen für mindestens {3} und höchstens {0} getrennte Bauteile; die Zählzeilen geben die Anzahl der Kandidaten an.",
     "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
         "Für {0} Paare vertikaler Bauteile konnte nicht entschieden werden, ob sie sich im Grundriss überlappen (Bauteil ohne geprüften Umriss: {1}; Toleranz größer als das Bauteil: {2}; Tiefe nicht bestimmt: {3}). Diese Paare gehen nicht in das Zählintervall ein.",
+    'Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı':
+        'Auf dem Stützen-Layer ({0}) wurden {1} offene Linienpaare im Wandverhältnis gefunden; sie wurden allein nach der Geometrie, ohne Beschriftung, als Wandkandidaten gezählt',
+    'Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Zwei parallele Kantenlinien auf dem Stützen-Layer: Abstand in Wanddicke, gemeinsame Länge im Wandverhältnis, ein Ende steht an einem vertikalen Bauteil; ohne Beschriftung, nur geometrischer Wandkandidat, Bauwerksart/Normkonformität nicht geprüft',
+    'Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Zwei parallele Kantenlinien auf einem Balken-Layer mit dem Stift der Stützen: Abstand in Wanddicke, gemeinsame Länge im Wandverhältnis, ein Ende steht an einem vertikalen Bauteil; ohne Beschriftung, nur geometrischer Wandkandidat, Tragwerksart/Normkonformität nicht geprüft',
+    'Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Balken-Layer {0} ist mit dem Stift der Stützenumrisse (Farbe und Linienstärke) gezeichnet, der andere Balken-Layer mit einem dünneren: {1} Linienpaare im Wandverhältnis auf diesem Layer wurden ohne Beschriftung als Wandkandidaten gezählt, die {2} daraus entstandenen Balkenkandidaten wurden aus der Balkenliste entfernt',
+    'Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.':
+        'Kein Stützen-Layer nach Namen gefunden; die meisten geschlossenen Konturen in Querschnittsgröße liegen auf Layer {0} ({1}/{2}). Dieser Layer wurde als Stützen-Layer gelesen; keine Beschriftung wurde verwendet.',
+    'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
+        'Kein Balken-Layer nach Namen gefunden; die meisten an den Stützen endenden Linien liegen auf Layer {0} ({1}/{2}). Dieser Layer wurde als Balken-Layer gelesen; keine Beschriftung wurde verwendet.',
 }

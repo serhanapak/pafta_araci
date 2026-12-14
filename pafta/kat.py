@@ -844,6 +844,98 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
     return matches
 
 
+_YAPISAL_ETIKET_DURUMLARI = frozenset({
+    "YEREL_ETIKET_VE_TASIYICI_BAGLANTI", "PLAN_ETIKETI_VE_DETAY_BAGLAMI", "PERDE_ETIKETI_IKI_OLCUSUYLE_ESLESTI"})
+
+
+def _kirisleri_perde_seritlerinden_ayir(kiris_sonuc, seritler, tol) -> int:
+    """Drop beam candidates lying in a tagged wall strip on the shared beam layer.
+
+    A candidate goes when its two source faces are the strip's face pair, or
+    when its axis runs along the strip (parallel) with its midpoint inside the
+    strip. Returns the number of candidates removed.
+    """
+    tol = max(float(tol or 0.0), 0.0)
+
+    def icinde(p, q, serit):
+        (ax, ay), (bx, by) = serit.eksen
+        L = math.hypot(bx - ax, by - ay)
+        if L <= 0:
+            return False
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        d = math.hypot(dx, dy)
+        if d <= 0 or abs((dx * ux + dy * uy) / d) < 0.999:
+            return False
+        mx, my = (p[0] + q[0]) / 2 - ax, (p[1] + q[1]) / 2 - ay
+        s = mx * ux + my * uy
+        o = mx * -uy + my * ux
+        return -tol <= s <= L + tol and abs(o) <= serit.kalinlik / 2 + tol
+
+    tutamaklar = [set(s.handles) for s in seritler]
+
+    def perdede(aday):
+        hs = {str(h) for h in (aday.get("analiz_handle") or [])}
+        if len(hs) >= 2 and any(hs <= t for t in tutamaklar):
+            return True
+        g = aday.get("geometri") or []
+        return len(g) == 2 and any(icinde(g[0], g[1], s) for s in seritler)
+
+    once = len(kiris_sonuc.guvenilir_adaylar) + len(kiris_sonuc.belirsiz_adaylar)
+    kiris_sonuc.guvenilir_adaylar = [a for a in kiris_sonuc.guvenilir_adaylar if not perdede(a)]
+    kiris_sonuc.belirsiz_adaylar = [a for a in kiris_sonuc.belirsiz_adaylar if not perdede(a)]
+    kiris_sonuc.nihai_kirisler = [(p, q) for p, q in kiris_sonuc.nihai_kirisler
+                                  if not any(icinde(p, q, s) for s in seritler)]
+    return once - len(kiris_sonuc.guvenilir_adaylar) - len(kiris_sonuc.belirsiz_adaylar)
+
+
+def _etiketli_seritten_perdeler(seritler, kalem=False):
+    """PerdeBilgi for each tagged wall strip (measured rectangle between its two faces)."""
+    from pafta.perde import PerdeBilgi
+    out = []
+    for s in seritler:
+        xs = [p[0] for p in s.koseler]
+        ys = [p[1] for p in s.koseler]
+        kisa, uzun = sorted((s.kalinlik, s.uzunluk))
+        sinif = perde_orani_sinifla(kisa, uzun)
+        iliski = tuple({"cocuk_handle": h, "ebeveyn_insert_handle": "", "insert_zinciri": (),
+                        "yerlesim_kimligi": "", "entity_turu": "LINE", "temsil": "LINE_LOOP"} for h in s.handles)
+        out.append(PerdeBilgi(
+            merkez=((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2), uzunluk=uzun, kalinlik=kisa,
+            oran=uzun / kisa if kisa > 0 else 0.0, eksen=s.eksen,
+            tur="ETIKETLI_CIZGI_CIFTI" if s.etiket else "ACIK_CIZGI_CIFTI",
+            handle=s.handles[0], katman=s.katman, kaynak_handle=s.handles[0],
+            geometri_dogrulandi=True, geometri_noktalari=tuple(s.koseler),
+            kutu=(min(xs), min(ys), max(xs), max(ys)), alan=kisa * uzun,
+            sinif=sinif or "BELIRSIZ",
+            sinif_gerekcesi=(_mf("Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı", s.etiket)
+                             if s.etiket else
+                             _m("Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı")
+                             if kalem else
+                             _m("Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı")),
+            kaynak_iliskileri=iliski))
+    return out
+
+
+def _etiketli_serit_semantigi(verticals, seritler, kaynak_eslemesi):
+    """The wall tag that measured a strip is that wall's source tag."""
+    by_handle = {s.handles[0]: s for s in seritler if s.etiket}
+    for item in verticals:
+        serit = by_handle.get(str(item.get("analiz_handle") or ""))
+        if serit is None or item.get("kaynak_semantik_kaniti") or str(item.get("katman")) != serit.katman:
+            continue
+        item["kaynak_semantik_kaniti"] = {
+            "durum": "PERDE_ETIKETI_IKI_OLCUSUYLE_ESLESTI",
+            "etiket": serit.etiket,
+            "etiket_handle": str(kaynak_eslemesi.get(serit.etiket_handle) or serit.etiket_handle),
+            "etiket_katmani": serit.etiket_katmani,
+            "etiket_konum_wcs": list(serit.etiket_konumu),
+            "eslesme_turu": "PERDE_ETIKETI_KALINLIK_VE_BOY",
+            "detay_basliklari": [],
+            "physical_type_verified": False,
+        }
+
+
 def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
                        source_doc=None, analiz_bolgesi=None, olcek_modeli=None,
                        fiziksel_olcek_guvenli=True, kiris_adaylari=None,
@@ -1522,6 +1614,38 @@ class KatPaftasi:
         self.kolon_katmanlari = self.katman_sonucu.katmanlar.get("KOLON", []) or ["KOLON"]
         self.kiris_katmanlari = self.katman_sonucu.katmanlar.get("KIRIS", []) or ["KIRIS"]
         self.aks_katmanlari = self.katman_sonucu.katmanlar.get("AKS", []) or ["AKS"]
+        # No axis layer by name or choice: the labelled axis balloons name it.
+        self.aks_katmani_onerisi = None
+        adla_aks = list(self.katman_sonucu.katmanlar.get("AKS") or [])
+        # An axis layer found by name but empty in the analysed region (G06,
+        # G12, G15, P038: "AXIS2" has nothing there, the axes are on a layer the
+        # name rules do not know) does not rule out the balloon vote.
+        if adla_aks and "AKS" not in self.secimler and self.analiz_bolgesi is not None:
+            try:
+                bx0, by0, bx1, by1 = self.analiz_bolgesi
+                adlar = {str(k).casefold() for k in adla_aks}
+                kaynak_msp = (self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc).modelspace()
+                bos = not any(
+                    bx0 <= p.x <= bx1 and by0 <= p.y <= by1
+                    for e in kaynak_msp.query("LINE") if str(e.dxf.layer).casefold() in adlar
+                    for p in (e.dxf.start, e.dxf.end))
+            except Exception:  # noqa: BLE001 - an unreadable region keeps the named layers
+                bos = False
+            if bos:
+                adla_aks = []
+        if not adla_aks and "AKS" not in self.secimler:
+            try:
+                from pafta.aks_etiket import aks_katmani_onerisi
+                oneri = aks_katmani_onerisi(
+                    self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc,
+                    haric=(self.katman_sonucu.katmanlar.get("KOLON", []) + self.katman_sonucu.katmanlar.get("KIRIS", [])
+                           + self.katman_sonucu.katmanlar.get("PERDE", [])))
+            except Exception:  # noqa: BLE001 - a suggestion must never stop the analysis
+                oneri = None
+            if oneri is not None and oneri.durum == "ONERI":
+                self.aks_katmani_onerisi = oneri
+                self.aks_katmanlari = list(dict.fromkeys(
+                    list(self.katman_sonucu.katmanlar.get("AKS") or []) + [oneri.katman]))
         self.perde_katmanlari = self.katman_sonucu.katmanlar.get("PERDE", [])
 
         if self.kalibrasyon_sonucu is not None:
@@ -1674,6 +1798,65 @@ class KatPaftasi:
             return None
         return {"baslik_kaniti": ipucu.get("ornek_basliklar", []),
                 "kolon_kumesi_plan_bolgesi": 0}
+
+    def _mimari_plan_denetimi(self, rapor):
+        """Drawing kind of the analysed region: architectural floor plan or not.
+
+        2026-12-14 audit (KN-3): ten architectural plans gave 362 verticals
+        and 298 "reliable" beams. Three independent observations, all needed:
+        the region's texts name at least three different rooms; no text in or
+        under it is a structural plan title; and the analysis tied no beam and
+        no vertical element to a member label of the source drawing. Then
+        every candidate becomes uncertain: the outlines are kept and shown,
+        nothing is hidden. A plan with room names and member labels is a mixed
+        drawing: reported, classes unchanged.
+        """
+        try:
+            from pafta.plan_bolge import MIMARI_EN_AZ_MAHAL, mimari_plan_metin_kaniti
+            kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
+            metin = mimari_plan_metin_kaniti(kaynak.modelspace(), self.analiz_bolgesi)
+        except Exception:  # noqa: BLE001 - evidence that cannot be read changes nothing
+            return
+        etiketli_kiris = sum(
+            1 for a in rapor.kiris_adaylari
+            if (a.get("kanitlar") or {}).get("kaynak_etiket", {}).get("durum") == "KAYNAKTA_ESLESTI")
+        # A tag that only stands near an outline does not count: on an
+        # architectural plan those are door and window codes ("P7 80/150").
+        etiketli_dikey = sum(1 for e in rapor.dikey_elemanlar
+                             if (e.get("kaynak_semantik_kaniti") or {}).get("durum") in _YAPISAL_ETIKET_DURUMLARI)
+        kanit = {**metin, "kaynak_etiketli_kiris": etiketli_kiris, "kaynak_etiketli_dikey": etiketli_dikey,
+                 "kiris_adayi": len(rapor.kiris_adaylari), "dikey_eleman": len(rapor.dikey_elemanlar)}
+        mahal = len(metin["mahal_adlari"]) >= MIMARI_EN_AZ_MAHAL
+        if not mahal:
+            kanit["durum"] = "MIMARI_KANITI_YOK"
+        elif metin["yapisal_baslik"] or etiketli_kiris or etiketli_dikey:
+            kanit["durum"] = "KARISIK"
+        else:
+            kanit["durum"] = "MIMARI_PLAN"
+        if kanit["durum"] == "KARISIK":
+            rapor.bulgular.append(Bulgu(
+                "CIZIM_TURU_KARISIK", "UYARI",
+                _mf("Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.",
+                    ", ".join(metin["mahal_adlari"])), detay=kanit))
+            return
+        if kanit["durum"] != "MIMARI_PLAN" or not (rapor.kiris_adaylari or rapor.dikey_elemanlar):
+            return
+        gerekce = _m("Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı")
+        for e in rapor.dikey_elemanlar:
+            e["mimari_baglam_oncesi_sinif"] = e.get("sinif")
+            e["sinif"] = "BELIRSIZ"
+            e["gerekce"] = gerekce
+        for a in rapor.kiris_adaylari:
+            if a.get("guven") == "GEOMETRIK":
+                a["guven"] = "BELIRSIZ"
+                a["siniflandirma_belirsizlik_gerekcesi"] = gerekce
+        rapor.belirsiz_kiris_sayisi = len(rapor.kiris_adaylari)
+        rapor.guvenilir_kiris_sayisi = 0
+        rapor.bulgular.append(Bulgu(
+            "KAPSAM_MIMARI_PLAN", "UYARI",
+            _mf("Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.",
+                ", ".join(metin["mahal_adlari"]), len(rapor.dikey_elemanlar), len(rapor.kiris_adaylari)),
+            detay=kanit))
 
     def _pafta_turu_ipucu(self):
         try:
@@ -2435,6 +2618,38 @@ class KatPaftasi:
             if b.kod != "BLOK_SIFIR_OLCEK":
                 rapor.bulgular.append(b)
 
+        # No column/beam layer by name or choice: the geometry names them
+        # (pafta/katman_geometri.py). Labels are not needed for this.
+        if (not self.katman_sonucu.katmanlar.get("KOLON") and "KOLON" not in self.secimler
+                and getattr(self.ayar, "olcek_modeli", None) and not getattr(self, "_katman_geometri_denendi", False)):
+            self._katman_geometri_denendi = True
+            from pafta.katman_geometri import kiris_katmani_geometriden, kolon_katmani_geometriden
+            taninan = [k for rol, ks in self.katman_sonucu.katmanlar.items() if rol != "KOLON" for k in ks]
+            # The axis layer (by name or read from the axis balloons) is never a column or beam layer.
+            aks_adlari = list(self.aks_katmanlari)
+            kolon_oyu = kolon_katmani_geometriden(self.doc, self.msp, self.ayar, haric=taninan,
+                                                  iptal_kontrol=self.iptal_kontrol, aks_katmanlari=aks_adlari)
+            if kolon_oyu is not None:
+                self.kolon_katmanlari = list(kolon_oyu[0])
+                self.katman_sonucu.katmanlar["KOLON"] = list(kolon_oyu[0])
+                rapor.bulgular[:] = [f for f in rapor.bulgular if f.kod != "KOLON_KATMANI_BULUNAMADI"]
+                rapor.bulgular.append(Bulgu(
+                    "KOLON_KATMANI_GEOMETRIDEN", "BILGI",
+                    _mf("Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.",
+                        ", ".join(kolon_oyu[0]), kolon_oyu[1], kolon_oyu[2])))
+                if not self.katman_sonucu.katmanlar.get("KIRIS") and "KIRIS" not in self.secimler:
+                    kiris_oyu = kiris_katmani_geometriden(
+                        self.msp, kolon_oyu[3], self.ayar,
+                        haric=taninan + aks_adlari + list(kolon_oyu[0]))
+                    if kiris_oyu is not None:
+                        self.kiris_katmanlari = list(kiris_oyu[0])
+                        self.katman_sonucu.katmanlar["KIRIS"] = list(kiris_oyu[0])
+                        rapor.bulgular[:] = [f for f in rapor.bulgular if f.kod != "KIRIS_KATMANI_BULUNAMADI"]
+                        rapor.bulgular.append(Bulgu(
+                            "KIRIS_KATMANI_GEOMETRIDEN", "BILGI",
+                            _mf("Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.",
+                                ", ".join(kiris_oyu[0]), kiris_oyu[1], kiris_oyu[2])))
+
         # 1. Kolonları işle
         self._ilerle("kolon")
         kolon_sonuc = kolonlari_isle(
@@ -2456,6 +2671,80 @@ class KatPaftasi:
         rapor.bulgular.extend(kolon_sonuc.bulgular)
         self._iptal_kontrol_et()
 
+        # 2a. Wall tags before beams. No wall layer by name or choice: the
+        # author's wall tags name it (PB33 (30/260) beside a 30 cm face pair
+        # 260 cm long; §39). When the tags vote for a beam layer instead, the
+        # walls share the beam layer: each tag's face pair is a wall strip, not
+        # a beam (2026-12-14 audit: G01 PD01-PD24 and G02 PB60-PB87 on BEAM4).
+        perde_oneri = None
+        ortak_perde_seritleri = []
+        perde_kolon_katmaninda = False
+        if "PERDE" not in self.secimler and getattr(self.ayar, "olcek_modeli", None):
+            from pafta.perde_etiket import etiketli_perde_seritleri, perde_katmani_onerisi
+            cm_per_birim = 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm
+            if not self.perde_katmanlari:
+                perde_oneri = perde_katmani_onerisi(
+                    self.doc, cm_per_birim,
+                    haric=list(self.kolon_katmanlari) + list(self.kiris_katmanlari))
+            # A wall layer found by name (P018: "WALL") does not rule out tagged
+            # walls drawn on the beam layer.
+            if (perde_oneri is None or perde_oneri.durum != "ONERI") and self.kiris_katmanlari:
+                ortak_oneri = perde_katmani_onerisi(self.doc, cm_per_birim, haric=list(self.kolon_katmanlari))
+                kiris_adlari = {str(k).casefold() for k in self.kiris_katmanlari}
+                if ortak_oneri.durum == "ONERI" and str(ortak_oneri.katman).casefold() in kiris_adlari:
+                    ortak_perde_seritleri = etiketli_perde_seritleri(self.doc, cm_per_birim, [ortak_oneri.katman])
+                    rapor.perde_ortak_kiris_katmani = {**ortak_oneri.ozet(), "serit_adedi": len(ortak_perde_seritleri)}
+            # Tagged walls drawn as open face pairs on the column layer (P039:
+            # "PB53 (25/255)" beside two COLUMN lines): the column stage reads
+            # closed outlines only, so these walls were missing altogether.
+            # Same vote, same pairing; a strip inside a measured outline is
+            # dropped below.
+            if (not ortak_perde_seritleri and (perde_oneri is None or perde_oneri.durum != "ONERI")
+                    and self.kolon_katmanlari):
+                tum_oneri = perde_katmani_onerisi(self.doc, cm_per_birim, haric=[])
+                kolon_adlari = {str(k).casefold() for k in self.kolon_katmanlari}
+                if tum_oneri.durum == "ONERI" and str(tum_oneri.katman).casefold() in kolon_adlari:
+                    ortak_perde_seritleri = etiketli_perde_seritleri(self.doc, cm_per_birim, [tum_oneri.katman])
+                    perde_kolon_katmaninda = True
+                    rapor.perde_ortak_kiris_katmani = {**tum_oneri.ozet(), "serit_adedi": len(ortak_perde_seritleri),
+                                                       "katman_rolu": "KOLON"}
+
+        # Open face pairs on the column layer are walls by their geometry
+        # alone (pafta/perde_serit.py); a tag, when read, only names them.
+        etiketsiz_perde_seritleri = []
+        if ("PERDE" not in self.secimler and getattr(self.ayar, "olcek_modeli", None)
+                and self.kolon_katmanlari and (not ortak_perde_seritleri or perde_kolon_katmaninda)):
+            from pafta.perde_serit import acik_perde_seritleri
+            etiketli_ciftler = {tuple(sorted(s.handles)) for s in ortak_perde_seritleri}
+            etiketsiz_perde_seritleri = [
+                s for s in acik_perde_seritleri(
+                    self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, self.kolon_katmanlari,
+                    [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
+                if tuple(sorted(s.handles)) not in etiketli_ciftler]
+            if etiketsiz_perde_seritleri:
+                rapor.bulgular.append(Bulgu(
+                    "PERDE_KOLON_KATMANINDA_CIZGI_CIFTI", "BILGI",
+                    _mf("Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı",
+                        etiketsiz_perde_seritleri[0].katman, len(etiketsiz_perde_seritleri))))
+
+        # Walls on a beam-role layer drawn with the column pen (pafta/perde_serit.py:
+        # kesit_kalemli_kiris_katmanlari). Only the geometric wall rule decides
+        # which face pairs of that layer are walls; the pen only says that the
+        # layer holds cut elements, not beams.
+        kalem_perde_seritleri = []
+        if ("PERDE" not in self.secimler and getattr(self.ayar, "olcek_modeli", None)
+                and len(self.kiris_katmanlari) >= 2):
+            from pafta.perde_serit import acik_perde_seritleri, kesit_kalemli_kiris_katmanlari
+            kolon_kat = sorted({k.katman for k in kolon_sonuc.kolonlar if getattr(k, "katman", "")})
+            kalemli = kesit_kalemli_kiris_katmanlari(self.doc, self.kiris_katmanlari, kolon_kat)
+            if kalemli:
+                bilinen = {tuple(sorted(s.handles)) for s in ortak_perde_seritleri}
+                kalem_perde_seritleri = [
+                    s for s in acik_perde_seritleri(
+                        self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, kalemli,
+                        [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
+                    if tuple(sorted(s.handles)) not in bilinen]
+
         # 2. Kirişleri işle
         self._ilerle("kiris")
         kiris_sonuc = kirisleri_isle(
@@ -2474,6 +2763,24 @@ class KatPaftasi:
             aks_katmanlari=self.aks_katmanlari,
             tasiyici_handle_eslemesi=getattr(self.doc, "_bolge_kaynak_handle", {}),
         )
+        if ortak_perde_seritleri:
+            ayrilan = _kirisleri_perde_seritlerinden_ayir(kiris_sonuc, ortak_perde_seritleri, self.ayar.tol_uc)
+            if perde_kolon_katmaninda:
+                rapor.bulgular.append(Bulgu(
+                    "PERDE_KOLON_KATMANINDA_ETIKETLI", "BILGI",
+                    _mf("Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı",
+                        ortak_perde_seritleri[0].katman, len(ortak_perde_seritleri))))
+            else:
+                rapor.bulgular.append(Bulgu(
+                    "PERDE_KIRIS_KATMANINDA_ETIKETLI", "BILGI",
+                    _mf("Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı",
+                        ortak_perde_seritleri[0].katman, len(ortak_perde_seritleri), ayrilan)))
+        if kalem_perde_seritleri:
+            ayrilan = _kirisleri_perde_seritlerinden_ayir(kiris_sonuc, kalem_perde_seritleri, self.ayar.tol_uc)
+            rapor.bulgular.append(Bulgu(
+                "PERDE_KIRIS_KATMANINDA_KESIT_KALEMI", "BILGI",
+                _mf("Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı",
+                    kalem_perde_seritleri[0].katman, len(kalem_perde_seritleri), ayrilan)))
         rapor.kiris_sayisi = len(kiris_sonuc.nihai_kirisler)
         rapor.guvenilir_kiris_sayisi = len(kiris_sonuc.guvenilir_adaylar)
         rapor.belirsiz_kiris_sayisi = len(kiris_sonuc.belirsiz_adaylar)
@@ -2515,11 +2822,7 @@ class KatPaftasi:
         self._ilerle("perde")
         # No wall layer by name or choice: let the author's wall tags name it
         # (PB33 (30/260) beside a 30 cm face pair 260 cm long; §39).
-        if not self.perde_katmanlari and "PERDE" not in self.secimler and getattr(self.ayar, "olcek_modeli", None):
-            from pafta.perde_etiket import perde_katmani_onerisi
-            perde_oneri = perde_katmani_onerisi(
-                self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm,
-                haric=list(self.kolon_katmanlari) + list(self.kiris_katmanlari))
+        if perde_oneri is not None:
             rapor.perde_katmani_onerisi = perde_oneri.ozet()
             if perde_oneri.durum == "ONERI":
                 self.perde_katmanlari = [perde_oneri.katman]
@@ -2534,6 +2837,14 @@ class KatPaftasi:
             fiziksel_on_kontrol_gerekcesi=rapor.fiziksel_on_kontrol_gerekcesi,
             iptal_kontrol=self.iptal_kontrol,
         )
+        if ortak_perde_seritleri or etiketsiz_perde_seritleri or kalem_perde_seritleri:
+            # A strip whose centre already lies in a measured column/wall outline is that element.
+            mevcut = [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)]
+            mevcut += [w.kutu for w in perde_sonuc.perdeler if w.geometri_dogrulandi and w.kutu]
+            perde_sonuc.perdeler.extend(
+                w for w in (_etiketli_seritten_perdeler(ortak_perde_seritleri + etiketsiz_perde_seritleri)
+                            + _etiketli_seritten_perdeler(kalem_perde_seritleri, kalem=True))
+                if not any(k[0] <= w.merkez[0] <= k[2] and k[1] <= w.merkez[1] <= k[3] for k in mevcut))
         # LINE observations describe possible wall boundaries, not separate
         # wall elements. Keep them in the detailed result while excluding
         # them from the legacy geometric-candidate counter.
@@ -2570,10 +2881,14 @@ class KatPaftasi:
         self._ortusme_denetimi(rapor, dikey_geometrileri)
         self._iptal_kontrol_et()
         _perde_semantigini_dikeylere_aktar(rapor.dikey_elemanlar, rapor.geometrik_perde_adaylari)
+        if ortak_perde_seritleri:
+            _etiketli_serit_semantigi(rapor.dikey_elemanlar, ortak_perde_seritleri,
+                                      getattr(self.doc, "_bolge_kaynak_handle", {}))
         rapor.dikey_cizim_profili = link_hatch_and_carrier_evidence(
             self.kaynak_doc, rapor.dikey_elemanlar, rapor.geometrik_perde_adaylari,
             rapor.kiris_adaylari, self.secimler,
         )
+        self._mimari_plan_denetimi(rapor)
         rapor.tekil_dikey_geometri_adedi = len(rapor.dikey_elemanlar)
         rapor.dikey_sinif_sayilari = {name:sum(e['sinif']==name for e in rapor.dikey_elemanlar) for name in ('KOLON','PERDE_ADAYI','SINIRDA_BELIRSIZ','BELIRSIZ')}
         for e in rapor.dikey_elemanlar:
@@ -2713,6 +3028,13 @@ class KatPaftasi:
 
         aks_doc = self.kaynak_doc if (self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi) else self.doc
         axis_context_region = _aks_baglam_bolgesi(self.analiz_bolgesi, kolon_sonuc.kolonlar)
+        if getattr(self, "aks_katmani_onerisi", None) is not None:
+            rapor.bulgular[:] = [f for f in rapor.bulgular if f.kod != "AKS_KATMANI_BULUNAMADI"]
+            rapor.bulgular.append(Bulgu(
+                "AKS_KATMANI_BALONLARDAN", "BILGI",
+                _mf("Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.",
+                    self.aks_katmani_onerisi.katman, self.aks_katmani_onerisi.oy),
+                detay=self.aks_katmani_onerisi.ozet()))
         kaynak_aks_sonuc = kaynak_akslari_oku(
             aks_doc, aks_doc.modelspace(), self.aks_katmanlari, self.ayar,
             bolge=self.analiz_bolgesi, iptal_kontrol=self.iptal_kontrol,
@@ -2793,16 +3115,23 @@ class KatPaftasi:
                 bulgu_handlelarini_kaynaga_cevir(rapor.bulgular, self.doc)
                 self.son_rapor = rapor
                 return rapor
+            # An architectural plan (KAPSAM_MIMARI_PLAN): its outlines are
+            # uncertain candidates, not columns; no axis is estimated from them.
+            mimari_plan = any(getattr(b, "kod", "") == "KAPSAM_MIMARI_PLAN" for b in rapor.bulgular)
             aks_sonuc = akslari_isle(
                 self.doc, self.msp, kolon_sonuc.merkezler, self.ayar,
-                duzelt=tahmini_aks_uret, aks_katman="AKS_TAHMIN",
+                duzelt=tahmini_aks_uret and not mimari_plan, aks_katman="AKS_TAHMIN",
                 kolonlar=kolon_sonuc.kolonlar,
                 kiris_adaylari=getattr(rapor, "kiris_adaylari", []),
                 kaynak_aks_adaylari=(kaynak_aks_sonuc.kaynak_aks_adaylari if kaynak_aks_sonuc else []),
                 boyut_nesneleri=_bolge_boyut_nesneleri(aks_doc, self.analiz_bolgesi),
                 iptal_kontrol=self.iptal_kontrol,
             )
-            aks_sonuc.bulgular.append(Bulgu("AKS_TAHMIN", "BILGI", _m("Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.")))
+            if mimari_plan:
+                aks_sonuc.tahmini_akslar = []
+                aks_sonuc.bulgular.append(Bulgu("AKS_TAHMIN_MIMARI_PLAN", "BILGI", _m("Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.")))
+            else:
+                aks_sonuc.bulgular.append(Bulgu("AKS_TAHMIN", "BILGI", _m("Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.")))
             if kaynak_aks_sonuc is not None:
                 aks_sonuc.kaynak_aks_adaylari = kaynak_aks_sonuc.kaynak_aks_adaylari
                 aks_sonuc.bulgular.extend(kaynak_aks_sonuc.bulgular)

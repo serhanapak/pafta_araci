@@ -6,6 +6,20 @@ by a native-speaking engineer.
 """
 
 FR = {
+    'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
+        "Aucun calque d'axes trouvé par son nom ; les lignes partant des bulles d'axe étiquetées désignent le calque {0} ({1} bulles). Ce calque a été lu comme calque des axes.",
+    'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':
+        "Le dessin analysé contient des noms de pièces ({0}) et des étiquettes d'éléments porteurs : un dessin d'architecture et un dessin de structure peuvent se superposer. Les classes des éléments n'ont pas été modifiées ; comparez les candidats au dessin source.",
+    'Mimari plan bağlamı: çizimde mahal adları var, statik plan başlığı ve kaynak eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        "Contexte de plan d'architecture : le dessin comporte des noms de pièces, aucun titre de plan de structure et aucune étiquette d'élément de la source ; non confirmé comme élément porteur",
+    'Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.':
+        "Le dessin analysé ressemble à un plan d'architecture (noms de pièces : {0} ; aucun titre de plan de structure ni étiquette d'élément). Les {1} géométries verticales et {2} géométries de poutre trouvées restent des candidats incertains ; aucune n'a été comptée comme élément porteur. Sélectionnez le plan de coffrage comme zone d'analyse.",
+    'Perde etiketleri kolon katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı':
+        'Les étiquettes de voile désignent des paires de lignes sur le calque des poteaux ({0}) : {1} paires étiquetées comptées comme voiles candidats',
+    'Perde etiketleri kiriş katmanındaki çizgi çiftlerini gösteriyor ({0}): {1} etiketli çift perde adayı sayıldı, bu çiftlerden çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        'Les étiquettes de voile désignent des paires de lignes du calque des poutres ({0}) : {1} paires étiquetées ont été comptées comme voiles candidats ; les {2} poutres candidates issues de ces paires ont été retirées de la liste des poutres',
+    'Perde etiketi {0}: iki ölçüsü kiriş katmanındaki bir çizgi çiftiyle eşleşti; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        'Étiquette de voile {0} : ses deux dimensions correspondent à une paire de lignes du calque des poutres ; voile candidat géométrique uniquement, type structurel/conformité réglementaire non vérifiés',
     " Aynı aks etiketi kaynak çizimde {0} ayrı kapalı çevrimde tekrar ediyor.":
         " La même étiquette d'axe se répète dans {0} boucles fermées distinctes du dessin source.",
     " Ayrıca paftanın başlıkları bunun bir kat kalıp planı değil, detay/tablo/aplikasyon paftası olduğunu gösteriyor (ör. '{0}'); SCA kat kalıp planlarını analiz eder.":
@@ -422,6 +436,8 @@ FR = {
         "Analyse annulée pendant la lecture des blocs d'axes source",
     "Kaynak aks bulunamadı; akslar kolon merkezlerinden tahmin edildi.":
         "Aucun axe source trouvé ; les axes ont été estimés à partir des centres de poteaux.",
+    'Kaynak aks bulunamadı; çizim mimari plan göründüğü için belirsiz adaylardan aks tahmin edilmedi.':
+        "Aucun axe source trouvé ; le dessin ressemble à un plan d'architecture, aucun axe n'a donc été estimé à partir de ses candidats incertains.",
     "Kaynak aks etiketi güvenilir biçimde eşleştirilemedi.":
         "L'étiquette d'axe source n'a pas pu être associée de façon fiable.",
     "Kaynak aks geometrisi bulunamadı; kolon merkezi referansları kaynak aks sayısına veya açıklık hesabına katılmadı.":
@@ -938,4 +954,16 @@ FR = {
         "{1} des {0} candidats d'éléments verticaux se chevauchent en {2} groupes. Les candidats représentent au moins {3} et au plus {0} éléments distincts ; les lignes de décompte donnent le nombre de candidats.",
     "{0} düşey eleman çiftinin planda örtüşüp örtüşmediği karara bağlanamadı (konturu doğrulanmayan eleman: {1}; tolerans elemandan büyük: {2}; derinlik belirlenemedi: {3}). Bu çiftler sayım aralığına katılmadı.":
         "Pour {0} paires d'éléments verticaux, il n'a pas pu être décidé si elles se chevauchent en plan (élément sans contour vérifié : {1} ; tolérance plus grande que l'élément : {2} ; profondeur non déterminée : {3}). Ces paires n'entrent pas dans l'intervalle de décompte.",
+    'Kolon katmanında ({0}) perde oranında {1} açık çizgi çifti bulundu; etiket okunmadan, yalnız geometriyle perde adayı sayıldı':
+        "{1} paires de lignes ouvertes au rapport d'un voile ont été trouvées sur le calque des poteaux ({0}) ; elles sont comptées comme voiles candidats par la seule géométrie, sans lecture d'étiquette",
+    'Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        "Deux lignes de face parallèles sur le calque des poteaux : leur écart est une épaisseur de voile, leur longueur commune a un rapport de voile et une extrémité s'appuie sur un élément vertical ; sans étiquette, voile candidat géométrique seulement, type d'ouvrage/conformité non vérifiés",
+    'Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı':
+        "Deux lignes de face parallèles sur un calque de poutres tracé avec la plume des poteaux : leur écart est une épaisseur de voile, leur longueur commune a un rapport de voile et une extrémité s'appuie sur un élément vertical ; sans étiquette, simple candidat voile géométrique, type de structure/conformité réglementaire non vérifiés",
+    'Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı':
+        "Le calque de poutres {0} est tracé avec la plume des contours de poteaux (couleur et épaisseur de trait), l'autre calque de poutres avec une plume plus fine : {1} paires de lignes au rapport de voile sur ce calque ont été comptées comme candidats voiles sans lire d'étiquette, et les {2} candidats poutres qui en résultaient ont été retirés de la liste des poutres",
+    'Kolon katmanı adıyla bulunamadı; kesit ölçüsündeki kapalı konturların çoğu {0} katmanında ({1}/{2}). Bu katman kolon katmanı olarak okundu; etiket kullanılmadı.':
+        "Aucun calque de poteau trouvé par son nom ; la plupart des contours fermés de taille de section sont sur le calque {0} ({1}/{2}). Ce calque a été lu comme calque des poteaux ; aucune étiquette n'a été utilisée.",
+    'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
+        "Aucun calque de poutre trouvé par son nom ; la plupart des lignes aboutissant aux poteaux sont sur le calque {0} ({1}/{2}). Ce calque a été lu comme calque des poutres ; aucune étiquette n'a été utilisée.",
 }

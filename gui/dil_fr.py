@@ -5,6 +5,32 @@ Strings without an entry fall back to English. Not yet reviewed by a native-spea
 """
 
 FR = {
+    "{0}. {1} · {2} columns":
+        "{0}. {1} · {2} poteaux",
+    "untitled plan":
+        "plan sans titre",
+    " · same title, {0} of {1} from the left":
+        " · même titre, {0} sur {1} depuis la gauche",
+    "Unlabeled":
+        "Sans étiquette",
+    "Candidate":
+        "Candidat",
+    "Source geometry has not been classified as an axis":
+        "La géométrie source n'a pas été classée comme axe",
+    "Inclined line not supported":
+        "Ligne inclinée non prise en charge",
+    "Inclined axis geometry not supported":
+        "Géométrie d'axe inclinée non prise en charge",
+    "Axis piece joined to a bubble; unresolved":
+        "Segment d'axe relié à une bulle ; non résolu",
+    "Header unit not supported":
+        "Unité de l'en-tête non prise en charge",
+    "User calibration":
+        "Étalonnage par l'utilisateur",
+    "Calibration: several consistent references":
+        "Étalonnage : plusieurs références cohérentes",
+    "Calibration: single reference":
+        "Étalonnage : une seule référence",
     "Overlap of vertical outlines not decidable":
         "Chevauchement de contours verticaux non décidable",
     "Same vertical outline drawn more than once":
@@ -937,6 +963,8 @@ FR = {
         "Ce sont des hypothèses issues du dessin, regroupées par intervalles d'arrondi d'affichage qui se chevauchent et par handles source distincts ; des graphismes répétés ne sont pas une preuve indépendante. ",
     "This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)":
         "Ce fichier contient {0} plans d'étage : choisissez-en un dans la liste Plan de la barre d'outils Analyse (analyser tout le fichier comme un seul plan n'a pas de sens)",
+    'This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed':
+        "Ce fichier contient un plan d'étage à côté d'autres dessins titrés (coupes, détails, tableaux) : choisissez-le dans la liste Plan de la barre d'outils Analyse pour n'analyser que le plan",
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Cette géométrie verticale est un candidat d'analyse ; son type structurel physique n'est pas résolu.",
     "Topology evidence":
@@ -1406,4 +1434,14 @@ FR = {
         "Le fichier sur le disque a changé après l'analyse (SHA-256 analysé {0}…, sur le disque : {1}). Ces résultats appartiennent à la version précédente du fichier ; l'export est désactivé. Rouvrez le dessin et relancez l'analyse sur le fichier actuel.",
     'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
         "Les résultats appartiennent à la version précédente du fichier (SHA-256 analysé {0}…) ; l'export est désactivé.",
+    'shown':
+        'affichée',
+    'not resolved in viewport':
+        'non résolue dans la vue',
+    ' · four source LINEs; closed WCS contour':
+        ' · quatre LINE source ; contour WCS fermé',
+    'no approximate label or note':
+        'aucune étiquette ou note proche',
+    'source tag {0} #{1} · {2}':
+        'étiquette source {0} #{1} · {2}',
 }

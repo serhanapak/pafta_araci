@@ -5,6 +5,32 @@ Maßstab, Kalibrierung). Not yet reviewed by a native-speaking engineer.
 """
 
 DE = {
+    "{0}. {1} · {2} columns":
+        "{0}. {1} · {2} Stützen",
+    "untitled plan":
+        "Plan ohne Titel",
+    " · same title, {0} of {1} from the left":
+        " · gleicher Titel, {0} von {1} von links",
+    "Unlabeled":
+        "Unbeschriftet",
+    "Candidate":
+        "Kandidat",
+    "Source geometry has not been classified as an axis":
+        "Quellgeometrie wurde nicht als Achse eingestuft",
+    "Inclined line not supported":
+        "Geneigte Linie wird nicht unterstützt",
+    "Inclined axis geometry not supported":
+        "Geneigte Achsgeometrie wird nicht unterstützt",
+    "Axis piece joined to a bubble; unresolved":
+        "Mit einer Achsblase verbundenes Achsstück; ungeklärt",
+    "Header unit not supported":
+        "Einheit im Dateikopf wird nicht unterstützt",
+    "User calibration":
+        "Benutzerkalibrierung",
+    "Calibration: several consistent references":
+        "Kalibrierung: mehrere übereinstimmende Referenzen",
+    "Calibration: single reference":
+        "Kalibrierung: eine Referenz",
     "Overlap of vertical outlines not decidable":
         "Überlappung vertikaler Umrisse nicht entscheidbar",
     "Same vertical outline drawn more than once":
@@ -937,6 +963,8 @@ DE = {
         "Dies sind aus der Zeichnung abgeleitete Annahmen, gruppiert nach überlappenden Rundungsintervallen der Anzeige und unterschiedlichen Quell-Handles; wiederholte Grafiken sind kein unabhängiger Nachweis. ",
     "This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)":
         "Diese Datei enthält {0} Grundrisse: Wählen Sie einen in der Planliste der Analyse-Werkzeugleiste (die ganze Datei als einen Grundriss zu analysieren ist sinnlos)",
+    'This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed':
+        'Diese Datei enthält einen Grundriss neben weiteren betitelten Zeichnungen (Schnitte, Details, Tabellen): wählen Sie ihn in der Planliste der Analyse-Werkzeugleiste, damit nur der Grundriss analysiert wird',
     "This vertical geometry is an analysis candidate; its physical structural type is unresolved.":
         "Diese vertikale Geometrie ist ein Analysekandidat; ihr physischer Tragwerkstyp ist ungeklärt.",
     "Topology evidence":
@@ -1406,4 +1434,14 @@ DE = {
         'Die Datei auf dem Datenträger hat sich nach der Analyse geändert (analysierte SHA-256 {0}…, auf dem Datenträger: {1}). Diese Ergebnisse gehören zur vorherigen Version der Datei; der Export ist deaktiviert. Öffnen Sie die Zeichnung erneut und führen Sie die Analyse an der aktuellen Datei aus.',
     'Results belong to the previous version of the file (analysed SHA-256 {0}…); exports are disabled.':
         'Die Ergebnisse gehören zur vorherigen Version der Datei (analysierte SHA-256 {0}…); der Export ist deaktiviert.',
+    'shown':
+        'angezeigt',
+    'not resolved in viewport':
+        'in der Ansicht nicht aufgelöst',
+    ' · four source LINEs; closed WCS contour':
+        ' · vier Quell-LINEs; geschlossene WCS-Kontur',
+    'no approximate label or note':
+        'keine nahe Beschriftung oder Notiz',
+    'source tag {0} #{1} · {2}':
+        'Quellbeschriftung {0} #{1} · {2}',
 }

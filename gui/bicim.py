@@ -103,8 +103,8 @@ def _analysis_color(category: str) -> QColor:
         "beams": "#72d572",
         "walls": "#e28cff",
         "walls_uncertain": "#e28cff",
-        "source_axes": "#65a9ff",
-        "estimated_axes": "#f4bd4f",
+        "source_axes": "#b9c4d6",  # neutral: a reference line, apart from the cyan columns
+        "estimated_axes": "#f2e36b",  # yellow and dash-dot, apart from the orange dashed uncertain elements
         "low_evidence_axes": "#b4a27b",
         "uncertain": "#ff9d42",
     }
@@ -296,6 +296,13 @@ def _friendly_codes():
         "KONTROL_EDILEMEDI": _t("Not checked"),
         "DOGRULANDI": _t("Source relation resolved"),
         "YAKINLIK_ADAYI": _t("Proximity candidate only"),
+        "EGLI_LINE_DESTEKLENMIYOR": _t("Inclined line not supported"),
+        "AKS_EGIK_GEOMETRI_DESTEKLENMIYOR": _t("Inclined axis geometry not supported"),
+        "AKS_BALON_BAGLANTILI_PARCA_BELIRSIZ": _t("Axis piece joined to a bubble; unresolved"),
+        "BIRIM_BASLIK_DESTEKLENMIYOR": _t("Header unit not supported"),
+        "KULLANICI_KALIBRASYONU": _t("User calibration"),
+        "KALIBRASYON_COKLU_REFERANS_TUTARLI": _t("Calibration: several consistent references"),
+        "KALIBRASYON_TEK_REFERANS": _t("Calibration: single reference"),
         "D": _t("Vertical"),
         "Y": _t("Horizontal"),
         "BILGI": _t("Information"),

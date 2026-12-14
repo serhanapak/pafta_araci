@@ -23,6 +23,7 @@ Without titles nothing is proposed and the user selects a region by hand.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 import math
 import re
@@ -65,6 +66,9 @@ class PlanBolgesi:
     baslik: str | None
     tur: str  # "PLAN" (structural floor plan) or "DIGER" (other drawing)
     tur_kaniti: str = ""  # "BASLIK" (title words) or "KOLON" (column count only)
+    # A section/detail/table title lies outside this plan: the file holds
+    # other drawings beside it, so "whole drawing = one plan" does not apply.
+    baska_cizim_basligi: bool = False
 
     @property
     def bolge(self) -> tuple[float, float, float, float]:
@@ -217,6 +221,48 @@ def _ana_kume(ks, baslik_x):
     return [k for k in ks if x0 - pay <= (k[0] + k[2]) / 2 <= x1 + pay]
 
 
+# A plan region needs at least this many columns (the module's plan threshold).
+_KUME_EN_AZ_KOLON = 4
+
+
+def _cizim_kumesine_kirp(ks, baslik, kume_sonucu):
+    """Keep the columns of the drawing the title belongs to.
+
+    A title is assigned the columns nearest to it from any drawing above it,
+    so an untitled drawing beside a plan (P073: seven architectural plans
+    beside one formwork plan) or the row of drawings above it (P073 p2/p3)
+    joined the plan's region (2026-12-14 audit, K-BOLGE-01/03). Drawings are
+    told apart by the empty band between their ink (``pafta.cizim_kume``),
+    not by column spacing. The plan sits directly above its title: the
+    drawing of the column nearest the title is the title's drawing. Columns
+    that all lie in one drawing are left as they are.
+    """
+    if kume_sonucu is None or not kume_sonucu.kumeler:
+        return ks
+    tx, ty = baslik[0], baslik[1]
+    merkez = [((k[0] + k[2]) / 2, (k[1] + k[3]) / 2) for k in ks]
+    numara = [kume_sonucu.kume_no(x, y) for x, y in merkez]
+    if len(set(numara) - {None}) < 2:
+        return ks
+    en_yakin = min((math.hypot(x - tx, y - ty), n) for (x, y), n in zip(merkez, numara) if n is not None)[1]
+    kume = next((c for c in kume_sonucu.kumeler if c.no == en_yakin), None)
+    if kume is None:
+        return ks
+    kalan = [k for k, (x, y), n in zip(ks, merkez, numara)
+             if n == en_yakin or (n is None and kume.icinde(x, y))]
+    # Sparse ink (columns without beams between them) breaks one plan into
+    # many clusters: a drawing of fewer columns than a plan is not evidence.
+    return kalan if len(kalan) >= _KUME_EN_AZ_KOLON else ks
+
+
+def _cizim_kumeleri(doc):
+    try:
+        from pafta.cizim_kume import cizim_kumelerini_bul
+        return cizim_kumelerini_bul(doc)
+    except Exception:  # noqa: BLE001 - optional evidence: without it the regions stay as before
+        return None
+
+
 def _kutu(ks):
     return (min(k[0] for k in ks), min(k[1] for k in ks), max(k[2] for k in ks), max(k[3] for k in ks))
 
@@ -265,8 +311,10 @@ def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
             atama.setdefault(sahip, []).append(k)
     for i, ks in _ata(disarida, basliklar, gecerli).items():
         atama.setdefault(i, []).extend(ks)
+    kume_sonucu = _cizim_kumeleri(doc) if any(len(ks) >= 4 for ks in atama.values()) else None
     kutular = []
     for i, ks in atama.items():
+        ks = _cizim_kumesine_kirp(ks, basliklar[i], kume_sonucu)
         if len(ks) < 2:
             continue
         kutular.append([min(k[0] for k in ks), min(k[1] for k in ks),
@@ -297,8 +345,80 @@ def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
             tur, kanit = ("PLAN" if adet >= 4 else "DIGER"), "KOLON"
         sonuc.append(PlanBolgesi(x0 - sol, min(y0 - alt, ty - h), x1 + sag, y1 + ust,
                                  adet, metin, tur, kanit))
+    diger = [(b[0], b[1]) for b in basliklar if b[4] == "DIGER"]
+    sonuc = [dataclasses.replace(p, baska_cizim_basligi=any(
+                 not (p.xmin <= x <= p.xmax and p.ymin <= y <= p.ymax) for x, y in diger))
+             if p.tur == "PLAN" else p for p in sonuc]
     sonuc.sort(key=lambda p: (p.tur != "PLAN", p.xmin))
     return sonuc
+
+
+# Words written inside an architectural floor plan (after ``_sade``): room
+# names and, for Turkish, finishes and fittings. A formwork plan names
+# members, not rooms; three different words in one region are counted as
+# architectural evidence, never one word. Stairs and lifts are left out: a
+# formwork plan names them too.
+_MAHAL_KELIMELERI = frozenset({
+    # tr: rooms, then finishes and fittings an architect writes on a plan
+    # (ground floors with shops and roof plans name few rooms)
+    "SALON", "MUTFAK", "BANYO", "WC", "ODA", "ODASI", "HOL", "ANTRE", "BALKON", "KILER", "DUS", "LAVABO",
+    "LVB", "DUKKAN", "DEPO", "OTOPARK", "SIGINAK",
+    "KORKULUK", "PARAPET", "SERAMIK", "PARKE", "LAMINANT", "BADANA", "KIREMIT", "MERTEK", "SACAK",
+    # en
+    "KITCHEN", "BATHROOM", "BEDROOM", "LIVING", "TOILET", "BALCONY", "CORRIDOR", "LOBBY",
+    "SHOP", "STORAGE", "PARKING", "RAILING", "CERAMIC", "PARQUET",
+    # de
+    "KUCHE", "BAD", "SCHLAFZIMMER", "WOHNZIMMER", "FLUR", "DIELE", "ZIMMER",
+    # fr
+    "CUISINE", "CHAMBRE", "SEJOUR", "BALCON", "DEGAGEMENT",
+    # it
+    "CUCINA", "BAGNO", "CAMERA", "SOGGIORNO", "BALCONE", "DISIMPEGNO", "RIPOSTIGLIO",
+    # es
+    "COCINA", "BANO", "DORMITORIO", "ASEO", "PASILLO",
+    # sv
+    "KOK", "BADRUM", "SOVRUM", "VARDAGSRUM", "BALKONG",
+})
+# Title words that only a structural drawing carries ("KAT PLANI" is also an
+# architectural title and is not listed).
+_YAPISAL_BASLIK = ("KALIP", "FORMWORK", "STRUCTURAL", "TEMEL", "RADYE", "FOUNDATION",
+                   "FORJADO", "ENCOFRADO", "CIMENTACION", "CARPENTERIA", "FONDAZION",
+                   "SCHALPLAN", "FUNDAMENT", "COFFRAGE", "FONDATION")
+_KELIME = re.compile(r"[A-Z]{2,}")
+MIMARI_EN_AZ_MAHAL = 3
+
+
+def mimari_plan_metin_kaniti(msp, bolge=None) -> dict:
+    """Room names and structural title words among the texts of a region.
+
+    Text evidence only; the caller combines it with the label/geometry
+    relations of the analysis before saying anything about the drawing kind.
+    The region is widened downwards by 15 % of its height: a plan's title
+    stands under it.
+    """
+    mahaller: dict[str, int] = {}
+    yapisal: list[str] = []
+    if bolge is not None:
+        xmin, ymin, xmax, ymax = bolge
+        ymin -= 0.15 * (ymax - ymin)
+    for e in msp.query("TEXT MTEXT"):
+        metin = _metin(e)
+        if not metin:
+            continue
+        if bolge is not None:
+            try:
+                nokta = e.dxf.insert
+                x, y = float(nokta.x), float(nokta.y)
+            except Exception:  # noqa: BLE001
+                continue
+            if not (xmin <= x <= xmax and ymin <= y <= ymax):
+                continue
+        ust = _sade(metin)
+        if any(k in ust for k in _YAPISAL_BASLIK) and _PLAN_KELIMESI.search(ust):
+            yapisal.append(" ".join(metin.split())[:60])
+        for kelime in _KELIME.findall(ust):
+            if kelime in _MAHAL_KELIMELERI:
+                mahaller[kelime] = mahaller.get(kelime, 0) + 1
+    return {"mahal_adlari": dict(sorted(mahaller.items())), "yapisal_baslik": yapisal[:3]}
 
 
 def pafta_turu_ipucu(doc) -> dict | None:

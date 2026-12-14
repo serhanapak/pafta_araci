@@ -536,6 +536,7 @@ class MainWindow(QMainWindow):
         self._file_path: str | None = None
         self._analysis_source_path: str | None = None
         self._drawing_bounds = QRectF()
+        self._analysis_hit_width = None
         self._initial_window = initial_window
         self._pending_region = None
         self._initial_view_bounds: QRectF | None = None
@@ -1899,6 +1900,8 @@ class MainWindow(QMainWindow):
                      "and Analyze selected region (or Analyze whole drawing if the file is a single plan)"))
         if len(self._plan_regions) >= 2:
             next_step = (_tf("This file holds {0} floor plans: pick one in the Plan list of the Analysis toolbar (analysing the whole file as one plan is meaningless)", len(self._plan_regions)))
+        elif self._plan_regions and getattr(self._plan_regions[0], "baska_cizim_basligi", False):
+            next_step = _t("This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed")
         self.statusBar().showMessage(
             _tf("Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}", self._load_metrics['total_seconds'], warnings, next_step) if warnings else
             _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step)
@@ -1916,14 +1919,32 @@ class MainWindow(QMainWindow):
     def _set_plan_choices(self, plans):
         self._plan_regions = list(plans)
         self.plan_combo.clear()
-        if len(self._plan_regions) < 2:
-            # One plan or none: the whole-drawing / manual flow is unchanged.
+        tek_plan_yaninda_cizim = (len(self._plan_regions) == 1
+                                  and getattr(self._plan_regions[0], "baska_cizim_basligi", False))
+        if len(self._plan_regions) < 2 and not tek_plan_yaninda_cizim:
+            # One plan alone in the file, or none: the whole-drawing / manual flow is unchanged.
+            # One plan beside titled sections/tables is offered (2026-12-14 audit,
+            # K-BOLGE-02: the whole drawing took the frame, sections and tables in).
             self._plan_combo_action.setVisible(False)
             return
         self.plan_combo.addItem(_tf("{0} plans found — choose…", len(self._plan_regions)), None)
+        # Plans sharing a title (G02: two "BODRUM KAT KALIP PLANI") are told
+        # apart by their number and their order from the left of the drawing.
+        titles = [(plan.baslik or "").strip() or _t("untitled plan") for plan in self._plan_regions]
+        same_title: dict[str, list[int]] = {}
+        for index, title in enumerate(titles):
+            same_title.setdefault(title.casefold(), []).append(index)
+        rank = {}
+        for members in same_title.values():
+            if len(members) > 1:
+                ordered = sorted(members, key=lambda i: (self._plan_regions[i].bolge[0], -self._plan_regions[i].bolge[3]))
+                for position, i in enumerate(ordered, 1):
+                    rank[i] = (position, len(members))
         for index, plan in enumerate(self._plan_regions):
-            title = (plan.baslik or "untitled").strip()
-            self.plan_combo.addItem(f"{title} · {plan.kolon_adedi} col.", index)
+            text = _tf("{0}. {1} · {2} columns", index + 1, titles[index], plan.kolon_adedi)
+            if index in rank:
+                text += _tf(" · same title, {0} of {1} from the left", *rank[index])
+            self.plan_combo.addItem(text, index)
         self._plan_combo_action.setVisible(True)
 
     def _set_cluster_choices(self, clusters):
@@ -2435,6 +2456,7 @@ class MainWindow(QMainWindow):
         self._last_report = report
         self._last_axis_report = axis_report
         self._clear_analysis_graphics()
+        self._set_analysis_hit_width(report)
         self.results_table.setRowCount(0)
         self._append_result_row(_t("Summary"), *_plain_summary(report))
         sheet_type = next((b for b in report.bulgular if b.kod == "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI"), None)
@@ -2556,7 +2578,8 @@ class MainWindow(QMainWindow):
                 ", ".join(map(str, candidate.get("kaynak_handle", []))),
                 (_tf("Closed source WCS outline; grid label {0} #{1}", candidate.get('kaynak_topoloji_kaniti', {}).get('aks_etiketi', ''), candidate.get('kaynak_topoloji_kaniti', {}).get('aks_etiketi_handle', '')) if is_axis_symbol else
                  _tf("Axis {0}; source label: {1}", _format_line(geometry) if path is not None else _t('unavailable'), label.get('etiket') or _t('unresolved'))),
-                overlay_path=path, overlay_category="uncertain" if is_axis_symbol or status != "GEOMETRIK_CIFT" else "beams",
+                overlay_path=path, overlay_category=("uncertain" if is_axis_symbol or status != "GEOMETRIK_CIFT"
+                                               or candidate.get("guven", "GEOMETRIK") != "GEOMETRIK" else "beams"),
                 properties=properties,
             )
         for symbol_index, symbol in enumerate(getattr(report, "kiris_sembolleri", []), 1):
@@ -2599,7 +2622,7 @@ class MainWindow(QMainWindow):
             if semantic.get("etiket_handle"):
                 refs = ", ".join(f"{item.get('metin', '')} #{item.get('handle', '')}"
                                   for item in semantic.get("detay_basliklari", [])) or _t("no detail heading")
-                approximate.append(_tf("source tag {0} #{1} · detail {2}", semantic.get('etiket', ''), semantic['etiket_handle'], refs))
+                approximate.append(_tf("source tag {0} #{1} · {2}", semantic.get('etiket', ''), semantic['etiket_handle'], refs))
             source_handle = str(candidate.get("kaynak_handle") or "")
             source_handles = candidate.get("kaynak_handleleri") or ([source_handle] if source_handle else [])
             is_line_loop = candidate.get("geometri_turu") == "LINE_LOOP"
@@ -2647,7 +2670,7 @@ class MainWindow(QMainWindow):
                 _t("Source semantic evidence"): semantic,
                 _t("Regulatory status"): candidate.get("yonetmelik_uygunlugu", "DEGERLENDIRILMEDI"),
             }
-            details = (_tf("Source geometry {0}{1}; dimensions {2} raw drawing units; {3}", 'shown' if path is not None else 'not resolved in viewport', ' · four source LINEs; closed WCS contour' if is_line_loop else '', _format_dimensions(dimensions), ' · '.join(approximate) or 'no approximate label or note'))
+            details = (_tf("Source geometry {0}{1}; dimensions {2} raw drawing units; {3}", _t('shown') if path is not None else _t('not resolved in viewport'), _t(' · four source LINEs; closed WCS contour') if is_line_loop else '', _format_dimensions(dimensions), ' · '.join(approximate) or _t('no approximate label or note')))
             self._append_result_row(_t("Vertical geometry"), _tf("Vertical candidate {0:03d} · {1}", candidate_index, _friendly_code(classification)),
                                     f"{_friendly_code(candidate.get('olcu_guveni', 'BELIRSIZ'))} · {_friendly_code(classification)}",
                                     ", ".join(map(str, source_handles)) or candidate.get("handle", _t("unresolved")), details,
@@ -2683,7 +2706,7 @@ class MainWindow(QMainWindow):
             )
         for axis_index, axis in enumerate(getattr(axis_report, "kaynak_akslar", []), 1):
             source_handles = axis.get("kaynak_handlelar", [axis.get("kaynak_handle", axis.get("handle", ""))])
-            self._append_result_row(_t("Source axis"), _tf("Source axis {0:03d} · {1}", axis_index, axis.get('etiket') or 'Unlabeled'), _friendly_code(axis.get("yon", "")),
+            self._append_result_row(_t("Source axis"), _tf("Source axis {0:03d} · {1}", axis_index, axis.get('etiket') or _t('Unlabeled')), _friendly_code(axis.get("yon", "")),
                                     ", ".join(map(str, source_handles)),
                                     _tf("WCS coordinate {0}; source geometry", _format_number(axis.get('koordinat'))),
                                     overlay_path=_axis_path(axis), overlay_category="source_axes",
@@ -2692,7 +2715,7 @@ class MainWindow(QMainWindow):
             low_evidence = not axis.get("varsayilan_tam_boy_gorunur", False)
             category = "low_evidence_axes" if low_evidence else "estimated_axes"
             alignment = axis.get("geometrik_hizalanma", {})
-            self._append_result_row(_t("Column-center reference"), _tf("Coordinate reference {0:03d} · provisional label {1}", axis_index, axis.get('etiket_tahmini', 'Unlabeled')),
+            self._append_result_row(_t("Column-center reference"), _tf("Coordinate reference {0:03d} · provisional label {1}", axis_index, axis.get('etiket_tahmini') or _t('Unlabeled')),
                                     _t("Low evidence · not a source axis") if low_evidence else
                                     _tf("Estimate · {0} column centers", axis.get('destekleyen_kolon_sayisi', 0)),
                                     ", ".join(axis.get("kaynak_handlelar", [])) or _t("Source handles unavailable"),
@@ -2708,11 +2731,11 @@ class MainWindow(QMainWindow):
                                                 _t("Displayed extent"): report.analiz_bolgesi,
                                                 _t("Extent meaning"): _t("Analysis-region clipping for display only; the motor supplied a coordinate, not source line endpoints")})
         for candidate in getattr(axis_report, "kaynak_aks_adaylari", []):
-            self._append_result_row(_t("Unclassified source-axis geometry"), candidate.get("tur", "candidate"),
+            self._append_result_row(_t("Unclassified source-axis geometry"), _friendly_code(candidate.get("tur")) or _t("Candidate"),
                                     _friendly_code(candidate.get("durum", "BELIRSIZ")),
                                     ", ".join(map(str, candidate.get("kaynak_handlelar", [])))
                                     or candidate.get("kaynak_handle", ""),
-                                    candidate.get("gerekce", "Source geometry has not been classified as an axis"),
+                                    candidate.get("gerekce") or _t("Source geometry has not been classified as an axis"),
                                     overlay_path=_candidate_axis_path(candidate), overlay_category="uncertain",
                                     properties={_t("Technical axis candidate"): candidate})
         self._append_finding_groups(list(report.bulgular), list(axis_report.bulgular))
@@ -2785,13 +2808,32 @@ class MainWindow(QMainWindow):
             kontrol_deposu.anahtar(overlay_category or "", str(source))))
         if overlay_path is not None and not overlay_path.isEmpty() and overlay_category:
             key = f"analysis-row-{row}"
-            graphic = AnalysisGraphic(overlay_path, key, overlay_category, _analysis_color(overlay_category))
+            graphic = AnalysisGraphic(overlay_path, key, overlay_category, _analysis_color(overlay_category),
+                                      hit_width=self._analysis_hit_width)
             control = self._analysis_controls.get(_analysis_control_key(overlay_category))
             graphic.setVisible(control.isChecked() if control is not None else True)
             self.scene.addItem(graphic)
             self._analysis_graphics[key] = graphic
             self._analysis_row_graphics[row] = key
             self._analysis_graphic_rows[key] = row
+
+    def _set_analysis_hit_width(self, report):
+        """Pick width of the analysis overlays: 10 cm in raw drawing units.
+
+        Without a physical scale, a small share of the drawing extent, never
+        above the 10 units a cm drawing gets.
+        """
+        raw_per_unit = getattr(report, "olcek_ham_birim_per_birim", None)
+        cm_per_unit = {"mm": 0.1, "cm": 1.0, "m": 100.0}.get(str(getattr(report, "birim", "")))
+        width = None
+        if (isinstance(raw_per_unit, (int, float)) and math.isfinite(raw_per_unit) and raw_per_unit > 0
+                and cm_per_unit):
+            width = 10.0 * raw_per_unit / cm_per_unit
+        else:
+            extent = max(self._drawing_bounds.width(), self._drawing_bounds.height())
+            if math.isfinite(extent) and extent > 0:
+                width = min(AnalysisGraphic.DEFAULT_HIT_WIDTH, extent / 2000.0)
+        self._analysis_hit_width = width
 
     def _clear_analysis_graphics(self):
         for graphic in self._analysis_graphics.values():
@@ -3672,7 +3714,12 @@ class MainWindow(QMainWindow):
             if distance <= tolerance:
                 candidates.append((distance, rec))
         if candidates:
-            self._show_properties(min(candidates, key=lambda x: x[0])[1])
+            # Several entities under the pointer (an axis drawn along a column
+            # face): among those as near as the nearest, to a quarter of the
+            # pick tolerance, the smallest one is the one that was aimed at.
+            nearest = min(distance for distance, _rec in candidates)
+            close = [rec for distance, rec in candidates if distance <= nearest + 0.25 * tolerance]
+            self._show_properties(min(close, key=lambda rec: (rec.bounds.width() ** 2 + rec.bounds.height() ** 2)))
 
     def _show_text_properties(self, data: dict[str, Any]):
         if self._selected_item is not None:

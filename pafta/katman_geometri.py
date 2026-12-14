@@ -1,0 +1,161 @@
+"""Column and beam layers read from geometry when no layer name, choice or label gives them.
+
+Pen-layer drawings (PENC2, PENC3, ...) carry no role in their layer names.
+Until now the roles came from the labels (the layer of the outlines that
+match "S12 (30/60)", the layer of the line pair a "K105 (25/60)" sits in), so
+a sheet without readable labels gave no element at all (2026-12-14 label-free
+check: P001 and P008, 0 columns and 0 beams once the labels were removed).
+
+Geometry says the same without a label:
+
+* the column layer is the layer most of the measured column outlines are on:
+  each candidate layer is read by the column stage itself, and an outline
+  votes when both its sides are section sizes (20 cm to 320 cm, i.e. twice the
+  smallest to four times the largest beam width of the active scale) AND an
+  open line of another layer ends on it (a beam face, a wall face). Size alone
+  is not enough: window, stair and furniture rectangles have section sizes too
+  (2026-12-14, P001 label-free: 37 such outlines on PENC3, 7 of them touched;
+  22 column outlines on PENC4, all 22 touched). Axis layers never vote and
+  never support: axis lines run through columns;
+* the beam layer is the layer most of the lines ending at those columns are
+  on: a straight open segment votes when one of its ends lies within the end
+  tolerance of a column box and it is longer than the largest beam width.
+
+The same vote thresholds as the label rules: at least ``MIN_OY`` votes and at
+least ``MIN_PAY`` of all votes. Otherwise nothing is suggested.
+"""
+from __future__ import annotations
+
+import math
+
+from pafta.perde_etiket import MIN_OY, MIN_PAY
+from pafta.perde_serit import _acik_cizgiler
+
+
+def _aday_katmanlar(msp, haric):
+    say: dict = {}
+    haric_adlar = {str(k).casefold() for k in haric}
+    for e in msp.query("LINE LWPOLYLINE POLYLINE"):
+        try:
+            lay = str(e.dxf.layer)
+        except Exception:  # noqa: BLE001
+            continue
+        if lay.casefold() in haric_adlar:
+            continue
+        say[lay] = say.get(lay, 0) + (1 if e.dxftype() == "LINE" else 4)
+    return sorted(lay for lay, n in say.items() if n >= 4 * MIN_OY)
+
+
+def _uc_izgarasi(msp, katmanlar, hucre):
+    """Grid cell -> [(layer, x, y)] of the open segment ends on ``katmanlar``."""
+    izgara: dict = {}
+    for _k, lay, x0, y0, dx, dy, L in _acik_cizgiler(msp, katmanlar):
+        for x, y in ((x0, y0), (x0 + dx * L, y0 + dy * L)):
+            izgara.setdefault((math.floor(x / hucre), math.floor(y / hucre)), []).append((str(lay).casefold(), x, y))
+    return izgara
+
+
+def _dayanan_var(kutu, katman, izgara, hucre, tol):
+    lay = str(katman).casefold()
+    for gx in range(math.floor((kutu[0] - tol) / hucre), math.floor((kutu[2] + tol) / hucre) + 1):
+        for gy in range(math.floor((kutu[1] - tol) / hucre), math.floor((kutu[3] + tol) / hucre) + 1):
+            for l, x, y in izgara.get((gx, gy), ()):
+                if l != lay and kutu[0] - tol <= x <= kutu[2] + tol and kutu[1] - tol <= y <= kutu[3] + tol:
+                    return True
+    return False
+
+
+def kolon_katmani_geometriden(doc, msp, ayar, haric=(), iptal_kontrol=None, aks_katmanlari=()):
+    """``(layers, votes, total, boxes)`` or ``None``.
+
+    Every layer is judged on its own outlines: at least ``MIN_OY`` of them
+    are touched, and the touched ones are at least ``MIN_PAY`` of that layer's
+    section-size outlines. Several layers may qualify (P039: COLUMN, COLUMN3,
+    COLUMN4); a layer whose rectangles are mostly untouched does not (P001:
+    PENC3, 7 of 37).
+    """
+    from pafta.kolon import kolonlari_isle
+    alt, ust = 2 * ayar.kiris_en_min, 4 * ayar.kiris_en_max
+    tol = ayar.tol_uc
+    hucre = max(ust + 2 * tol, 1e-9)
+    aks = list(aks_katmanlari)
+    izgara = _uc_izgarasi(msp, _aday_katmanlar(msp, aks), hucre)
+    oylar, kutular, toplam = {}, {}, 0
+    for lay in _aday_katmanlar(msp, list(haric) + aks):
+        try:
+            sonuc = kolonlari_isle(doc, msp, [lay], ayar, duzelt=False, iptal_kontrol=iptal_kontrol,
+                                   ortusme_denetimi=False)
+        except Exception as exc:  # noqa: BLE001 - a layer that cannot be read as columns does not vote
+            from pafta.hata import AnalizIptalEdildi
+            if isinstance(exc, AnalizIptalEdildi):
+                raise
+            continue
+        olculu = [k for k in sonuc.kolonlar
+                  if k.tur in ("POLYLINE", "LINE_LOOP") and k.kisa_kenar and k.uzun_kenar and k.kutu
+                  and alt <= k.kisa_kenar and k.uzun_kenar <= ust]
+        dokunan = [k.kutu for k in olculu if _dayanan_var(k.kutu, lay, izgara, hucre, tol)]
+        toplam += len(dokunan)
+        if len(dokunan) >= MIN_OY and len(dokunan) >= MIN_PAY * len(olculu):
+            oylar[lay], kutular[lay] = len(dokunan), dokunan
+    if not oylar:
+        return None
+    secilen = sorted(oylar, key=lambda k: (-oylar[k], k))
+    return secilen, sum(oylar.values()), toplam, [b for lay in secilen for b in kutular[lay]]
+
+
+def kiris_katmani_geometriden(msp, kolon_kutulari, ayar, haric=()):
+    """``(layers, votes, total)`` or ``None``.
+
+    A straight open segment votes for its layer when it is longer than the
+    largest beam width, one of its ends lies at a column box, and another
+    segment of the same layer ending at the same column runs parallel to it
+    at a beam width (a beam face pair). Every layer with at least ``MIN_OY``
+    such faces qualifies: walls and beams on two layers (P016 with renamed
+    layers) are both kept, and the wall rules decide between them.
+    """
+    kutular = [k for k in kolon_kutulari if k]
+    if len(kutular) < 2:
+        return None
+    tol = ayar.tol_uc
+    hucre = max(max(max(k[2] - k[0], k[3] - k[1]) for k in kutular) + 2 * tol, 1e-9)
+    izgara: dict = {}
+    for i, k in enumerate(kutular):
+        for gx in range(math.floor((k[0] - tol) / hucre), math.floor((k[2] + tol) / hucre) + 1):
+            for gy in range(math.floor((k[1] - tol) / hucre), math.floor((k[3] + tol) / hucre) + 1):
+                izgara.setdefault((gx, gy), []).append(i)
+
+    def kolon(x, y):
+        for i in izgara.get((math.floor(x / hucre), math.floor(y / hucre)), ()):
+            k = kutular[i]
+            if k[0] - tol <= x <= k[2] + tol and k[1] - tol <= y <= k[3] + tol:
+                return i
+        return None
+
+    gruplar: dict = {}
+    # Every layer may vote: the face-pair count below is the filter (P016: 18
+    # beam lines in the region, under the layer pre-filter of the column vote).
+    haric_adlar = {str(k).casefold() for k in haric}
+    katmanlar = sorted({str(e.dxf.layer) for e in msp.query("LINE LWPOLYLINE")
+                        if str(e.dxf.layer).casefold() not in haric_adlar})
+    for _k, lay, x0, y0, dx, dy, L in _acik_cizgiler(msp, katmanlar):
+        if L <= ayar.kiris_en_max:
+            continue
+        for x, y in ((x0, y0), (x0 + dx * L, y0 + dy * L)):
+            i = kolon(x, y)
+            if i is not None:
+                gruplar.setdefault((lay, i), []).append((x0, y0, dx, dy, L))
+    oylar: dict = {}
+    w_min, w_max = ayar.kiris_en_min * (1 - 1e-6), ayar.kiris_en_max * (1 + 1e-6)
+    for (lay, _i), cizgiler in gruplar.items():
+        for n, (x0, y0, dx, dy, L) in enumerate(cizgiler):
+            for m, (x1, y1, ex, ey, M) in enumerate(cizgiler):
+                if m == n or abs(dx * ex + dy * ey) < 0.999:
+                    continue
+                if w_min <= abs((x1 - x0) * -dy + (y1 - y0) * dx) <= w_max:
+                    oylar[lay] = oylar.get(lay, 0) + 1
+                    break
+    toplam = sum(oylar.values())
+    secilen = sorted((k for k, v in oylar.items() if v >= MIN_OY), key=lambda k: (-oylar[k], k))
+    if not secilen:
+        return None
+    return secilen, sum(oylar[k] for k in secilen), toplam
