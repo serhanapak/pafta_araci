@@ -125,10 +125,20 @@ def _uzunluk_hatasi(*points):
     return _PROJECTION_ULPS * math.ulp(max(abs(c) for point in points for c in point))
 
 
+# Relative allowance of the overlap ratio, dimensionless: the same 1e-12 of the length
+# that geometri.segment_poligon_mesafesi allows for a crossing. The ULP budget above
+# covers the rounding of this computation only; coordinates also carry the rounding
+# of how they were produced (a scaled or moved drawing), which can exceed it. A pair
+# exactly at the 4/5 boundary then fell on either side depending on the distance of
+# the drawing from the origin (real sheet K100, ten times around the region centre:
+# 0.7999999999997868). A relative allowance does not depend on scale or position.
+_ORTUSME_GORELI_PAY = 1e-12
+
+
 def _ortusme_orani(overlap, span, noise):
     # Test the inclusive 4/5 boundary in length units, before division.
     # All later selection stages must see the same decision.
-    if abs(5 * overlap - 4 * span) <= 5 * noise:
+    if abs(5 * overlap - 4 * span) <= 5 * max(noise, _ORTUSME_GORELI_PAY * abs(span)):
         return 0.8
     return overlap / span
 
