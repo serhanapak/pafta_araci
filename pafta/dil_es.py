@@ -966,4 +966,8 @@ ES = {
         'No se halló capa de pilar por nombre; la mayoría de los contornos cerrados de tamaño de sección están en la capa {0} ({1}/{2}). Esa capa se leyó como capa de pilares; no se usó ninguna etiqueta.',
     'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
         'No se halló capa de viga por nombre; la mayoría de las líneas que terminan en los pilares están en la capa {0} ({1}/{2}). Esa capa se leyó como capa de vigas; no se usó ninguna etiqueta.',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Dos líneas de cara paralelas apoyadas en un pilar: su distancia es un espesor de muro y su longitud común está en la relación de un muro; puede ser una viga o un muro. Ninguna evidencia los distingue (etiqueta de viga, tipo de línea discontinuo o plumilla distinta de los pilares); no se asignó un rol definitivo',
+    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} candidatos a viga tienen forma de muro (dos caras paralelas apoyadas en un pilar, espesor y relación de muro) y nada distingue viga de muro: pasaron de la lista de vigas fiables a incierto, ambas lecturas figuran en el informe',
 }

@@ -32,7 +32,7 @@ def _kodlar(rapor):
 
 
 # ---------------------------------------------------------------- pen layers, no labels
-def _kalem_plani(c, *, pencere=True):
+def _kalem_plani(c, *, pencere=True, renkli=True):
     """4 x 2 columns on PENC4, beams on PENC3, 12 window boxes on PENC3, axes on PEND2."""
     for i in range(4):
         for j in range(2):
@@ -62,6 +62,12 @@ def _kalem_plani(c, *, pencere=True):
         c.cizgi((-160, y), (-100, y), "PEND2")
         c.daire(-190, y, 30, "PENC5")
         c.yazi(ad, -198, y - 10, "PENC1", boy=20)
+    if renkli:
+        # Pen layers plot with their own colour (Sta4CAD PENCn): the beam pen
+        # is not the column pen.
+        for e in c.msp:
+            if e.dxf.layer.startswith("PENC"):
+                e.dxf.color = int(e.dxf.layer[4:])
 
 
 @pytest.mark.parametrize("ad", sorted(DONUSUMLER))

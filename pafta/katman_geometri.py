@@ -109,8 +109,9 @@ def kiris_katmani_geometriden(msp, kolon_kutulari, ayar, haric=()):
     A straight open segment votes for its layer when it is longer than the
     largest beam width, one of its ends lies at a column box, and another
     segment of the same layer ending at the same column runs parallel to it
-    at a beam width (a beam face pair). Every layer with at least ``MIN_OY``
-    such faces qualifies: walls and beams on two layers (P016 with renamed
+    at a beam width with a common stretch longer than a beam width (a beam
+    face pair). Each distinct pair votes once. Every layer with at least
+    ``MIN_OY`` such pairs qualifies: walls and beams on two layers (P016 with renamed
     layers) are both kept, and the wall rules decide between them.
     """
     kutular = [k for k in kolon_kutulari if k]
@@ -137,23 +138,37 @@ def kiris_katmani_geometriden(msp, kolon_kutulari, ayar, haric=()):
     haric_adlar = {str(k).casefold() for k in haric}
     katmanlar = sorted({str(e.dxf.layer) for e in msp.query("LINE LWPOLYLINE")
                         if str(e.dxf.layer).casefold() not in haric_adlar})
+    kopya_payi = max(tol * 1e-3, 1e-9)
     for _k, lay, x0, y0, dx, dy, L in _acik_cizgiler(msp, katmanlar):
         if L <= ayar.kiris_en_max:
             continue
+        # a face is identified by its end points: copies and reversed copies are one face
+        k_ = tuple(sorted(((round(x0 / kopya_payi), round(y0 / kopya_payi)),
+                           (round((x0 + dx * L) / kopya_payi), round((y0 + dy * L) / kopya_payi)))))
         for x, y in ((x0, y0), (x0 + dx * L, y0 + dy * L)):
             i = kolon(x, y)
             if i is not None:
-                gruplar.setdefault((lay, i), []).append((x0, y0, dx, dy, L))
-    oylar: dict = {}
+                gruplar.setdefault((lay, i), []).append((k_, x0, y0, dx, dy, L))
+    # One vote per distinct face pair: the two faces must overlap along their
+    # direction by more than a beam width. Two faces leaving the same column
+    # in opposite directions, a pair counted again at its second column, or a
+    # copied face do not add votes (2026-12-14 Astra audit A5).
+    ciftler: dict = {}
     w_min, w_max = ayar.kiris_en_min * (1 - 1e-6), ayar.kiris_en_max * (1 + 1e-6)
     for (lay, _i), cizgiler in gruplar.items():
-        for n, (x0, y0, dx, dy, L) in enumerate(cizgiler):
-            for m, (x1, y1, ex, ey, M) in enumerate(cizgiler):
-                if m == n or abs(dx * ex + dy * ey) < 0.999:
+        for n, (k0, x0, y0, dx, dy, L) in enumerate(cizgiler):
+            for k1, x1, y1, ex, ey, M in cizgiler[n + 1:]:
+                if k1 == k0 or abs(dx * ex + dy * ey) < 0.999:
                     continue
-                if w_min <= abs((x1 - x0) * -dy + (y1 - y0) * dx) <= w_max:
-                    oylar[lay] = oylar.get(lay, 0) + 1
-                    break
+                if not (w_min <= abs((x1 - x0) * -dy + (y1 - y0) * dx) <= w_max):
+                    continue
+                a0, a1 = 0.0, L
+                b0 = (x1 - x0) * dx + (y1 - y0) * dy
+                b1 = b0 + M * (dx * ex + dy * ey)
+                if min(a1, max(b0, b1)) - max(a0, min(b0, b1)) <= ayar.kiris_en_max:
+                    continue
+                ciftler.setdefault(lay, set()).add(tuple(sorted((k0, k1))))
+    oylar = {lay: len(c) for lay, c in ciftler.items()}
     toplam = sum(oylar.values())
     secilen = sorted((k for k, v in oylar.items() if v >= MIN_OY), key=lambda k: (-oylar[k], k))
     if not secilen:

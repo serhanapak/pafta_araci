@@ -966,4 +966,8 @@ DE = {
         'Kein Stützen-Layer nach Namen gefunden; die meisten geschlossenen Konturen in Querschnittsgröße liegen auf Layer {0} ({1}/{2}). Dieser Layer wurde als Stützen-Layer gelesen; keine Beschriftung wurde verwendet.',
     'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
         'Kein Balken-Layer nach Namen gefunden; die meisten an den Stützen endenden Linien liegen auf Layer {0} ({1}/{2}). Dieser Layer wurde als Balken-Layer gelesen; keine Beschriftung wurde verwendet.',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Zwei parallele Kantenlinien an einer Stütze: Abstand in Wanddicke, gemeinsame Länge im Wandverhältnis; dies kann ein Balken oder eine Wand sein. Kein unterscheidender Nachweis (Balkenbeschriftung, gestrichelter Linientyp oder anderer Stift als die Stützen); keine eindeutige Rolle zugewiesen',
+    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} Balkenkandidaten sind wandförmig (zwei parallele Kanten an einer Stütze, Wanddicke und Wandverhältnis) und nichts unterscheidet Balken von Wand: aus der Liste zuverlässiger Balken nach unsicher verschoben, beide Deutungen stehen im Bericht',
 }

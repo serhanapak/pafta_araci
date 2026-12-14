@@ -966,4 +966,8 @@ IT = {
         'Nessun layer di pilastri trovato per nome; la maggior parte dei contorni chiusi di dimensione di sezione è sul layer {0} ({1}/{2}). Questo layer è stato letto come layer dei pilastri; nessuna etichetta usata.',
     'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
         'Nessun layer di travi trovato per nome; la maggior parte delle linee che terminano sui pilastri è sul layer {0} ({1}/{2}). Questo layer è stato letto come layer delle travi; nessuna etichetta usata.',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Due linee di faccia parallele appoggiate a un pilastro: la distanza è uno spessore di parete e la lunghezza comune è nel rapporto di una parete; può essere una trave o un setto. Nessuna prova li distingue (etichetta di trave, tipo di linea tratteggiato o penna diversa dai pilastri); nessun ruolo definitivo assegnato',
+    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        "{0} candidati trave hanno forma di parete (due facce parallele appoggiate a un pilastro, spessore e rapporto di parete) e nulla distingue trave da parete: spostati dall'elenco delle travi affidabili a incerto, entrambe le letture sono nel rapporto",
 }

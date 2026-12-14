@@ -889,6 +889,98 @@ def _kirisleri_perde_seritlerinden_ayir(kiris_sonuc, seritler, tol) -> int:
     return once - len(kiris_sonuc.guvenilir_adaylar) - len(kiris_sonuc.belirsiz_adaylar)
 
 
+_KIRIS_ETIKETI_ESLESTI = frozenset({"KAYNAKTA_ESLESTI", "KAYNAKTA_SEGMENT_GRUBUYLA_ESLESTI"})
+_SUREKLI_CIZGI_TIPLERI = frozenset({"", "continuous", "byblock", "solid"})
+
+
+def _varlik_kalemi(doc, e):
+    """(colour, lineweight, linetype) of ``e`` with BYLAYER resolved; lineweight -3 is the default."""
+    try:
+        lay = doc.layers.get(e.dxf.layer)
+        l_renk, l_kal = int(lay.dxf.get("color", 7)), int(lay.dxf.get("lineweight", -3))
+        l_tip = str(lay.dxf.get("linetype", "Continuous"))
+    except Exception:  # noqa: BLE001 - a layer missing from the table has AutoCAD's defaults
+        l_renk, l_kal, l_tip = 7, -3, "Continuous"
+    renk = int(e.dxf.get("color", 256))
+    kal = int(e.dxf.get("lineweight", -1))
+    tip = str(e.dxf.get("linetype", "BYLAYER"))
+    return (abs(l_renk if renk in (0, 256) else renk), l_kal if kal == -1 else kal,
+            (l_tip if tip.casefold() == "bylayer" else tip).casefold())
+
+
+def _kolon_kalemleri(doc, kolonlar) -> set:
+    """Pens (colour, lineweight) of the measured column outlines."""
+    out = set()
+    for k in kolonlar:
+        h = getattr(k, "handle", None)
+        e = doc.entitydb.get(str(h)) if h else None
+        if e is not None:
+            try:
+                out.add(_varlik_kalemi(doc, e)[:2])
+            except Exception:  # noqa: BLE001
+                continue
+    return out
+
+
+def _perde_bicimli_kirisleri_belirsizlestir(doc, kiris_sonuc, seritler, kolon_kalemleri) -> int:
+    """Geometric beams that are equally a wall strip, with nothing to tell them apart, become BELIRSIZ.
+
+    In plan, two parallel faces a wall thickness apart that stand at a column
+    are a beam below the slab or a cut wall: geometry alone does not decide.
+    A tag or the column pen moved such pairs into the wall list, and their
+    absence moved the same source pair back into the reliable beam list
+    (2026-12-14 Astra audit A1: G01 24, P016 10, P026/G13 12 pairs). The pair
+    keeps the reliable beam class only with evidence that separates it from a
+    wall: its own matched beam tag, a non-continuous (hidden) linetype, or a
+    pen different from the column outlines. Otherwise it stays in the beam
+    list as BELIRSIZ and records both hypotheses. Returns the count.
+    """
+    if not seritler:
+        return 0
+    tutamaklar = [set(s.handles) for s in seritler]
+    db = doc.entitydb
+    tasinan = []
+    for aday in kiris_sonuc.guvenilir_adaylar:
+        hs = {str(h) for h in (aday.get("analiz_handle") or [])}
+        if len(hs) < 2 or not any(hs <= t for t in tutamaklar):
+            continue
+        kanit = aday.get("kanitlar", {})
+        if kanit.get("kaynak_etiket", {}).get("durum") in _KIRIS_ETIKETI_ESLESTI:
+            continue
+        kalemler = []
+        for h in sorted(hs):
+            e = db.get(h)
+            if e is not None:
+                try:
+                    kalemler.append(_varlik_kalemi(doc, e))
+                except Exception:  # noqa: BLE001
+                    pass
+        if not kalemler:
+            continue
+        if any(k[2] not in _SUREKLI_CIZGI_TIPLERI for k in kalemler):
+            continue
+        if kolon_kalemleri and all(k[:2] not in kolon_kalemleri for k in kalemler):
+            continue
+        tasinan.append(aday)
+    if not tasinan:
+        return 0
+    gerekce = _m("Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı")
+    for aday in tasinan:
+        aday.setdefault("kanitlar", {})["rakip_hipotez"] = {
+            "durum": "KIRIS_VEYA_PERDE_AYIRT_EDILEMEDI",
+            "hipotezler": ["KIRIS", "PERDE_ADAYI"],
+            "gerekce": gerekce,
+        }
+        aday["siniflandirma_belirsizlik_gerekcesi"] = gerekce
+        aday["fiziksel_tur"] = "BELIRSIZ"
+        aday["fiziksel_kiris_dogrulandi"] = False
+        aday["guven"] = "BELIRSIZ"
+    kimlik = {id(a) for a in tasinan}
+    kiris_sonuc.guvenilir_adaylar = [a for a in kiris_sonuc.guvenilir_adaylar if id(a) not in kimlik]
+    kiris_sonuc.belirsiz_adaylar = list(kiris_sonuc.belirsiz_adaylar) + tasinan
+    return len(tasinan)
+
+
 def _etiketli_seritten_perdeler(seritler, kalem=False):
     """PerdeBilgi for each tagged wall strip (measured rectangle between its two faces)."""
     from pafta.perde import PerdeBilgi
@@ -2781,6 +2873,21 @@ class KatPaftasi:
                 "PERDE_KIRIS_KATMANINDA_KESIT_KALEMI", "BILGI",
                 _mf("Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı",
                     kalem_perde_seritleri[0].katman, len(kalem_perde_seritleri), ayrilan)))
+        if getattr(self.ayar, "olcek_modeli", None) and self.kiris_katmanlari and "KIRIS" not in self.secimler:
+            from pafta.perde_serit import acik_perde_seritleri
+            bilinen = {tuple(sorted(s.handles)) for s in ortak_perde_seritleri + kalem_perde_seritleri}
+            perde_bicimli = [
+                s for s in acik_perde_seritleri(
+                    self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, self.kiris_katmanlari,
+                    [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
+                if tuple(sorted(s.handles)) not in bilinen]
+            n_belirsiz = _perde_bicimli_kirisleri_belirsizlestir(
+                self.doc, kiris_sonuc, perde_bicimli, _kolon_kalemleri(self.doc, kolon_sonuc.kolonlar))
+            if n_belirsiz:
+                rapor.bulgular.append(Bulgu(
+                    "KIRIS_PERDE_AYIRT_EDILEMEDI", "UYARI",
+                    _mf("{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda",
+                        n_belirsiz)))
         rapor.kiris_sayisi = len(kiris_sonuc.nihai_kirisler)
         rapor.guvenilir_kiris_sayisi = len(kiris_sonuc.guvenilir_adaylar)
         rapor.belirsiz_kiris_sayisi = len(kiris_sonuc.belirsiz_adaylar)

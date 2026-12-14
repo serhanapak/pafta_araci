@@ -20,6 +20,9 @@ PLAN_KIRISI = 17   # reliable beams of the reference plan alone
 def sahne(baslik, kot=False, yer="uzak", n=4, boy=50.0, en=30.0):
     doc = ezdxf.new("R2010"); doc.header["$INSUNITS"] = 5; msp = doc.modelspace()
     kutu, nokta = ra._plan(msp, random.Random(4), 0.0, 0.0, 1.0, kirisler_iki_yonde=True)
+    # The beam layer plots with its own pen, as drawn in practice: the A1
+    # rule (pafta/kat.py) needs a separating evidence for a reliable beam.
+    ((doc.layers.get("KIRIS") if "KIRIS" in doc.layers else doc.layers.add("KIRIS"))).dxf.color = 2
     x0 = kutu[2] + 1500.0 if yer == "uzak" else kutu[0] + 150.0
     y0 = 0.0 if yer == "uzak" else kutu[1] + 150.0
     for i in range(n):     # stubs: two short parallel vertical lines a member width apart, 3 m from each other

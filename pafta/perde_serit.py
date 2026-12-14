@@ -17,8 +17,11 @@ A strip is reported only when all of these hold:
 * thickness and common stretch satisfy the active profile's wall ratio
   (``perde.perde_orani_sinifla``); a shorter pair is not a wall by that
   definition and is left alone;
-* at least one end of the strip stands at a measured vertical element or at
-  the end of another strip, so stray line pairs are not walls.
+* the two faces' distance, measured at both ends of the common stretch,
+  is the same within 5 % (crossing or diverging faces have no thickness);
+* at least one end of the strip stands at a measured vertical element, or at
+  the end of a strip that itself reaches one; strips that only stand at each
+  other are stray line pairs, not walls. Exact copies of a face count once.
 
 Raw WCS units. The result uses the tagged rule's record with an empty tag.
 """
@@ -31,6 +34,8 @@ from pafta.perde_etiket import _KALINLIK_CM, _PARALEL_COS, EtiketliPerdeSeridi
 
 _ORTAK_PAY = 0.9          # the common stretch covers at least this share of the shorter face
 _UC_PAYI = 1.0            # an end "stands at" an element within one wall thickness
+_AZAMI_HUCRE = 2000       # longest face, in grid cells of the largest wall thickness
+_SAPMA_PAYI = 0.05        # the two faces' distance may differ by this share of the thickness along the strip
 
 
 def _acik_cizgiler(msp, katmanlar):
@@ -75,10 +80,28 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=()) -> lis
     """Label-free wall strips on ``katmanlar``; ``kutular`` are measured vertical element boxes."""
     if not (cm_per_birim and math.isfinite(cm_per_birim) and cm_per_birim > 0) or not katmanlar:
         return []
-    cizgiler = list(_acik_cizgiler(doc.modelspace(), katmanlar))
+    t_min, t_max = _KALINLIK_CM[0] / cm_per_birim, _KALINLIK_CM[1] / cm_per_birim
+    # An exact copy of a face (same layer, same two end points within
+    # float noise) is one face: copies must not pair with each other or add
+    # strips between themselves (2026-12-14 Astra audit A3).
+    kopya_payi = 1e-6 * t_max
+    tekil: dict = {}
+    for c in _acik_cizgiler(doc.modelspace(), katmanlar):
+        _k, lay, x0, y0, dx, dy, L = c
+        a, b = (x0, y0), (x0 + dx * L, y0 + dy * L)
+        a, b = sorted((a, b))
+        if not all(math.isfinite(v) for v in (*a, *b)):
+            continue
+        anahtar = (str(lay).casefold(), round(a[0] / kopya_payi), round(a[1] / kopya_payi),
+                   round(b[0] / kopya_payi), round(b[1] / kopya_payi))
+        if anahtar not in tekil or c[0] < tekil[anahtar][0]:
+            tekil[anahtar] = c
+    # A face longer than _AZAMI_HUCRE grid cells (2 km at a 1 m maximum
+    # thickness) is no wall face; dropping it bounds the grid cost (Astra A8).
+    cizgiler = [tekil[k] for k in sorted(tekil, key=lambda k: tekil[k][0])
+                if all(math.isfinite(v) for v in tekil[k][2:]) and tekil[k][6] / t_max <= _AZAMI_HUCRE]
     if len(cizgiler) < 2:
         return []
-    t_min, t_max = _KALINLIK_CM[0] / cm_per_birim, _KALINLIK_CM[1] / cm_per_birim
     hucre = t_max
     izgara: dict = {}
     for n, c in enumerate(cizgiler):
@@ -113,22 +136,32 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=()) -> lis
             k2, l2, x2, y2, dx2, dy2, L2 = cizgiler[m]
             if l1 != l2 or abs(dx1 * dx2 + dy1 * dy2) < _PARALEL_COS:
                 continue
-            o2 = (x2 + dx2 * L2 / 2) * nx + (y2 + dy2 * L2 / 2) * ny
             a2 = sorted((x2 * ux + y2 * uy, (x2 + dx2 * L2) * ux + (y2 + dy2 * L2) * uy))
             s0, s1 = max(a1[0], a2[0]), min(a1[1], a2[1])
             if s1 - s0 <= 0:
                 continue
-            paraleller.append((o2 - o1, s0, s1, m))
-        for fark, s0, s1, m in paraleller:
+            # The partner's offset is measured at both ends of the common
+            # stretch, not at its midpoint: a slightly tilted or crossing face
+            # has no single thickness (2026-12-14 Astra audit A2).
+            boy = dx2 * ux + dy2 * uy
+            egim = (dx2 * nx + dy2 * ny) / boy
+            o_a = x2 * nx + y2 * ny - o1
+            s_a = x2 * ux + y2 * uy
+            f0, f1 = o_a + egim * (s0 - s_a), o_a + egim * (s1 - s_a)
+            paraleller.append(((f0 + f1) / 2, s0, s1, m, f0, f1))
+        for fark, s0, s1, m, f0, f1 in paraleller:
             t = abs(fark)
             L2 = cizgiler[m][6]
             if not (t_min <= t <= t_max) or L1 > L2 * (1 + 1e-9):
                 continue          # the shorter face looks for its partner
+            if f0 * f1 <= 0 or abs(f0 - f1) > _SAPMA_PAYI * t or not (
+                    t_min <= min(abs(f0), abs(f1)) and max(abs(f0), abs(f1)) <= t_max):
+                continue          # faces cross or diverge: no measured thickness
             if s1 - s0 < _ORTAK_PAY * L1 or perde_orani_sinifla(t, s1 - s0) != "PERDE_ADAYI":
                 continue
             # nothing of the layer between the two faces over the common stretch
             if any(0 < f * (1 if fark > 0 else -1) < t * (1 - 1e-9) and min(e1, s1) - max(e0, s0) > 0
-                   for f, e0, e1, _m in paraleller):
+                   for f, e0, e1, _m, _f0, _f1 in paraleller):
                 continue
             if en_iyi is None or t < en_iyi[0]:
                 en_iyi = (t, m, o1 + fark, s0, s1)
@@ -144,14 +177,25 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=()) -> lis
     def kutuda(p, pay):
         return any(k[0] - pay <= p[0] <= k[2] + pay and k[1] - pay <= p[1] <= k[3] + pay for k in kutular)
 
-    uclar = [(a, v[4][i]) for a, v in adaylar.items() for i in (0, 1)]
+    # Support is reachability from a measured vertical element: a strip
+    # stands at a box, or at the end of a strip that itself (through any
+    # chain) stands at a box. Strips that only stand at each other support
+    # nothing (2026-12-14 Astra audit A3: no circular support).
+    dayali = {a for a, v in adaylar.items() if any(kutuda(p, _UC_PAYI * v[2]) for p in v[4])}
+    kuyruk = sorted(dayali)
+    while kuyruk:
+        b = kuyruk.pop()
+        for a, v in adaylar.items():
+            if a in dayali:
+                continue
+            pay = _UC_PAYI * v[2] + v[2]
+            if any(math.hypot(p[0] - q[0], p[1] - q[1]) <= pay for q in adaylar[b][4] for p in v[4]):
+                dayali.add(a)
+                kuyruk.append(a)
     sonuc = []
     for anahtar in sorted(adaylar):
         lay, koseler, t, uzunluk, eksen = adaylar[anahtar]
-        pay = _UC_PAYI * t
-        dayali = any(kutuda(p, pay) for p in eksen) or any(
-            a != anahtar and math.hypot(p[0] - q[0], p[1] - q[1]) <= pay + t for p in eksen for a, q in uclar)
-        if not dayali:
+        if anahtar not in dayali:
             continue
         handles = tuple(sorted({anahtar[0][0], anahtar[1][0]}))
         if len(handles) < 2:

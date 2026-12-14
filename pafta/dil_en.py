@@ -965,4 +965,8 @@ EN = {
         'No column layer was found by name; most closed outlines of section size are on layer {0} ({1}/{2}). That layer was read as the column layer; no label was used.',
     'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
         'No beam layer was found by name; most lines ending at the columns are on layer {0} ({1}/{2}). That layer was read as the beam layer; no label was used.',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Two parallel face lines standing at a column: their distance is a wall thickness and their common length is in the wall ratio; this may be a beam or a wall. No evidence tells them apart (beam label, dashed linetype, or a pen different from the columns); no definite role assigned',
+    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} beam candidates are wall-shaped (two parallel faces standing at a column, wall thickness and ratio) and nothing separates beam from wall: moved from the reliable beam list to uncertain, both readings are in the report',
 }

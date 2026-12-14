@@ -58,6 +58,9 @@ class _Cizim:
 
 def _kalip_plani(c, *, etiket_katmani="KIRIS_YAZI", etiketler=True, kolon_etiketi=True):
     """4 x 2 columns 30/30 with a 30 cm beam between neighbours of each row."""
+    # The beam layer plots with its own pen, as drawn in practice: the A1
+    # rule (pafta/kat.py) needs a separating evidence for a reliable beam.
+    ((c.doc.layers.get("KIRIS") if "KIRIS" in c.doc.layers else c.doc.layers.add("KIRIS"))).dxf.color = 2
     for i in range(4):
         for j in range(2):
             c.kutu(i * 600, j * 500, 30, 30, "KOLON")

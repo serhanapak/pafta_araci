@@ -98,6 +98,7 @@ def test_kiris_motoru_kucuk_ve_egik_acilarda_eksen_yonunu_ve_kaynaklari_korur(tm
         p1 = (p0[0] + length * u[0], p0[1] + length * u[1])
         doc = ezdxf.new("R2018")
         doc.header["$INSUNITS"] = 5
+        doc.layers.add("KIRIS", color=2)   # beam pen differs from the columns (A1 rule)
         msp = doc.modelspace()
         for cx, cy in (p0, p1):
             corners = [(-15, -15), (15, -15), (15, 15), (-15, 15)]

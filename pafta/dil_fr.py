@@ -966,4 +966,8 @@ FR = {
         "Aucun calque de poteau trouvé par son nom ; la plupart des contours fermés de taille de section sont sur le calque {0} ({1}/{2}). Ce calque a été lu comme calque des poteaux ; aucune étiquette n'a été utilisée.",
     'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
         "Aucun calque de poutre trouvé par son nom ; la plupart des lignes aboutissant aux poteaux sont sur le calque {0} ({1}/{2}). Ce calque a été lu comme calque des poutres ; aucune étiquette n'a été utilisée.",
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        "Deux lignes de face parallèles s'appuyant sur un poteau : leur écart est une épaisseur de voile et leur longueur commune est dans le rapport d'un voile ; il peut s'agir d'une poutre ou d'un voile. Aucun indice ne les distingue (étiquette de poutre, type de ligne interrompu ou plume différente des poteaux) ; aucun rôle définitif attribué",
+    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        "{0} candidats poutres ont la forme d'un voile (deux faces parallèles s'appuyant sur un poteau, épaisseur et rapport de voile) et rien ne distingue poutre et voile : retirés de la liste des poutres fiables vers incertain, les deux lectures figurent dans le rapport",
 }

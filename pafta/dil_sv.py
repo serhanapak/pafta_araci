@@ -966,4 +966,8 @@ SV = {
         'Inget pelarlager hittades efter namn; de flesta slutna konturer i tvärsnittsstorlek ligger på lager {0} ({1}/{2}). Det lagret lästes som pelarlager; ingen etikett användes.',
     'Kiriş katmanı adıyla bulunamadı; kolonlara dayanan çizgilerin çoğu {0} katmanında ({1}/{2}). Bu katman kiriş katmanı olarak okundu; etiket kullanılmadı.':
         'Inget balklager hittades efter namn; de flesta linjer som slutar vid pelarna ligger på lager {0} ({1}/{2}). Det lagret lästes som balklager; ingen etikett användes.',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Två parallella ytlinjer som står mot en pelare: avståndet är en väggtjocklek och den gemensamma längden ligger i väggförhållandet; det kan vara en balk eller en vägg. Inget belägg skiljer dem åt (balkbeteckning, streckad linjetyp eller annan penna än pelarna); ingen bestämd roll tilldelad',
+    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} balkkandidater är väggformade (två parallella ytor mot en pelare, väggtjocklek och väggförhållande) och inget skiljer balk från vägg: flyttade från listan över tillförlitliga balkar till osäker, båda tolkningarna finns i rapporten',
 }
