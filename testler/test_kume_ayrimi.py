@@ -282,3 +282,28 @@ def test_esikteki_ayrim_bulgu_olarak_bildirilir(tmp_path):
     assert "DIKEY_KUMELER_AYRIK" not in kodlar
     assert kodlar["DIKEY_KUME_AYRIMI_BELIRSIZ"]
     assert all(b.detay["eleman_adedi"] == 30 for b in kodlar["DIKEY_KUME_AYRIMI_BELIRSIZ"])
+
+
+def test_homometrik_duzenler_tekrar_sayilmaz():
+    """Astra B01: two arrangements with the same multiset of pairwise distances (24-gon,
+    {0,1,4,6} and {0,1,3,7} plus their antipodes) are not congruent; only A/A repeats."""
+    import math
+    from itertools import combinations
+    from pafta.tutarlilik import dikey_kume_denetimi
+
+    a, b = ([i + j for j in (0, 12) for i in t] for t in ([0, 1, 4, 6], [0, 1, 3, 7]))
+    kiris = lambda s: sorted(min(y - x, 24 - y + x) for x, y in combinations(s, 2))  # noqa: E731
+    assert kiris(a) == kiris(b)
+
+    def iliski(ikinci):
+        dizi = []
+        for k, s in enumerate([a, ikinci]):
+            for i in s:
+                z = i * math.pi / 12
+                dizi.append(dict(merkez=[k * 7000 + 1000 * math.cos(z), 1000 * math.sin(z)],
+                                 geometrik_sekil="DIKDORTGEN", kisa_kenar=40, uzun_kenar=40,
+                                 handle=str(len(dizi)), olcu_guveni="KESIN"))
+        return [r["tur"] for r in dikey_kume_denetimi(dizi)["iliskiler"]]
+
+    assert iliski(a) == ["DUZEN_TEKRARI"]
+    assert iliski(b) == []
