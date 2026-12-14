@@ -937,12 +937,13 @@ def _perde_bicimli_kirisleri_belirsizlestir(doc, kiris_sonuc, seritler, kolon_ka
     """
     if not seritler:
         return 0
-    tutamaklar = [set(s.handles) for s in seritler]
+    tutamaklar = [(set(s.handles), s) for s in seritler]
     db = doc.entitydb
     tasinan = []
     for aday in kiris_sonuc.guvenilir_adaylar:
         hs = {str(h) for h in (aday.get("analiz_handle") or [])}
-        if len(hs) < 2 or not any(hs <= t for t in tutamaklar):
+        serit = next((s for t, s in tutamaklar if len(hs) >= 2 and hs <= t), None)
+        if serit is None:
             continue
         kanit = aday.get("kanitlar", {})
         if kanit.get("kaynak_etiket", {}).get("durum") in _KIRIS_ETIKETI_ESLESTI:
@@ -961,27 +962,54 @@ def _perde_bicimli_kirisleri_belirsizlestir(doc, kiris_sonuc, seritler, kolon_ka
             continue
         if kolon_kalemleri and all(k[:2] not in kolon_kalemleri for k in kalemler):
             continue
-        tasinan.append(aday)
+        tasinan.append((aday, serit))
     if not tasinan:
         return 0
-    gerekce = _m("Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı")
-    for aday in tasinan:
+    gerekce_perde = _m("Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı")
+    gerekce_dusey = _m("Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı")
+    for aday, serit in tasinan:
+        perde = perde_orani_sinifla(serit.kalinlik, serit.uzunluk) == "PERDE_ADAYI"
+        gerekce = gerekce_perde if perde else gerekce_dusey
         aday.setdefault("kanitlar", {})["rakip_hipotez"] = {
-            "durum": "KIRIS_VEYA_PERDE_AYIRT_EDILEMEDI",
-            "hipotezler": ["KIRIS", "PERDE_ADAYI"],
+            "durum": "KIRIS_VEYA_PERDE_AYIRT_EDILEMEDI" if perde else "KIRIS_VEYA_DUSEY_ELEMAN_AYIRT_EDILEMEDI",
+            "hipotezler": ["KIRIS", "PERDE_ADAYI" if perde else "DUSEY_ELEMAN"],
+            "kalinlik_ham": serit.kalinlik,
+            "ortak_boy_ham": serit.uzunluk,
             "gerekce": gerekce,
         }
         aday["siniflandirma_belirsizlik_gerekcesi"] = gerekce
         aday["fiziksel_tur"] = "BELIRSIZ"
         aday["fiziksel_kiris_dogrulandi"] = False
         aday["guven"] = "BELIRSIZ"
-    kimlik = {id(a) for a in tasinan}
+    kimlik = {id(a) for a, _s in tasinan}
     kiris_sonuc.guvenilir_adaylar = [a for a in kiris_sonuc.guvenilir_adaylar if id(a) not in kimlik]
-    kiris_sonuc.belirsiz_adaylar = list(kiris_sonuc.belirsiz_adaylar) + tasinan
+    kiris_sonuc.belirsiz_adaylar = list(kiris_sonuc.belirsiz_adaylar) + [a for a, _s in tasinan]
     return len(tasinan)
 
 
-def _etiketli_seritten_perdeler(seritler, kalem=False):
+def _serit_iliskileri(s, doc=None):
+    """Source relations of a strip's two faces with their real DXF type and segment index.
+
+    The faces are an open pair, never a closed loop (2026-12-14 Astra audit
+    A7: an LWPOLYLINE face was reported as LINE, the pair as LINE_LOOP).
+    """
+    segment = {h: i for h, i in (s.segmentler or ())}
+    out = []
+    for h in s.handles:
+        tur = "LINE"
+        if doc is not None:
+            e = doc.entitydb.get(str(h))
+            if e is not None:
+                tur = e.dxftype()
+        iliski = {"cocuk_handle": h, "ebeveyn_insert_handle": "", "insert_zinciri": (),
+                  "yerlesim_kimligi": "", "entity_turu": tur, "temsil": "ACIK_CIZGI_CIFTI"}
+        if h in segment:
+            iliski["segment_indeksi"] = segment[h]
+        out.append(iliski)
+    return tuple(out)
+
+
+def _etiketli_seritten_perdeler(seritler, kalem=False, doc=None):
     """PerdeBilgi for each tagged wall strip (measured rectangle between its two faces)."""
     from pafta.perde import PerdeBilgi
     out = []
@@ -990,8 +1018,7 @@ def _etiketli_seritten_perdeler(seritler, kalem=False):
         ys = [p[1] for p in s.koseler]
         kisa, uzun = sorted((s.kalinlik, s.uzunluk))
         sinif = perde_orani_sinifla(kisa, uzun)
-        iliski = tuple({"cocuk_handle": h, "ebeveyn_insert_handle": "", "insert_zinciri": (),
-                        "yerlesim_kimligi": "", "entity_turu": "LINE", "temsil": "LINE_LOOP"} for h in s.handles)
+        iliski = _serit_iliskileri(s, doc)
         out.append(PerdeBilgi(
             merkez=((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2), uzunluk=uzun, kalinlik=kisa,
             oran=uzun / kisa if kisa > 0 else 0.0, eksen=s.eksen,
@@ -1430,7 +1457,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         contour = {}
         if p.geometri_dogrulandi and p.tur != 'LINE_PAIR':
             contour['source_contour_wcs_raw'] = [list(pt) for pt in p.geometri_noktalari]
-        if any(link.get('temsil') == 'LINE_LOOP' for link in wall_links):
+        if any(link.get('temsil') in ('LINE_LOOP', 'ACIK_CIZGI_CIFTI') for link in wall_links):
             contour['kaynak_handleleri'] = list(dict.fromkeys(
                 link['cocuk_handle'] for link in wall_links if link['cocuk_handle']
             ))
@@ -1734,6 +1761,10 @@ class KatPaftasi:
                            + self.katman_sonucu.katmanlar.get("PERDE", [])))
             except Exception:  # noqa: BLE001 - a suggestion must never stop the analysis
                 oneri = None
+            if oneri is not None and oneri.durum == "CELISKILI":
+                # Balloons point at several layers: no layer is taken, the
+                # vote is reported (2026-12-14 Astra audit A9).
+                self.aks_katmani_celiskisi = oneri
             if oneri is not None and oneri.durum == "ONERI":
                 self.aks_katmani_onerisi = oneri
                 self.aks_katmanlari = list(dict.fromkeys(
@@ -1926,6 +1957,7 @@ class KatPaftasi:
         else:
             kanit["durum"] = "MIMARI_PLAN"
         if kanit["durum"] == "KARISIK":
+            self._yerel_mimari_baglam(rapor, kaynak)
             rapor.bulgular.append(Bulgu(
                 "CIZIM_TURU_KARISIK", "UYARI",
                 _mf("Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.",
@@ -1949,6 +1981,94 @@ class KatPaftasi:
             _mf("Analiz edilen çizim mimari plan görünüyor (mahal adları: {0}; statik plan başlığı ve eleman etiketi yok). Bulunan {1} düşey ve {2} kiriş geometrisi belirsiz aday olarak bırakıldı; taşıyıcı eleman sayılmadı. Statik kalıp planını analiz bölgesi olarak seçin.",
                 ", ".join(metin["mahal_adlari"]), len(rapor.dikey_elemanlar), len(rapor.kiris_adaylari)),
             detay=kanit))
+
+    def _yerel_mimari_baglam(self, rapor, kaynak):
+        """Plan-local drawing kind when the analysed drawing mixes kinds.
+
+        2026-12-14 Astra audit A4: on a sheet holding an architectural floor
+        plan beside structural drawings, the drawing-wide evidence says
+        "mixed" and every class was kept, so open line pairs of the
+        architectural plan's column layer entered the wall list. Each plan
+        region (column cluster with its title, ``plan_bolge``) is judged on
+        its own texts with the drawing-wide rule: at least
+        ``MIMARI_EN_AZ_MAHAL`` room names, no structural plan title in it or
+        in its title. An element inside such a region without a member label
+        of its own becomes uncertain; its previous class is kept in the
+        record, nothing is removed. An element in no plan region is only
+        marked for review (``baglam_durumu``), its class is unchanged: an
+        unknown context is no evidence against a real member.
+        """
+        try:
+            from pafta.plan_bolge import MIMARI_EN_AZ_MAHAL, mimari_plan_metin_kaniti, plan_bolgelerini_bul
+            bolgeler = plan_bolgelerini_bul(kaynak, tuple(self.kolon_katmanlari))
+        except Exception:  # noqa: BLE001 - evidence that cannot be read changes nothing
+            return
+        if not bolgeler:
+            return
+        msp = kaynak.modelspace()
+        kutular = []
+        for b in bolgeler:
+            g, h = b.xmax - b.xmin, b.ymax - b.ymin
+            # the column cluster is inside the drawn plan: widen by a quarter each side
+            kutu = (b.xmin - g / 4, b.ymin - h / 4, b.xmax + g / 4, b.ymax + h / 4)
+            m = mimari_plan_metin_kaniti(msp, kutu)
+            # A structural plan title ("... KALIP PLANI") among the region's
+            # texts or under it keeps it structural; "BODRUM KAT PLANI" alone
+            # does not (``baslik_turu`` reads any floor plan as formwork).
+            mimari = len(m["mahal_adlari"]) >= MIMARI_EN_AZ_MAHAL and not m["yapisal_baslik"]
+            kutular.append((kutu, mimari, b.baslik or "", m["mahal_adlari"], b.bolge))
+
+        def bolgesi(nokta):
+            if not nokta:
+                return None
+            x, y = float(nokta[0]), float(nokta[1])
+            adaylar = [k for k in kutular if k[0][0] <= x <= k[0][2] and k[0][1] <= y <= k[0][3]]
+            # widened boxes may overlap: the nearest column cluster decides
+            return min(adaylar, key=lambda k: math.hypot(max(k[4][0] - x, 0, x - k[4][2]),
+                                                       max(k[4][1] - y, 0, y - k[4][3])), default=None)
+
+        gerekce = _m("Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı")
+        n_mimari = n_disarida = 0
+        for e in rapor.dikey_elemanlar:
+            k = bolgesi(e.get("merkez"))
+            if k is None:
+                e["baglam_durumu"] = "PLAN_BOLGESI_DISI"
+                n_disarida += 1
+                continue
+            if not k[1] or e.get("sinif") == "BELIRSIZ":
+                continue
+            if (e.get("kaynak_semantik_kaniti") or {}).get("durum") in _YAPISAL_ETIKET_DURUMLARI:
+                continue
+            e["mimari_baglam_oncesi_sinif"] = e.get("sinif")
+            e["sinif"] = "BELIRSIZ"
+            e["gerekce"] = gerekce
+            e["baglam_durumu"] = "YEREL_MIMARI_PLAN"
+            n_mimari += 1
+        n_kiris = 0
+        for a in rapor.kiris_adaylari:
+            g = a.get("geometri") or []
+            k = bolgesi(((g[0][0] + g[-1][0]) / 2, (g[0][1] + g[-1][1]) / 2)) if len(g) >= 2 else None
+            if k is None or not k[1] or a.get("guven") != "GEOMETRIK":
+                continue
+            if (a.get("kanitlar") or {}).get("kaynak_etiket", {}).get("durum") in _KIRIS_ETIKETI_ESLESTI:
+                continue
+            a["guven"] = "BELIRSIZ"
+            a["siniflandirma_belirsizlik_gerekcesi"] = gerekce
+            n_kiris += 1
+        if n_kiris:
+            rapor.guvenilir_kiris_sayisi = sum(1 for a in rapor.kiris_adaylari if a.get("guven") == "GEOMETRIK")
+            rapor.belirsiz_kiris_sayisi = len(rapor.kiris_adaylari) - rapor.guvenilir_kiris_sayisi
+        if n_mimari or n_kiris:
+            rapor.bulgular.append(Bulgu(
+                "YEREL_MIMARI_PLAN_BAGLAMI", "UYARI",
+                _mf("Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi",
+                    sum(1 for k in kutular if k[1]), n_mimari, n_kiris),
+                detay={"bolgeler": [{"baslik": k[2][:60], "mimari": k[1], "mahal_adlari": k[3]} for k in kutular]}))
+        if n_disarida:
+            rapor.bulgular.append(Bulgu(
+                "PLAN_BOLGESI_DISI_INCELEME", "BILGI",
+                _mf("{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin",
+                    n_disarida)))
 
     def _pafta_turu_ipucu(self):
         try:
@@ -2040,6 +2160,18 @@ class KatPaftasi:
 
     def __exit__(self, exc_type, exc, traceback):
         self.close()
+        # An ezdxf Drawing is a reference cycle (entities point back to their
+        # document), so it is freed only by the cycle collector. Left to its
+        # schedule, the analysis documents stay in memory while the caller
+        # writes the report: +535 MB peak on G02 depending only on when the
+        # collector ran (2026-12-14 measurement). Leaving the block drops this
+        # analysis's references and collects once. A document the caller
+        # passed in is the caller's and is not freed by this.
+        for ad in ("doc", "msp", "kaynak_doc"):
+            if hasattr(self, ad):
+                setattr(self, ad, None)
+        import gc
+        gc.collect()
 
     def __del__(self):
         self.close()
@@ -2879,14 +3011,14 @@ class KatPaftasi:
             perde_bicimli = [
                 s for s in acik_perde_seritleri(
                     self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, self.kiris_katmanlari,
-                    [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
+                    [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)], oran_sarti=False)
                 if tuple(sorted(s.handles)) not in bilinen]
             n_belirsiz = _perde_bicimli_kirisleri_belirsizlestir(
                 self.doc, kiris_sonuc, perde_bicimli, _kolon_kalemleri(self.doc, kolon_sonuc.kolonlar))
             if n_belirsiz:
                 rapor.bulgular.append(Bulgu(
                     "KIRIS_PERDE_AYIRT_EDILEMEDI", "UYARI",
-                    _mf("{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda",
+                    _mf("{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda",
                         n_belirsiz)))
         rapor.kiris_sayisi = len(kiris_sonuc.nihai_kirisler)
         rapor.guvenilir_kiris_sayisi = len(kiris_sonuc.guvenilir_adaylar)
@@ -2949,8 +3081,8 @@ class KatPaftasi:
             mevcut = [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)]
             mevcut += [w.kutu for w in perde_sonuc.perdeler if w.geometri_dogrulandi and w.kutu]
             perde_sonuc.perdeler.extend(
-                w for w in (_etiketli_seritten_perdeler(ortak_perde_seritleri + etiketsiz_perde_seritleri)
-                            + _etiketli_seritten_perdeler(kalem_perde_seritleri, kalem=True))
+                w for w in (_etiketli_seritten_perdeler(ortak_perde_seritleri + etiketsiz_perde_seritleri, doc=self.doc)
+                            + _etiketli_seritten_perdeler(kalem_perde_seritleri, kalem=True, doc=self.doc))
                 if not any(k[0] <= w.merkez[0] <= k[2] and k[1] <= w.merkez[1] <= k[3] for k in mevcut))
         # LINE observations describe possible wall boundaries, not separate
         # wall elements. Keep them in the detailed result while excluding
@@ -3136,12 +3268,24 @@ class KatPaftasi:
         aks_doc = self.kaynak_doc if (self.analiz_bolgesi is not None or self.tasiyici_duzlestirildi) else self.doc
         axis_context_region = _aks_baglam_bolgesi(self.analiz_bolgesi, kolon_sonuc.kolonlar)
         if getattr(self, "aks_katmani_onerisi", None) is not None:
+            oneri = self.aks_katmani_onerisi
+            toplam_oy = sum(n for _k, n in oneri.dagilim)
+            rakipler = [f"{k} {n}" for k, n in oneri.dagilim if k != oneri.katman]
             rapor.bulgular[:] = [f for f in rapor.bulgular if f.kod != "AKS_KATMANI_BULUNAMADI"]
             rapor.bulgular.append(Bulgu(
-                "AKS_KATMANI_BALONLARDAN", "BILGI",
+                "AKS_KATMANI_BALONLARDAN", "UYARI" if rakipler else "BILGI",
                 _mf("Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.",
-                    self.aks_katmani_onerisi.katman, self.aks_katmani_onerisi.oy),
-                detay=self.aks_katmani_onerisi.ozet()))
+                    oneri.katman, oneri.oy)
+                + ("" if not rakipler else " " + _mf("Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.",
+                                                    oneri.oy, toplam_oy, ", ".join(rakipler))),
+                detay=oneri.ozet()))
+        elif getattr(self, "aks_katmani_celiskisi", None) is not None:
+            c = self.aks_katmani_celiskisi
+            rapor.bulgular.append(Bulgu(
+                "AKS_KATMANI_BALON_CELISKILI", "UYARI",
+                _mf("Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.",
+                    ", ".join(f"{k} {n}" for k, n in c.dagilim)),
+                detay=c.ozet()))
         kaynak_aks_sonuc = kaynak_akslari_oku(
             aks_doc, aks_doc.modelspace(), self.aks_katmanlari, self.ayar,
             bolge=self.analiz_bolgesi, iptal_kontrol=self.iptal_kontrol,

@@ -968,6 +968,18 @@ IT = {
         'Nessun layer di travi trovato per nome; la maggior parte delle linee che terminano sui pilastri è sul layer {0} ({1}/{2}). Questo layer è stato letto come layer delle travi; nessuna etichetta usata.',
     'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
         'Due linee di faccia parallele appoggiate a un pilastro: la distanza è uno spessore di parete e la lunghezza comune è nel rapporto di una parete; può essere una trave o un setto. Nessuna prova li distingue (etichetta di trave, tipo di linea tratteggiato o penna diversa dai pilastri); nessun ruolo definitivo assegnato',
-    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
-        "{0} candidati trave hanno forma di parete (due facce parallele appoggiate a un pilastro, spessore e rapporto di parete) e nulla distingue trave da parete: spostati dall'elenco delle travi affidabili a incerto, entrambe le letture sono nel rapporto",
+    '{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        "{0} candidati trave hanno la forma di un elemento verticale sezionato (due facce parallele appoggiate a un pilastro, a uno spessore di parete) e nulla distingue trave da elemento verticale: spostati dall'elenco delle travi affidabili a incerto, entrambe le letture sono nel rapporto",
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Due linee di faccia parallele appoggiate a un pilastro: la distanza è uno spessore di parete, la lunghezza comune è sotto il rapporto di una parete; può essere una trave o un breve elemento verticale sezionato. Nessuna prova li distingue (etichetta di trave, tipo di linea tratteggiato o penna diversa dai pilastri); nessun ruolo definitivo assegnato',
+    'Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        "Contesto locale di pianta architettonica: l'elemento si trova in una zona di pianta con nomi di locali e senza titolo di pianta strutturale; non ha un'etichetta propria; non verificato come elemento portante",
+    'Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi':
+        'In un disegno misto {0} zone di pianta sembrano piante architettoniche (nomi di locali, nessun titolo di pianta strutturale): {1} elementi verticali e {2} candidati trave senza etichetta lì sono rimasti incerti, non rimossi',
+    '{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin':
+        '{0} elementi verticali non si trovano in nessuna zona di pianta; il loro contesto è sconosciuto, la classe è invariata; verificarli sul disegno sorgente',
+    'Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.':
+        'Voti {0}/{1}; alcune bolle indicano altri layer ({2}): confrontare gli assi con il disegno sorgente.',
+    'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
+        'Le linee che escono dalle bolle degli assi indicano più layer ({0}); nessuno ha ottenuto una quota sufficiente dei voti. Nessun layer degli assi scelto, è sconosciuto.',
 }

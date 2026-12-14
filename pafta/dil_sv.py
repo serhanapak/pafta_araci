@@ -968,6 +968,18 @@ SV = {
         'Inget balklager hittades efter namn; de flesta linjer som slutar vid pelarna ligger på lager {0} ({1}/{2}). Det lagret lästes som balklager; ingen etikett användes.',
     'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
         'Två parallella ytlinjer som står mot en pelare: avståndet är en väggtjocklek och den gemensamma längden ligger i väggförhållandet; det kan vara en balk eller en vägg. Inget belägg skiljer dem åt (balkbeteckning, streckad linjetyp eller annan penna än pelarna); ingen bestämd roll tilldelad',
-    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
-        '{0} balkkandidater är väggformade (två parallella ytor mot en pelare, väggtjocklek och väggförhållande) och inget skiljer balk från vägg: flyttade från listan över tillförlitliga balkar till osäker, båda tolkningarna finns i rapporten',
+    '{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} balkkandidater har formen av ett snittat vertikalt element (två parallella ytor mot en pelare, en väggtjocklek isär) och inget skiljer balk från vertikalt element: flyttade från listan över tillförlitliga balkar till osäker, båda tolkningarna finns i rapporten',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Två parallella ytlinjer som står mot en pelare: avståndet är en väggtjocklek, den gemensamma längden ligger under väggförhållandet; det kan vara en balk eller ett kort snittat vertikalt element. Inget belägg skiljer dem åt (balkbeteckning, streckad linjetyp eller annan penna än pelarna); ingen bestämd roll tilldelad',
+    'Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Lokal arkitektplankontext: elementet ligger i ett planområde med rumsnamn och utan konstruktionsplanrubrik; det har ingen egen elementbeteckning; inte verifierat som bärande element',
+    'Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi':
+        'I en blandad ritning ser {0} planområden ut som arkitektplaner (rumsnamn, ingen konstruktionsplanrubrik): {1} obeteckande vertikala element och {2} balkkandidater där lämnades osäkra, inte borttagna',
+    '{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin':
+        '{0} vertikala element ligger inte i något planområde; deras sammanhang är okänt, klassen är oförändrad; granska dem mot källritningen',
+    'Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.':
+        'Röster {0}/{1}; vissa bubblor pekar på andra lager ({2}): jämför axlarna med källritningen.',
+    'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
+        'Linjerna från axelbubblorna pekar på flera lager ({0}); inget fick en tillräcklig andel av rösterna. Inget axellager valdes, det är okänt.',
 }

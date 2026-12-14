@@ -968,6 +968,18 @@ DE = {
         'Kein Balken-Layer nach Namen gefunden; die meisten an den Stützen endenden Linien liegen auf Layer {0} ({1}/{2}). Dieser Layer wurde als Balken-Layer gelesen; keine Beschriftung wurde verwendet.',
     'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
         'Zwei parallele Kantenlinien an einer Stütze: Abstand in Wanddicke, gemeinsame Länge im Wandverhältnis; dies kann ein Balken oder eine Wand sein. Kein unterscheidender Nachweis (Balkenbeschriftung, gestrichelter Linientyp oder anderer Stift als die Stützen); keine eindeutige Rolle zugewiesen',
-    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
-        '{0} Balkenkandidaten sind wandförmig (zwei parallele Kanten an einer Stütze, Wanddicke und Wandverhältnis) und nichts unterscheidet Balken von Wand: aus der Liste zuverlässiger Balken nach unsicher verschoben, beide Deutungen stehen im Bericht',
+    '{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} Balkenkandidaten haben die Form eines geschnittenen vertikalen Bauteils (zwei parallele Kanten an einer Stütze, im Abstand einer Wanddicke) und nichts unterscheidet Balken von vertikalem Bauteil: aus der Liste zuverlässiger Balken nach unsicher verschoben, beide Deutungen stehen im Bericht',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Zwei parallele Kantenlinien an einer Stütze: Abstand in Wanddicke, gemeinsame Länge unter dem Wandverhältnis; dies kann ein Balken oder ein kurzes geschnittenes vertikales Bauteil sein. Kein unterscheidender Nachweis (Balkenbeschriftung, gestrichelter Linientyp oder anderer Stift als die Stützen); keine eindeutige Rolle zugewiesen',
+    'Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Lokaler Architekturplan-Kontext: das Bauteil liegt in einem Planbereich mit Raumnamen und ohne Tragwerksplan-Titel; es hat keine eigene Bauteilbeschriftung; nicht als tragendes Bauteil bestätigt',
+    'Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi':
+        'In einer gemischten Zeichnung sehen {0} Planbereiche wie Architekturpläne aus (Raumnamen, kein Tragwerksplan-Titel): {1} unbeschriftete vertikale und {2} Balkenkandidaten dort wurden als unsicher belassen, nicht entfernt',
+    '{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin':
+        '{0} vertikale Bauteile liegen in keinem Planbereich; ihr Kontext ist unbekannt, ihre Klasse bleibt unverändert; mit der Quellzeichnung prüfen',
+    'Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.':
+        'Stimmen {0}/{1}; einige Kreise zeigen auf andere Layer ({2}): Achsen mit der Quellzeichnung vergleichen.',
+    'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
+        'Die Linien aus den Achskreisen zeigen auf mehrere Layer ({0}); keiner erhielt einen ausreichenden Stimmenanteil. Kein Achsen-Layer gewählt, er ist unbekannt.',
 }

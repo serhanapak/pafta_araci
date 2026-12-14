@@ -76,8 +76,13 @@ def _acik_cizgiler(msp, katmanlar):
                 yield (h, i), lay, x0, y0, (x1 - x0) / L, (y1 - y0) / L, L
 
 
-def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=()) -> list[EtiketliPerdeSeridi]:
-    """Label-free wall strips on ``katmanlar``; ``kutular`` are measured vertical element boxes."""
+def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=(), oran_sarti=True) -> list[EtiketliPerdeSeridi]:
+    """Label-free wall strips on ``katmanlar``; ``kutular`` are measured vertical element boxes.
+
+    ``oran_sarti=False`` drops the wall-ratio condition (any face pair longer
+    than its thickness): used only to ask whether a beam is equally a cut
+    vertical element, never to make a wall.
+    """
     if not (cm_per_birim and math.isfinite(cm_per_birim) and cm_per_birim > 0) or not katmanlar:
         return []
     t_min, t_max = _KALINLIK_CM[0] / cm_per_birim, _KALINLIK_CM[1] / cm_per_birim
@@ -157,7 +162,8 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=()) -> lis
             if f0 * f1 <= 0 or abs(f0 - f1) > _SAPMA_PAYI * t or not (
                     t_min <= min(abs(f0), abs(f1)) and max(abs(f0), abs(f1)) <= t_max):
                 continue          # faces cross or diverge: no measured thickness
-            if s1 - s0 < _ORTAK_PAY * L1 or perde_orani_sinifla(t, s1 - s0) != "PERDE_ADAYI":
+            if s1 - s0 < _ORTAK_PAY * L1 or (
+                    perde_orani_sinifla(t, s1 - s0) != "PERDE_ADAYI" if oran_sarti else s1 - s0 <= t):
                 continue
             # nothing of the layer between the two faces over the common stretch
             if any(0 < f * (1 if fark > 0 else -1) < t * (1 - 1e-9) and min(e1, s1) - max(e0, s0) > 0
@@ -200,7 +206,8 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=()) -> lis
         handles = tuple(sorted({anahtar[0][0], anahtar[1][0]}))
         if len(handles) < 2:
             continue              # both faces from one polyline: an outline, not a wall between elements
-        sonuc.append(EtiketliPerdeSeridi("", lay, handles, koseler, t, uzunluk, eksen))
+        sonuc.append(EtiketliPerdeSeridi("", lay, handles, koseler, t, uzunluk, eksen,
+                                         segmentler=tuple(sorted(anahtar))))
     return sonuc
 
 

@@ -96,9 +96,8 @@ def test_renamed_layers_do_not_move_a_pair_into_a_reliable_role(tmp_path):
         assert not [e for e in rapor["dikey_elemanlar"] if e.get("katman") == kiris]
 
 
-def test_short_pair_below_the_wall_ratio_stays_a_beam(tmp_path):
-    """A 30 cm pair 150 cm long (ratio 5) is no wall under the active profile."""
-    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+def _kisa_plan(c, renk=None):
+    """30 cm pairs 150 cm long (ratio 5, below the wall ratio) between columns."""
     for i in range(6):
         for j in range(2):
             c.kutu(i * 180, j * 500, 30, 30, "KOLON")
@@ -107,6 +106,26 @@ def test_short_pair_below_the_wall_ratio_stays_a_beam(tmp_path):
             x0, x1, y = i * 180 + 30, (i + 1) * 180, j * 500
             c.cizgi((x0, y), (x1, y), "KIRIS")
             c.cizgi((x0, y + 30), (x1, y + 30), "KIRIS")
+    if renk is not None:
+        for e in c.msp.query("LINE"):
+            e.dxf.color = renk
+
+
+def test_short_pair_without_evidence_is_beam_or_vertical_element(tmp_path):
+    """Below the wall ratio the pair is no wall, but still a beam or a cut short vertical element."""
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _kisa_plan(c)
+    rapor = _kos(c.kaydet(tmp_path / "a.dxf"), tmp_path / "o.dxf", "cm")
+    rakip = _rakipli(rapor)
+    assert rapor["guvenilir_kiris_sayisi"] == 0 and len(rakip) == 10
+    assert {a["kanitlar"]["rakip_hipotez"]["hipotezler"][1] for a in rakip} == {"DUSEY_ELEMAN"}
+    # no wall is made from it
+    assert not [e for e in rapor["dikey_elemanlar"] if e.get("katman") == "KIRIS"]
+
+
+def test_short_pair_with_its_own_pen_stays_a_beam(tmp_path):
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _kisa_plan(c, renk=2)
     rapor = _kos(c.kaydet(tmp_path / "a.dxf"), tmp_path / "o.dxf", "cm")
     assert not _rakipli(rapor)
     assert rapor["guvenilir_kiris_sayisi"] == 10
@@ -220,3 +239,173 @@ def test_a_face_at_a_beam_width_but_not_parallel_does_not_vote():
         # second face leaves the same column 25 above, at 45 degrees
         cizgiler.append(("Z", (k[i][2], 30.0), (k[i][2] + 400.0, 430.0)))
     assert _oy(cizgiler, k) is None
+
+
+# ---------------------------------------------------------------- A7 (source type)
+def test_open_polyline_faces_keep_their_type_and_segment():
+    from pafta.kat import _serit_iliskileri
+    doc = ezdxf.new()
+    msp = doc.modelspace()
+    # the second segment of each open polyline is a wall face
+    a = msp.add_lwpolyline([(0, -200), (0, 0), (500, 0)], dxfattribs={"layer": "W"})
+    b = msp.add_lwpolyline([(-50, 25), (0, 25), (500, 25)], dxfattribs={"layer": "W"})
+    s = acik_perde_seritleri(doc, 1.0, ["W"], [_KUTU])
+    assert len(s) == 1
+    iliski = {r["cocuk_handle"]: r for r in _serit_iliskileri(s[0], doc)}
+    assert {r["entity_turu"] for r in iliski.values()} == {"LWPOLYLINE"}
+    assert {r["temsil"] for r in iliski.values()} == {"ACIK_CIZGI_CIFTI"}
+    assert iliski[a.dxf.handle]["segment_indeksi"] == 1 and iliski[b.dxf.handle]["segment_indeksi"] == 1
+
+
+def test_line_faces_stay_lines():
+    from pafta.kat import _serit_iliskileri
+    doc, k = _belge([((0, 0), (500, 0)), ((0, 25), (500, 25))], [_KUTU])
+    s = acik_perde_seritleri(doc, 1.0, ["W"], k)
+    assert {r["entity_turu"] for r in _serit_iliskileri(s[0], doc)} == {"LINE"}
+
+
+# ---------------------------------------------------------------- A4 (plan-local drawing kind)
+def _karma_pafta(c, *, mimari_etiketli=False):
+    """A labelled formwork plan (left) beside an architectural floor plan (right, x + 4000)."""
+    from testler.test_nihai_motor_kurallari import _kalip_plani
+    _kalip_plani(c)
+    c.yazi("1. KAT KALIP PLANI 1/50", 300, -200, "BASLIK", boy=40)
+    dx = 4000
+    for i in range(4):
+        for j in range(2):
+            c.kutu(dx + i * 600, j * 500, 30, 30, "KOLON")
+    # an open face pair on the column layer between two columns of the architectural plan
+    c.cizgi((dx + 30, 0), (dx + 600, 0), "KOLON")
+    c.cizgi((dx + 30, 25), (dx + 600, 25), "KOLON")
+    for n, ad in enumerate(("SALON", "MUTFAK", "BANYO", "YATAK ODASI", "ANTRE")):
+        c.yazi(ad, dx + 100 + n * 350, 250, "MAHAL", boy=15)
+    c.yazi("ZEMIN KAT PLANI 1/50", dx + 300, -200, "BASLIK", boy=40)
+    if mimari_etiketli:
+        c.yazi("P1 (25/570)", dx + 200, 40, "KOLON_YAZI")
+
+
+def test_architectural_region_of_a_mixed_sheet_is_uncertain_and_the_formwork_plan_is_kept(tmp_path):
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _karma_pafta(c)
+    rapor = _kos(c.kaydet(tmp_path / "a.dxf"), tmp_path / "o.dxf", "cm")
+    kodlar = {b["kod"] for b in rapor["bulgular"]}
+    assert {"CIZIM_TURU_KARISIK", "YEREL_MIMARI_PLAN_BAGLAMI"} <= kodlar
+    sol = [e for e in rapor["dikey_elemanlar"] if e["merkez"][0] < 3000]
+    sag = [e for e in rapor["dikey_elemanlar"] if e["merkez"][0] > 3000]
+    assert len(sol) == 8 and all(e["sinif"] == "KOLON" for e in sol)
+    assert len(sag) >= 8
+    assert all(e["sinif"] == "BELIRSIZ" and e.get("baglam_durumu") == "YEREL_MIMARI_PLAN" for e in sag)
+    # nothing removed: the previous class is kept on the record
+    assert {e["mimari_baglam_oncesi_sinif"] for e in sag} >= {"KOLON"}
+    # the formwork plan's labelled beams stay reliable
+    assert rapor["guvenilir_kiris_sayisi"] == 6
+
+
+def test_without_room_names_the_second_plan_keeps_its_classes(tmp_path):
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _karma_pafta(c)
+    for e in list(c.msp.query("TEXT")):
+        if e.dxf.layer == "MAHAL":
+            c.msp.delete_entity(e)
+    rapor = _kos(c.kaydet(tmp_path / "a.dxf"), tmp_path / "o.dxf", "cm")
+    assert "YEREL_MIMARI_PLAN_BAGLAMI" not in {b["kod"] for b in rapor["bulgular"]}
+    assert not [e for e in rapor["dikey_elemanlar"] if e.get("baglam_durumu") == "YEREL_MIMARI_PLAN"]
+
+
+# ---------------------------------------------------------------- A6 (contact is at the outline's boundary)
+def _kutular_ve_cizgiler(c, uc, derinlik=0.0):
+    """Six 80 x 30 rectangles on W; four lines of layer X end at each, from its four sides.
+
+    ``uc="sinir"``: the ends are on the rectangle's sides; ``"ic"``: the same
+    lines run on to the rectangle's centre (a window box nothing stands at).
+    """
+    for n in range(6):
+        x = n * 400
+        c.kutu(x, 0, 80, 30, "W")
+        mx, my = x + 40, 15.0
+        for (sx, sy), (dx, dy) in (((mx, 0), (0, -1)), ((mx, 30), (0, 1)),
+                                   ((x, my), (-1, 0)), ((x + 80, my), (1, 0))):
+            if uc == "sinir":
+                bas = (sx, sy)
+            elif uc == "sig":      # ends a little inside the side it comes from
+                bas = (sx - dx * derinlik, sy - dy * derinlik)
+            elif uc == "gecen":    # comes in through the opposite side and stops on this side
+                bas, son = (sx, sy), (sx - dx * 300, sy - dy * 300)
+                c.cizgi(bas, son, "X")
+                continue
+            else:
+                bas = (mx, my)
+            c.cizgi(bas, (sx + 150 * dx, sy + 150 * dy), "X")
+
+
+def _kolon_oyu(tmp_path, uc, derinlik_tol=0.0):
+    from pafta.katman_geometri import kolon_katmani_geometriden
+    with KatPaftasi(_Cizim(1.0, 0.0, (0.0, 0.0)).kaydet(tmp_path / "bos.dxf"), birim_zorla="cm") as p:
+        tol = p.ayar.tol_uc
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _kutular_ve_cizgiler(c, uc, derinlik_tol * tol)
+    yol = c.kaydet(tmp_path / f"{uc}.dxf")
+    with KatPaftasi(yol, kapsam_onayli=True, birim_zorla="cm") as pafta:
+        return kolon_katmani_geometriden(pafta.doc, pafta.msp, pafta.ayar)
+
+
+def test_a_line_crossing_the_rectangle_to_its_far_side_does_not_vote(tmp_path):
+    assert _kolon_oyu(tmp_path, "gecen") is None
+
+
+def test_an_end_two_tolerances_inside_the_side_does_not_vote(tmp_path):
+    assert _kolon_oyu(tmp_path, "sig", derinlik_tol=2.0) is None
+
+
+def test_lines_ending_inside_rectangles_do_not_vote_for_a_column_layer(tmp_path):
+    assert _kolon_oyu(tmp_path, "ic") is None
+
+
+def test_lines_ending_on_the_rectangle_boundary_vote_for_its_layer(tmp_path):
+    sonuc = _kolon_oyu(tmp_path, "sinir")
+    assert sonuc is not None and sonuc[0] == ["W"] and sonuc[1] == 6
+
+
+# ---------------------------------------------------------------- A9 (axis balloon vote)
+def _balonlar(c, dagilim):
+    """Labelled balloons; each sends one radial line on the layer it is given."""
+    n = 0
+    for katman, adet in dagilim:
+        for _ in range(adet):
+            x = n * 300.0
+            c.daire(x, 2000.0, 30, "BALON")
+            c.yazi("ABCDEFGHIJKLMN"[n], x - 8, 1990.0, "BALON_YAZI", boy=20)
+            c.cizgi((x, 1970.0), (x, 1000.0), katman)
+            n += 1
+
+
+@pytest.mark.parametrize("dagilim, durum", [
+    ((("L1", 6), ("L2", 4)), "ONERI"),        # 60 %: taken, rivals visible
+    ((("L1", 5), ("L2", 4)), "CELISKILI"),    # 55 %: no layer
+])
+def test_balloon_vote_share(dagilim, durum):
+    from pafta.aks_etiket import aks_katmani_onerisi
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _balonlar(c, dagilim)
+    oneri = aks_katmani_onerisi(c.doc)
+    assert oneri.durum == durum
+    assert dict(oneri.dagilim) == dict(dagilim)
+
+
+@pytest.mark.parametrize("dagilim, kod, seviye", [
+    ((("L1", 6), ("L2", 4)), "AKS_KATMANI_BALONLARDAN", "UYARI"),
+    ((("L1", 6),), "AKS_KATMANI_BALONLARDAN", "BILGI"),
+    ((("L1", 5), ("L2", 4)), "AKS_KATMANI_BALON_CELISKILI", "UYARI"),
+])
+def test_balloon_vote_is_reported_with_its_rivals(tmp_path, dagilim, kod, seviye):
+    c = _Cizim(1.0, 0.0, (0.0, 0.0))
+    _plan(c, kiris_rengi=2)
+    _balonlar(c, dagilim)
+    with KatPaftasi(c.kaydet(tmp_path / "a.dxf"), kapsam_onayli=True, birim_zorla="cm") as pafta:
+        pafta.temizle(str(tmp_path / "o.dxf"))
+        rapor = pafta.aks_uret(str(tmp_path / "a_o.dxf")).to_dict()
+    bulgu = [b for b in rapor["bulgular"] if b["kod"] == kod]
+    assert len(bulgu) == 1 and bulgu[0]["siddet"] == seviye
+    if kod == "AKS_KATMANI_BALON_CELISKILI":
+        assert rapor["katmanlar"].get("AKS") in (None, [])
+        assert "AKS_KATMANI_BALONLARDAN" not in {b["kod"] for b in rapor["bulgular"]}

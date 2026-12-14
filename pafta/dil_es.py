@@ -968,6 +968,18 @@ ES = {
         'No se halló capa de viga por nombre; la mayoría de las líneas que terminan en los pilares están en la capa {0} ({1}/{2}). Esa capa se leyó como capa de vigas; no se usó ninguna etiqueta.',
     'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
         'Dos líneas de cara paralelas apoyadas en un pilar: su distancia es un espesor de muro y su longitud común está en la relación de un muro; puede ser una viga o un muro. Ninguna evidencia los distingue (etiqueta de viga, tipo de línea discontinuo o plumilla distinta de los pilares); no se asignó un rol definitivo',
-    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
-        '{0} candidatos a viga tienen forma de muro (dos caras paralelas apoyadas en un pilar, espesor y relación de muro) y nada distingue viga de muro: pasaron de la lista de vigas fiables a incierto, ambas lecturas figuran en el informe',
+    '{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} candidatos a viga tienen forma de elemento vertical cortado (dos caras paralelas apoyadas en un pilar, a un espesor de muro) y nada distingue viga de elemento vertical: pasaron de la lista de vigas fiables a incierto, ambas lecturas figuran en el informe',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Dos líneas de cara paralelas apoyadas en un pilar: su distancia es un espesor de muro, su longitud común está por debajo de la relación de un muro; puede ser una viga o un elemento vertical corto cortado. Ninguna evidencia los distingue (etiqueta de viga, tipo de línea discontinuo o plumilla distinta de los pilares); no se asignó un rol definitivo',
+    'Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Contexto local de plano arquitectónico: el elemento está en una zona de plano con nombres de estancias y sin título de plano estructural; no tiene etiqueta propia; no verificado como elemento portante',
+    'Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi':
+        'En un dibujo mixto {0} zonas de plano parecen planos arquitectónicos (nombres de estancias, sin título de plano estructural): {1} elementos verticales y {2} candidatos a viga sin etiqueta quedaron inciertos, no se eliminaron',
+    '{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin':
+        '{0} elementos verticales no están en ninguna zona de plano; su contexto es desconocido, su clase no cambia; revíselos con el dibujo fuente',
+    'Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.':
+        'Votos {0}/{1}; algunas burbujas señalan otras capas ({2}): compare los ejes con el dibujo fuente.',
+    'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
+        'Las líneas que salen de las burbujas de eje señalan varias capas ({0}); ninguna obtuvo una parte suficiente de los votos. No se eligió capa de ejes; es desconocida.',
 }

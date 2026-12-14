@@ -968,6 +968,18 @@ FR = {
         "Aucun calque de poutre trouvé par son nom ; la plupart des lignes aboutissant aux poteaux sont sur le calque {0} ({1}/{2}). Ce calque a été lu comme calque des poutres ; aucune étiquette n'a été utilisée.",
     'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
         "Deux lignes de face parallèles s'appuyant sur un poteau : leur écart est une épaisseur de voile et leur longueur commune est dans le rapport d'un voile ; il peut s'agir d'une poutre ou d'un voile. Aucun indice ne les distingue (étiquette de poutre, type de ligne interrompu ou plume différente des poteaux) ; aucun rôle définitif attribué",
-    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
-        "{0} candidats poutres ont la forme d'un voile (deux faces parallèles s'appuyant sur un poteau, épaisseur et rapport de voile) et rien ne distingue poutre et voile : retirés de la liste des poutres fiables vers incertain, les deux lectures figurent dans le rapport",
+    '{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        "{0} candidats poutres ont la forme d'un élément vertical coupé (deux faces parallèles s'appuyant sur un poteau, à une épaisseur de voile) et rien ne distingue poutre et élément vertical : retirés de la liste des poutres fiables vers incertain, les deux lectures figurent dans le rapport",
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        "Deux lignes de face parallèles s'appuyant sur un poteau : leur écart est une épaisseur de voile, leur longueur commune est sous le rapport d'un voile ; il peut s'agir d'une poutre ou d'un court élément vertical coupé. Aucun indice ne les distingue (étiquette de poutre, type de ligne interrompu ou plume différente des poteaux) ; aucun rôle définitif attribué",
+    'Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        "Contexte local de plan d'architecte : l'élément se trouve dans une zone de plan avec des noms de pièces et sans titre de plan de structure ; il n'a pas d'étiquette propre ; non vérifié comme élément porteur",
+    'Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi':
+        "Dans un dessin mixte, {0} zones de plan ressemblent à des plans d'architecte (noms de pièces, pas de titre de plan de structure) : {1} éléments verticaux et {2} candidats poutres non étiquetés y restent incertains, non supprimés",
+    '{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin':
+        '{0} éléments verticaux ne se trouvent dans aucune zone de plan ; leur contexte est inconnu, leur classe est inchangée ; vérifiez-les sur le dessin source',
+    'Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.':
+        "Votes {0}/{1} ; certaines bulles désignent d'autres calques ({2}) : comparez les axes avec le dessin source.",
+    'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
+        "Les lignes partant des bulles d'axe désignent plusieurs calques ({0}) ; aucun n'a obtenu une part suffisante des votes. Aucun calque d'axes choisi, il est inconnu.",
 }

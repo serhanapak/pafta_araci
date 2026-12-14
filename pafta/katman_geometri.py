@@ -47,21 +47,40 @@ def _aday_katmanlar(msp, haric):
 
 
 def _uc_izgarasi(msp, katmanlar, hucre):
-    """Grid cell -> [(layer, x, y)] of the open segment ends on ``katmanlar``."""
+    """Grid cell -> [(layer, x, y, ux, uy, L)] of the open segment ends on ``katmanlar``.
+
+    ``(ux, uy)`` points from the end into its segment.
+    """
     izgara: dict = {}
     for _k, lay, x0, y0, dx, dy, L in _acik_cizgiler(msp, katmanlar):
-        for x, y in ((x0, y0), (x0 + dx * L, y0 + dy * L)):
-            izgara.setdefault((math.floor(x / hucre), math.floor(y / hucre)), []).append((str(lay).casefold(), x, y))
+        for x, y, ux, uy in ((x0, y0, dx, dy), (x0 + dx * L, y0 + dy * L, -dx, -dy)):
+            izgara.setdefault((math.floor(x / hucre), math.floor(y / hucre)), []).append(
+                (str(lay).casefold(), x, y, ux, uy, L))
     return izgara
 
 
 def _dayanan_var(kutu, katman, izgara, hucre, tol):
+    """A line of another layer ends ON the outline (within ``tol`` of its boundary) coming from outside.
+
+    2026-12-14 Astra audit A6: an end anywhere inside the widened box used to
+    count, so lines ending inside window rectangles voted for a column layer.
+    The end must lie within ``tol`` of the rectangle's boundary, and the
+    segment, a little behind that end, must be outside the rectangle.
+    """
     lay = str(katman).casefold()
-    for gx in range(math.floor((kutu[0] - tol) / hucre), math.floor((kutu[2] + tol) / hucre) + 1):
-        for gy in range(math.floor((kutu[1] - tol) / hucre), math.floor((kutu[3] + tol) / hucre) + 1):
-            for l, x, y in izgara.get((gx, gy), ()):
-                if l != lay and kutu[0] - tol <= x <= kutu[2] + tol and kutu[1] - tol <= y <= kutu[3] + tol:
-                    return True
+    x0, y0, x1, y1 = kutu
+    for gx in range(math.floor((x0 - tol) / hucre), math.floor((x1 + tol) / hucre) + 1):
+        for gy in range(math.floor((y0 - tol) / hucre), math.floor((y1 + tol) / hucre) + 1):
+            for l, x, y, ux, uy, L in izgara.get((gx, gy), ()):
+                if l == lay or not (x0 - tol <= x <= x1 + tol and y0 - tol <= y <= y1 + tol):
+                    continue
+                if min(x - x0, x1 - x, y - y0, y1 - y) > tol:
+                    continue        # deep inside the outline, not at its boundary
+                d = min(L / 2, 3 * tol) if tol > 0 else L / 2
+                px, py = x + ux * d, y + uy * d
+                if x0 < px < x1 and y0 < py < y1:
+                    continue        # the line runs inside the outline
+                return True
     return False
 
 

@@ -162,6 +162,9 @@ class EtiketliPerdeSeridi:
     etiket_handle: str = ""
     etiket_katmani: str = ""
     etiket_konumu: tuple = ()
+    # (handle, segment index) of each face when known: a face may be one
+    # segment of an open LWPOLYLINE (2026-12-14 Astra audit A7).
+    segmentler: tuple = ()
 
 
 def _cizgi_kayitlari(msp, katmanlar):

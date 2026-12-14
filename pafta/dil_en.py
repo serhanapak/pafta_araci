@@ -967,6 +967,18 @@ EN = {
         'No beam layer was found by name; most lines ending at the columns are on layer {0} ({1}/{2}). That layer was read as the beam layer; no label was used.',
     'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
         'Two parallel face lines standing at a column: their distance is a wall thickness and their common length is in the wall ratio; this may be a beam or a wall. No evidence tells them apart (beam label, dashed linetype, or a pen different from the columns); no definite role assigned',
-    '{0} kiriş adayı perde biçiminde (kolona dayanan, perde kalınlığı ve oranında iki paralel yüz) ve kirişi perdeden ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
-        '{0} beam candidates are wall-shaped (two parallel faces standing at a column, wall thickness and ratio) and nothing separates beam from wall: moved from the reliable beam list to uncertain, both readings are in the report',
+    '{0} kiriş adayı kesilmiş düşey eleman biçiminde (kolona dayanan, perde kalınlığında iki paralel yüz) ve kirişi düşey elemandan ayıran kanıt yok: güvenilir kiriş listesinden belirsize alındı, iki yorum da raporda':
+        '{0} beam candidates have the shape of a cut vertical element (two parallel faces standing at a column, a wall thickness apart) and nothing separates beam from vertical element: moved from the reliable beam list to uncertain, both readings are in the report',
+    'Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığında, ortak boyu perde oranının altında; kiriş de kesilmiş kısa bir düşey eleman da olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı':
+        'Two parallel face lines standing at a column: their distance is a wall thickness, their common length is below the wall ratio; this may be a beam or a short cut vertical element. No evidence tells them apart (beam label, dashed linetype, or a pen different from the columns); no definite role assigned',
+    'Yerel mimari plan bağlamı: eleman, mahal adları olan ve statik plan başlığı taşımayan bir plan bölgesinde; kendi eleman etiketi yok; taşıyıcı eleman olarak doğrulanmadı':
+        'Local architectural plan context: the element lies in a plan region with room names and no structural plan title; it has no member label of its own; not verified as a load-bearing element',
+    'Karışık çizimde {0} plan bölgesi mimari plan görünüyor (mahal adları var, statik plan başlığı yok): bu bölgelerdeki etiketsiz {1} düşey ve {2} kiriş adayı belirsiz bırakıldı, silinmedi':
+        'In a mixed drawing {0} plan regions look like architectural plans (room names, no structural plan title): {1} unlabelled vertical and {2} beam candidates there were left uncertain, not removed',
+    '{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin':
+        '{0} vertical elements lie in no plan region; their context is unknown, their class is unchanged; review them against the source drawing',
+    'Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.':
+        'Votes {0}/{1}; some balloons point at other layers ({2}): compare the grid lines with the source drawing.',
+    'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
+        'Lines leaving the grid balloons point at several layers ({0}); none took a sufficient share of the votes. No grid layer was selected; it is unknown.',
 }
