@@ -38,7 +38,7 @@ from pafta.bolge import (
     bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
     tasiyici_insert_var_mi,
 )
-from pafta.geometri import (_nokta_dogru_parcasi_uzakligi,
+from pafta.geometri import (_nokta_dogru_parcasi_uzakligi, tasiyici_sekli,
     metin_wcs_noktasi, metin_sorgusu, metin_tablosunu_ac, mtext_duz_metni,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
     segment_poligon_mesafesi, temas_sayisal_toleransi,
@@ -2160,18 +2160,15 @@ class KatPaftasi:
 
     def __exit__(self, exc_type, exc, traceback):
         self.close()
-        # An ezdxf Drawing is a reference cycle (entities point back to their
-        # document), so it is freed only by the cycle collector. Left to its
-        # schedule, the analysis documents stay in memory while the caller
-        # writes the report: +535 MB peak on G02 depending only on when the
-        # collector ran (2026-12-14 measurement). Leaving the block drops this
-        # analysis's references and collects once. A document the caller
-        # passed in is the caller's and is not freed by this.
+        # Leaving the block drops this analysis's references to its documents,
+        # so they are freed while the caller still holds this object (writing
+        # the report): +535 MB peak on G02 when they were kept (2026-12-14
+        # measurement). No explicit gc.collect(): measured, it raised the
+        # report-writing peak (G02 +243 MB, P073 +192 MB footprint). A
+        # document the caller passed in is the caller's and is not freed.
         for ad in ("doc", "msp", "kaynak_doc"):
             if hasattr(self, ad):
                 setattr(self, ad, None)
-        import gc
-        gc.collect()
 
     def __del__(self):
         self.close()
@@ -2943,7 +2940,7 @@ class KatPaftasi:
             etiketsiz_perde_seritleri = [
                 s for s in acik_perde_seritleri(
                     self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, self.kolon_katmanlari,
-                    [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
+                    [tasiyici_sekli(k) for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
                 if tuple(sorted(s.handles)) not in etiketli_ciftler]
             if etiketsiz_perde_seritleri:
                 rapor.bulgular.append(Bulgu(
@@ -2966,7 +2963,7 @@ class KatPaftasi:
                 kalem_perde_seritleri = [
                     s for s in acik_perde_seritleri(
                         self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, kalemli,
-                        [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
+                        [tasiyici_sekli(k) for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)])
                     if tuple(sorted(s.handles)) not in bilinen]
 
         # 2. Kirişleri işle
@@ -3011,7 +3008,7 @@ class KatPaftasi:
             perde_bicimli = [
                 s for s in acik_perde_seritleri(
                     self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, self.kiris_katmanlari,
-                    [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)], oran_sarti=False)
+                    [tasiyici_sekli(k) for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)], oran_sarti=False)
                 if tuple(sorted(s.handles)) not in bilinen]
             n_belirsiz = _perde_bicimli_kirisleri_belirsizlestir(
                 self.doc, kiris_sonuc, perde_bicimli, _kolon_kalemleri(self.doc, kolon_sonuc.kolonlar))

@@ -1070,3 +1070,42 @@ def mtext_duz_metni(entity, msp=None):
                     metin = tablo.duz[kimlik] = entity.plain_text()
                 return metin
     return entity.plain_text()
+
+
+def tasiyici_sekli(kolon) -> tuple:
+    """Outline of a measured vertical element as a polygon: its WCS points, or its box corners.
+
+    The axis-aligned box of a turned column is larger than the column, so a
+    contact test on the box depends on how the drawing is turned (2026-12-14
+    Astra audit A8). Callers test against this outline; the box only
+    pre-filters.
+    """
+    if hasattr(kolon, "kutu"):
+        pts = tuple((float(p[0]), float(p[1])) for p in (getattr(kolon, "geometri_noktalari", None) or ()))
+        if len(pts) >= 3:
+            return pts
+        kolon = kolon.kutu
+    kolon = tuple(kolon)
+    if len(kolon) == 4 and not any(hasattr(v, "__len__") for v in kolon):
+        x0, y0, x1, y1 = (float(v) for v in kolon)       # a box (x0, y0, x1, y1)
+        return ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+    return tuple((float(p[0]), float(p[1])) for p in kolon)
+
+
+def sekil_kutusu(sekil) -> tuple:
+    xs = [p[0] for p in sekil]
+    ys = [p[1] for p in sekil]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def sekle_isaretli_uzaklik(p, sekil) -> float:
+    """Distance from ``p`` to the outline's boundary: negative inside, positive outside."""
+    x, y = float(p[0]), float(p[1])
+    n = len(sekil)
+    d = min(_nokta_dogru_parcasi_uzakligi((x, y), sekil[i], sekil[(i + 1) % n]) for i in range(n))
+    ic = False
+    for i in range(n):
+        (ax, ay), (bx, by) = sekil[i], sekil[(i + 1) % n]
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+            ic = not ic
+    return -d if ic else d

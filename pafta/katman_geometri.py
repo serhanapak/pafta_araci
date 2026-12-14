@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 
+from pafta.geometri import sekil_kutusu, sekle_isaretli_uzaklik, tasiyici_sekli
 from pafta.perde_etiket import MIN_OY, MIN_PAY
 from pafta.perde_serit import _acik_cizgiler
 
@@ -59,26 +60,26 @@ def _uc_izgarasi(msp, katmanlar, hucre):
     return izgara
 
 
-def _dayanan_var(kutu, katman, izgara, hucre, tol):
+def _dayanan_var(sekil, katman, izgara, hucre, tol):
     """A line of another layer ends ON the outline (within ``tol`` of its boundary) coming from outside.
 
     2026-12-14 Astra audit A6: an end anywhere inside the widened box used to
     count, so lines ending inside window rectangles voted for a column layer.
-    The end must lie within ``tol`` of the rectangle's boundary, and the
-    segment, a little behind that end, must be outside the rectangle.
+    The end must lie within ``tol`` of the outline's boundary, and the
+    segment, a little behind that end, must not be inside the outline. The
+    outline is the real polygon (A8: the box of a turned column is larger).
     """
     lay = str(katman).casefold()
-    x0, y0, x1, y1 = kutu
+    x0, y0, x1, y1 = sekil_kutusu(sekil)
     for gx in range(math.floor((x0 - tol) / hucre), math.floor((x1 + tol) / hucre) + 1):
         for gy in range(math.floor((y0 - tol) / hucre), math.floor((y1 + tol) / hucre) + 1):
             for l, x, y, ux, uy, L in izgara.get((gx, gy), ()):
                 if l == lay or not (x0 - tol <= x <= x1 + tol and y0 - tol <= y <= y1 + tol):
                     continue
-                if min(x - x0, x1 - x, y - y0, y1 - y) > tol:
-                    continue        # deep inside the outline, not at its boundary
+                if abs(sekle_isaretli_uzaklik((x, y), sekil)) > tol:
+                    continue        # not at the boundary (deep inside or away)
                 d = min(L / 2, 3 * tol) if tol > 0 else L / 2
-                px, py = x + ux * d, y + uy * d
-                if x0 < px < x1 and y0 < py < y1:
+                if sekle_isaretli_uzaklik((x + ux * d, y + uy * d), sekil) < 0:
                     continue        # the line runs inside the outline
                 return True
     return False
@@ -112,7 +113,7 @@ def kolon_katmani_geometriden(doc, msp, ayar, haric=(), iptal_kontrol=None, aks_
         olculu = [k for k in sonuc.kolonlar
                   if k.tur in ("POLYLINE", "LINE_LOOP") and k.kisa_kenar and k.uzun_kenar and k.kutu
                   and alt <= k.kisa_kenar and k.uzun_kenar <= ust]
-        dokunan = [k.kutu for k in olculu if _dayanan_var(k.kutu, lay, izgara, hucre, tol)]
+        dokunan = [sk for sk in (tasiyici_sekli(k) for k in olculu) if _dayanan_var(sk, lay, izgara, hucre, tol)]
         toplam += len(dokunan)
         if len(dokunan) >= MIN_OY and len(dokunan) >= MIN_PAY * len(olculu):
             oylar[lay], kutular[lay] = len(dokunan), dokunan
@@ -133,9 +134,10 @@ def kiris_katmani_geometriden(msp, kolon_kutulari, ayar, haric=()):
     ``MIN_OY`` such pairs qualifies: walls and beams on two layers (P016 with renamed
     layers) are both kept, and the wall rules decide between them.
     """
-    kutular = [k for k in kolon_kutulari if k]
-    if len(kutular) < 2:
+    sekiller = [tasiyici_sekli(k) for k in kolon_kutulari if k]
+    if len(sekiller) < 2:
         return None
+    kutular = [sekil_kutusu(sk) for sk in sekiller]
     tol = ayar.tol_uc
     hucre = max(max(max(k[2] - k[0], k[3] - k[1]) for k in kutular) + 2 * tol, 1e-9)
     izgara: dict = {}
@@ -147,7 +149,8 @@ def kiris_katmani_geometriden(msp, kolon_kutulari, ayar, haric=()):
     def kolon(x, y):
         for i in izgara.get((math.floor(x / hucre), math.floor(y / hucre)), ()):
             k = kutular[i]
-            if k[0] - tol <= x <= k[2] + tol and k[1] - tol <= y <= k[3] + tol:
+            if (k[0] - tol <= x <= k[2] + tol and k[1] - tol <= y <= k[3] + tol
+                    and sekle_isaretli_uzaklik((x, y), sekiller[i]) <= tol):
                 return i
         return None
 

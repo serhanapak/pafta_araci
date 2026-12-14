@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import math
 
+from pafta.geometri import (genislik_sinirlari, koordinat_buyuklugu, sekil_kutusu, sekle_isaretli_uzaklik,
+                            tasiyici_sekli)
 from pafta.perde import perde_orani_sinifla
 from pafta.perde_etiket import _KALINLIK_CM, _PARALEL_COS, EtiketliPerdeSeridi
 
@@ -105,6 +107,14 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=(), oran_s
     # thickness) is no wall face; dropping it bounds the grid cost (Astra A8).
     cizgiler = [tekil[k] for k in sorted(tekil, key=lambda k: tekil[k][0])
                 if all(math.isfinite(v) for v in tekil[k][2:]) and tekil[k][6] / t_max <= _AZAMI_HUCRE]
+    # A thickness drawn exactly on a limit (10 cm, 100 cm) is a difference of
+    # projections: far from the origin it lands a few ULPs either side of the
+    # limit (2026-12-14 Astra audit A8: 10 x 100 cm at 1e9 in metres was
+    # lost). The limits are widened by floating-point noise only
+    # (``genislik_sinirlari``), not by any drawing tolerance.
+    buyukluk = koordinat_buyuklugu([(c[2], c[3]) for c in cizgiler]
+                                   + [(c[2] + c[4] * c[6], c[3] + c[5] * c[6]) for c in cizgiler])
+    t_min, t_max = genislik_sinirlari(t_min, t_max, buyukluk)
     if len(cizgiler) < 2:
         return []
     hucre = t_max
@@ -180,8 +190,16 @@ def acik_perde_seritleri(doc, cm_per_birim: float, katmanlar, kutular=(), oran_s
         adaylar.setdefault(anahtar, (l1, (nokta(s0, o1), nokta(s1, o1), nokta(s1, o2), nokta(s0, o2)),
                                      t, s1 - s0, (nokta(s0, om), nokta(s1, om))))
 
+    # A vertical element is its outline (a box given as four numbers is its
+    # rectangle); its box only pre-filters (2026-12-14 Astra audit A8: the box
+    # of a turned column made support depend on the drawing's rotation).
+    sekiller = [s for s in (tasiyici_sekli(k) for k in kutular) if len(s) >= 3]
+    sekil_kutulari = [sekil_kutusu(s) for s in sekiller]
+
     def kutuda(p, pay):
-        return any(k[0] - pay <= p[0] <= k[2] + pay and k[1] - pay <= p[1] <= k[3] + pay for k in kutular)
+        return any(k[0] - pay <= p[0] <= k[2] + pay and k[1] - pay <= p[1] <= k[3] + pay
+                   and sekle_isaretli_uzaklik(p, s) <= pay
+                   for s, k in zip(sekiller, sekil_kutulari))
 
     # Support is reachability from a measured vertical element: a strip
     # stands at a box, or at the end of a strip that itself (through any
