@@ -37,6 +37,8 @@ existing classification thresholds stay in ``pafta/yonetmelik.py``.
 """
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 
 from pafta.dil import _m, _mf
@@ -167,15 +169,33 @@ def _olcu_mm(eleman: dict, olcu: str) -> float | None:
     try:
         kisa, uzun = float(fiz["kisa_kenar"]), float(fiz["uzun_kenar"])
         carpan = _MM[str(fiz.get("birim"))]
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
-    if not (kisa > 0 and uzun > 0):
+    # A dimension that is not a finite positive number, or a short side longer than the long side
+    # (beyond rounding), is not a measurement: no check may pass on it (Astra B08).
+    if not (math.isfinite(kisa) and math.isfinite(uzun) and kisa > 0 and uzun > 0):
         return None
+    if kisa > uzun and not math.isclose(kisa, uzun, rel_tol=1e-9):
+        return None
+    kisa = min(kisa, uzun)
     if olcu == "kisa_kenar":
-        return kisa * carpan
-    if olcu == "oran":
-        return uzun / kisa
-    raise ValueError(f"unknown measured dimension: {olcu!r}")
+        deger = kisa * carpan
+    elif olcu == "oran":
+        deger = uzun / kisa
+    else:
+        raise ValueError(f"unknown measured dimension: {olcu!r}")
+    return deger if math.isfinite(deger) else None
+
+
+def _sonlu_pozitif(deger) -> float | None:
+    """``deger`` as a finite positive float, or None (a missing or unusable input)."""
+    if deger is None or isinstance(deger, bool):
+        return None
+    try:
+        sayi = float(deger)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return sayi if math.isfinite(sayi) and sayi > 0 else None
 
 
 def _gecer(olculen: float, esik: float, dahil: bool) -> bool:
@@ -225,14 +245,14 @@ def kontrol_et(kontrol: Kontrol, eleman: dict, girdiler: dict, profil: UlkeProfi
     esik = kontrol.esik
     if kontrol.girdiye_bagli_esik is not None:
         ad, bolen = kontrol.girdiye_bagli_esik
-        deger = girdiler.get(ad)
+        deger = _sonlu_pozitif(girdiler.get(ad))
         if deger is None:
             if olculen is not None and not _gecer(olculen, esik, kontrol.esik_dahil):
                 eksik = [g for g in eksik if g != ad]
             else:
                 eksik.append(ad)
         else:
-            esik = max(esik, float(deger) / bolen)
+            esik = max(esik, deger / bolen)
     sonuc.esik = esik
     if eksik:
         sonuc.durum = YETERSIZ_VERI

@@ -129,3 +129,49 @@ def test_isvec_profili_deprem_hukmu_uygulanmaz_ve_etkin_kontrol_yok():
 def test_dogrulanmamis_perde_govde_kontrolu_etkin_degil():
     k = {x.kod: x for x in profil_al("EU-EN1998-1-2004").kontroller}["EN1998_SUNEK_PERDE_GOVDE_MIN"]
     assert not k.etkin
+
+
+# --- Astra B07: TBDY 2018 7.7.1 carries the 7.3.1.1 dimensions to limited-ductility columns
+def _kolon(kisa, uzun, tur="LWPOLYLINE"):
+    e = _eleman(kisa=kisa, uzun=uzun, tur=tur)
+    e["geometrik_sekil"] = "DAIRE" if tur == "CIRCLE" else "DIKDORTGEN"
+    return e
+
+
+@pytest.mark.parametrize("suneklik", ["YUKSEK", "SINIRLI"])
+@pytest.mark.parametrize("tur,kod,sinir_cm", [("LWPOLYLINE", "TBDY_KOLON_MIN_DIKDORTGEN", 30.0),
+                                             ("CIRCLE", "TBDY_KOLON_MIN_DAIRESEL", 35.0)])
+def test_tbdy_sinirli_suneklik_7_7_1_ayni_boyut_kosulu(suneklik, tur, kod, sinir_cm):
+    for kisa, beklenen in ((sinir_cm - 0.001, "UYGUN_DEGIL"), (sinir_cm, "UYGUN"), (sinir_cm + 0.001, "UYGUN")):
+        uzun = kisa if tur == "CIRCLE" else 60.0
+        s, _ = _sonuc("TR-TBDY2018", _kolon(kisa, uzun, tur), suneklik_sinifi=suneklik)
+        assert s[kod]["durum"] == beklenen, (suneklik, kisa)
+        assert "7.7.1" in s[kod]["atif"]
+
+
+def test_tbdy_bilinmeyen_suneklik_uygulanamaz_kalir():
+    s, _ = _sonuc("TR-TBDY2018", _kolon(20.0, 60.0), suneklik_sinifi="KARMA")
+    assert s["TBDY_KOLON_MIN_DIKDORTGEN"]["durum"] == "UYGULANAMAZ"
+
+
+# --- Astra B08: an invalid dimension never passes a check; the output stays strict JSON
+@pytest.mark.parametrize("kisa,uzun", [("Infinity", "Infinity"), (1e308, 1e308), (40.0, 20.0), (40.0, "Infinity"),
+                                       ("NaN", 60.0), (float("nan"), 60.0), (float("-inf"), 60.0), (40.0, None),
+                                       (0.0, 40.0), (-5.0, 45.0), (40.0, "abc")])
+def test_gecersiz_olcu_hicbir_kontrolden_gecmez(kisa, uzun):
+    import json
+    for profil, girdiler in (("TR-TBDY2018", {"suneklik_sinifi": "YUKSEK"}),
+                             ("TR-TBDY2018", {"suneklik_sinifi": "SINIRLI"})):
+        s, out = _sonuc(profil, _kolon(kisa, uzun), **girdiler)
+        assert s["TBDY_KOLON_MIN_DIKDORTGEN"]["durum"] == "YETERSIZ_VERI", (kisa, uzun)
+        json.dumps(out, allow_nan=False)
+
+
+def test_kare_kesitte_yuvarlama_farki_gecerli_kalir():
+    s, _ = _sonuc("TR-TBDY2018", _kolon(40.0 + 1e-12, 40.0), suneklik_sinifi="YUKSEK")
+    assert s["TBDY_KOLON_MIN_DIKDORTGEN"]["durum"] == "UYGUN"
+
+
+@pytest.mark.parametrize("hs", [float("inf"), float("nan"), -3000.0, 0.0, "abc"])
+def test_gecersiz_kat_yuksekligi_eksik_girdi_sayilir(hs):
+    assert ym._sonlu_pozitif(hs) is None

@@ -19,21 +19,25 @@ from pafta.yonetmelik_motoru import (
 # ------------------------------------------------------------------ Türkiye
 _TBDY_BELGE = ("Türkiye Bina Deprem Yönetmeliği (TBDY 2018), resmî metin; madde ve değerler proje kaydında "
                "resmî metinden okunmuştur (docs/standart_kapsami.md)")
-_TBDY_731 = Kaynak("TBDY", "2018", "7.3.1.1", kanit=BIRINCIL, belge=_TBDY_BELGE)
+# 7.3.1.1 sets the column dimensions in the high-ductility section; 7.7.1 (limited ductility, after
+# Eq. 7.23) states that the 7.3.1.1 dimension conditions also hold for limited-ductility columns
+# (Resmî Gazete 18.03.2018 ek, PDF p.135 and p.155, read 2026-12-14).
+_TBDY_731 = Kaynak("TBDY", "2018", "7.3.1.1 (7.7.1)", kanit=BIRINCIL, belge=_TBDY_BELGE)
+_TBDY_SUNEKLIK = ("YUKSEK", "SINIRLI")
 
 TR_TBDY2018 = UlkeProfili(
     kod="TR-TBDY2018",
     ad="Türkiye — TBDY 2018",
     ulke="TR",
     kontroller=(
-        # 7.3 covers columns of high-ductility systems: the clause applies only when the user states it.
+        # The ductility level is a design input the user states; both levels carry the 7.3.1.1 dimensions.
         Kontrol("TBDY_KOLON_MIN_DIKDORTGEN", ("KOLON",), "kisa_kenar", _y.TBDY_2018.kolon_min_dikdortgen_cm * 10,
                 True, _TBDY_731, gerekli_girdiler=(GIRDI_SUNEKLIK_SINIFI,),
-                girdi_kosullari=((GIRDI_SUNEKLIK_SINIFI, ("YUKSEK",)),), disla_geometri_turleri=("CIRCLE",),
+                girdi_kosullari=((GIRDI_SUNEKLIK_SINIFI, _TBDY_SUNEKLIK),), disla_geometri_turleri=("CIRCLE",),
                 geometrik_sekiller=("DIKDORTGEN",)),
         Kontrol("TBDY_KOLON_MIN_DAIRESEL", ("KOLON",), "kisa_kenar", _y.TBDY_2018.kolon_min_dairesel_cm * 10,
                 True, _TBDY_731, gerekli_girdiler=(GIRDI_SUNEKLIK_SINIFI,),
-                girdi_kosullari=((GIRDI_SUNEKLIK_SINIFI, ("YUKSEK",)),), geometri_turleri=("CIRCLE",)),
+                girdi_kosullari=((GIRDI_SUNEKLIK_SINIFI, _TBDY_SUNEKLIK),), geometri_turleri=("CIRCLE",)),
     ),
     desteklenmeyen=(
         DesteklenmeyenKonu("Donatı, malzeme, eksenel yük, kesme, göreli kat ötelemesi, düzensizlikler", None,
