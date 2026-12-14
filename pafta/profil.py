@@ -18,7 +18,7 @@ from pafta.baglam import (
     dimension_scale_contexts, normalize_source_text,
     section_direction_marker_evidence, source_text_context,
 )
-from pafta.geometri import blok_olaylari, kaynak_geometrisi, metin_wcs_noktasi, ortak_sinir_kutusu, segment_poligon_mesafesi
+from pafta.geometri import blok_olaylari, kaynak_geometrisi, metin_wcs_noktasi, ortak_sinir_kutusu, segment_poligon_mesafesi, temas_sayisal_toleransi
 from pafta.hata import Bulgu
 from pafta.dil import _m, _mf
 from pafta.onbellek import yuva
@@ -1949,7 +1949,7 @@ def _beam_polygon_links(polygon, beam_candidates):
     # polygon's bounding box is farther still from the polygon, so its exact
     # distance is not computed (G02 profile §38).
     coordinate_scale = max(1.0, *(abs(float(value)) for point in polygon for value in point[:2]))
-    tolerance = math.ulp(coordinate_scale) * 32
+    tolerance = temas_sayisal_toleransi(coordinate_scale)
     try:
         xs = [float(point[0]) for point in polygon]
         ys = [float(point[1]) for point in polygon]

@@ -41,7 +41,7 @@ from pafta.bolge import (
 from pafta.geometri import (_nokta_dogru_parcasi_uzakligi,
     metin_wcs_noktasi, metin_sorgusu, metin_tablosunu_ac, mtext_duz_metni,
     dikdortgen_kenar_olculeri, ortogonal_poligon_ozellikleri,
-    segment_poligon_mesafesi,
+    segment_poligon_mesafesi, temas_sayisal_toleransi,
 )
 from pafta.baglam import (
     dimension_scale_contexts, line_intersects_box, source_context_annotations_near_box,
@@ -755,7 +755,7 @@ def _dikey_kiris_baglantilari(kolon, kiris_adaylari):
         except (TypeError, ValueError):
             daire = None
     coordinate_scale = max(1.0, *(abs(float(value)) for value in (kolon.kutu or ())[:4])) if kolon.kutu else 1.0
-    tolerance = max(math.ulp(coordinate_scale) * 32, 1e-12)
+    tolerance = temas_sayisal_toleransi(coordinate_scale)
     outline_box = None
     if outline is not None:
         try:

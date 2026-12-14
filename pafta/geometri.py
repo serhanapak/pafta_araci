@@ -127,6 +127,24 @@ def basit_poligon_ozellikleri(noktalar):
     }
 
 
+TEMAS_ULP_KATI = 32
+TEMAS_MUTLAK_TABAN = 1e-12
+
+
+def temas_sayisal_toleransi(koordinat_olcegi):
+    """Numeric tolerance of the contact predicates: 32 ULP of the coordinate scale, at
+    least 1e-12. One definition for the beam-end, column and wall-outline contacts, so the
+    same gap is not "touching" on one side of a relation and "apart" on the other (Astra
+    B06). It covers floating-point rounding only; it is not a drawing tolerance."""
+    try:
+        olcek = abs(float(koordinat_olcegi))
+    except (TypeError, ValueError, OverflowError):
+        olcek = 1.0
+    if not math.isfinite(olcek):
+        olcek = 1.0
+    return max(math.ulp(max(1.0, olcek)) * TEMAS_ULP_KATI, TEMAS_MUTLAK_TABAN)
+
+
 def segment_poligon_mesafesi(segment, poligon):
     """Return the 2D distance between a finite segment and a polygon outline.
 
@@ -135,10 +153,12 @@ def segment_poligon_mesafesi(segment, poligon):
     support or a physical connection.
     """
     try:
-        a = tuple(float(value) for value in segment[0][:2])
-        b = tuple(float(value) for value in segment[1][:2])
+        # Exactly two coordinates are read from each point; a point with fewer is no
+        # point (IndexError), not an unpacking error later on (Astra B04).
+        a = (float(segment[0][0]), float(segment[0][1]))
+        b = (float(segment[1][0]), float(segment[1][1]))
         ring = [(float(point[0]), float(point[1])) for point in poligon]
-    except (TypeError, ValueError, IndexError, OverflowError):
+    except (TypeError, ValueError, IndexError, KeyError, OverflowError):
         return None
     if len(ring) < 3 or not all(math.isfinite(v) for p in (a, b, *ring) for v in p):
         return None

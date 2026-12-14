@@ -15,6 +15,7 @@ from ezdxf.fonts.font_manager import FontNotFoundError
 from pafta.hata import AnalizIptalEdildi, Bulgu
 from pafta.isaret import appid_tanimla, isaretle, uretilenleri_temizle, ISARET_KIRIS_EKSEN
 from pafta.geometri import (
+    temas_sayisal_toleransi,
     genislik_sinirlari, koordinat_buyuklugu, metin_sorgusu, metin_wcs_noktasi, mtext_duz_metni,
     ortogonal_poligon_ozellikleri)
 from pafta.baglam import source_text_context
@@ -2190,8 +2191,7 @@ def _kontur_hazirla(tasiyicilar, insert_map):
                 continue
             box = getattr(carrier, "kutu", None)
             span = max((box[2] - box[0]), (box[3] - box[1])) if box else 0.0
-            numeric_tol = max(math.ulp(max(1.0, *(abs(value) for value in values))) * 16,
-                              math.ulp(max(1.0, span)) * 16)
+            numeric_tol = temas_sayisal_toleransi(max(1.0, span, *(abs(value) for value in values)))
             xs, ys = values[0::2], values[1::2]
             prepared.append((carrier, polygon, numeric_tol,
                              (min(xs) - numeric_tol, min(ys) - numeric_tol,
@@ -2254,7 +2254,10 @@ def _tasiyici_kontur_temas_kaniti(p, q, tasiyicilar, handle_map=None, insert_map
     cache = yuva("kiris.tasiyici_kontur", _TASIYICI_KONTUR_ONBELLEK)
     if not insert_map:
         insert_map = _BOS_ESLEME       # one object: an empty map must not invalidate the cache
-    signature = (id(insert_map), *(id(carrier) for carrier in tasiyicilar or ()))
+    # The outline object is part of the key: a carrier whose outline was replaced is
+    # prepared again (Astra B05). Outlines are not changed in place during an analysis.
+    signature = (id(insert_map), *((id(carrier), id(getattr(carrier, "geometri_noktalari", None)))
+                                   for carrier in tasiyicilar or ()))
     if cache.get("kaynak") is not tasiyicilar or cache.get("imza") != signature:
         prepared = _kontur_hazirla(tasiyicilar, insert_map)
         cache.clear()
