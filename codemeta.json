@@ -1,5 +1,10 @@
 {
-  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@context": [
+    "https://doi.org/10.5063/schema/codemeta-2.0",
+    {
+      "@vocab": "http://schema.org/"
+    }
+  ],
   "@type": "SoftwareSourceCode",
   "name": "Structural CAD Analyzer",
   "version": "0.2.2-beta.2",
@@ -9,8 +14,30 @@
   "author": [
     {
       "@type": "Person",
-      "name": "serhanapak",
-      "url": "https://github.com/serhanapak"
+      "@id": "https://serhanapak.github.io/pafta_araci/about/#creator",
+      "name": "Uğur Serhan Apak",
+      "givenName": "Uğur Serhan",
+      "familyName": "Apak",
+      "url": "https://serhanapak.github.io/pafta_araci/about/",
+      "sameAs": [
+        "https://github.com/serhanapak",
+        "https://orcid.org/0009-0004-6143-4635"
+      ],
+      "affiliation": {
+        "@type": "CollegeOrUniversity",
+        "name": "Karadeniz Technical University"
+      },
+      "knowsAbout": [
+        "Civil Engineering",
+        "Computational geometry",
+        "Computer-aided design"
+      ],
+      "identifier": {
+        "@type": "PropertyValue",
+        "propertyID": "ORCID",
+        "value": "0009-0004-6143-4635",
+        "url": "https://orcid.org/0009-0004-6143-4635"
+      }
     }
   ],
   "license": "https://spdx.org/licenses/MIT.html",
@@ -22,5 +49,6 @@
     "DWG",
     "computational geometry",
     "civil engineering"
-  ]
+  ],
+  "url": "https://serhanapak.github.io/pafta_araci/"
 }

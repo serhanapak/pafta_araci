@@ -8,6 +8,10 @@
 # Structural CAD Analyzer (SCA)
 
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
+[![Featured in Awesome AECO](https://awesome-aeco.org/badges/featured-in-awesome-aeco.svg)](https://awesome-aeco.org/awesome/)
+
+Created and developed by **[Uğur Serhan Apak](https://github.com/serhanapak)**<br>
+Karadeniz Technical University · Civil Engineering · [ORCID 0009-0004-6143-4635](https://orcid.org/0009-0004-6143-4635) · [SCA](https://serhanapak.github.io/pafta_araci/about/)
 
 English | [Türkçe](README.tr.md)
 
@@ -342,15 +346,14 @@ physical checks run only when the unit and the drawing scope are established.
 
 ## Tests
 
-Last committed release baseline (`f4ba46a`, 2026-12-08): **1534 passed,
-4 deselected** locally. The Windows release build also passed its test and
-packaged startup checks ([run](https://github.com/serhanapak/pafta_araci/actions/runs/48064359414)).
-Current uncommitted pre-release work: **1660 passed, 1 failed, 4 deselected** (42.93 s);
-the failure is the live macOS hardware probe, denied `sysctl`/`ps` access in the
-agent sandbox. It was not skipped or weakened. See the [final verification log](docs/yayin_oncesi_son_dogrulama_20261208.md).
-The current source also passed all **4 real-drawing metamorphic tests** in 321.70 s (preceding motor verification; no engine changes in this final packaging pass).
-Test counts describe software checks, not engineering accuracy.
+Local macOS run on the v0.2.2-beta.2 source (b959355) on 2026-12-14
+returned **4404 passed, 4 deselected, 6 xfailed**. The four private drawing tests were excluded.
 
+On the v0.2.2-beta.2 source (b959355), all 23 tests in
+[`test_demo_paftalar.py`](testler/test_demo_paftalar.py) passed locally.
+They exercise generated drawings. Field accuracy requires independent reference drawings.
+See the [validation notes](https://serhanapak.github.io/pafta_araci/validation/)
+and [release checklist](docs/seo-release.md).
 
 ```bash
 pytest              # unit, synthetic, demo, metamorphic and schema tests

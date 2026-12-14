@@ -5,7 +5,11 @@
   "title": "Structural CAD Analyzer",
   "authors": [
     {
-      "name": "serhanapak"
+      "given-names": "Uğur Serhan",
+      "family-names": "Apak",
+      "affiliation": "Karadeniz Technical University",
+      "website": "https://github.com/serhanapak",
+      "orcid": "https://orcid.org/0009-0004-6143-4635"
     }
   ],
   "version": "0.2.2-beta.2",
@@ -20,5 +24,6 @@
     "DWG",
     "computational geometry",
     "civil engineering"
-  ]
+  ],
+  "url": "https://serhanapak.github.io/pafta_araci/"
 }

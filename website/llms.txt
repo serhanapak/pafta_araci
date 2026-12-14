@@ -2,6 +2,8 @@
 
 > MIT desktop software for geometric review of structural DXF and DWG plans. No structural analysis or safety decisions.
 
+Created and developed by [Uğur Serhan Apak](https://serhanapak.github.io/pafta_araci/about/) · Karadeniz Technical University · Civil Engineering · [ORCID 0009-0004-6143-4635](https://orcid.org/0009-0004-6143-4635)
+
 ## Sources
 
 - [Beta 0.2.2-beta.2](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2)

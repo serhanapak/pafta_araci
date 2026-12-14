@@ -8,6 +8,10 @@
 # Structural CAD Analyzer
 
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
+[![Featured in Awesome AECO](https://awesome-aeco.org/badges/featured-in-awesome-aeco.svg)](https://awesome-aeco.org/awesome/)
+
+SCA’nın yaratıcısı ve geliştiricisi **[Uğur Serhan Apak](https://github.com/serhanapak)**<br>
+Karadeniz Technical University · Civil Engineering · [ORCID 0009-0004-6143-4635](https://orcid.org/0009-0004-6143-4635) · [SCA](https://serhanapak.github.io/pafta_araci/about/)
 
 [English](README.md) | Türkçe
 
@@ -20,9 +24,9 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
 [README](README.md)'de; tüm denetim kaydı
 [`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md)'de.
 
-> **Test edecek mühendisler için indirme — v0.2.2-beta.1 (ön sürüm).**
+> **Test edecek mühendisler için indirme — v0.2.2-beta.2 (ön sürüm).**
 > Windows x64 ve macOS Apple Silicon paketleri, SHA-256 dosyaları ve üretilmiş
-> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2).
 > Önce kısa [test rehberini](docs/beta_test_rehberi.md#türkçe) okuyun: kurulum, ilk
 > deneme, bilinen sınırlamalar ve sorun bildirme. Paketler kod imzalı ya da
 > notarize edilmiş değildir.
@@ -33,7 +37,7 @@ Windows hazır paket, Windows/macOS/Linux kaynak kurulumu ve DWG okuyucusu için
 [kurulum rehberine](docs/kurulum.md) bakın. Hazır Windows ZIP'inde Python/.NET gerekmez.
 
 Güncel beta sürümünün test, CI ve gerçek pafta tutarlılık sonuçları
-[CHANGELOG](CHANGELOG.md) ve [sürüm notlarında](docs/github_release_v0.2.2-beta.1.md) yazılıdır.
+[CHANGELOG](CHANGELOG.md) ve [sürüm notlarında](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2) yazılıdır.
 Sentetik test sayıları doğruluk ölçüsü değildir.
 
 H01: düzeltilmiş GT ile dikey **38/38**, sınıf **38/38**; kiriş ham TP/FP/FN **53/24/1**,
@@ -191,8 +195,12 @@ hepsi bulunuyor, perdeler bulunmuyor (perde katmanı ve etiketi henüz tanınmı
 
 ## Test
 
+14 Aralık 2026 tarihinde v0.2.2-beta.2 (b959355) kaynak koduyla yerel macOS koşusunda
+**4404 test geçti, 4 özel pafta testi kapsam dışında kaldı, 6 test beklenen şekilde başarısız oldu**.
+23 demo testi bu toplama dahildir. Bu sonuçlar saha doğruluğunu ölçmez.
+
 ```bash
-pytest              # birim ve sentetik regresyon testleri (yaklaşık 1.450, ~30 s)
+pytest              # birim ve sentetik regresyon testleri
 pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri yoksa atlanır)
 ```
 
