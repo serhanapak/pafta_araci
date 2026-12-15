@@ -1,0 +1,123 @@
+# Opens an already built Windows package on a runner where Python is made
+# unreachable, from a Unicode path, and records which modules the running
+# application loaded. It tests the artifact of a given `paket` run (the bytes
+# handed to testers), not a new build. It publishes nothing.
+#
+# A GitHub runner is Windows Server with developer tools installed; it is not a
+# clean desktop. What this proves: the package needs no installed Python or
+# Visual C++ runtime (every such DLL is shipped and every module of the running
+# process comes from the package or from C:\Windows), and every DLL it expects
+# from the operating system exists in System32. Real desktop testing is still
+# required (docs: Windows field test).
+name: windows-temiz-acilis
+
+on:
+  workflow_dispatch:
+    inputs:
+      paket_kosusu:
+        description: "Run id of the `paket` workflow whose SCA-win-x64 artifact is tested"
+        required: true
+  push:
+    branches: ["rc/**"]
+    paths:
+      - ".github/workflows/windows-temiz-acilis.yml"
+      - "paketleme/windows_bagimlilik_denetimi.py"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  acilis:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PAKET_KOSUSU: ${{ github.event.inputs.paket_kosusu || '49108364919' }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCA-win-x64
+          run-id: ${{ env.PAKET_KOSUSU }}
+          github-token: ${{ github.token }}
+          path: artifact/SCA
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Synthetic DWG fixture (12 lines)
+        run: dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "${{ runner.temp }}/sentetik.dwg"
+      - name: Place the package under a Unicode path (as the field-test zip)
+        shell: pwsh
+        run: |
+          $root = 'C:\Çalışma Ölçü ğüşİ — 試験\SCA'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          Copy-Item -Recurse -Force artifact\SCA\* $root
+          Copy-Item "$root\_internal\paketleme\build-info.json" "$root\build-info.json"
+          Copy-Item "${{ runner.temp }}\sentetik.dwg" "$root\sentetik_okuma_testi.dwg"
+          Copy-Item paketleme\windows-ikinci-test.ps1 $root
+          "SCA_KOK=$root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Static dependency audit (before Python is hidden)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "${{ runner.temp }}\kanit" | Out-Null
+          python paketleme/windows_bagimlilik_denetimi.py artifact/SCA --json "${{ runner.temp }}\kanit\statik.json"
+          if ($LASTEXITCODE -ne 0) { throw 'static dependency audit failed' }
+      - name: Make Python unreachable, then run the packaged checks and open the window
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kanit = "${{ runner.temp }}\kanit"
+          # 1. No Python: the tool cache is renamed and nothing Python-related stays on PATH.
+          $cache = 'C:\hostedtoolcache\windows\Python'
+          if (Test-Path $cache) { Rename-Item $cache 'Python-gizli' }
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and $_ -notmatch 'python|hostedtoolcache' }) -join ';'
+          foreach ($v in 'PYTHONHOME','PYTHONPATH','PYTHONUTF8','pythonLocation','Python_ROOT_DIR','Python3_ROOT_DIR') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+          $py = Get-Command python, python3 -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'WindowsApps' }
+          if ($py) { throw "Python still reachable: $($py.Source -join ', ')" }
+          "python reachable: no" | Tee-Object "$kanit\python.txt"
+          # 2. The field-test script, exactly as testers run it (7 identities, engine, DWG reader).
+          & "$env:SCA_KOK\windows-ikinci-test.ps1" -PackageRoot $env:SCA_KOK
+          Get-ChildItem $env:SCA_KOK -Directory -Filter 'test-result-*' | Copy-Item -Recurse -Destination $kanit
+          # 3. The real window (Windows platform plugin, not offscreen), from the Unicode path.
+          Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+          $env:SCA_AYAR_DOSYASI = "$kanit\gui-settings.ini"
+          $p = Start-Process -FilePath "$env:SCA_KOK\SCA.exe" -PassThru
+          $deadline = (Get-Date).AddSeconds(60)
+          do { Start-Sleep 2; $p.Refresh() } until ($p.HasExited -or $p.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
+          Start-Sleep 5; $p.Refresh()
+          if ($p.HasExited) { throw "SCA.exe exited during start-up: $($p.ExitCode)" }
+          "window handle: $($p.MainWindowHandle) title: $($p.MainWindowTitle)" | Tee-Object "$kanit\pencere.txt"
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$kanit\pencere.png")
+          } catch { "screenshot failed: $_" | Tee-Object -Append "$kanit\pencere.txt" }
+          # 4. Every module of the running process comes from the package or from Windows.
+          $mods = (Get-Process -Id $p.Id).Modules | ForEach-Object { $_.FileName } | Sort-Object -Unique
+          $mods | Out-File -Encoding utf8 "$kanit\moduller.txt"
+          $paket = (Resolve-Path $env:SCA_KOK).Path
+          # Windows Defender loads its antimalware provider (MpOav.dll) into every process from its own
+          # platform folder under ProgramData: an operating-system component, reported separately.
+          $defender = Join-Path $env:ProgramData 'Microsoft\Windows Defender\Platform\'
+          $av = $mods | Where-Object { $_.StartsWith($defender, 'OrdinalIgnoreCase') }
+          $dis = $mods | Where-Object { -not $_.StartsWith($paket, 'OrdinalIgnoreCase') -and -not $_.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase') -and -not $_.StartsWith($defender, 'OrdinalIgnoreCase') }
+          $icu = $mods | Where-Object { $_ -match '\\icu[a-z]*\.dll$' }
+          $rt = $mods | Where-Object { $_ -match '\\(python3\d*|vcruntime140(_1)?|msvcp140(_\d)?)\.dll$' }
+          "modules: $($mods.Count)" | Tee-Object "$kanit\ozet.txt"
+          "ICU from: $($icu -join ', ')" | Tee-Object -Append "$kanit\ozet.txt"
+          "Python/VC runtime from: $($rt -join ', ')" | Tee-Object -Append "$kanit\ozet.txt"
+          "Windows Defender (OS, injected): $(if ($av) { $av -join ', ' } else { 'none' })" | Tee-Object -Append "$kanit\ozet.txt"
+          "outside package and Windows: $(if ($dis) { $dis -join ', ' } else { 'none' })" | Tee-Object -Append "$kanit\ozet.txt"
+          [void]$p.CloseMainWindow(); if (-not $p.WaitForExit(15000)) { $p.Kill() }
+          # A runtime taken from System32 here is reported, not failed: the package ships its own
+          # copy (static audit above), which the loader uses where the system has none.
+          if ($dis) { throw 'modules loaded from outside the package and Windows' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-temiz-acilis-kanit
+          path: ${{ runner.temp }}/kanit
+          retention-days: 14

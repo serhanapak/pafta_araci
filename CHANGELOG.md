@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.2-beta.3 — release candidate (not published; 2026-12-13)
+
+SCA is a drawing-review aid, not structural analysis software. No engineering
+accuracy is claimed; synthetic test results are not real-drawing accuracy.
+
+### English
+- Benchmark (`tools/benchmark_toplu.py`): no anonymous field may carry the name
+  of any file or folder in the manifest, compared without accents, case or
+  path separators; the bytes measured are the bytes checked in the pre-check
+  (a changed or non-regular file is reported `KAYNAK_DEGISTI` and not measured).
+- Beams: the end-contact list states its scope (`kontur_temas_kapsami:
+  KOLON_ROLU`): it searches column-role contours only; a wall missing from it
+  does not mean the beam end does not touch a wall. Explained in seven
+  languages, the guide and the README. Detection is unchanged.
+- The guide lists two further limits: no scale suggestion from labels inside
+  blocks, and choose a region on mixed-scale sheets.
+- Real drawings: the 128-sheet summary is unchanged from the previous run;
+  127 full reports differ only by the two new scope fields.
+
+### Türkçe
+- Benchmark: hiçbir anonim alan manifestteki bir dosyanın ya da klasörün adını
+  taşıyamaz (aksan, büyük/küçük harf ve yol ayırıcısı fark etmez); ölçülen
+  baytlar ön kontrolde denetlenen baytlardır (değişen dosya `KAYNAK_DEGISTI`).
+- Kirişler: uç temas listesi yalnız kolon rolündeki konturları arar; listede
+  perde olmaması kiriş ucunun perdeye değmediği anlamına gelmez. Yedi dilde,
+  kılavuzda ve README'de açıklandı; tespit değişmedi.
+
 ## 0.2.2-beta.1 — first beta for independent testers (pre-release, 2026-12-10)
 
 SCA is a drawing-review aid, not structural analysis software. Synthetic test
