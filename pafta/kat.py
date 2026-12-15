@@ -1901,7 +1901,7 @@ class KatPaftasi:
             except _KRITIK_HATALAR:
                 raise
             except Exception as _hata:  # noqa: BLE001 - an unreadable region keeps the named layers
-                _yutulan_hata("kat._kur", _hata)
+                _yutulan_hata("kat.aks_katmani_bolgede_bos_mu", _hata)
                 bos = False
             if bos:
                 adla_aks = []
@@ -1915,7 +1915,7 @@ class KatPaftasi:
             except _KRITIK_HATALAR:
                 raise
             except Exception as _hata:  # noqa: BLE001 - a suggestion must never stop the analysis
-                _yutulan_hata("kat._kur", _hata)
+                _yutulan_hata("kat.aks_katmani_onerisi", _hata)
                 oneri = None
             if oneri is not None and oneri.durum == "CELISKILI":
                 # Balloons point at several layers: no layer is taken, the
