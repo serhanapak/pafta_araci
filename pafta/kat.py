@@ -32,7 +32,7 @@ from pafta.yonetmelik import profil_al as yonetmelik_profili_al
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
-from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hata_toplayici
+from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hatalari_toplayan
 from pafta.bolge import (
     TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula,
     bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
@@ -1678,14 +1678,11 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, *args, **kwargs):
-        # Optional steps that fail are recorded (step name + exception type)
-        # and reported as ADIM_HATASI_ATLANDI; see pafta.hata.yutulan_hata.
-        self._yutulan_hatalar: list = []
-        with yutulan_hata_toplayici(self._yutulan_hatalar):
-            self._kur(*args, **kwargs)
-
-    def _kur(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True,
+    # Optional steps that fail are recorded (step name + exception type) in
+    # ``self._yutulan_hatalar`` and reported as ADIM_HATASI_ATLANDI; see
+    # pafta.hata.yutulan_hata.
+    @yutulan_hatalari_toplayan
+    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True,
                  profil_aks_asamasinda: bool = False):
         self.dosya_yolu = Path(dosya_yolu)
         # Design-code profile of the prescreen thresholds (pafta/yonetmelik.py);
@@ -3298,9 +3295,9 @@ class KatPaftasi:
         with yonetmelik.etkin(self.yonetmelik):
             return katman_tani(self.doc, self.secimler)
 
+    @yutulan_hatalari_toplayan
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
-        with (yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()),
-              yutulan_hata_toplayici(self._yutulan_hatalar)):
+        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
             rapor = self._temizle(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata)
         self._yutulan_hata_bulgusu(rapor)
         return rapor
@@ -3806,10 +3803,10 @@ class KatPaftasi:
         self.son_rapor = rapor
         return rapor
 
+    @yutulan_hatalari_toplayan
     def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
-        with (yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()),
-              yutulan_hata_toplayici(self._yutulan_hatalar)):
+        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
             rapor = self._aks_uret(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata, tahmini_aks_uret=tahmini_aks_uret)
         self._yutulan_hata_bulgusu(rapor)
         return rapor

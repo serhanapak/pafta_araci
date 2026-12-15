@@ -1,6 +1,9 @@
 from collections import Counter
+from collections.abc import Callable
 import contextlib
 import contextvars
+import functools
+from typing import Any, Concatenate, ParamSpec, TypeVar
 from dataclasses import dataclass, field
 from enum import Enum
 import json
@@ -30,7 +33,9 @@ class AnalizIptalEdildi(Exception):
 # partial (and therefore possibly wrong) engineering result.
 KRITIK_HATALAR = (AnalizIptalEdildi, MemoryError)
 
-_YUTULAN_HATALAR = contextvars.ContextVar("sca_yutulan_hatalar", default=None)
+_YUTULAN_HATALAR: contextvars.ContextVar[list | None] = contextvars.ContextVar("sca_yutulan_hatalar", default=None)
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
 
 
 def yutulan_hata(adim: str, hata: BaseException) -> None:
@@ -58,6 +63,21 @@ def yutulan_hata_toplayici(liste: list):
         yield liste
     finally:
         _YUTULAN_HATALAR.reset(token)
+
+
+def yutulan_hatalari_toplayan(yontem: Callable[Concatenate[Any, _P], _R]) -> Callable[Concatenate[Any, _P], _R]:
+    """Method decorator: the call runs inside a collector kept on the instance.
+
+    The records gather in ``self._yutulan_hatalar`` across every decorated
+    method of one object (construction, cleaning, axis pass). The wrapped
+    signature is kept for callers, ``inspect`` and type checkers.
+    """
+    @functools.wraps(yontem)
+    def sarici(self: Any, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+        liste = self.__dict__.setdefault("_yutulan_hatalar", [])
+        with yutulan_hata_toplayici(liste):
+            return yontem(self, *args, **kwargs)
+    return sarici
 
 
 def yutulan_hatalari_aktar(kayitlar) -> None:
