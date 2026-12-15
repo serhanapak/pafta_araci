@@ -23,16 +23,19 @@ def _kutu(e, pay):
         ys = [float(p[1]) for p in kontur]
     except (TypeError, ValueError, IndexError):
         xs = ys = []
+    k = None
     if len(xs) >= 3 and all(map(math.isfinite, xs + ys)):
-        return (min(xs) - pay, min(ys) - pay, max(xs) + pay, max(ys) + pay)
+        k = (min(xs) - pay, min(ys) - pay, max(xs) + pay, max(ys) + pay)
     m = e.get("merkez")
     if not m or len(m) < 2:
-        return None
+        return k
     r = max(float(e.get("kisa_kenar") or 0.0), float(e.get("uzun_kenar") or 0.0)) / 2.0
     if not (math.isfinite(r) and r > 0):
-        return None
+        return k
     x, y = float(m[0]), float(m[1])
-    return (x - r - pay, y - r - pay, x + r + pay, y + r + pay)
+    kare = (x - r - pay, y - r - pay, x + r + pay, y + r + pay)
+    # Never smaller than the centre square used before the contour was read.
+    return kare if k is None else (min(k[0], kare[0]), min(k[1], kare[1]), max(k[2], kare[2]), max(k[3], kare[3]))
 
 
 # A floor plan has a grid of columns; a joint detail or a section shows one or
