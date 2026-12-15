@@ -1005,4 +1005,12 @@ EN = {
         "{0} paired-face beam candidates had been left uncertain by a detail-context heuristic; as they carry one another at a corner without a column and their group stands on two separate support points (a column or a reliable beam) they were accepted as geometric beams (the earlier reason is kept in the record).",
     "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
         "{0} column-sized circles off the column layer, at which a beam pair ends, were read as round column candidates (layer: {1}). Layer names and labels were not used.",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): perde oranını ({1}) sağlayan kollar kesit alanının yarısından fazlasını oluşturuyor; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
+        "Outline measured by its perpendicular arms in its own frame ({0} arms): the arms meeting the wall ratio ({1}) cover more than half of the section area; geometric wall candidate only, structural type/code compliance not verified",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): hiçbir kol ve konturun kendi boyutları uzun kesit oranına ulaşmıyor; kolon adayıdır, yapı türü doğrulanmadı":
+        "Outline measured by its perpendicular arms in its own frame ({0} arms): neither an arm nor the outline's own extent reaches the elongated-section ratio; column candidate, structural type not verified",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol), ancak bir kolun kalınlığı ölçülen çizim kaymasından küçük; sınıf verilmedi":
+        "Outline measured by its perpendicular arms in its own frame ({0} arms), but an arm is thinner than the measured drawing slip; no class given",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
+        "Outline measured by its perpendicular arms in its own frame ({0} arms): an arm may reach the elongated-section or the wall ratio, but the arms that certainly meet the wall ratio do not cover half of the section; further evidence needed for the column/wall type",
 }

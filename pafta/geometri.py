@@ -697,6 +697,8 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
 # shared edge line by this share of the outline's thickness scale (2 x area / perimeter:
 # between half the thickness and the thickness of a strip, half the side of a square). The
 # allowance is relative to the outline itself, so it does not depend on the drawing unit.
+# EXPERIMENTAL (owner approval pending, 2026-12-15): measured, not fitted; see
+# OPUS_BETA3_MOTOR_RAPORU.md for the sensitivity of the real-sheet results to it.
 KOL_SAPMA_PAYI = 0.01
 _KOL_EN_COK_KOSE = 64
 

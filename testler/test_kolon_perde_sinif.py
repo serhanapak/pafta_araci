@@ -1034,16 +1034,25 @@ def test_kolon_etiket_eslesmesi_yazi_govdesiyle_olculu_yakinlik_kullanir():
     assert linked[0]["iliski_turu"] == "YAKLASIK_METIN_GOVDESI"
 
 
-def test_detay_basligi_olmayan_bolge_etiketi_kaydedilir_sinif_belirsiz_kalir(tmp_path):
+@pytest.mark.parametrize("kose, etiket_yeri, sinif", [
+    # 30 x 285 + 30 x 125: the wall arm is 75 % of the section; the class comes from the arms
+    # (2026-12-15), never from the label, which has no detail heading to point to.
+    ((30, 255, 125, 285), (80, 200), "PERDE_ADAYI"),
+    # 30 x 170 + 30 x 125: no arm reaches the wall ratio, both are long: the label still
+    # does not settle it.
+    ((30, 140, 125, 170), (80, 100), "BELIRSIZ"),
+])
+def test_detay_basligi_olmayan_bolge_etiketi_kaydedilir_sinif_belirsiz_kalir(tmp_path, kose, etiket_yeri, sinif):
     doc = ezdxf.new()
     for layer in ("COLUMN4", "COLUMN3"):
         doc.layers.add(layer)
+    a, b, c, d = kose
     contour = doc.modelspace().add_lwpolyline(
-        [(0, 0), (30, 0), (30, 255), (125, 255), (125, 285), (0, 285)],
+        [(0, 0), (a, 0), (a, b), (c, b), (c, d), (0, d)],
         close=True, dxfattribs={"layer": "COLUMN4"},
     )
     label = doc.modelspace().add_text("SZ21", dxfattribs={"layer": "COLUMN3", "height": 10})
-    label.dxf.insert = (80, 200)
+    label.dxf.insert = etiket_yeri
     source = tmp_path / "semantic_unresolved_source.dxf"
     doc.saveas(source)
 
@@ -1054,6 +1063,9 @@ def test_detay_basligi_olmayan_bolge_etiketi_kaydedilir_sinif_belirsiz_kalir(tmp
     item = next(x for x in report.dikey_elemanlar if x["kaynak_handle"] == contour.dxf.handle)
 
     assert item["geometrik_sekil"] == "L"
-    assert item["sinif"] == "BELIRSIZ"
+    assert item["sinif"] == sinif
     assert item["kaynak_semantik_kaniti"]["etiket_handle"] == label.dxf.handle
     assert item["kaynak_semantik_kaniti"]["durum"] == "DETAY_BULUNAMADI"
+    # The arms are the only class evidence; the outline is not presented as one rectangle.
+    assert item["kol_olculeri"]["kol_sayisi"] == 2
+    assert item["kisa_kenar"] is None and item["uzun_kenar"] is None

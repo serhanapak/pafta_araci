@@ -224,6 +224,60 @@ def _metin_wcs_kutusu(entity):
         return None
 
 
+def _kollu_kesit_degerlendir(kolon, olcek_modeli=None, fiziksel_olcek_guvenli=True):
+    """Class candidate of a straight outline that is not an exact rectangle, read from its arms.
+
+    Only an outline whose vertices the column engine kept (``geometri_noktalari``: a closed,
+    plan-plane, arc-free, simple polyline) is measured: ``geometri.ortogonal_kollar`` splits
+    it, in its own frame, into its maximal rectangles (one for a rectangle drawn with a
+    slip of the pointer, two for an L or a T, three for a U) and states the largest vertex
+    slip; ``perde.kollu_kesit_sinifla`` reads the class candidate from the arms with every
+    comparison made at the end of the slip interval that speaks against the class, so the
+    slip can only withhold a class. Returns ``(sinif, neden, kanit)`` or None when the outline
+    cannot be measured (not orthogonal within the stated slip, too many corners, not simple).
+    Geometry only: no label, layer name or title is read here.
+    """
+    from pafta.geometri import KOL_SAPMA_PAYI, ortogonal_kollar
+    from pafta.perde import KOLLU_PERDE_ALAN_PAYI, KOL_UZUN_ORANI, kollu_kesit_sinifla
+    noktalar = getattr(kolon, 'geometri_noktalari', ()) or ()
+    if len(noktalar) < 4 or getattr(kolon, 'yayli_kontur', ()):
+        return None
+    olcum = ortogonal_kollar(noktalar)
+    if olcum is None:
+        return None
+    sinif, kod, kanit = kollu_kesit_sinifla(olcum)
+    n = len(olcum['kollar'])
+    if kod == 'KOLLU_KESIT_PERDE_KOLU':
+        neden = _mf("Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): perde oranını ({1}) sağlayan kollar kesit alanının yarısından fazlasını oluşturuyor; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı",
+                    n, yonetmelik.perde_oran_ifadesi())
+    elif kod == 'KOLLU_KESIT_KOLLAR_KISA':
+        neden = _mf("Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): hiçbir kol ve konturun kendi boyutları uzun kesit oranına ulaşmıyor; kolon adayıdır, yapı türü doğrulanmadı", n)
+    elif kod == 'KOL_OLCUSU_SAPMANIN_ALTINDA':
+        neden = _mf("Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol), ancak bir kolun kalınlığı ölçülen çizim kaymasından küçük; sınıf verilmedi", n)
+    else:
+        neden = _mf("Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli", n)
+    kanit = dict(kanit)
+    kanit.update({
+        'kod': kod, 'kol_sayisi': n, 'kutu_kisa_uzun': [float(v) for v in olcum['kutu']],
+        'alan': float(olcum['alan']),
+        # The two experimental limits this reading depends on (owner approval pending).
+        'deneysel_esikler': {'kol_sapma_payi': KOL_SAPMA_PAYI, 'perde_kolu_alan_payi_esigi': KOLLU_PERDE_ALAN_PAYI,
+                             'uzun_kol_orani': KOL_UZUN_ORANI},
+        'fiziksel_olculer': None,
+    })
+    if olcek_modeli is not None and fiziksel_olcek_guvenli:
+        try:
+            f = olcek_modeli.uzunluk_hamdan_fiziksele
+            kanit['fiziksel_olculer'] = {
+                'kollar': [{'kalinlik': float(f(kol['kalinlik'])), 'uzunluk': float(f(kol['uzunluk']))}
+                           for kol in kanit['kollar']],
+                'sapma': float(f(kanit['sapma'])),
+            }
+        except Exception:  # noqa: BLE001 - a physical reading is optional evidence
+            kanit['fiziksel_olculer'] = None
+    return sinif, neden, kanit
+
+
 def _dikey_sekil_kodu(kolon):
     """Describe a supported source outline without assigning a physical type."""
     entity = kolon.entity
@@ -1134,8 +1188,15 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             normal=k.entity.dxf.get('extrusion',(0,0,1))
             exact = exact and all(math.isfinite(v) for v in normal) and abs(normal[0]) < 1e-10 and abs(normal[1]) < 1e-10 and abs(abs(normal[2])-1) < 1e-10
         oran = k.uzun_kenar/k.kisa_kenar if exact else None
+        kollu = None
         if not exact:
             sinif, neden = 'BELIRSIZ', _m('Kesit ölçüsü doğrulanamadı')
+            # An L/T/U outline, or a rectangle drawn with a slip of the pointer: measured by
+            # its arms. Placed before the label/detail-heading evidence so that a conflict
+            # between the two is handled exactly as for a rectangle (BELIRSIZ).
+            kollu = _kollu_kesit_degerlendir(k, olcek_modeli, fiziksel_olcek_guvenli)
+            if kollu is not None:
+                sinif, neden = kollu[0], kollu[1]
         elif perde_orani_tam_alti(k.kisa_kenar, k.uzun_kenar):
             sinif, neden = 'PERDE_ADAYI', _mf("Doğrulanmış kesit; {0}; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı", tam_alti_gerekcesi())
         elif _perde_orani_adayi(k.kisa_kenar, k.uzun_kenar):
@@ -1281,6 +1342,13 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             template_classes = {record.get('sinif') for record in templates}
             template_labels = {record.get('handle') for record in templates if record.get('handle')}
             if (len(template_classes) == 1 and next(iter(template_classes)) == 'PERDE_ADAYI'
+                    and template_labels and kollu is not None and kollu[0] == 'KOLON'):
+                # The measured arms say column, the matching detail family says wall:
+                # the same conflict as a rectangle against its detail heading.
+                sinif = 'BELIRSIZ'
+                neden = _m('Geometrik sınıf adayı ile aynı kodlu kaynak detay başlığı çelişiyor')
+                semantic_evidence['durum'] = 'GEOMETRI_VE_KAYNAK_CELISKISI'
+            elif (len(template_classes) == 1 and next(iter(template_classes)) == 'PERDE_ADAYI'
                     and template_labels):
                 sinif = 'PERDE_ADAYI'
                 neden = (_m('Kapalı L kesit, tekil plan etiketi ve aynı bölgedeki açık perde detay başlığıyla '
@@ -1408,6 +1476,11 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
               'kaynak_baglam_kanitlari':context_notes,
               'tasiyici_baglanti_kanitlari':beam_connections,
               'etiket_adayi':label, 'olcu_notu_adayi':note_result, 'olcu_notu_guveni':'YAKINLIK_ADAYI' if note_result else 'DOGRULANMADI'}
+        if kollu is not None:
+            # Arms of an outline that is not an exact rectangle (raw units; physical only
+            # under a safe scale). kisa_kenar/uzun_kenar and olcu_guveni stay as they were:
+            # an arm set is not one rectangle and the minimum-section pre-check reads those.
+            item['kol_olculeri'] = kollu[2]
         if semantic_evidence and semantic_evidence['durum'] == 'TEKIL_DOKUMAN_REFERANSI':
             item['sinif_guveni'] = 'KAYNAK_PAFTA_ADAYI'
         elif semantic_evidence and semantic_evidence['durum'] == 'YEREL_ETIKET_VE_TASIYICI_BAGLANTI':

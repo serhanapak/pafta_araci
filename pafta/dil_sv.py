@@ -1006,4 +1006,12 @@ SV = {
         "{0} balkkandidater med kantpar hade lämnats osäkra av en detaljkontextheuristik; eftersom de bär varandra i ett hörn utan pelare och deras grupp står på två skilda stödpunkter (pelare eller tillförlitlig balk) godtogs de som geometriska balkar (det tidigare skälet finns kvar i posten).",
     "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
         "{0} pelarstora cirklar utanför pelarlagret, där ett balkkantpar slutar, lästes som kandidater till runda pelare (lager: {1}). Lagernamn och etiketter användes inte.",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): perde oranını ({1}) sağlayan kollar kesit alanının yarısından fazlasını oluşturuyor; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
+        "Konturen mätt genom sina vinkelräta skänklar i sitt eget koordinatsystem ({0} skänklar): skänklarna som uppfyller väggförhållandet ({1}) täcker mer än halva sektionsytan; endast geometrisk väggkandidat, konstruktionstyp/överensstämmelse inte verifierade",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): hiçbir kol ve konturun kendi boyutları uzun kesit oranına ulaşmıyor; kolon adayıdır, yapı türü doğrulanmadı":
+        "Konturen mätt genom sina vinkelräta skänklar i sitt eget koordinatsystem ({0} skänklar): varken någon skänkel eller konturens egen utsträckning når förhållandet för en långsträckt sektion; pelarkandidat, konstruktionstyp inte verifierad",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol), ancak bir kolun kalınlığı ölçülen çizim kaymasından küçük; sınıf verilmedi":
+        "Konturen mätt genom sina vinkelräta skänklar i sitt eget koordinatsystem ({0} skänklar), men en skänkel är tunnare än den uppmätta ritavvikelsen; ingen klass tilldelad",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
+        "Konturen mätt genom sina vinkelräta skänklar i sitt eget koordinatsystem ({0} skänklar): en skänkel kan nå förhållandet för en långsträckt sektion eller en vägg, men skänklarna som säkert uppfyller väggförhållandet täcker inte halva sektionen; ytterligare indicier behövs för typen pelare/vägg",
 }

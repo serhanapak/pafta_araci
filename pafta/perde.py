@@ -137,10 +137,15 @@ def perde_orani_esik_altinda(oran):
 # The rectangle rule in ``kat._dikey_siniflandir`` leaves a section this slender or more open
 # between column and wall; an arm is read the same way.
 KOL_UZUN_ORANI = 3.0
+# EXPERIMENTAL (owner approval pending, 2026-12-15): an outline is a wall candidate when the
+# arms that certainly satisfy the wall ratio cover MORE than this share of its area. On the
+# measured sheets the share is either 0 or at least 0.75, so every limit in (0, 0.75) gives
+# the same classes; the value is not fitted to them (see OPUS_BETA3_MOTOR_RAPORU.md).
+KOLLU_PERDE_ALAN_PAYI = 0.5
 
 
 def kollu_kesit_sinifla(olcum):
-    """Class candidate of a measured straight outline from its arms. NOT WIRED INTO THE ENGINE.
+    """Class candidate of a measured straight outline from its arms (``kat._kollu_kesit_degerlendir``).
 
     ``olcum`` is the result of ``geometri.ortogonal_kollar``: the maximal rectangles of the
     outline (one for a rectangle within the stated deviation, two for an L or a T, three for
@@ -177,7 +182,7 @@ def kollu_kesit_sinifla(olcum):
     alan = float(olcum["alan"])
     if perde_kutulari and alan > 0.0:
         kanit["perde_kolu_alan_payi"] = kutularin_birlesim_alani(perde_kutulari) / alan
-    if kanit["perde_kolu_alan_payi"] > 0.5:
+    if kanit["perde_kolu_alan_payi"] > KOLLU_PERDE_ALAN_PAYI:
         return "PERDE_ADAYI", "KOLLU_KESIT_PERDE_KOLU", kanit
     kisa, uzun_kenar = olcum["kutu"]
     if not acik and kisa - pay > 0.0 and (uzun_kenar + pay) / (kisa - pay) < KOL_UZUN_ORANI:

@@ -1006,4 +1006,12 @@ IT = {
         "{0} candidati trave a due facce erano rimasti incerti per un'euristica di contesto di dettaglio; poiché si sostengono a vicenda in un angolo senza pilastro e il loro gruppo poggia su due punti di appoggio distinti (pilastro o trave affidabile), sono stati accettati come travi geometriche (il motivo precedente resta nel record).",
     "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
         "{0} cerchi di dimensione da pilastro fuori dal layer dei pilastri, in cui termina una coppia di facce di trave, sono stati letti come candidati pilastri circolari (layer: {1}). Nomi dei layer ed etichette non usati.",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): perde oranını ({1}) sağlayan kollar kesit alanının yarısından fazlasını oluşturuyor; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
+        "Contorno misurato per bracci perpendicolari nel proprio riferimento ({0} bracci): i bracci che soddisfano il rapporto di parete ({1}) coprono più della metà della sezione; solo parete candidata geometrica, tipo strutturale/conformità non verificati",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): hiçbir kol ve konturun kendi boyutları uzun kesit oranına ulaşmıyor; kolon adayıdır, yapı türü doğrulanmadı":
+        "Contorno misurato per bracci perpendicolari nel proprio riferimento ({0} bracci): né un braccio né l'ingombro del contorno raggiunge il rapporto di una sezione allungata; pilastro candidato, tipo strutturale non verificato",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol), ancak bir kolun kalınlığı ölçülen çizim kaymasından küçük; sınıf verilmedi":
+        "Contorno misurato per bracci perpendicolari nel proprio riferimento ({0} bracci), ma un braccio è più sottile dello scostamento di disegno misurato; nessuna classe assegnata",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
+        "Contorno misurato per bracci perpendicolari nel proprio riferimento ({0} bracci): un braccio può raggiungere il rapporto di sezione allungata o di parete, ma i bracci che soddisfano con certezza il rapporto di parete non coprono metà della sezione; servono ulteriori indizi per il tipo pilastro/parete",
 }
