@@ -23,7 +23,7 @@
     },
     {
       "type": "url",
-      "value": "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/",
+      "value": "https://archive.softwareheritage.org/swh:1:snp:9753581c6099ed0f675db4465e29d482586c62f7",
       "description": "Software Heritage full snapshot"
     }
   ],
