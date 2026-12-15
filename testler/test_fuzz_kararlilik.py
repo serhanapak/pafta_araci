@@ -135,3 +135,19 @@ def test_d3_sonlu_olmayan_koordinat_yuvarlak_kolon_aramasini_cokertmez(tmp_path,
     rapor = _analiz(yol, tmp_path)
     assert "KOLON_KIRIS_DAYANAKLI_DAIRE" not in {b.kod for b in rapor.bulgular}
 
+
+
+@pytest.mark.parametrize("icerik", [
+    b"AutoCAD Binary DXF\r\n\x1a\x00" + bytes.fromhex("4f1b1873115a4c46450b"),
+    b"AutoCAD Binary DXF\r\n\x1a\x00" + bytes(range(10)),
+    b"  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1024\n",
+], ids=["ikili_struct", "ikili_altbolum", "ascii_kesik_baslik"])
+def test_d9_bozuk_dxf_denetimli_okuma_hatasi_verir(tmp_path, icerik):
+    """D9: truncated/garbled DXF escaped as struct.error, StopIteration or a
+    bare ValueError instead of the damaged-file error CLI and GUI handle."""
+    yol = tmp_path / "bozuk.dxf"
+    yol.write_bytes(icerik)
+    with pytest.raises(ezdxf.DXFStructureError):
+        with KatPaftasi(yol, birim_zorla="cm", kapsam_onayli=True):
+            pass
+    assert yol.read_bytes() == icerik

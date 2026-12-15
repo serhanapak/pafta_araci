@@ -588,7 +588,18 @@ def dxf_oku(yol: str | Path, yabanci_xdata_atla: bool = False):
     viewer's document is read without it. The ids and counts that were not
     read are kept on the document (``_sca_atlanan_xdata``).
     """
-    doc = _dxf_oku(yol, yabanci_xdata_atla)
+    import struct
+
+    import ezdxf
+    try:
+        doc = _dxf_oku(yol, yabanci_xdata_atla)
+    except UnicodeError:
+        raise
+    except (struct.error, StopIteration, EOFError, IndexError, ValueError) as exc:
+        # A truncated or garbled file escaped ezdxf's parser as a low-level
+        # error; report it as the damaged-DXF error callers already handle.
+        raise ezdxf.DXFStructureError(
+            f"damaged or incomplete DXF file ({type(exc).__name__}: {exc})") from exc
     gecersiz_ekstruzyonlari_onar(doc)
     return doc
 
