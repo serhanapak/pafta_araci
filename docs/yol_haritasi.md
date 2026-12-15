@@ -331,3 +331,20 @@ masaüstü raporunun `15_KALAN_ANA_SURUM_ENGELLERI.csv` dosyasındadır.
   - 19 ölçüt dış koşula bağlı.
   - 5 ölçüt büyük olasılıkla V1.0'dan sonra gelir: kiriş (ikinci BH), açık kaynak topluluğu, ofis kullanımı, uluslararası rekabet, profesyonel kullanım.
 - **Açık sahip kararı:** "Ticari mühendislik yazılımı" ve "Kurumsal ölçek" ürün seviyeleri hedef kümesinde mi? (95 belgesi §5.3)
+
+## Beta 3 yayın kriterleri: README ve dokümantasyon (2026-12-15, sahip talimatı)
+
+Beta 3 yayımlanmadan önce aşağıdakilerin her biri işaretlenir; biri eksikse yayın yapılmaz.
+
+| # | Kriter | Doğrulama |
+|---|---|---|
+| D1 | `README.md` (İngilizce) ve `README.tr.md` aynı bölümleri taşır | Bölüm başlıkları karşılaştırılır |
+| D2 | Kapsam: bir dosya = bir kat = bir betonarme kalıp planı; desteklenmeyen çizimler listelenir | README ve arayüz boş ekran uyarısı (7 dil, `testler/test_kapsam_uyarisi.py`) |
+| D3 | “Geometrik ön kontrol; yapısal hesap ve mühendis onayı yerine geçmez” uyarısı ilk ekranda | Okuma |
+| D4 | README komutları temiz sanal ortamda çalışır (kurulum, demo, CLI, Python örneği; DWG komutu paketli okuyucuyla) | Temiz klon + yeni venv koşusu, çıktı kaydı |
+| D5 | Yerel bağlantılar, bölüm çapaları ve görseller var; dış bağlantılar yanıt verir | Bağlantı denetim betiği + HTTP durum kodları |
+| D6 | Ekran görüntüleri yayın adayının gerçek arayüzünden alınır | Görsel dosyaların üretim kaydı |
+| D7 | Benchmark tablosu yalnız yeniden üretilebilir ya da referanslı ölçümler içerir; doğrulanmamış yüzde yok; geliştirmede kullanılan paftalar holdout diye sunulmaz | `tools/benchmark.py` çıktısıyla karşılaştırma |
+| D8 | Yalnız birleşmiş katalog kayıtları “listelendi” diye yazılır; bekleyen başvurular yazılmaz | Katalog README'lerinde kaydın görülmesi |
+| D9 | DOI, ORCID, Software Heritage, `CITATION.cff` ve `codemeta.json` tutarlı ve çalışır | HTTP kontrolü (2026-12-15: `CITATION.cff`/`codemeta.json` içindeki Software Heritage `.../snapshot/<id>/` adresi 404; README SWHID biçimini kullanır; meta veri dosyalarının sahibi ayrı çalışma, düzeltme onay bekler) |
+| D10 | Bilinen hatalar ve sınırlamalar güncel motor davranışını yansıtır | `PROJECT_STATE.md` ile karşılaştırma |
