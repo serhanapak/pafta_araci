@@ -293,18 +293,23 @@ class LayerTree(QTreeWidget):
 
 
 class _KisaltilanEtiket(QLabel):
-    """Status-bar label that ends in "…" when it does not fit, never mid-word.
+    """Status-bar label that ends in "…" when it does not fit.
 
-    ``text()`` keeps the full text (tests, tooltips, copy); only the painted
-    text is shortened. The full text is also the tooltip unless a caller
-    sets its own (language audit #6/#7: the unit text was cut mid-word and,
-    in a small window, painted over the region label).
+    The unit text was cut mid-word at 1280 px and, in a small window, painted
+    over the region label (language audit #6/#7). ``text()`` keeps the full
+    text (callers, tests); only the painted text is shortened. The label never
+    shrinks below its first ``min_chars`` characters, so the unit ("UNIT: cm")
+    stays readable. With ``auto_tooltip`` an elided label shows the full text
+    as its tooltip; the unit label sets its own tooltip.
     """
 
-    def __init__(self, text: str = "", parent=None):
+    def __init__(self, text: str = "", parent=None, *, min_chars: int = 12, auto_tooltip: bool = True):
         super().__init__(parent)
         self._tam = ""
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, self.sizePolicy().verticalPolicy())
+        self._min_chars = min_chars
+        self._auto_tooltip = auto_tooltip
+        # Keep status-bar text off the window frame (left X, right file name).
+        self.setContentsMargins(8, 0, 8, 0)
         self.setText(text)
 
     def setText(self, text: str) -> None:  # noqa: N802 - Qt name
@@ -314,21 +319,31 @@ class _KisaltilanEtiket(QLabel):
     def text(self) -> str:  # noqa: N802 - Qt name
         return self._tam
 
-    def _kisalt(self) -> None:
+    def _pay(self) -> int:
         margins = self.contentsMargins()
-        width = max(0, self.width() - margins.left() - margins.right() - 8)
-        shown = self.fontMetrics().elidedText(self._tam, Qt.TextElideMode.ElideRight, width) if width else self._tam
-        QLabel.setText(self, shown)
+        return margins.left() + margins.right() + 8      # 8: style padding of the warning colour
+
+    def _kisalt(self) -> None:
+        width = self.width() - self._pay()
+        metrics = self.fontMetrics()
+        shown = self._tam
+        if width > 0 and metrics.horizontalAdvance(self._tam) > width:
+            shown = metrics.elidedText(self._tam, Qt.TextElideMode.ElideRight, width)
+        if QLabel.text(self) != shown:
+            QLabel.setText(self, shown)
+        if self._auto_tooltip:
+            self.setToolTip(self._tam if shown != self._tam else "")
 
     def sizeHint(self):
         hint = super().sizeHint()
-        margins = self.contentsMargins()
-        hint.setWidth(self.fontMetrics().horizontalAdvance(self._tam) + margins.left() + margins.right() + 8)
+        hint.setWidth(self.fontMetrics().horizontalAdvance(self._tam) + self._pay())
         return hint
 
     def minimumSizeHint(self):
         hint = super().minimumSizeHint()
-        hint.setWidth(self.fontMetrics().horizontalAdvance("UNIT: cm…") + 16)
+        metrics = self.fontMetrics()
+        head = self._tam if len(self._tam) <= self._min_chars else self._tam[:self._min_chars] + "…"
+        hint.setWidth(metrics.horizontalAdvance(head) + self._pay())
         return hint
 
     def resizeEvent(self, event):
@@ -1284,8 +1299,8 @@ class MainWindow(QMainWindow):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
         self.doc_label = self._label(_t("No drawing"))
         self.region_label = self._label(_t("Region: not selected"))
-        self.unit_status_statusbar = _KisaltilanEtiket(_t("UNIT: not analyzed"))
-        self.unit_status_statusbar.setContentsMargins(8, 0, 8, 0)
+        self.unit_status_statusbar = _KisaltilanEtiket(_t("UNIT: not analyzed"), min_chars=16,
+                                                       auto_tooltip=False)
         self.unit_status_statusbar.setToolTip(_t("Unit selection and DXF header conflict remain visible here"))
         self.statusBar().addPermanentWidget(self.coords_label, 1)
         self.statusBar().addPermanentWidget(self.unit_status_statusbar, 1)
@@ -1294,12 +1309,8 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _label(text: str):
-        from PySide6.QtWidgets import QLabel
-
-        label = QLabel(text)
-        # Keep status-bar text off the window frame (left X, right file name).
-        label.setContentsMargins(8, 0, 8, 0)
-        return label
+        # Elided, never painted over its neighbour in a small window.
+        return _KisaltilanEtiket(text)
 
     _RECENT_KEY = "arayuz/son_dosyalar"
     _RECENT_LIMIT = 8

@@ -51,6 +51,13 @@ def _bekle(kosul, sure=60.0):
     assert kosul(), "timed out"
 
 
+def _dur(sure):
+    """Let the event loop run (layout, resize events) for ``sure`` seconds."""
+    loop = QEventLoop()
+    QTimer.singleShot(int(sure * 1000), loop.quit)
+    loop.exec()
+
+
 def _demo(klasor: Path) -> Path:
     spec = importlib.util.spec_from_file_location("demo_uret", KOK / "ornek_pafta" / "demo" / "uret.py")
     modul = importlib.util.module_from_spec(spec)
@@ -159,6 +166,29 @@ def test_durum_cubugu_birimi_sozcuk_ortasinda_kesilmez(window):
     painted = QLabel.text(label)
     assert painted.endswith("…") and len(painted) < len(uzun)
     assert label.minimumSizeHint().width() < 200       # small windows: no overlap with the region label
+
+
+def test_kucuk_pencerede_durum_cubugu_ust_uste_binmez(window, qapp):
+    window.resize(700, 500)
+    window.show()
+    window._set_unit_status("EINHEIT: cm · Automatische geometriebasierte Wahl · Automatische Geometriewahl; "
+                            "Kopfzeile erkannt · DXF $INSUNITS=5", warning=False)
+    window.region_label.setText("Bereich: gesamte Zeichnung (ein Grundriss)")
+    window.doc_label.setText("AC1027 · INSUNITS=5 · 12.345 angezeigt · ACadSharp")
+    window.coords_label.setText("X 123.456,789   Y 98.765,432   (Zeichnungs-Rohwerte)")
+    _dur(0.3)
+    labels = [window.coords_label, window.unit_status_statusbar, window.region_label, window.doc_label]
+    rects = sorted((lbl.geometry().x(), lbl.geometry().right(), lbl) for lbl in labels)
+    for (_x0, right, _a), (x1, _r, _b) in zip(rects, rects[1:]):
+        assert right < x1                                  # no label painted over its neighbour
+    unit = window.unit_status_statusbar
+    assert unit.isVisible() and unit.width() >= unit.minimumSizeHint().width() > 0
+    assert QLabel.text(unit).startswith("EINHEIT: cm")     # the unit itself stays readable
+    for lbl in labels:
+        if QLabel.text(lbl) != lbl.text():
+            assert QLabel.text(lbl).endswith("…")
+            if lbl is not unit:
+                assert lbl.toolTip() == lbl.text()         # full text on hover
 
 
 def test_ozellik_degerleri_python_yazimi_gostermez(qapp):
