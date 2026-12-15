@@ -426,3 +426,7 @@ yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimd
 passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
 eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
 Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.
+
+
+## R. Gündüz turu 2026-12-15 (dal duzeltme/beta3-motor, `014f557`, yerel)
+Sahip onaylı 8 madde. Perde katman adları profilden bağımsız (de StB+Wand, UE yazımları). Perde kaynağı yoksa etiketsiz perde adayları yalnız BELIRSIZ PERDE|MIMARI_DUVAR (`perde_geometrik_belirsiz_adaylari`, şema 1.3; sayılmaz). Tek geometri katmanı aks katmanı seçilmez (`AKS_KATMANI_TEK_KATMAN`). Arayüzde belirsiz envanter satırı (7 dil). Mutasyon K01–K09 9/9 öldürülüyor. Tam takım 5481 passed / 3 xfailed. 128 pafta v59 ↔ v58: 12 paftada yalnız yeni uyarı, sayılar aynı. Kalibrasyonlu 8 paftada 10–59 aday (P036/P038 ÇATI konturları muhtemel gürültü, görsel kontrol bekliyor). Tek katman rol ayrımı açık (strict xfail). Çıktı doğrulamasına ve büyük refactoring'e dokunulmadı. Sonraki koşu v60.
