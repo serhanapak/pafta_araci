@@ -170,6 +170,33 @@ def test_ozellik_degerleri_python_yazimi_gostermez(qapp):
     assert _format_property("GEOMETRIK_CIFT") == "Paired line geometry"
     assert _format_property("cm") == "cm" and _format_property("S1 40/40") == "S1 40/40"
     assert _format_property({"a": None, "b": False}) == "a: —; b: No"
+    # Unknown codes are not half-translated; nested values are drawing data and stay as stored.
+    assert _format_property("SOME_UNKNOWN_CODE") == "SOME_UNKNOWN_CODE"
+    assert _format_property({"katman": "KOLON", "durum": "BELIRSIZ"}) == "katman: KOLON; durum: BELIRSIZ"
+    assert _format_property(["KOLON", "T"]).count("KOLON") == 1
+    assert _format_property("KOLON", codes=False) == "KOLON"
+
+
+def test_ozellik_paneli_katman_adini_ve_teknik_kodu_degistirmez(window):
+    from PySide6.QtCore import Qt
+    window._append_result_row("Vertical geometry", "Vertical candidate 001", "", "1A", "",
+                              properties={"Layer": "KOLON", "Grid label": "T",
+                                          "Technical finding code": "GEOMETRIK_CIFT",
+                                          "Measurement confidence": "KESIN",
+                                          "Physical beam verified": False,
+                                          "Drawing-derived section dimensions": None})
+    row = window.results_table.rowCount() - 1
+    assert window.results_table.item(row, 0).data(Qt.ItemDataRole.UserRole)["Layer"] == "KOLON"
+    window._show_result_properties(row)
+    shown = {window.properties.item(r, 0).text(): window.properties.item(r, 1).text()
+             for r in range(window.properties.rowCount())}
+    assert shown["Layer"] == "KOLON"                            # not "Column candidate"
+    assert shown["Grid label"] == "T"                           # not "T-shaped contour"
+    assert shown["Technical finding code"] == "GEOMETRIK_CIFT"  # the raw code row stays raw
+    assert shown["Measurement confidence"] == "Exact geometry measurement"
+    assert shown["Physical beam verified"] == "No"
+    assert shown["Drawing-derived section dimensions"] == "—"
+    assert window.properties.item(0, 0).toolTip() == window.properties.item(0, 0).text()
 
 
 def test_ozellik_degerleri_her_dilde_cevrilir(qapp):

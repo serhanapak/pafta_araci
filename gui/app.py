@@ -3224,6 +3224,19 @@ class MainWindow(QMainWindow):
         if row >= 0:
             self._result_row_selected(row, self.results_table.currentColumn())
 
+    @staticmethod
+    def _verbatim_property_keys() -> set[str]:
+        """Properties shown exactly as stored: drawing data and the technical codes.
+
+        Layer names, label texts and grid labels come from the drawing ("KOLON",
+        "T"); the "Technical …" rows exist to show the raw engine code next to
+        the translated text in the table.
+        """
+        return {_t("Layer"), _t("Source label layer"), _t("Grid label layer"), _t("Source label text"),
+                _t("Grid label"), _t("Technical finding code"), _t("Technical class"),
+                _t("Technical shape code"), _t("Technical geometry status"),
+                _t("Technical source-label status")}
+
     def _show_result_properties(self, row: int):
         item = self.results_table.item(row, 0)
         if item is None:
@@ -3235,10 +3248,12 @@ class MainWindow(QMainWindow):
         properties.setdefault(_t("Source handle(s)"), self.results_table.item(row, 3).text())
         properties.setdefault(_t("Display details"), self.results_table.item(row, 4).text())
         self.properties.setRowCount(0)
+        verbatim = self._verbatim_property_keys()
         for key, value in properties.items():
             property_row = self.properties.rowCount()
             self.properties.insertRow(property_row)
-            name_item, value_item = QTableWidgetItem(str(key)), QTableWidgetItem(_format_property(value))
+            name_item = QTableWidgetItem(str(key))
+            value_item = QTableWidgetItem(_format_property(value, codes=key not in verbatim))
             # The narrow dock elides long names and values; the tooltip keeps them readable.
             name_item.setToolTip(name_item.text())
             value_item.setToolTip(value_item.text())

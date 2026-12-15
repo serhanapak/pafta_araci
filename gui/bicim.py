@@ -256,12 +256,16 @@ def _format_dimensions(value: Any) -> str:
 _EMPTY_PROPERTY = "—"
 
 
-def _format_property(value: Any) -> str:
+def _format_property(value: Any, *, codes: bool = True) -> str:
     """A property value as an engineer reads it, never a Python literal.
 
-    None and empty containers show "—", booleans a translated Yes/No and
-    engine status codes (ALL_CAPS) their translated name; the raw codes are
-    still in the analysis report and CSV (language audit #4).
+    None and empty containers show "—" and booleans a translated Yes/No, at
+    every level. With ``codes`` a top-level value that is exactly a known
+    engine status code shows its translated name (language audit #4).
+    Nested values are never translated: their keys are raw report keys and
+    they hold drawing data (a layer named "KOLON" is a layer name, not the
+    class "Column candidate"). Unknown codes stay as they are; the raw codes
+    are in the analysis report and the CSV.
     """
     if value is None:
         return _EMPTY_PROPERTY
@@ -270,34 +274,38 @@ def _format_property(value: Any) -> str:
     if isinstance(value, (dict, tuple, list)) and not value:
         return _EMPTY_PROPERTY
     if isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
+        if not value.strip():
             return _EMPTY_PROPERTY
-        if _CODE_TEXT.fullmatch(stripped):
-            return _friendly_code(stripped)
+        if codes:
+            known = _known_code_name(value.strip())
+            if known is not None:
+                return known
         return value
     if isinstance(value, dict):
-        return "; ".join(f"{key}: {_format_property(item)}" for key, item in value.items())
+        return "; ".join(f"{key}: {_format_property(item, codes=False)}" for key, item in value.items())
     if isinstance(value, (tuple, list)):
-        return "[" + _number_separator().join(_format_property(item) for item in value) + "]"
+        return "[" + _number_separator().join(_format_property(item, codes=False) for item in value) + "]"
     if hasattr(value, "tolist"):
         try:
-            return _format_property(value.tolist())
+            return _format_property(value.tolist(), codes=codes)
         except (ValueError, TypeError):
             pass
     if isinstance(value, float):
         return _format_number(value, 6)
     try:
         if hasattr(value, "item"):
-            return _format_property(value.item())
+            return _format_property(value.item(), codes=codes)
     except (ValueError, TypeError):
         pass
     return str(value)
 
 
-# An engine status code: capitals, digits and underscores, at least one underscore
-# or a known single word (BELIRSIZ, KOLON); unit names such as "cm" are not codes.
-_CODE_TEXT = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|BELIRSIZ|KOLON|KESIN|YAKLASIK|DIKDORTGEN|OTOMATIK|DAIRE")
+def _known_code_name(code: str) -> str | None:
+    """Translated name of a known engine code; None for anything else."""
+    friendly = _FRIENDLY_CACHE.get(arayuz_dili.DIL)
+    if friendly is None:
+        friendly = _FRIENDLY_CACHE[arayuz_dili.DIL] = _friendly_codes()
+    return friendly.get(code)
 
 
 # Unit-status words that make the unit label a warning, in every interface
