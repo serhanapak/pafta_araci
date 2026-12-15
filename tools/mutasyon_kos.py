@@ -578,6 +578,12 @@ M = [
      "beam-supported round columns not passed to the column engine", ["testler/test_yuvarlak_kolon.py"], False),
     ("Q16", "pafta/kolon.py", "            if ayar.kiris_en_min - ayar.tol_uc <= ara <= ayar.kiris_en_max + ayar.tol_uc:",
      "            if True:", "beam-width spacing of the pair not checked", ["testler/test_yuvarlak_kolon.py"], False),
+    ("Q17", "pafta/duzelt.py", "    if son != \"EOF\" or bolumler or varlik != _beklenen_varlik_sayisi(doc):",
+     "    if son != \"EOF\" or bolumler:", "written-entity count not compared", ["testler/test_kayit_dogrulama.py"], False),
+    ("Q18", "pafta/duzelt.py", "    if son != \"EOF\" or bolumler or varlik != _beklenen_varlik_sayisi(doc):",
+     "    if varlik != _beklenen_varlik_sayisi(doc):", "EOF and section balance not checked", ["testler/test_kayit_dogrulama.py"], False),
+    ("Q19", "pafta/duzelt.py", "        _yazilan_dxf_dogrula(temp_path, doc)\n", "        pass\n",
+     "written output not verified at all", ["testler/test_kayit_dogrulama.py"], False),
 ]
 
 

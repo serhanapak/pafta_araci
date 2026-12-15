@@ -58,6 +58,53 @@ def yedek_al(dosya_yolu):
     return hedef
 
 
+def _beklenen_varlik_sayisi(doc) -> int:
+    # The ENTITIES section holds model space and the active paper space.
+    n = len(doc.modelspace())
+    try:
+        n += len(doc.paperspace())
+    except Exception:  # noqa: BLE001 - no active layout: model space only
+        pass
+    return n
+
+
+def _yazilan_dxf_dogrula(yol, doc) -> None:
+    """Structural check of a DXF file ezdxf has just written.
+
+    Every tag is parsed (group codes and typed values), sections must balance,
+    the file must end with EOF and its ENTITIES section must hold exactly the
+    entities of the document in memory: a truncated or partly written file
+    fails. Cheaper than loading it again as a document.
+    """
+    from ezdxf.lldxf.tagger import ascii_tags_loader, tag_compiler
+
+    kodlama = getattr(doc, "output_encoding", None) or "utf-8"
+    bolumler: list = []
+    varlik = 0
+    son = None
+    try:
+        with open(yol, encoding=kodlama, errors="strict") as fp:
+            for tag in tag_compiler(iter(ascii_tags_loader(fp))):
+                if tag.code == 0:
+                    deger = tag.value
+                    if deger == "SECTION":
+                        bolumler.append(None)
+                    elif deger == "ENDSEC":
+                        if not bolumler:
+                            raise IOError(_m("Geçici DXF doğrulanamadı."))
+                        bolumler.pop()
+                    elif (bolumler and bolumler[-1] == "ENTITIES"
+                          and deger not in ("VERTEX", "ATTRIB", "SEQEND")):
+                        varlik += 1
+                    son = deger
+                elif tag.code == 2 and bolumler and bolumler[-1] is None:
+                    bolumler[-1] = tag.value
+    except (UnicodeDecodeError, ValueError, TypeError, ezdxf.DXFStructureError) as exc:
+        raise IOError(_m("Geçici DXF doğrulanamadı.")) from exc
+    if son != "EOF" or bolumler or varlik != _beklenen_varlik_sayisi(doc):
+        raise IOError(_m("Geçici DXF doğrulanamadı."))
+
+
 def guvenli_kaydet(doc, cikis_yolu, giris_yolu=None, yedekle=True):
     """
     DXF'yi geçici dosyaya kaydeder, yeniden açarak doğrular,
@@ -109,11 +156,10 @@ def guvenli_kaydet(doc, cikis_yolu, giris_yolu=None, yedekle=True):
         if not os.path.isfile(temp_path) or os.path.getsize(temp_path) == 0:
             raise IOError(_m("Geçici DXF dosyası oluşturulamadı veya boş."))
 
-        # Dosyanın gerçekten DXF olarak açılabildiğini doğrula.
-        dogrulanan_doc = ezdxf.readfile(temp_path)
-
-        if dogrulanan_doc is None:
-            raise IOError(_m("Geçici DXF doğrulanamadı."))
+        # Dosyanın gerçekten DXF olarak okunabildiğini doğrula: her etiket
+        # ayrıştırılır, bölümler dengeli, dosya EOF ile biter ve ENTITIES
+        # bölümündeki nesne sayısı bellekteki belgeninkiyle aynıdır.
+        _yazilan_dxf_dogrula(temp_path, doc)
 
         # Hedefi ancak yeni dosya doğrulandıktan sonra yedekle.
         if yedek_gerekli:
