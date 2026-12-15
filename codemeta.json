@@ -21,7 +21,8 @@
       "url": "https://serhanapak.github.io/pafta_araci/about/",
       "sameAs": [
         "https://github.com/serhanapak",
-        "https://orcid.org/0009-0004-6143-4635"
+        "https://orcid.org/0009-0004-6143-4635",
+        "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/"
       ],
       "affiliation": {
         "@type": "CollegeOrUniversity",
@@ -50,5 +51,6 @@
     "computational geometry",
     "civil engineering"
   ],
-  "url": "https://serhanapak.github.io/pafta_araci/"
+  "url": "https://serhanapak.github.io/pafta_araci/",
+  "identifier": "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/"
 }

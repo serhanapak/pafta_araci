@@ -15,6 +15,13 @@
   "version": "0.2.2-beta.2",
   "date-released": "2026-12-12",
   "repository-code": "https://github.com/serhanapak/pafta_araci",
+  "identifiers": [
+    {
+      "type": "url",
+      "value": "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/",
+      "description": "Software Heritage full snapshot"
+    }
+  ],
   "license": "MIT",
   "abstract": "Open-source geometric review of structural DXF and DWG floor plans. Engineers can trace columns, beams, wall candidates and grids back to drawing entities. No structural analysis or compliance certification.",
   "keywords": [
