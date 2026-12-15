@@ -44,7 +44,7 @@ Die Ergebnisse sind **Kandidaten**. Verwenden Sie sie erst für Bemessung, Menge
 
 ## 2. Schnellstart
 
-1. **Datei → DXF / DWG öffnen…** (Ctrl+O), oder die Datei auf das Fenster ziehen.
+1. **Datei → DXF / DWG öffnen…** (Strg+O), oder die Datei auf das Fenster ziehen.
 2. Enthält der Plan mehrere Grundrisse, einen davon in der **Planliste** der Werkzeugleiste wählen. Gibt es keine Liste, mit **1 · Bereich wählen** ein Rechteck um einen Grundriss ziehen.
 3. **2 · Bereich analysieren** drücken.
 4. Zuerst die **Zusammenfassung** im Ergebnisbereich lesen. Ein Doppelklick auf eine Ergebniszeile zoomt zu diesem Bauteil.
@@ -58,7 +58,7 @@ Die Ergebnisse sind **Kandidaten**. Verwenden Sie sie erst für Bemessung, Menge
   - Der Layerbaum darunter ändert **nur die Sichtbarkeit**; er beeinflusst die Analyse nicht.
   - Rechtsklick auf einen Layer bietet *Nur diesen Layer anzeigen* (wie LAYISO in AutoCAD).
 - **Rechts: Eigenschaften:** Details zum gewählten Objekt oder Ergebnis.
-- **Unten: Analyseergebnisse:** Zusammenfassung, Bauteilliste, Befunde. Ctrl+F durchsucht die Ergebnisse.
+- **Unten: Analyseergebnisse:** Zusammenfassung, Bauteilliste, Befunde. Strg+F durchsucht die Ergebnisse.
 - **Statusleiste:** Zeigerkoordinaten (rohe Zeichnungseinheiten), Einheitenstatus, gewählter Bereich, offene Datei.
 - **Ansicht → Design:** Fensterfarben *System folgen*, *Hell* oder *Dunkel*; die Wahl wird gespeichert. Der Hintergrund des Zeichenbereichs ist eine eigene Wahl: **Ansicht → Arbeitsfläche →** *Hell* oder *Dunkel*.
 - **Erster Start:** Beim ersten Öffnen wird der *Schnellstart* einmal gezeigt; danach steht er im Menü *Hilfe*.
@@ -107,7 +107,7 @@ Im Ergebnisbereich:
 - **Zusammenfassung:** Zahl der Stützenkandidaten, Wandtypkandidaten, Grenzfälle, unklaren Einträge und Balken; Status von Einheit und Maßstab.
 - **Bauteilliste:** je Bauteil Beschriftung, Querschnitt (kurz × lang), Verhältnis, Klasse und Begründung. Doppelklick auf eine Zeile springt zum Bauteil.
 - **Nächster unklarer ▶ / ◀ Vorheriger unklarer** (F3 / Shift+F3): geht der Reihe nach durch die unklaren Einträge und Grenzfälle und zoomt jeweils dorthin. Für die Prüfung von Hand dieser Reihenfolge folgen.
-- **Spalte Prüfung:** Rechtsklick auf eine Zeile oder Ctrl+1 / Ctrl+2 markiert das Ergebnis als **richtig (✓)** oder **falsch (✗)**; Ctrl+0 entfernt die Marke. Die Marken werden auf diesem Rechner unter dem Fingerabdruck der Zeichnung (SHA-256) gespeichert und erscheinen wieder, wenn dieselbe Zeichnung erneut analysiert wird. Dateiname und Zeichnungsinhalt werden nicht gespeichert.
+- **Spalte Prüfung:** Rechtsklick auf eine Zeile oder Strg+1 / Strg+2 markiert das Ergebnis als **richtig (✓)** oder **falsch (✗)**; Strg+0 entfernt die Marke. Die Marken werden auf diesem Rechner unter dem Fingerabdruck der Zeichnung (SHA-256) gespeichert und erscheinen wieder, wenn dieselbe Zeichnung erneut analysiert wird. Dateiname und Zeichnungsinhalt werden nicht gespeichert.
 - **Befunde:** Warnungen wie Einheitenkonflikt, nicht zugeordnete Beschriftung oder übereinander gezeichnete Objekte.
 - **Überlagerungen:** Ergebnisse für Stützen, Wände, Balken und Achsen lassen sich einzeln ein- und ausblenden. *Ansicht → Quellzeichnung hinter den Ergebnissen abblenden* hebt die Ergebnisse hervor.
 
@@ -147,18 +147,18 @@ Die Vorprüfungen der Stützenmaße sind *keine Feststellung einer Nichteinhaltu
 
 | Taste | Aktion |
 |---|---|
-| Ctrl+O | Zeichnung öffnen |
+| Strg+O | Zeichnung öffnen |
 | F | Zeichnung einpassen |
 | + / − | Vergrößern / verkleinern |
 | Mausrad | Am Zeiger zoomen |
 | Ziehen mit mittlerer Taste | Verschieben |
 | Esc | Aktuelle Interaktion abbrechen (Bereichswahl, Kalibrierung, Analyse) |
-| Ctrl+F | Ergebnisse durchsuchen |
+| Strg+F | Ergebnisse durchsuchen |
 | Doppelklick auf eine Zeile | Zum Bauteil zoomen |
 | F3 / Shift+F3 | Nächster / vorheriger unklarer Eintrag |
-| Ctrl+1 / Ctrl+2 / Ctrl+0 | Gewähltes Ergebnis richtig / falsch markieren, Marke entfernen |
+| Strg+1 / Strg+2 / Strg+0 | Gewähltes Ergebnis richtig / falsch markieren, Marke entfernen |
 | F1 | Dieses Handbuch |
-| Ctrl+Q | Beenden |
+| Strg+Q | Beenden |
 
 ## 13. Häufige Situationen
 

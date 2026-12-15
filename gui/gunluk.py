@@ -38,17 +38,42 @@ def acik_dosya_bildir(yol: str | os.PathLike | None) -> None:
             _ACIK_DOSYALAR.append(metin)
 
 
+def _degistir(metin: str, aranan: str, yeni: str) -> str:
+    """Replace ``aranan`` in every spelling a path can take in a message.
+
+    Windows paths appear with either slash, in any letter case, and
+    escaped inside ``repr`` (``'C:\\\\Users\\\\ad'``); a home folder
+    missed in one of these spellings leaked the user name.
+    """
+    import re
+    bicimler = {aranan, aranan.replace("\\", "/"), aranan.replace("\\", "\\\\")}
+    for bicim in sorted(bicimler, key=len, reverse=True):
+        if not bicim:
+            continue
+        if os.name == "nt":
+            metin = re.sub(re.escape(bicim), lambda _m: yeni, metin, flags=re.IGNORECASE)
+        else:
+            metin = metin.replace(bicim, yeni)
+    return metin
+
+
+def ev_gizle(metin: str) -> str:
+    """Home folder -> ``~`` (the user name is part of it); safe to show and share."""
+    metin = str(metin)
+    ev = str(Path.home())
+    if ev and ev not in ("/", "\\") and len(ev) > 3:
+        metin = _degistir(metin, ev, "~")
+    return metin
+
+
 def gizle(metin: str) -> str:
     """Drawing paths and names -> <drawing>; home folder -> ~."""
     for yol in sorted(_ACIK_DOSYALAR, key=len, reverse=True):
-        metin = metin.replace(yol, "<drawing>")
+        metin = _degistir(metin, yol, "<drawing>")
         ad = Path(yol).name
         if ad:
-            metin = metin.replace(ad, "<drawing>")
-    ev = str(Path.home())
-    if ev and ev not in ("/", "\\"):
-        metin = metin.replace(ev, "~")
-    return metin
+            metin = _degistir(metin, ad, "<drawing>")
+    return ev_gizle(metin)
 
 
 def _yaz(baslik: str, govde: str) -> None:
