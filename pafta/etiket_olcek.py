@@ -159,6 +159,40 @@ def _sekiller(msp):
             yield _sekil(h.dxf.layer, "hatch", *olcu)
 
 
+def _kollu_sekiller(msp):
+    """Closed straight outlines that are not rectangles, read by their orthogonal arms.
+
+    An L, T or U column or wall outline (``geometri.ortogonal_kollar``, the reading the
+    vertical classification uses) gives one shape per arm: the arm's own section
+    (length, thickness) with the WHOLE outline's box, so every arm of one outline
+    stands at the outline's one position and is counted there once. A wall label
+    ("SZ19 30/285") fits the arm it names. These shapes never suggest a scale: they are
+    only the other representation in ``_capraz_temsil_celiskisi``, where a second
+    scale still needs ``MIN_ESLESME`` positions (proposal B, OPUS_BETA3_MOTOR_RAPORU.md).
+    """
+    from pafta.geometri import ortogonal_kollar
+    for e in msp.query("LWPOLYLINE"):
+        try:
+            if not e.closed or tuple(e.dxf.get("extrusion", (0, 0, 1))) not in ((0, 0, 1), (0, 0, -1)):
+                continue
+            if dikdortgen_koselerini_normalize_et(e) is not None:
+                continue  # a rectangle is already a shape of ``_sekiller``
+            noktalar = e.get_points("xyb")
+            if len(noktalar) < 6 or any(b for _x, _y, b in noktalar):
+                continue  # fewer than six corners is no L/T/U; an arc is not a straight outline
+            ocs = e.ocs()
+            pts = [tuple(ocs.to_wcs((x, y, e.dxf.elevation)))[:2] for x, y, _b in noktalar]
+            olcum = ortogonal_kollar(pts)
+        except Exception:  # noqa: BLE001 - an outline that cannot be read is just not evidence
+            continue
+        if olcum is None or len(olcum["kollar"]) < 2:
+            continue
+        xs, ys = zip(*pts)
+        for kalinlik, uzunluk in olcum["kollar"]:
+            yield (e.dxf.layer, "kollu", min(xs), min(ys), max(xs), max(ys),
+                   (float(uzunluk), float(kalinlik)), None)
+
+
 def _gorunus_katmani_mi(katman, onbellek) -> bool:
     """Section/detail view layer whose name does not itself say column."""
     deger = onbellek.get(katman)
@@ -397,14 +431,21 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     if izl is not None:
         izl.kaydet("etiket", "baglam", "basladi", neden="TUM_CIZIM",
                    olculen={"etiket": len(etiketler), "kapali_sekil": len(kapali)})
-    oneri = _kaynaklardan_oneri(etiketler, kapali, cizgiler)
+    kollu = []
+
+    def kollu_sekiller():
+        if not kollu:
+            kollu.append(list(_kollu_sekiller(msp)))
+        return kollu[0]
+
+    oneri = _kaynaklardan_oneri(etiketler, kapali, cizgiler, kollu_sekiller)
     if oneri.durum == "ONERI":
         try:
             from pafta.cizim_baglam import dusey_gorunus_bolgeleri
             # Level-ladder boxes only: title evidence covers a whole drawing cluster and
             # withdrew correct suggestions on real sheets (docs section 74).
             oneri = _dusey_gorunus_disinda_dogrula(oneri, dusey_gorunus_bolgeleri(doc, baslik=False),
-                                                   etiketler, kapali, cizgiler)
+                                                   etiketler, kapali, cizgiler, kollu_sekiller)
         except Exception as hata:  # noqa: BLE001 - context is extra caution; without it the decision stands
             if izl is not None:
                 izl.kaydet("etiket", "dusey_gorunus", "atlandi", neden="BAGLAM_HATASI",
@@ -414,7 +455,8 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
     return oneri
 
 
-def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler) -> EtiketOlcekOnerisi:
+def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler,
+                                   kollu_sekiller=None) -> EtiketOlcekOnerisi:
     """A suggestion must also stand on the evidence outside elevations and sections.
 
     An opening drawn in an elevation with its tag and size ("P9 90/80") is a
@@ -448,7 +490,8 @@ def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler)
     disarida = _kaynaklardan_oneri(
         [e for e in etiketler if not icinde(e[0], e[1])],
         [s for s in kapali if not icinde(*orta(s))],
-        lambda: [s for s in cizgiler() if not icinde(*orta(s))])
+        lambda: [s for s in cizgiler() if not icinde(*orta(s))],
+        None if kollu_sekiller is None else (lambda: [s for s in kollu_sekiller() if not icinde(*orta(s))]))
     if disarida.durum == "ONERI" and disarida.cm_per_birim == oneri.cm_per_birim:
         if izl is not None:
             izl.kaydet("etiket", "dusey_gorunus", "gecti", kosul="disaridaki karar ayni olcegi onerir",
@@ -462,11 +505,13 @@ def _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler, kapali, cizgiler)
     return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=disarida.eslesme_adedi if disarida.durum == "ONERI" else 0)
 
 
-def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOlcekOnerisi:
+def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri, kollu_sekilleri=None) -> EtiketOlcekOnerisi:
     """The decision of ``etiket_olcek_onerisi`` on given labels and shapes.
 
     ``cizgi_sekilleri`` is called at most once, only when LINE rectangles are
     needed. Used with a subset to judge one drawing cluster on its own.
+    ``kollu_sekilleri`` (L/T/U arms, ``_kollu_sekiller``) is called at most once, only
+    when a suggestion is checked against the other representation; None leaves it out.
     """
     cizgi_onbellek = []
 
@@ -474,6 +519,15 @@ def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOl
         if not cizgi_onbellek:
             cizgi_onbellek.append(list(cizgi_sekilleri()))
         return cizgi_onbellek[0]
+
+    def kollu_eslesmeler():
+        if kollu_sekilleri is None:
+            return []
+        eslesmeler = _eslesmeleri_bul(kollu_sekilleri(), etiketler)
+        if izl is not None:
+            izl.kaydet("etiket", "kollu_kontur", "sayildi", kosul="L/T/U kollari yalniz rakip kanit",
+                       olculen={str(s): n for s, n in Counter(e.cm_per_birim for e in eslesmeler).items()})
+        return eslesmeler
 
     izl = _iz.etkin()
 
@@ -499,7 +553,8 @@ def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOl
         if izl is not None:
             izl.kaydet("etiket", "temsil", "basladi", neden="CIZGI_CAPRAZ")
         cizgi_eslesmeler = _eslesmeleri_bul(cizgiler(), etiketler)
-        sonuc = (_capraz_temsil_celiskisi(kapali, kapali_eslesmeler, cizgi_eslesmeler, cizgi_detayi_ayikla=True)
+        sonuc = (_capraz_temsil_celiskisi(kapali, kapali_eslesmeler, cizgi_eslesmeler + kollu_eslesmeler(),
+                                          cizgi_detayi_ayikla=True)
                  or _tekrarlari_tekillestir(kapali))
         if izl is not None:
             izle(sonuc.durum, "KAPALI_SEKIL_ONERISI" if sonuc.durum == "ONERI" else "CAPRAZ_TEMSIL_CELISKISI",
@@ -523,7 +578,8 @@ def _kaynaklardan_oneri(etiketler, kapali_sekiller, cizgi_sekilleri) -> EtiketOl
                 izle("YETERSIZ", "STANDART_DISI_OLCEK_DESTEGI", "cizgi",
                      kosul="standart disi olcek destegi < MIN_ESLESME", olculen=destek, esik=MIN_ESLESME)
             return EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=destek)
-        sonuc = (_capraz_temsil_celiskisi(cizgi, cizgi_eslesmeler, kapali_eslesmeler, cizgi_detayi_ayikla=False)
+        sonuc = (_capraz_temsil_celiskisi(cizgi, cizgi_eslesmeler, kapali_eslesmeler + kollu_eslesmeler(),
+                                          cizgi_detayi_ayikla=False)
                  or _tekrarlari_tekillestir(cizgi))
         if izl is not None:
             izle(sonuc.durum, "CIZGI_ONERISI" if sonuc.durum == "ONERI" else "CAPRAZ_TEMSIL_CELISKISI", "cizgi",
