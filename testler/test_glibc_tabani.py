@@ -273,7 +273,10 @@ def _komut_satirlari(betik):
 
 def test_is_akislarinda_adimlar_bulundu():
     adlar = [(dosya, adim.get("name")) for dosya, adim in _calisan_adimlar()]
-    assert len(IS_AKISLARI) == 3 and len(adlar) >= 25
+    # Every workflow file is read: a new one is checked by the step tests below.
+    assert {d.name for d in IS_AKISLARI} == {"paket.yml", "testler.yml", "windows-kurulum.yml",
+                                             "windows-release.yml", "windows-temiz-acilis.yml"}
+    assert len(adlar) >= 25
     assert ("paket.yml", "glibc floor of the package (Linux)") in adlar
 
 
