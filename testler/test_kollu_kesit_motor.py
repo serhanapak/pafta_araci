@@ -66,7 +66,7 @@ def test_a_corner_wall_with_a_return_is_a_wall_candidate_by_its_arms(tmp_path):
     assert sorted((round(k["kalinlik"], 6), round(k["uzunluk"], 6)) for k in kol["kollar"]) == [
         (30.0, 125.0), (30.0, 285.0)]
     assert kol["perde_kolu_alan_payi"] == pytest.approx(8550 / 11400)
-    assert kol["deneysel_esikler"] == {"kol_sapma_payi": 0.01, "perde_kolu_alan_payi_esigi": 0.5,
+    assert kol["geometrik_siniflandirma_esikleri"] == {"kol_sapma_payi": 0.01, "perde_kolu_alan_payi_esigi": 0.5,
                                        "uzun_kol_orani": 3.0}
     # The arm set is not one rectangle: the rectangle fields stay empty.
     assert e["kisa_kenar"] is None and e["uzun_kenar"] is None and e["fiziksel_olculer"] is None

@@ -137,10 +137,11 @@ def perde_orani_esik_altinda(oran):
 # The rectangle rule in ``kat._dikey_siniflandir`` leaves a section this slender or more open
 # between column and wall; an arm is read the same way.
 KOL_UZUN_ORANI = 3.0
-# EXPERIMENTAL (owner approval pending, 2026-12-15): an outline is a wall candidate when the
-# arms that certainly satisfy the wall ratio cover MORE than this share of its area. On the
-# measured sheets the share is either 0 or at least 0.75, so every limit in (0, 0.75) gives
-# the same classes; the value is not fitted to them (see OPUS_BETA3_MOTOR_RAPORU.md).
+# Geometric classification limit, approved by the owner on 2026-12-15 (not a code or
+# regulation value): an outline is a wall CANDIDATE when the arms that certainly satisfy the
+# wall ratio cover MORE than this share of its area, i.e. when wall arms make up most of the
+# section. On the measured sheets the share is either 0 or at least 0.75, so every limit in
+# (0, 0.75) gives the same classes; the value is not fitted to them (OPUS_BETA3_MOTOR_RAPORU.md).
 KOLLU_PERDE_ALAN_PAYI = 0.5
 
 

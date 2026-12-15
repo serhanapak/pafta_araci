@@ -71,6 +71,11 @@ SABITLER = [
      "SCA-004 zincir kurali: her yana eleman genisligi adimi (SAHIP/MUHENDIS GERI BILDIRIMI BEKLENIYOR)", None),
     ("pafta.perde", "_AYNI_GEOMETRI_ARAMA_PAYI", "oran", "boyuta bagli", "ayni perde geometrisi arama payi", None),
     ("pafta.dxf_onfiltre", "ASGARI_KAZANC_ORANI", "oran", "-", "on filtre kazanci (performans)", None),
+    ("pafta.geometri", "KOL_SAPMA_PAYI", "oran", "birimsiz (konturun kalinlik olcegine gore)",
+     "L/T/U kol okumasi: dik kabul edilen kose kaymasi (geometrik siniflama siniri, sahip onayli 2026-12-15)", None),
+    ("pafta.perde", "KOLLU_PERDE_ALAN_PAYI", "oran", "birimsiz",
+     "L/T/U: perde oranini kesin saglayan kollarin kesit alani payi > 0,5 ise perde adayi (sahip onayli 2026-12-15)", None),
+    ("pafta.perde", "KOL_UZUN_ORANI", "oran", "birimsiz", "L/T/U: kolon icin kol/kontur uzun kesit orani < 3", None),
 ]
 
 # (file, regex, kind, scales, meaning, probe) -- the value is the matching source line

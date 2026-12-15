@@ -250,3 +250,21 @@ Etiket ölçeği (`etiket_olcek`), etiketten katman önerisi (`kiris_etiket`,
 `perde_etiket`), bölge/küme hücreleri (`cizim_kume`, `plan_bolge`), aks
 toleransları tabloya girdi ama yoklanmadı. Açık LINE perde çifti açı yoklaması
 denendi; seçilen sentetik çizimde karar dönmedi (yoklama eklenmedi).
+
+## 7. L/T/U kol okuması: geometrik sınıflama sınırları (2026-12-15, sahip onaylı)
+
+Tam dikdörtgen olmayan kapalı düz kontur (`kat._kollu_kesit_degerlendir`) kendi
+ekseninde en büyük eksen paralel dikdörtgenlerine (kollar) ayrılır
+(`geometri.ortogonal_kollar`), sınıf adayı kollardan okunur
+(`perde.kollu_kesit_sinifla`). Üç sınır, üçü de birimsiz; hiçbiri yönetmelik
+değeri değildir, yalnız geometrik sınıflama içindir:
+
+| Ad | Değer | Anlamı ve matematiksel gerekçe |
+|---|---|---|
+| `geometri.KOL_SAPMA_PAYI` | `0.01` | Bir köşe, ortak kenar doğrusuna konturun kalınlık ölçeğinin (t = 2A/P: şeritte kalınlıkla yarısı arası, karede kenarın yarısı) en çok %1'i kadar kaydırılabilir; daha çok kayan kontur dik sayılmaz, ölçülmez (sınıf verilmez). Kontura göreli olduğundan çizim biriminden ve konumdan bağımsızdır. Ölçülen kayma `sapma` her kol ölçüsünü ±2·sapma belirsizleştirir; her karşılaştırma bu aralığın sınıfa KARŞI ucunda yapılır, böylece kayma yalnız sınıfı geri tutar. |
+| `perde.KOLLU_PERDE_ALAN_PAYI` | `0.5` | Etkin yönetmeliğin perde oranını (TBDY 2018 7.6.1.2 ≥ 6; EN 1998-1 > 4) KESİN sağlayan kolların birleşim alanı (çakışan köşe bir kez sayılır) kesit alanının yarısından FAZLAYSA perde adayı: perde kolları kesitin çoğunu oluşturur. Tıknaz gövdeye eklenmiş ince kanat gövdeyi perde yapmaz. Ölçülen paftalarda pay ya 0 ya ≥ 0,75; (0; 0,75) aralığındaki her sınır aynı sınıfları verir. |
+| `perde.KOL_UZUN_ORANI` | `3.0` | Dikdörtgen kuralındaki 3 ile aynı: hiçbir kol ve konturun kendi boyutları 3'e ulaşmıyorsa kolon adayı; arası belirsiz. |
+
+Duyarlılık (`OPUS_BETA3_MOTOR_RAPORU.md` §2, §7): kayma payı 0,005–0,02 ve alan
+payı 0,3–0,7 geliştirme paftalarında hiçbir sınıfı değiştirmez; bu bağımsız
+doğrulama değildir (L/T/U kesitli, GT'li bir TR/AB kat planı yok).

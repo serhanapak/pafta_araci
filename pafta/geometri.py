@@ -697,8 +697,10 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
 # shared edge line by this share of the outline's thickness scale (2 x area / perimeter:
 # between half the thickness and the thickness of a strip, half the side of a square). The
 # allowance is relative to the outline itself, so it does not depend on the drawing unit.
-# EXPERIMENTAL (owner approval pending, 2026-12-15): measured, not fitted; see
-# OPUS_BETA3_MOTOR_RAPORU.md for the sensitivity of the real-sheet results to it.
+# Geometric classification limit, approved by the owner on 2026-12-15 (not a code or
+# regulation value): it only decides whether an outline is read as orthogonal arms at all.
+# Measured, not fitted; OPUS_BETA3_MOTOR_RAPORU.md gives the sensitivity of the real-sheet
+# results to it (0.005-0.02 change no class on the measured sheets).
 KOL_SAPMA_PAYI = 0.01
 _KOL_EN_COK_KOSE = 64
 

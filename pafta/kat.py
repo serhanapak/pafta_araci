@@ -260,8 +260,8 @@ def _kollu_kesit_degerlendir(kolon, olcek_modeli=None, fiziksel_olcek_guvenli=Tr
     kanit.update({
         'kod': kod, 'kol_sayisi': n, 'kutu_kisa_uzun': [float(v) for v in olcum['kutu']],
         'alan': float(olcum['alan']),
-        # The two experimental limits this reading depends on (owner approval pending).
-        'deneysel_esikler': {'kol_sapma_payi': KOL_SAPMA_PAYI, 'perde_kolu_alan_payi_esigi': KOLLU_PERDE_ALAN_PAYI,
+        # The geometric classification limits this reading depends on (owner approved, 2026-12-15).
+        'geometrik_siniflandirma_esikleri': {'kol_sapma_payi': KOL_SAPMA_PAYI, 'perde_kolu_alan_payi_esigi': KOLLU_PERDE_ALAN_PAYI,
                              'uzun_kol_orani': KOL_UZUN_ORANI},
         'fiziksel_olculer': None,
     })
