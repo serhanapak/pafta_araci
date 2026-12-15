@@ -52,5 +52,9 @@
     "civil engineering"
   ],
   "url": "https://serhanapak.github.io/pafta_araci/",
-  "identifier": "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/"
+  "identifier": [
+    "https://doi.org/10.6084/m9.figshare.35325967",
+    "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/"
+  ],
+  "citation": "Apak, Uğur Serhan. Structural CAD Analyzer (SCA): Open-Source Structural CAD Drawing Inspection and Geometric Quality Control. Figshare, 2026. https://doi.org/10.6084/m9.figshare.35325967"
 }

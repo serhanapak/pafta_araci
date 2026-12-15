@@ -17,6 +17,11 @@
   "repository-code": "https://github.com/serhanapak/pafta_araci",
   "identifiers": [
     {
+      "type": "doi",
+      "value": "10.6084/m9.figshare.35325967",
+      "description": "Figshare software record published 2026-12-15"
+    },
+    {
       "type": "url",
       "value": "https://archive.softwareheritage.org/snapshot/9753581c6099ed0f675db4465e29d482586c62f7/",
       "description": "Software Heritage full snapshot"
