@@ -3291,6 +3291,10 @@ class KatPaftasi:
         self._ilerle("kolon")
         from pafta.kolon import kiris_dayanakli_daireler
         ek_daireler = kiris_dayanakli_daireler(self.msp, self.kolon_katmanlari, self.kiris_katmanlari, self.ayar)
+        # Read layer/handle now: kolonlari_isle(duzelt=True) may delete a
+        # duplicate circle, after which ezdxf has destroyed its attributes.
+        ek_daire_katman = sorted({c.dxf.layer for c in ek_daireler})
+        ek_daire_handle = [c.dxf.handle for c in ek_daireler][:50]
         kolon_sonuc = kolonlari_isle(
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True,
             kaynak_doc=self.kaynak_doc,
@@ -3303,8 +3307,8 @@ class KatPaftasi:
             rapor.bulgular.append(Bulgu(
                 "KOLON_KIRIS_DAYANAKLI_DAIRE", "BILGI",
                 _mf("Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.",
-                    len(ek_daireler), ", ".join(sorted({c.dxf.layer for c in ek_daireler}))),
-                detay={"handle": [c.dxf.handle for c in ek_daireler][:50]}))
+                    len(ek_daireler), ", ".join(ek_daire_katman)),
+                detay={"handle": ek_daire_handle}))
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
         rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP"))
         rapor.blok_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur == "INSERT")
