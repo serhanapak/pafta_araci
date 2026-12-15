@@ -178,7 +178,7 @@ DE = {
     "(source handle unavailable)":
         "(Quell-Handle nicht verfügbar)",
     "({0}, {1}) → ({2}, {3}) raw units":
-        "({0}, {1}) → ({2}, {3}) Rohwerte",
+        "({0}; {1}) → ({2}; {3}) Rohwerte",
     "1 · Select region":
         "1 · Bereich wählen",
     "2 · Analyze region":
@@ -1092,7 +1092,7 @@ DE = {
     "Zoom out (−)":
         "Verkleinern (−)",
     "bbox {0}, {1} — {2}, {3} raw units":
-        "Begrenzungsrahmen {0}, {1} — {2}, {3} Rohwerte",
+        "Begrenzungsrahmen {0}; {1} — {2}; {3} Rohwerte",
     "boundary review {0}":
         "Grenzfallprüfung {0}",
     "display text unavailable":
@@ -1458,4 +1458,13 @@ DE = {
         'Jeder Eintrag erfordert eine menschliche Prüfung; keiner ist ein bestätigtes Bauteil oder ein entschiedenes Nicht-Bauteil',
     'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
         'Ein Eintrag je Quellgeometrie über alle Ergebnislisten (Berichtsschlüssel belirsiz_envanter, belirsiz_ozet)',
+    # Finding codes that reached the results table untranslated (Beta 3 language audit).
+    'Axis label not matched':
+        'Achsbeschriftung nicht zugeordnet',
+    'Layers not recognised automatically':
+        'Nicht automatisch erkannte Layer',
+    'Whole drawing analysed as one plan':
+        'Gesamte Zeichnung als ein Grundriss analysiert',
+    'Beam or wall: not distinguishable':
+        'Balken oder Wand: nicht unterscheidbar',
 }

@@ -178,7 +178,7 @@ SV = {
     "(source handle unavailable)":
         "(källans handle saknas)",
     "({0}, {1}) → ({2}, {3}) raw units":
-        "({0}, {1}) → ({2}, {3}) råenheter",
+        "({0}; {1}) → ({2}; {3}) råenheter",
     "1 · Select region":
         "1 · Välj område",
     "2 · Analyze region":
@@ -1092,7 +1092,7 @@ SV = {
     "Zoom out (−)":
         "Zooma ut (−)",
     "bbox {0}, {1} — {2}, {3} raw units":
-        "bbox {0}, {1} — {2}, {3} råenheter",
+        "bbox {0}; {1} — {2}; {3} råenheter",
     "boundary review {0}":
         "konturgranskning {0}",
     "display text unavailable":
@@ -1458,4 +1458,13 @@ SV = {
         'Varje post kräver mänsklig granskning; ingen är ett verifierat element eller ett avgjort icke-element',
     'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
         'En post per källgeometri över alla resultatlistor (rapportnycklar belirsiz_envanter, belirsiz_ozet)',
+    # Finding codes that reached the results table untranslated (Beta 3 language audit).
+    'Axis label not matched':
+        'Axelbeteckning inte matchad',
+    'Layers not recognised automatically':
+        'Lager som inte kändes igen automatiskt',
+    'Whole drawing analysed as one plan':
+        'Hela ritningen analyserad som en plan',
+    'Beam or wall: not distinguishable':
+        'Balk eller vägg: kan inte särskiljas',
 }

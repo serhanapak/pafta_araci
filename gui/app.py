@@ -143,12 +143,14 @@ from gui.bicim import (  # noqa: F401 - re-exported
     _axis_path,
     _candidate_axis_path,
     _format_number,
+    _number_separator,
     _source_contexts,
     _header_unit,
     _format_line,
     _format_dimensions,
     _format_property,
     _NO_CONFLICT_PHRASES,
+    _unit_text_folded,
     _CONFLICT_TOKENS,
     _AMBIGUOUS_TOKENS,
     _UNVERIFIED_TOKENS,
@@ -2494,7 +2496,7 @@ class MainWindow(QMainWindow):
             unit_details += _tf("; geometry matching tolerances: {0}", report.geometrik_tolerans_birim_uyarisi)
         unit_status = f"{_friendly_code(report.birim_secim_kaynagi)} · {_friendly_code(report.birim_durumu)}"
         status_text = _tf("UNIT: {0} · {1} · {2}", report.birim, unit_status, unit_details)
-        folded = status_text.replace("İ", "i").casefold()
+        folded = _unit_text_folded(status_text)
         unit_warning = (bool({report.birim_secim_kaynagi, report.birim_durumu} & _UNIT_WARNING_CODES)
                         or any(token in folded for token in _UNIT_WARNING_TOKENS))
         self._set_unit_status(status_text, warning=unit_warning)
@@ -2546,7 +2548,7 @@ class MainWindow(QMainWindow):
         self._append_uncertain_inventory_row(report)
         if report.analiz_bolgesi is not None:
             region = report.analiz_bolgesi
-            region_display = ", ".join(_format_number(value) for value in region)
+            region_display = _number_separator().join(_format_number(value) for value in region)
             self._append_result_row(_t("Region"), region_display, _friendly_code(report.bolge_politikasi or ""), "",
                                     _t("WCS coordinates; raw drawing units"),
                                     properties={_t("Original WCS region"): region,
@@ -3129,11 +3131,7 @@ class MainWindow(QMainWindow):
         inconsistent calibration. The word test is kept only as a fallback.
         """
         self.unit_warning_label.setText(text)
-        # Turkish capitals: "İ".casefold() is "i" + combining dot, so fold it first.
-        lower = text.replace("İ", "i").casefold()
-        # The engine's "no scale conflict" sentence names a conflict only to deny it.
-        for negated in _NO_CONFLICT_PHRASES:
-            lower = lower.replace(negated, "")
+        lower = _unit_text_folded(text)
         if any(token in lower for token in _CONFLICT_TOKENS):
             compact = text.split(" · DXF ")[0]
         elif any(token in lower for token in _AMBIGUOUS_TOKENS):

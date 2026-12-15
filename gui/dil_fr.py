@@ -178,7 +178,7 @@ FR = {
     "(source handle unavailable)":
         "(handle source indisponible)",
     "({0}, {1}) → ({2}, {3}) raw units":
-        "({0}, {1}) → ({2}, {3}) unités brutes",
+        "({0}; {1}) → ({2}; {3}) unités brutes",
     "1 · Select region":
         "1 · Choisir la zone",
     "2 · Analyze region":
@@ -1092,7 +1092,7 @@ FR = {
     "Zoom out (−)":
         "Zoom arrière (−)",
     "bbox {0}, {1} — {2}, {3} raw units":
-        "bbox {0}, {1} — {2}, {3} unités brutes",
+        "bbox {0}; {1} — {2}; {3} unités brutes",
     "boundary review {0}":
         "vérification du contour {0}",
     "display text unavailable":
@@ -1458,4 +1458,13 @@ FR = {
         "Chaque enregistrement exige un contrôle humain ; aucun n'est un élément vérifié ni un non-élément décidé",
     'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
         'Un enregistrement par géométrie source sur toutes les listes de résultats (clés du rapport belirsiz_envanter, belirsiz_ozet)',
+    # Finding codes that reached the results table untranslated (Beta 3 language audit).
+    'Axis label not matched':
+        "Étiquette d'axe non appariée",
+    'Layers not recognised automatically':
+        'Calques non reconnus automatiquement',
+    'Whole drawing analysed as one plan':
+        'Tout le dessin analysé comme un plan',
+    'Beam or wall: not distinguishable':
+        'Poutre ou voile : indiscernable',
 }

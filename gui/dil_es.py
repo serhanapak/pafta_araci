@@ -178,7 +178,7 @@ ES = {
     "(source handle unavailable)":
         "(handle de origen no disponible)",
     "({0}, {1}) → ({2}, {3}) raw units":
-        "({0}, {1}) → ({2}, {3}) unidades brutas",
+        "({0}; {1}) → ({2}; {3}) unidades brutas",
     "1 · Select region":
         "1 · Elegir zona",
     "2 · Analyze region":
@@ -1092,7 +1092,7 @@ ES = {
     "Zoom out (−)":
         "Alejar (−)",
     "bbox {0}, {1} — {2}, {3} raw units":
-        "bbox {0}, {1} — {2}, {3} unidades brutas",
+        "bbox {0}; {1} — {2}; {3} unidades brutas",
     "boundary review {0}":
         "revisión del contorno {0}",
     "display text unavailable":
@@ -1458,4 +1458,13 @@ ES = {
         'Cada registro requiere revisión humana; ninguno es un elemento verificado ni un no-elemento decidido',
     'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
         'Un registro por geometría de origen en todas las listas de resultados (claves del informe belirsiz_envanter, belirsiz_ozet)',
+    # Finding codes that reached the results table untranslated (Beta 3 language audit).
+    'Axis label not matched':
+        'Etiqueta de eje no emparejada',
+    'Layers not recognised automatically':
+        'Capas no reconocidas automáticamente',
+    'Whole drawing analysed as one plan':
+        'Todo el dibujo analizado como una planta',
+    'Beam or wall: not distinguishable':
+        'Viga o muro: no distinguible',
 }

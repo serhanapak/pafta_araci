@@ -295,7 +295,7 @@ TR = {
     "(source handle unavailable)":
         "(kaynak handle'ı yok)",
     "({0}, {1}) → ({2}, {3}) raw units":
-        "({0}, {1}) → ({2}, {3}) ham birim",
+        "({0}; {1}) → ({2}; {3}) ham birim",
     "1 · Select region":
         "1 · Bölge seç",
     "2 · Analyze region":
@@ -1209,7 +1209,7 @@ TR = {
     "Zoom out (−)":
         "Uzaklaştır (−)",
     "bbox {0}, {1} — {2}, {3} raw units":
-        "sınır kutusu {0}, {1} — {2}, {3} ham birim",
+        "sınır kutusu {0}; {1} — {2}; {3} ham birim",
     "boundary review {0}":
         "sınır incelemesi {0}",
     "display text unavailable":
@@ -1575,4 +1575,13 @@ TR = {
         'Her kayıt insan denetimi ister; hiçbiri doğrulanmış eleman ya da kesin olarak eleman değil kararı değildir',
     'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
         'Bütün sonuç listelerinde kaynak geometri başına tek kayıt (rapor anahtarları belirsiz_envanter, belirsiz_ozet)',
+    # Finding codes that reached the results table untranslated (Beta 3 language audit).
+    'Axis label not matched':
+        'Aks etiketi eşleştirilemedi',
+    'Layers not recognised automatically':
+        'Otomatik tanınmayan katmanlar',
+    'Whole drawing analysed as one plan':
+        'Tüm çizim tek plan olarak analiz edildi',
+    'Beam or wall: not distinguishable':
+        'Kiriş mi perde mi ayırt edilemedi',
 }

@@ -178,7 +178,7 @@ IT = {
     "(source handle unavailable)":
         "(handle sorgente non disponibile)",
     "({0}, {1}) → ({2}, {3}) raw units":
-        "({0}, {1}) → ({2}, {3}) unità grezze",
+        "({0}; {1}) → ({2}; {3}) unità grezze",
     "1 · Select region":
         "1 · Scegli l'area",
     "2 · Analyze region":
@@ -1092,7 +1092,7 @@ IT = {
     "Zoom out (−)":
         "Riduci (−)",
     "bbox {0}, {1} — {2}, {3} raw units":
-        "bbox {0}, {1} — {2}, {3} unità grezze",
+        "bbox {0}; {1} — {2}; {3} unità grezze",
     "boundary review {0}":
         "verifica del contorno {0}",
     "display text unavailable":
@@ -1458,4 +1458,13 @@ IT = {
         'Ogni voce richiede un controllo umano; nessuna è un elemento verificato o un non-elemento deciso',
     'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
         'Una voce per geometria sorgente in tutti gli elenchi di risultati (chiavi del rapporto belirsiz_envanter, belirsiz_ozet)',
+    # Finding codes that reached the results table untranslated (Beta 3 language audit).
+    'Axis label not matched':
+        "Etichetta dell'asse non associata",
+    'Layers not recognised automatically':
+        'Layer non riconosciuti automaticamente',
+    'Whole drawing analysed as one plan':
+        'Tutto il disegno analizzato come una pianta',
+    'Beam or wall: not distinguishable':
+        'Trave o parete: non distinguibile',
 }

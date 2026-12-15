@@ -189,11 +189,30 @@ def _candidate_axis_path(candidate: dict) -> QPainterPath | None:
 
 
 def _format_number(value: Any, precision: int = 3) -> str:
+    """A number as the interface language writes it, without a thousands separator.
+
+    "400.000" (English digit grouping and three decimals) reads as four hundred thousand
+    in Turkish and most European languages: a dimension misread by a factor of 1000
+    (Beta 3 language audit). Trailing zeros are dropped and the decimal mark follows the
+    language, as in the CSV export (gui/tablo.py): 400, 232,6 (tr) or 232.6 (en).
+    """
     try:
         number = float(value)
-        return f"{number:,.{precision}f}" if math.isfinite(number) else "unavailable"
     except (TypeError, ValueError):
-        return "unavailable"
+        return _t("unavailable")
+    if not math.isfinite(number):
+        return _t("unavailable")
+    text = f"{number:.{precision}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    if text in ("-0", ""):
+        text = "0"
+    return text if arayuz_dili.DIL == "en" else text.replace(".", ",")
+
+
+def _number_separator() -> str:
+    """Between numbers in a list: "; " where the decimal mark is a comma ("232,6; -228,2")."""
+    return ", " if arayuz_dili.DIL == "en" else "; "
 
 
 def _source_contexts(handles: Any, source_records: dict[str, list[EntityRecord]]) -> list[dict[str, Any]]:
@@ -238,7 +257,7 @@ def _format_property(value: Any) -> str:
     if isinstance(value, dict):
         return "; ".join(f"{key}: {_format_property(item)}" for key, item in value.items())
     if isinstance(value, (tuple, list)):
-        return "[" + ", ".join(_format_property(item) for item in value) + "]"
+        return "[" + _number_separator().join(_format_property(item) for item in value) + "]"
     if hasattr(value, "tolist"):
         try:
             return _format_property(value.tolist())
@@ -257,7 +276,14 @@ def _format_property(value: Any) -> str:
 # Unit-status words that make the unit label a warning, in every interface
 # and engine language (gui/dil.py, gui/dil_de.py, pafta/dil_en.py). Matched
 # against casefolded text.
-_NO_CONFLICT_PHRASES = ("ölçek çelişkisi saptanmadı", "no scale conflict detected")
+# The engine's sentence that names a scale conflict only to deny it (pafta/kat.py,
+# "Ölçek çelişkisi saptanmadı; ..."), in every engine language. Its words must not
+# colour a clean result: "conflict" (EN) and "conflicto" (ES) did (Beta 3 language
+# audit). Casefolded like the text it is removed from ("ß" folds to "ss").
+_NO_CONFLICT_PHRASES = tuple(phrase.casefold() for phrase in (
+    "ölçek çelişkisi saptanmadı", "no scale conflict detected", "kein maßstabskonflikt erkannt",
+    "aucun conflit d'échelle détecté", "nessun conflitto di scala rilevato",
+    "no se detectó ningún conflicto de escala", "ingen skalkonflikt upptäcktes"))
 _CONFLICT_TOKENS = ("conflict", "celiskili", "çelişiyor", "uyuşmuyor", "widerspr")
 _AMBIGUOUS_TOKENS = ("ambiguous", "birim belirsiz", "einheit unklar")
 _UNVERIFIED_TOKENS = ("not analyzed", "unverified", "analiz edilmedi", "birim doğrulanmadı",
@@ -265,6 +291,15 @@ _UNVERIFIED_TOKENS = ("not analyzed", "unverified", "analiz edilmedi", "birim do
 _UNIT_WARNING_TOKENS = ("conflict", "ambiguous", "celiskili", "unverified", "unresolved",
                         "çelişiyor", "uyuşmuyor", "birim belirsiz", "birim doğrulanmadı", "çözülmedi",
                         "widerspr", "einheit unklar", "ungeprüft", "ungeklärt")
+
+
+def _unit_text_folded(text: str) -> str:
+    """Casefolded unit text without the engine's no-conflict sentence, for the word tests."""
+    # Turkish capitals: "İ".casefold() is "i" + combining dot, so fold it first.
+    folded = text.replace("İ", "i").casefold()
+    for negated in _NO_CONFLICT_PHRASES:
+        folded = folded.replace(negated, "")
+    return folded
 
 
 # Unit-status codes shown as a warning, in any interface language (the
@@ -300,6 +335,10 @@ def _friendly_codes():
         "AKS_EGIK_GEOMETRI_DESTEKLENMIYOR": _t("Inclined axis geometry not supported"),
         "AKS_BALON_BAGLANTILI_PARCA_BELIRSIZ": _t("Axis piece joined to a bubble; unresolved"),
         "BIRIM_BASLIK_DESTEKLENMIYOR": _t("Header unit not supported"),
+        "AKS_ETIKETI_BELIRSIZ": _t("Axis label not matched"),
+        "KATMAN_TANIMSIZ": _t("Layers not recognised automatically"),
+        "TEK_PLAN_TUM_CIZIM_BOLGESI": _t("Whole drawing analysed as one plan"),
+        "KIRIS_PERDE_AYIRT_EDILEMEDI": _t("Beam or wall: not distinguishable"),
         "KULLANICI_KALIBRASYONU": _t("User calibration"),
         "KALIBRASYON_COKLU_REFERANS_TUTARLI": _t("Calibration: several consistent references"),
         "KALIBRASYON_TEK_REFERANS": _t("Calibration: single reference"),
@@ -460,7 +499,14 @@ def _friendly_finding(finding: Any) -> str:
         "DIKEY_ELEMAN_SINIFI_BELIRSIZ": _t("This vertical geometry is an analysis candidate; its physical structural type is unresolved."),
         "KAYNAK_HANDLE_BELIRSIZ": _t("The original source entity could not be resolved with sufficient confidence."),
     }
-    return known.get(code, _friendly_code(code) + _t(": review the original source geometry and the technical details panel."))
+    if code in known:
+        return known[code]
+    # The engine's own message is in the interface language (pafta/dil_*.py); a code
+    # without a friendly sentence shows it instead of the code (Beta 3 language audit).
+    mesaj = str(getattr(finding, "mesaj", "") or "").strip()
+    if mesaj:
+        return mesaj
+    return _friendly_code(code) + _t(": review the original source geometry and the technical details panel.")
 
 
 def _entity_distance(entity: Any, point: QPointF) -> float:
@@ -474,7 +520,8 @@ def _entity_distance(entity: Any, point: QPointF) -> float:
 
 def _format_value(value: Any) -> str:
     if hasattr(value, "x") and hasattr(value, "y"):
-        return f"({_format_number(value.x)}, {_format_number(value.y)}, {_format_number(getattr(value, 'z', 0))})"
+        ayrac = _number_separator()
+        return f"({_format_number(value.x)}{ayrac}{_format_number(value.y)}{ayrac}{_format_number(getattr(value, 'z', 0))})"
     if isinstance(value, (tuple, list)):
         return ", ".join(_format_value(x) for x in value)
     if isinstance(value, float):
