@@ -163,3 +163,76 @@ def test_kapanmayan_ya_da_kesit_olmayan_zincir_aday_uretmez(tmp_path, durum):
     assert not _zincirler(rapor)
     if durum != "yalniz_line":
         assert not [e for e in rapor.dikey_elemanlar if e.get("geometri_turu") == "LINE_LOOP"]
+
+
+# --- inside a section or an elevation ---------------------------------------------------------
+
+def _kot_merdiveni(msp, x0, y0, x1, yazili=True):
+    """Floor lines and level marks proportional to their heights (1 m = 100 units), as the
+    beam engine's vertical-view test draws them (test_kiris_dusey_gorunus.py, docs section 74).
+    ``yazili=False`` draws the lines alone: no vertical view."""
+    for v in (0.0, 3.2, 6.4, 9.6, 12.8):
+        if yazili:
+            for xx in (x0 - 200, x1 + 100):
+                msp.add_text(f"{v:+.2f}", dxfattribs={"insert": (xx, y0 + v * 100), "height": 12.0, "layer": "KOT"})
+        if v:
+            for kenar in (x0 - 150, x1 + 50):
+                yy = y0 + (v - 3.2) * 100
+                while yy < y0 + v * 100:
+                    msp.add_line((kenar, yy), (kenar, yy + 80), dxfattribs={"layer": "DUVAR"})
+                    yy += 80
+        xx = x0 - 200
+        while xx < x1 + 100:
+            msp.add_line((xx, y0 + v * 100), (xx + 150, y0 + v * 100), dxfattribs={"layer": "DUVAR"})
+            xx += 150
+
+
+def _gorunus_kutusu(ciz):
+    """The vertical-view box the engine finds in a drawing (cizim_baglam), to place a test
+    outline against its edge without guessing the cluster cell."""
+    from pafta.cizim_baglam import dusey_gorunus_bolgeleri
+    doc = ezdxf.new()
+    ciz(doc.modelspace())
+    [b] = [b for b in dusey_gorunus_bolgeleri(doc) if not b.celiskili]
+    return b
+
+
+@pytest.mark.parametrize("durum", ["kot_yok", "kesit", "kesit_kenarinda", "kesit_disinda", "kesitte_kapali"])
+def test_kesit_ya_da_gorunus_icindeki_zincir_aday_olmaz(tmp_path, durum):
+    # A section cuts slabs, footings and walls as closed strips; drawn on the column layer out
+    # of pieces they close like a plan section (G12, v72: a 60 x 1140 foundation strip, whose
+    # candidate then stood as support for the section's walls). A chain that reaches into a
+    # vertical view the beam engine reads (level marks proportional to their heights) gives
+    # no candidate. A section's strips stand on its marks: a foundation strip's top face is
+    # the lowest mark and its lower corners lie outside the box between the marks, so
+    # reaching in is enough ("kesit_kenarinda"). The floor lines alone are no vertical view,
+    # and an outline beside the view is read as before. A closed outline in the view keeps
+    # today's reading: the rule is about the outlines the engine joins itself.
+    def merdiven(msp):
+        _kot_merdiveni(msp, 300.0, 200.0, 900.0, yazili=durum != "kot_yok")
+
+    kutu = _gorunus_kutusu(merdiven) if durum != "kot_yok" else None
+    if durum == "kesit_kenarinda":       # top face 10 units inside the box, the rest below it
+        p = _donustur(L_PERDE, 0, oteleme=(500.0, kutu.ymin + 10.0 - 285.0))
+        assert any(not kutu.icinde(x, y) for x, y in p)
+    elif durum == "kesit_disinda":
+        p = _donustur(L_PERDE, 0, oteleme=(kutu.xmax + 300.0, 300.0))
+    else:
+        p = _donustur(L_PERDE, 0)
+
+    def ciz(msp):
+        if durum == "kesitte_kapali":
+            msp.add_lwpolyline(p, close=True, dxfattribs={"layer": "COLUMN4"})
+        else:
+            msp.add_lwpolyline(p[:4], dxfattribs={"layer": "COLUMN4"})
+            msp.add_lwpolyline(p[3:] + [p[0]], dxfattribs={"layer": "COLUMN4"})
+        merdiven(msp)
+
+    rapor = _koş(tmp_path, ciz, durum)
+    zincirler = _zincirler(rapor)
+    if durum in ("kot_yok", "kesit_disinda"):
+        assert [e["sinif"] for e in zincirler] == ["PERDE_ADAYI"]
+    else:
+        assert not zincirler
+    if durum == "kesitte_kapali":
+        assert [e["geometrik_sekil"] for e in rapor.dikey_elemanlar if e.get("geometri_turu") == "POLYLINE"] == ["L"]

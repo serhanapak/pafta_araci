@@ -608,6 +608,15 @@ M = [
      "a wall arm of three quarters of the section is not enough", KOL_TEST, False),
     ("Q26", "pafta/kat.py", "    if len(noktalar) < 4 or getattr(kolon, 'yayli_kontur', ()):",
      "    if len(noktalar) < 4:", "an outline with arcs is measured as if it were straight", KOL_TEST, False),
+    ("Q27", "pafta/kolon.py",
+     "    bolgeler = [b for b in _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc) if not b.celiskili]\n",
+     "    bolgeler = []\n", "a chain outline inside a section or an elevation becomes a candidate",
+     ["testler/test_acik_parca_zinciri.py"], False),
+    ("Q28", "pafta/kolon.py",
+     "        icinde = any(b.icinde(x, y) for b in bolgeler for x, y in noktalar)\n",
+     "        icinde = any(all(b.icinde(x, y) for x, y in noktalar[:-1]) for b in bolgeler)\n",
+     "a chain outline that reaches into a section from its edge (a foundation strip) becomes a candidate",
+     ["testler/test_acik_parca_zinciri.py"], False),
 ]
 
 

@@ -314,6 +314,44 @@ def _acik_parca_zincirleri(msp, katmanlar, tol_uc, iptal_kontrol=None):
     return bolumler, elenenler
 
 
+def _dusey_gorunusteki_zincirleri_ayir(bolumler, msp, kaynak_doc):
+    """Split off the chain outlines that reach into an elevation or a section.
+
+    A section cuts slabs, footings and walls as closed strips, and drawn on the column
+    layer out of several pieces they close like a plan section. A candidate made there is
+    not only a wrong vertical element: it also stands as support for the face pairs that
+    meet it (``perde_serit.acik_perde_seritleri``), so a foundation strip carries the
+    section's walls into the wall list (G12, v72: a 60 x 1140 strip and three walls in
+    section). The vertical views are the beam engine's, with its evidence: level marks
+    proportional to their heights or section/elevation titles (``cizim_baglam``, through
+    ``kiris._dusey_gorunus_bolgelerini_topla``); a box whose titles contradict it is not
+    used. No new tolerance.
+
+    An outline reaches in when a corner or its centre lies in a box. Requiring all its
+    corners, as the beam engine does for both ends of a line, misses a section's strips
+    by construction: they stand on the level marks, a foundation strip's top face is the
+    lowest mark, and its lower corners lie outside the box drawn between the marks (G12).
+    Leaving an outline out only withholds what this step would add: it is read exactly as
+    without the step. Closed outlines keep their reading: this is about the outlines the
+    engine joins itself.
+
+    Returns ``(kalan, gorunuste)``.
+    """
+    if not bolumler:
+        return bolumler, []
+    from pafta.kiris import _dusey_gorunus_bolgelerini_topla
+    bolgeler = [b for b in _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc) if not b.celiskili]
+    if not bolgeler:
+        return bolumler, []
+    kalan, gorunuste = [], []
+    for bolum in bolumler:
+        noktalar = [tuple(p[:2]) for p in bolum["noktalar"]]
+        noktalar.append(tuple(merkez(noktalar)[:2]))
+        icinde = any(b.icinde(x, y) for b in bolgeler for x, y in noktalar)
+        (gorunuste if icinde else kalan).append(bolum)
+    return kalan, gorunuste
+
+
 def _ayni_kose_halkasi(a, b, tolerans):
     """Same closed outline given from another start corner or in the other direction."""
     if len(a) != len(b) or not a:
@@ -1709,6 +1747,8 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
 
     # --- 2d. Sections drawn as several open pieces (_acik_parca_zincirleri) ---
     zincir_bolumleri, zincir_elenenleri = _acik_parca_zincirleri(msp, katmanlar, tol_uc, iptal_kontrol)
+    zincir_bolumleri, gorunuste = _dusey_gorunusteki_zincirleri_ayir(zincir_bolumleri, msp, kaynak_doc)
+    zincir_elenenleri += [("ZINCIR_DUSEY_GORUNUSTE", bolum["kaynaklar"]) for bolum in gorunuste]
     if iz_ is not None:
         for neden, varliklar in zincir_elenenleri:
             _iz_kaydet(iz_, "acik_parca_zinciri", "elendi",
