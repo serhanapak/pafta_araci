@@ -904,6 +904,8 @@ SV = {
         'Kandidaten ligger i en ritning vars alla rubriker anger sektioner eller fasader; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'Kandidaten ligger i en vertikal vy (sektion eller fasad) vars plushöjder står på höjder som är proportionella mot sina värden; den bekräftades inte som balk i planritningen. Källgeometrin togs inte bort.',
+    '{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi':
+        'Extrusionsvektorn med längden noll eller icke-ändliga värden för {0} objekt antogs vara (0, 0, 1); källfilen ändrades inte',
     'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
         '{0} objekt markerade som osynliga lämnades utanför analysen och ingår inte i någon elementräkning',
     'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':

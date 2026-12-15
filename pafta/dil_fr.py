@@ -904,6 +904,8 @@ FR = {
         "Le candidat se trouve dans un dessin dont tous les titres désignent une coupe ou une élévation ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         "Le candidat se trouve dans une vue verticale (coupe ou élévation) dont les cotes de niveau sont placées à des hauteurs proportionnelles à leurs valeurs ; il n'a pas été confirmé comme poutre du plan d'étage. La géométrie source n'a pas été supprimée.",
+    '{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi':
+        "Le vecteur d'extrusion de longueur nulle ou non fini de {0} entités a été pris égal à (0, 0, 1) ; le fichier source n'a pas été modifié",
     'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
         "{0} objets marqués invisibles ont été exclus de l'analyse et n'entrent dans aucun décompte d'éléments",
     'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':

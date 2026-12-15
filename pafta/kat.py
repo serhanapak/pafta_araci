@@ -1775,6 +1775,7 @@ class KatPaftasi:
             with tempfile.TemporaryDirectory(prefix="sca-onfiltre-") as gecici:
                 ham_doc, self.onfiltre_ozeti = dxf_oku_ayiklayarak(
                     okuma_yolu, gecici, iptal_kontrol=self.iptal_kontrol)
+        self._onarilan_ekstruzyon = list(getattr(ham_doc, "_sca_onarilan_ekstruzyon", None) or ())
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)
@@ -2513,6 +2514,15 @@ class KatPaftasi:
             if ayni_belge:
                 kayit.ayir()
 
+    def _ekstruzyon_bulgusu(self, rapor) -> None:
+        onarilan = getattr(self, "_onarilan_ekstruzyon", None)
+        if not onarilan:
+            return
+        rapor.bulgular.append(Bulgu(
+            "GECERSIZ_EKSTRUZYON_ONARILDI", "UYARI",
+            _mf("{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi", len(onarilan)),
+            detay={"handle": list(onarilan)[:50]}))
+
     def _gorunmez_bulgusu(self, rapor) -> None:
         kayit = getattr(self, "_gorunmezler", None)
         if not kayit:
@@ -3247,6 +3257,7 @@ class KatPaftasi:
         rapor.bulgular.extend(self.katman_sonucu.bulgular)
         self._birim_rapora_ekle(rapor)
         self._gorunmez_bulgusu(rapor)
+        self._ekstruzyon_bulgusu(rapor)
         fiziksel_olcek_guvenli = self._fiziksel_on_kontrol_durumunu_ayarla(rapor)
 
         # Blok ölçek / dönüş açısı kontrolleri
@@ -3291,6 +3302,10 @@ class KatPaftasi:
         self._ilerle("kolon")
         from pafta.kolon import kiris_dayanakli_daireler
         ek_daireler = kiris_dayanakli_daireler(self.msp, self.kolon_katmanlari, self.kiris_katmanlari, self.ayar)
+        # Read layer/handle now: kolonlari_isle(duzelt=True) may delete a
+        # duplicate circle, after which ezdxf has destroyed its attributes.
+        ek_daire_katman = sorted({c.dxf.layer for c in ek_daireler})
+        ek_daire_handle = [c.dxf.handle for c in ek_daireler][:50]
         kolon_sonuc = kolonlari_isle(
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True,
             kaynak_doc=self.kaynak_doc,
@@ -3303,8 +3318,8 @@ class KatPaftasi:
             rapor.bulgular.append(Bulgu(
                 "KOLON_KIRIS_DAYANAKLI_DAIRE", "BILGI",
                 _mf("Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.",
-                    len(ek_daireler), ", ".join(sorted({c.dxf.layer for c in ek_daireler}))),
-                detay={"handle": [c.dxf.handle for c in ek_daireler][:50]}))
+                    len(ek_daireler), ", ".join(ek_daire_katman)),
+                detay={"handle": ek_daire_handle}))
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
         rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP"))
         rapor.blok_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur == "INSERT")

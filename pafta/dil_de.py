@@ -904,6 +904,8 @@ DE = {
         'Der Kandidat liegt in einer Zeichnung, deren Titel ausschließlich Schnitte oder Ansichten benennen; er wurde nicht als Balken des Grundrisses bestätigt. Die Quellgeometrie wurde nicht entfernt.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'Der Kandidat liegt in einer vertikalen Darstellung (Schnitt oder Ansicht), deren Höhenkoten proportional zu ihren Werten stehen; er wurde nicht als Balken des Grundrisses bestätigt. Die Quellgeometrie wurde nicht entfernt.',
+    '{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi':
+        'Der Extrusionsvektor von {0} Objekten mit Länge null oder nicht endlichen Werten wurde als (0, 0, 1) angenommen; die Quelldatei wurde nicht geändert',
     'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
         '{0} als unsichtbar markierte Objekte wurden von der Analyse ausgeschlossen und in keiner Bauteilzählung berücksichtigt',
     'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':

@@ -996,6 +996,8 @@ def kiris_dayanakli_daireler(msp, kolon_katmanlari, kiris_katmanlari, ayar) -> l
             continue
         if not (math.isfinite(r) and d_min <= 2.0 * r <= d_max) or abs(abs(normal[2]) - 1.0) > 1e-10:
             continue
+        if not (math.isfinite(m.x) and math.isfinite(m.y)):
+            continue        # malformed centre: not a candidate
         adaylar.append((c, float(m.x), float(m.y), r))
     if not adaylar:
         return []
@@ -1016,6 +1018,8 @@ def kiris_dayanakli_daireler(msp, kolon_katmanlari, kiris_katmanlari, ayar) -> l
         except Exception:  # noqa: BLE001 - malformed entity: not evidence
             continue
         for a, b in parcalar:
+            if not all(math.isfinite(v) for v in (*a, *b)):
+                continue    # malformed segment: not evidence
             for uc, obur in ((a, b), (b, a)):
                 gx, gy = math.floor(uc[0] / hucre), math.floor(uc[1] / hucre)
                 for ox in (-1, 0, 1):
