@@ -308,3 +308,26 @@ masaüstü raporunun `15_KALAN_ANA_SURUM_ENGELLERI.csv` dosyasındadır.
 | B4-7 | Küme ve etiket kurallarındaki tercih sabitlerinin gerçek veriyle sınanması | Astra A05, A07 | Elle işaretli referans ister |
 | B4-8 | Blok içi kesit etiketinden ölçek önerisi | Astra A08, b10 | Sahip kararıyla kapalı; karar değişirse |
 | B4-9 | `-m gercek` testlerinin düzenli koşturulması için yerel yordam | bu tur | CI'da seçim dışı; tabanda kalan test fark edilmemişti |
+
+## Uzun vadeli kalite hedefi: her ölçütte ≥ 95 (2026-12-15, sahip)
+
+- **Hedef:** kapsamlı değerlendirmenin bütün ölçütlerinde ayrı ayrı en az 95/100; ağırlıklı ortalamanın 95 olması yetmez. Amaç uluslararası mühendislik kariyeri için profesyonel portföy; yazılım kalitesi profesyonel ürün standardında olmalı.
+- **Belgeler:**
+  - Ayrıntılı kartlar (37 ölçüt, her biri 9 alan), aşamalar ve kabul kriterleri: `SCA_95_KALITE_HEDEFI_VE_YOL_HARITASI.md`.
+  - Mevcut puanlar: `SCA_KAPSAMLI_PROFESYONEL_VE_KARIYER_DEGERLENDIRMESI.md`.
+  - İki dosya da depo kökünde yerel olarak duruyor ve Git'e eklenmedi: kariyer değerlendirmesi içerdikleri için yayımlama kararı sahibindir.
+- **Yöntem değişikliği:** "Ticari ürün potansiyeli" ölçütü yerine "Profesyonel kullanım potansiyeli" kullanılır; satış ya da gelir zorunlu değildir. Aynı kanıtla puan 28 yerine 45'tir.
+- **Kural:**
+  - Kanıtsız 95 işaretlenmez.
+  - Puanı geliştirmeye katılmamış biri verir.
+  - Kapsam daraltması doğruluk artışı sayılmaz.
+- **Aşamalar:**
+  - *Beta 3:* yerelde doğrulanmış motor güvenle yayımlanır; bağımsız holdout (BH) protokolü yazılır ve mühendis arama başlar.
+  - *Beta 4:* ilk BH; kiriş aileleri; perde GT'si; QC kataloğu; imzalı Windows paketi; PyPI; ön baskı.
+  - *V1.0:* TR ve AB'de BH hedefleri; 3 ofiste pilot; IFC/CSV köprüsü; yayın; ikinci bakımcı; imzalı ve notarize paketler.
+- **Kritik yol:** bağımsız mühendis doğrulaması. 14 ölçüt buna bağlı; mühendis arama Beta 3 sırasında başlamalı.
+- **Gerçekçi beklenti (2026-12-15):**
+  - V1.0'da 13 ölçütte 95 iç işle olası.
+  - 19 ölçüt dış koşula bağlı.
+  - 5 ölçüt büyük olasılıkla V1.0'dan sonra gelir: kiriş (ikinci BH), açık kaynak topluluğu, ofis kullanımı, uluslararası rekabet, profesyonel kullanım.
+- **Açık sahip kararı:** "Ticari mühendislik yazılımı" ve "Kurumsal ölçek" ürün seviyeleri hedef kümesinde mi? (95 belgesi §5.3)
