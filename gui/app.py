@@ -2366,6 +2366,7 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
+            self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
             _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
 
     def _export_element_list(self):
@@ -2388,6 +2389,7 @@ class MainWindow(QMainWindow):
         try:
             count = eleman_listesi_yaz(self._last_report, target)
         except OSError as exc:
+            self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
             _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
             return
         self._remember_export_folder(target)
@@ -2432,6 +2434,7 @@ class MainWindow(QMainWindow):
             atomik_yaz(target, lambda stream: stream.write(json.dumps(data, ensure_ascii=False, indent=1)),
                        encoding="utf-8")
         except OSError as exc:
+            self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
             _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
             return
         self._remember_export_folder(target)

@@ -209,3 +209,24 @@ def test_gunluk_ev_klasorunu_ve_cizim_adini_gizler(qapp):
     metin = gunluk.gizle(f"File {yol!r} failed; other {os.path.join(ev, 'x.txt')}")
     assert ev not in metin and "Ada 12 parsel" not in metin
     assert "<drawing>" in metin and "~" in metin
+
+
+@pytest.mark.parametrize("ad,icerik,bas", [
+    ("notlar.txt", b"text", "Only DXF and DWG drawings are supported\n\nChoose a .dxf or .dwg file"),
+    ("bos.dxf", b"", "The file is empty (0 bytes)."),
+    ("resim.dxf", b"\x89PNG\r\n\x1a\n" + b"\0" * 200, "The file is damaged or is not a DXF drawing."),
+])
+def test_yanlis_bos_bozuk_dosya_anlasilir_mesaj(window, tmp_path, monkeypatch, ad, icerik, bas):
+    import gui.app as app_modul
+    yol = tmp_path / ad
+    yol.write_bytes(icerik)
+    kutular = []
+    monkeypatch.setattr(app_modul, "_message_box",
+                        lambda icon, parent, title, text, *a, **k: kutular.append(text) or QMessageBox.StandardButton.Ok)
+    window.open_drawing(str(yol))
+    _bekle(lambda: window._load_worker is None and bool(kutular))
+    assert kutular[0].startswith(bas)
+    # the temporary read-only copy ("…/sca-drawing-snapshot-…/source.dxf") is never named
+    assert "sca-drawing-snapshot" not in kutular[0] and "ValueError" not in kutular[0]
+    assert yol.read_bytes() == icerik
+    assert not any(a.isEnabled() for a in window._drawing_actions())

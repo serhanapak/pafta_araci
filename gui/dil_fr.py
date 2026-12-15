@@ -1487,4 +1487,10 @@ FR = {
         "Le fichier n'a pas pu être écrit.",
     'Nothing else was changed; an existing file with this name was kept.':
         "Rien d'autre n'a été modifié ; un fichier existant portant ce nom a été conservé.",
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        "Choisissez un fichier .dxf ou .dwg. Les autres formats (PDF, images, texte) ne peuvent pas être analysés ; enregistrez d'abord le plan en DXF dans votre logiciel de CAO.",
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'Le fichier est vide (0 octet). Il est peut-être encore en cours de copie ou de téléchargement ; attendez la fin, ou enregistrez-le à nouveau dans votre logiciel de CAO.',
+    'The file is empty (0 bytes).':
+        'Le fichier est vide (0 octet).',
 }

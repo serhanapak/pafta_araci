@@ -1604,4 +1604,10 @@ TR = {
         'Dosya yazılamadı.',
     'Nothing else was changed; an existing file with this name was kept.':
         'Başka hiçbir şey değişmedi; bu adda var olan dosya korundu.',
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        'Bir .dxf ya da .dwg dosyası seçin. Başka biçimler (PDF, resim, metin) incelenemez; planı önce CAD programınızda DXF olarak kaydedin.',
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'Dosya boş (0 bayt). Kopyalanması ya da indirilmesi sürüyor olabilir; tamamlanmasını bekleyin ya da CAD programınızda yeniden kaydedin.',
+    'The file is empty (0 bytes).':
+        'Dosya boş (0 bayt).',
 }

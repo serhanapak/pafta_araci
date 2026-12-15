@@ -1487,4 +1487,10 @@ SV = {
         'Filen kunde inte skrivas.',
     'Nothing else was changed; an existing file with this name was kept.':
         'Inget annat ändrades; en befintlig fil med detta namn behölls.',
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        'Välj en .dxf- eller .dwg-fil. Andra format (PDF, bilder, text) kan inte analyseras; spara först planen som DXF i ert CAD-program.',
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'Filen är tom (0 byte). Den kanske fortfarande kopieras eller laddas ned; vänta tills den är klar, eller spara den igen i ert CAD-program.',
+    'The file is empty (0 bytes).':
+        'Filen är tom (0 byte).',
 }

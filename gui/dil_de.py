@@ -1487,4 +1487,10 @@ DE = {
         'Die Datei konnte nicht geschrieben werden.',
     'Nothing else was changed; an existing file with this name was kept.':
         'Sonst wurde nichts geändert; eine vorhandene Datei mit diesem Namen blieb erhalten.',
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        'Wählen Sie eine .dxf- oder .dwg-Datei. Andere Formate (PDF, Bilder, Text) können nicht analysiert werden; speichern Sie den Plan zuerst in Ihrem CAD-Programm als DXF.',
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'Die Datei ist leer (0 Byte). Sie wird vielleicht noch kopiert oder heruntergeladen; warten Sie, bis sie vollständig ist, oder speichern Sie sie in Ihrem CAD-Programm erneut.',
+    'The file is empty (0 bytes).':
+        'Die Datei ist leer (0 Byte).',
 }

@@ -1487,4 +1487,10 @@ IT = {
         'Impossibile scrivere il file.',
     'Nothing else was changed; an existing file with this name was kept.':
         "Nient'altro è stato modificato; un file esistente con questo nome è stato conservato.",
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        'Scegliete un file .dxf o .dwg. Altri formati (PDF, immagini, testo) non possono essere analizzati; salvate prima la pianta in DXF nel vostro programma CAD.',
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'Il file è vuoto (0 byte). Potrebbe essere ancora in copia o in download; attendete che sia completo, oppure salvatelo di nuovo nel vostro programma CAD.',
+    'The file is empty (0 bytes).':
+        'Il file è vuoto (0 byte).',
 }
