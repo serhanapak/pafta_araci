@@ -113,3 +113,25 @@ def test_d2_gecerli_ekstruzyona_dokunulmaz(tmp_path):
     okunan = dxf_oku(yol)
     assert okunan._sca_onarilan_ekstruzyon == []
     assert tuple(okunan.entitydb[ayna.dxf.handle].dxf.extrusion) == (0, 0, -1)
+
+
+@pytest.mark.parametrize("durum", ["kiris_ucu_eksi_sonsuz", "kiris_ucu_nan", "daire_merkezi_sonsuz"])
+def test_d3_sonlu_olmayan_koordinat_yuvarlak_kolon_aramasini_cokertmez(tmp_path, durum):
+    """D3: math.floor of an inf/nan coordinate in kiris_dayanakli_daireler.
+    One non-finite LINE end makes the sheet extents non-finite, so no region
+    builder drops it before the column pass."""
+    ham = _Ham()
+    doc = _yeni()
+    msp = doc.modelspace()
+    if durum == "daire_merkezi_sonsuz":
+        msp.add_circle((ham("inf"), 0), 20.0, dxfattribs={"layer": "YUVARLAK"})
+        msp.add_line((0, 0), (500, 0), dxfattribs={"layer": "KIRIS"})
+        msp.add_line((0, ham("nan")), (100, 0), dxfattribs={"layer": "YAZI"})
+    else:
+        deger = "-inf" if durum == "kiris_ucu_eksi_sonsuz" else "nan"
+        msp.add_circle((0, 0), 20.0, dxfattribs={"layer": "YUVARLAK"})
+        msp.add_line((0, ham(deger)), (500, 0), dxfattribs={"layer": "KIRIS"})
+    yol = ham.kaydet(doc, tmp_path / "girdi.dxf")
+    rapor = _analiz(yol, tmp_path)
+    assert "KOLON_KIRIS_DAYANAKLI_DAIRE" not in {b.kod for b in rapor.bulgular}
+
