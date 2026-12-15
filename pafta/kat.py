@@ -2082,7 +2082,9 @@ class KatPaftasi:
             i for i in aday if _perde_bicimli_serit(doc, rapor.kiris_adaylari[i], *denetim) is not None}
         n = 0
         for i in aday:
-            if destek[i] < 2 or i in perde_bicimli:
+            if destek[i] < 2:
+                continue
+            if i in perde_bicimli:
                 continue
             a = rapor.kiris_adaylari[i]
             a["ag_oncesi_belirsizlik_gerekcesi"] = a.pop("siniflandirma_belirsizlik_gerekcesi", None)
