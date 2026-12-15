@@ -37,6 +37,9 @@ if __name__ == "__main__":
     if len(sys.argv) == 5 and sys.argv[1] == "--yardimci-surec-testi":
         from paketleme.yardimci_surec_duman_testi import kontrol
         sys.exit(kontrol(*sys.argv[2:]))
+    if len(sys.argv) == 4 and sys.argv[1] == "--ornek-testi":
+        from paketleme.ornek_duman_testi import kontrol
+        sys.exit(kontrol(*sys.argv[2:]))
     if len(sys.argv) == 3 and sys.argv[1] == "--marka-testi":
         from paketleme.marka_duman_testi import kontrol
         sys.exit(kontrol(sys.argv[2]))

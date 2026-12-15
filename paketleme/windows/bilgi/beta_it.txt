@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer — versione di prova Beta 3
+
+SCA legge la carpenteria in cemento armato di un piano (DXF; DWG tramite il lettore incluso) ed elenca i pilastri, le pareti e le travi che trova. Gli elementi su cui non può decidere sono segnalati come incerti invece di essere indovinati. SCA è uno strumento di revisione dei disegni: non progetta né verifica strutture e non sostituisce il controllo di un ingegnere.
+
+Leggere prima dell'installazione
+
+• Caricare solo la carpenteria in cemento armato di un singolo piano. Il caricamento di piante architettoniche, sezioni, dettagli di armatura o tavole miste può causare risultati di analisi errati.
+• Ogni classe è un candidato trovato da geometria ed etichette; un ingegnere la verifica prima dell'uso.
+• SCA non modifica mai il disegno aperto; i risultati vengono salvati in file separati. Lavorare comunque su una copia del disegno.
+• SCA funziona solo su questo computer: non richiede un account né una connessione a Internet e non invia dati.
+
+Questa versione di prova non ha una firma digitale del codice. L'installazione non richiede diritti di amministratore e installa SCA solo per l'utente Windows corrente. Per rimuoverlo: Impostazioni di Windows → App → SCA · Structural CAD Analyzer → Disinstalla.

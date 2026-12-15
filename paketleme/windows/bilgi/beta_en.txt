@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer — Beta 3 test version
+
+SCA reads the reinforced-concrete formwork plan of one floor (DXF, or DWG through the bundled reader) and lists the columns, structural walls and beams it finds. Elements it cannot decide are marked as uncertain instead of guessed. SCA is a drawing-review aid: it does not design or check structures and does not replace an engineer's review.
+
+Please read before installing
+
+• Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.
+• Every class is a candidate found from geometry and labels; an engineer checks it before use.
+• SCA never changes the drawing you open; results are saved to separate files. Still, work on a copy of your drawing.
+• SCA works on this computer only: it needs no account and no internet connection, and it sends no data.
+
+This test version is not code-signed. Installation needs no administrator rights and installs SCA for the current Windows user only. To remove it: Windows Settings → Apps → SCA · Structural CAD Analyzer → Uninstall.

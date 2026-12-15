@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer — Beta 3 test sürümü
+
+SCA tek bir katın betonarme kalıp planını okur (DXF; DWG ise paketteki okuyucuyla) ve bulduğu kolon, perde ve kirişleri listeler. Karar veremediği elemanları tahmin etmek yerine belirsiz olarak işaretler. SCA bir çizim inceleme aracıdır: yapı tasarlamaz, yapısal hesap ya da denetim yapmaz ve mühendis kontrolünün yerine geçmez.
+
+Kurmadan önce okuyun
+
+• Lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.
+• Her sınıf geometri ve etiketlerden bulunmuş bir adaydır; kullanmadan önce mühendis kontrol eder.
+• SCA açtığınız çizimi hiçbir zaman değiştirmez; sonuçlar ayrı dosyalara kaydedilir. Yine de çiziminizin bir kopyasıyla çalışın.
+• SCA yalnız bu bilgisayarda çalışır: hesap ya da internet bağlantısı gerektirmez ve hiçbir veri göndermez.
+
+Bu test sürümü kod imzalı değildir. Kurulum yönetici izni gerektirmez ve SCA'yı yalnız bu Windows kullanıcısı için kurar. Kaldırmak için: Windows Ayarlar → Uygulamalar → SCA · Structural CAD Analyzer → Kaldır.

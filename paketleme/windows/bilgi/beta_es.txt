@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer — versión de prueba Beta 3
+
+SCA lee el plano de encofrado de hormigón armado de una planta (DXF; DWG mediante el lector incluido) y enumera los pilares, muros y vigas que encuentra. Los elementos sobre los que no puede decidir se marcan como inciertos en lugar de adivinarse. SCA es una ayuda para revisar planos: no dimensiona ni comprueba estructuras y no sustituye la revisión de un ingeniero.
+
+Lea esto antes de instalar
+
+• Cargue únicamente el plano de encofrado de hormigón armado de una sola planta. Cargar planos de arquitectura, secciones, detalles de armado o láminas mixtas puede producir resultados de análisis incorrectos.
+• Cada clase es un candidato hallado a partir de la geometría y las etiquetas; un ingeniero lo comprueba antes de usarlo.
+• SCA nunca modifica el dibujo que abre; los resultados se guardan en archivos separados. Aun así, trabaje con una copia de su dibujo.
+• SCA funciona solo en este equipo: no necesita cuenta ni conexión a Internet y no envía datos.
+
+Esta versión de prueba no tiene firma de código. La instalación no requiere permisos de administrador e instala SCA solo para el usuario actual de Windows. Para quitarlo: Configuración de Windows → Aplicaciones → SCA · Structural CAD Analyzer → Desinstalar.

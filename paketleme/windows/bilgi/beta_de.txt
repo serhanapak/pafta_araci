@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer – Beta-3-Testversion
+
+SCA liest den Stahlbeton-Schalplan eines Geschosses (DXF; DWG über den mitgelieferten Leser) und listet die gefundenen Stützen, Wände und Balken auf. Elemente, über die es nicht entscheiden kann, werden als unsicher markiert statt geraten. SCA ist ein Hilfsmittel zur Planprüfung: Es bemisst oder prüft keine Tragwerke und ersetzt nicht die Prüfung durch einen Ingenieur.
+
+Bitte vor der Installation lesen
+
+• Bitte laden Sie nur den Stahlbeton-Schalplan eines einzelnen Geschosses hoch. Das Hochladen von Architekturplänen, Schnitten, Bewehrungsdetails oder gemischten Blättern kann zu fehlerhaften Analyseergebnissen führen.
+• Jede Klasse ist ein aus Geometrie und Beschriftungen gefundener Kandidat; vor der Verwendung prüft sie ein Ingenieur.
+• SCA ändert die geöffnete Zeichnung nie; die Ergebnisse werden in separaten Dateien gespeichert. Arbeiten Sie trotzdem mit einer Kopie Ihrer Zeichnung.
+• SCA läuft nur auf diesem Computer: Es braucht weder ein Konto noch eine Internetverbindung und sendet keine Daten.
+
+Diese Testversion ist nicht codesigniert. Die Installation erfordert keine Administratorrechte und installiert SCA nur für den aktuellen Windows-Benutzer. Zum Entfernen: Windows-Einstellungen → Apps → SCA · Structural CAD Analyzer → Deinstallieren.

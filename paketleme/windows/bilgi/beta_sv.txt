@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer – testversion Beta 3
+
+SCA läser formritningen i armerad betong för ett våningsplan (DXF; DWG via den medföljande läsaren) och listar de pelare, väggar och balkar som hittas. Element som inte kan avgöras markeras som osäkra i stället för att gissas. SCA är ett hjälpmedel för granskning av ritningar: det dimensionerar eller kontrollerar inte bärverk och ersätter inte en ingenjörs granskning.
+
+Läs detta före installationen
+
+• Ladda endast upp formritningen i armerad betong för ett enda våningsplan. Att ladda upp arkitektritningar, sektioner, armeringsdetaljer eller blandade blad kan ge felaktiga analysresultat.
+• Varje klass är en kandidat hittad ur geometri och etiketter; en ingenjör kontrollerar den före användning.
+• SCA ändrar aldrig ritningen som öppnas; resultaten sparas i separata filer. Arbeta ändå med en kopia av ritningen.
+• SCA körs endast på den här datorn: det kräver varken konto eller internetanslutning och skickar inga data.
+
+Den här testversionen är inte kodsignerad. Installationen kräver inga administratörsrättigheter och installerar SCA endast för den aktuella Windows-användaren. Så tar du bort programmet: Windows-inställningar → Appar → SCA · Structural CAD Analyzer → Avinstallera.

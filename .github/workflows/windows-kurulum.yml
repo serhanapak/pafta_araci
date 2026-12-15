@@ -1,0 +1,165 @@
+# Builds the Windows x64 single-file setup program (Inno Setup) from this commit, then
+# tests it on a second, fresh runner: silent per-user install, the installed program
+# run with Python made unreachable (field-test script, shipped sample plans, the real
+# window, loaded modules), uninstall, and checks of what is left. A second round
+# installs into a Unicode folder and uninstalls with /PURGEUSERDATA.
+# No real drawing is used. Nothing is published: the setup program is an artifact.
+#
+# A GitHub runner is Windows Server with developer tools installed, not a clean
+# desktop: this proves what the package needs and what the setup program writes and
+# removes. Testing on a real Windows 10/11 desktop is still required.
+name: windows-kurulum
+
+on:
+  push:
+    branches: ["beta3/**", "rc/**", "release-candidate/**"]
+    paths-ignore:
+      - "PROJECT_STATE.md"
+      - "CLAUDE.md"
+      - "AGENTS.md"
+      - "CHANGELOG.md"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  derle:
+    name: build setup program
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    outputs:
+      kurulum: ${{ steps.kurulum.outputs.ad }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      # One command per step: the default shell (pwsh) reports only the exit code of the
+      # LAST native command of a multi-line script.
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install build dependencies
+        run: python -m pip install -e ".[gui]" pyinstaller
+      - name: Build self-contained DWG reader
+        run: dotnet publish pafta/dwg_sidecar/PaftaDwgReader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o pafta/dwg_sidecar/publish/win-x64
+      - name: Synthetic DWG fixture (12 lines)
+        run: dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "$env:RUNNER_TEMP/synthetic.dwg"
+      - name: Build desktop program
+        run: python -m PyInstaller --noconfirm paketleme/sca.spec
+      - name: Record source fingerprint
+        run: python paketleme/derleme_bilgisi.py dist/SCA/build-info.json
+      - name: Generate sample plans
+        run: python ornek_pafta/demo/uret.py
+      - name: Tester documents as HTML
+        run: python paketleme/windows/belge_html.py docs/beta3/KISA_KULLANIM_KILAVUZU.md dist/SCA/belgeler/KISA_KULLANIM_KILAVUZU.html docs/beta3/QUICK_START_GUIDE.md dist/SCA/belgeler/QUICK_START_GUIDE.html docs/beta3/TESTER_DEGERLENDIRME_FORMU.md dist/SCA/belgeler/TESTER_DEGERLENDIRME_FORMU.html docs/beta3/TESTER_EVALUATION_FORM.md dist/SCA/belgeler/TESTER_EVALUATION_FORM.html
+      - name: Add sample plans and the field-test files; check for private data
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/SCA/demo | Out-Null
+          Copy-Item ornek_pafta/demo/demo_*.dxf dist/SCA/demo/
+          Copy-Item paketleme/windows-ikinci-test.ps1 dist/SCA/
+          Copy-Item "$env:RUNNER_TEMP/synthetic.dwg" dist/SCA/sentetik_okuma_testi.dwg
+          $forbidden = Get-ChildItem dist/SCA -Recurse -File | Where-Object {
+            $_.FullName -match '[\\/](dogrulama|test_verileri|raporlar?)[\\/]' -or
+            ($_.Extension -eq '.dwg' -and $_.Name -ne 'sentetik_okuma_testi.dwg') -or
+            $_.Extension -eq '.rvt' -or $_.Name -match 'dosya_eslemesi|eslesme\.json|sonuclar_v.*\.jsonl|direct_url\.json'
+          }
+          if ($forbidden) { throw "Private/test data found in package: $($forbidden.Name -join ', ')" }
+      - name: Packaged sample plans give the documented result
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath 'dist/SCA/SCA.exe' -ArgumentList '--ornek-testi', '"dist/SCA/demo"', "`"$env:RUNNER_TEMP/ornek`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'Sample-plan check timed out' }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP/ornek/ornek.json"; throw "Sample-plan check failed: $($p.ExitCode)" }
+      - name: Inno Setup compiler (6.3 or later)
+        shell: pwsh
+        run: |
+          $yollar = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          function Uygun($yol) {
+            if (-not $yol) { return $false }
+            $v = (Get-Item $yol).VersionInfo
+            return $v.FileMajorPart -eq 6 -and $v.FileMinorPart -ge 3
+          }
+          # The runner image ships Inno Setup 6 (6.7.1 on Windows Server 2025, 2026-12); the
+          # Chocolatey package of the same version is the fallback.
+          $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not (Uygun $iscc)) {
+            choco install innosetup --version=6.7.1 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed' }
+            $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not (Uygun $iscc)) { throw 'ISCC.exe 6.3 or later not found' }
+          "Inno Setup $((Get-Item $iscc).VersionInfo.FileVersion): $iscc" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "ISCC=$iscc" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Build the setup program
+        id: kurulum
+        shell: pwsh
+        run: |
+          $surum = (Get-Content dist/SCA/build-info.json -Raw | ConvertFrom-Json).version
+          if ($surum -notmatch '^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$') { throw "Unexpected version: $surum" }
+          $sayisal = '{0}.{1}.{2}.0' -f $Matches[1], $Matches[2], $Matches[3]
+          $gorunen = '{0}.{1}.{2}' -f $Matches[1], $Matches[2], $Matches[3]
+          if ($Matches[4]) { $gorunen += '-{0}.{1}' -f @{ a = 'alpha'; b = 'beta'; rc = 'rc' }[$Matches[4]], $Matches[5] }
+          $kaynak = (Resolve-Path dist/SCA).Path
+          $cikti = (Resolve-Path dist).Path
+          & $env:ISCC /Qp "/DSurum=$surum" "/DGorunenSurum=$gorunen" "/DSayisalSurum=$sayisal" "/DKaynak=$kaynak" "/DCikti=$cikti" paketleme\windows\sca_kurulum.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
+          $ad = "SCA-v$gorunen-win-x64-setup.exe"
+          if (-not (Test-Path "dist/$ad")) { throw "Setup program missing: $ad" }
+          $hash = (Get-FileHash "dist/$ad" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $ad" | Set-Content -Encoding ascii "dist/$ad.sha256"
+          $mb = [math]::Round((Get-Item "dist/$ad").Length / 1MB, 1)
+          "Setup: $ad, $mb MB, SHA-256 $hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "ad=$ad" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCA-setup-win-x64
+          path: |
+            dist/${{ steps.kurulum.outputs.ad }}
+            dist/${{ steps.kurulum.outputs.ad }}.sha256
+            ${{ runner.temp }}/ornek
+          retention-days: 14
+
+  kur-calistir-kaldir:
+    name: install, run, uninstall (fresh runner)
+    needs: derle
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCA-setup-win-x64
+          path: kurulum
+      - name: Install, run and uninstall twice, with Python unreachable
+        shell: pwsh
+        run: |
+          $setup = Join-Path (Resolve-Path kurulum).Path '${{ needs.derle.outputs.kurulum }}'
+          try {
+            & paketleme/windows/kurulum_dogrula.ps1 -Setup $setup -Kanit "$env:RUNNER_TEMP/kurulum-kanit" -PythonuGizle
+          } finally {
+            if (Test-Path "$env:RUNNER_TEMP/kurulum-kanit/kontroller.txt") {
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              Get-Content "$env:RUNNER_TEMP/kurulum-kanit/kontroller.txt" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-kurulum-kanit
+          path: ${{ runner.temp }}/kurulum-kanit
+          retention-days: 14

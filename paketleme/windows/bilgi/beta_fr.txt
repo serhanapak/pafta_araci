@@ -1,0 +1,12 @@
+﻿SCA · Structural CAD Analyzer — version de test Bêta 3
+
+SCA lit le plan de coffrage en béton armé d'un niveau (DXF ; DWG avec le lecteur fourni) et liste les poteaux, voiles et poutres qu'il trouve. Les éléments qu'il ne peut pas trancher sont marqués comme incertains au lieu d'être devinés. SCA est une aide à la revue de plans : il ne dimensionne ni ne vérifie les structures et ne remplace pas le contrôle d'un ingénieur.
+
+À lire avant l'installation
+
+• Veuillez charger uniquement le plan de coffrage en béton armé d'un seul niveau. Le chargement de plans d'architecture, de coupes, de détails de ferraillage ou de feuilles mixtes peut entraîner des résultats d'analyse erronés.
+• Chaque classe est un candidat trouvé à partir de la géométrie et des étiquettes ; un ingénieur la vérifie avant usage.
+• SCA ne modifie jamais le dessin ouvert ; les résultats sont enregistrés dans des fichiers séparés. Travaillez néanmoins sur une copie de votre dessin.
+• SCA fonctionne uniquement sur cet ordinateur : il ne nécessite ni compte ni connexion Internet et n'envoie aucune donnée.
+
+Cette version de test n'est pas signée numériquement. L'installation ne nécessite pas de droits d'administrateur et installe SCA pour l'utilisateur Windows actuel uniquement. Pour le supprimer : Paramètres Windows → Applications → SCA · Structural CAD Analyzer → Désinstaller.

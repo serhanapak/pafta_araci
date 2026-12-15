@@ -1,0 +1,4 @@
+# Windows setup sources: Inno Setup and Windows edit controls read CRLF text.
+paketleme/windows/*.iss text eol=crlf
+paketleme/windows/bilgi/*.txt text eol=crlf
+paketleme/windows/*.ps1 text eol=crlf
