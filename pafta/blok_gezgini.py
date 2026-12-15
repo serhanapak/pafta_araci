@@ -31,6 +31,7 @@ from ezdxf.math import Matrix44, Vec3
 from ezdxf.entities import Ellipse as _Ellipse
 from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu
 from pafta import iz as _iz
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 BIRIM = Matrix44()
 
@@ -116,6 +117,8 @@ def _ref_noktasi(ref, ust_matris):
     try:
         p = ust_matris.transform(Vec3(ref.dxf.get("insert", (0, 0, 0))))
         return ((p.x, p.y),)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return ()
 
@@ -144,6 +147,8 @@ def _yayli_mi(entity):
         if entity.dxftype() == "LWPOLYLINE":
             return any(float(p[2]) != 0.0 for p in entity.get_points("xyb"))
         return any(float(v.dxf.bulge) != 0.0 for v in entity.vertices)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - unreadable: let the normal path report it
         return False
 
@@ -210,6 +215,8 @@ def _kirpilmis(ref):
     try:
         from ezdxf.xclip import XClip
         return bool(XClip(ref).has_clipping_path)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - an unreadable clip is reported by the caller, never assumed absent
         return None
 
@@ -218,6 +225,8 @@ def _kirpma_yok(ref) -> bool:
     """Cheap test for the common case: no extension dictionary, hence no clip."""
     try:
         return not ref.has_extension_dict
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return False
 
@@ -291,6 +300,8 @@ def _kirpma_sinifi(nesne, kirpmalar):
         if not kutu.has_data:
             return k.COZULEMEDI
         dort = (kutu.extmin.x, kutu.extmin.y, kutu.extmax.x, kutu.extmax.y)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return k.COZULEMEDI
     siniflar = {k.kutu_durumu(dort, c) for c in kirpmalar}
@@ -351,6 +362,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         elif cokgen is not None:
             try:
                 kirpmalar = (*kirpmalar, [tuple(ust_matris.transform((x, y, 0.0)).xyz[:2]) for x, y in cokgen])
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 kirpmalar = (*kirpmalar, None)
     blok = ref.block()
@@ -359,6 +372,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
         return
     try:
         hucreler = hucre_matrisleri(ref, politika)
+    except _KRITIK_HATALAR:
+        raise
     except Exception as hata:  # noqa: BLE001 - reported with the reference's identity
         yield atla("donusum_desteklenmiyor", lambda: {"kosul": "hucre matrisleri hesaplanabilir",
                                                        "ek": {"blok": ad, "hata": type(hata).__name__}})
@@ -427,6 +442,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                     metin = etiket_metni(cocuk)
                     metin.set_source_of_copy(kaynak)
                     metin.transform(m)
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:  # noqa: BLE001
                     yield _bildir(Atlanan(tur, "donusum_desteklenmiyor", cocuk_katmani, cocuk_kimligi, yeni_zincir,
                                           yol, cocuk), "sabit ATTDEF metne cevrilip donusturulebilir", tekduze)
@@ -450,6 +467,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                     kopya.paths.arc_edges_to_ellipse_edges()
                 kopya.set_source_of_copy(kaynak)
                 kopya.transform(m)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - unsupported transformations are reported
                 neden = "donusum_desteklenmiyor" if tekduze else "esit_olmayan_olcekte_donusturulemiyor"
                 if tekduze or tur not in ("LWPOLYLINE", "POLYLINE"):
@@ -461,6 +480,8 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 # identity of the outline it came from.
                 try:
                     parcalar = list(cocuk.virtual_entities())
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:  # noqa: BLE001
                     yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
                                   "yayli cizgi parcalara ayrilabilir", tekduze)
@@ -478,11 +499,15 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                     parca.set_source_of_copy(kaynak)
                     try:
                         parca.transform(m)
+                    except _KRITIK_HATALAR:
+                        raise
                     except Exception:  # noqa: BLE001
                         try:
                             parca = _Ellipse.from_arc(parca)
                             parca.set_source_of_copy(kaynak)
                             parca.transform(m)
+                        except _KRITIK_HATALAR:
+                            raise
                         except Exception:  # noqa: BLE001
                             yield _bildir(Atlanan(parca.dxftype(), neden, cocuk_katmani, cocuk_kimligi, yeni_zincir,
                                                   yol, parca), "parca donusturulebilir", tekduze)
@@ -534,6 +559,8 @@ def _etiketler(ref, hucre, yerel, ilk_yerel, ust_matris, katman, zincir, yol, te
             kopya = attrib.copy()
             kopya.set_source_of_copy(getattr(attrib, "source_of_copy", None) or attrib)
             kopya.transform(m)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             yield _bildir(Atlanan("ATTRIB", "donusum_desteklenmiyor", etiket_katmani, kimlik, zincir, yol, attrib),
                           "ATTRIB kopyasi donusturulebilir", tekduze)
@@ -701,6 +728,8 @@ def duzlestirilmis_kopya(doc, politika: Politika = VARSAYILAN):
         kopya.dxf.layer = olay.katman
         try:
             msp.add_foreign_entity(kopya, copy=False)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         kaynak[kopya.dxf.handle] = olay

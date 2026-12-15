@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
 from pafta.katman import _siniflandir, kesit_detay_katmani_mi
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 # "K301 (25/50)", "KB12 25/60", "K-104 (30x60)": code, then width/depth in cm.
 _KIRIS_ETIKETI = re.compile(r"^\s*K[A-Z]?[-\s]?\d{1,4}[A-Z']?\s*\(?\s*(\d{2,3})\s*[/xX×]\s*(\d{2,3})\s*\)?")
@@ -47,6 +48,8 @@ class KirisKatmaniOnerisi:
 def _metin(e):
     try:
         return e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return ""
 
@@ -65,6 +68,8 @@ def _etiketler(msp):
         try:
             p = metin_wcs_noktasi(e)
             yon = metin_wcs_yonu(e)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if yon is None:
@@ -84,6 +89,8 @@ def _cizgiler(msp):
     for e in msp.query("LINE"):
         try:
             a, b = e.dxf.start, e.dxf.end
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         L = math.hypot(b.x - a.x, b.y - a.y)
@@ -100,6 +107,8 @@ def _cizgiler(msp):
             pts = [ocs.to_wcs((float(p[0]), float(p[1]), elev)) for p in raw]
             pts = [(float(p.x), float(p.y)) for p in pts]
             bulges = [float(p[2]) for p in raw]
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if e.closed and pts:

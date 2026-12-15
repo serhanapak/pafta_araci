@@ -10,6 +10,7 @@ from ezdxf.addons import Importer
 from pafta.dil import _m, _mf
 from pafta.hata import AnalizIptalEdildi
 from pafta import iz as _iz
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
@@ -63,6 +64,8 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
                 text.set_source_of_copy(getattr(attrib, "source_of_copy", None) or attrib)
                 layer = attrib.dxf.layer if attrib.dxf.layer != "0" else parent_layer
                 annotation_out.append((text, layer, chain, non_uniform))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 discard(attrib, "insert_donusumu_desteklenmiyor", chain)
 
@@ -87,6 +90,8 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
                 text._sca_sabit_blok_etiketi = True
                 layer = attdef.dxf.layer if attdef.dxf.layer != "0" else parent_layer
                 annotation_out.append((text, layer, chain, non_uniform))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 discard(attdef, "insert_donusumu_desteklenmiyor", chain)
 
@@ -105,6 +110,8 @@ def _yapraklari_ac(ref, parent_layer, chain, non_uniform, name_stack, out,
             if XClip(child).has_clipping_path:
                 discard(child, "ic_ice_insert_xclip_desteklenmiyor", chain)
                 continue
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             discard(child, "ic_ice_insert_kirpma_belirsiz", chain)
             continue
@@ -146,6 +153,8 @@ def _sabit_etiket_tanimlari(ref):
 
     try:
         blok = ref.block()
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return ()
     if blok is None:
@@ -198,6 +207,8 @@ def _gezginle_ac(ref, katman, chain, ust_matris, ad_yigini, derinlik, out, skipp
                 if olay.tur == "ATTDEF":
                     text._sca_sabit_blok_etiketi = True
                 annotation_out.append((text, olay.katman, zincir, not olay.tekduze))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 discard(olay.nesne, "insert_donusumu_desteklenmiyor", zincir)
             continue
@@ -259,6 +270,8 @@ def _gezgin_hucresi(olaylar, out, annotation_out, skipped, discard, iptal_kontro
                 if olay.tur == "ATTDEF":
                     text._sca_sabit_blok_etiketi = True
                 annotation_out.append((text, olay.katman, zincir, not olay.tekduze))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 discard(olay.nesne, "insert_donusumu_desteklenmiyor", zincir)
             continue
@@ -294,6 +307,8 @@ def _hucre_referanslari(entity):
             for asil, kopya in zip(entity.attribs, hucre.attribs):
                 if asil.dxf.hasattr("align_point"):
                     kopya.dxf.align_point = asil.dxf.align_point + (kopya.dxf.insert - asil.dxf.insert)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - the cell is still usable; its labels are checked later
             pass
         yield hucre
@@ -306,6 +321,8 @@ def _referans_olcegi_gecerli(ref, doc) -> bool:
     try:
         blok = (doc or ref.doc).blocks.get(ref.dxf.name)
         return donusum.donusum_durumu(ref.matrix44(), donusum.blok_icerik_kutusu(blok)) == donusum.GECERLI
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - unreadable: not usable
         return False
 
@@ -323,6 +340,8 @@ def _kolon_ayak_izi_sayisi(entities, iptal_kontrol=None):
             _iptal_kontrol_et(iptal_kontrol)
         try:
             b = bbox.extents([entity], fast=True)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             continue
         if b.has_data:
@@ -430,6 +449,8 @@ def tasiyici_insert_var_mi(doc, kolon_katmanlari):
                 from pafta import blok_gezgini as bg
                 try:
                     cache[key] = bg.tasiyici_ayak_izleri(entity, kolon) >= 2
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:
                     cache[key] = False
                 if cache[key]:
@@ -438,6 +459,8 @@ def tasiyici_insert_var_mi(doc, kolon_katmanlari):
             leaves = []
             try:
                 _yapraklari_ac(entity, key[1], (), False, (key[0],), leaves, ignore, ignore)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 leaves = []
             cache[key] = _kolon_ayak_izi_sayisi(
@@ -494,6 +517,8 @@ def _blok_yaprak_sayimi(doc, name, stack, _cache=None):
             if XClip(e).has_clipping_path or e.attribs:
                 return None
             alt = _blok_yaprak_sayimi(doc, str(e.dxf.name), (*stack, name))
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             return None
         if alt is None:
@@ -547,6 +572,8 @@ def _kesin_disarida(entity, typ, xmin, ymin, xmax, ymax) -> bool:
                 x0, x1, y0, y1 = min(x0, a.x - h), max(x1, a.x + h), min(y0, a.y - h), max(y1, a.y + h)
         else:
             return False
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return False
     if not all(math.isfinite(v) for v in (x0, x1, y0, y1)):
@@ -707,6 +734,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 lo, hi = bounds.extmin, bounds.extmax
             if not all(math.isfinite(v) for v in (lo.x, lo.y, hi.x, hi.y)):
                 raise ValueError(_m("sınır sonlu değil"))
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             if izl is not None:
                 izle(entity, "sinir_hesaplanamadi", parent, placement, kosul="sinir kutusu var ve sonlu")
@@ -748,6 +777,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                          kosul="kutu tamamen bolgede (tam icerme)", olculen=[lo.x, lo.y, hi.x, hi.y],
                          esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)),
                          hedef_handle=clone.dxf.handle, hedef_duzen=str(getattr(layout, "name", "")))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 discard(entity, "aktarilamadi", parent, placement)
         else:
@@ -781,6 +812,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                                iptal_kontrol=iptal_kontrol)
             except AnalizIptalEdildi:
                 raise
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 blok_yaprak_turleri[name] = None
             else:
@@ -800,6 +833,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             try:
                 b = bbox.extents(doc.blocks.get(name), fast=True)
                 blok_sinirlari[name] = (b.extmin, b.extmax) if b.has_data else None
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 blok_sinirlari[name] = None
         kutu = blok_sinirlari[name]
@@ -814,6 +849,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
             koseler = list(m.transform_vertices(
                 (x, y, z) for x in (lo.x - pay_x, hi.x + pay_x)
                 for y in (lo.y - pay_y, hi.y + pay_y) for z in (lo.z - pay_z, hi.z + pay_z)))
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             return False
         xs = [v.x for v in koseler]
@@ -908,6 +945,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                                 skipped, lambda e, reason, zincir: discard(e, reason, entity, placement),
                                 iptal_kontrol, ic_yerlesimler)
             except AnalizIptalEdildi:
+                raise
+            except _KRITIK_HATALAR:
                 raise
             except Exception:
                 discard(entity, "insert_donusumu_desteklenmiyor", entity, placement)
@@ -1018,6 +1057,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                         izle(text, "attrib_etiketi_okuma_gorunumunde", entity, placement, karar="gecti",
                              kosul="etiket kutusu tamamen bolgede", olculen=[lo.x, lo.y, hi.x, hi.y],
                              esik=list(bolge), noktalar=((lo.x, lo.y), (hi.x, hi.y)))
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:
                     ele_alinan_etiketler.add(id(etiket_kaynagi))
                     discard(text, "aktarilamadi", entity, placement)
@@ -1031,6 +1072,8 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                         "yerlesim_satir": row,
                         "yerlesim_sutun": col,
                     }
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:
                     for child in block:
                         included[child.dxftype()] -= 1

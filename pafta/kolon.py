@@ -18,6 +18,7 @@ from pafta.dil import _m, _mf
 from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu, referans_gecerli
 from pafta import blok_gezgini as _bg
 from pafta import iz as _iz
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 # Opt-in algorithm trace (pafta.iz). Stage names of this engine, in the order
 # ``kolonlari_isle`` runs them:
@@ -1013,6 +1014,8 @@ def kiris_dayanakli_daireler(msp, kolon_katmanlari, kiris_katmanlari, ayar) -> l
             else:
                 pts = [(p[0], p[1]) for p in e.get_points("xy")]
                 parcalar = list(zip(pts, pts[1:]))
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - malformed entity: not evidence
             continue
         for a, b in parcalar:

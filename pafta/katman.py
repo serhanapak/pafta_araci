@@ -11,6 +11,7 @@ from pafta.isaret import (
     ISARET_HATA,
 )
 from pafta.dil import _m, _mf
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 
 KATEGORILER = ("KOLON", "KIRIS", "AKS", "PERDE")
@@ -147,6 +148,8 @@ def katmanlari_listele(doc):
         for e in doc.modelspace():
             if hasattr(e.dxf, "layer"):
                 katmanlar.add(e.dxf.layer)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         pass
     return sorted(katmanlar)
@@ -161,7 +164,10 @@ def _katman_turleri(doc):
                     layer = entity.dxf.get("layer")
                     if layer:
                         turler.setdefault(layer, set()).add(entity.dxftype())
-    except Exception:
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:
+        _yutulan_hata("katman._katman_turleri", _hata)
         return {}
     # Definitions removed before parsing (dxf_onfiltre) still count, so the
     # pre-filter never changes layer detection.
@@ -265,6 +271,8 @@ def _program_uretimi_katmanlari(doc):
 
                     durumlar.setdefault(katman, []).append(isaretli)
 
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return set()
 

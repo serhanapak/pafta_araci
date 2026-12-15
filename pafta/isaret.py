@@ -1,3 +1,4 @@
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 APPID_VARSAYILAN = "PAFTA_ARACI"
 ISARET_AKS = "URETILEN_AKS_V1"
 ISARET_KIRIS_EKSEN = "URETILEN_KIRIS_EKSEN_V1"
@@ -31,6 +32,8 @@ def isaretli_mi(entity, etiket=None, appid=APPID_VARSAYILAN):
             tag.code == 1000 and tag.value == etiket
             for tag in entity.get_xdata(appid)
         )
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return False
 

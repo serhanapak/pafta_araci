@@ -18,6 +18,7 @@ import ezdxf
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 from pafta.alt_surec import pencere_secenekleri
 from pafta.dil import _m, _mf
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 
 class DwgDonusumHatasi(RuntimeError):
@@ -271,6 +272,8 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event
         # entity inventory is still counted at tag level for the comparison.
         parsed, prefilter = dxf_oku_ayiklayarak(output, owner.name,
                                                 yabanci_xdata_atla=yabanci_xdata_atla)
+    except _KRITIK_HATALAR:
+        raise
     except Exception as exc:
         owner.cleanup()
         raise DwgDonusumHatasi(_mf("ACadSharp DXF çıktısı ezdxf tarafından okunamadı: {0}", exc)) from exc

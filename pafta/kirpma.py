@@ -18,6 +18,7 @@ Front/back clip planes act along Z and do not change a plan view.
 from __future__ import annotations
 
 import math
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 ICERIDE, DISARIDA, KISMEN, COZULEMEDI, KIRPMA_YOK = "ICERIDE", "DISARIDA", "KISMEN", "COZULEMEDI", "KIRPMA_YOK"
 
@@ -39,6 +40,8 @@ def kirpma_siniri(ref):
         if yol.is_inverted_clip or yol.inverted_clip:
             return COZULEMEDI, None
         cokgen = [(float(v.x), float(v.y)) for v in yol.vertices]
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - an unreadable clip is never treated as "no clip"
         return COZULEMEDI, None
     if len(cokgen) < 3 or not all(math.isfinite(c) for p in cokgen for c in p):

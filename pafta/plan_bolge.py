@@ -31,6 +31,7 @@ import statistics
 import unicodedata
 
 from ezdxf import bbox as ezbbox
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 _TUR_KELIMELERI = (
     # Checked first: "A-A TEMEL KESITI" is a section, not a foundation plan.
@@ -97,6 +98,8 @@ def baslik_turu(baslik: str | None) -> str | None:
 def _metin(e) -> str:
     try:
         return e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return ""
 
@@ -106,6 +109,8 @@ def _yukseklik(e) -> float:
         if e.dxftype() == "MTEXT":
             return float(e.dxf.get("char_height", 0) or 0)
         return float(e.dxf.get("height", 0) or 0)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return 0.0
 
@@ -158,6 +163,8 @@ def _kolonlar(msp, kolon_katmanlari):
                 b = ezbbox.extents([e], cache=cache)
                 if b.has_data:
                     yield b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
     # Four separate LINEs: Sta4CAD pen-layer sheets draw every column this
@@ -169,6 +176,8 @@ def _kolonlar(msp, kolon_katmanlari):
             xs = [float(p[0]) for p in pts]
             ys = [float(p[1]) for p in pts]
             yield min(xs), min(ys), max(xs), max(ys)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - optional evidence
         return
 
@@ -259,7 +268,10 @@ def _cizim_kumeleri(doc):
     try:
         from pafta.cizim_kume import cizim_kumelerini_bul
         return cizim_kumelerini_bul(doc)
-    except Exception:  # noqa: BLE001 - optional evidence: without it the regions stay as before
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001 - optional evidence: without it the regions stay as before
+        _yutulan_hata("plan_bolge._cizim_kumeleri", _hata)
         return None
 
 
@@ -273,7 +285,10 @@ def _etiket_kolon_katmani(doc) -> tuple:
         # Only the column layer is read here, not the scale: a title stating two scales
         # (etiket_olcek.coklu_olcek_basliklari) does not change where the plans are.
         oneri = etiket_olcek_onerisi(doc, coklu_olcek_basligi=False)
-    except Exception:  # noqa: BLE001 - a hint must never block region finding
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001 - a hint must never block region finding
+        _yutulan_hata("plan_bolge._etiket_kolon_katmani", _hata)
         return ()
     return (oneri.kolon_katmani,) if oneri.durum == "ONERI" and oneri.kolon_katmani else ()
 
@@ -410,6 +425,8 @@ def mimari_plan_metin_kaniti(msp, bolge=None) -> dict:
             try:
                 nokta = e.dxf.insert
                 x, y = float(nokta.x), float(nokta.y)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 continue
             if not (xmin <= x <= xmax and ymin <= y <= ymax):
@@ -433,7 +450,10 @@ def pafta_turu_ipucu(doc) -> dict | None:
     """
     try:
         basliklar = _basliklar(doc.modelspace())
-    except Exception:  # noqa: BLE001
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001
+        _yutulan_hata("plan_bolge.pafta_turu_ipucu", _hata)
         return None
     if not basliklar or any(tur == "KALIP" for *_r, tur in basliklar):
         return None

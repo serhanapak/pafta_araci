@@ -32,7 +32,7 @@ from pafta.yonetmelik import profil_al as yonetmelik_profili_al
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
-from pafta.hata import AnalizIptalEdildi, Bulgu
+from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hata, yutulan_hata_toplayici
 from pafta.bolge import (
     TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula,
     bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
@@ -52,6 +52,7 @@ from pafta.dwg_okuyucu import acadsharp_belge_hazirla
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 from pafta.dil import _m, _mf
 from pafta.onbellek import analiz_baglami, yuva
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 
 # TBDY 2018 7.6.1.2'deki geometrik oran koşulu: uzun kenar / kalınlık >= 6
@@ -148,6 +149,8 @@ def _bolge_boyut_nesneleri(doc, region):
     """Return top-level DIMENSION records relevant to the selected WCS region."""
     try:
         dimensions = list(doc.modelspace().query("DIMENSION"))
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return []
     if region is None:
@@ -273,6 +276,8 @@ def _kollu_kesit_degerlendir(kolon, olcek_modeli=None, fiziksel_olcek_guvenli=Tr
                            for kol in kanit['kollar']],
                 'sapma': float(f(kanit['sapma'])),
             }
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - a physical reading is optional evidence
             kanit['fiziksel_olculer'] = None
     return sinif, neden, kanit
@@ -953,6 +958,8 @@ def _varlik_kalemi(doc, e):
         lay = doc.layers.get(e.dxf.layer)
         l_renk, l_kal = int(lay.dxf.get("color", 7)), int(lay.dxf.get("lineweight", -3))
         l_tip = str(lay.dxf.get("linetype", "Continuous"))
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - a layer missing from the table has AutoCAD's defaults
         l_renk, l_kal, l_tip = 7, -3, "Continuous"
     renk = int(e.dxf.get("color", 256))
@@ -971,6 +978,8 @@ def _kolon_kalemleri(doc, kolonlar) -> set:
         if e is not None:
             try:
                 out.add(_varlik_kalemi(doc, e)[:2])
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 continue
     return out
@@ -995,6 +1004,8 @@ def _perde_bicimli_serit(doc, aday, tutamaklar, kolon_kalemleri):
         if e is not None:
             try:
                 kalemler.append(_varlik_kalemi(doc, e))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 pass
     if not kalemler:
@@ -1585,6 +1596,8 @@ def _tum_cizim_bolgesi(doc):
 
     try:
         ext = _bbox.extents(doc.modelspace(), fast=True)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return None
     if not ext.has_data:
@@ -1617,6 +1630,8 @@ def _kiris_etiketleri_guvenli(doc):
     try:
         from pafta.kiris_etiket import _etiketler
         return [(m, *k) for m, k in _etiketler(doc.modelspace())]
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - a hypothesis hint must never change the analysis
         return []
 
@@ -1663,7 +1678,14 @@ class KatPaftasi:
     aks üretimini yöneten ana servis sınıfı.
     """
 
-    def __init__(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True,
+    def __init__(self, *args, **kwargs):
+        # Optional steps that fail are recorded (step name + exception type)
+        # and reported as ADIM_HATASI_ATLANDI; see pafta.hata.yutulan_hata.
+        self._yutulan_hatalar: list = []
+        with yutulan_hata_toplayici(self._yutulan_hatalar):
+            self._kur(*args, **kwargs)
+
+    def _kur(self, dosya_yolu: str | Path, secimler: dict | None = None, birim_zorla: str | None = None, analiz_bolgesi=None, dwg_okuyucu: str | None = None, kalibrasyon_sonucu: KalibrasyonSonucu | None = None, iptal_kontrol=None, aks_etiket_katman_profili=None, kapsam_onayli: bool = False, kaynak_belge=None, kaynak_belge_ozeti: dict | None = None, yonetmelik=None, ilerleme=None, bolge_profili: bool = True,
                  profil_aks_asamasinda: bool = False):
         self.dosya_yolu = Path(dosya_yolu)
         # Design-code profile of the prescreen thresholds (pafta/yonetmelik.py);
@@ -1879,7 +1901,10 @@ class KatPaftasi:
                     bx0 <= p.x <= bx1 and by0 <= p.y <= by1
                     for e in kaynak_msp.query("LINE") if str(e.dxf.layer).casefold() in adlar
                     for p in (e.dxf.start, e.dxf.end))
-            except Exception:  # noqa: BLE001 - an unreadable region keeps the named layers
+            except _KRITIK_HATALAR:
+                raise
+            except Exception as _hata:  # noqa: BLE001 - an unreadable region keeps the named layers
+                _yutulan_hata("kat._kur", _hata)
                 bos = False
             if bos:
                 adla_aks = []
@@ -1890,7 +1915,10 @@ class KatPaftasi:
                     self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc,
                     haric=(self.katman_sonucu.katmanlar.get("KOLON", []) + self.katman_sonucu.katmanlar.get("KIRIS", [])
                            + self.katman_sonucu.katmanlar.get("PERDE", [])))
-            except Exception:  # noqa: BLE001 - a suggestion must never stop the analysis
+            except _KRITIK_HATALAR:
+                raise
+            except Exception as _hata:  # noqa: BLE001 - a suggestion must never stop the analysis
+                _yutulan_hata("kat._kur", _hata)
                 oneri = None
             if oneri is not None and oneri.durum == "CELISKILI":
                 # Balloons point at several layers: no layer is taken, the
@@ -1969,6 +1997,8 @@ class KatPaftasi:
                             if len(icerde) >= 2:
                                 oneri = dataclasses.replace(genel, eslesmeler=icerde)
                                 kaynak_geneli = True
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:  # noqa: BLE001 - a hint must never hide the stop
                     oneri = None
                 hata.kiris_katmani_onerisi = None
@@ -1979,6 +2009,8 @@ class KatPaftasi:
                     try:
                         from pafta.etiket_olcek import blok_ici_etiket_adedi
                         hata.blok_ici_etiket_adedi = blok_ici_etiket_adedi(getattr(self.kaynak_doc, "_doc", self.kaynak_doc))
+                    except _KRITIK_HATALAR:
+                        raise
                     except Exception:  # noqa: BLE001 - a hint must never hide the stop
                         hata.blok_ici_etiket_adedi = 0
                     if oneri is not None and oneri.durum == "CELISKILI" and oneri.neden == "COKLU_OLCEK_BASLIGI":
@@ -2002,6 +2034,8 @@ class KatPaftasi:
                         try:
                             from pafta.kiris_etiket import kiris_katmani_onerisi
                             hata.kiris_katmani_onerisi = kiris_katmani_onerisi(self.doc, oneri.cm_per_birim)
+                        except _KRITIK_HATALAR:
+                            raise
                         except Exception:  # noqa: BLE001 - a hint must never hide the stop
                             hata.kiris_katmani_onerisi = None
                     hata.args = (hata.args[0] + (
@@ -2025,6 +2059,8 @@ class KatPaftasi:
                                  "cm_per_birim": o.cm_per_birim, "olcek": o.olcek_metni,
                                  "kolon_katmani": o.kolon_katmani, "eslesme_adedi": o.eslesme_adedi}
                                 for kume, o in kume_olcek_onerileri(kume_belgesi) if o.durum == "ONERI"]
+                        except _KRITIK_HATALAR:
+                            raise
                         except Exception:  # noqa: BLE001 - a hint must never hide the stop
                             hata.kume_olcek_onerileri = []
                     ipucu = self._pafta_turu_ipucu()
@@ -2059,6 +2095,8 @@ class KatPaftasi:
                 if str(e.dxf.get("layer", "0")).casefold() != hedef:
                     return False
                 gorulen = True
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - unreadable source keeps the earlier behaviour
             return False
         return gorulen
@@ -2101,7 +2139,10 @@ class KatPaftasi:
         tol = float(getattr(self.ayar, "kiris_en_max", 0.0) or 0.0)
         try:
             ag = kolon_kiris_agi(rapor.kiris_adaylari, rapor.dikey_elemanlar, tol)
-        except Exception:  # noqa: BLE001 - an optional context check must not stop the analysis
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - an optional context check must not stop the analysis
+            _yutulan_hata("kat._kolon_kiris_agi_denetimi", _hata)
             ag = None
         if ag is None:
             return
@@ -2211,6 +2252,8 @@ class KatPaftasi:
         for i in zemin | aday:
             try:
                 h = float(_beam_candidate_width(rapor.kiris_adaylari[i], msp))
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - a width that cannot be read gives no joint
                 h = 0.0
             if math.isfinite(h) and h > 0.0:
@@ -2218,7 +2261,10 @@ class KatPaftasi:
         try:
             kabul = karsilikli_destek(rapor.kiris_adaylari, rapor.dikey_elemanlar, tol, zemin, aday, yari,
                                       float(ayar.tol_aks), float(ayar.kiris_en_min) / 2.0)
-        except Exception:  # noqa: BLE001 - an optional context check must not stop the analysis
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - an optional context check must not stop the analysis
+            _yutulan_hata("kat._karsilikli_dayanan_ag_kirisleri", _hata)
             return 0
         gerekce = _m("Kolon-kiriş ağında, her ucu bir düşey elemana, güvenilir bir ağ kirişine veya aynı koşulu sağlayan başka bir çift yüzlü adaya birleşimle dayanan aday; adayların oluşturduğu grup birbirinden ayrı iki mesnet noktasına oturuyor (kolonsuz köşede birbirine dayanan kirişler). Detay bağlamı sezgisi bu kanıtla tartıldı ve geometrik kiriş olarak kabul edildi")
         kabul = {i: kanit for i, kanit in kabul.items() if i not in perde_bicimli}
@@ -2253,7 +2299,10 @@ class KatPaftasi:
             from pafta.plan_bolge import MIMARI_EN_AZ_MAHAL, mimari_plan_metin_kaniti
             kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
             metin = mimari_plan_metin_kaniti(kaynak.modelspace(), self.analiz_bolgesi)
-        except Exception:  # noqa: BLE001 - evidence that cannot be read changes nothing
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - evidence that cannot be read changes nothing
+            _yutulan_hata("kat._mimari_plan_denetimi", _hata)
             return
         etiketli_kiris = sum(
             1 for a in rapor.kiris_adaylari
@@ -2316,7 +2365,10 @@ class KatPaftasi:
         try:
             from pafta.plan_bolge import MIMARI_EN_AZ_MAHAL, mimari_plan_metin_kaniti, plan_bolgelerini_bul
             bolgeler = plan_bolgelerini_bul(kaynak, tuple(self.kolon_katmanlari))
-        except Exception:  # noqa: BLE001 - evidence that cannot be read changes nothing
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - evidence that cannot be read changes nothing
+            _yutulan_hata("kat._yerel_mimari_baglam", _hata)
             return
         if not bolgeler:
             return
@@ -2412,7 +2464,10 @@ class KatPaftasi:
             if geo is None:
                 return
             etiket = kiris_katmani_onerisi(self.doc, 1.0 / model.ham_birim_per_cm)
-        except Exception:  # noqa: BLE001 - an optional evidence path must not stop the analysis
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - an optional evidence path must not stop the analysis
+            _yutulan_hata("kat._kiris_katmani_iki_kanittan", _hata)
             return
         if etiket.durum != "ONERI" or etiket.katman not in geo[0]:
             return
@@ -2438,7 +2493,10 @@ class KatPaftasi:
             from pafta.plan_bolge import plan_bolgelerini_bul
             kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
             bolgeler = plan_bolgelerini_bul(kaynak, tuple(self.kolon_katmanlari))
-        except Exception:  # noqa: BLE001 - optional context; nothing is filtered without it
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - optional context; nothing is filtered without it
+            _yutulan_hata("kat._plan_bolgesi_kutulari", _hata)
             return [], []
         plan, diger = [], []
         for b in bolgeler:
@@ -2461,6 +2519,8 @@ class KatPaftasi:
         try:
             from pafta.kiris_etiket import kiris_katmani_onerisi
             oneri = kiris_katmani_onerisi(self.doc, 1.0 / model.ham_birim_per_cm)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - a hint must never change the analysis
             return None
         if oneri.durum != "ONERI":
@@ -2472,6 +2532,8 @@ class KatPaftasi:
         try:
             from pafta.plan_bolge import pafta_turu_ipucu
             return pafta_turu_ipucu(self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - a hint must never change the analysis
             return None
 
@@ -2491,6 +2553,8 @@ class KatPaftasi:
         if kayit:
             try:
                 kayit.geri_koy()
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - closing must not fail; the document is discarded or re-read
                 pass
         if getattr(self, "_dwg_tempdir", None) is not None:
@@ -2546,6 +2610,8 @@ class KatPaftasi:
             return
         try:
             bildir(asama)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - a progress display must not stop analysis
             pass
 
@@ -2889,7 +2955,10 @@ class KatPaftasi:
         try:
             from pafta.etiket_olcek import etiket_olcek_onerisi
             oneri = etiket_olcek_onerisi(self.doc)
-        except Exception:  # noqa: BLE001 - a hint must never break the analysis
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - a hint must never break the analysis
+            _yutulan_hata("kat._etiket_olcegi_celiskisini_bildir", _hata)
             return
         if oneri.durum == "ONERI" and abs(oneri.cm_per_birim - cm) > 1e-9 * cm:
             rapor.bulgular.append(Bulgu(
@@ -2996,6 +3065,8 @@ class KatPaftasi:
                 yazi = metin.plain_text() if metin.dxftype() == "MTEXT" else metin.dxf.text
                 nokta = metin_wcs_noktasi(metin)
                 x, y = float(nokta.x), float(nokta.y)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - an unreadable text is not a label
                 continue
             if bolge is not None and not (bolge[0] <= x <= bolge[2] and bolge[1] <= y <= bolge[3]):
@@ -3226,8 +3297,22 @@ class KatPaftasi:
             return katman_tani(self.doc, self.secimler)
 
     def temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
-        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
-            return self._temizle(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata)
+        with (yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()),
+              yutulan_hata_toplayici(self._yutulan_hatalar)):
+            rapor = self._temizle(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata)
+        self._yutulan_hata_bulgusu(rapor)
+        return rapor
+
+    def _yutulan_hata_bulgusu(self, rapor) -> None:
+        """Make skipped optional steps visible in the report (never silent)."""
+        hatalar = list(getattr(self, "_yutulan_hatalar", ()))
+        if not hatalar or rapor is None:
+            return
+        rapor.bulgular = [b for b in rapor.bulgular if b.kod != "ADIM_HATASI_ATLANDI"]
+        rapor.bulgular.append(Bulgu(
+            HataKodu.ADIM_HATASI_ATLANDI, "UYARI",
+            detay={"adimlar": [{"adim": adim, "hata_turu": tur} for adim, tur in hatalar]},
+        ))
 
     def _temizle(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False) -> AnalizRaporu:
         self._iptal_kontrol_et()
@@ -3721,8 +3806,11 @@ class KatPaftasi:
 
     def aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:
-        with yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()):
-            return self._aks_uret(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata, tahmini_aks_uret=tahmini_aks_uret)
+        with (yonetmelik.etkin(self.yonetmelik), analiz_baglami(self._onbellek_deposu()),
+              yutulan_hata_toplayici(self._yutulan_hatalar)):
+            rapor = self._aks_uret(cikis_yolu=cikis_yolu, gorsel_hata=gorsel_hata, tahmini_aks_uret=tahmini_aks_uret)
+        self._yutulan_hata_bulgusu(rapor)
+        return rapor
 
     def _aks_uret(self, cikis_yolu: str | Path | None = None, gorsel_hata: bool = False,
                  *, tahmini_aks_uret: bool = False) -> AnalizRaporu:

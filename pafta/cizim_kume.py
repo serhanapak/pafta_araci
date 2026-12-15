@@ -29,6 +29,7 @@ import statistics
 from ezdxf import bbox as ezbbox
 from pafta.geometri import kaynak_geometrisi, ortak_sinir_kutusu
 from pafta import iz as _iz
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 # Cell edge in median text heights. Text of about 3 mm on paper gives a cell
 # of about 2 cm: narrower than the white band left between two drawings,
@@ -112,6 +113,8 @@ class KumeSonucu:
 def _yazi_yuksekligi(e) -> float:
     try:
         h = float(e.dxf.get("char_height" if e.dxftype() == "MTEXT" else "height", 0) or 0)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return 0.0
     return h if math.isfinite(h) and h > 0 else 0.0
@@ -218,6 +221,8 @@ def _parcalar(e, cache, butce, derinlik=0, geo=None, ust=None):
             b = _kutu_al(e, cache, geo)
             if b.has_data:
                 yield from _kutu_parcalari(b)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - an unreadable entity is no ink
         return
 
@@ -404,7 +409,10 @@ def cizim_kumelerini_bul(doc, hucre: float | None = None, uzun_parca: float | No
     try:
         from pafta.plan_bolge import _basliklar
         basliklar = _basliklar(msp)
-    except Exception:  # noqa: BLE001 - titles are optional evidence
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001 - titles are optional evidence
+        _yutulan_hata("cizim_kume.cizim_kumelerini_bul", _hata)
         basliklar = []
     for no, uyeler in enumerate(sirali):
         for g in uyeler:

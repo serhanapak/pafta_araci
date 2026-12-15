@@ -2,6 +2,7 @@
 
 import math
 from pafta.dil import _m, _mf
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 
 def genislik_sinirlari(alt, ust, koordinat_buyuklugu=0.0):
@@ -1130,6 +1131,8 @@ def blok_olaylari(ref, geo, skipped=None):
             for cocuk in ref.virtual_entities(
                     skipped_entity_callback=lambda e, neden: olaylar.append((False, e, neden))):
                 olaylar.append((True, cocuk, None))
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - replay through ezdxf itself
             yield from ref.virtual_entities(skipped_entity_callback=skipped)
             return
