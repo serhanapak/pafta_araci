@@ -13,7 +13,12 @@ from pafta.yonetmelik import profil_al
 # 1.1: dikey_kume_denetimi, kesit_etiketi_denetimi, dikey_ortusme_denetimi; the wall-role
 # contact list of a beam end; ortusme_grubu on vertical elements (docs/rapor_semasi_1.1.json).
 # 1.2: belirsiz_envanter and belirsiz_ozet (pafta/belirsiz_envanter.py); additive only.
-RAPOR_SEMA_SURUMU = "1.4"
+# 2.0: the only change is inside the experimental label-proximity diagnostic of a beam candidate
+# (kiris_adaylari[].kanitlar.kaynak_etiket.ikinci_asama.yakinlik_diagnostigi[]): the per-entry
+# list diger_degerlendirilen_adaylar is replaced by diger_degerlendirilen_aday_sayisi and the
+# label key etiket_sira_no; the list's members are rebuilt exactly by grouping the entries of all
+# candidates by etiket_sira_no (docs/rapor_semasi_2.0.json). A removed field, hence MAJOR.
+RAPOR_SEMA_SURUMU = "2.0"
 
 
 @dataclass

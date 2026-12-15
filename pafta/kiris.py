@@ -987,6 +987,10 @@ def _ikinci_asama_etiket_kaniti(candidates, labels, frames, label_edges, region,
                     "esik_uygulandi": False,
                     "yorum": _m("Yalnız inceleme metriği; etiket eşleşmesi veya fiziksel kiriş kanıtı değildir."),
                     "etiket_kaynak_handle": label["kaynak_handle"],
+                    # The label's position in this analysis's label list: entries of different
+                    # candidates with the same number concern the same label (a source handle
+                    # alone may repeat when a block holding the label is placed more than once).
+                    "etiket_sira_no": li,
                     "etiket": label["etiket"],
                     "kaynak_line_handlelari": list(candidate.get("kaynak_handle", [])),
                     "metin_ankraji_wcs": list(point),
@@ -1089,15 +1093,14 @@ def _ikinci_asama_etiket_kaniti(candidates, labels, frames, label_edges, region,
                  for other_ci, _ in overlapping if other_ci != ci]
                 if len(overlapping) > 1 else []
             )
-            item["diger_degerlendirilen_adaylar"] = [
-                {
-                    "kaynak_line_handlelari": list(candidates[other_ci].get("kaynak_handle", [])),
-                    "koridora_en_kisa_bosluk_ham": other_item["koridora_en_kisa_bosluk_ham"],
-                    "bosluk_yukseklige_orani": other_item["bosluk_yukseklige_orani"],
-                    "govde_zarfi_kesisiyor": other_item["koridora_en_kisa_bosluk_ham"] == 0,
-                }
-                for other_ci, other_item in entries if other_ci != ci
-            ]
+            # Report schema 2.0: the other candidates measured against the same label are not
+            # repeated inside every entry (n entries of one label carried n - 1 copies each,
+            # n^2 in all: 54 MB of a single-plan report). Each of them is already reported in
+            # its own candidate's list with the same gap and ratio; the entries of one label
+            # share ``etiket_sira_no``, so grouping by it gives back the former list's members
+            # exactly (gap 0 = the body envelope overlaps the strip), in report order (the former
+            # list followed the engine's internal candidate order, which the report does not show).
+            item["diger_degerlendirilen_aday_sayisi"] = len(entries) - 1
 
 
 class _WcsKaynakCozucu:
