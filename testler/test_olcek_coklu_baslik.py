@@ -129,3 +129,73 @@ def test_olcek_beyani_tekrarlanan_olcek_ciftini_bir_kez_yazar():
              ("ZEMİN KAT KOLON APLİKASYON PLANI (1/50, 1/25)", (25, 50)),
              ("KESİT Ö:1/20 - 1/50", (20, 50)))
     assert _olcek_beyani_metni(beyan) == "1/25-1/50, 1/20-1/50"
+
+
+def _iki_plan(baslik_1, baslik_2):
+    """Two cm plans far apart, each with its own title inside its own cluster."""
+    import random
+    from tools import region_audit as ra
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    kutu_1, nokta_1 = ra._plan(msp, random.Random(2), 0.0, 0.0, 1.0, baslik=baslik_1, kirisler_iki_yonde=True)
+    kutu_2, nokta_2 = ra._plan(msp, random.Random(3), kutu_1[2] + 4000.0, 0.0, 1.0, baslik=baslik_2,
+                               kirisler_iki_yonde=True)
+    return doc, (kutu_1, nokta_1), (kutu_2, nokta_2)
+
+
+def _kume_onerileri(doc, noktalar):
+    from pafta.cizim_kume import cizim_kumelerini_bul
+    from pafta.etiket_olcek import kume_olcek_onerileri
+    sonuc = cizim_kumelerini_bul(doc)
+    (no,) = {sonuc.kume_no(x, y) for x, y in noktalar}
+    return {k.no: (k, o) for k, o in kume_olcek_onerileri(doc, sonuc)}, no
+
+
+def test_kume_kendi_iki_olcekli_basligiyla_durur_oteki_kume_degismez():
+    """Proposal A at cluster level (option a): the title linked to a cluster by the existing
+    title-to-cluster rule stops that cluster's scale; the other cluster keeps its own."""
+    iki = "ZEMIN KAT KOLON APLIKASYON PLANI (1/50, 1/25)"
+    doc, (_k1, n1), (_k2, n2) = _iki_plan(iki, "1. KAT KALIP PLANI O:1/50")
+    oneriler, no_1 = _kume_onerileri(doc, n1)
+    _, no_2 = _kume_onerileri(doc, n2)
+    assert no_1 != no_2
+    kume_1, oneri_1 = oneriler[no_1]
+    assert iki in [m for m, _t in kume_1.basliklar]
+    assert oneri_1.durum == "CELISKILI" and oneri_1.neden == "COKLU_OLCEK_BASLIGI"
+    assert oneri_1.cm_per_birim is None and oneri_1.beyan == ((iki, (25, 50)),)
+    assert oneri_1.rakip and oneri_1.rakip[0][1] == 1.0 and oneri_1.eslesme_adedi == len(n1)
+    _kume_2, oneri_2 = oneriler[no_2]
+    assert oneri_2.durum == "ONERI" and oneri_2.cm_per_birim == 1.0 and oneri_2.neden is None
+
+
+def test_tek_olcekli_kume_basliklari_kume_onerilerini_degistirmez():
+    doc, (_k1, n1), (_k2, n2) = _iki_plan("ZEMIN KAT KALIP PLANI O:1/50", "1. KAT KALIP PLANI O:1/50")
+    oneriler, no_1 = _kume_onerileri(doc, n1)
+    _, no_2 = _kume_onerileri(doc, n2)
+    for no in (no_1, no_2):
+        _kume, oneri = oneriler[no]
+        assert oneri.durum == "ONERI" and oneri.cm_per_birim == 1.0 and oneri.neden is None
+
+
+def test_kume_disindaki_iki_olcekli_baslik_kumeyi_durdurmaz():
+    """A two-scale title that the existing link does not give to a plan's cluster (placed far
+    from every drawing, it is ink of its own cluster) stops the whole-sheet suggestion
+    (proposal A) but neither plan cluster: option (a) adds no distance rule."""
+    from pafta.cizim_kume import cizim_kumelerini_bul
+    doc, (k1, n1), (_k2, n2) = _iki_plan("ZEMIN KAT KALIP PLANI O:1/50", "1. KAT KALIP PLANI O:1/50")
+    iki = "BODRUM KAT KOLON APLIKASYON PLANI (1/50, 1/25)"
+    doc.modelspace().add_text(iki, dxfattribs={"insert": (k1[0], k1[1] - 6000.0), "height": 24, "layer": "BASLIK"})
+    assert coklu_olcek_basliklari(doc.modelspace()) == [(iki, (25, 50))]
+    oneriler, no_1 = _kume_onerileri(doc, n1)
+    _, no_2 = _kume_onerileri(doc, n2)
+    sonuc = cizim_kumelerini_bul(doc)
+    for no in (no_1, no_2):
+        (kume,) = [k for k in sonuc.kumeler if k.no == no]
+        assert iki not in [m for m, _t in kume.basliklar]
+        assert oneriler[no][1].durum == "ONERI" and oneriler[no][1].cm_per_birim == 1.0
+
+
+def test_coklu_olcek_beyani_sirayi_ve_sayfa_olceklerini_korur():
+    from pafta.etiket_olcek import _coklu_olcek_beyani
+    metinler = ["KESIT O:1/20 - 1/50", "KALIP PLANI 1/50", "PLAN 1/50, 1/500", "PLAN (1/50, 1/25, 1/50)"]
+    assert _coklu_olcek_beyani(metinler) == [("KESIT O:1/20 - 1/50", (20, 50)), ("PLAN (1/50, 1/25, 1/50)", (25, 50))]

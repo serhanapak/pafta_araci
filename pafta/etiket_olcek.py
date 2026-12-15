@@ -408,9 +408,14 @@ def coklu_olcek_basliklari(msp) -> list[tuple[str, tuple[int, ...]]]:
     used to withhold a suggestion; no scale is read from a title.
     """
     from pafta.plan_bolge import _basliklar
+    return _coklu_olcek_beyani(metin for _x, _y, _h, metin, _tur in _basliklar(msp))
+
+
+def _coklu_olcek_beyani(metinler) -> list[tuple[str, tuple[int, ...]]]:
+    """(title, denominators) for each title text that states two or more page scales, in order."""
     sayfa = set(_SAYFA_OLCEKLERI) - {1}
     sonuc = []
-    for _x, _y, _h, metin, _tur in _basliklar(msp):
+    for metin in metinler:
         paydalar = sorted({int(p) for p in _OLCEK_YAZISI.findall(metin)} & sayfa)
         if len(paydalar) >= 2:
             sonuc.append((metin, tuple(paydalar)))
@@ -992,6 +997,21 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
             oneri = EtiketOlcekOnerisi("YETERSIZ", eslesme_adedi=oneri.eslesme_adedi)
         oneri = _dusey_gorunus_disinda_dogrula(oneri, bolgeler, etiketler[kume.no], kapali.get(kume.no, []),
                                                lambda no=kume.no: cizgiler(no))
+        # The whole-sheet rule (coklu_olcek_basliklari) for this cluster's own titles, through
+        # the existing title-to-cluster link (CizimKumesi.basliklar): no new distance or
+        # threshold. A title outside every cluster cell is not this cluster's and does not
+        # stop it (measured: P094/P103, title below the box).
+        if oneri.durum == "ONERI":
+            beyan = _coklu_olcek_beyani(metin for metin, _tur in kume.basliklar)
+            if beyan:
+                if izl is not None:
+                    izl.kaydet("kume", "coklu_olcek_basligi", "CELISKILI", geometri=kutu,
+                               neden="COKLU_OLCEK_BASLIGI", kosul="kumenin basliklari iki ayri olcek yazmiyor",
+                               olculen=[[m, list(p)] for m, p in beyan],
+                               ek={"kume": kume.no, "onerilen": oneri.cm_per_birim})
+                oneri = EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=oneri.eslesme_adedi,
+                                           rakip=((oneri.kolon_katmani, oneri.cm_per_birim, oneri.eslesme_adedi),),
+                                           neden="COKLU_OLCEK_BASLIGI", beyan=tuple(beyan))
         if izl is not None:
             izl.kaydet("kume", "olcek_onerisi", oneri.durum, geometri=kutu, neden=oneri.durum,
                        olculen=oneri.ozet(), ek={"kume": kume.no, "tur": kume.tur,
