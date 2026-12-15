@@ -1,4 +1,6 @@
-# SCA v0.2.2-beta.1 — tester guide / test rehberi
+# SCA v0.2.2-beta.3 — tester guide / test rehberi
+
+Step-by-step tester documents: [quick start](beta3/QUICK_START_GUIDE.md) · [kısa kılavuz](beta3/KISA_KULLANIM_KILAVUZU.md) · [evaluation form](beta3/TESTER_EVALUATION_FORM.md) · [değerlendirme formu](beta3/TESTER_DEGERLENDIRME_FORMU.md) · [SHA-256](beta3/SHA256_DOGRULAMA.md)
 
 [English](#english) · [Türkçe](#türkçe)
 
@@ -19,14 +21,19 @@ results must be checked against the drawing.
 
 | Platform | Package | Start |
 |---|---|---|
-| Windows 10/11 x64 | `SCA-v0.2.2-beta.1-win-x64.zip` | Extract all, open `SCA\SCA.exe`. Keep `_internal` next to it. |
-| macOS, Apple Silicon | `SCA-v0.2.2-beta.1-macos-arm64.zip` | Extract, open `Structural CAD Analyzer.app`. |
+| Windows 10 (1809+) / 11 x64 | `SCA-v0.2.2-beta.3-win-x64-setup.exe` | Run the setup program. It installs for your Windows user only (no administrator rights) into `%LOCALAPPDATA%\Programs\SCA`. Start from Start → **SCA · Structural CAD Analyzer**. |
+| macOS, Apple Silicon | macOS zip, only if the release page offers one | Extract, open `Structural CAD Analyzer.app`. |
 
-Python and .NET are not required. Check the SHA-256 of the file you downloaded
-against the `.sha256` file on the release page:
+Python and .NET are not required. An update installs over the previous Beta 3
+installation; settings are kept. To remove SCA: Settings → Apps →
+**SCA · Structural CAD Analyzer 0.2.2-beta.3** → Uninstall. The uninstaller
+asks whether to delete your settings, check marks and logs; the default is No.
 
-- Windows (PowerShell): `Get-FileHash .\SCA-v0.2.2-beta.1-win-x64.zip -Algorithm SHA256`
-- macOS: `shasum -a 256 SCA-v0.2.2-beta.1-macos-arm64.zip`
+Check the SHA-256 of the file you downloaded against `SHA256SUMS.txt` (or the
+`.sha256` file) on the release page ([how](beta3/SHA256_DOGRULAMA.md)):
+
+- Windows (PowerShell): `Get-FileHash .\SCA-v0.2.2-beta.3-win-x64-setup.exe -Algorithm SHA256`
+- macOS: `shasum -a 256 -c SHA256SUMS.txt` in the download folder
 
 **Signing status.** The Windows program has no Authenticode signature and the
 macOS app is not signed with a Developer ID and not notarized by Apple (it has
@@ -38,10 +45,10 @@ SCA from source instead ([installation](kurulum.md)).
 
 ### 2. First run
 
-1. Download `demo_TR.dxf` from the release page (a generated plan, no real project data).
-2. Open it with **File → Open DXF / DWG…**, then start the analysis.
-3. Expected: 18 columns, 2 wall candidates, 31 beams.
-4. `demo_IT.dxf`, `demo_ES.dxf` and `demo_SV.dxf` use the experimental EN 1998-1 profile.
+1. The setup program installs generated sample plans (no real project data): Start → SCA → **Sample plans** (`%LOCALAPPDATA%\Programs\SCA\demo`).
+2. Open `demo_TR.dxf` with **File → Open DXF / DWG…**, then click **Whole drawing = one plan**.
+3. Expected: 18 columns, 2 wall candidates, 31 reliable beams, 0 uncertain.
+4. **European plans, including `demo_IT.dxf`, `demo_ES.dxf` and `demo_SV.dxf`:** before analysing, choose **Analysis → Design code → EN 1998-1:2004 (Eurocode 8, experimental)**. With the default TBDY 2018 their beams are not paired.
 
 ### 3. With your own drawings
 
@@ -127,14 +134,20 @@ bir beta sürümdür: sonuçlar çizimle karşılaştırılmalıdır.
 
 | Platform | Paket | Açılış |
 |---|---|---|
-| Windows 10/11 x64 | `SCA-v0.2.2-beta.1-win-x64.zip` | Tümünü ayıklayın, `SCA\SCA.exe` açın. `_internal` klasörü yanında kalmalı. |
-| macOS, Apple Silicon | `SCA-v0.2.2-beta.1-macos-arm64.zip` | Ayıklayın, `Structural CAD Analyzer.app` açın. |
+| Windows 10 (1809+) / 11 x64 | `SCA-v0.2.2-beta.3-win-x64-setup.exe` | Kurulum programını çalıştırın. Yalnız sizin Windows kullanıcınız için (yönetici izni olmadan) `%LOCALAPPDATA%\Programs\SCA` klasörüne kurar. Başlat → **SCA · Structural CAD Analyzer** ile açın. |
+| macOS, Apple Silicon | Yalnız yayın sayfasında varsa macOS zip | Ayıklayın, `Structural CAD Analyzer.app` açın. |
 
-Python ve .NET gerekmez. İndirdiğiniz dosyanın SHA-256 değerini yayın
-sayfasındaki `.sha256` dosyasıyla karşılaştırın:
+Python ve .NET gerekmez. Güncelleme önceki Beta 3 kurulumunun üzerine kurulur;
+ayarlar korunur. Kaldırmak için: Ayarlar → Uygulamalar →
+**SCA · Structural CAD Analyzer 0.2.2-beta.3** → Kaldır. Kaldırma programı
+ayarlarınızın, kontrol işaretlerinizin ve günlüklerin silinip silinmeyeceğini
+sorar; varsayılan yanıt Hayır'dır.
 
-- Windows (PowerShell): `Get-FileHash .\SCA-v0.2.2-beta.1-win-x64.zip -Algorithm SHA256`
-- macOS: `shasum -a 256 SCA-v0.2.2-beta.1-macos-arm64.zip`
+İndirdiğiniz dosyanın SHA-256 değerini yayın sayfasındaki `SHA256SUMS.txt`
+(ya da `.sha256`) dosyasıyla karşılaştırın ([nasıl](beta3/SHA256_DOGRULAMA.md)):
+
+- Windows (PowerShell): `Get-FileHash .\SCA-v0.2.2-beta.3-win-x64-setup.exe -Algorithm SHA256`
+- macOS: indirme klasöründe `shasum -a 256 -c SHA256SUMS.txt`
 
 **İmza durumu.** Windows programında Authenticode imzası yoktur. macOS
 uygulaması Developer ID ile imzalanmamış ve Apple tarafından notarize
@@ -146,10 +159,10 @@ yazılıma izin vermiyorsa SCA'yı kaynak koddan çalıştırın ([kurulum](kuru
 
 ### 2. İlk deneme
 
-1. Yayın sayfasından `demo_TR.dxf` dosyasını indirin (üretilmiş plan; gerçek proje verisi içermez).
-2. **Dosya** menüsündeki açma komutuyla açın ve analizi başlatın.
-3. Beklenen: 18 kolon, 2 perde adayı, 31 kiriş.
-4. `demo_IT.dxf`, `demo_ES.dxf` ve `demo_SV.dxf` deneysel EN 1998-1 profiliyle denenir.
+1. Kurulum programı üretilmiş örnek planları kurar (gerçek proje verisi içermez): Başlat → SCA → **Örnek paftalar** (`%LOCALAPPDATA%\Programs\SCA\demo`).
+2. `demo_TR.dxf` dosyasını **Dosya → DXF / DWG aç…** ile açın, sonra **Tüm çizim = tek plan** düğmesine basın.
+3. Beklenen: 18 kolon, 2 perde adayı, 31 güvenilir kiriş, 0 belirsiz.
+4. **Avrupa planları (`demo_IT.dxf`, `demo_ES.dxf`, `demo_SV.dxf` dahil):** analizden önce **Analiz → Yönetmelik → EN 1998-1:2004 (Eurocode 8, deneysel)** seçin. Varsayılan TBDY 2018 ile bu planların kirişleri eşleştirilmez.
 
 ### 3. Kendi paftanızla
 
