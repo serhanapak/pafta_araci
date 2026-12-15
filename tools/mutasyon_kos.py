@@ -570,6 +570,8 @@ M = [
     ("Q10", "pafta/kiris_ag.py", "                if _nokta_seg(t[0], t[1], s) <= tol or _nokta_seg(t[2], t[3], s) <= tol:",
      "                if _nokta_seg(t[0], t[1], s) <= tol and _nokta_seg(t[2], t[3], s) <= tol:",
      "network grows only through beams with both ends on it", AG_TEST, False),
+    ("Q11", "pafta/kiris_ag.py", "    if len(xs) >= 3 and all(map(math.isfinite, xs + ys)):", "    if False:",
+     "column contour ignored, centre square only", AG_TEST, False),
 ]
 
 

@@ -15,6 +15,16 @@ import math
 
 
 def _kutu(e, pay):
+    # The element's own contour where the engine kept it: an L- or T-shaped column
+    # (no short/long side) or a long wall is not a square around its centre.
+    kontur = e.get("source_contour_wcs_raw") or ()
+    try:
+        xs = [float(p[0]) for p in kontur]
+        ys = [float(p[1]) for p in kontur]
+    except (TypeError, ValueError, IndexError):
+        xs = ys = []
+    if len(xs) >= 3 and all(map(math.isfinite, xs + ys)):
+        return (min(xs) - pay, min(ys) - pay, max(xs) + pay, max(ys) + pay)
     m = e.get("merkez")
     if not m or len(m) < 2:
         return None

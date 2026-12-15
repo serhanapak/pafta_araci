@@ -43,6 +43,18 @@ def test_no_network_without_vertical_elements():
     assert kolon_kiris_agi([_kiris(0, 0, 500, 0)], KOLONLAR, 0) is None
 
 
+def test_an_l_shaped_column_without_side_lengths_uses_its_contour():
+    # Beam ends at the far arm of L-shaped columns, 120 units from their centres.
+    def l_kolon(x, y):
+        return {"merkez": [x, y], "kisa_kenar": None, "uzun_kenar": None,
+                "source_contour_wcs_raw": [[x - 15, y - 15], [x + 15, y - 15], [x + 15, y + 135],
+                                           [x - 15, y + 135]]}
+    dikey = [l_kolon(0, 0), l_kolon(500, 0), l_kolon(0, 600)]
+    assert kolon_kiris_agi([_kiris(0, 120, 500, 120)], dikey, 40) == {0}
+    del dikey[0]["source_contour_wcs_raw"], dikey[1]["source_contour_wcs_raw"]
+    assert kolon_kiris_agi([_kiris(0, 120, 500, 120)], dikey, 40) is None
+
+
 def test_supported_ends():
     adaylar = [_kiris(0, 0, 500, 0), _kiris(250, 0, 250, 300), _kiris(0, 0, 0, 500), _kiris(250, 300, 260, 900)]
     destek = desteklenen_uc_sayilari(adaylar, KOLONLAR, 80, dayanak={0})
