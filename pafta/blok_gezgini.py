@@ -375,8 +375,11 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
     except _KRITIK_HATALAR:
         raise
     except Exception as hata:  # noqa: BLE001 - reported with the reference's identity
+        # Bind the type name now: ``hata`` is unbound once the except block
+        # ends, and the trace callback must not depend on when it is called.
+        hata_turu = type(hata).__name__
         yield atla("donusum_desteklenmiyor", lambda: {"kosul": "hucre matrisleri hesaplanabilir",
-                                                       "ek": {"blok": ad, "hata": type(hata).__name__}})
+                                                       "ek": {"blok": ad, "hata": hata_turu}})
         return
     if hucreler is None:
         yield atla("minsert_izgarasi_cok_buyuk", lambda: {
