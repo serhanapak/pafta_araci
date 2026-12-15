@@ -92,3 +92,67 @@ def test_analiz_bellek_hatasini_raporsuz_yutmaz(tmp_path, monkeypatch):
     monkeypatch.setattr(kiris, "dusey_gorunus_bolgeleri", patla)
     with pytest.raises(MemoryError):
         KatPaftasi(kaynak, birim_zorla="mm", analiz_bolgesi=(0, 0, 200, 200)).temizle(tmp_path / "c.dxf")
+
+
+def test_kalici_sonuc_hatali_uretimi_saklamaz_ve_her_analizde_bildirir():
+    """A read-only document keeps whole-sheet results between analyses
+    (pafta.onbellek.belge_kalici_sonuc). A result built while an optional
+    step failed must not be kept: the next analysis would reuse it without
+    the error and its report would look normal."""
+    from pafta.onbellek import belge_kalici_sonuc, salt_okunur_isaretle
+
+    doc = ezdxf.new()
+    salt_okunur_isaretle(doc)
+    cagri = []
+
+    def uret(_belge):
+        cagri.append(1)
+        yutulan_hata("deneme.adim", RuntimeError("ozel"))
+        return [1]
+
+    for _ in range(2):
+        kayit = []
+        with yutulan_hata_toplayici(kayit):
+            assert belge_kalici_sonuc(doc, "deneme.hatali", uret) == [1]
+        assert kayit == [("deneme.adim", "RuntimeError")]
+    assert len(cagri) == 2
+
+
+def test_kalici_sonuc_hatasiz_uretimi_saklar_ve_kopyasini_verir():
+    from pafta.onbellek import belge_kalici_sonuc, salt_okunur_isaretle
+
+    doc = ezdxf.new()
+    salt_okunur_isaretle(doc)
+    cagri = []
+
+    def uret(_belge):
+        cagri.append(1)
+        return [[1, 2]]
+
+    kayit = []
+    with yutulan_hata_toplayici(kayit):
+        a = belge_kalici_sonuc(doc, "deneme.temiz", uret)
+        b = belge_kalici_sonuc(doc, "deneme.temiz", uret)
+    assert a == b == [[1, 2]] and a is not b and len(cagri) == 1 and kayit == []
+
+
+def test_dusey_gorunus_ic_adim_hatasi_salt_okunur_belgede_her_analizde_gorunur(monkeypatch):
+    """The known example: the vertical-view boxes of a read-only source are
+    cached; an error inside their search must reach every analysis."""
+    from pafta.onbellek import salt_okunur_isaretle
+
+    def ic_adim_hatali(_belge):
+        try:
+            raise ValueError("bozuk başlık")
+        except Exception as hata:  # noqa: BLE001 - mirrors an inner optional step
+            yutulan_hata("cizim_baglam.dusey_gorunus_bolgeleri", hata)
+        return []
+
+    monkeypatch.setattr(kiris, "dusey_gorunus_bolgeleri", ic_adim_hatali)
+    doc = ezdxf.new()
+    salt_okunur_isaretle(doc)
+    for _ in range(2):
+        kayit = []
+        with yutulan_hata_toplayici(kayit):
+            assert kiris._dusey_gorunus_bolgelerini_topla(doc.modelspace(), None) == []
+        assert kayit == [("cizim_baglam.dusey_gorunus_bolgeleri", "ValueError")]

@@ -60,6 +60,17 @@ def yutulan_hata_toplayici(liste: list):
         _YUTULAN_HATALAR.reset(token)
 
 
+def yutulan_hatalari_aktar(kayitlar) -> None:
+    """Forward ``(step, type)`` records gathered by a nested collector to the active one."""
+    liste = _YUTULAN_HATALAR.get()
+    if liste is None:
+        return
+    for kayit in kayitlar:
+        kayit = (str(kayit[0]), str(kayit[1]))
+        if kayit not in liste:
+            liste.append(kayit)
+
+
 class _Kod:
     """(code, category, message): the message is translated when read.
 
