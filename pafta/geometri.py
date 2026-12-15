@@ -690,6 +690,164 @@ def ortogonal_poligon_ozellikleri(noktalar, kapali=True, *, yerel_olcek=True):
 
 
 
+# A closed outline drawn by hand is orthogonal up to a slip of the pointer (in the measured
+# sheets: a corner 1 mm off on a 15-30 cm arm, at most 0.5 % of the thickness scale below).
+# The exact tests above reject such an outline; ``ortogonal_kollar`` measures it and carries
+# the slip into the result as the deviation of the measured arms. A vertex may move onto its
+# shared edge line by this share of the outline's thickness scale (2 x area / perimeter:
+# between half the thickness and the thickness of a strip, half the side of a square). The
+# allowance is relative to the outline itself, so it does not depend on the drawing unit.
+KOL_SAPMA_PAYI = 0.01
+_KOL_EN_COK_KOSE = 64
+
+
+def ortogonal_kollar(noktalar, sapma_payi=KOL_SAPMA_PAYI):
+    """Arms of a closed straight outline that is orthogonal within a stated deviation.
+
+    An arm is a maximal axis-parallel rectangle inside the outline, in the outline's own
+    frame: a rectangle has one, an L or a T two, a U three, a wall with end thickenings its
+    full-length web and the two ends. Arms overlap where they meet, as the plan length of a
+    wall arm is measured to the outer face of the corner.
+
+    Returns a dict in raw units, the most slender arm first:
+
+    * ``kollar``: ``((kalinlik, uzunluk), ...)``;
+    * ``kutular``: the same arms as ``(x0, y0, x1, y1)`` in the outline's frame;
+    * ``sapma``: the largest distance a vertex was moved onto its edge line. Every arm
+      dimension is the difference of two such lines, so it is certain to within twice that;
+    * ``alan``: area of the measured outline; ``kutu``: its (short, long) extent.
+
+    None when the outline is not a simple polygon, has more than 64 corners, or an edge is
+    farther from axis-parallel than the allowance. Nothing is approximated by a bounding box
+    and no element class is assigned here.
+    """
+    try:
+        ham = [(float(point[0]), float(point[1])) for point in noktalar]
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    if not all(math.isfinite(value) for point in ham for value in point):
+        return None
+    noktalar = []
+    for point in ham:
+        if not noktalar or point != noktalar[-1]:
+            noktalar.append(point)
+    if len(noktalar) > 1 and noktalar[0] == noktalar[-1]:
+        noktalar.pop()
+    adet = len(noktalar)
+    if adet < 4 or adet > _KOL_EN_COK_KOSE:
+        return None
+    ox, oy = noktalar[0]
+    goreli = [(x - ox, y - oy) for x, y in noktalar]
+    cevre = alan2 = c4 = s4 = 0.0
+    for i, (x0, y0) in enumerate(goreli):
+        x1, y1 = goreli[(i + 1) % adet]
+        boy = math.hypot(x1 - x0, y1 - y0)
+        cevre += boy
+        alan2 += x0 * y1 - x1 * y0
+        # Edge directions modulo a quarter turn, weighted by length: the frame does not
+        # depend on the first vertex, the winding or one short edge.
+        aci = 4.0 * math.atan2(y1 - y0, x1 - x0)
+        c4 += boy * math.cos(aci)
+        s4 += boy * math.sin(aci)
+    if not (cevre > 0.0 and abs(alan2) > 0.0 and math.hypot(c4, s4) > 0.0):
+        return None
+    pay = sapma_payi * abs(alan2) / cevre
+    donus = math.atan2(s4, c4) / 4.0
+    c, s = math.cos(donus), math.sin(donus)
+    yerel = [(x * c + y * s, -x * s + y * c) for x, y in goreli]
+
+    def yapistir(eksen):
+        """Coordinates of one axis moved onto shared lines: values within ``pay`` of the
+        next one are one line, at the middle of their range (the smallest largest move)."""
+        sira = sorted(range(adet), key=lambda i: yerel[i][eksen])
+        sonuc, kume = [0.0] * adet, [sira[0]]
+        for i in sira[1:] + [None]:
+            if i is not None and yerel[i][eksen] - yerel[kume[-1]][eksen] <= pay:
+                kume.append(i)
+                continue
+            alt, ust = yerel[kume[0]][eksen], yerel[kume[-1]][eksen]
+            if ust - alt > 2.0 * pay:
+                return None           # a chain of small steps: a slope, not a slip
+            for j in kume:
+                sonuc[j] = (alt + ust) / 2.0
+            kume = [i]
+        return sonuc
+
+    xs_, ys_ = yapistir(0), yapistir(1)
+    if xs_ is None or ys_ is None:
+        return None
+    sapma = max(max(abs(xs_[i] - yerel[i][0]), abs(ys_[i] - yerel[i][1])) for i in range(adet))
+    kose = []
+    for point in zip(xs_, ys_):
+        if not kose or point != kose[-1]:
+            kose.append(point)
+    if len(kose) > 1 and kose[0] == kose[-1]:
+        kose.pop()
+    if len(kose) < 4:
+        return None
+    kenarlar = list(zip(kose, kose[1:] + kose[:1]))
+    if any(a[0] != b[0] and a[1] != b[1] for a, b in kenarlar):
+        return None                   # an edge that is neither horizontal nor vertical
+    if basit_poligon_ozellikleri(kose) is None:
+        return None
+    xs, ys = sorted({p[0] for p in kose}), sorted({p[1] for p in kose})
+    nx, ny = len(xs) - 1, len(ys) - 1
+    if nx < 1 or ny < 1:
+        return None
+    dikey = [(a[0], min(a[1], b[1]), max(a[1], b[1])) for a, b in kenarlar if a[0] == b[0]]
+    # Cells of the grid of edge lines that lie inside (even-odd, exact for axis-parallel
+    # edges), as a summed table: any block of cells is tested with four look-ups.
+    toplam = [[0] * (ny + 1) for _ in range(nx + 1)]
+    alan = 0.0
+    for i in range(nx):
+        cx = (xs[i] + xs[i + 1]) / 2.0
+        for j in range(ny):
+            cy = (ys[j] + ys[j + 1]) / 2.0
+            ic = sum(1 for x, y0, y1 in dikey if x > cx and y0 < cy < y1) % 2
+            if ic:
+                alan += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j])
+            toplam[i + 1][j + 1] = ic + toplam[i][j + 1] + toplam[i + 1][j] - toplam[i][j]
+
+    def dolu(i0, i1, j0, j1):
+        return (toplam[i1 + 1][j1 + 1] - toplam[i0][j1 + 1] - toplam[i1 + 1][j0] + toplam[i0][j0]
+                == (i1 - i0 + 1) * (j1 - j0 + 1))
+
+    kollar = []
+    for i0 in range(nx):
+        for i1 in range(i0, nx):
+            for j0 in range(ny):
+                if not dolu(i0, i1, j0, j0):
+                    continue
+                for j1 in range(j0, ny):
+                    if not dolu(i0, i1, j0, j1):
+                        break
+                    if ((i0 > 0 and dolu(i0 - 1, i0 - 1, j0, j1)) or (i1 < nx - 1 and dolu(i1 + 1, i1 + 1, j0, j1))
+                            or (j0 > 0 and dolu(i0, i1, j0 - 1, j0 - 1))
+                            or (j1 < ny - 1 and dolu(i0, i1, j1 + 1, j1 + 1))):
+                        continue
+                    en, boy = xs[i1 + 1] - xs[i0], ys[j1 + 1] - ys[j0]
+                    kollar.append(((min(en, boy), max(en, boy)), (xs[i0], ys[j0], xs[i1 + 1], ys[j1 + 1])))
+    if not kollar:
+        return None
+    kollar.sort(key=lambda kol: (-(kol[0][1] / kol[0][0]), kol))
+    en, boy = xs[-1] - xs[0], ys[-1] - ys[0]
+    return {"kollar": tuple(kol[0] for kol in kollar), "kutular": tuple(kol[1] for kol in kollar),
+            "sapma": sapma, "alan": alan, "kutu": (min(en, boy), max(en, boy))}
+
+
+def kutularin_birlesim_alani(kutular):
+    """Area covered by axis-parallel boxes ``(x0, y0, x1, y1)``, overlaps counted once."""
+    kutular = [k for k in kutular if k[2] > k[0] and k[3] > k[1]]
+    xs = sorted({v for k in kutular for v in (k[0], k[2])})
+    ys = sorted({v for k in kutular for v in (k[1], k[3])})
+    alan = 0.0
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            if any(k[0] <= xs[i] and xs[i + 1] <= k[2] and k[1] <= ys[j] and ys[j + 1] <= k[3] for k in kutular):
+                alan += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j])
+    return alan
+
+
 def dikdortgen_koselerini_normalize_et(polyline):
     """Gereksiz doğrusal köşeleri ayıklayıp doğrulanmış dört köşeyi döndür.
 
