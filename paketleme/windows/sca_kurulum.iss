@@ -51,8 +51,9 @@ VersionInfoDescription=SCA · Structural CAD Analyzer {#GorunenSurum} setup
 DefaultDirName={autopf}\SCA
 DefaultGroupName=SCA
 DisableProgramGroupPage=yes
+; Per-user only: no administrator rights, and the user-data paths removed on request
+; ({localappdata}, {userappdata}, HKCU) are always the installing user's own.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -90,7 +91,7 @@ en.DegerlendirmeFormu=Tester evaluation form
 en.KilavuzuAc=Open the quick start guide
 en.KilavuzDosyasi=QUICK_START_GUIDE.html
 en.FormDosyasi=TESTER_EVALUATION_FORM.html
-en.VeriSilSoru=Also remove the SCA settings, the recent files list, calibrations and log files of this Windows user?%n%nChoose No to keep them for a later installation.
+en.VeriSilSoru=Also remove the SCA settings, the recent files list, the Check column marks (✓/✗), calibrations and log files of this Windows user?%n%nChoose No to keep them for a later installation.
 tr.UygulamaAciklamasi=Betonarme kalıp planını (DXF/DWG) okur; kolon, perde ve kirişleri kontrol için listeler
 tr.OrnekPaftalar=Örnek paftalar
 tr.KisaKilavuz=Kısa kullanım kılavuzu
@@ -98,7 +99,7 @@ tr.DegerlendirmeFormu=Test değerlendirme formu
 tr.KilavuzuAc=Kısa kullanım kılavuzunu aç
 tr.KilavuzDosyasi=KISA_KULLANIM_KILAVUZU.html
 tr.FormDosyasi=TESTER_DEGERLENDIRME_FORMU.html
-tr.VeriSilSoru=Bu Windows kullanıcısına ait SCA ayarları, son açılan dosyalar listesi, kalibrasyonlar ve günlük dosyaları da silinsin mi?%n%nDaha sonraki bir kurulum için saklamak isterseniz Hayır'ı seçin.
+tr.VeriSilSoru=Bu Windows kullanıcısına ait SCA ayarları, son açılan dosyalar listesi, Kontrol sütunundaki işaretler (✓/✗), kalibrasyonlar ve günlük dosyaları da silinsin mi?%n%nDaha sonraki bir kurulum için saklamak isterseniz Hayır'ı seçin.
 de.UygulamaAciklamasi=Liest einen Stahlbeton-Schalplan (DXF/DWG) und listet Stützen, Wände und Balken zur Prüfung auf
 de.OrnekPaftalar=Beispielpläne
 de.KisaKilavuz=Kurzanleitung
@@ -106,7 +107,7 @@ de.DegerlendirmeFormu=Bewertungsbogen für Tester
 de.KilavuzuAc=Kurzanleitung öffnen
 de.KilavuzDosyasi=QUICK_START_GUIDE.html
 de.FormDosyasi=TESTER_EVALUATION_FORM.html
-de.VeriSilSoru=Auch die SCA-Einstellungen, die Liste der zuletzt geöffneten Dateien, die Kalibrierungen und die Protokolldateien dieses Windows-Benutzers entfernen?%n%nWählen Sie „Nein“, um sie für eine spätere Installation zu behalten.
+de.VeriSilSoru=Auch die SCA-Einstellungen, die Liste der zuletzt geöffneten Dateien, die Markierungen der Spalte „Prüfung“ (✓/✗), die Kalibrierungen und die Protokolldateien dieses Windows-Benutzers entfernen?%n%nWählen Sie „Nein“, um sie für eine spätere Installation zu behalten.
 fr.UygulamaAciklamasi=Lit un plan de coffrage en béton armé (DXF/DWG) et liste les poteaux, voiles et poutres à vérifier
 fr.OrnekPaftalar=Plans d'exemple
 fr.KisaKilavuz=Guide de démarrage rapide
@@ -114,7 +115,7 @@ fr.DegerlendirmeFormu=Formulaire d'évaluation du testeur
 fr.KilavuzuAc=Ouvrir le guide de démarrage rapide
 fr.KilavuzDosyasi=QUICK_START_GUIDE.html
 fr.FormDosyasi=TESTER_EVALUATION_FORM.html
-fr.VeriSilSoru=Supprimer aussi les paramètres de SCA, la liste des fichiers récents, les étalonnages et les fichiers journaux de cet utilisateur Windows ?%n%nChoisissez Non pour les conserver en vue d'une installation ultérieure.
+fr.VeriSilSoru=Supprimer aussi les paramètres de SCA, la liste des fichiers récents, les marques de la colonne « Contrôle » (✓/✗), les étalonnages et les fichiers journaux de cet utilisateur Windows ?%n%nChoisissez Non pour les conserver en vue d'une installation ultérieure.
 it.UygulamaAciklamasi=Legge una carpenteria in cemento armato (DXF/DWG) ed elenca pilastri, pareti e travi da verificare
 it.OrnekPaftalar=Piante di esempio
 it.KisaKilavuz=Guida rapida
@@ -122,7 +123,7 @@ it.DegerlendirmeFormu=Modulo di valutazione del tester
 it.KilavuzuAc=Apri la guida rapida
 it.KilavuzDosyasi=QUICK_START_GUIDE.html
 it.FormDosyasi=TESTER_EVALUATION_FORM.html
-it.VeriSilSoru=Rimuovere anche le impostazioni di SCA, l'elenco dei file recenti, le calibrazioni e i file di registro di questo utente Windows?%n%nScegliere No per conservarli per un'installazione successiva.
+it.VeriSilSoru=Rimuovere anche le impostazioni di SCA, l'elenco dei file recenti, i segni della colonna «Controllo» (✓/✗), le calibrazioni e i file di registro di questo utente Windows?%n%nScegliere No per conservarli per un'installazione successiva.
 es.UygulamaAciklamasi=Lee un plano de encofrado de hormigón armado (DXF/DWG) y enumera pilares, muros y vigas para su revisión
 es.OrnekPaftalar=Planos de ejemplo
 es.KisaKilavuz=Guía de inicio rápido
@@ -130,7 +131,7 @@ es.DegerlendirmeFormu=Formulario de evaluación de la prueba
 es.KilavuzuAc=Abrir la guía de inicio rápido
 es.KilavuzDosyasi=QUICK_START_GUIDE.html
 es.FormDosyasi=TESTER_EVALUATION_FORM.html
-es.VeriSilSoru=¿Eliminar también la configuración de SCA, la lista de archivos recientes, las calibraciones y los archivos de registro de este usuario de Windows?%n%nElija No para conservarlos para una instalación posterior.
+es.VeriSilSoru=¿Eliminar también la configuración de SCA, la lista de archivos recientes, las marcas de la columna «Revisión» (✓/✗), las calibraciones y los archivos de registro de este usuario de Windows?%n%nElija No para conservarlos para una instalación posterior.
 sv.UygulamaAciklamasi=Läser en formritning i armerad betong (DXF/DWG) och listar pelare, väggar och balkar för kontroll
 sv.OrnekPaftalar=Exempelritningar
 sv.KisaKilavuz=Snabbstartsguide
@@ -138,7 +139,7 @@ sv.DegerlendirmeFormu=Utvärderingsformulär för testare
 sv.KilavuzuAc=Öppna snabbstartsguiden
 sv.KilavuzDosyasi=QUICK_START_GUIDE.html
 sv.FormDosyasi=TESTER_EVALUATION_FORM.html
-sv.VeriSilSoru=Ta även bort SCA:s inställningar, listan över senaste filer, kalibreringar och loggfiler för den här Windows-användaren?%n%nVälj Nej för att behålla dem till en senare installation.
+sv.VeriSilSoru=Ta även bort SCA:s inställningar, listan över senaste filer, markeringarna i kolumnen ”Kontroll” (✓/✗), kalibreringar och loggfiler för den här Windows-användaren?%n%nVälj Nej för att behålla dem till en senare installation.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -169,8 +170,9 @@ Filename: "{app}\SCA.exe"; Description: "{cm:LaunchProgram,SCA}"; WorkingDir: "{
 Filename: "{app}\belgeler\{cm:KilavuzDosyasi}"; Description: "{cm:KilavuzuAc}"; Flags: shellexec nowait postinstall skipifsilent unchecked
 
 [UninstallDelete]
-; Result folders written next to SCA.exe by the packaged field-test script.
-Type: filesandordirs; Name: "{app}\test-result-*"
+; Only files setup installed are removed. Result folders written next to SCA.exe by the
+; packaged field-test script (test-result-*) are the tester's evidence and are kept, so the
+; program folder stays when they exist.
 Type: dirifempty; Name: "{app}"
 
 [Code]

@@ -204,7 +204,11 @@ try {
     $r = Kaldir @() (Join-Path $Kanit 'kaldirma-1.log')
     $script:Olcumler.uninstall_1_seconds = $r.seconds
     Dogrula 'round 1: uninstaller exit code 0' ($r.code -eq 0) "exit $($r.code), $($r.seconds) s"
-    Dogrula 'round 1: program folder removed (also the field-test results)' (-not (Test-Path -LiteralPath $App))
+    # Field-test results are the tester's files: uninstall keeps them and removes everything it installed.
+    $kalan = @(Get-ChildItem -LiteralPath $App -Force -ErrorAction SilentlyContinue)
+    $sonuclar = @($kalan | Where-Object { $_.PSIsContainer -and $_.Name -like 'test-result-*' })
+    Dogrula 'round 1: uninstall removed the installed files and kept the field-test results' (($sonuclar.Count -ge 1) -and ($kalan.Count -eq $sonuclar.Count)) (($kalan | ForEach-Object Name) -join ', ')
+    Remove-Item -LiteralPath $App -Recurse -Force -ErrorAction SilentlyContinue
     Dogrula 'round 1: Apps entry removed' (-not (Test-Path -LiteralPath $KaldirmaAnahtari))
     Dogrula 'round 1: Start-menu folder removed' (-not (Test-Path -LiteralPath $BaslatKlasoru))
     Dogrula 'round 1: desktop shortcut removed' (-not (Test-Path -LiteralPath $Masaustu))
