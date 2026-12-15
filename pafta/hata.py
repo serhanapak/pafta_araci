@@ -1,4 +1,6 @@
 from collections import Counter
+import contextlib
+import contextvars
 from dataclasses import dataclass, field
 from enum import Enum
 import json
@@ -21,6 +23,41 @@ SIDDETLER = SIDDET
 
 class AnalizIptalEdildi(Exception):
     """Cooperative cancellation requested at a safe analysis-loop boundary."""
+
+
+# Errors a broad ``except Exception`` must never swallow: a cancelled
+# analysis must stop, and an out-of-memory step must not quietly yield a
+# partial (and therefore possibly wrong) engineering result.
+KRITIK_HATALAR = (AnalizIptalEdildi, MemoryError)
+
+_YUTULAN_HATALAR = contextvars.ContextVar("sca_yutulan_hatalar", default=None)
+
+
+def yutulan_hata(adim: str, hata: BaseException) -> None:
+    """Called from a broad handler of an optional analysis step.
+
+    Re-raises cancellation and ``MemoryError``; otherwise records the step
+    name and the exception TYPE (never its text: it may hold paths or project
+    data) so the report can say that the step was skipped. Outside an
+    analysis (no collector) the call only re-raises critical errors.
+    """
+    if isinstance(hata, KRITIK_HATALAR):
+        raise hata
+    liste = _YUTULAN_HATALAR.get()
+    if liste is not None:
+        kayit = (str(adim), type(hata).__name__)
+        if kayit not in liste:
+            liste.append(kayit)
+
+
+@contextlib.contextmanager
+def yutulan_hata_toplayici(liste: list):
+    """Collect :func:`yutulan_hata` records of the enclosed work into ``liste``."""
+    token = _YUTULAN_HATALAR.set(liste)
+    try:
+        yield liste
+    finally:
+        _YUTULAN_HATALAR.reset(token)
 
 
 class _Kod:
@@ -49,6 +86,9 @@ class HataKodu:
         lambda: _m("DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir."),
     )
     DOSYA_BASARISIZ = _Kod("DOSYA_BASARISIZ", Kategori.ISLEMSEL, lambda: _m("Dosya işlenirken kritik hata oluştu."))
+    ADIM_HATASI_ATLANDI = _Kod("ADIM_HATASI_ATLANDI", Kategori.ISLEMSEL,
+        lambda: _m("Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın."),
+    )
     KIRIS_CAKISIK_SILINEN = _Kod("KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
         lambda: _m("Mükerrer/silinen çizgi geometrik çakışması tespit edildi."),
     )

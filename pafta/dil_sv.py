@@ -1018,4 +1018,6 @@ SV = {
         "En ritningsrubrik på bladet anger mer än en ritningsskala ({0}); en enda skala kan inte tillämpas på hela bladet. Enheten {1} valdes automatiskt från geometrin; mått på delar ritade i en annan skala läses fel. Välj en enda plan som analysområde.",
     " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
         " En ritningsrubrik på bladet anger mer än en ritningsskala ({0}); en enda skala kan inte gälla hela bladet, därför föreslogs ingen skala utifrån pelaretiketterna.",
+    'Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın.':
+        'Ett eller flera analyssteg hoppades över på grund av ett oväntat fel; varningar och klassificeringar som beror på dessa steg kan saknas. Kontrollera resultaten manuellt.',
 }

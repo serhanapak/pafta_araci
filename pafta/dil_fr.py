@@ -1018,4 +1018,6 @@ FR = {
         "Un titre de dessin de la feuille indique plus d'une échelle de dessin ({0}) ; une seule échelle ne peut pas s'appliquer à toute la feuille. L'unité {1} a été choisie automatiquement d'après la géométrie ; les dimensions des parties dessinées à une autre échelle sont mal lues. Sélectionnez un seul plan comme zone d'analyse.",
     " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
         " Un titre de dessin de la feuille indique plus d'une échelle de dessin ({0}) ; une seule échelle ne peut pas s'appliquer à toute la feuille, aucune échelle n'a donc été proposée à partir des étiquettes de poteaux.",
+    'Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın.':
+        "Une ou plusieurs étapes de l'analyse ont été ignorées à cause d'une erreur inattendue ; des avertissements et des classifications qui en dépendent peuvent manquer. Vérifiez les résultats manuellement.",
 }

@@ -1018,4 +1018,6 @@ IT = {
         "Un titolo di disegno della tavola indica più di una scala di disegno ({0}); una sola scala non può essere applicata a tutta la tavola. L'unità {1} è stata scelta automaticamente dalla geometria; le misure delle parti disegnate in un'altra scala vengono lette in modo errato. Selezionare un'unica pianta come area di analisi.",
     " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
         " Un titolo di disegno del foglio indica più di una scala di disegno ({0}); una sola scala non può valere per tutto il foglio, quindi non è stata proposta alcuna scala dalle etichette dei pilastri.",
+    'Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın.':
+        "Uno o più passaggi dell'analisi sono stati saltati per un errore imprevisto; possono mancare avvisi e classificazioni che dipendono da questi passaggi. Verificare i risultati manualmente.",
 }
