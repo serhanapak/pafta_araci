@@ -6,6 +6,7 @@ Leggere prima dell'installazione
 
 • Caricare solo la carpenteria in cemento armato di un singolo piano. Il caricamento di piante architettoniche, sezioni, dettagli di armatura o tavole miste può causare risultati di analisi errati.
 • Ogni classe è un candidato trovato da geometria ed etichette; un ingegnere la verifica prima dell'uso.
+• Piante europee, comprese le piante di esempio demo_IT, demo_ES e demo_SV: prima dell'analisi scegliere Analisi → Normativa di progetto → EN 1998-1:2004 (Eurocodice 8, sperimentale). Con l'impostazione predefinita TBDY 2018 le loro travi non vengono accoppiate.
 • SCA non modifica mai il disegno aperto; i risultati vengono salvati in file separati. Lavorare comunque su una copia del disegno.
 • SCA funziona solo su questo computer: non richiede un account né una connessione a Internet e non invia dati.
 

@@ -6,6 +6,7 @@ Läs detta före installationen
 
 • Ladda endast upp formritningen i armerad betong för ett enda våningsplan. Att ladda upp arkitektritningar, sektioner, armeringsdetaljer eller blandade blad kan ge felaktiga analysresultat.
 • Varje klass är en kandidat hittad ur geometri och etiketter; en ingenjör kontrollerar den före användning.
+• Europeiska ritningar, även exempelritningarna demo_IT, demo_ES och demo_SV: välj Analys → Dimensioneringsregler → EN 1998-1:2004 (Eurokod 8, experimentell) före analysen. Med standardvalet TBDY 2018 paras deras balkar inte ihop.
 • SCA ändrar aldrig ritningen som öppnas; resultaten sparas i separata filer. Arbeta ändå med en kopia av ritningen.
 • SCA körs endast på den här datorn: det kräver varken konto eller internetanslutning och skickar inga data.
 
