@@ -991,4 +991,12 @@ EN = {
         "The sheet has no formwork plan title, but {0} beam labels sit between parallel line pairs spaced at the width the label states; the sheet was treated as containing a formwork plan together with details.",
     "Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.":
         "No beam layer found by name; layer {0} holds beam face pairs ending at columns, and {1}/{2} beam labels sit between line pairs on this layer spaced at the width the label states. Two independent observations name the same layer, so it was read as the beam layer.",
+    "Kolon-kiriş ağı dışında: kiriş ekseni ne bir düşey elemana ne de ona bağlı bir kirişe ulaşıyor; kesit, donatı veya birleşim detayı çizgisi olabilir. Silinmedi, plan kirişi olarak doğrulanmadı":
+        "Outside the column-beam network: the beam axis reaches neither a vertical element nor a beam connected to one; it may be a section, rebar or joint detail line. Not removed, not verified as a plan beam",
+    "{0} kiriş adayı kolon-kiriş ağının dışında (kiriş ekseni bir düşey elemana ya da ona bağlı bir kirişe ulaşmıyor); bunların {1} tanesi güvenilir sayılmıyordu, artık belirsiz. Kesit ve detay çizgisi olabilirler; silinmedi.":
+        "{0} beam candidates are outside the column-beam network (the beam axis reaches no vertical element or beam connected to one); {1} of them were counted as reliable and are now uncertain. They may be section and detail lines; not removed.",
+    "Kolon-kiriş ağında, iki ucu da bir düşey elemana veya güvenilir bir ağ kirişine dayanan çift yüzlü aday; detay bağlamı sezgisi bu kanıtla tartıldı ve geometrik kiriş olarak kabul edildi":
+        "In the column-beam network, a paired-face candidate with both ends resting on a vertical element or a reliable network beam; the detail-context heuristic was weighed against this evidence and the candidate was accepted as a geometric beam",
+    "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
+        "{0} paired-face beam candidates had been left uncertain by a detail-context heuristic; as both ends rest on a column or a reliable beam they were accepted as geometric beams (the earlier reason is kept in the record).",
 }

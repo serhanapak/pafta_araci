@@ -992,4 +992,12 @@ SV = {
         "Ritningen saknar rubrik för formplan, men {0} balketiketter ligger mellan parallella linjepar på det avstånd som etiketten anger; ritningen bedömdes innehålla en formplan tillsammans med detaljer.",
     "Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.":
         "Inget balklager hittades via namnet; lagret {0} innehåller balkkantpar som slutar vid pelare, och {1}/{2} balketiketter ligger mellan linjepar i detta lager på det avstånd som etiketten anger. Två oberoende observationer pekar på samma lager, så det lästes som balklager.",
+    "Kolon-kiriş ağı dışında: kiriş ekseni ne bir düşey elemana ne de ona bağlı bir kirişe ulaşıyor; kesit, donatı veya birleşim detayı çizgisi olabilir. Silinmedi, plan kirişi olarak doğrulanmadı":
+        "Utanför pelar-balknätet: balkaxeln når varken ett vertikalt element eller en balk som är ansluten till ett; det kan vara en linje i en sektion, armerings- eller knutpunktsdetalj. Inte borttagen, inte verifierad som planbalk",
+    "{0} kiriş adayı kolon-kiriş ağının dışında (kiriş ekseni bir düşey elemana ya da ona bağlı bir kirişe ulaşmıyor); bunların {1} tanesi güvenilir sayılmıyordu, artık belirsiz. Kesit ve detay çizgisi olabilirler; silinmedi.":
+        "{0} balkkandidater ligger utanför pelar-balknätet (axeln når inget vertikalt element eller ansluten balk); {1} av dem räknades som tillförlitliga och är nu osäkra. De kan vara sektions- och detaljlinjer; inte borttagna.",
+    "Kolon-kiriş ağında, iki ucu da bir düşey elemana veya güvenilir bir ağ kirişine dayanan çift yüzlü aday; detay bağlamı sezgisi bu kanıtla tartıldı ve geometrik kiriş olarak kabul edildi":
+        "I pelar-balknätet, en kandidat med kantpar vars båda ändar vilar på ett vertikalt element eller en tillförlitlig nätbalk; detaljkontextheuristiken vägdes mot detta och kandidaten godtogs som geometrisk balk",
+    "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
+        "{0} balkkandidater med kantpar hade lämnats osäkra av en detaljkontextheuristik; eftersom båda ändarna vilar på en pelare eller en tillförlitlig balk godtogs de som geometriska balkar (det tidigare skälet finns kvar i posten).",
 }

@@ -1990,6 +1990,96 @@ class KatPaftasi:
         return {"baslik_kaniti": ipucu.get("ornek_basliklar", []),
                 "kolon_kumesi_plan_bolgesi": 0}
 
+    def _kolon_kiris_agi_denetimi(self, rapor):
+        """Beam candidates outside the column-beam network (``kiris_ag``).
+
+        A geometric beam whose axis reaches no vertical element, directly or
+        through other beams, is drawn outside the floor plans (section, rebar
+        or joint detail): it is kept but becomes uncertain, unless a source
+        beam label was matched to it. Uncertain candidates outside the network
+        are marked and counted separately; nothing is removed.
+        """
+        from pafta.kiris_ag import kolon_kiris_agi
+        tol = float(getattr(self.ayar, "kiris_en_max", 0.0) or 0.0)
+        try:
+            ag = kolon_kiris_agi(rapor.kiris_adaylari, rapor.dikey_elemanlar, tol)
+        except Exception:  # noqa: BLE001 - an optional context check must not stop the analysis
+            ag = None
+        if ag is None:
+            return
+        gerekce = _m("Kolon-kiriş ağı dışında: kiriş ekseni ne bir düşey elemana ne de ona bağlı bir kirişe ulaşıyor; kesit, donatı veya birleşim detayı çizgisi olabilir. Silinmedi, plan kirişi olarak doğrulanmadı")
+        dusen = disarida = 0
+        for i, a in enumerate(rapor.kiris_adaylari):
+            ic = i in ag
+            a.setdefault("kanitlar", {})["kolon_kiris_agi"] = {"durum": "AGDA" if ic else "AG_DISI"}
+            if ic:
+                continue
+            disarida += 1
+            if a.get("guven") != "GEOMETRIK":
+                continue
+            if (a.get("kanitlar") or {}).get("kaynak_etiket", {}).get("durum") in _KIRIS_ETIKETI_ESLESTI:
+                continue
+            a["guven"] = "BELIRSIZ"
+            a["siniflandirma_belirsizlik_gerekcesi"] = gerekce
+            dusen += 1
+        rapor.kiris_ag_disi_aday_sayisi = disarida
+        yukselen = self._iki_ucu_dayanan_ag_kirisleri(rapor, ag, tol)
+        if dusen or yukselen:
+            rapor.guvenilir_kiris_sayisi = sum(1 for a in rapor.kiris_adaylari if a.get("guven") == "GEOMETRIK")
+            rapor.belirsiz_kiris_sayisi = len(rapor.kiris_adaylari) - rapor.guvenilir_kiris_sayisi
+        if disarida:
+            rapor.bulgular.append(Bulgu(
+                "KIRIS_KOLON_AGI_DISINDA", "UYARI",
+                _mf("{0} kiriş adayı kolon-kiriş ağının dışında (kiriş ekseni bir düşey elemana ya da ona bağlı bir kirişe ulaşmıyor); bunların {1} tanesi güvenilir sayılmıyordu, artık belirsiz. Kesit ve detay çizgisi olabilirler; silinmedi.", disarida, dusen),
+                detay={"ag_disi": disarida, "guvenilirden_belirsize": dusen}))
+
+    # Context heuristics that may be outweighed by two supported ends in the network.
+    # Stair, vertical-view and repeated-texture evidence are never outweighed.
+    _AGLA_TARTILAN_BAGLAMLAR = {
+        "donati_detayi_baglam": "UCGEN_TARAMA_VE_DONATI_NOTLARIYLA_DETAY_BAGLAMI_ADAYI",
+        "baglamsal_geometri": "COKLU_PARALLEL_KONTUR_KOSE_DEVAMI",
+    }
+    _AGLA_TARTILMAYAN_KANITLAR = ("dusey_gorunus_baglami", "tekrarlanan_geometri_dokusu")
+
+    def _iki_ucu_dayanan_ag_kirisleri(self, rapor, ag, tol):
+        """A paired-face candidate in the column-beam network whose two ends rest on a
+        column or on a reliable network beam is reliable again when only a drawing-context
+        heuristic (rebar-detail notes, multi-contour corners) made it uncertain: plan
+        columns are not drawn in details, so two supported ends outweigh that context.
+        The earlier reason is kept in the record."""
+        from pafta.kiris_ag import desteklenen_uc_sayilari
+        aday = []
+        for i, a in enumerate(rapor.kiris_adaylari):
+            k = a.get("kanitlar") or {}
+            if i not in ag or a.get("guven") != "BELIRSIZ" or (k.get("geometri") or {}).get("durum") != "GEOMETRIK_CIFT":
+                continue
+            if any(n in k for n in self._AGLA_TARTILMAYAN_KANITLAR):
+                continue
+            baglam = [n for n in self._AGLA_TARTILAN_BAGLAMLAR if n in k]
+            if not baglam or any((k[n] or {}).get("durum") != self._AGLA_TARTILAN_BAGLAMLAR[n] for n in baglam):
+                continue
+            aday.append(i)
+        if not aday:
+            return 0
+        guvenilir = {i for i in ag if rapor.kiris_adaylari[i].get("guven") == "GEOMETRIK"}
+        destek = desteklenen_uc_sayilari(rapor.kiris_adaylari, rapor.dikey_elemanlar, tol, guvenilir)
+        gerekce = _m("Kolon-kiriş ağında, iki ucu da bir düşey elemana veya güvenilir bir ağ kirişine dayanan çift yüzlü aday; detay bağlamı sezgisi bu kanıtla tartıldı ve geometrik kiriş olarak kabul edildi")
+        n = 0
+        for i in aday:
+            if destek[i] < 2:
+                continue
+            a = rapor.kiris_adaylari[i]
+            a["ag_oncesi_belirsizlik_gerekcesi"] = a.pop("siniflandirma_belirsizlik_gerekcesi", None)
+            a["guven"] = "GEOMETRIK"
+            a["kanitlar"]["kolon_kiris_agi"] = {"durum": "AGDA", "iki_ucu_dayanir": True, "gerekce": gerekce}
+            n += 1
+        if n:
+            rapor.bulgular.append(Bulgu(
+                "KIRIS_AG_KANITIYLA_KABUL", "BILGI",
+                _mf("{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).", n),
+                detay={"adet": n}))
+        return n
+
     def _mimari_plan_denetimi(self, rapor):
         """Drawing kind of the analysed region: architectural floor plan or not.
 
@@ -3362,6 +3452,7 @@ class KatPaftasi:
             rapor.kiris_adaylari, self.secimler,
         )
         self._mimari_plan_denetimi(rapor)
+        self._kolon_kiris_agi_denetimi(rapor)
         rapor.tekil_dikey_geometri_adedi = len(rapor.dikey_elemanlar)
         rapor.dikey_sinif_sayilari = {name:sum(e['sinif']==name for e in rapor.dikey_elemanlar) for name in ('KOLON','PERDE_ADAYI','SINIRDA_BELIRSIZ','BELIRSIZ')}
         for e in rapor.dikey_elemanlar:

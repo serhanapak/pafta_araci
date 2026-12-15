@@ -13,7 +13,7 @@ from pafta.yonetmelik import profil_al
 # 1.1: dikey_kume_denetimi, kesit_etiketi_denetimi, dikey_ortusme_denetimi; the wall-role
 # contact list of a beam end; ortusme_grubu on vertical elements (docs/rapor_semasi_1.1.json).
 # 1.2: belirsiz_envanter and belirsiz_ozet (pafta/belirsiz_envanter.py); additive only.
-RAPOR_SEMA_SURUMU = "1.3"
+RAPOR_SEMA_SURUMU = "1.4"
 
 
 @dataclass
@@ -100,6 +100,8 @@ class AnalizRaporu:
     # Schema 1.3: label-free wall strips when no wall layer is known;
     # undecided PERDE | MIMARI_DUVAR, never counted as walls.
     perde_geometrik_belirsiz_adaylari: list = field(default_factory=list)
+    # 1.4: beam candidates outside the column-beam network (kiris_ag); kept, not removed.
+    kiris_ag_disi_aday_sayisi: int = 0
     # Unclassified source-line geometry; never included in source axis counts.
     kaynak_aks_adaylari: list = field(default_factory=list)
     aks_kaynagi: str = "tahmin"

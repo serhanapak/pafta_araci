@@ -53,6 +53,7 @@ GEZGIN_TEST = ["testler/test_blok*.py", "testler/test_donusum_gecerliligi.py", "
 IPTAL_TEST = ["testler/test_iptal.py", "testler/test_aks_iptal_yayilimi.py", "testler/test_aks_gezgin_baglantisi.py",
               "testler/test_analiz_bolgesi.py", "testler/test_mutasyon_bosluklari.py"]
 KIRIS_TEST = KIRIS_TEST + ["testler/test_mutasyon_bosluklari.py"]
+AG_TEST = ["testler/test_kiris_ag.py", "testler/test_kiris_dusey_gorunus.py", "testler/test_mutasyon_bosluklari.py"]
 L_TEST = ["testler/test_kiris_katmani_iki_kanit.py", "testler/test_plan_bolge.py",
           "testler/test_perde_geometrik_belirsiz.py", "testler/test_mutasyon_bosluklari.py"]
 K_TEST = ["testler/test_perde_geometrik_belirsiz.py", "testler/test_tek_katman_aks.py",
@@ -558,6 +559,17 @@ M = [
      "        if False:\n            return None\n        return {\"durum\": \"KIRIS_ETIKETLI_YERLESIM\"", "any labels count as formwork-plan evidence", L_TEST, False),
     ("Q05", "pafta/kat.py", "        if abs(genislik - kalinlik_cm) > pay * kalinlik_cm:",
      "        if False:", "beam hypothesis from a label of another width", L_TEST, False),
+    ("Q06", "pafta/kat.py", "            ic = i in ag\n", "            ic = True\n",
+     "column-beam network ignored", AG_TEST, False),
+    ("Q07", "pafta/kat.py", "            if destek[i] < 2:", "            if destek[i] < 1:",
+     "one supported end outweighs the detail context", AG_TEST, False),
+    ("Q08", "pafta/kiris_ag.py", "EN_AZ_KUME = 3", "EN_AZ_KUME = 1",
+     "a lone detail column seeds the network", AG_TEST, False),
+    ("Q09", "pafta/kat.py", "            if any(n in k for n in self._AGLA_TARTILMAYAN_KANITLAR):\n                continue\n",
+     "", "elevation and repeated-texture evidence outweighed by the network", AG_TEST, False),
+    ("Q10", "pafta/kiris_ag.py", "                if _nokta_seg(t[0], t[1], s) <= tol or _nokta_seg(t[2], t[3], s) <= tol:",
+     "                if _nokta_seg(t[0], t[1], s) <= tol and _nokta_seg(t[2], t[3], s) <= tol:",
+     "network grows only through beams with both ends on it", AG_TEST, False),
 ]
 
 
