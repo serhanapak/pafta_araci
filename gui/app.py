@@ -292,6 +292,55 @@ class LayerTree(QTreeWidget):
         super().mousePressEvent(event)
 
 
+class _KisaltilanEtiket(QLabel):
+    """Status-bar label that ends in "…" when it does not fit, never mid-word.
+
+    ``text()`` keeps the full text (tests, tooltips, copy); only the painted
+    text is shortened. The full text is also the tooltip unless a caller
+    sets its own (language audit #6/#7: the unit text was cut mid-word and,
+    in a small window, painted over the region label).
+    """
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self._tam = ""
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, self.sizePolicy().verticalPolicy())
+        self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt name
+        self._tam = str(text)
+        self._kisalt()
+
+    def text(self) -> str:  # noqa: N802 - Qt name
+        return self._tam
+
+    def _kisalt(self) -> None:
+        margins = self.contentsMargins()
+        width = max(0, self.width() - margins.left() - margins.right() - 8)
+        shown = self.fontMetrics().elidedText(self._tam, Qt.TextElideMode.ElideRight, width) if width else self._tam
+        QLabel.setText(self, shown)
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        margins = self.contentsMargins()
+        hint.setWidth(self.fontMetrics().horizontalAdvance(self._tam) + margins.left() + margins.right() + 8)
+        return hint
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        hint.setWidth(self.fontMetrics().horizontalAdvance("UNIT: cm…") + 16)
+        return hint
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._kisalt()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._kisalt()
+
+
 def _unit_stop_explanation(result):
     """Plain explanation of an automatic unit stop: ((result, status, source, details), properties).
 
@@ -469,6 +518,31 @@ class AnalysisWorker(QThread):
             self._temp_owner.cleanup()
             self._temp_owner = None
             self.output_dxf_path = None
+
+
+def _write_error_text(exc: OSError) -> str:
+    """Why an output file could not be written, in the interface language.
+
+    The reason comes first (disk full, no permission, folder missing), then
+    the system detail with the home folder shown as ``~`` and without the
+    Python class name, so a screenshot of the box can be shared without the
+    user name (UX audit 2026-12-16).
+    """
+    import errno as _errno
+    code = getattr(exc, "errno", None)
+    if code == _errno.ENOSPC or code == getattr(_errno, "EDQUOT", -1):
+        reason = _t("Not enough free disk space. Free some space or choose another drive, then export again.")
+    elif isinstance(exc, PermissionError) or code in (_errno.EACCES, _errno.EPERM, _errno.EROFS):
+        reason = _t("No permission to write in this folder. Choose a folder you own, e.g. Documents.")
+    elif isinstance(exc, FileNotFoundError) or code == _errno.ENOENT:
+        reason = _t("The folder does not exist or is not reachable. Choose another folder.")
+    else:
+        reason = _t("The file could not be written.")
+    detail = hata_gunlugu.ev_gizle(getattr(exc, "strerror", None) or str(exc))
+    name = getattr(exc, "filename", None)
+    if name:
+        detail = f"{detail}: {hata_gunlugu.ev_gizle(str(name))}"
+    return f"{reason}\n\n{_t('Technical detail:')} {detail}\n\n{_t('Nothing else was changed; an existing file with this name was kept.')}"
 
 
 def _plain_summary(report) -> tuple[str, str, str, str]:
@@ -955,6 +1029,10 @@ class MainWindow(QMainWindow):
         )
         self.reset_calibration_action.setEnabled(False)
         self.reset_calibration_action.triggered.connect(self._clear_active_calibration)
+        # Nothing to select, analyse or calibrate before a drawing is open
+        # (language audit #22); _drawing_loaded enables them.
+        for action in self._drawing_actions():
+            action.setEnabled(False)
         analysis_menu.addAction(self.reset_calibration_action)
         analysis_menu.addSeparator()
         code_menu = analysis_menu.addMenu(_t("Design code"))
@@ -1009,7 +1087,8 @@ class MainWindow(QMainWindow):
         self._themed_icons = [(open_action, "open"), (fit_action, "fit"), (zoom_in, "zoom_in"),
                               (zoom_out, "zoom_out"), (background_action, "background"),
                               (self.select_region_action, "region"), (self.analyze_action, "analyze"),
-                              (self.calibrate_action, "scale"), (self.analyze_whole_action, "fit")]
+                              (self.calibrate_action, "scale"), (self.analyze_whole_action, "fit"),
+                              (self.export_result_action, "export")]
         self._apply_themed_icons()
         for action, tip in ((open_action, _t("Open DXF (Ctrl+O)")), (fit_action, _t("Fit drawing (F)")),
                             (zoom_in, _t("Zoom in (+)")), (zoom_out, _t("Zoom out (−)")),
@@ -1017,6 +1096,10 @@ class MainWindow(QMainWindow):
             action.setToolTip(tip)
             action.setStatusTip(tip)
         toolbar.addAction(open_action)
+        # One click from a result to the marked drawing (was File → Export…);
+        # disabled until an analysis result exists.
+        self.export_result_action.setToolTip(_t("Export analysis DXF…"))
+        toolbar.addAction(self.export_result_action)
         toolbar.addAction(fit_action)
         toolbar.addAction(zoom_in)
         toolbar.addAction(zoom_out)
@@ -1201,8 +1284,8 @@ class MainWindow(QMainWindow):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
         self.doc_label = self._label(_t("No drawing"))
         self.region_label = self._label(_t("Region: not selected"))
-        self.unit_status_statusbar = self._label(_t("UNIT: not analyzed"))
-        self.unit_status_statusbar.setMinimumWidth(260)
+        self.unit_status_statusbar = _KisaltilanEtiket(_t("UNIT: not analyzed"))
+        self.unit_status_statusbar.setContentsMargins(8, 0, 8, 0)
         self.unit_status_statusbar.setToolTip(_t("Unit selection and DXF header conflict remain visible here"))
         self.statusBar().addPermanentWidget(self.coords_label, 1)
         self.statusBar().addPermanentWidget(self.unit_status_statusbar, 1)
@@ -1673,7 +1756,9 @@ class MainWindow(QMainWindow):
         self._analysis_finished()
 
     def _drawing_load_failed(self, message: str):
-        _message_box(QMessageBox.Icon.Critical, self, _t("CAD drawing could not be opened"), message)
+        # Home folder as "~": the box is often photographed for a bug report.
+        _message_box(QMessageBox.Icon.Critical, self, _t("CAD drawing could not be opened"),
+                     hata_gunlugu.ev_gizle(message))
         self.statusBar().showMessage(_t("CAD load failed"), 8000)
 
     def _drawing_load_finished(self):
@@ -1739,6 +1824,10 @@ class MainWindow(QMainWindow):
         self.analyze_whole_action.setEnabled(False)
         donanim.bellegi_birak()
 
+    def _drawing_actions(self):
+        return (self.select_region_action, self.analyze_action, self.analyze_whole_action,
+                self.calibrate_action)
+
     def _deferred_close_if_ready(self):
         if not self._close_pending:
             return
@@ -1796,6 +1885,8 @@ class MainWindow(QMainWindow):
             old_reader_owner.cleanup()
         parse_done = time.perf_counter()
         self._doc_for_color = doc
+        for action in self._drawing_actions():
+            action.setEnabled(True)
         self.view.set_region_selection_mode(False)
         self.select_region_action.setChecked(False)
         self._region_bounds = None
@@ -2058,6 +2149,9 @@ class MainWindow(QMainWindow):
             self.scene.removeItem(self._region_overlay)
             self._region_overlay = None
             self._region_bounds = None
+        if whole_plan:
+            # Also without an earlier region: the status bar must name the
+            # scope the analysis really uses (language audit #9).
             self.region_label.setText(_t("Region: whole drawing (single floor plan)"))
         if self._region_bounds is None and not whole_plan:
             self.statusBar().showMessage(
@@ -2212,6 +2306,33 @@ class MainWindow(QMainWindow):
             (digest or "")[:12] or "—"), 10000)
         return True
 
+    _EXPORT_FOLDER_KEY = "arayuz/cikti_klasoru"
+
+    def _export_start(self, default_name: str) -> str:
+        """Suggested save path: the last export folder, else the drawing's folder, else home.
+
+        Starting in the home folder made every first export a folder search.
+        Only the start of the dialog changes: the source can still never be a
+        target, and the dialog still asks before replacing an existing file.
+        """
+        candidates = []
+        try:
+            saved = str(arayuz_dili.ayarlar().value(self._EXPORT_FOLDER_KEY, "") or "")
+        except Exception:  # noqa: BLE001 - preferences are optional
+            saved = ""
+        if saved:
+            candidates.append(Path(saved))
+        if self._file_path:
+            candidates.append(Path(self._file_path).parent)
+        folder = next((c for c in candidates if c.is_dir()), Path.home())
+        return str(folder / default_name)
+
+    def _remember_export_folder(self, target: Path) -> None:
+        try:
+            arayuz_dili.ayarlar().setValue(self._EXPORT_FOLDER_KEY, str(Path(target).parent))
+        except Exception:  # noqa: BLE001 - preferences are optional
+            pass
+
     def _export_analysis_dxf(self):
         source = self._analysis_output_path
         if not source or not Path(source).is_file() or self._last_report is None or self._last_axis_report is None:
@@ -2221,7 +2342,7 @@ class MainWindow(QMainWindow):
             return
         default_name = Path(self._file_path or "analysis").with_suffix(".analysis.dxf").name
         target_text, _ = QFileDialog.getSaveFileName(
-            self, _t("Export analysis DXF"), str(Path.home() / default_name), _t("DXF drawings (*.dxf)")
+            self, _t("Export analysis DXF"), self._export_start(default_name), _t("DXF drawings (*.dxf)")
         )
         if not target_text:
             return
@@ -2240,11 +2361,12 @@ class MainWindow(QMainWindow):
                 temporary = Path(stream.name)
             shutil.copyfile(source, temporary)
             os.replace(temporary, target)
+            self._remember_export_folder(target)
             self.statusBar().showMessage(_tf("Analysis DXF exported: {0}", target), 8000)
         except OSError as exc:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
 
     def _export_element_list(self):
         if self._last_report is None:
@@ -2255,7 +2377,7 @@ class MainWindow(QMainWindow):
         from gui.tablo import eleman_listesi_yaz
         default_name = Path(self._file_path or "analysis").with_suffix(".elements.csv").name
         target_text, _ = QFileDialog.getSaveFileName(
-            self, _t("Export element list (CSV)…"), str(Path.home() / default_name), _t("CSV tables (*.csv)"))
+            self, _t("Export element list (CSV)…"), self._export_start(default_name), _t("CSV tables (*.csv)"))
         if not target_text:
             return
         target = Path(target_text).expanduser()
@@ -2266,8 +2388,9 @@ class MainWindow(QMainWindow):
         try:
             count = eleman_listesi_yaz(self._last_report, target)
         except OSError as exc:
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
             return
+        self._remember_export_folder(target)
         self.statusBar().showMessage(_tf("{0} elements written to {1}", count, target), 8000)
 
     def _export_check_marks(self) -> None:
@@ -2293,7 +2416,7 @@ class MainWindow(QMainWindow):
             records.append({"anahtar": key, "katman_kategorisi": category, "handle": handle,
                             "durum": state, "satir": rows.get(key)})
         target_text, _ = QFileDialog.getSaveFileName(
-            self, _t("Export check marks (JSON)…"), str(Path.home() / f"kontrol_{digest[:12]}.json"),
+            self, _t("Export check marks (JSON)…"), self._export_start(f"kontrol_{digest[:12]}.json"),
             _t("JSON files (*.json)"))
         if not target_text:
             return
@@ -2309,8 +2432,9 @@ class MainWindow(QMainWindow):
             atomik_yaz(target, lambda stream: stream.write(json.dumps(data, ensure_ascii=False, indent=1)),
                        encoding="utf-8")
         except OSError as exc:
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
             return
+        self._remember_export_folder(target)
         self.statusBar().showMessage(_tf("{0} check marks written to {1}", len(records), target), 8000)
 
     def _cancel_analysis(self):
@@ -2454,7 +2578,8 @@ class MainWindow(QMainWindow):
                 beam = getattr(self._analysis_worker, "beam_layer_suggestion", None)
                 self._offer_label_scale(suggestion, beam if beam is not None and beam.durum == "ONERI" else None)
         else:
-            self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "", message)
+            self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "",
+                                    hata_gunlugu.ev_gizle(message))
             self._set_unit_status(_t("Unit status unavailable — analysis failed"), warning=True)
             self.statusBar().showMessage(_t("Analysis failed; details are in the results panel"), 8000)
         self.results_dock.show()
@@ -3110,8 +3235,12 @@ class MainWindow(QMainWindow):
         for key, value in properties.items():
             property_row = self.properties.rowCount()
             self.properties.insertRow(property_row)
-            self.properties.setItem(property_row, 0, QTableWidgetItem(str(key)))
-            self.properties.setItem(property_row, 1, QTableWidgetItem(_format_property(value)))
+            name_item, value_item = QTableWidgetItem(str(key)), QTableWidgetItem(_format_property(value))
+            # The narrow dock elides long names and values; the tooltip keeps them readable.
+            name_item.setToolTip(name_item.text())
+            value_item.setToolTip(value_item.text())
+            self.properties.setItem(property_row, 0, name_item)
+            self.properties.setItem(property_row, 1, value_item)
         self.props_dock.show()
 
     def _reset_unit_status(self):

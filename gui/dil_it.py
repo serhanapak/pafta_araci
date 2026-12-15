@@ -1467,4 +1467,24 @@ IT = {
         'Tutto il disegno analizzato come una pianta',
     'Beam or wall: not distinguishable':
         'Trave o parete: non distinguibile',
+    'Yes':
+        'Sì',
+    'No':
+        'No',
+    'Conditional scale hypothesis':
+        'Ipotesi di scala condizionata',
+    'Unverified dimension':
+        'Dimensione non verificata',
+    'Exact geometry':
+        'Geometria esatta',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        "Spazio su disco insufficiente. Liberate spazio o scegliete un'altra unità, poi esportate di nuovo.",
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        'Nessuna autorizzazione di scrittura in questa cartella. Scegliete una cartella vostra, ad es. Documenti.',
+    'The folder does not exist or is not reachable. Choose another folder.':
+        "La cartella non esiste o non è raggiungibile. Scegliete un'altra cartella.",
+    'The file could not be written.':
+        'Impossibile scrivere il file.',
+    'Nothing else was changed; an existing file with this name was kept.':
+        "Nient'altro è stato modificato; un file esistente con questo nome è stato conservato.",
 }

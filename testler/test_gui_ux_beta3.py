@@ -1,0 +1,211 @@
+"""First-use UX audit (Beta 3, 2026-12-16): one test per fixed defect.
+
+Synthetic input only: the demo plan generator writes into ``tmp_path``.
+"""
+import errno
+import hashlib
+import importlib.util
+import os
+import time
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QToolBar
+
+KOK = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def ayar(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCA_AYAR_DOSYASI", str(tmp_path / "ayar.ini"))
+    return tmp_path
+
+
+@pytest.fixture
+def window(qapp, ayar):
+    from gui.app import MainWindow
+    win = MainWindow()
+    win.resize(1280, 800)
+    yield win
+    win.close()
+
+
+def _bekle(kosul, sure=60.0):
+    # A real event loop: QTest.qWait holds the GIL and starves the worker thread.
+    t0 = time.time()
+    loop = QEventLoop()
+    timer = QTimer()
+    timer.setInterval(50)
+    timer.timeout.connect(lambda: (kosul() or time.time() - t0 > sure) and loop.quit())
+    timer.start()
+    loop.exec()
+    timer.stop()
+    assert kosul(), "timed out"
+
+
+def _demo(klasor: Path) -> Path:
+    spec = importlib.util.spec_from_file_location("demo_uret", KOK / "ornek_pafta" / "demo" / "uret.py")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    modul.pafta("TR", klasor)
+    return klasor / "demo_TR.dxf"
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _yukle(window, path):
+    window.open_drawing(str(path))
+    _bekle(lambda: window._doc_for_color is not None
+           and not (window._load_worker is not None and window._load_worker.isRunning()))
+
+
+def test_analiz_eylemleri_cizim_acilmadan_kapali(window, tmp_path):
+    actions = window._drawing_actions()
+    assert actions and not any(a.isEnabled() for a in actions)
+    _yukle(window, _demo(tmp_path))
+    assert all(a.isEnabled() for a in actions)
+
+
+def test_tum_cizim_bolge_etiketi_ve_tek_tik_disa_aktarim(window, tmp_path, monkeypatch):
+    import gui.app as app_modul
+    proje = tmp_path / "Proje klasörü ğüşİıçö"
+    proje.mkdir()
+    kaynak = _demo(proje)
+    once = _sha(kaynak)
+    _yukle(window, kaynak)
+    window.analyze_whole_action.trigger()
+    _bekle(lambda: window._last_report is not None and window._analysis_worker is None)
+    # Audit #9: no earlier region overlay, the label still names the scope used.
+    assert window.region_label.text() == "Region: whole drawing (single floor plan)"
+    # The export is one toolbar click away and enabled now.
+    assert any(window.export_result_action in tb.actions() for tb in window.findChildren(QToolBar))
+    assert window.export_result_action.isEnabled()
+    istenen = {}
+
+    def kaydet(parent, title, start, flt, *a, **k):
+        istenen["start"] = start
+        return str(Path(start)), flt
+    monkeypatch.setattr(app_modul.QFileDialog, "getSaveFileName", kaydet)
+    window.export_result_action.trigger()
+    # The dialog starts beside the drawing, not in the home folder.
+    assert Path(istenen["start"]).parent == proje
+    cikti = proje / "demo_TR.analysis.dxf"
+    assert cikti.is_file() and _sha(kaynak) == once
+    # The next export starts in the folder used last.
+    window._remember_export_folder(tmp_path / "x.dxf")
+    assert Path(window._export_start("a.csv")).parent == tmp_path
+
+
+def test_disk_dolu_mevcut_ciktiyi_korur_ve_ev_klasorunu_gizler(window, tmp_path, monkeypatch):
+    import gui.app as app_modul
+    kaynak = _demo(tmp_path)
+    once = _sha(kaynak)
+    _yukle(window, kaynak)
+    window.analyze_whole_action.trigger()
+    _bekle(lambda: window._last_report is not None and window._analysis_worker is None)
+    hedef = tmp_path / "eski.analysis.dxf"
+    hedef.write_text("previous output")
+    monkeypatch.setattr(app_modul.QFileDialog, "getSaveFileName", lambda *a, **k: (str(hedef), ""))
+
+    def dolu(src, dst, *a, **k):
+        raise OSError(errno.ENOSPC, "No space left on device", str(Path.home() / "gizli" / "x.tmp"))
+    monkeypatch.setattr(app_modul.shutil, "copyfile", dolu)
+    kutular = []
+    monkeypatch.setattr(app_modul, "_message_box",
+                        lambda icon, parent, title, text, *a, **k: kutular.append((title, text)) or QMessageBox.StandardButton.Ok)
+    window.export_result_action.trigger()
+    assert len(kutular) == 1
+    title, text = kutular[0]
+    assert title == "Export failed"
+    assert text.startswith("Not enough free disk space")
+    assert str(Path.home()) not in text and "~" in text and "OSError" not in text
+    assert hedef.read_text() == "previous output"           # existing output kept
+    assert not list(tmp_path.glob(".eski.analysis.dxf.*"))  # no temporary left behind
+    assert _sha(kaynak) == once
+
+
+@pytest.mark.parametrize("hata,bas", [
+    (OSError(errno.ENOSPC, "No space left on device"), "Not enough free disk space"),
+    (PermissionError(errno.EACCES, "Permission denied"), "No permission to write"),
+    (OSError(errno.EROFS, "Read-only file system"), "No permission to write"),
+    (FileNotFoundError(errno.ENOENT, "No such file or directory"), "The folder does not exist"),
+    (OSError(errno.EIO, "Input/output error"), "The file could not be written."),
+])
+def test_yazma_hatasi_nedeni_once_soyler(qapp, hata, bas):
+    from gui.app import _write_error_text
+    hata.filename = str(Path.home() / "Proje" / "çıktı.dxf")
+    text = _write_error_text(hata)
+    assert text.startswith(bas)
+    assert "~/Proje/çıktı.dxf" in text.replace(os.sep, "/") and str(Path.home()) not in text
+
+
+def test_durum_cubugu_birimi_sozcuk_ortasinda_kesilmez(window):
+    window.show()
+    uzun = "UNIT: cm · Automatic geometry-based selection · Automatic geometry choice; header recognized"
+    window._set_unit_status(uzun + " · DXF $INSUNITS=5", warning=False)
+    label = window.unit_status_statusbar
+    label.resize(200, label.height())
+    assert label.text() == uzun                        # full text for callers and tooltips
+    painted = QLabel.text(label)
+    assert painted.endswith("…") and len(painted) < len(uzun)
+    assert label.minimumSizeHint().width() < 200       # small windows: no overlap with the region label
+
+
+def test_ozellik_degerleri_python_yazimi_gostermez(qapp):
+    from gui.bicim import _format_property
+    assert _format_property(None) == "—"
+    assert _format_property(True) == "Yes" and _format_property(False) == "No"
+    assert _format_property([]) == "—" and _format_property({}) == "—" and _format_property("  ") == "—"
+    assert _format_property("KOSULLU_OLCEK_HIPOTEZI") == "Conditional scale hypothesis"
+    assert _format_property("GEOMETRIK_CIFT") == "Paired line geometry"
+    assert _format_property("cm") == "cm" and _format_property("S1 40/40") == "S1 40/40"
+    assert _format_property({"a": None, "b": False}) == "a: —; b: No"
+
+
+def test_ozellik_degerleri_her_dilde_cevrilir(qapp):
+    from gui import dil as arayuz_dili
+    from gui.bicim import _FRIENDLY_CACHE, _format_property
+    eski = arayuz_dili.DIL
+    try:
+        beklenen = {"tr": "Evet", "de": "Ja", "fr": "Oui", "it": "Sì", "es": "Sí", "sv": "Ja"}
+        for kod, evet in beklenen.items():
+            arayuz_dili.DIL = kod
+            _FRIENDLY_CACHE.pop(kod, None)
+            assert _format_property(True) == evet
+            assert _format_property("KOSULLU_OLCEK_HIPOTEZI") != "Conditional scale hypothesis"
+    finally:
+        arayuz_dili.DIL = eski
+
+
+def test_kisayol_tuslari_rakam_ve_echap_tus_olarak_gorunur(qapp):
+    from gui.bicim import _KEYCAP
+    for key in ("Ctrl+1", "Ctrl+0", "Strg+2", "Échap", "Esc", "F3", "Shift+F3", "+", "−"):
+        assert _KEYCAP.fullmatch(key), key
+    for mouse in ("Mouse wheel", "Double-click a result", "Molette"):
+        assert not _KEYCAP.fullmatch(mouse)
+
+
+def test_almanca_tek_kisayol_yazimi(qapp):
+    from gui.dil_de import DE
+    assert not [v for v in DE.values() if "Ctrl+" in v]
+    assert "Ctrl+" not in (KOK / "gui" / "kilavuz" / "kilavuz_de.md").read_text(encoding="utf-8")
+
+
+def test_gunluk_ev_klasorunu_ve_cizim_adini_gizler(qapp):
+    from gui import gunluk
+    ev = str(Path.home())
+    yol = os.path.join(ev, "İş Projeleri", "Ada 12 parsel ğ.dxf")
+    gunluk.acik_dosya_bildir(yol)
+    metin = gunluk.gizle(f"File {yol!r} failed; other {os.path.join(ev, 'x.txt')}")
+    assert ev not in metin and "Ada 12 parsel" not in metin
+    assert "<drawing>" in metin and "~" in metin

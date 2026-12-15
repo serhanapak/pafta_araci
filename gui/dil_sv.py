@@ -1467,4 +1467,24 @@ SV = {
         'Hela ritningen analyserad som en plan',
     'Beam or wall: not distinguishable':
         'Balk eller vägg: kan inte särskiljas',
+    'Yes':
+        'Ja',
+    'No':
+        'Nej',
+    'Conditional scale hypothesis':
+        'Villkorlig skalhypotes',
+    'Unverified dimension':
+        'Ej verifierat mått',
+    'Exact geometry':
+        'Exakt geometri',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        'Inte tillräckligt med ledigt diskutrymme. Frigör utrymme eller välj en annan enhet och exportera igen.',
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        'Ingen skrivbehörighet i den här mappen. Välj en egen mapp, t.ex. Dokument.',
+    'The folder does not exist or is not reachable. Choose another folder.':
+        'Mappen finns inte eller kan inte nås. Välj en annan mapp.',
+    'The file could not be written.':
+        'Filen kunde inte skrivas.',
+    'Nothing else was changed; an existing file with this name was kept.':
+        'Inget annat ändrades; en befintlig fil med detta namn behölls.',
 }

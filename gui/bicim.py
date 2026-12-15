@@ -253,7 +253,29 @@ def _format_dimensions(value: Any) -> str:
     return f"{_format_number(value[0])} × {_format_number(value[1])}"
 
 
+_EMPTY_PROPERTY = "—"
+
+
 def _format_property(value: Any) -> str:
+    """A property value as an engineer reads it, never a Python literal.
+
+    None and empty containers show "—", booleans a translated Yes/No and
+    engine status codes (ALL_CAPS) their translated name; the raw codes are
+    still in the analysis report and CSV (language audit #4).
+    """
+    if value is None:
+        return _EMPTY_PROPERTY
+    if isinstance(value, bool):
+        return _t("Yes") if value else _t("No")
+    if isinstance(value, (dict, tuple, list)) and not value:
+        return _EMPTY_PROPERTY
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return _EMPTY_PROPERTY
+        if _CODE_TEXT.fullmatch(stripped):
+            return _friendly_code(stripped)
+        return value
     if isinstance(value, dict):
         return "; ".join(f"{key}: {_format_property(item)}" for key, item in value.items())
     if isinstance(value, (tuple, list)):
@@ -271,6 +293,11 @@ def _format_property(value: Any) -> str:
     except (ValueError, TypeError):
         pass
     return str(value)
+
+
+# An engine status code: capitals, digits and underscores, at least one underscore
+# or a known single word (BELIRSIZ, KOLON); unit names such as "cm" are not codes.
+_CODE_TEXT = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|BELIRSIZ|KOLON|KESIN|YAKLASIK|DIKDORTGEN|OTOMATIK|DAIRE")
 
 
 # Unit-status words that make the unit label a warning, in every interface
@@ -386,6 +413,10 @@ def _friendly_codes():
         "OTOMATIK_GEOMETRI_BASLIK_UYUMLU": _t("Automatic geometry choice; header recognized"),
         "OTOMATIK_GEOMETRI_BASLIK_YOK": _t("Automatic geometry choice; header unavailable"),
         "DIKDORTGEN": _t("Rectangular contour"),
+        "OTOMATIK": _t("Automatic"),
+        "KOSULLU_OLCEK_HIPOTEZI": _t("Conditional scale hypothesis"),
+        "DOGRULANMAMIS_OLCEK": _t("Unverified dimension"),
+        "GEOMETRI_KESIN": _t("Exact geometry"),
         "L": _t("L-shaped contour"),
         "U": _t("U-shaped contour"),
         "T": _t("T-shaped contour"),
@@ -393,8 +424,8 @@ def _friendly_codes():
 
 
 # A keyboard key as printed in the shortcut list: optional modifiers, then a
-# letter, a function key, Esc or a zoom sign. Mouse actions are not keys.
-_KEYCAP = re.compile(r"(?:(?:Ctrl|Strg|Shift|Alt|Cmd)\+)*(?:[A-Z]|F\d{1,2}|Esc|[+\-−])")
+# letter, a digit, a function key, Esc (FR Échap) or a zoom sign. Mouse actions are not keys.
+_KEYCAP = re.compile(r"(?:(?:Ctrl|Strg|Shift|Alt|Cmd)\+)*(?:[A-Z0-9]|F\d{1,2}|Esc|Échap|[+\-−])")
 
 
 def _shortcuts_html(text: str) -> str:

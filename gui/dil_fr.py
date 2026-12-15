@@ -1467,4 +1467,24 @@ FR = {
         'Tout le dessin analysé comme un plan',
     'Beam or wall: not distinguishable':
         'Poutre ou voile : indiscernable',
+    'Yes':
+        'Oui',
+    'No':
+        'Non',
+    'Conditional scale hypothesis':
+        "Hypothèse d'échelle conditionnelle",
+    'Unverified dimension':
+        'Dimension non vérifiée',
+    'Exact geometry':
+        'Géométrie exacte',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        "Espace disque insuffisant. Libérez de l'espace ou choisissez un autre lecteur, puis exportez à nouveau.",
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        "Pas d'autorisation d'écriture dans ce dossier. Choisissez un dossier qui vous appartient, par ex. Documents.",
+    'The folder does not exist or is not reachable. Choose another folder.':
+        "Le dossier n'existe pas ou n'est pas accessible. Choisissez un autre dossier.",
+    'The file could not be written.':
+        "Le fichier n'a pas pu être écrit.",
+    'Nothing else was changed; an existing file with this name was kept.':
+        "Rien d'autre n'a été modifié ; un fichier existant portant ce nom a été conservé.",
 }

@@ -1584,4 +1584,24 @@ TR = {
         'Tüm çizim tek plan olarak analiz edildi',
     'Beam or wall: not distinguishable':
         'Kiriş mi perde mi ayırt edilemedi',
+    'Yes':
+        'Evet',
+    'No':
+        'Hayır',
+    'Conditional scale hypothesis':
+        'Koşullu ölçek varsayımı',
+    'Unverified dimension':
+        'Doğrulanmamış ölçü',
+    'Exact geometry':
+        'Kesin geometri',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        'Diskte yeterli boş alan yok. Yer açın ya da başka bir sürücü seçin, sonra yeniden dışa aktarın.',
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        'Bu klasöre yazma izni yok. Size ait bir klasör seçin, örneğin Belgeler.',
+    'The folder does not exist or is not reachable. Choose another folder.':
+        'Klasör yok ya da erişilemiyor. Başka bir klasör seçin.',
+    'The file could not be written.':
+        'Dosya yazılamadı.',
+    'Nothing else was changed; an existing file with this name was kept.':
+        'Başka hiçbir şey değişmedi; bu adda var olan dosya korundu.',
 }

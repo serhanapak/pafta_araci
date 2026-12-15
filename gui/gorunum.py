@@ -204,6 +204,10 @@ def _technical_icon(kind: str, color: QColor) -> QIcon:
         painter.drawLine(3, 15, 15, 3)
         painter.drawLine(3, 15, 6, 18); painter.drawLine(15, 3, 18, 6)
         painter.drawLine(7, 11, 9, 13); painter.drawLine(10, 8, 12, 10)
+    elif kind == "export":
+        # Tray with an arrow leaving it: "write a result file".
+        painter.drawLine(3, 12, 3, 17); painter.drawLine(3, 17, 17, 17); painter.drawLine(17, 17, 17, 12)
+        painter.drawLine(10, 3, 10, 13); painter.drawLine(10, 3, 6, 7); painter.drawLine(10, 3, 14, 7)
     painter.end()
     return QIcon(pixmap)
 

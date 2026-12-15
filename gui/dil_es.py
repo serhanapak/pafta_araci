@@ -1467,4 +1467,24 @@ ES = {
         'Todo el dibujo analizado como una planta',
     'Beam or wall: not distinguishable':
         'Viga o muro: no distinguible',
+    'Yes':
+        'Sí',
+    'No':
+        'No',
+    'Conditional scale hypothesis':
+        'Hipótesis de escala condicional',
+    'Unverified dimension':
+        'Dimensión no verificada',
+    'Exact geometry':
+        'Geometría exacta',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        'No hay suficiente espacio libre en el disco. Libere espacio o elija otra unidad y vuelva a exportar.',
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        'Sin permiso de escritura en esta carpeta. Elija una carpeta propia, p. ej. Documentos.',
+    'The folder does not exist or is not reachable. Choose another folder.':
+        'La carpeta no existe o no es accesible. Elija otra carpeta.',
+    'The file could not be written.':
+        'No se pudo escribir el archivo.',
+    'Nothing else was changed; an existing file with this name was kept.':
+        'No se modificó nada más; se conservó el archivo existente con este nombre.',
 }
