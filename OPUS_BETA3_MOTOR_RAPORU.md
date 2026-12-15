@@ -22,6 +22,7 @@ Sentetik test ve gerçek paftada tutarlılık, mühendislik doğruluğu yerine g
 | Dal / etiket | Uç | Durum |
 |---|---|---|
 | `guvenli/v65-yuvarlak-kolon` | `b177538` | dokunulmadı (karşılaştırma tabanı) |
+| `guvenli/v67-kose` (yeni, yerel etiket) | `becace5` | v67 ile doğrulanan motor kodu |
 | `duzeltme/beta3-motor` | `becace5` (+ bu raporun commit'i) | köşe kirişi birleşti (`5945683`), Q17–Q22 mutantları (`becace5`) |
 | `deney/opus-l-kolon` | `88e86fb` | L/T/U motora bağlı; iki eşik DENEYSEL, motor dalına birleştirilmedi |
 | `deney/opus-performans` | `3f6ba87` | kiriş eşleştirme eş parça önbelleği (davranış aynı); motor dalına birleştirilmedi |
