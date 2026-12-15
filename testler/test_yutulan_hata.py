@@ -156,3 +156,30 @@ def test_dusey_gorunus_ic_adim_hatasi_salt_okunur_belgede_her_analizde_gorunur(m
         with yutulan_hata_toplayici(kayit):
             assert kiris._dusey_gorunus_bolgelerini_topla(doc.modelspace(), None) == []
         assert kayit == [("cizim_baglam.dusey_gorunus_bolgeleri", "ValueError")]
+
+
+def test_kurucu_adim_hatasi_da_rapora_girer(tmp_path, monkeypatch):
+    """Steps that run while the sheet is opened (constructor) are collected
+    too: the axis-layer suggestion failing must reach the report."""
+    import pafta.aks_etiket as aks_etiket
+
+    doc = ezdxf.new()
+    m = doc.modelspace()
+    for x in (50, 1050):
+        m.add_lwpolyline([(x-20, 30), (x+20, 30), (x+20, 70), (x-20, 70)], close=True, dxfattribs={"layer": "KOLON"})
+        m.add_line((x-20, 100), (x+20, 100), dxfattribs={"layer": "KIRIS"})
+    kaynak = tmp_path / "aks_yok.dxf"
+    doc.saveas(kaynak)
+    temiz = KatPaftasi(kaynak, birim_zorla="mm", analiz_bolgesi=(0, 0, 200, 200)).temizle(tmp_path / "a.dxf")
+    assert all(b.kod != "ADIM_HATASI_ATLANDI" for b in temiz.bulgular)
+
+    def patla(*_a, **_k):
+        raise RuntimeError("ozel")
+    monkeypatch.setattr(aks_etiket, "aks_katmani_onerisi", patla)
+    kp = KatPaftasi(kaynak, birim_zorla="mm", analiz_bolgesi=(0, 0, 200, 200))
+    rapor = kp.temizle(tmp_path / "b.dxf")
+    uyari = [b for b in rapor.bulgular if b.kod == "ADIM_HATASI_ATLANDI"]
+    assert len(uyari) == 1
+    assert uyari[0].detay["adimlar"] == [{"adim": "kat.aks_katmani_onerisi", "hata_turu": "RuntimeError"}]
+    assert sorted((b.kod, b.siddet) for b in rapor.bulgular if b.kod != "ADIM_HATASI_ATLANDI") == \
+        sorted((b.kod, b.siddet) for b in temiz.bulgular)
