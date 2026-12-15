@@ -2882,6 +2882,13 @@ class KatPaftasi:
                 _mf("Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.", birim, oneri.olcek_metni or f"{oneri.cm_per_birim:g} cm", oneri.eslesme_adedi),
                 detay=oneri.ozet(),
             ))
+        elif oneri.durum == "CELISKILI" and oneri.neden == "COKLU_OLCEK_BASLIGI":
+            rapor.bulgular.append(Bulgu(
+                "ETIKET_OLCEGI_BIRDEN_COK", "UYARI",
+                _mf("Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.",
+                    ", ".join("1/" + "-1/".join(map(str, paydalar)) for _metin, paydalar in oneri.beyan), birim),
+                detay=oneri.ozet(),
+            ))
         elif oneri.durum == "CELISKILI":
             rapor.bulgular.append(Bulgu(
                 "ETIKET_OLCEGI_BIRDEN_COK", "UYARI",

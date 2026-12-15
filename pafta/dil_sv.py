@@ -1014,4 +1014,6 @@ SV = {
         "Konturen mätt genom sina vinkelräta skänklar i sitt eget koordinatsystem ({0} skänklar), men en skänkel är tunnare än den uppmätta ritavvikelsen; ingen klass tilldelad",
     "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
         "Konturen mätt genom sina vinkelräta skänklar i sitt eget koordinatsystem ({0} skänklar): en skänkel kan nå förhållandet för en långsträckt sektion eller en vägg, men skänklarna som säkert uppfyller väggförhållandet täcker inte halva sektionen; ytterligare indicier behövs för typen pelare/vägg",
+    "Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.":
+        "En ritningsrubrik på bladet anger mer än en ritningsskala ({0}); en enda skala kan inte tillämpas på hela bladet. Enheten {1} valdes automatiskt från geometrin; mått på delar ritade i en annan skala läses fel. Välj en enda plan som analysområde.",
 }

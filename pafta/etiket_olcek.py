@@ -90,6 +90,10 @@ class EtiketOlcekOnerisi:
     eslesme_adedi: int = 0
     eslesmeler: tuple[EtiketEslesmesi, ...] = field(default_factory=tuple)
     rakip: tuple[tuple[str, float, int], ...] = field(default_factory=tuple)
+    # Why a CELISKILI that is not a label count came about, and the evidence: for
+    # "COKLU_OLCEK_BASLIGI" the titles and the scale denominators each one states.
+    neden: str | None = None
+    beyan: tuple[tuple[str, tuple[int, ...]], ...] = field(default_factory=tuple)
 
     @property
     def olcek_metni(self) -> str | None:
@@ -112,6 +116,8 @@ class EtiketOlcekOnerisi:
             "eslesme_adedi": self.eslesme_adedi,
             "ornek_etiketler": [e.etiket for e in self.eslesmeler[:5]],
             "rakip": [list(r) for r in self.rakip],
+            **({"neden": self.neden, "beyan": [[metin, list(paydalar)] for metin, paydalar in self.beyan]}
+               if self.neden is not None else {}),
         }
 
 
@@ -382,8 +388,63 @@ def blok_ici_etiket_adedi(doc) -> int:
     return yerlesimler(doc.modelspace())
 
 
-def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
-    """Return the best-supported (scale, column layer) or why there is none."""
+# A drawing scale written as 1/50 or 1:50 ("Ö:1/50", "(1/50, 1/25)"): not part of a longer number
+# ("11:50", "1/50.5") or of a longer fraction ("1/1/50"). "1/20,1/50" without a space reads as a
+# decimal and is not counted: the check then does not stop, as before it existed.
+_OLCEK_YAZISI = re.compile(r"(?<![\d/])(?<!\d[.,])1\s*[/:]\s*(\d{1,3})(?!\d|[.,]\d|\s*[/:]\s*\d)")
+
+
+def coklu_olcek_basliklari(msp) -> list[tuple[str, tuple[int, ...]]]:
+    """Drawing titles that state two or more different drawing scales.
+
+    A title such as "KOLON APLİKASYON PLANI (1/50, 1/25)" states that the drawing it
+    heads holds parts drawn at different scales (on the measured sheets: column
+    sections enlarged twice and placed on the 1/50 plan grid). One scale read from
+    the labels then cannot be the scale of the whole sheet, whichever scale the
+    labels support. Titles are found as for the plan regions
+    (``plan_bolge._basliklar``: text taller than the sheet's usual text that names a
+    drawing type or a plan); a drawing-scale denominator counts when the label rule
+    can suggest it as a page scale (``_SAYFA_OLCEKLERI`` without 1:1). Only ever
+    used to withhold a suggestion; no scale is read from a title.
+    """
+    from pafta.plan_bolge import _basliklar
+    sayfa = set(_SAYFA_OLCEKLERI) - {1}
+    sonuc = []
+    for _x, _y, _h, metin, _tur in _basliklar(msp):
+        paydalar = sorted({int(p) for p in _OLCEK_YAZISI.findall(metin)} & sayfa)
+        if len(paydalar) >= 2:
+            sonuc.append((metin, tuple(paydalar)))
+    return sonuc
+
+
+def _coklu_olcek_basligiyla_durdur(oneri, msp) -> EtiketOlcekOnerisi:
+    """ONERI -> CELISKILI when a drawing title states several scales (see above)."""
+    if oneri.durum != "ONERI":
+        return oneri
+    try:
+        beyan = coklu_olcek_basliklari(msp)
+    except Exception:  # noqa: BLE001 - titles are extra caution; without them the decision stands
+        return oneri
+    izl = _iz.etkin()
+    if not beyan:
+        if izl is not None:
+            izl.kaydet("etiket", "coklu_olcek_basligi", "gecti", kosul="hicbir baslik iki ayri olcek yazmiyor")
+        return oneri
+    if izl is not None:
+        izl.kaydet("etiket", "coklu_olcek_basligi", "CELISKILI", neden="COKLU_OLCEK_BASLIGI",
+                   kosul="hicbir baslik iki ayri olcek yazmiyor", olculen=[[m, list(p)] for m, p in beyan],
+                   ek={"onerilen": oneri.cm_per_birim, "kolon_katmani": oneri.kolon_katmani})
+    return EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=oneri.eslesme_adedi,
+                              rakip=((oneri.kolon_katmani, oneri.cm_per_birim, oneri.eslesme_adedi),),
+                              neden="COKLU_OLCEK_BASLIGI", beyan=tuple(beyan))
+
+
+def etiket_olcek_onerisi(doc, coklu_olcek_basligi: bool = True) -> EtiketOlcekOnerisi:
+    """Return the best-supported (scale, column layer) or why there is none.
+
+    ``coklu_olcek_basligi=False`` skips the multi-scale title check: for a caller that
+    reads only the column layer (plan region finding), not the scale.
+    """
     msp = doc.modelspace()
     etiketler, kapali = list(_etiketler(msp)), list(_sekiller(msp))
     cizgi = []
@@ -409,6 +470,8 @@ def etiket_olcek_onerisi(doc) -> EtiketOlcekOnerisi:
             if izl is not None:
                 izl.kaydet("etiket", "dusey_gorunus", "atlandi", neden="BAGLAM_HATASI",
                            ek={"hata": type(hata).__name__})
+    if coklu_olcek_basligi:
+        oneri = _coklu_olcek_basligiyla_durdur(oneri, msp)
     if izl is not None:
         izl.kaydet("etiket", "sonuc", oneri.durum, neden=oneri.durum, olculen=oneri.ozet())
     return oneri

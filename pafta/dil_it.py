@@ -1014,4 +1014,6 @@ IT = {
         "Contorno misurato per bracci perpendicolari nel proprio riferimento ({0} bracci), ma un braccio è più sottile dello scostamento di disegno misurato; nessuna classe assegnata",
     "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
         "Contorno misurato per bracci perpendicolari nel proprio riferimento ({0} bracci): un braccio può raggiungere il rapporto di sezione allungata o di parete, ma i bracci che soddisfano con certezza il rapporto di parete non coprono metà della sezione; servono ulteriori indizi per il tipo pilastro/parete",
+    "Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.":
+        "Un titolo di disegno della tavola indica più di una scala di disegno ({0}); una sola scala non può essere applicata a tutta la tavola. L'unità {1} è stata scelta automaticamente dalla geometria; le misure delle parti disegnate in un'altra scala vengono lette in modo errato. Selezionare un'unica pianta come area di analisi.",
 }
