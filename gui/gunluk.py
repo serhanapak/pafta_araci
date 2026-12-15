@@ -90,6 +90,25 @@ def _yaz(baslik: str, govde: str) -> None:
         pass  # a log must never cause a second error
 
 
+def cokme_gunlugunu_temizle(yol: Path) -> None:
+    """Hide the home folder in an earlier hard-crash log, before it can be attached.
+
+    faulthandler writes a crash's Python stack directly and cannot hide
+    anything; the per-user Windows install lives under the home folder
+    (%LOCALAPPDATA%\\Programs), so every frame named the user. Rewritten at
+    the next start, before faulthandler opens the file again.
+    """
+    try:
+        if not yol.is_file() or yol.stat().st_size == 0:
+            return
+        metin = yol.read_text(encoding="utf-8", errors="replace")
+        temiz = ev_gizle(metin)
+        if temiz != metin:
+            yol.write_text(temiz, encoding="utf-8")
+    except OSError:
+        pass  # a log must never cause a second error
+
+
 def istisna_yaz(tur, deger, iz, *, nerede: str = "main thread") -> None:
     govde = "".join(traceback.format_exception(tur, deger, iz))
     _yaz(f"unhandled exception ({nerede}), Python {sys.version.split()[0]}, {sys.platform}", govde)
@@ -118,6 +137,7 @@ def kur() -> Path:
         dizin.mkdir(parents=True, exist_ok=True)
         # Hard crashes (segfault, abort) cannot run Python code; faulthandler
         # writes the Python stack of every thread to this file instead.
+        cokme_gunlugunu_temizle(dizin / "cokme.log")
         _COKME_DOSYASI = (dizin / "cokme.log").open("a", encoding="utf-8")
         faulthandler.enable(file=_COKME_DOSYASI, all_threads=True)
     except OSError:

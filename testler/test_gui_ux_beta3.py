@@ -287,3 +287,16 @@ def test_yanlis_bos_bozuk_dosya_anlasilir_mesaj(window, tmp_path, monkeypatch, a
     assert "sca-drawing-snapshot" not in kutular[0] and "ValueError" not in kutular[0]
     assert yol.read_bytes() == icerik
     assert not any(a.isEnabled() for a in window._drawing_actions())
+
+
+def test_cokme_gunlugu_sonraki_acilista_ev_klasorunu_gizler(tmp_path):
+    from gui import gunluk
+    ev = str(Path.home())
+    yol = tmp_path / "cokme.log"
+    frame = os.path.join(ev, "AppData", "Local", "Programs", "SCA", "_internal", "gui", "app.py")
+    yol.write_text(f'Fatal Python error: Segmentation fault\n  File "{frame}", line 12 in run\n', encoding="utf-8")
+    gunluk.cokme_gunlugunu_temizle(yol)
+    metin = yol.read_text(encoding="utf-8")
+    assert ev not in metin and "Segmentation fault" in metin
+    assert os.path.join("~", "AppData") in metin
+    gunluk.cokme_gunlugunu_temizle(tmp_path / "yok.log")   # a missing log is not an error
