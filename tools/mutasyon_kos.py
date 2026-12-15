@@ -54,6 +54,7 @@ IPTAL_TEST = ["testler/test_iptal.py", "testler/test_aks_iptal_yayilimi.py", "te
               "testler/test_analiz_bolgesi.py", "testler/test_mutasyon_bosluklari.py"]
 KIRIS_TEST = KIRIS_TEST + ["testler/test_mutasyon_bosluklari.py"]
 AG_TEST = ["testler/test_kiris_ag.py", "testler/test_kiris_dusey_gorunus.py", "testler/test_mutasyon_bosluklari.py"]
+KOL_TEST = ["testler/test_kollu_kesit.py", "testler/test_kollu_kesit_motor.py", "testler/test_kolon_perde_sinif.py"]
 L_TEST = ["testler/test_kiris_katmani_iki_kanit.py", "testler/test_plan_bolge.py",
           "testler/test_perde_geometrik_belirsiz.py", "testler/test_mutasyon_bosluklari.py"]
 K_TEST = ["testler/test_perde_geometrik_belirsiz.py", "testler/test_tek_katman_aks.py",
@@ -594,6 +595,19 @@ M = [
     ("Q22", "pafta/kiris_ag.py",
      "                    noktalar.append((min(max(x, k[0] + tol), k[2] - tol), min(max(y, k[1] + tol), k[3] - tol)))",
      "                    noktalar.append((x, y))", "support point on a column not clamped to its own box", AG_TEST, False),
+    # L/T/U outlines read by their arms (kat._kollu_kesit_degerlendir; Opus 2026-12-15).
+    ("Q23", "pafta/kat.py",
+     "            kollu = _kollu_kesit_degerlendir(k, olcek_modeli, fiziksel_olcek_guvenli)\n",
+     "            kollu = None\n", "outlines that are not exact rectangles are not measured by their arms",
+     KOL_TEST, False),
+    ("Q24", "pafta/kat.py",
+     "                    and template_labels and kollu is not None and kollu[0] == 'KOLON'):",
+     "                    and template_labels and False):",
+     "an outline family's wall class overrides arms that say column", KOL_TEST, False),
+    ("Q25", "pafta/perde.py", "KOLLU_PERDE_ALAN_PAYI = 0.5\n", "KOLLU_PERDE_ALAN_PAYI = 0.8\n",
+     "a wall arm of three quarters of the section is not enough", KOL_TEST, False),
+    ("Q26", "pafta/kat.py", "    if len(noktalar) < 4 or getattr(kolon, 'yayli_kontur', ()):",
+     "    if len(noktalar) < 4:", "an outline with arcs is measured as if it were straight", KOL_TEST, False),
 ]
 
 

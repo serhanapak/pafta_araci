@@ -1006,4 +1006,12 @@ ES = {
         "{0} candidatos a viga de dos caras habían quedado inciertos por una heurística de contexto de detalle; como se sostienen entre sí en una esquina sin pilar y su grupo descansa en dos puntos de apoyo separados (pilar o viga fiable), se aceptaron como vigas geométricas (el motivo anterior se conserva en el registro).",
     "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
         "{0} círculos de tamaño de pilar fuera de la capa de pilares, donde termina un par de caras de viga, se leyeron como candidatos a pilar circular (capa: {1}). No se usaron nombres de capa ni etiquetas.",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): perde oranını ({1}) sağlayan kollar kesit alanının yarısından fazlasını oluşturuyor; yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı":
+        "Contorno medido por sus brazos perpendiculares en su propio sistema ({0} brazos): los brazos que cumplen la relación de muro ({1}) cubren más de la mitad de la sección; solo muro candidato geométrico, tipo estructural/conformidad no verificados",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): hiçbir kol ve konturun kendi boyutları uzun kesit oranına ulaşmıyor; kolon adayıdır, yapı türü doğrulanmadı":
+        "Contorno medido por sus brazos perpendiculares en su propio sistema ({0} brazos): ni un brazo ni la extensión del contorno alcanza la relación de una sección alargada; pilar candidato, tipo estructural no verificado",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol), ancak bir kolun kalınlığı ölçülen çizim kaymasından küçük; sınıf verilmedi":
+        "Contorno medido por sus brazos perpendiculares en su propio sistema ({0} brazos), pero un brazo es más delgado que el desvío de dibujo medido; no se asignó clase",
+    "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
+        "Contorno medido por sus brazos perpendiculares en su propio sistema ({0} brazos): un brazo puede alcanzar la relación de sección alargada o de muro, pero los brazos que cumplen con certeza la relación de muro no cubren la mitad de la sección; se necesitan más indicios para el tipo pilar/muro",
 }
