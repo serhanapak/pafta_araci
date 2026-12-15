@@ -72,7 +72,7 @@ plan, özel veri yok).
 
 ![Beta 3 girdi kapsamını gösteren boş pencere](docs/gorseller/beta3_kapsam_tr.png)
 
-*Dosya açılmadan önce pencere girdi kapsamını gösterir: bir dosya = bir kat = bir kalıp planı.*
+*Dosya açılmadan önce pencere yükleme uyarısını gösterir: yalnız tek katın kalıp planı.*
 
 ![Üretilmiş Türkçe demo kalıp planının analizi](docs/gorseller/beta3_demo_tr.png)
 
@@ -81,15 +81,13 @@ ve 31 kiriş; her satır kaynak nesnesine bağlı.*
 
 ## Girdi standardı (Beta 3)
 
-**Bir dosya, bir kat, bir betonarme kalıp planı.**
+> **Lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.**
 
-- Denetlemek istediğiniz katı AutoCAD'de ayrı bir DWG/DXF dosyasına aktarın
-  ([WBLOCK rehberi](#autocadde-dosya-hazırlama-wblock)).
-- Mimari planlar, kesitler, donatı detayları, görünüşler ve birden çok kat içeren paftalar
-  **Beta 3 kapsamı dışındadır**. SCA bunları açabilir, ancak bunlardaki sonuçlar anlamlı
-  değildir; böyle dosyalarda rapor kapsam uyarıları taşır.
-- Karma paftaların otomatik ayrıştırılması sonraki sürüme ertelendi. Mevcut plan listesi ve
-  bölge seçme araçları programda kalır, ancak Beta 3 kabul ölçütlerinin parçası değildir.
+Girdiyi hazırlamak kullanıcının sorumluluğundadır: denetlemek istediğiniz katı AutoCAD'de
+ayrı bir DWG/DXF dosyasına aktarın ([WBLOCK rehberi](#autocadde-dosya-hazırlama-wblock)).
+SCA mimari planları, kesitleri veya detayları tanımaz, ayırmaz ya da engellemez; aynı
+uyarı programın açılış ekranında yedi dilde ve kullanım kılavuzunun başında gösterilir.
+Karma paftaların otomatik ayrıştırılması Beta 3'ün parçası değildir.
 
 ## Desteklenen dosya biçimleri
 

@@ -75,8 +75,8 @@ plan, no private data).
 
 ![Empty window stating the Beta 3 input scope](docs/gorseller/beta3_kapsam_en.png)
 
-*Before a file is opened, the window states the input scope: one file = one floor =
-one formwork plan.*
+*Before a file is opened, the window shows the upload warning: only one floor's
+formwork plan.*
 
 ![Analysis of the generated Turkish demo formwork plan](docs/gorseller/beta3_demo_en.png)
 
@@ -85,16 +85,13 @@ candidates and 31 beams, each row traced to its source entity.*
 
 ## Input standard (Beta 3)
 
-**One file, one floor, one reinforced-concrete formwork plan.**
+> **Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.**
 
-- Export the floor you want to check from AutoCAD into its own DWG/DXF file
-  ([WBLOCK guide](#preparing-a-file-in-autocad-wblock)).
-- Architectural plans, sections, rebar details, elevations and sheets holding several
-  floors are **outside the Beta 3 scope**. SCA may still open them, but its results on
-  them are not meaningful; on such files the report carries scope warnings.
-- Automatic separation of mixed sheets is deferred to a later release. The existing
-  plan-list and region-selection tools remain in the program but are not part of the
-  Beta 3 acceptance criteria.
+Preparing the input is the user's responsibility: export the floor you want to check from
+AutoCAD into its own DWG/DXF file ([WBLOCK guide](#preparing-a-file-in-autocad-wblock)).
+SCA does not detect, separate or block architectural plans, sections or details; the
+same warning is shown on the program's opening screen in all seven languages and at
+the start of the user guide. Automatic separation of mixed sheets is not part of Beta 3.
 
 ## Supported file formats
 

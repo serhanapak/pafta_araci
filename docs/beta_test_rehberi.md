@@ -4,6 +4,8 @@
 
 ## English
 
+> **Beta 3 and later: please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.** Preparing the plan as a separate DWG/DXF file in AutoCAD (WBLOCK) is the user's responsibility; see the README's WBLOCK guide.
+
 SCA (Structural CAD Analyzer) reads a structural floor plan (DXF, or DWG through
 the bundled reader) and lists the columns, wall candidates, beams and grid axes
 it can establish from the drawn geometry. Every row points back to the source
@@ -109,6 +111,8 @@ the problem on a small drawing you made yourself.
 ---
 
 ## Türkçe
+
+> **Beta 3 ve sonrası: lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.** Kalıp planını AutoCAD'de ayrı bir DWG/DXF dosyasına (WBLOCK) aktarmak kullanıcının sorumluluğundadır; README'deki WBLOCK rehberine bakın.
 
 SCA (Structural CAD Analyzer) bir statik kat planını (DXF ya da paketteki
 okuyucuyla DWG) okur; çizilmiş geometriden çıkarabildiği kolonları, perde
