@@ -24,6 +24,7 @@ from pafta.geometri import (
     dikdortgen_kenar_olculeri,
     dikdortgen_koselerini_normalize_et,
     ortogonal_poligon_ozellikleri,
+    kutularin_birlesim_alani,
     DIKDORTGEN_BAGIL_TOLERANSI,
 )
 from pafta.ortak import katmandakiler, merkez
@@ -131,6 +132,57 @@ def perde_orani_esik_altinda(oran):
     if profil.perde_esik_dahil:
         return oran < profil.perde_orani
     return oran <= profil.perde_orani + PERDE_ORAN_BELIRSIZLIK_BANDI
+
+
+# The rectangle rule in ``kat._dikey_siniflandir`` leaves a section this slender or more open
+# between column and wall; an arm is read the same way.
+KOL_UZUN_ORANI = 3.0
+
+
+def kollu_kesit_sinifla(olcum):
+    """Class candidate of a measured straight outline from its arms. NOT WIRED INTO THE ENGINE.
+
+    ``olcum`` is the result of ``geometri.ortogonal_kollar``: the maximal rectangles of the
+    outline (one for a rectangle within the stated deviation, two for an L or a T, three for
+    a U) and the largest distance ``sapma`` a vertex was moved. An arm dimension is certain
+    to within ``2 * sapma``; every comparison below is made at the end of that interval
+    which speaks AGAINST the class being given, so the deviation can only withhold a class.
+
+    * ``PERDE_ADAYI``: the arms that satisfy the active code's wall ratio (TBDY 2018 7.6.1.2,
+      EN 1998-1 5.1.2, through ``perde_orani_sinifla``) cover more than half of the section.
+      A slender fin on a compact body does not make the body a wall; a wall with a return,
+      a core with three wall arms or a web between two end thickenings does.
+    * ``KOLON``: no arm, and not the outline's own extent, can reach ``KOL_UZUN_ORANI``.
+    * ``BELIRSIZ`` otherwise, as for a long rectangle.
+
+    Returns ``(sinif, kod, kanit)``; ``kod`` names the reason without wording it, ``kanit``
+    carries the measured arms in raw units. Never a regulatory verdict.
+    """
+    kollar, kutular = olcum["kollar"], olcum["kutular"]
+    pay = 2.0 * float(olcum["sapma"])
+    kanit = {"kollar": [], "sapma": float(olcum["sapma"]), "olcu_birimi": "HAM_CAD_BIRIMI",
+             "perde_kolu_alan_payi": 0.0}
+    if any(not (kalinlik - pay > 0.0) for kalinlik, _ in kollar):
+        return "BELIRSIZ", "KOL_OLCUSU_SAPMANIN_ALTINDA", kanit
+    perde_kutulari, acik = [], False
+    for (kalinlik, uzunluk), kutu in zip(kollar, kutular):
+        kesin = perde_orani_sinifla(kalinlik + pay, uzunluk - pay) == "PERDE_ADAYI"
+        olasi = perde_orani_sinifla(kalinlik - pay, uzunluk + pay) == "PERDE_ADAYI"
+        uzun = (uzunluk + pay) / (kalinlik - pay) >= KOL_UZUN_ORANI
+        if kesin:
+            perde_kutulari.append(kutu)
+        acik = acik or olasi or uzun
+        kanit["kollar"].append({"kalinlik": kalinlik, "uzunluk": uzunluk, "oran": uzunluk / kalinlik,
+                                "perde_kolu": kesin})
+    alan = float(olcum["alan"])
+    if perde_kutulari and alan > 0.0:
+        kanit["perde_kolu_alan_payi"] = kutularin_birlesim_alani(perde_kutulari) / alan
+    if kanit["perde_kolu_alan_payi"] > 0.5:
+        return "PERDE_ADAYI", "KOLLU_KESIT_PERDE_KOLU", kanit
+    kisa, uzun_kenar = olcum["kutu"]
+    if not acik and kisa - pay > 0.0 and (uzun_kenar + pay) / (kisa - pay) < KOL_UZUN_ORANI:
+        return "KOLON", "KOLLU_KESIT_KOLLAR_KISA", kanit
+    return "BELIRSIZ", "KOLLU_KESIT_EK_KANIT_GEREKLI", kanit
 
 
 @dataclass
