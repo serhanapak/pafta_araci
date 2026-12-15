@@ -1800,6 +1800,24 @@ def test_ikinci_asama_egrik_ocs_texti_guvenle_cozulemeyince_atlar():
     assert candidates[0]['kanitlar']['kaynak_etiket']['ikinci_asama']['oneriler'] == []
 
 
+def _diger_adaylar(candidates, index, entry):
+    """The pre-2.0 ``diger_degerlendirilen_adaylar`` of ``entry``, rebuilt from the report alone."""
+    rebuilt = []
+    for other_index, candidate in enumerate(candidates):
+        if other_index == index:
+            continue
+        stage = candidate['kanitlar']['kaynak_etiket'].get('ikinci_asama', {})
+        for other in stage.get('yakinlik_diagnostigi', []):
+            if other['etiket_sira_no'] == entry['etiket_sira_no']:
+                rebuilt.append({
+                    'kaynak_line_handlelari': other['kaynak_line_handlelari'],
+                    'koridora_en_kisa_bosluk_ham': other['koridora_en_kisa_bosluk_ham'],
+                    'bosluk_yukseklige_orani': other['bosluk_yukseklige_orani'],
+                    'govde_zarfi_kesisiyor': other['koridora_en_kisa_bosluk_ham'] == 0,
+                })
+    return rebuilt
+
+
 def test_ikinci_asama_kz17_gibi_bir_aday_onerisi_diger_adayi_silmez():
     candidates, _ = _ikinci_asama_kontrollu_frame(offset=7, second_frame=80)
     first, second = [c['kanitlar']['kaynak_etiket']['ikinci_asama'] for c in candidates]
@@ -1809,9 +1827,17 @@ def test_ikinci_asama_kz17_gibi_bir_aday_onerisi_diger_adayi_silmez():
     second_diag = second['yakinlik_diagnostigi'][0]
     assert first_diag['govde_zarfi_kesisen_aday_sayisi'] == 1
     assert second_diag['govde_zarfi_kesisen_aday_sayisi'] == 1
-    assert first_diag['diger_degerlendirilen_adaylar'][0]['kaynak_line_handlelari'] == ['L3', 'L4']
-    assert first_diag['diger_degerlendirilen_adaylar'][0]['koridora_en_kisa_bosluk_ham'] > 0
-    assert second_diag['diger_degerlendirilen_adaylar'][0]['kaynak_line_handlelari'] == ['L1', 'L2']
+    # Schema 2.0: the other candidate is counted, not copied; its own entry for the same label
+    # (same etiket_sira_no) carries its handles and gap.
+    assert first_diag['diger_degerlendirilen_aday_sayisi'] == 1
+    assert second_diag['diger_degerlendirilen_aday_sayisi'] == 1
+    assert 'diger_degerlendirilen_adaylar' not in first_diag
+    assert first_diag['etiket_sira_no'] == second_diag['etiket_sira_no']
+    assert _diger_adaylar(candidates, 0, first_diag) == [
+        {'kaynak_line_handlelari': ['L3', 'L4'], 'koridora_en_kisa_bosluk_ham': second_diag['koridora_en_kisa_bosluk_ham'],
+         'bosluk_yukseklige_orani': second_diag['bosluk_yukseklige_orani'], 'govde_zarfi_kesisiyor': False}]
+    assert second_diag['koridora_en_kisa_bosluk_ham'] > 0
+    assert [o['kaynak_line_handlelari'] for o in _diger_adaylar(candidates, 1, second_diag)] == [['L1', 'L2']]
     assert candidates[0]['kanitlar']['kaynak_etiket']['durum'] == 'BELIRSIZ'
     assert candidates[1]['kanitlar']['kaynak_etiket']['durum'] == 'BELIRSIZ'
 
