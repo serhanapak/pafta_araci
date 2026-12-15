@@ -578,6 +578,22 @@ M = [
      "beam-supported round columns not passed to the column engine", ["testler/test_yuvarlak_kolon.py"], False),
     ("Q16", "pafta/kolon.py", "            if ayar.kiris_en_min - ayar.tol_uc <= ara <= ayar.kiris_en_max + ayar.tol_uc:",
      "            if True:", "beam-width spacing of the pair not checked", ["testler/test_yuvarlak_kolon.py"], False),
+    # Mutual support at a corner without a column (kiris_ag.karsilikli_destek; Fable's hand
+    # mutants of 2026-12-15, added to the list by Opus at the merge).
+    ("Q17", "pafta/kiris_ag.py", "        if not any(math.hypot(a[0] - b[0], a[1] - b[1]) > tol\n",
+     "        if not any(True\n", "a group on one support point (two contacts anywhere) is accepted", AG_TEST, False),
+    ("Q18", "pafta/kiris_ag.py", "    if abs(yon[0] * dy - yon[1] * dx) / boy < _BIRLESIM_SINUSU:",
+     "    if False:", "a beam beside a parallel one is carried by it", AG_TEST, False),
+    ("Q19", "pafta/kiris_ag.py", "seg[j], min(tol, h_i + yari_genislik[j] + pay), yan_pay)",
+     "seg[j], tol, yan_pay)", "beam joint at the network distance, not at the measured half-widths", AG_TEST, False),
+    ("Q20", "pafta/kiris_ag.py",
+     "        kuyruk.extend(k for k in ters.get(i, ()) if k in kalan and serbest(k, kalan))",
+     "        kuyruk.extend(())", "removing a member does not re-test the members it carried", AG_TEST, False),
+    ("Q21", "pafta/kiris_ag.py", "    kuyruk = [i for i in sorted(kalan) if serbest(i, kalan)]",
+     "    kuyruk = []", "no member with a free end is ever removed", AG_TEST, False),
+    ("Q22", "pafta/kiris_ag.py",
+     "                    noktalar.append((min(max(x, k[0] + tol), k[2] - tol), min(max(y, k[1] + tol), k[3] - tol)))",
+     "                    noktalar.append((x, y))", "support point on a column not clamped to its own box", AG_TEST, False),
 ]
 
 
