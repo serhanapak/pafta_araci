@@ -922,6 +922,36 @@ def _kolon_kalemleri(doc, kolonlar) -> set:
     return out
 
 
+def _perde_bicimli_serit(doc, aday, tutamaklar, kolon_kalemleri):
+    """The wall-shaped strip a beam candidate equals with nothing to tell the two apart, else None.
+
+    ``tutamaklar`` pairs each strip's handle set with the strip. Evidence that separates a
+    beam from a cut wall: its own matched beam tag, a non-continuous (hidden) linetype, or
+    a pen different from the column outlines.
+    """
+    hs = {str(h) for h in (aday.get("analiz_handle") or [])}
+    serit = next((s for t, s in tutamaklar if len(hs) >= 2 and hs <= t), None)
+    if serit is None:
+        return None
+    if aday.get("kanitlar", {}).get("kaynak_etiket", {}).get("durum") in _KIRIS_ETIKETI_ESLESTI:
+        return None
+    kalemler = []
+    for h in sorted(hs):
+        e = doc.entitydb.get(h)
+        if e is not None:
+            try:
+                kalemler.append(_varlik_kalemi(doc, e))
+            except Exception:  # noqa: BLE001
+                pass
+    if not kalemler:
+        return None
+    if any(k[2] not in _SUREKLI_CIZGI_TIPLERI for k in kalemler):
+        return None
+    if kolon_kalemleri and all(k[:2] not in kolon_kalemleri for k in kalemler):
+        return None
+    return serit
+
+
 def _perde_bicimli_kirisleri_belirsizlestir(doc, kiris_sonuc, seritler, kolon_kalemleri) -> int:
     """Geometric beams that are equally a wall strip, with nothing to tell them apart, become BELIRSIZ.
 
@@ -938,31 +968,11 @@ def _perde_bicimli_kirisleri_belirsizlestir(doc, kiris_sonuc, seritler, kolon_ka
     if not seritler:
         return 0
     tutamaklar = [(set(s.handles), s) for s in seritler]
-    db = doc.entitydb
     tasinan = []
     for aday in kiris_sonuc.guvenilir_adaylar:
-        hs = {str(h) for h in (aday.get("analiz_handle") or [])}
-        serit = next((s for t, s in tutamaklar if len(hs) >= 2 and hs <= t), None)
-        if serit is None:
-            continue
-        kanit = aday.get("kanitlar", {})
-        if kanit.get("kaynak_etiket", {}).get("durum") in _KIRIS_ETIKETI_ESLESTI:
-            continue
-        kalemler = []
-        for h in sorted(hs):
-            e = db.get(h)
-            if e is not None:
-                try:
-                    kalemler.append(_varlik_kalemi(doc, e))
-                except Exception:  # noqa: BLE001
-                    pass
-        if not kalemler:
-            continue
-        if any(k[2] not in _SUREKLI_CIZGI_TIPLERI for k in kalemler):
-            continue
-        if kolon_kalemleri and all(k[:2] not in kolon_kalemleri for k in kalemler):
-            continue
-        tasinan.append((aday, serit))
+        serit = _perde_bicimli_serit(doc, aday, tutamaklar, kolon_kalemleri)
+        if serit is not None:
+            tasinan.append((aday, serit))
     if not tasinan:
         return 0
     gerekce_perde = _m("Kolona dayanan iki paralel yüz çizgisi: aralığı perde kalınlığı ve ortak boyu perde oranında; kiriş de perde de olabilir. Kiriş etiketi, kesikli çizgi tipi ya da kolondan farklı kalem gibi ayırt edici bir kanıt yok; kesin rol atanmadı")
@@ -2064,9 +2074,17 @@ class KatPaftasi:
         guvenilir = {i for i in ag if rapor.kiris_adaylari[i].get("guven") == "GEOMETRIK"}
         destek = desteklenen_uc_sayilari(rapor.kiris_adaylari, rapor.dikey_elemanlar, tol, guvenilir)
         gerekce = _m("Kolon-kiriş ağında, iki ucu da bir düşey elemana veya güvenilir bir ağ kirişine dayanan çift yüzlü aday; detay bağlamı sezgisi bu kanıtla tartıldı ve geometrik kiriş olarak kabul edildi")
+        # A candidate that is equally a cut wall strip with nothing to tell the two apart
+        # would have been held back had it been reliable (_perde_bicimli_kirisleri_belirsizlestir);
+        # it was uncertain then and skipped that test, so it is asked here.
+        denetim, doc = getattr(self, "_perde_bicimli_denetimi", None), getattr(self, "doc", None)
+        perde_bicimli = set() if not denetim or doc is None else {
+            i for i in aday if _perde_bicimli_serit(doc, rapor.kiris_adaylari[i], *denetim) is not None}
         n = 0
         for i in aday:
             if destek[i] < 2:
+                continue
+            if i in perde_bicimli:
                 continue
             a = rapor.kiris_adaylari[i]
             a["ag_oncesi_belirsizlik_gerekcesi"] = a.pop("siniflandirma_belirsizlik_gerekcesi", None)
@@ -2078,7 +2096,58 @@ class KatPaftasi:
                 "KIRIS_AG_KANITIYLA_KABUL", "BILGI",
                 _mf("{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).", n),
                 detay={"adet": n}))
-        return n
+        kalan = {i for i in aday if rapor.kiris_adaylari[i].get("guven") == "BELIRSIZ"}
+        return n + (KatPaftasi._karsilikli_dayanan_ag_kirisleri(self, rapor, ag, tol, kalan, perde_bicimli)
+                    if kalan else 0)
+
+    def _karsilikli_dayanan_ag_kirisleri(self, rapor, ag, tol, aday, perde_bicimli=frozenset()):
+        """Paired-face candidates that carry one another and are anchored on the ground.
+
+        Two beams meeting at a corner without a column turn together like a multi-line
+        contour (``COKLU_PARALLEL_KONTUR_KOSE_DEVAMI``) and each rests on a column at one end
+        and on the other beam at the corner: the one-pass rule above takes reliable beams
+        only as support, so each waited for the other. ``kiris_ag.karsilikli_destek`` lets
+        the undecided candidates carry one another and accepts a group only when it stands
+        on two separate support points of the ground (vertical elements, reliable beams).
+        Beam joints are measured with the half-widths of the candidates' own face lines.
+        The same candidates as above: stair, vertical-view and repeated-texture evidence is
+        never outweighed. A candidate in ``perde_bicimli`` (equally a cut wall strip) carries
+        its neighbours, beam or wall, but is not accepted itself."""
+        msp, ayar = getattr(self, "msp", None), getattr(self, "ayar", None)
+        if msp is None or ayar is None:
+            return 0
+        from pafta.kiris import _beam_candidate_width
+        from pafta.kiris_ag import karsilikli_destek
+        zemin = {i for i in ag if rapor.kiris_adaylari[i].get("guven") == "GEOMETRIK"}
+        yari = {}
+        for i in zemin | aday:
+            try:
+                h = float(_beam_candidate_width(rapor.kiris_adaylari[i], msp))
+            except Exception:  # noqa: BLE001 - a width that cannot be read gives no joint
+                h = 0.0
+            if math.isfinite(h) and h > 0.0:
+                yari[i] = h
+        try:
+            kabul = karsilikli_destek(rapor.kiris_adaylari, rapor.dikey_elemanlar, tol, zemin, aday, yari,
+                                      float(ayar.tol_aks), float(ayar.kiris_en_min) / 2.0)
+        except Exception:  # noqa: BLE001 - an optional context check must not stop the analysis
+            return 0
+        gerekce = _m("Kolon-kiriş ağında, her ucu bir düşey elemana, güvenilir bir ağ kirişine veya aynı koşulu sağlayan başka bir çift yüzlü adaya birleşimle dayanan aday; adayların oluşturduğu grup birbirinden ayrı iki mesnet noktasına oturuyor (kolonsuz köşede birbirine dayanan kirişler). Detay bağlamı sezgisi bu kanıtla tartıldı ve geometrik kiriş olarak kabul edildi")
+        kabul = {i: kanit for i, kanit in kabul.items() if i not in perde_bicimli}
+        for i, kanit in sorted(kabul.items()):
+            a = rapor.kiris_adaylari[i]
+            a["ag_oncesi_belirsizlik_gerekcesi"] = a.pop("siniflandirma_belirsizlik_gerekcesi", None)
+            a["guven"] = "GEOMETRIK"
+            a["kanitlar"]["kolon_kiris_agi"] = {
+                "durum": "AGDA", "karsilikli_dayanak": True, "grup_aday_sayisi": kanit["bilesen"],
+                "grup_zemin_temasi": kanit["zemin_temasi"], "uc_dayanaklari": kanit["uc_dayanaklari"],
+                "gerekce": gerekce}
+        if kabul:
+            rapor.bulgular.append(Bulgu(
+                "KIRIS_KARSILIKLI_DAYANAKLA_KABUL", "BILGI",
+                _mf("{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; kolonsuz köşede birbirine dayandıkları ve grupları birbirinden ayrı iki mesnet noktasına (kolon veya güvenilir kiriş) oturduğu için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).", len(kabul)),
+                detay={"adet": len(kabul)}))
+        return len(kabul)
 
     def _mimari_plan_denetimi(self, rapor):
         """Drawing kind of the analysed region: architectural floor plan or not.
@@ -3264,6 +3333,7 @@ class KatPaftasi:
                 "PERDE_KIRIS_KATMANINDA_KESIT_KALEMI", "BILGI",
                 _mf("Kiriş katmanı {0} kolon konturlarıyla aynı kalemle (renk ve çizgi kalınlığı) çizilmiş, öbür kiriş katmanı daha ince: bu katmanda perde oranındaki {1} çizgi çifti etiket okunmadan perde adayı sayıldı, bunlardan çıkan {2} kiriş adayı kiriş listesinden ayrıldı",
                     kalem_perde_seritleri[0].katman, len(kalem_perde_seritleri), ayrilan)))
+        self._perde_bicimli_denetimi = None
         if getattr(self.ayar, "olcek_modeli", None) and self.kiris_katmanlari and "KIRIS" not in self.secimler:
             from pafta.perde_serit import acik_perde_seritleri
             bilinen = {tuple(sorted(s.handles)) for s in ortak_perde_seritleri + kalem_perde_seritleri}
@@ -3272,8 +3342,12 @@ class KatPaftasi:
                     self.doc, 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm, self.kiris_katmanlari,
                     [tasiyici_sekli(k) for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)], oran_sarti=False)
                 if tuple(sorted(s.handles)) not in bilinen]
+            kolon_kalemleri = _kolon_kalemleri(self.doc, kolon_sonuc.kolonlar)
             n_belirsiz = _perde_bicimli_kirisleri_belirsizlestir(
-                self.doc, kiris_sonuc, perde_bicimli, _kolon_kalemleri(self.doc, kolon_sonuc.kolonlar))
+                self.doc, kiris_sonuc, perde_bicimli, kolon_kalemleri)
+            # The same test is asked again of candidates the network accepts later
+            # (_iki_ucu_dayanan_ag_kirisleri): they were uncertain here and skipped it.
+            self._perde_bicimli_denetimi = ([(set(s.handles), s) for s in perde_bicimli], kolon_kalemleri)
             if n_belirsiz:
                 rapor.bulgular.append(Bulgu(
                     "KIRIS_PERDE_AYIRT_EDILEMEDI", "UYARI",
