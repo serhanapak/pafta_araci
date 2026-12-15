@@ -56,7 +56,7 @@ Rules for this protocol:
 
 1. One file = one floor = one plan (roadmap criterion D2). The office cuts the file from its drawing with WBLOCK, following the README steps.
 2. Formats: DXF R12–R2018, or DWG read through the reader bundled with SCA.
-3. The README says SCA does not detect, separate or block architectural plans, sections or details. Files outside the standard are therefore removed before the run (§5.3). This protocol does not measure how SCA handles them; the out-of-scope corpus of card K8 is a separate study (§17, D12).
+3. The README says SCA cannot reliably recognise or separate architectural plans, sections or details and does not block them (its two limited checks are not to be relied on). Files outside the standard are therefore removed before the run (§5.3). This protocol does not measure how SCA handles them; the out-of-scope corpus of card K8 is a separate study (§17, D12).
 
 ## 4. Roles and independence
 

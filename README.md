@@ -89,8 +89,11 @@ candidates and 31 beams, each row traced to its source entity.*
 
 Preparing the input is the user's responsibility: export the floor you want to check from
 AutoCAD into its own DWG/DXF file ([WBLOCK guide](#preparing-a-file-in-autocad-wblock)).
-SCA does not detect, separate or block architectural plans, sections or details; the
-same warning is shown on the program's opening screen in all seven languages and at
+SCA cannot reliably recognise or separate architectural plans, sections or details and
+does not block them. Two limited checks exist and must not be relied on: a drawing with
+room names and no structural member labels has all its candidates marked uncertain
+(nothing is hidden), and a whole-drawing analysis that does not look like a formwork plan
+stops with the scope warning `KAPSAM_STATIK_KALIP_PLANI_DEGIL`. The same input warning is shown on the program's opening screen in all seven languages and at
 the start of the user guide. Automatic separation of mixed sheets is not part of Beta 3.
 
 ## Supported file formats

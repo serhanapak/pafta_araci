@@ -56,7 +56,7 @@ Bu protokolün kuralları:
 
 1. Bir dosya = bir kat = bir plan (yol haritası D2 ölçütü). Ofis dosyayı kendi çiziminden README'deki adımlarla WBLOCK ile ayırır.
 2. Biçimler: DXF R12–R2018 ya da SCA ile gelen okuyucuyla okunan DWG.
-3. README, SCA'nın mimari plan, kesit ve detayları algılamadığını, ayırmadığını ve engellemediğini söyler. Bu yüzden standart dışı dosyalar koşudan önce çıkarılır (§5.3). Bu protokol SCA'nın bunlara davranışını ölçmez; K8 kartının kapsam dışı pafta derlemi ayrı bir çalışmadır (§17, D12).
+3. README, SCA'nın mimari plan, kesit ve detayları güvenilir biçimde tanıyamadığını, ayıramadığını ve engellemediğini söyler (iki sınırlı denetimine güvenilmez). Bu yüzden standart dışı dosyalar koşudan önce çıkarılır (§5.3). Bu protokol SCA'nın bunlara davranışını ölçmez; K8 kartının kapsam dışı pafta derlemi ayrı bir çalışmadır (§17, D12).
 
 ## 4. Roller ve bağımsızlık
 

@@ -85,8 +85,11 @@ ve 31 kiriş; her satır kaynak nesnesine bağlı.*
 
 Girdiyi hazırlamak kullanıcının sorumluluğundadır: denetlemek istediğiniz katı AutoCAD'de
 ayrı bir DWG/DXF dosyasına aktarın ([WBLOCK rehberi](#autocadde-dosya-hazırlama-wblock)).
-SCA mimari planları, kesitleri veya detayları tanımaz, ayırmaz ya da engellemez; aynı
-uyarı programın açılış ekranında yedi dilde ve kullanım kılavuzunun başında gösterilir.
+SCA mimari planları, kesitleri veya detayları güvenilir biçimde tanıyamaz, ayıramaz ve
+engellemez. Güvenilmemesi gereken iki sınırlı denetim vardır: mahal adları olup taşıyıcı
+eleman etiketi olmayan bir çizimde bütün adaylar belirsiz işaretlenir (hiçbiri gizlenmez);
+kalıp planına benzemeyen bir tüm-çizim analizi `KAPSAM_STATIK_KALIP_PLANI_DEGIL` kapsam
+uyarısıyla durur. Aynı girdi uyarısı programın açılış ekranında yedi dilde ve kullanım kılavuzunun başında gösterilir.
 Karma paftaların otomatik ayrıştırılması Beta 3'ün parçası değildir.
 
 ## Desteklenen dosya biçimleri
