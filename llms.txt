@@ -1,6 +1,6 @@
 # Structural CAD Analyzer
 
-> MIT desktop software for geometric review of structural DXF and DWG plans. No structural analysis or safety decisions.
+> Structural CAD Analyzer (SCA) is MIT-licensed beta desktop software for preliminary geometric review of single reinforced-concrete formwork plans in DXF and DWG workflows. It reports review candidates such as columns, beams, shear walls and grid axes. It is not structural analysis, code-compliance certification or an engineering safety decision.
 
 Created and developed by [Uğur Serhan Apak](https://serhanapak.github.io/pafta_araci/about/) · Karadeniz Technical University · Civil Engineering · [ORCID 0009-0004-6143-4635](https://orcid.org/0009-0004-6143-4635)
 
@@ -19,3 +19,5 @@ Created and developed by [Uğur Serhan Apak](https://serhanapak.github.io/pafta_
 - [About the developer](https://serhanapak.github.io/pafta_araci/about/)
 - [Research and citation](https://serhanapak.github.io/pafta_araci/research/)
 - [Community and contributions](https://serhanapak.github.io/pafta_araci/community/)
+- [DOI record](https://doi.org/10.6084/m9.figshare.35325967)
+- [Software Heritage snapshot](https://archive.softwareheritage.org/swh:1:snp:9753581c6099ed0f675db4465e29d482586c62f7)
