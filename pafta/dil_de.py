@@ -982,4 +982,10 @@ DE = {
         'Stimmen {0}/{1}; einige Kreise zeigen auf andere Layer ({2}): Achsen mit der Quellzeichnung vergleichen.',
     'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
         'Die Linien aus den Achskreisen zeigen auf mehrere Layer ({0}); keiner erhielt einen ausreichenden Stimmenanteil. Kein Achsen-Layer gewählt, er ist unbekannt.',
+    "Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.":
+        "Die Achsblasen zeigen auf den Layer '{0}', aber die gesamte Zeichnung liegt auf diesem einen Layer; Achslinien lassen sich nicht über den Layernamen von Stützen-, Wand- und Balkenlinien unterscheiden. Kein Achslayer gewählt; er ist unbekannt.",
+    'Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir':
+        'Wandlayer unbekannt: auf einem Layer ohne Rolle im Namen liegt eine Geometrie mit Wanddicke und Wandverhältnis, die an einer tragenden Linie oder einem vertikalen Bauteil anliegt. Eine Architekturwand ergibt dieselbe Geometrie; nicht als Wand gezählt, menschliche Prüfung nötig',
+    'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
+        'Kein Wandlayer über den Namen gefunden; Layer {0} enthält {1} Linienpaare mit Wandgeometrie. Sie lassen sich nicht von Architekturwänden unterscheiden, wurden daher nicht als Wand gezählt und als unentschiedene Kandidaten aufgeführt',
 }

@@ -981,4 +981,10 @@ EN = {
         'Votes {0}/{1}; some balloons point at other layers ({2}): compare the grid lines with the source drawing.',
     'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
         'Lines leaving the grid balloons point at several layers ({0}); none took a sufficient share of the votes. No grid layer was selected; it is unknown.',
+    "Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.":
+        "The grid balloons point at layer '{0}', but the whole drawing is on this one layer; grid lines cannot be told apart from column, wall and beam lines by layer name. No grid layer was selected; it is unknown.",
+    'Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir':
+        'Wall layer unknown: on a layer whose name gives no role there is a geometry at a wall thickness and wall ratio that rests on a load-bearing line or a vertical element. An architectural wall gives the same geometry; not counted as a wall, needs human review',
+    'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
+        'No wall layer was found by name; layer {0} holds {1} line pairs with wall geometry. They cannot be told apart from architectural walls, so they were not counted as walls and are listed as undecided candidates',
 }

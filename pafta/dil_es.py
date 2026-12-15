@@ -982,4 +982,10 @@ ES = {
         'Votos {0}/{1}; algunas burbujas señalan otras capas ({2}): compare los ejes con el dibujo fuente.',
     'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
         'Las líneas que salen de las burbujas de eje señalan varias capas ({0}); ninguna obtuvo una parte suficiente de los votos. No se eligió capa de ejes; es desconocida.',
+    "Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.":
+        "Las burbujas de ejes señalan la capa '{0}', pero todo el dibujo está en esta única capa; las líneas de eje no se distinguen de las de pilares, muros y vigas por el nombre de capa. No se seleccionó ninguna capa de ejes; es desconocida.",
+    'Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir':
+        'Capa de muros desconocida: en una capa cuyo nombre no indica función hay una geometría con espesor y proporción de muro apoyada en una línea portante o un elemento vertical. Un muro arquitectónico da la misma geometría; no se contó como muro, requiere revisión humana',
+    'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
+        'No se encontró la capa de muros por su nombre; la capa {0} contiene {1} pares de líneas con geometría de muro. No se distinguen de muros arquitectónicos, así que no se contaron como muros y se listan como candidatos indecisos',
 }

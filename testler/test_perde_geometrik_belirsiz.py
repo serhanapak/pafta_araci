@@ -1,0 +1,102 @@
+"""Label-free wall candidates when no wall layer is known (schema 1.3).
+
+Owner decision 2026-12-15: walls may be found from geometry, but without
+enough evidence they are never decided walls; architectural walls give the
+same geometry, so every such candidate is undecided PERDE | MIMARI_DUVAR,
+is not counted and never enters the vertical-element list.
+"""
+import pytest
+
+from pafta.kat import KatPaftasi
+from testler.dogruluk import uretici as ur
+
+
+def _cizim(seed, yeni_ad=None, ek=None):
+    doc, truth = ur.cizim_yaz(ur.plan_kur(seed, duzenli=False))
+    if yeni_ad:
+        for e in doc.modelspace():
+            if "PERDE" in e.dxf.layer.upper():
+                e.dxf.layer = yeni_ad
+    if ek:
+        ek(doc)
+    return doc, truth
+
+
+def _rapor(doc, tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    yol = tmp_path / "g.dxf"
+    doc.saveas(yol)
+    with KatPaftasi(str(yol), kapsam_onayli=True) as p:
+        return p.temizle(str(tmp_path / "o.dxf"))
+
+
+def _duvar_sayisi(truth):
+    return sum(1 for t in truth["elemanlar"] if "PERDE" in str(t))
+
+
+@pytest.mark.parametrize("seed", (0, 5))
+def test_unnamed_wall_layer_gives_undecided_candidates_only(seed, tmp_path):
+    taban = _rapor(_cizim(seed)[0], tmp_path / "t")
+    doc, truth = _cizim(seed, "X-12")
+    r = _rapor(doc, tmp_path / "v")
+    adaylar = r.perde_geometrik_belirsiz_adaylari
+    assert len(adaylar) == _duvar_sayisi(truth) > 0
+    assert all(a["sinif"] == "BELIRSIZ" and a["rakip_hipotez"] == ["PERDE", "MIMARI_DUVAR"] for a in adaylar)
+    # Never decided, never counted.
+    assert r.perde_sayisi == 0
+    assert r.dikey_sinif_sayilari.get("PERDE_ADAYI", 0) == 0
+    assert r.kolon_sayisi == taban.kolon_sayisi
+    d = r.to_dict()
+    girdiler = [g for g in d["belirsiz_envanter"] if "perde_geometrik_belirsiz_adaylari" in g["listeler"]]
+    assert len(girdiler) == len(adaylar)
+    assert all(not g["kesin_kayitla_cakisan"] and not g["cift_kayit"] for g in girdiler)
+    assert d["belirsiz_ozet"]["perde_geometrik_belirsiz_adedi"] == len(adaylar)
+    assert any(b.kod == "PERDE_KATMANI_GEOMETRIK_BELIRSIZ" for b in r.bulgular)
+
+
+def test_named_wall_layer_gives_no_geometric_candidate(tmp_path):
+    r = _rapor(_cizim(0)[0], tmp_path)
+    assert r.perde_geometrik_belirsiz_adaylari == []
+    assert r.perde_sayisi > 0
+
+
+def _serbest_dikdortgen(doc):
+    # Wall-ratio rectangle (20 x 300 cm) far from every element: a window,
+    # a stair stringer, furniture. No line of another layer ends on it.
+    doc.modelspace().add_lwpolyline([(-5000, -5000), (-4700, -5000), (-4700, -4980), (-5000, -4980)],
+                                    close=True, dxfattribs={"layer": "MOBILYA"})
+
+
+def test_untouched_wall_ratio_rectangle_is_not_a_candidate(tmp_path):
+    doc, truth = _cizim(0, "X-12", _serbest_dikdortgen)
+    r = _rapor(doc, tmp_path)
+    assert len(r.perde_geometrik_belirsiz_adaylari) == _duvar_sayisi(truth)
+    assert all(a["katman"] == "X-12" for a in r.perde_geometrik_belirsiz_adaylari)
+
+
+def test_architectural_layer_name_is_never_a_wall_layer(tmp_path):
+    """An architectural wall layer name (any wall: de WAND, es MURO, sv VÄGG)
+    still leaves its touched outlines undecided, never walls."""
+    for ad in ("A-WAND", "MUROS", "A-VÄGG"):
+        doc, truth = _cizim(0, ad)
+        r = _rapor(doc, tmp_path / ad)
+        assert r.perde_sayisi == 0
+        assert len(r.perde_geometrik_belirsiz_adaylari) == _duvar_sayisi(truth)
+
+
+
+def _perde_kopyasi(doc):
+    msp = doc.modelspace()
+    for e in list(msp.query("LWPOLYLINE")):
+        if "PERDE" in e.dxf.layer.upper():
+            kopya = e.copy()
+            kopya.dxf.layer = "X-12"
+            msp.add_entity(kopya)
+
+
+def test_walls_found_by_name_rule_out_geometric_candidates(tmp_path):
+    """With walls already found, the same geometry on another layer is not listed again."""
+    doc, _truth = _cizim(0, None, _perde_kopyasi)
+    r = _rapor(doc, tmp_path)
+    assert r.perde_sayisi > 0
+    assert r.perde_geometrik_belirsiz_adaylari == []

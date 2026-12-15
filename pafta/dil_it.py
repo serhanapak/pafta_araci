@@ -982,4 +982,10 @@ IT = {
         'Voti {0}/{1}; alcune bolle indicano altri layer ({2}): confrontare gli assi con il disegno sorgente.',
     'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
         'Le linee che escono dalle bolle degli assi indicano più layer ({0}); nessuno ha ottenuto una quota sufficiente dei voti. Nessun layer degli assi scelto, è sconosciuto.',
+    "Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.":
+        "Le bolle degli assi indicano il layer '{0}', ma l'intero disegno è su questo unico layer; le linee d'asse non si distinguono dalle linee di pilastri, pareti e travi tramite il nome del layer. Nessun layer degli assi selezionato; è sconosciuto.",
+    'Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir':
+        "Layer delle pareti sconosciuto: su un layer il cui nome non indica un ruolo c'è una geometria con spessore e rapporto di parete appoggiata a una linea portante o a un elemento verticale. Un muro architettonico dà la stessa geometria; non conteggiata come parete, serve un controllo umano",
+    'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
+        'Nessun layer delle pareti trovato per nome; il layer {0} contiene {1} coppie di linee con geometria di parete. Non distinguibili da muri architettonici, non sono state conteggiate come pareti e sono elencate come candidati indecisi',
 }

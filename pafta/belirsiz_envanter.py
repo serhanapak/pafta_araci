@@ -1,4 +1,5 @@
-"""Common inventory of undecided elements (report schema 1.2).
+"""Common inventory of undecided elements (report schema 1.2; 1.3 adds the
+label-free wall candidates ``perde_geometrik_belirsiz_adaylari``).
 
 Built after the analysis from the report itself; it never changes a class,
 a count or an existing field (backward compatible: only new keys).
@@ -71,6 +72,13 @@ def _kiris_girdisi(a: dict) -> dict:
     }
 
 
+def _perde_geometrik_girdisi(w: dict) -> dict:
+    return {"hipotezler": list(w.get("rakip_hipotez") or ["PERDE", "MIMARI_DUVAR"]),
+            "rakip_durum": "AYIRT_EDILEMEDI", "gerekce": w.get("gerekce"),
+            "kanit_durumlari": {"perde_katmani": "BULUNAMADI", "geometri": "GEOMETRIK_CIFT"},
+            "eksik_kanitlar": ["perde_katmani"]}
+
+
 def _dikey_girdisi(e: dict) -> dict:
     onceki = e.get("mimari_baglam_oncesi_sinif")
     rakip = e.get("rakip_hipotez") or {}
@@ -122,6 +130,8 @@ def envanter_kur(veri: dict) -> tuple[list, dict]:
         ekle("kiris_adaylari", a, _kiris_girdisi, a.get("guven") == "BELIRSIZ")
     for e in dikeyler:
         ekle("dikey_elemanlar", e, _dikey_girdisi, _belirsiz_mi(e.get("sinif")))
+    for w in veri.get("perde_geometrik_belirsiz_adaylari") or ():
+        ekle("perde_geometrik_belirsiz_adaylari", w, _perde_geometrik_girdisi, True)
 
     envanter = []
     for hs in sira:
@@ -145,6 +155,8 @@ def envanter_kur(veri: dict) -> tuple[list, dict]:
         "kesin_kayitla_cakisan_adedi": sum(bool(g["kesin_kayitla_cakisan"]) for g in envanter),
         "kiris_belirsizlik_orani": oran(n_kb, len(kirisler)),
         "dikey_belirsizlik_orani": oran(n_db, len(dikeyler)),
+        "perde_geometrik_belirsiz_adedi": sum(1 for g in envanter
+                                              if "perde_geometrik_belirsiz_adaylari" in g["listeler"]),
         "hipotez_dagilimi": dict(sorted(hip.items())),
         "not": "Belirsiz kayıtlar doğrulanmamıştır; her biri insan denetimi ister.",
     }

@@ -1444,4 +1444,18 @@ DE = {
         'keine nahe Beschriftung oder Notiz',
     'source tag {0} #{1} · {2}':
         'Quellbeschriftung {0} #{1} · {2}',
+    '{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}':
+        '{0} unentschiedene Geometrien: Balken {1}, vertikale Bauteile {2}, unbeschriftete Wandkandidaten {3}; in zwei Listen {4}; anderswo entschieden {5}',
+    'Competing hypotheses':
+        'Konkurrierende Hypothesen',
+    'Beam uncertainty rate':
+        'Unsicherheitsquote Balken',
+    'Vertical uncertainty rate':
+        'Unsicherheitsquote vertikale Bauteile',
+    'Uncertain inventory':
+        'Unsicherheitsinventar',
+    'Each record needs human review; none is a verified member or a decided non-member':
+        'Jeder Eintrag erfordert eine menschliche Prüfung; keiner ist ein bestätigtes Bauteil oder ein entschiedenes Nicht-Bauteil',
+    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
+        'Ein Eintrag je Quellgeometrie über alle Ergebnislisten (Berichtsschlüssel belirsiz_envanter, belirsiz_ozet)',
 }

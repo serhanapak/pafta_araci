@@ -26,6 +26,7 @@ ESLESMELER = {
               "PILAR", "PILARES",               # es (Spain), pt
               "PILASTRO", "PILASTRI",           # it
               "STUTZE", "STUTZEN",              # de (Stütze)
+              "STUETZE", "STUETZEN",            # de, ü written as UE (common in CAD names)
               "POTEAU", "POTEAUX",              # fr
               "STUP",                           # hr/sr
               "PELARE", "PELARNA"),             # sv (pelare)
@@ -33,6 +34,7 @@ ESLESMELER = {
               "VIGA", "VIGAS",                  # es, pt
               "TRAVE", "TRAVI",                 # it
               "BALKEN", "UNTERZUG", "UNTERZUGE",  # de (Balken, Unterzug)
+              "UNTERZUEGE",                     # de, ü written as UE
               "POUTRE", "POUTRES",              # fr
               "GREDA", "GREDE",                 # hr/sr
               "BALK", "BALKAR"),                # sv (balk), also nl
@@ -49,11 +51,19 @@ ESLESMELER = {
     # sv "vägg" is any wall (like es "muro"): not used for the wall layer.
 }
 
-# EN 1998-1 profile only: layer names that say "reinforced-concrete wall",
-# not just "wall" (sv vägg / es muro name any wall and stay out). Gated so
-# that Turkish results cannot change.
-AB_PERDE_ESLESMELERI = ("BETONGVAGG", "BETONGVAGGAR")      # sv betongvägg
-AB_PERDE_BILESIK = (("MURO", "MUROS"), ("HA",))           # es muro + HA (hormigón armado)
+# Layer names that say "reinforced-concrete wall", not just "wall" (sv vägg,
+# es muro, de Wand name any wall and stay out alone). These are words of the
+# drawing's language, so they apply under every regulation profile: the
+# drawing language and the design code are independent (2026-12-15; before,
+# they were read under EN 1998-1 only and a Swedish drawing checked under
+# TBDY lost every wall). Measured on the 128 Turkish sheets before the change.
+AB_PERDE_ESLESMELERI = ("BETONGVAGG", "BETONGVAGGAR",      # sv betongvägg
+                        "STAHLBETONWAND", "STAHLBETONWANDE", "STAHLBETONWAENDE",  # de Stahlbetonwand
+                        "STBWAND", "STBWANDE", "STBWAENDE")
+AB_PERDE_BILESIKLERI = (
+    (("MURO", "MUROS"), ("HA",)),                                 # es muro + HA (hormigón armado)
+    (("WAND", "WANDE", "WAENDE"), ("STB", "STAHLBETON")),        # de Wand + StB (Stahlbeton)
+)
 
 
 def _avrupa_profili():
@@ -184,10 +194,10 @@ def _siniflandir(ad):
                 bulunan.append(kategori)
                 break
 
-    if "PERDE" not in bulunan and "EKSEN" not in parcalar and _avrupa_profili():
-        duvar, beton = AB_PERDE_BILESIK
+    if "PERDE" not in bulunan and "EKSEN" not in parcalar:
         if (any(p in AB_PERDE_ESLESMELERI for p in parcalar)
-                or (any(p in duvar for p in parcalar) and any(p in beton for p in parcalar))):
+                or any(any(p in duvar for p in parcalar) and any(p in beton for p in parcalar)
+                       for duvar, beton in AB_PERDE_BILESIKLERI)):
             bulunan.append("PERDE")
 
     return bulunan

@@ -1444,4 +1444,18 @@ ES = {
         'sin etiqueta o nota cercana',
     'source tag {0} #{1} · {2}':
         'etiqueta de origen {0} #{1} · {2}',
+    '{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}':
+        '{0} geometrías indecisas: vigas {1}, elementos verticales {2}, candidatos a muro sin etiqueta {3}; en dos listas {4}; decididas en otro lugar {5}',
+    'Competing hypotheses':
+        'Hipótesis en competencia',
+    'Beam uncertainty rate':
+        'Tasa de incertidumbre de vigas',
+    'Vertical uncertainty rate':
+        'Tasa de incertidumbre de elementos verticales',
+    'Uncertain inventory':
+        'Inventario de incertidumbres',
+    'Each record needs human review; none is a verified member or a decided non-member':
+        'Cada registro requiere revisión humana; ninguno es un elemento verificado ni un no-elemento decidido',
+    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
+        'Un registro por geometría de origen en todas las listas de resultados (claves del informe belirsiz_envanter, belirsiz_ozet)',
 }

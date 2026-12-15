@@ -488,6 +488,26 @@ def _plain_summary(report) -> tuple[str, str, str, str]:
     return result, status, "", details
 
 
+def _uncertain_inventory_summary(report):
+    """``(text, properties)`` of the common undecided-element inventory, or None when empty."""
+    from pafta.belirsiz_envanter import envanter_kur
+    try:
+        _inventory, summary = envanter_kur(vars(report))
+    except Exception:  # noqa: BLE001 - a summary row must never break the result view
+        return None
+    if not summary.get("belirsiz_tekil_adedi"):
+        return None
+    beams = round((summary.get("kiris_belirsizlik_orani") or 0) * len(getattr(report, "kiris_adaylari", ()) or ()))
+    vertical = round((summary.get("dikey_belirsizlik_orani") or 0) * len(getattr(report, "dikey_elemanlar", ()) or ()))
+    text = _tf("{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}",
+               summary["belirsiz_tekil_adedi"], beams, vertical, summary.get("perde_geometrik_belirsiz_adedi", 0),
+               summary["cift_kayit_adedi"], summary["kesin_kayitla_cakisan_adedi"])
+    properties = {_t("Competing hypotheses"): summary.get("hipotez_dagilimi", {}),
+                  _t("Beam uncertainty rate"): summary.get("kiris_belirsizlik_orani"),
+                  _t("Vertical uncertainty rate"): summary.get("dikey_belirsizlik_orani")}
+    return text, properties
+
+
 class MainWindow(QMainWindow):
     def __init__(self, initial_file: str | None = None,
                  initial_window: tuple[float, float, float, float] | None = None,
@@ -2521,6 +2541,7 @@ class MainWindow(QMainWindow):
             _t("Classification categories; not verified physical member counts"), "",
             _tf("Vertical geometry paths: {0} column-path records + {1} dedicated-wall-path records; {2} unique vertical geometries. Beam pairs {3} geometric + {4} uncertain; Axis motor separately: {5} vertical / {6} horizontal ({7})", report.kolon_sayisi, report.perde_sayisi, report.tekil_dikey_geometri_adedi, report.guvenilir_kiris_sayisi, report.belirsiz_kiris_sayisi, axis_report.dusey_aks_sayisi, axis_report.yatay_aks_sayisi, _friendly_code(getattr(axis_report, 'aks_kaynagi', '')) or _t('not reported')),
         )
+        self._append_uncertain_inventory_row(report)
         if report.analiz_bolgesi is not None:
             region = report.analiz_bolgesi
             region_display = ", ".join(_format_number(value) for value in region)
@@ -2754,6 +2775,17 @@ class MainWindow(QMainWindow):
 
     _GROUP_FILTER_ROLE = Qt.ItemDataRole.UserRole + 1
     _SEVERITY_ORDER = {"HATA": 0, "UYARI": 1, "BILGI": 2}
+
+    def _append_uncertain_inventory_row(self, report):
+        row = _uncertain_inventory_summary(report)
+        if row is None:
+            return
+        text, properties = row
+        self._append_result_row(
+            _t("Uncertain inventory"), text,
+            _t("Each record needs human review; none is a verified member or a decided non-member"), "",
+            _t("One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)"),
+            properties=properties)
 
     @staticmethod
     def _overlap_count_note(report):

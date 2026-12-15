@@ -1561,4 +1561,18 @@ TR = {
         'yakın etiket ya da not yok',
     'source tag {0} #{1} · {2}':
         'kaynak etiketi {0} #{1} · {2}',
+    '{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}':
+        '{0} karar verilemeyen geometri: kiriş {1}, düşey eleman {2}, etiketsiz perde adayı {3}; iki listede {4}; başka yerde kesin {5}',
+    'Competing hypotheses':
+        'Rakip hipotezler',
+    'Beam uncertainty rate':
+        'Kiriş belirsizlik oranı',
+    'Vertical uncertainty rate':
+        'Düşey eleman belirsizlik oranı',
+    'Uncertain inventory':
+        'Belirsiz envanter',
+    'Each record needs human review; none is a verified member or a decided non-member':
+        'Her kayıt insan denetimi ister; hiçbiri doğrulanmış eleman ya da kesin olarak eleman değil kararı değildir',
+    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
+        'Bütün sonuç listelerinde kaynak geometri başına tek kayıt (rapor anahtarları belirsiz_envanter, belirsiz_ozet)',
 }

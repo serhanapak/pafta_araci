@@ -982,4 +982,10 @@ FR = {
         "Votes {0}/{1} ; certaines bulles désignent d'autres calques ({2}) : comparez les axes avec le dessin source.",
     'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
         "Les lignes partant des bulles d'axe désignent plusieurs calques ({0}) ; aucun n'a obtenu une part suffisante des votes. Aucun calque d'axes choisi, il est inconnu.",
+    "Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.":
+        "Les bulles d'axe désignent le calque '{0}', mais tout le dessin est sur ce seul calque ; les lignes d'axe ne peuvent pas être distinguées des lignes de poteaux, voiles et poutres par le nom de calque. Aucun calque d'axes n'a été retenu ; il est inconnu.",
+    'Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir':
+        'Calque des voiles inconnu : sur un calque dont le nom ne donne aucun rôle se trouve une géométrie à épaisseur et rapport de voile, appuyée sur une ligne porteuse ou un élément vertical. Un mur architectural donne la même géométrie ; non compté comme voile, contrôle humain requis',
+    'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
+        'Aucun calque de voiles trouvé par son nom ; le calque {0} contient {1} paires de lignes à géométrie de voile. Indiscernables de murs architecturaux, elles ne sont pas comptées comme voiles et sont listées comme candidats indécis',
 }

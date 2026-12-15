@@ -1444,4 +1444,18 @@ IT = {
         'nessuna etichetta o nota vicina',
     'source tag {0} #{1} · {2}':
         'etichetta sorgente {0} #{1} · {2}',
+    '{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}':
+        '{0} geometrie indecise: travi {1}, elementi verticali {2}, candidati pareti senza etichetta {3}; in due elenchi {4}; decise altrove {5}',
+    'Competing hypotheses':
+        'Ipotesi concorrenti',
+    'Beam uncertainty rate':
+        'Tasso di incertezza travi',
+    'Vertical uncertainty rate':
+        'Tasso di incertezza elementi verticali',
+    'Uncertain inventory':
+        'Inventario delle incertezze',
+    'Each record needs human review; none is a verified member or a decided non-member':
+        'Ogni voce richiede un controllo umano; nessuna è un elemento verificato o un non-elemento deciso',
+    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
+        'Una voce per geometria sorgente in tutti gli elenchi di risultati (chiavi del rapporto belirsiz_envanter, belirsiz_ozet)',
 }

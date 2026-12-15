@@ -87,11 +87,15 @@ def test_section_note_unit_rule():
 
 
 @pytest.mark.parametrize("kod", ["ES", "SV"])
-def test_european_wall_layers_stay_off_under_tbdy(kod, tmp_path):
-    """'MUROS-HA' / 'K-BETONGVAGG' are wall layers under EN 1998-1 only."""
+def test_european_wall_layers_do_not_depend_on_the_code_profile(kod, tmp_path):
+    """'MUROS-HA' / 'K-BETONGVAGG' are words of the drawing language: the
+    regulation profile must not decide whether the walls are found
+    (owner decision 2026-12-15; before, TBDY found no wall at all)."""
     gt = _uretici().pafta(kod, tmp_path)
-    rapor = _analiz(tmp_path / gt["dosya"], "TBDY2018", tmp_path)
-    assert rapor.dikey_sinif_sayilari.get("PERDE_ADAYI", 0) == 0
+    tbdy = _analiz(tmp_path / gt["dosya"], "TBDY2018", tmp_path / "t")
+    en = _analiz(tmp_path / gt["dosya"], "EN1998-1", tmp_path / "e")
+    assert en.dikey_sinif_sayilari.get("PERDE_ADAYI", 0) > 0
+    assert tbdy.perde_sayisi == en.perde_sayisi
 
 
 def test_european_wall_layer_names_are_concrete_walls_only():
@@ -104,7 +108,11 @@ def test_european_wall_layer_names_are_concrete_walls_only():
         assert "PERDE" not in _siniflandir("MUROS")
         assert "PERDE" not in _siniflandir("A-VÄGG")
         assert "PERDE" not in _siniflandir("HA-EKSEN-MURO")
-    assert "PERDE" not in _siniflandir("MUROS-HA")
+    # Independent of the profile (2026-12-15), German included.
+    for ad in ("MUROS-HA", "K-BETONGVÄGG", "STB-WÄNDE", "STB-WAENDE", "STAHLBETONWAND"):
+        assert "PERDE" in _siniflandir(ad), ad
+    for ad in ("MUROS", "A-VÄGG", "WAND", "A-WAENDE", "STB-DECKE"):
+        assert "PERDE" not in _siniflandir(ad), ad
 
 
 @pytest.mark.parametrize("kod", ["TR", "IT", "ES", "SV"])
@@ -117,3 +125,10 @@ def test_demo_axes_are_read_from_the_source_layer(kod, tmp_path):
         aks = pafta.aks_uret(str(tmp_path / "a.dxf"))
     assert aks.aks_kaynagi == "kaynak"
     assert (aks.dusey_aks_sayisi, aks.yatay_aks_sayisi) == (5, 4)
+
+
+def test_german_names_written_with_ue_are_known():
+    from pafta.katman import _siniflandir
+    assert _siniflandir("STUETZEN") == ["KOLON"]
+    assert _siniflandir("S-STUETZE") == ["KOLON"]
+    assert _siniflandir("UNTERZUEGE") == ["KIRIS"]

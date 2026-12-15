@@ -53,6 +53,8 @@ GEZGIN_TEST = ["testler/test_blok*.py", "testler/test_donusum_gecerliligi.py", "
 IPTAL_TEST = ["testler/test_iptal.py", "testler/test_aks_iptal_yayilimi.py", "testler/test_aks_gezgin_baglantisi.py",
               "testler/test_analiz_bolgesi.py", "testler/test_mutasyon_bosluklari.py"]
 KIRIS_TEST = KIRIS_TEST + ["testler/test_mutasyon_bosluklari.py"]
+K_TEST = ["testler/test_perde_geometrik_belirsiz.py", "testler/test_tek_katman_aks.py",
+          "testler/test_stil_bagimsizligi.py", "testler/test_demo_paftalar.py", "testler/test_belirsiz_envanter.py"]
 
 # (id, file, old, new, rationale, tests, golden)
 M = [
@@ -519,6 +521,31 @@ M = [
      "    if any(len(kom[i]) == n - 1 for i in uyeler):\n        return 1, 1, True",
      "overlap count: one outline overlapping all others makes the whole group one element (the frame case)",
      ORTUSME_TEST, False),
+    # ---- 2026-12-15: style independence, label-free wall candidates, inventory ----
+    ("K01", "pafta/kat.py", '                    "sinif": "BELIRSIZ",\n                    "rakip_hipotez": ["PERDE", "MIMARI_DUVAR"],',
+     '                    "sinif": "PERDE_ADAYI",\n                    "rakip_hipotez": ["PERDE", "MIMARI_DUVAR"],',
+     "label-free wall candidate reported as a decided wall", K_TEST, False),
+    ("K02", "pafta/belirsiz_envanter.py", 'ekle("perde_geometrik_belirsiz_adaylari", w, _perde_geometrik_girdisi, True)',
+     'ekle("perde_geometrik_belirsiz_adaylari", w, _perde_geometrik_girdisi, False)',
+     "label-free wall candidates left out of the common inventory", K_TEST, False),
+    ("K03", "pafta/katman_geometri.py", "if _dayanan_var(tasiyici_sekli(w), w.katman, izgara, hucre, tol)]",
+     "if True]", "untouched wall-ratio rectangles (windows, furniture) become candidates", K_TEST, False),
+    ("K04", "pafta/kat.py", "                gorulen = True\n        except Exception:",
+     "                gorulen = False\n        except Exception:",
+     "single-layer guard off: every line of the only layer becomes an axis", K_TEST, False),
+    ("K05", "pafta/katman.py", '              "STUETZE", "STUETZEN",            # de, ü written as UE (common in CAD names)\n',
+     "", "German column layer written with UE no longer known", K_TEST, False),
+    ("K06", "pafta/katman.py",
+     "or any(any(p in duvar for p in parcalar) and any(p in beton for p in parcalar)",
+     "or any(any(p in duvar for p in parcalar) or any(p in beton for p in parcalar)",
+     "any wall layer (WAND, MURO) taken as a reinforced-concrete wall layer", K_TEST, False),
+    ("K07", "pafta/katman.py", '    if "PERDE" not in bulunan and "EKSEN" not in parcalar:\n        if (any(p in AB_PERDE_ESLESMELERI',
+     '    if "PERDE" not in bulunan and "EKSEN" not in parcalar and _avrupa_profili():\n        if (any(p in AB_PERDE_ESLESMELERI',
+     "wall layer words read only under the EN profile again (drawing language tied to the code)", K_TEST, False),
+    ("K08", "pafta/belirsiz_envanter.py", 'g["cift_kayit"] = len(g["listeler"]) > 1',
+     'g["cift_kayit"] = len(g["listeler"]) >= 1', "every undecided record flagged as a double record", K_TEST, False),
+    ("K09", "pafta/kat.py", "                and not any(w.geometri_dogrulandi for w in perde_sonuc.perdeler)):",
+     "                ):", "geometric wall candidates also when walls are already found (double listing)", K_TEST, False),
 ]
 
 

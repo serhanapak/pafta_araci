@@ -1444,4 +1444,18 @@ FR = {
         'aucune étiquette ou note proche',
     'source tag {0} #{1} · {2}':
         'étiquette source {0} #{1} · {2}',
+    '{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}':
+        '{0} géométries indécises : poutres {1}, éléments verticaux {2}, candidats voiles sans étiquette {3} ; dans deux listes {4} ; décidées ailleurs {5}',
+    'Competing hypotheses':
+        'Hypothèses concurrentes',
+    'Beam uncertainty rate':
+        "Taux d'incertitude des poutres",
+    'Vertical uncertainty rate':
+        "Taux d'incertitude des éléments verticaux",
+    'Uncertain inventory':
+        'Inventaire des incertitudes',
+    'Each record needs human review; none is a verified member or a decided non-member':
+        "Chaque enregistrement exige un contrôle humain ; aucun n'est un élément vérifié ni un non-élément décidé",
+    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
+        'Un enregistrement par géométrie source sur toutes les listes de résultats (clés du rapport belirsiz_envanter, belirsiz_ozet)',
 }

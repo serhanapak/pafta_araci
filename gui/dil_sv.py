@@ -1444,4 +1444,18 @@ SV = {
         'ingen närliggande etikett eller anteckning',
     'source tag {0} #{1} · {2}':
         'källetikett {0} #{1} · {2}',
+    '{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}':
+        '{0} obestämda geometrier: balkar {1}, vertikala element {2}, väggkandidater utan etikett {3}; i två listor {4}; avgjorda på annat ställe {5}',
+    'Competing hypotheses':
+        'Konkurrerande hypoteser',
+    'Beam uncertainty rate':
+        'Osäkerhetsandel balkar',
+    'Vertical uncertainty rate':
+        'Osäkerhetsandel vertikala element',
+    'Uncertain inventory':
+        'Osäkerhetsinventering',
+    'Each record needs human review; none is a verified member or a decided non-member':
+        'Varje post kräver mänsklig granskning; ingen är ett verifierat element eller ett avgjort icke-element',
+    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
+        'En post per källgeometri över alla resultatlistor (rapportnycklar belirsiz_envanter, belirsiz_ozet)',
 }

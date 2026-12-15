@@ -1526,6 +1526,8 @@ def _aciklik_fiziksel(koordinatlar, ayar):
 ILERLEME_ASAMALARI = ("okuma", "kolon", "kiris", "perde", "dikey", "kayit", "aks")
 
 
+_CIZIM_TURLERI = frozenset({"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "INSERT", "SOLID"})
+
 class KatPaftasi:
     """
     Statik kat planı DXF çizimini temsil eden ve analiz, temizleme ve
@@ -1765,6 +1767,14 @@ class KatPaftasi:
                 # Balloons point at several layers: no layer is taken, the
                 # vote is reported (2026-12-14 Astra audit A9).
                 self.aks_katmani_celiskisi = oneri
+            if oneri is not None and oneri.durum == "ONERI" and self._tek_geometri_katmani_mi(oneri.katman):
+                # Every drawn entity is on the voted layer (a single-layer
+                # drawing): the balloons cannot tell axis lines from column,
+                # wall and beam faces there, and taking the layer read every
+                # long line as an axis (2026-12-15 style study: 218 false
+                # axes). No axis layer is taken; reported.
+                self.aks_katmani_tek_katman = oneri
+                oneri = None
             if oneri is not None and oneri.durum == "ONERI":
                 self.aks_katmani_onerisi = oneri
                 self.aks_katmanlari = list(dict.fromkeys(
@@ -1896,6 +1906,25 @@ class KatPaftasi:
                 self.close()
                 raise hata
             self.ayar = Ayar.olustur(secilen_birim, yonetmelik=self.yonetmelik)
+
+    def _tek_geometri_katmani_mi(self, katman):
+        """True when every drawn model-space entity of the source is on ``katman``.
+
+        Stops at the first entity on another layer, so a layered drawing
+        costs a few entities."""
+        kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
+        hedef = str(katman).casefold()
+        gorulen = False
+        try:
+            for e in kaynak.modelspace():
+                if e.dxftype() not in _CIZIM_TURLERI:
+                    continue
+                if str(e.dxf.get("layer", "0")).casefold() != hedef:
+                    return False
+                gorulen = True
+        except Exception:  # noqa: BLE001 - unreadable source keeps the earlier behaviour
+            return False
+        return gorulen
 
     def _statik_kalip_plani_degil_kaniti(self):
         """§13 scope: two independent observations, never one word or layer.
@@ -3081,6 +3110,61 @@ class KatPaftasi:
                 w for w in (_etiketli_seritten_perdeler(ortak_perde_seritleri + etiketsiz_perde_seritleri, doc=self.doc)
                             + _etiketli_seritten_perdeler(kalem_perde_seritleri, kalem=True, doc=self.doc))
                 if not any(k[0] <= w.merkez[0] <= k[2] and k[1] <= w.merkez[1] <= k[3] for k in mevcut))
+        # No wall source at all (no wall layer by name or choice, no tagged or
+        # label-free strip on a column/beam layer): face pairs at wall
+        # thickness and ratio on layers with no role in their name are listed
+        # as undecided candidates, PERDE or MIMARI_DUVAR. They are not walls,
+        # are not counted and never enter the vertical-element list.
+        rapor.perde_geometrik_belirsiz_adaylari = []
+        # A wall layer known by name but empty here counts as no wall source.
+        if ("PERDE" not in self.secimler
+                and getattr(self.ayar, "olcek_modeli", None)
+                and not (ortak_perde_seritleri or etiketsiz_perde_seritleri or kalem_perde_seritleri)
+                and not any(w.geometri_dogrulandi for w in perde_sonuc.perdeler)):
+            from pafta.katman_geometri import perde_adaylari_geometriden
+            cmpb = 1.0 / self.ayar.olcek_modeli.ham_birim_per_cm
+            mevcut = [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)]
+            rolu = [k for ks in self.katman_sonucu.katmanlar.values() for k in ks]
+            haric = rolu + list(self.kolon_katmanlari) + list(self.kiris_katmanlari)
+            seritler, konturlar = perde_adaylari_geometriden(
+                self.doc, self.msp, self.ayar, cmpb,
+                [tasiyici_sekli(k) for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)],
+                haric=haric, aks_katmanlari=list(self.aks_katmanlari), iptal_kontrol=self.iptal_kontrol)
+
+            def _icinde(x, y):
+                return any(k[0] <= x <= k[2] and k[1] <= y <= k[3] for k in mevcut)
+            kaynak_h = getattr(self.doc, "_bolge_kaynak_handle", {}) or {}
+            gerekce = _m("Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir")
+            adaylar = []
+            for s in seritler:
+                xs = [p[0] for p in s.koseler]
+                ys = [p[1] for p in s.koseler]
+                if _icinde((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2):
+                    continue
+                kisa, uzun = sorted((s.kalinlik, s.uzunluk))
+                adaylar.append((s.katman, tuple(s.handles), [list(p) for p in s.koseler], kisa, uzun, "ACIK_CIZGI_CIFTI"))
+            for w in konturlar:
+                if _icinde(*w.merkez):
+                    continue
+                adaylar.append((w.katman, (w.kaynak_handle or w.handle,), [list(p) for p in w.geometri_noktalari],
+                                w.kalinlik, w.uzunluk, "KAPALI_KONTUR"))
+            for katman, hs, koseler, kisa, uzun, tur in adaylar:
+                rapor.perde_geometrik_belirsiz_adaylari.append({
+                    "katman": katman, "tur": tur,
+                    "analiz_handleleri": [str(h) for h in hs],
+                    "kaynak_handleleri": [str(kaynak_h.get(h) or h) for h in hs],
+                    "koseler": koseler,
+                    "kalinlik_cm": kisa * cmpb, "uzunluk_cm": uzun * cmpb,
+                    "oran": uzun / kisa if kisa > 0 else None,
+                    "sinif": "BELIRSIZ",
+                    "rakip_hipotez": ["PERDE", "MIMARI_DUVAR"],
+                    "gerekce": gerekce,
+                })
+            if adaylar:
+                rapor.bulgular.append(Bulgu(
+                    "PERDE_KATMANI_GEOMETRIK_BELIRSIZ", "UYARI",
+                    _mf("Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi",
+                        ", ".join(sorted({a[0] for a in adaylar})), len(adaylar))))
         # LINE observations describe possible wall boundaries, not separate
         # wall elements. Keep them in the detailed result while excluding
         # them from the legacy geometric-candidate counter.
@@ -3276,6 +3360,13 @@ class KatPaftasi:
                 + ("" if not rakipler else " " + _mf("Oy {0}/{1}; başka katmanları gösteren balonlar da var ({2}): aksları kaynak çizimle karşılaştırın.",
                                                     oneri.oy, toplam_oy, ", ".join(rakipler))),
                 detay=oneri.ozet()))
+        elif getattr(self, "aks_katmani_tek_katman", None) is not None:
+            c = self.aks_katmani_tek_katman
+            rapor.bulgular.append(Bulgu(
+                "AKS_KATMANI_TEK_KATMAN", "UYARI",
+                _mf("Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.",
+                    c.katman),
+                detay=c.ozet()))
         elif getattr(self, "aks_katmani_celiskisi", None) is not None:
             c = self.aks_katmani_celiskisi
             rapor.bulgular.append(Bulgu(

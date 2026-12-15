@@ -196,3 +196,67 @@ def kiris_katmani_geometriden(msp, kolon_kutulari, ayar, haric=()):
     if not secilen:
         return None
     return secilen, sum(oylar[k] for k in secilen), toplam
+
+
+
+def perde_adaylari_geometriden(doc, msp, ayar, cm_per_birim, kolon_sekilleri, haric=(), aks_katmanlari=(),
+                               iptal_kontrol=None):
+    """``(strips, outlines)``: label-free wall candidates on layers whose name gives no role.
+
+    Used only when no wall layer is known by name, choice, tag or column
+    layer. Two shapes, each by an existing wall rule:
+
+    * closed outlines read by the wall stage itself (``perdeleri_isle``,
+      ``duzelt=False``) whose ratio class is a wall class, and on whose
+      boundary a line of another layer ends (``_dayanan_var``: a beam face,
+      as for the column-layer vote). Window and furniture rectangles have
+      wall ratios too; the contact keeps them out (P001 lesson);
+    * open face pairs (``acik_perde_seritleri``: wall thickness, wall ratio,
+      an end at a measured vertical element), only on a layer with at least
+      ``MIN_OY`` of them.
+
+    Architectural walls meet every one of these conditions, so nothing here
+    is a wall: the caller lists them as undecided candidates with the
+    competing hypothesis MIMARI_DUVAR (owner decision 2026-12-15).
+    Section/detail/annotation layers and layers whose name gives any role
+    are skipped.
+    """
+    from pafta.katman import _katman_baglam, _siniflandir, kesit_detay_katmani_mi
+    from pafta.perde import perdeleri_isle
+    from pafta.perde_serit import acik_perde_seritleri
+    def rolsuz(lay):
+        return not kesit_detay_katmani_mi(lay) and _katman_baglam(lay, ["PERDE"]) is None and not _siniflandir(lay)
+    haric_adlar = {str(k).casefold() for k in list(haric) + list(aks_katmanlari)}
+    katmanlar = [lay for lay in _aday_katmanlar(msp, list(haric) + list(aks_katmanlari)) if rolsuz(lay)]
+    # Closed outlines: every layer that holds one (a small plan has few walls,
+    # so no layer size is asked; the contact below is per outline).
+    kontur_katmanlari = sorted({str(e.dxf.layer) for e in msp.query("LWPOLYLINE POLYLINE")
+                                if str(e.dxf.layer).casefold() not in haric_adlar and rolsuz(str(e.dxf.layer))})
+    if not katmanlar and not kontur_katmanlari:
+        return [], []
+    seritler = (acik_perde_seritleri(doc, cm_per_birim, katmanlar, kolon_sekilleri)
+                if kolon_sekilleri and katmanlar else [])
+    say: dict = {}
+    for s in seritler:
+        say[s.katman] = say.get(s.katman, 0) + 1
+    seritler = [s for s in seritler if say[s.katman] >= MIN_OY]
+
+    konturlar = []
+    try:
+        sonuc = (perdeleri_isle(doc, msp, kontur_katmanlari, ayar, duzelt=False, iptal_kontrol=iptal_kontrol)
+                 if kontur_katmanlari else None)
+    except Exception as exc:  # noqa: BLE001 - unreadable layers give no candidate
+        from pafta.hata import AnalizIptalEdildi
+        if isinstance(exc, AnalizIptalEdildi):
+            raise
+        sonuc = None
+    if sonuc is not None:
+        tol = ayar.tol_uc
+        adaylar = [w for w in sonuc.perdeler
+                   if w.geometri_dogrulandi and w.kutu and w.tur != "LINE"
+                   and str(w.sinif) in ("PERDE_ADAYI", "SINIRDA_BELIRSIZ")]
+        if adaylar:
+            hucre = max(max(max(w.kutu[2] - w.kutu[0], w.kutu[3] - w.kutu[1]) for w in adaylar) + 2 * tol, 1e-9)
+            izgara = _uc_izgarasi(msp, _aday_katmanlar(msp, list(aks_katmanlari)), hucre)
+            konturlar = [w for w in adaylar if _dayanan_var(tasiyici_sekli(w), w.katman, izgara, hucre, tol)]
+    return seritler, konturlar

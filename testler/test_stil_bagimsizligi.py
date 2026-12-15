@@ -11,12 +11,10 @@ from testler.dogruluk import uretici as ur
 from tools import stil_bagimsizligi as sb
 
 TOHUMLAR = (0, 5)
-GECEN = ("renk", "karistir", "etiketsiz", "katman_en", "katman_fr", "katman_it")
+GECEN = ("renk", "karistir", "etiketsiz", "katman_en", "katman_fr", "katman_it", "katman_de", "katman_sv")
 BULGULAR = {
     "tek_katman": "every element on one layer: unit stop, then no column/wall/beam and false axes (geometry-first gap)",
     "tek_katman_etiketsiz": "same as tek_katman without labels",
-    "katman_de": "wall layer has no geometric fallback; unit evidence needs a column layer known by name",
-    "katman_sv": "wall layer BETONGVAGG recognised only in the EN profile; no geometric fallback",
 }
 
 

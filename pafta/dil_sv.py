@@ -982,4 +982,10 @@ SV = {
         'Röster {0}/{1}; vissa bubblor pekar på andra lager ({2}): jämför axlarna med källritningen.',
     'Aks balonlarından çıkan çizgiler birden çok katmanı gösteriyor ({0}); hiçbiri oyların yeterli payını almadı. Aks katmanı seçilmedi, bilinmiyor.':
         'Linjerna från axelbubblorna pekar på flera lager ({0}); inget fick en tillräcklig andel av rösterna. Inget axellager valdes, det är okänt.',
+    "Aks balonları '{0}' katmanını gösteriyor, ancak çizimin bütün geometrisi bu tek katmanda; aks çizgileri kolon, perde ve kiriş çizgilerinden katman adıyla ayrılamıyor. Aks katmanı seçilmedi, bilinmiyor.":
+        "Axelbubblorna pekar på lagret '{0}', men hela ritningen ligger på detta enda lager; axellinjer kan inte skiljas från pelar-, vägg- och balklinjer med lagernamnet. Inget axellager valdes; det är okänt.",
+    'Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir':
+        'Lagret för bärande väggar okänt: på ett lager vars namn inte anger någon roll finns en geometri med väggtjocklek och väggförhållande som vilar mot en bärande linje eller ett vertikalt element. En arkitektvägg ger samma geometri; räknades inte som vägg, kräver mänsklig granskning',
+    'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
+        'Inget lager för bärande väggar hittades via namnet; lagret {0} innehåller {1} linjepar med vägggeometri. De kan inte skiljas från arkitektväggar och räknades därför inte som väggar utan listas som obestämda kandidater',
 }
