@@ -5,288 +5,345 @@
   </picture>
 </p>
 
-# Structural CAD Analyzer
+# Structural CAD Analyzer (SCA)
 
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
 [![DOI](https://img.shields.io/badge/DOI-10.6084%2Fm9.figshare.35325967-blue)](https://doi.org/10.6084/m9.figshare.35325967)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 [English](README.md) | Türkçe
 
-Yapısal kat planı çizimlerini (DXF; isteğe bağlı okuyucuyla DWG) okuyup ham CAD
-çizgilerinden kolon, perde, kiriş ve aks envanteri çıkaran, her sonucu onu üreten
-kaynak nesneye bağlı tutan bir **çizim inceleme aracı**. Yapı analizi yazılımı
-değildir; yönetmelik uygunluğu veya taşıyıcı sistem güvenliği kararı vermez.
+SCA, betonarme bir **kalıp planını** (DXF; isteğe bağlı okuyucuyla DWG) okuyup ham CAD
+çizgilerinden **kolon, perde adayı, kiriş ve aks** envanteri çıkaran açık kaynak bir
+masaüstü ve komut satırı aracıdır. Her sonuç onu üreten kaynak nesneye bağlıdır;
+aracın kuramadığı şeyler tahmin edilmez, belirsiz olarak bildirilir.
 
-Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizce
-[README](README.md)'de; tüm denetim kaydı
-[`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md)'de.
+> **SCA geometrik bir ön kontrol aracıdır, taşıyıcı sistem hesap yazılımı değildir.**
+> Yapısal analiz yapmaz, yönetmelik uygunluğunu veya taşıyıcı sistem güvenliğini
+> denetlemez ve yetkin bir mühendisin incelemesi ile onayının yerine geçmez.
+> TBDY 2018 / EN 1998-1 kontrolleri yalnız çizilmiş geometri üzerinde koşullu ön
+> taramadır.
 
-> **Test edecek mühendisler için indirme — v0.2.2-beta.1 (ön sürüm).**
-> Windows x64 ve macOS Apple Silicon paketleri, SHA-256 dosyaları ve üretilmiş
-> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
-> Önce kısa [test rehberini](docs/beta_test_rehberi.md#türkçe) okuyun: kurulum, ilk
-> deneme, bilinen sınırlamalar ve sorun bildirme. Paketler kod imzalı ya da
-> notarize edilmiş değildir.
+**İçindekiler:** [Problem](#çözdüğü-mühendislik-problemi) · [Özellikler](#temel-özellikler) ·
+[Ekran görüntüleri](#ekran-görüntüleri) · [Girdi standardı](#girdi-standardı-beta-3) ·
+[Gereksinimler](#sistem-gereksinimleri) · [Kurulum](#kurulum) ·
+[Hızlı başlangıç](#hızlı-başlangıç) · [Örnek](#örnek-kalıp-planı-ve-beklenen-çıktı) ·
+[WBLOCK rehberi](#autocadde-dosya-hazırlama-wblock) · [Desteklenen çizimler](#desteklenen-ve-desteklenmeyen-çizimler) ·
+[Mimari](#motor-mimarisi) · [Benchmark](#benchmark-sonuçları) ·
+[Sınırlamalar](#bilinen-hatalar-ve-sınırlamalar) · [Yol haritası](#sürüm-yol-haritası) ·
+[Katkı](#katkıda-bulunma-ve-hata-bildirme) · [Atıf](#atıf-ve-akademik-kayıtlar) ·
+[Lisans](#lisans)
 
-## Kurulum ve doğrulama durumu
+## Çözdüğü mühendislik problemi
 
-Windows hazır paket, Windows/macOS/Linux kaynak kurulumu ve DWG okuyucusu için
-[kurulum rehberine](docs/kurulum.md) bakın. Hazır Windows ZIP'inde Python/.NET gerekmez.
+Statik ofisler kalıp planlarını, anlamı veride değil alışkanlıkta saklı CAD dosyaları
+olarak paylaşır: kolon "birinin `KOLON`, `PEN3` ya da `PILARES` adını verdiği katmandaki
+kapalı bir şekil", kiriş "yanında `K108 30/60` gibi bir etiket olan iki paralel çizgi"dir.
+Böyle bir çizimi denetlemek (kaç kolon var, hangi kiriş hangi kolona bağlanıyor, yazılan
+kesit çizilenle uyuşuyor mu) gözle yapılır; yavaştır ve hataya açıktır. SCA geometriyi
+okur, her elemanı arkasındaki kanıtla önerir, kararı mühendise bırakır.
 
-Güncel beta sürümünün test, CI ve gerçek pafta tutarlılık sonuçları
-[CHANGELOG](CHANGELOG.md) ve [sürüm notlarında](docs/github_release_v0.2.2-beta.1.md) yazılıdır.
-Sentetik test sayıları doğruluk ölçüsü değildir.
+## Temel özellikler
 
-H01: düzeltilmiş GT ile dikey **38/38**, sınıf **38/38**; kiriş ham TP/FP/FN **53/24/1**,
-çıktılar görüldükten sonraki insan incelemesiyle **77/0/1**. Bu sonradan inceleme kaçanları eksiksiz ölçmez.
-P047: dikey **25/25**, sınıf **25/25**, kiriş **38/0/0**; düzeltmelerde kullanıldığı için holdout değildir.
-Bu iki paftadan genel doğruluk yüzdesi çıkarılmaz; tarihsel ölçümler ve yanlılıklar
-[teknik denetim §25–§28](docs/teknik_denetim_20261206.md) içinde korunur.
+- **Kolon ve perdeler:** kapalı çoklu çizgi, daire, çizgi döngüsü, tarama sınırı ve blok
+  sembollerinden; kesit oranına göre kolon / perde adayı / sınırda olarak sınıflanır,
+  ölçülen kesitle birlikte.
+- **Kirişler:** paralel kenar çizgisi çiftlerinden; kaynak etiket (ör. `K108 30/60`) tek
+  anlamlı eşleşiyorsa bağlanır ve yazılan genişlik çizilen genişlikle karşılaştırılır.
+- **Kolon–kiriş ağı:** ekseni doğrudan ya da başka kirişler üzerinden hiçbir kolon
+  kümesine ulaşmayan kiriş adayı belirsiz bildirilir (dosyada kalmış kesit, donatı veya
+  birleşim detayı çizgilerinde tipik).
+- **Akslar** kaynak çizimden okunur; kolon merkezinden aks tahmini ayrı bildirilir, kaynak
+  aks gibi sunulmaz.
+- **Birim bir karardır, varsayım değil.** `$INSUNITS` başlığı ile ölçülen geometri
+  karşılaştırılır; çelişki ya da zayıf kanıtta analiz durur ve açık birim, iki noktalı
+  kalibrasyon ya da çizimin kendi kesit etiketlerinden okunan ölçeğin onayını ister.
+- **Gerçek CAD yapısı:** iç içe `INSERT` (16 düzeye kadar), `MINSERT` dizileri, aynalı ve
+  döndürülmüş bloklar, OCS/WCS dönüşümleri; her sonuç kendi `INSERT` zincirini taşır.
+- **Kaynak koruması:** kaynak çizime hiçbir zaman yazılmaz; çıktı ayrı dosyaya gider,
+  kaynağa çıkan çıktı yolları (bağlantı, büyük/küçük harf eşleri) reddedilir.
+- **Yedi arayüz dili** (en, tr, de, fr, it, es, sv); açık ve koyu tema. Çevirilerin hepsi
+  ana dili o dil olan mühendislerce gözden geçirilmedi.
 
-## Ne Yapar?
+## Ekran görüntüleri
 
-- `$INSUNITS` ve çizim geometrisini birlikte değerlendirerek desteklenen (`mm`, `cm`, `m`) birimi seçmeye çalışır; kanıt yetersiz veya çelişkiliyse otomatik analizi durdurur. Kullanıcı tarafından verilen özel ölçek kalibrasyonu ayrı bir varsayımdır; fiziksel doğrulama sayılmaz. Eski R12 (`AC1009`) veya eksik tablolu DXF dosyalarını `AC1015` sürümüne kurtarabilir.
-- Farklı ofis standartlarındaki katman adlarını (`KOLON`, `COLUMN`, `z9-COL`, `STUP`, `KIRIS`, `BEAM`, `GREDA`, `PERDE`, `WALL`, `AKS`, `GRID` vb.) eşleştirir.
-- Uçları tolerans içinde birleşen açık kolon poligonlarını kapatır (uçları uzak olanlar açık kalır ve uyarı verilir), üst üste binmiş mükerrer çizgileri eler, `CIRCLE` ve `INSERT` blok kolonlarını okur.
-- Paralel çift kiriş çizgilerinden ve kapalı poligon kesitlerden kiriş merkez ekseni (`KIRIS_EKSEN`), perde poligonlarından perde ekseni (`PERDE_EKSEN`) üretir.
-- Kaynak çizimdeki desteklenen aks geometrilerini okur. Kaynak aks yoksa kolon merkezlerinden türetilen referansları ayrı ve doğrulanmamış olarak raporlar; bunları kaynak aks sayısına veya doğrulanmış açıklık hesabına katmaz.
-- **Ölçeği çizimin kendisinden okur.** Birçok pafta kağıt ölçeğinde çizilir (metre
-  cinsinden 1/50 plan, anlamsız inç başlığı). Kapalı şekillerin yanındaki
-  `SB21 70/30` gibi kesit yazıları ile ölçülen boyut standart bir ölçeğe oturuyorsa
-  ölçek ve kolon katmanı **önerilir**; kullanıcı onaylarsa açık kalibrasyon olarak
-  kullanılır. 128 gerçek dosyada analiz edilebilen dosya 13 → 84, yanlış ölçek önerisi 0.
-  Kalanların çoğu kalıp planı değil (donatı detayı, tablo, aplikasyon, mimari);
-  paftanın kendi başlıkları bunu gösteriyorsa SCA bunu açıkça söyler.
-- **Tüm projeyi tek dosyada tutan paftalar.** Kat planları (çoğu zaman iki kopya),
-  drenaj, makine dairesi, tablolar ve detaylar yan yana olduğunda her "… KALIP PLANI"
-  başlığını ve üstündeki kolonları bulur; arayüzde Plan listesinden tek tıkla o plan
-  analiz bölgesi olur.
-- **Yönetmelik profili** (`--yonetmelik`, arayüzde `Analiz → Yönetmelik`): `TBDY2018` (varsayılan) ya da
-  `EN1998-1` (deneysel). Profil yalnız perde tanımını ve minimum kolon ön taramasını, maddesiyle belirler:
-  TBDY 2018 7.6.1.2 (uzun kenar en az 6 × kalınlık), 7.3.1.1 (300 mm, dairesel 350 mm); EN 1998-1:2004 5.1.2
-  (perde: uzunluk/kalınlık 4'ten büyük), 5.5.1.2.2 (DCH kolon en az 250 mm). Kat yüksekliği ya da tasarım
-  kuvveti gerektiren maddeler değerlendirilmez. EN 1998-1 henüz bir Avrupa paftasıyla doğrulanmadı.
-- **Yedi dil:** arayüz, motor iletileri ve kılavuz Türkçe (`tr`), İngilizce (`en`), Almanca (`de`),
-  Fransızca (`fr`), İtalyanca (`it`), İspanyolca (`es`) ve İsveççe (`sv`) sunulur.
-  Çevirilerin tümü ana dili o dil olan mühendislerce bağımsız incelenmedi.
-  Varsayılan sistem dilidir; `Görünüm → Dil / Language`, `pafta-gui --dil en` veya `SCA_DIL=de`
-  ile değiştirilir. Açık çizim, görünüm ve bölge korunur; sonuçları yenilemek için analizi tekrarlayın.
-  CLI/JSON iletileri varsayılan Türkçedir; `SCA_MOTOR_DILI=en` veya desteklenen diğer kodlarla seçilir.
-  Terimler: [sözlük](docs/terim_sozlugu.md).
-- **Masaüstü arayüz** (`pafta-gui`): katman kutucukları, nesnenin kendi rengi ve dolu
-  taramalar AutoCAD'deki gibi; tüm projeyi taşıyan bir paftada yakın zoom karesi ~5 ms,
-  açılışta pencerenin en uzun donması 1,4 s (önce 4,8 s).
-- Kiriş ucu/kolon yakınlığı ve aks kesişimleri için geometrik uyarılar ile sınırlı TBDY 2018 ön kontrolleri raporlar; bunlar mesnet doğrulaması, yönetmelik uygunluğu veya taşıyıcı sistem güvenliği kararı değildir. Bulgular istenirse `PAFTA_HATA` katmanında işaretlenebilir.
+Beta 3 geliştirme sürümünün gerçek ekran görüntüleri (Qt ekransız çizim, üretilmiş demo
+plan, özel veri yok).
 
-Kiriş raporunda `kiris_sayisi` geriye dönük olarak tüm adayları içerir.
-`guvenilir_kiris_sayisi` geometrik olarak eşleşmiş sınır çiftlerini,
-`belirsiz_kiris_sayisi` ise doğrulanmamış tek çizgi ve poligon adaylarını gösterir.
-Geometrik eşleşme kirişin yapısal türünün veya kesit yüksekliğinin kanıtı değildir.
-Tek çizgi gerçek bir kiriş olabilir; bağımsız kanıt bulunmadan belirsiz kalır.
-Kolon/perde şekil sınıfları da fiziksel türün bağımsız mühendislik doğrulaması değildir. Kaynak akslar, kolon merkezlerinden üretilen tahmini koordinatlardan ayrı raporlanır; tahminler kaynak aks olarak sunulmaz.
+![Beta 3 girdi kapsamını gösteren boş pencere](docs/gorseller/beta3_kapsam_tr.png)
+
+*Dosya açılmadan önce pencere girdi kapsamını gösterir: bir dosya = bir kat = bir kalıp planı.*
+
+![Üretilmiş Türkçe demo kalıp planının analizi](docs/gorseller/beta3_demo_tr.png)
+
+*Üretilmiş demo planı `demo_TR.dxf` tek plan olarak analiz edildi: 18 kolon, 2 perde adayı
+ve 31 kiriş; her satır kaynak nesnesine bağlı.*
+
+## Girdi standardı (Beta 3)
+
+**Bir dosya, bir kat, bir betonarme kalıp planı.**
+
+- Denetlemek istediğiniz katı AutoCAD'de ayrı bir DWG/DXF dosyasına aktarın
+  ([WBLOCK rehberi](#autocadde-dosya-hazırlama-wblock)).
+- Mimari planlar, kesitler, donatı detayları, görünüşler ve birden çok kat içeren paftalar
+  **Beta 3 kapsamı dışındadır**. SCA bunları açabilir, ancak bunlardaki sonuçlar anlamlı
+  değildir; böyle dosyalarda rapor kapsam uyarıları taşır.
+- Karma paftaların otomatik ayrıştırılması sonraki sürüme ertelendi. Mevcut plan listesi ve
+  bölge seçme araçları programda kalır, ancak Beta 3 kabul ölçütlerinin parçası değildir.
+
+## Desteklenen dosya biçimleri
+
+| Biçim | Destek |
+|---|---|
+| DXF (R12–R2018) | [ezdxf](https://ezdxf.readthedocs.io/) ile okunur |
+| DWG | İsteğe bağlı ACadSharp yan süreciyle (yayın paketlerinde hazır; kaynak kurulumda .NET 10 gerekir) |
+| Çıktı | İşaretli kopya (ayrı DXF) ve JSON rapor ([şema](docs/rapor_semasi_1.0.json)) |
+
+## Sistem gereksinimleri
+
+| | Yayın paketi | Kaynak koddan |
+|---|---|---|
+| İşletim sistemi | Windows 10/11 x64, Apple Silicon macOS, Linux x64 (glibc ≥ 2.43) | Windows, macOS, Linux |
+| Python | gerekmez | 3.11 veya üstü (CI 3.14'ü, Linux'ta ayrıca 3.11'i sınar) |
+| .NET | gerekmez | yalnız DWG okuyucusunu derlemek için .NET 10 SDK |
+| Bellek | Büyük DWG dosyalarında (yaklaşık 150 bin nesne) yerel ölçümde tepe yaklaşık 2 GB; tek kat planları çok daha azını kullanır | aynı |
+
+Paketler **kod imzalı değildir** (Windows: Authenticode yok; macOS: yalnız ad-hoc imza,
+notarize değil). Çalıştırmadan önce yayımlanan SHA-256 değerini doğrulayın.
 
 ## Kurulum
 
-```bash
+**Yayın paketi.** Sisteminize uygun paketi
+[yayın sayfasından](https://github.com/serhanapak/pafta_araci/releases) indirin (son ön
+sürüm `v0.2.2-beta.2`; Beta 3 hazırlanıyor), `.sha256` dosyasıyla doğrulayın, açın ve
+`SCA`'yı çalıştırın. Ayrıntı: [test rehberi](docs/beta_test_rehberi.md#türkçe).
+
+**Kaynak koddan (macOS / Linux):**
+
+```sh
 git clone https://github.com/serhanapak/pafta_araci.git
 cd pafta_araci
-pip install -e ".[dev]"
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e '.[gui]'
+.venv/bin/pafta-gui
 ```
 
-## Kullanım
+**Kaynak koddan (Windows PowerShell):**
 
-Komut satırından:
-
-```bash
-pafta-temizle ham_pafta.dxf temiz_pafta.dxf
-pafta-aks temiz_pafta.dxf aksli_pafta.dxf
+```powershell
+git clone https://github.com/serhanapak/pafta_araci.git
+cd pafta_araci
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -e ".[gui]"
+.venv\Scripts\pafta-gui.exe
 ```
 
-Kolon merkezi tahminlerinin DXF'ye yazılması varsayılan olarak kapalıdır. Açıkça
-istenirse bu doğrulanmamış referanslar yalnız `AKS_TAHMIN` kesikli katmanında
-oluşturulur:
+Linux'ta Qt sistem kitaplıkları gerekebilir:
+`libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3`. DWG okuyucusunun kaynaktan
+derlenmesi [kurulum belgesinde](docs/kurulum.md) anlatılır.
 
-```bash
-pafta-aks temiz_pafta.dxf aksli_pafta.dxf --tahmini-akslar
+## Hızlı başlangıç
+
+**Masaüstü:** tek katlık kalıp planını açın (Dosya → Aç ya da dosyayı pencereye
+sürükleyin), **Tüm çizim = tek plan** düğmesine basın, sorulursa birimi onaylayın veya
+seçin. Sonuçlar tabloda görünür; **Sonraki belirsiz** (F3) incelenmesi gerekenleri sırayla
+gösterir.
+
+**Komut satırı:**
+
+```sh
+# Dosya tek katın kalıp planı, geometri santimetre
+pafta-temizle plan.dxf sonuc.dxf --birim cm --tek-plan --json
+
+# DWG, ACadSharp okuyucusuyla
+pafta-temizle plan.dwg sonuc.dxf --dwg-okuyucu acadsharp --birim cm --tek-plan
+
+# Kağıt ölçekli çizim (ör. metre ile çizilmiş 1/50 plan): analiz durur ve çizimin kendi
+# kesit etiketlerinin söylediği ölçeği bildirir; açıkça kabul edin
+pafta-temizle plan.dwg sonuc.dxf --dwg-okuyucu acadsharp --tek-plan --etiket-olcegi
 ```
 
-JSON çıktı almak veya birimi elle sabitlemek için:
-
-```bash
-pafta-aks temiz_pafta.dxf aksli_pafta.dxf --birim cm --json
-```
-
-İsteğe bağlı ACadSharp DWG okuyucusu açıkça seçilebilir. Dönüşüm geçici
-DXF'e yapılır; kaynak DWG değişmez ve analiz çıktısı ayrı bir `.dxf` dosyası
-olmalıdır:
-
-```bash
-pafta-temizle kaynak.dwg analiz.dxf --dwg-okuyucu acadsharp --birim mm
-```
-
-Kağıt ölçeğinde çizilmiş paftada (metre cinsinden 1/50, inç başlık) analiz
-durur ve kolon kesit yazılarının gösterdiği ölçeği önerir. Öneriyi komut
-satırında açıkça kabul etmek için `--etiket-olcegi` eklenir; bu bir kullanıcı
-kalibrasyonudur, fiziksel doğrulama değildir:
-
-```bash
-pafta-temizle pafta.dwg analiz.dxf --dwg-okuyucu acadsharp --tek-plan --etiket-olcegi
-```
-
-Bu okuyucu varsayılan olarak etkin değildir. Yan süreç ve dağıtım seçenekleri,
-MIT lisansları ve kaynak commit bilgisi `pafta/dwg_sidecar/README.md` ile
-`pafta/dwg_sidecar/VERSION.md` içinde açıklanır. LibreDWG ile önceden DXF'e
-dönüştürülmüş çizimler mevcut DXF akışında açılmaya devam eder; ODA File
-Converter ürüne dahil edilmez.
-
-İsteğe bağlı `--bolge XMIN YMIN XMAX YMAX`, çizimin dünya koordinatlarında
-bir analiz alanı seçer. Örneğin `pafta-aks giris.dxf sonuc.dxf --birim mm
---bolge 0 0 10000 12000`. Python API'sinde aynı seçim
-`KatPaftasi("giris.dxf", birim_zorla="mm", analiz_bolgesi=(0, 0, 10000, 12000))`
-ile yapılır. Bölge çizim birimindedir ve kendi başına birim kanıtı değildir.
-Yalnızca sınır kutusu bütünüyle bölgeye giren desteklenen nesneler alınır;
-sınırı kesen, sınırı hesaplanamayan ve desteklenmeyen nesneler dışlanır.
-Rapor, dışlanan nesne türlerini ve nedenlerini içerir. INSERT yerleşimleri
-iç içe 16 seviyeye kadar dönüştürülür (tam INSERT zinciri raporlanır); kolon
-katmanında birden fazla ayrık ayak izi taşıyan bloklar plan kabı sayılıp
-modelspace gibi analiz edilir. Kırpılmış (XCLIP) bloklar desteklenmez.
-Blok içinden gelen kiriş sınırlarına kiriş etiketi, yalnızca sınırın tekil
-WCS kopyası doğrulanabiliyorsa eşleştirilir.
-Bölge seçildiğinde çıktı kaynak dosyadan farklı olmalıdır.
-
-Python içinden:
+**Python:**
 
 ```python
 from pafta.kat import KatPaftasi
 
-pafta = KatPaftasi("kat_plani.dxf")
-pafta.temizle("temiz.dxf", gorsel_hata=True)
-rapor = pafta.aks_uret("aksli.dxf", gorsel_hata=True)
+with KatPaftasi("plan.dxf", birim_zorla="cm", kapsam_onayli=True) as pafta:
+    rapor = pafta.temizle("sonuc.dxf")
 
-print(rapor.konsol_raporu())
+for eleman in rapor.dikey_elemanlar:            # kolon ve perdeler
+    print(eleman["sinif"], eleman["kisa_kenar"], eleman["uzun_kenar"], eleman["kaynak_handleleri"])
+print(rapor.guvenilir_kiris_sayisi, "güvenilir kiriş,", rapor.belirsiz_kiris_sayisi, "belirsiz")
 ```
 
-`KatPaftasi.temizle()` ve `KatPaftasi.aks_uret()` çağrılarında çıktı yolu
-zorunludur. Yol verilmezse kaynak çizim değiştirilmeden `ValueError` üretilir.
-Güncel kaynakta hedef, kaynakla aynı fiziksel dosyaysa yazma reddedilir; sembolik/sabit bağlar
-ve büyük-küçük harf farkıyla aynı dosyaya giden yollar da buna dahildir.
-Bu, eski açıkça aynı yola yazma CLI/API davranışını bilerek kaldırır: eski çağrılarda
-farklı bir çıktı yolu verin. İlk Windows test paketi bu düzeltmeden önce derlendi;
-o pakette çizimin kopyasıyla ve ayrı çıktı yoluyla çalışın.
+## Örnek kalıp planı ve beklenen çıktı
 
-Belirli bir çizim standardında aks, balon ve etiket katmanları farklıysa,
-Python API'sindeki `aks_etiket_katman_profili={"GRID_MAIN": ("GRID_SYMBOL", "GRID_LABEL")}`
-seçeneğiyle bu katman ilişkisi açıkça verilebilir. Varsayılan motor bu tür
-katman adı eşleşmelerini tahmin etmez.
+Bilinen cevaplı dört üretilmiş kalıp planı (Türk, İtalyan, İspanyol ve İsveç çizim
+alışkanlıkları) depoyla gelir:
 
-### Demo paftalar (özel veri yok)
-
-```bash
-python ornek_pafta/demo/uret.py   # dört kalıp planı: TR, IT, ES, SV çizim alışkanlıkları
-python ornek_pafta/demo/kos.py    # motoru çalıştırır, sonucu bilinen cevabın yanına yazar
+```sh
+python ornek_pafta/demo/uret.py   # demo_TR.dxf, demo_IT.dxf, demo_ES.dxf, demo_SV.dxf yazar
+python ornek_pafta/demo/kos.py    # motoru çalıştırır, her sonucu bilinen cevabın yanında yazar
 ```
 
-Paftalar üretildiği için cevap bilinir (her birinde 18 kolon, 2 perde, 31 kiriş). Temiz çizimde davranışı
-gösterir, gerçek paftalardaki doğruluğu değil. Şu anki sonuç: TR ve IT tam; ES ve SV'de kolon ve kirişlerin
-hepsi bulunuyor, perdeler bulunmuyor (perde katmanı ve etiketi henüz tanınmıyor).
+Beklenen çıktı (plan başına bir satır; kısaltılmış):
 
-## Test
-
-```bash
-pytest              # birim ve sentetik regresyon testleri (yaklaşık 1.450, ~30 s)
-pytest -m gercek    # özel gerçek paftalarda metamorfik testler (~5 dk; veri yoksa atlanır)
+```text
+TR GT {'kolon': 18, 'perde': 2, 'kiris': 31} -> {'durum': 'TAMAM', 'kolon': 18, 'perde': 2, 'belirsiz_dikey': 0, 'kiris_guvenilir': 31, 'kiris_belirsiz': 0, ...}
+IT GT {'kolon': 18, 'perde': 2, 'kiris': 31} -> {'durum': 'TAMAM', 'kolon': 18, 'perde': 2, 'belirsiz_dikey': 0, 'kiris_guvenilir': 31, 'kiris_belirsiz': 0, ...}
+ES ... SV ...  (aynı sayılar)
 ```
 
-## Teknik kapsam ve sınırlar
+Planlar temiz üretilmiş çizimlerdir: davranışı gösterir, gerçek paftalardaki doğruluğu değil.
 
-**v0.2.2-beta.1 ölçek önerisinin bilinen sınırları.**
+## AutoCAD'de dosya hazırlama (WBLOCK)
 
-- Kesit etiketlerinden (ör. "S12 30/60") üretilen otomatik ölçek önerisinin bu
-  sürümde üç bilinen zayıflığı vardır. Açılı çizilmiş kolonları okumaz; böyle
-  bir planda öneri çıkmaz. İkinci bir çizim ölçeğini sınamaz: büyütülmüş
-  detaylar ya da ikinci bir plan ana plandan kalabalıksa kalabalık grubun
-  ölçeği önerilir. Kesit ölçüsü gibi yazılmış kapı/pencere etiketleri
-  ("P9 90/80") kolon etiketi sanılabilir ve pencere katmanı kolon katmanı diye
-  önerilebilir. Öneri kendiliğinden uygulanmaz: kabul etmeden önce bildiğiniz
-  bir ölçüyle karşılaştırın.
+Proje dosyasının **kopyası** üzerinde çalışın; SCA girdisini hiç değiştirmez, ama kopya
+özgün dosyanızı AutoCAD'deki kazara değişikliklerden korur.
 
-**Analiz kapsamı.** Fiziksel ölçüler ve TBDY ön taraması yalnızca analiz
-kapsamı doğrulanmışsa üretilir: bir analiz bölgesi seçildiğinde veya dosyanın
-tek bir kat planı olduğu `--tek-plan` / `kapsam_onayli=True` ile beyan
-edildiğinde. Beyan, tüm çizimin sınırlarını kapsayan bir bölge seçmekle
-aynı sonucu verir. Plan bir blok (veya iç içe bloklar) içindeyse bölgesiz
-analizde de düzleştirilir (`TASIYICI_BLOK_DUZLESTIRILDI`). Bölgesiz tam paftada (plan + kesit + detay veya mimari pafta)
-eleman sayıları tüm dosyadaki geometrik adaylardır, kat bazında eleman adedi
-değildir. Türk statik paftalarında sık görülen "başlık mm, çizim cm" durumunda
-otomatik birim kararı verilmez; birim açıkça seçilmelidir. Kullanıcı birimi
-seçtiğinde ve sıkı geometrik hipotez (en az 5 bağımsız örnek, hepsi aynı birim
-aralığında) aynı birimi gösterdiğinde fiziksel ön tarama koşullu olarak yapılır;
-başlık çelişkisi raporda uyarı olarak kalır. Eşik karşılaştırmaları sınırın
-binde biri kadar çizim gürültüsü payı kullanır.
+1. Kopyayı açın ve denetlemek istediğiniz katın kalıp planına yakınlaşın.
+2. `WBLOCK` (ya da `W`) yazıp Enter'a basın. **Blok Yaz** (Write Block) penceresi açılır.
+3. **Kaynak** (Source) altında **Nesneler**'i (Objects) seçin.
+4. **Temel nokta** (Base point) `0, 0, 0` kalsın; plan özgün koordinatlarını korur.
+5. **Nesneler** altında **Nesne seç**'e (Select objects) basın, kat planının tamamını
+   (kolonlar, perdeler, kirişler, etiketleri ve akslar; kesitleri, detayları, tabloları ve
+   antedi dışarıda bırakın) bir pencereyle seçin, Enter'a basın; **Koru** (Retain) seçili
+   kalsın.
+6. **Hedef** (Destination) altında dosya adını ve klasörü verin; **Ekleme birimi** (Insert
+   units) olarak planın çizildiği birimi seçin (Türkiye'de çoğunlukla santimetre).
+7. **Tamam**'a basın. Yeni dosyayı SCA'da açın. DXF vermek isterseniz yeni dosyayı açıp
+   `SAVEAS` → *AutoCAD DXF* ile kaydedin.
 
-**Doğruluk.** Eleman bazında doğruluk yalnızca insan ground truth'u ile
-`tools/benchmark.py` kullanılarak ölçülür (`docs/ground_truth_rehberi.md`).
-Ölçülmüş bir doğruluk oranı yayımlanana kadar bu araç bir inceleme
-yardımcısıdır; yazılım testi sayısı doğruluk göstergesi değildir. Yazılı kiriş
-kesit notları ("30/60") Türk pratiğine göre cm kabul edilir.
+WBLOCK blok içindeki etiketleri ve katman adlarını korur; hiçbir şeyi yeniden adlandırmanız
+gerekmez.
 
-Analiz, DXF geometrisini ağırlıklı olarak WCS/plan XY izdüşümünde işler.
-Desteklenen kaynaklar arasında LINE, doğrulanabilir kapalı LWPOLYLINE ve
-eski POLYLINE kesitleri, CIRCLE, bazı tek kapalı polyline HATCH sınırları,
-seçili INSERT içindeki desteklenen doğrudan çocuk geometri ve kiriş için
-paralel çizgi çiftleri bulunur. Bu biçimlerin desteklenmesi, çizimin fiziksel
-eleman türünü doğrulamaz. Eğrisel, çok yollu/boşluklu HATCH,
-XCLIP, dinamik blok ve diğer çözümlenemeyen örnekler kapsam uyarısı veya
-belirsiz kayıt olarak kalabilir; tüm CAD semantiği çözümlenmiş sayılmaz.
+## Desteklenen ve desteklenmeyen çizimler
 
-Otomatik birim kararı yalnızca uygulamanın desteklediği `mm`, `cm` ve `m`
-birimleri için güvenli kanıt bulunduğunda yapılır. `$INSUNITS`, `$MEASUREMENT`,
-DIMLFAC veya yazılmış ölçü metni tek başına fiziksel ölçek kanıtı değildir.
-Kullanıcı seçimi ve WCS noktalarıyla açık kalibrasyon varsayım olarak
-raporlanır; çelişkili kalibrasyon analizi durdurur. Kalibrasyon ve birim
-belirsizliği raporda saklanır.
-Açık birim seçimini destekleyen kanıt yetersizse de fiziksel ölçüler ve TBDY
-ön taraması değerlendirilmez. Ham geometri analizi seçilen ölçek varsayımıyla
-sürebilir; eşleştirme toleransları da bu varsayıma bağlıdır.
+| Beta 3'te desteklenir | Beta 3'te desteklenmez |
+|---|---|
+| Dosya başına tek katın betonarme kalıp planı | Mimari kat planları |
+| Kapalı çoklu çizgi, daire, çizgi döngüsü, tarama veya blok olarak kolonlar | Kesitler, görünüşler, donatı ve birleşim detayları |
+| Etiketli ya da etiketsiz paralel çizgi çifti olarak kirişler | Birden çok kat ya da birden çok çizim içeren paftalar |
+| Model alanı geometrisi, iç içe ve aynalı bloklar | XCLIP ile kırpılmış bloklar, dinamik blok parametreleri |
+| cm, mm, m geometri; kesit etiketli kağıt ölçekli çizimler | Eğri ya da çok döngülü tarama sınırları |
+| TR çizim alışkanlıkları (doğrulandı); Avrupa alışkanlıkları (deneysel) | Çelik, ahşap ya da yığma yapılar |
 
-GUI'de `Analiz → Özel ölçek kalibrasyonu…` (İngilizce: `Analysis → Calibrate custom scale…`) ile A ve B noktaları çizimden
-seçilebilir; endpoint ve düz segment midpoint yakalamaları görünür kaynak
-geometriden yapılır. Bilinen fiziksel mesafe ve birimi kullanıcı sağlar.
-DIMENSION değerleri yalnızca incelenebilir ölçek önerileridir; metin override'ları
-ve geometri uyuşmazlıkları görünür kalır. Öneriler modelspace DIMENSION
-nesnelerinden hesaplanır; blok tanımlarındaki DIMENSION nesneleri ayrıca kapsam
-notunda sayılır. Hiçbir öneri kullanıcı açıkça uygulamadan analize aktarılmaz.
-Uygulanan kalibrasyon, çizim dışında uygulama yerel verisinde tam kaynak yolu ve
-SHA-256 ile saklanır; yeniden açıldığında otomatik uygulanmaz, yalnız aynı dosya
-içeriği için kullanıcı tarafından yüklenebilir. Kaynak DWG/DXF dosyasına
-kalibrasyon yazılmaz.
+## Motor mimarisi
 
-`kiris_sayisi` ve benzeri sonuçlar geometrik aday sayılarıdır. Geometrik
-eşleşme, KZ etiketi veya kolon/perdeyle çizim-içi temas bağımsız fiziksel
-doğrulama değildir. Tahmini akslar kolon merkezi kümelerinden türetilir ve
-kaynak paftadaki aks geometrisinden ayrı raporlanır. TBDY çıktıları yalnızca
-gerekli uygulanabilirlik bilgileri yoksa koşullu ön taramadır; yapı analizi,
-deprem güvenliği veya kesin yönetmelik uygunluğu değerlendirmesi değildir.
+```
+DXF / DWG ──► okuyucu (ezdxf; DWG için ACadSharp yan süreci)
+          ──► birim kararı (başlık ↔ ölçülen geometri; çelişkide durur)
+          ──► bölge / taşıyıcı blok düzleştirme (kaynak handle ve INSERT zinciri haritası)
+          ──► kolon ve perdeler ──► kirişler (çift, etiket, bağlam, kolon–kiriş ağı) ──► akslar
+          ──► rapor (JSON) + işaretli kopya (ayrı DXF)
+```
 
-Temizleme sırasında kolon/kiriş uç yakalama yalnızca analiz kopyasındaki XY
-koordinatlarını etkileyebilir; özgün kaynak dosyası değiştirilmez ve LINE
-uçlarının Z koordinatları korunur. Bölge çıktısı ve R12 sürüm yükseltmesi
-ayrı çalışma belgesi kullanır; kaynak handle ilişkisi doğrulanamıyorsa özgün
-handle iddiası oluşturulmaz. Çıktı ayrı dosyaya atomik olarak yazılır.
-Mevcut farklı bir çıktı dosyası için otomatik yedek alınmaz; korunacak çıktılar için yeni bir ad seçin.
-Alt düzey kayıt yardımcısının yedekleme desteği, analiz API'sinin kaynağa yazmasına izin vermez.
+| Modül | Görev |
+|---|---|
+| `pafta/kat.py` | Akış, birim ve kapsam kapıları, rapor |
+| `pafta/bolge.py` | Bölge belgeleri, iç içe blok düzleştirme, handle kökeni |
+| `pafta/kolon.py`, `pafta/perde.py` | Düşey elemanlar ve perde adayları |
+| `pafta/kiris.py`, `pafta/kiris_ag.py` | Kiriş eşleştirme, etiket ilişkilendirme, kolon–kiriş ağı |
+| `pafta/aks.py` | Kaynak akslar ve etiketleri |
+| `pafta/birim.py`, `pafta/kalibrasyon.py`, `pafta/etiket_olcek.py` | Birim kanıtı, kalibrasyon, kesit etiketlerinden ölçek |
+| `gui/` | Masaüstü arayüz (PySide6) |
+| `tools/benchmark.py` | Referans eşleştirme: eleman türü başına TP / FP / FN |
 
-Birim ve sentetik testler her push'ta Linux, Windows ve macOS'ta çalışır (Python
-3.14; Linux'ta ayrıca 3.11). Gerçek pafta doğrulaması ve arayüzün elle denenmesi
-yalnız macOS'ta yapıldı. Qt arayüzü `.[gui]` ile ayrıca kurulur. DWG okuma isteğe
-bağlı, .NET 10 tabanlı ACadSharp yan sürecidir; hedef işletim sistemi ve
-mimari için ayrıca yayımlanıp doğrulanması gerekir. macOS dışındaki gerçek
-GUI ve paketli DWG okuyucu platform doğrulaması yapılmadan desteklenmiş
-sayılmaz. İlk Windows x64 test paketi CI'da test ve paket açılış kontrollerini geçti;
-gerçek Windows masaüstünde elle kullanım ayrıca doğrulanmalıdır.
-Proje lisansı **MIT**: [LICENSE](LICENSE). Qt/PySide6 LGPL/GPL metinleri ve
-üçüncü taraf bildirimleri [lisanslar/](lisanslar/THIRD_PARTY_NOTICES.md) altında,
-wheel ve masaüstü paketinde bulunur.
+Çalışma ilkeleri: her bildirilen eleman kaynak handle'larını taşır; belirsiz geometri atılmaz
+ya da yükseltilmez, belirsiz bildirilir; fiziksel kontroller yalnız birim ve çizim kapsamı
+kurulduğunda çalışır; hiçbir kural belirli bir çizime göre ayarlanmaz.
+
+## Benchmark sonuçları
+
+Test sayıları doğruluk değildir. Üç tür kanıt ayrı tutulur.
+
+**1. Herkesin tekrarlayabileceği (üretilmiş planlar).** `python ornek_pafta/demo/kos.py`:
+4 plan × (18 kolon, 2 perde, 31 kiriş), hepsi bulundu, belirsiz 0 (çıktı yukarıda).
+
+**2. Elle işaretlenmiş referanslı gerçek planlar (özel çizimler, yalnız sayılar).**
+Güncel motorla [`tools/benchmark.py`](tools/benchmark.py) üzerinden ölçüldü. İki plan da
+geliştirme sırasında kullanıldı; bu yüzden bağımsız holdout sonucu ve genel doğruluk
+oranı **değildir**.
+
+| Plan | Eleman | Referans | TP | FP | FN |
+|---|---|---|---|---|---|
+| P047 (düzeltilmiş referans) | kolon + perde | 25 | 25 | 0 | 0 |
+| P047 | güvenilir kiriş | 38 | 38 | 0 | 0 |
+| H01 (ham referans) | kolon + perde | 43 | 38 | 0 | 5 |
+| H01 (ham referans) | güvenilir kiriş | 54 | 53 | 30 | 1 |
+
+H01'de sonraki inceleme kaçan 5 işaretin düşey eleman olmadığını gösterdi; mühendis
+kiriş "yanlış tespitlerinin" 24'ünü gerçek kiriş veya konsol olarak kabul etti. Bu inceleme
+SCA çıktısı görülerek yapıldığından ham sayılar gösterilir.
+
+**3. 128 gerçek çizimde regresyon** (özel; yeni bir kullanıcı gibi dosya dosya): 0 çökme,
+0 kaynak dosya değişikliği; motor sürümleri arasındaki her fark bir değişiklik korunmadan
+önce incelenip açıklanır. Bunlar tutarlılık denetimidir, doğruluk değil.
+
+Beta 3 için yalnız tek kat kalıp planlarından oluşan, referansları doğrulanmış ayrı bir
+benchmark hazırlanıyor; o tamamlanana kadar doğruluk yüzdesi yayımlanmaz.
+
+## Bilinen hatalar ve sınırlamalar
+
+- **Gerçek çizimlerde genel doğruluk ölçülmedi.** Eleman düzeyinde referansı olan yalnız iki
+  gerçek plan var; ikisi de geliştirmede kullanıldı.
+- Dikdörtgen kolonlardan **başka katmanda, taramasız çizilmiş yuvarlak kolonlar** bulunmaz
+  (gerçek bir Sta4CAD planında görüldü).
+- **Kolonsuz köşede** birbirine dayanan iki kiriş belirsiz kalabilir.
+- **Karma paftalar** (planla birlikte kesit ve detay) çok sayıda belirsiz kiriş adayı üretir
+  ve kesitteki şekilleri kolon sayabilir; dosya başına tek plan kullanın.
+- **Kesit etiketlerinden ölçek önerisi** eğik çizilmiş kolonları okumaz; kesit ölçüsü gibi
+  yazılmış kapı-pencere etiketleri ("P9 90/80") onu yanıltabilir. Öneri hiçbir zaman
+  sessizce uygulanmaz: bildiğiniz bir ölçüyle karşılaştırıp onaylayın.
+- **Avrupa desteği deneyseldir:** elle denetlenmiş Avrupa paftası yok.
+- **Desteklenmeyenler:** XCLIP ile kırpılmış bloklar, dinamik blok parametreleri, eğri ya da
+  çok döngülü tarama sınırları.
+- **Masaüstü paketleri** CI'da Linux, Windows ve macOS'ta sınanır; gerçek çizim doğrulaması
+  macOS'ta yapılır. Windows ve Linux'ta bağımsız masaüstü saha testleri sürüyor.
+
+## Sürüm yol haritası
+
+| Sürüm | Odak |
+|---|---|
+| v0.2.2-beta.3 (hazırlanıyor) | Tek plan girdi standardı; kolon, yuvarlak/L kolon, kiriş ve perde doğruluğu; kolon–kiriş ve kiriş–kiriş bağlantıları; doğrulanmış tek kat benchmark'ı; dokümantasyon |
+| Sonrası | Karma paftaların otomatik ayrıştırılması; Avrupa referans çizimleri; çok büyük DWG'lerde hız ve bellek; imzalı paketler |
+
+Ayrıntılı plan: [`docs/yol_haritasi.md`](docs/yol_haritasi.md).
+
+## Katkıda bulunma ve hata bildirme
+
+- **Hata:** SCA sürümü, işletim sistemi, beklenen ve görülen sonuçla bir
+  [issue](https://github.com/serhanapak/pafta_araci/issues) açın. JSON raporunu ya da ekran
+  görüntüsünü ekleyin; sahibi değilseniz ve paylaşma izniniz yoksa **gerçek proje çizimi
+  eklemeyin**. Sorunu yeniden üreten küçük bir sentetik DXF en iyisidir.
+- **Kod:** depoyu çatallayın, dal açın, `pytest` çalıştırın (tüm testler geçmeli; bir
+  değişiklik geçsin diye test gevşetilmez) ve değişikliği ile kanıtını anlatan bir pull
+  request açın. Tespit değişiklikleri sentetik test ve mümkünse gerçek çizimlerde öncesi /
+  sonrası karşılaştırması ister.
+- **Doğruluk verisi:** elle işaretlenmiş referanslı bir kalıp planı paylaşabiliyorsanız
+  [ground truth rehberine](docs/ground_truth_rehberi.md) bakın.
+
+## Atıf ve akademik kayıtlar
+
+| Kayıt | Bağlantı |
+|---|---|
+| DOI (Figshare yazılım kaydı) | [10.6084/m9.figshare.35325967](https://doi.org/10.6084/m9.figshare.35325967) |
+| Yazar ORCID | [0009-0004-6143-4635](https://orcid.org/0009-0004-6143-4635) |
+| Software Heritage arşivi | [swh:1:snp:9753581c6099ed0f675db4465e29d482586c62f7](https://archive.softwareheritage.org/swh:1:snp:9753581c6099ed0f675db4465e29d482586c62f7) |
+| Atıf meta verisi | [`CITATION.cff`](CITATION.cff), [`codemeta.json`](codemeta.json) |
+| Proje sitesi | <https://serhanapak.github.io/pafta_araci/> |
+
+Yer aldığı listeler (birleşmiş kayıtlar, doğrulandı):
+[awesome-digital-civil-engineering](https://github.com/Ayberkrk/awesome-digital-civil-engineering),
+[Awesome-AECO](https://github.com/awesome-aeco/Awesome-AECO).
+
+## Lisans
+
+MIT ([`LICENSE`](LICENSE)). Üçüncü taraf bileşenler ve lisansları (Qt/PySide6 LGPL-3.0;
+ezdxf, ACadSharp ve CSUtilities MIT) `lisanslar/THIRD_PARTY_NOTICES.md` dosyasındadır;
+paketlenmiş program bu metinleri taşır.
 
 ## Proje geçmişi
 
