@@ -1,5 +1,7 @@
 # Guida all'uso di SCA
 
+> **Caricare solo la carpenteria in cemento armato di un singolo piano. Il caricamento di piante architettoniche, sezioni, dettagli di armatura o tavole miste può causare risultati di analisi errati.** La preparazione della pianta come file DWG/DXF separato in AutoCAD (WBLOCK) è responsabilità dell'utente.
+
 SCA (Structural CAD Analyzer) trova **pilastri**, **pareti** e **travi** candidati nelle piante di carpenteria in cemento armato (DXF/DWG). Legge la geometria e i testi della tavola.
 
 I risultati sono **candidati**. Non usateli per il progetto, i computi o decisioni normative prima che un ingegnere li abbia controllati.

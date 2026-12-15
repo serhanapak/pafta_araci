@@ -1312,8 +1312,8 @@ TR = {
         "Kaynak handle'ları",
     "Display details":
         "Gösterim ayrıntıları",
-    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
-        "Başlamak için tek bir katın kalıp planını açın\n\nDosya → DXF / DWG aç… (Ctrl+O), son açılan dosyalar ya da bir .dxf / .dwg dosyasını buraya sürükleyin.\n\nKapsam: bir dosya = bir kat = bir betonarme kalıp planı (AutoCAD'de WBLOCK ile ayrı dosyaya aktarın). Mimari planlar, kesitler, donatı detayları, görünüşler ve birden çok kat içeren paftalar desteklenmez; bunlardaki sonuçlar anlamlı değildir.",
+    "Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.\n\nPrepare the plan in AutoCAD as a separate DWG/DXF file (WBLOCK). Then open it: File → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.":
+        "Lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.\n\nKalıp planını AutoCAD'de ayrı bir DWG/DXF dosyasına aktararak (WBLOCK) hazırlayın. Sonra açın: Dosya → DXF / DWG aç… (Ctrl+O), son açılan dosyalar ya da bir .dxf / .dwg dosyasını buraya sürükleyin.",
     "Recent files":
         "Son açılanlar",
     "Export element list (CSV)…":

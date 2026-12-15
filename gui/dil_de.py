@@ -1195,8 +1195,8 @@ DE = {
         "Quell-Handle(s)",
     "Display details":
         "Anzeigedetails",
-    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
-        "Öffnen Sie zum Start den Schalplan eines Geschosses\n\nDatei → DXF / DWG öffnen… (Strg+O), eine zuletzt geöffnete Datei, oder ziehen Sie eine .dxf- / .dwg-Datei hierher.\n\nUmfang: eine Datei = ein Geschoss = ein Stahlbeton-Schalplan (in AutoCAD mit WBLOCK exportieren). Architekturpläne, Schnitte, Bewehrungsdetails, Ansichten und Blätter mit mehreren Geschossen werden nicht unterstützt; Ergebnisse dafür sind nicht aussagekräftig.",
+    "Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.\n\nPrepare the plan in AutoCAD as a separate DWG/DXF file (WBLOCK). Then open it: File → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.":
+        "Bitte laden Sie nur den Stahlbeton-Schalplan eines einzelnen Geschosses hoch. Das Hochladen von Architekturplänen, Schnitten, Bewehrungsdetails oder gemischten Blättern kann zu fehlerhaften Analyseergebnissen führen.\n\nBereiten Sie den Plan in AutoCAD als eigene DWG/DXF-Datei vor (WBLOCK). Öffnen Sie ihn dann: Datei → DXF / DWG öffnen… (Strg+O), eine zuletzt geöffnete Datei, oder ziehen Sie eine .dxf- / .dwg-Datei hierher.",
     "Recent files":
         "Zuletzt geöffnet",
     "Export element list (CSV)…":

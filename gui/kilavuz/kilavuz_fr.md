@@ -1,5 +1,7 @@
 # Guide d'utilisation de SCA
 
+> **Veuillez charger uniquement le plan de coffrage en béton armé d'un seul niveau. Le chargement de plans d'architecture, de coupes, de détails de ferraillage ou de feuilles mixtes peut entraîner des résultats d'analyse erronés.** La préparation du plan comme fichier DWG/DXF séparé dans AutoCAD (WBLOCK) relève de l'utilisateur.
+
 SCA (Structural CAD Analyzer) trouve des **poteaux**, des **voiles** et des **poutres** candidats dans les plans de coffrage d'étage en béton armé (DXF/DWG). Il lit la géométrie et les textes de la planche.
 
 Les résultats sont des **candidats**. Ne les utilisez pas pour le calcul, les métrés ou une décision réglementaire avant qu'un ingénieur les ait vérifiés.

@@ -1195,8 +1195,8 @@ ES = {
         "Handle(s) de origen",
     "Display details":
         "Detalles de visualización",
-    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
-        "Para empezar, abra el plano de encofrado de una sola planta\n\nArchivo → Abrir DXF / DWG… (Ctrl+O), un archivo reciente, o arrastre aquí un archivo .dxf / .dwg.\n\nAlcance: un archivo = una planta = un plano de encofrado de hormigón armado (expórtelo desde AutoCAD con WBLOCK). Planos de arquitectura, secciones, detalles de armado, alzados y láminas con varias plantas no son compatibles; los resultados sobre ellos no son significativos.",
+    "Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.\n\nPrepare the plan in AutoCAD as a separate DWG/DXF file (WBLOCK). Then open it: File → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.":
+        "Cargue únicamente el plano de encofrado de hormigón armado de una sola planta. Cargar planos de arquitectura, secciones, detalles de armado o láminas mixtas puede producir resultados de análisis incorrectos.\n\nPrepare el plano en AutoCAD como archivo DWG/DXF independiente (WBLOCK). Después ábralo: Archivo → Abrir DXF / DWG… (Ctrl+O), un archivo reciente, o arrastre aquí un archivo .dxf / .dwg.",
     "Recent files":
         "Archivos recientes",
     "Export element list (CSV)…":

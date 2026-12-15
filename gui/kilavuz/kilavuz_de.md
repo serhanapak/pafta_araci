@@ -1,5 +1,7 @@
 # SCA Benutzerhandbuch
 
+> **Bitte laden Sie nur den Stahlbeton-Schalplan eines einzelnen Geschosses hoch. Das Hochladen von Architekturplänen, Schnitten, Bewehrungsdetails oder gemischten Blättern kann zu fehlerhaften Analyseergebnissen führen.** Die Vorbereitung des Plans als eigene DWG/DXF-Datei in AutoCAD (WBLOCK) liegt in der Verantwortung des Benutzers.
+
 SCA (Structural CAD Analyzer) findet **Stützen**, **Wände** und **Balken** als Kandidaten in Schalplänen von Stahlbetongeschossen (DXF/DWG). Es liest die Geometrie und die Texte auf dem Plan.
 
 Die Ergebnisse sind **Kandidaten**. Verwenden Sie sie erst für Bemessung, Mengen oder Normentscheidungen, wenn ein Ingenieur sie geprüft hat.

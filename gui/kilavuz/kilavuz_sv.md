@@ -1,5 +1,7 @@
 # Användarhandbok för SCA
 
+> **Ladda endast upp formritningen i armerad betong för ett enda våningsplan. Att ladda upp arkitektritningar, sektioner, armeringsdetaljer eller blandade blad kan ge felaktiga analysresultat.** Användaren ansvarar för att förbereda ritningen som en separat DWG/DXF-fil i AutoCAD (WBLOCK).
+
 SCA (Structural CAD Analyzer) hittar kandidater till **pelare**, **väggar** och **balkar** i formritningar för betongbjälklag (DXF/DWG). Programmet läser geometrin och texterna på ritningen.
 
 Resultaten är **kandidater**. Använd dem inte för dimensionering, mängdberäkning eller beslut enligt regelverk förrän en ingenjör har granskat dem.

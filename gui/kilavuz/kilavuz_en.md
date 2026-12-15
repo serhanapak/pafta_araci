@@ -1,5 +1,7 @@
 # SCA User Guide
 
+> **Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.** Preparing the plan as a separate DWG/DXF file in AutoCAD (WBLOCK) is the user's responsibility.
+
 SCA (Structural CAD Analyzer) finds **column**, **wall** and **beam** candidates on reinforced-concrete floor formwork plans in DXF/DWG drawings. It reads the geometry and the texts on the sheet.
 
 The results are **candidates**. Do not use them for design, quantities or code decisions until an engineer has checked them.

@@ -1195,8 +1195,8 @@ SV = {
         "Källans handle(s)",
     "Display details":
         "Visningsdetaljer",
-    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
-        "Öppna formritningen för ett enda våningsplan för att börja\n\nArkiv → Öppna DXF / DWG… (Ctrl+O), en senaste fil, eller dra en .dxf- / .dwg-fil hit.\n\nOmfattning: en fil = ett våningsplan = en formritning i armerad betong (exportera den från AutoCAD med WBLOCK). Arkitektritningar, sektioner, armeringsdetaljer, fasader och blad med flera våningsplan stöds inte; resultat för dem är inte meningsfulla.",
+    "Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.\n\nPrepare the plan in AutoCAD as a separate DWG/DXF file (WBLOCK). Then open it: File → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.":
+        "Ladda endast upp formritningen i armerad betong för ett enda våningsplan. Att ladda upp arkitektritningar, sektioner, armeringsdetaljer eller blandade blad kan ge felaktiga analysresultat.\n\nFörbered ritningen i AutoCAD som en separat DWG/DXF-fil (WBLOCK). Öppna den sedan: Arkiv → Öppna DXF / DWG… (Ctrl+O), en senaste fil, eller dra en .dxf- / .dwg-fil hit.",
     "Recent files":
         "Senaste filer",
     "Export element list (CSV)…":

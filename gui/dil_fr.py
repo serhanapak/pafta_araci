@@ -1195,8 +1195,8 @@ FR = {
         "Handle(s) source",
     "Display details":
         "Détails de l'affichage",
-    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
-        "Ouvrez le plan de coffrage d'un seul niveau pour commencer\n\nFichier → Ouvrir DXF / DWG… (Ctrl+O), un fichier récent, ou glissez un fichier .dxf / .dwg ici.\n\nPortée : un fichier = un niveau = un plan de coffrage en béton armé (exportez-le depuis AutoCAD avec WBLOCK). Les plans d'architecture, coupes, détails de ferraillage, élévations et feuilles à plusieurs niveaux ne sont pas pris en charge ; les résultats sur ceux-ci ne sont pas significatifs.",
+    "Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.\n\nPrepare the plan in AutoCAD as a separate DWG/DXF file (WBLOCK). Then open it: File → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.":
+        "Veuillez charger uniquement le plan de coffrage en béton armé d'un seul niveau. Le chargement de plans d'architecture, de coupes, de détails de ferraillage ou de feuilles mixtes peut entraîner des résultats d'analyse erronés.\n\nPréparez le plan dans AutoCAD comme fichier DWG/DXF séparé (WBLOCK). Ouvrez-le ensuite : Fichier → Ouvrir DXF / DWG… (Ctrl+O), un fichier récent, ou glissez un fichier .dxf / .dwg ici.",
     "Recent files":
         "Fichiers récents",
     "Export element list (CSV)…":

@@ -1195,8 +1195,8 @@ IT = {
         "Handle sorgente",
     "Display details":
         "Dettagli di visualizzazione",
-    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
-        "Per iniziare, apri la carpenteria di un solo piano\n\nFile → Apri DXF / DWG… (Ctrl+O), un file recente, oppure trascina qui un file .dxf / .dwg.\n\nAmbito: un file = un piano = una carpenteria in cemento armato (esportala da AutoCAD con WBLOCK). Piante architettoniche, sezioni, dettagli di armatura, prospetti e tavole con più piani non sono supportati; i risultati su di essi non sono significativi.",
+    "Please upload only the reinforced-concrete formwork plan of a single floor. Uploading architectural plans, sections, rebar details or mixed sheets may lead to incorrect analysis results.\n\nPrepare the plan in AutoCAD as a separate DWG/DXF file (WBLOCK). Then open it: File → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.":
+        "Caricare solo la carpenteria in cemento armato di un singolo piano. Il caricamento di piante architettoniche, sezioni, dettagli di armatura o tavole miste può causare risultati di analisi errati.\n\nPreparare la pianta in AutoCAD come file DWG/DXF separato (WBLOCK). Poi aprirla: File → Apri DXF / DWG… (Ctrl+O), un file recente, oppure trascinare qui un file .dxf / .dwg.",
     "Recent files":
         "File recenti",
     "Export element list (CSV)…":

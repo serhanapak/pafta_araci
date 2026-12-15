@@ -1,5 +1,7 @@
 # SCA Kullanım Kılavuzu
 
+> **Lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.** Kalıp planını AutoCAD'de ayrı bir DWG/DXF dosyasına aktararak (WBLOCK) hazırlamak kullanıcının sorumluluğundadır.
+
 SCA (Structural CAD Analyzer), betonarme kat kalıp planlarında **kolon**, **perde** ve **kiriş** adaylarını DXF/DWG çiziminden bulur. Geometriye ve paftadaki yazılara bakar.
 
 Sonuçlar **adaydır**. Bir mühendis bakmadan proje, metraj veya yönetmelik kararı için kullanmayın.

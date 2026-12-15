@@ -1,5 +1,7 @@
 # Guía de uso de SCA
 
+> **Cargue únicamente el plano de encofrado de hormigón armado de una sola planta. Cargar planos de arquitectura, secciones, detalles de armado o láminas mixtas puede producir resultados de análisis incorrectos.** Preparar el plano como archivo DWG/DXF independiente en AutoCAD (WBLOCK) es responsabilidad del usuario.
+
 SCA (Structural CAD Analyzer) encuentra **pilares**, **muros** y **vigas** candidatos en plantas de encofrado de hormigón armado (DXF/DWG). Lee la geometría y los textos del plano.
 
 Los resultados son **candidatos**. No los use para el cálculo, las mediciones ni decisiones normativas hasta que un ingeniero los haya revisado.
