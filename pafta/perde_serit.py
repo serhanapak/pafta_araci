@@ -33,7 +33,7 @@ from pafta.geometri import (genislik_sinirlari, koordinat_buyuklugu, sekil_kutus
                             tasiyici_sekli)
 from pafta.perde import perde_orani_sinifla
 from pafta.perde_etiket import _KALINLIK_CM, _PARALEL_COS, EtiketliPerdeSeridi
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 _ORTAK_PAY = 0.9          # the common stretch covers at least this share of the shorter face
 _UC_PAYI = 1.0            # an end "stands at" an element within one wall thickness

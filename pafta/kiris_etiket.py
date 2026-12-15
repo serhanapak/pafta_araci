@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
 from pafta.katman import _siniflandir, kesit_detay_katmani_mi
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # "K301 (25/50)", "KB12 25/60", "K-104 (30x60)": code, then width/depth in cm.
 _KIRIS_ETIKETI = re.compile(r"^\s*K[A-Z]?[-\s]?\d{1,4}[A-Z']?\s*\(?\s*(\d{2,3})\s*[/xX×]\s*(\d{2,3})\s*\)?")

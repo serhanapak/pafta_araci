@@ -28,7 +28,7 @@ import math
 from ezdxf.math import Matrix44
 
 from pafta.onbellek import yuva
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 GECERLI, SONLU_DEGIL, TEKIL, COZUNURLUK_ALTI = "GECERLI", "SONLU_DEGIL", "TEKIL", "COZUNURLUK_ALTI"
 COZUNURLUK_BIT = 12

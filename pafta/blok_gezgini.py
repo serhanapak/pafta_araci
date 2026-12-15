@@ -31,7 +31,7 @@ from ezdxf.math import Matrix44, Vec3
 from ezdxf.entities import Ellipse as _Ellipse
 from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu
 from pafta import iz as _iz
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 BIRIM = Matrix44()
 

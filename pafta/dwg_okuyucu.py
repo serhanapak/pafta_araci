@@ -18,7 +18,7 @@ import ezdxf
 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
 from pafta.alt_surec import pencere_secenekleri
 from pafta.dil import _m, _mf
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 
 class DwgDonusumHatasi(RuntimeError):

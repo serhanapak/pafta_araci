@@ -31,7 +31,7 @@ import math
 from pafta.geometri import sekil_kutusu, sekle_isaretli_uzaklik, tasiyici_sekli
 from pafta.perde_etiket import MIN_OY, MIN_PAY
 from pafta.perde_serit import _acik_cizgiler
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 
 def _aday_katmanlar(msp, haric):

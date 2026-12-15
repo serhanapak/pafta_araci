@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
 from pafta.kiris_etiket import (_boyuna_aralik, _boyuna_ortusur, _cizgiler, _komsu_cizgiler, _metin,
                                 _tekil_etiketler)
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # "PB33 (30/260)", "P12 25/400", "SW3 30x250": code, then two sizes in cm.
 _PERDE_ETIKETI = re.compile(

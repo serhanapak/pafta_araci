@@ -18,7 +18,7 @@ Front/back clip planes act along Z and do not change a plan view.
 from __future__ import annotations
 
 import math
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 ICERIDE, DISARIDA, KISMEN, COZULEMEDI, KIRPMA_YOK = "ICERIDE", "DISARIDA", "KISMEN", "COZULEMEDI", "KIRPMA_YOK"
 

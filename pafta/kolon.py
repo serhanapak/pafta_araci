@@ -18,7 +18,7 @@ from pafta.dil import _m, _mf
 from pafta.donusum import GECERLI, blok_icerik_kutusu, donusum_durumu, referans_gecerli
 from pafta import blok_gezgini as _bg
 from pafta import iz as _iz
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # Opt-in algorithm trace (pafta.iz). Stage names of this engine, in the order
 # ``kolonlari_isle`` runs them:

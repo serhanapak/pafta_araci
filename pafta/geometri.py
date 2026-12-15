@@ -2,7 +2,7 @@
 
 import math
 from pafta.dil import _m, _mf
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 
 def genislik_sinirlari(alt, ust, koordinat_buyuklugu=0.0):

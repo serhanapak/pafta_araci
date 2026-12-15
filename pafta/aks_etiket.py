@@ -18,7 +18,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from pafta.kiris_etiket import MIN_OY, MIN_PAY
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # A line end lies on the balloon when its distance to the centre equals the
 # radius within this fraction (the reader's own balloon/end tolerance).

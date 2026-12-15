@@ -10,7 +10,7 @@ from ezdxf.addons import Importer
 from pafta.dil import _m, _mf
 from pafta.hata import AnalizIptalEdildi
 from pafta import iz as _iz
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 
 DESTEKLENEN = {"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "TEXT", "MTEXT"}
@@ -810,8 +810,6 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 _yapraklari_ac(ref, "0", (), False, (str(name),), leaves,
                                lambda e, reason: None, lambda e, reason, zincir: None,
                                iptal_kontrol=iptal_kontrol)
-            except AnalizIptalEdildi:
-                raise
             except _KRITIK_HATALAR:
                 raise
             except Exception:
@@ -944,8 +942,6 @@ def bolge_belgesi_olustur(doc, bolge, katmanlar=None, iptal_kontrol=None):
                 _gezgin_hucresi(hucre_olaylari.get((row, col) if row is not None else None, ()), leaves, attributes,
                                 skipped, lambda e, reason, zincir: discard(e, reason, entity, placement),
                                 iptal_kontrol, ic_yerlesimler)
-            except AnalizIptalEdildi:
-                raise
             except _KRITIK_HATALAR:
                 raise
             except Exception:

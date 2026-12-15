@@ -32,7 +32,7 @@ from pafta.yonetmelik import profil_al as yonetmelik_profili_al
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
 from pafta.duzelt import guvenli_kaydet
-from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hata, yutulan_hata_toplayici
+from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hata_toplayici
 from pafta.bolge import (
     TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula,
     bulgu_handlelarini_kaynaga_cevir, handle_uzayini_ayir,
@@ -2553,9 +2553,11 @@ class KatPaftasi:
         if kayit:
             try:
                 kayit.geri_koy()
-            except _KRITIK_HATALAR:
-                raise
             except Exception:  # noqa: BLE001 - closing must not fail; the document is discarded or re-read
+                # Cleanup boundary (also reached from __del__/__exit__): the
+                # temporary DWG folder below must still be removed, so not
+                # even MemoryError is re-raised here. Restoring hidden
+                # entities runs no analysis step and polls no cancellation.
                 pass
         if getattr(self, "_dwg_tempdir", None) is not None:
             self._dwg_tempdir.cleanup()

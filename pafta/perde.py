@@ -32,7 +32,7 @@ from pafta.dil import _m, _mf
 from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
 from pafta.donusum import referans_gecerli as _referans_gecerli
 from pafta import blok_gezgini as _bg
-from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 
