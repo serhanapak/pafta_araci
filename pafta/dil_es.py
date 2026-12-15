@@ -1000,4 +1000,6 @@ ES = {
         "En la red de pilares y vigas, un candidato de dos caras con ambos extremos apoyados en un elemento vertical o en una viga fiable de la red; la heurística de contexto de detalle se ponderó frente a esta evidencia y el candidato se aceptó como viga geométrica",
     "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
         "{0} candidatos a viga de dos caras habían quedado inciertos por una heurística de contexto de detalle; como ambos extremos se apoyan en un pilar o una viga fiable, se aceptaron como vigas geométricas (el motivo anterior se conserva en el registro).",
+    "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
+        "{0} círculos de tamaño de pilar fuera de la capa de pilares, donde termina un par de caras de viga, se leyeron como candidatos a pilar circular (capa: {1}). No se usaron nombres de capa ni etiquetas.",
 }

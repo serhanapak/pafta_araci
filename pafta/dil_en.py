@@ -999,4 +999,6 @@ EN = {
         "In the column-beam network, a paired-face candidate with both ends resting on a vertical element or a reliable network beam; the detail-context heuristic was weighed against this evidence and the candidate was accepted as a geometric beam",
     "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
         "{0} paired-face beam candidates had been left uncertain by a detail-context heuristic; as both ends rest on a column or a reliable beam they were accepted as geometric beams (the earlier reason is kept in the record).",
+    "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
+        "{0} column-sized circles off the column layer, at which a beam pair ends, were read as round column candidates (layer: {1}). Layer names and labels were not used.",
 }

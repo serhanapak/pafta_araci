@@ -1000,4 +1000,6 @@ DE = {
         "Im Stützen-Balken-Netz, ein Kandidat mit Kantenpaar, dessen beide Enden auf einem vertikalen Bauteil oder einem zuverlässigen Netzbalken aufliegen; die Detailkontext-Heuristik wurde gegen diesen Nachweis abgewogen und der Kandidat als geometrischer Balken angenommen",
     "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
         "{0} Balkenkandidaten mit Kantenpaar waren durch eine Detailkontext-Heuristik unsicher; da beide Enden auf einer Stütze oder einem zuverlässigen Balken aufliegen, wurden sie als geometrische Balken angenommen (der frühere Grund bleibt im Datensatz).",
+    "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
+        "{0} stützengroße Kreise außerhalb der Stützenebene, an denen ein Balkenkantenpaar endet, wurden als Rundstützen-Kandidaten gelesen (Layer: {1}). Layernamen und Beschriftungen wurden nicht verwendet.",
 }

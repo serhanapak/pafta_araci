@@ -1000,4 +1000,6 @@ SV = {
         "I pelar-balknätet, en kandidat med kantpar vars båda ändar vilar på ett vertikalt element eller en tillförlitlig nätbalk; detaljkontextheuristiken vägdes mot detta och kandidaten godtogs som geometrisk balk",
     "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
         "{0} balkkandidater med kantpar hade lämnats osäkra av en detaljkontextheuristik; eftersom båda ändarna vilar på en pelare eller en tillförlitlig balk godtogs de som geometriska balkar (det tidigare skälet finns kvar i posten).",
+    "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
+        "{0} pelarstora cirklar utanför pelarlagret, där ett balkkantpar slutar, lästes som kandidater till runda pelare (lager: {1}). Lagernamn och etiketter användes inte.",
 }

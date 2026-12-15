@@ -1000,4 +1000,6 @@ FR = {
         "Dans le réseau poteaux-poutres, un candidat à deux faces dont les deux extrémités reposent sur un élément vertical ou une poutre fiable du réseau ; l'heuristique de contexte de détail a été pesée contre cette preuve et le candidat a été accepté comme poutre géométrique",
     "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
         "{0} candidats poutres à deux faces étaient restés incertains à cause d'une heuristique de contexte de détail ; leurs deux extrémités reposant sur un poteau ou une poutre fiable, ils ont été acceptés comme poutres géométriques (la raison antérieure est conservée).",
+    "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
+        "{0} cercles de taille de poteau hors du calque des poteaux, où aboutit une paire de faces de poutre, ont été lus comme candidats poteaux circulaires (calque : {1}). Noms de calques et étiquettes non utilisés.",
 }

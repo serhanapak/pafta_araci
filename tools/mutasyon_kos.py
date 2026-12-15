@@ -572,6 +572,12 @@ M = [
      "network grows only through beams with both ends on it", AG_TEST, False),
     ("Q11", "pafta/kiris_ag.py", "    if len(xs) >= 3 and all(map(math.isfinite, xs + ys)):", "    if False:",
      "column contour ignored, centre square only", AG_TEST, False),
+    ("Q14", "pafta/kolon.py", "        if _paralel_kiris_cifti(uclar, ayar):", "        if True:",
+     "any line ending at a circle makes it a round column", ["testler/test_yuvarlak_kolon.py"], False),
+    ("Q15", "pafta/kat.py", "            ek_daireler=ek_daireler,\n", "            ek_daireler=(),\n",
+     "beam-supported round columns not passed to the column engine", ["testler/test_yuvarlak_kolon.py"], False),
+    ("Q16", "pafta/kolon.py", "            if ayar.kiris_en_min - ayar.tol_uc <= ara <= ayar.kiris_en_max + ayar.tol_uc:",
+     "            if True:", "beam-width spacing of the pair not checked", ["testler/test_yuvarlak_kolon.py"], False),
 ]
 
 

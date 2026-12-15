@@ -1000,4 +1000,6 @@ IT = {
         "Nella rete pilastri-travi, un candidato a due facce con entrambe le estremità appoggiate su un elemento verticale o su una trave affidabile della rete; l'euristica del contesto di dettaglio è stata pesata contro questa evidenza e il candidato è stato accettato come trave geometrica",
     "{0} çift yüzlü kiriş adayı detay bağlamı sezgisiyle belirsiz kalmıştı; iki ucu da kolona veya güvenilir bir kirişe dayandığı için geometrik kiriş olarak kabul edildi (önceki gerekçe kayıtta).":
         "{0} candidati trave a due facce erano rimasti incerti per un'euristica di contesto di dettaglio; poiché entrambe le estremità appoggiano su un pilastro o una trave affidabile, sono stati accettati come travi geometriche (il motivo precedente resta nel record).",
+    "Kolon katmanı dışında, kolon boyutunda ve bir kiriş çiftinin bittiği {0} daire yuvarlak kolon adayı olarak okundu (katman: {1}). Katman adı ve etiket kullanılmadı.":
+        "{0} cerchi di dimensione da pilastro fuori dal layer dei pilastri, in cui termina una coppia di facce di trave, sono stati letti come candidati pilastri circolari (layer: {1}). Nomi dei layer ed etichette non usati.",
 }

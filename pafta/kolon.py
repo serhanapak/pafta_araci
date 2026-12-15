@@ -969,8 +969,90 @@ def _kirpmaya_gore_ayikla(ins, adaylar, sonuc, handle, siniflar=None):
     return kalan
 
 
+def kiris_dayanakli_daireler(msp, kolon_katmanlari, kiris_katmanlari, ayar) -> list:
+    """Circles off the column layers that a beam frames into.
+
+    A round column is often drawn on another layer than the rectangular ones,
+    without a hatch. Geometry only: a circle whose diameter lies in the beam-width
+    derived column range (2 x minimum to 2 x maximum beam width) and at whose
+    circumference two parallel beam-layer lines end, as far apart as a beam is
+    wide. An axis bubble has one line ending at it; a rebar bar is far smaller.
+    """
+    kiris = {k.upper() for k in kiris_katmanlari or ()}
+    kolon = {k.upper() for k in kolon_katmanlari or ()}
+    if not kiris:
+        return []
+    tol = ayar.tol_uc
+    d_min, d_max = 2.0 * ayar.kiris_en_min, 2.0 * ayar.kiris_en_max
+    adaylar = []
+    for c in msp.query("CIRCLE"):
+        if c.dxf.layer.upper() in kolon:
+            continue
+        try:
+            r = float(c.dxf.radius)
+            normal = tuple(float(v) for v in c.dxf.get("extrusion", (0, 0, 1)))
+            m = c.ocs().to_wcs(c.dxf.center)
+        except (ArithmeticError, TypeError, ValueError, AttributeError):
+            continue
+        if not (math.isfinite(r) and d_min <= 2.0 * r <= d_max) or abs(abs(normal[2]) - 1.0) > 1e-10:
+            continue
+        adaylar.append((c, float(m.x), float(m.y), r))
+    if not adaylar:
+        return []
+    hucre = max(d_max, 1e-9)
+    izgara: dict = {}
+    for i, (_c, x, y, _r) in enumerate(adaylar):
+        izgara.setdefault((math.floor(x / hucre), math.floor(y / hucre)), []).append(i)
+    temas: dict = {}
+    for e in msp.query("LINE LWPOLYLINE"):
+        if e.dxf.layer.upper() not in kiris:
+            continue
+        try:
+            if e.dxftype() == "LINE":
+                parcalar = [((e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y))]
+            else:
+                pts = [(p[0], p[1]) for p in e.get_points("xy")]
+                parcalar = list(zip(pts, pts[1:]))
+        except Exception:  # noqa: BLE001 - malformed entity: not evidence
+            continue
+        for a, b in parcalar:
+            for uc, obur in ((a, b), (b, a)):
+                gx, gy = math.floor(uc[0] / hucre), math.floor(uc[1] / hucre)
+                for ox in (-1, 0, 1):
+                    for oy in (-1, 0, 1):
+                        for i in izgara.get((gx + ox, gy + oy), ()):
+                            _c, x, y, r = adaylar[i]
+                            if abs(math.hypot(uc[0] - x, uc[1] - y) - r) <= tol:
+                                temas.setdefault(i, []).append((uc, obur))
+    sonuc = []
+    for i, uclar in temas.items():
+        if _paralel_kiris_cifti(uclar, ayar):
+            sonuc.append(adaylar[i][0])
+    return sonuc
+
+
+def _paralel_kiris_cifti(uclar, ayar) -> bool:
+    for j, (p1, q1) in enumerate(uclar):
+        d1 = (q1[0] - p1[0], q1[1] - p1[1])
+        l1 = math.hypot(*d1)
+        if l1 <= 0:
+            continue
+        for p2, q2 in uclar[j + 1:]:
+            d2 = (q2[0] - p2[0], q2[1] - p2[1])
+            l2 = math.hypot(*d2)
+            if l2 <= 0:
+                continue
+            # Same direction away from the circle, parallel within about 2 degrees.
+            if (d1[0] * d2[0] + d1[1] * d2[1]) / (l1 * l2) < math.cos(math.radians(2.0)):
+                continue
+            ara = abs((p2[0] - p1[0]) * d1[1] - (p2[1] - p1[1]) * d1[0]) / l1
+            if ayar.kiris_en_min - ayar.tol_uc <= ara <= ayar.kiris_en_max + ayar.tol_uc:
+                return True
+    return False
+
+
 def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
-                   iptal_kontrol=None, ortusme_denetimi=True) -> KolonAnalizSonucu:
+                   iptal_kontrol=None, ortusme_denetimi=True, ek_daireler=()) -> KolonAnalizSonucu:
     from pafta.hata import AnalizIptalEdildi
     def check_cancel():
         if iptal_kontrol is not None and iptal_kontrol():
@@ -1221,7 +1303,10 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
         sonuc.kisa_kenarlar.append(kb.kisa_kenar)
 
     # --- 2. CIRCLE (Dairesel) Kolonlar ---
-    for entity_index, c in enumerate(katmandakiler(msp, "CIRCLE", katmanlar)):
+    katman_daireleri = list(katmandakiler(msp, "CIRCLE", katmanlar))
+    gorulen = {c.dxf.handle for c in katman_daireleri}
+    katman_daireleri += [c for c in ek_daireler if c.dxf.handle not in gorulen]
+    for entity_index, c in enumerate(katman_daireleri):
         if entity_index % 64 == 0:
             check_cancel()
         handle = c.dxf.handle if hasattr(c.dxf, "handle") else ""
