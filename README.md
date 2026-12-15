@@ -8,6 +8,7 @@
 # Structural CAD Analyzer (SCA)
 
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
+[![DOI](https://img.shields.io/badge/DOI-10.6084%2Fm9.figshare.35325967-blue)](https://doi.org/10.6084/m9.figshare.35325967)
 
 English | [Türkçe](README.tr.md)
 
