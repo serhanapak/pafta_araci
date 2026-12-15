@@ -1014,4 +1014,8 @@ ES = {
         "Contorno medido por sus brazos perpendiculares en su propio sistema ({0} brazos), pero un brazo es más delgado que el desvío de dibujo medido; no se asignó clase",
     "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
         "Contorno medido por sus brazos perpendiculares en su propio sistema ({0} brazos): un brazo puede alcanzar la relación de sección alargada o de muro, pero los brazos que cumplen con certeza la relación de muro no cubren la mitad de la sección; se necesitan más indicios para el tipo pilar/muro",
+    "Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.":
+        "Un título de dibujo del plano indica más de una escala de dibujo ({0}); no se puede aplicar una sola escala a todo el plano. La unidad {1} se eligió automáticamente a partir de la geometría; las medidas de las partes dibujadas a otra escala se leen mal. Seleccione una sola planta como zona de análisis.",
+    " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
+        " Un título de dibujo de la hoja indica más de una escala de dibujo ({0}); una sola escala no puede aplicarse a toda la hoja, por lo que no se propuso ninguna escala a partir de las etiquetas de pilares.",
 }

@@ -1014,4 +1014,8 @@ DE = {
         "Kontur in ihrem eigenen Achsensystem in rechtwinklige Schenkel zerlegt gemessen ({0} Schenkel), aber ein Schenkel ist dünner als die gemessene Zeichenabweichung; keine Klasse vergeben",
     "Kontur kendi ekseninde dik kollarına ayrılarak ölçüldü ({0} kol): uzun ya da perde oranına ulaşabilen kol var, ancak perde oranını kesin sağlayan kollar kesitin yarısını oluşturmuyor; kolon/perde türü için ek kanıt gerekli":
         "Kontur in ihrem eigenen Achsensystem in rechtwinklige Schenkel zerlegt gemessen ({0} Schenkel): ein Schenkel kann das Verhältnis eines langgestreckten Querschnitts oder einer Wand erreichen, aber die Schenkel, die das Wandverhältnis sicher erfüllen, bedecken nicht die Hälfte des Querschnitts; für den Stützen-/Wandtyp sind weitere Nachweise nötig",
+    "Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.":
+        "Ein Zeichnungstitel auf dem Blatt nennt mehr als einen Zeichnungsmaßstab ({0}); ein einziger Maßstab kann nicht auf das ganze Blatt angewendet werden. Die Einheit {1} wurde automatisch aus der Geometrie gewählt; Maße von Teilen in einem anderen Maßstab werden falsch gelesen. Wählen Sie einen einzelnen Plan als Analysebereich.",
+    " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
+        " Ein Zeichnungstitel auf dem Blatt nennt mehr als einen Zeichnungsmaßstab ({0}); ein einziger Maßstab gilt nicht für das ganze Blatt, daher wurde aus den Stützenbeschriftungen kein Maßstab vorgeschlagen.",
 }

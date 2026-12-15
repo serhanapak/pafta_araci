@@ -270,7 +270,9 @@ def _kutu(ks):
 def _etiket_kolon_katmani(doc) -> tuple:
     try:
         from pafta.etiket_olcek import etiket_olcek_onerisi
-        oneri = etiket_olcek_onerisi(doc)
+        # Only the column layer is read here, not the scale: a title stating two scales
+        # (etiket_olcek.coklu_olcek_basliklari) does not change where the plans are.
+        oneri = etiket_olcek_onerisi(doc, coklu_olcek_basligi=False)
     except Exception:  # noqa: BLE001 - a hint must never block region finding
         return ()
     return (oneri.kolon_katmani,) if oneri.durum == "ONERI" and oneri.kolon_katmani else ()
