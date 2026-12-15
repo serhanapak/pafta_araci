@@ -904,6 +904,8 @@ ES = {
         'El candidato está dentro de un dibujo cuyos títulos solo nombran secciones o alzados; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'El candidato está dentro de una vista vertical (sección o alzado) cuyas cotas de nivel se sitúan a alturas proporcionales a sus valores; no se confirmó como viga de la planta. La geometría de origen no se eliminó.',
+    '{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi':
+        'El vector de extrusión de longitud cero o no finito de {0} entidades se tomó como (0, 0, 1); el archivo de origen no se modificó',
     'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
         '{0} objetos marcados como invisibles se excluyeron del análisis y no participan en ningún recuento de elementos',
     'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':

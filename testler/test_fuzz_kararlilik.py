@@ -69,3 +69,47 @@ def test_d1_cakisik_yuvarlak_kolon_dairesi_cokmez(tmp_path):
     kodlar = {b.kod for b in rapor.bulgular}
     assert "KOLON_KIRIS_DAYANAKLI_DAIRE" in kodlar
     assert "KOLON_CAKISIK" in kodlar
+
+
+def _sifir_ekstruzyon(entity, ham):
+    entity.dxf.extrusion = (ham("0.0"), ham("0.0"), ham("0.0"))
+
+
+@pytest.mark.parametrize("tur", ["TEXT", "LWPOLYLINE", "HATCH"])
+def test_d2_sifir_uzunluklu_ekstruzyon_cokmez(tmp_path, tur):
+    """D2: a (0, 0, 0) extrusion made every OCS conversion raise
+    ZeroDivisionError (label position, column outline, hatch index)."""
+    ham = _Ham()
+    doc = _yeni()
+    msp = doc.modelspace()
+    msp.add_line((0, 0), (500, 0), dxfattribs={"layer": "KIRIS"})
+    msp.add_line((0, 30), (500, 30), dxfattribs={"layer": "KIRIS"})
+    if tur == "TEXT":
+        e = msp.add_text("A", height=10, dxfattribs={"layer": "YAZI", "insert": (0, 100)})
+    elif tur == "LWPOLYLINE":
+        e = msp.add_lwpolyline([(0, 0), (40, 0), (40, 40), (0, 40)], close=True,
+                               dxfattribs={"layer": "KOLON"})
+    else:
+        e = msp.add_hatch(color=1, dxfattribs={"layer": "TARAMA"})
+        e.paths.add_polyline_path([(1000, 0), (1040, 0), (1040, 40), (1000, 40)], is_closed=True)
+    _sifir_ekstruzyon(e, ham)
+    yol = ham.kaydet(doc, tmp_path / "girdi.dxf")
+    once = yol.read_bytes()
+    rapor = _analiz(yol, tmp_path)
+    assert yol.read_bytes() == once
+    bulgu = [b for b in rapor.bulgular if b.kod == "GECERSIZ_EKSTRUZYON_ONARILDI"]
+    assert len(bulgu) == 1 and bulgu[0].detay["handle"] == [e.dxf.handle]
+
+
+def test_d2_gecerli_ekstruzyona_dokunulmaz(tmp_path):
+    from pafta.dxf_onfiltre import dxf_oku
+    doc = _yeni()
+    msp = doc.modelspace()
+    ayna = msp.add_circle((10, 10), 5, dxfattribs={"layer": "KOLON"})
+    ayna.dxf.extrusion = (0, 0, -1)
+    msp.add_line((0, 0), (1, 1))
+    yol = tmp_path / "g.dxf"
+    doc.saveas(yol)
+    okunan = dxf_oku(yol)
+    assert okunan._sca_onarilan_ekstruzyon == []
+    assert tuple(okunan.entitydb[ayna.dxf.handle].dxf.extrusion) == (0, 0, -1)

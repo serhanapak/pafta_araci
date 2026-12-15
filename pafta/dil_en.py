@@ -903,6 +903,8 @@ EN = {
         'The candidate lies inside a drawing whose every title names a section or an elevation; it was not confirmed as a floor plan beam. Source geometry was not removed.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'The candidate lies inside a vertical view (section or elevation) whose level marks stand at heights proportional to their values; it was not confirmed as a floor plan beam. Source geometry was not removed.',
+    '{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi':
+        'The zero-length or non-finite extrusion vector of {0} entities was taken as (0, 0, 1); the source file was not changed',
     'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
         '{0} entities marked invisible were left out of the analysis and took part in no element count',
     'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':

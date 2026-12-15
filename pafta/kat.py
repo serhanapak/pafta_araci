@@ -1775,6 +1775,7 @@ class KatPaftasi:
             with tempfile.TemporaryDirectory(prefix="sca-onfiltre-") as gecici:
                 ham_doc, self.onfiltre_ozeti = dxf_oku_ayiklayarak(
                     okuma_yolu, gecici, iptal_kontrol=self.iptal_kontrol)
+        self._onarilan_ekstruzyon = list(getattr(ham_doc, "_sca_onarilan_ekstruzyon", None) or ())
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)
@@ -2513,6 +2514,15 @@ class KatPaftasi:
             if ayni_belge:
                 kayit.ayir()
 
+    def _ekstruzyon_bulgusu(self, rapor) -> None:
+        onarilan = getattr(self, "_onarilan_ekstruzyon", None)
+        if not onarilan:
+            return
+        rapor.bulgular.append(Bulgu(
+            "GECERSIZ_EKSTRUZYON_ONARILDI", "UYARI",
+            _mf("{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi", len(onarilan)),
+            detay={"handle": list(onarilan)[:50]}))
+
     def _gorunmez_bulgusu(self, rapor) -> None:
         kayit = getattr(self, "_gorunmezler", None)
         if not kayit:
@@ -3247,6 +3257,7 @@ class KatPaftasi:
         rapor.bulgular.extend(self.katman_sonucu.bulgular)
         self._birim_rapora_ekle(rapor)
         self._gorunmez_bulgusu(rapor)
+        self._ekstruzyon_bulgusu(rapor)
         fiziksel_olcek_guvenli = self._fiziksel_on_kontrol_durumunu_ayarla(rapor)
 
         # Blok ölçek / dönüş açısı kontrolleri

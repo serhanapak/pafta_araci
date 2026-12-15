@@ -904,6 +904,8 @@ IT = {
         'Il candidato si trova in un disegno i cui titoli indicano solo sezioni o prospetti; non è stato confermato come trave della pianta. La geometria sorgente non è stata rimossa.',
     'Aday, kot işaretleri yükseklikleriyle orantılı duran bir düşey görünüşün (kesit ya da cephe) içinde; kat planı kirişi olduğu doğrulanmadı. Kaynak geometri silinmedi.':
         'Il candidato si trova in una vista verticale (sezione o prospetto) le cui quote di livello sono poste ad altezze proporzionali ai loro valori; non è stato confermato come trave della pianta. La geometria sorgente non è stata rimossa.',
+    '{0} nesnenin uzunluğu sıfır ya da sonlu olmayan ekstrüzyon vektörü (0, 0, 1) kabul edildi; kaynak dosya değiştirilmedi':
+        'Il vettore di estrusione di lunghezza nulla o non finito di {0} entità è stato assunto pari a (0, 0, 1); il file sorgente non è stato modificato',
     'Görünmez işaretli {0} nesne analiz dışında bırakıldı ve hiçbir eleman sayımına katılmadı':
         "{0} oggetti contrassegnati come invisibili sono stati esclusi dall'analisi e non rientrano in alcun conteggio di elementi",
     'Blok kırpma (XCLIP) sınırının tamamen dışında kalan kolon geometrisi çizimde görünmez; sayılmadı.':

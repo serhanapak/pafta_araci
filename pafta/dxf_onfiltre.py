@@ -19,6 +19,7 @@ The source file is never written; the result goes to a separate file.
 """
 from __future__ import annotations
 
+import math
 import re
 from array import array
 # Bound at import: tests replace subprocess.run with fake DWG sidecars, and
@@ -587,6 +588,44 @@ def dxf_oku(yol: str | Path, yabanci_xdata_atla: bool = False):
     viewer's document is read without it. The ids and counts that were not
     read are kept on the document (``_sca_atlanan_xdata``).
     """
+    doc = _dxf_oku(yol, yabanci_xdata_atla)
+    gecersiz_ekstruzyonlari_onar(doc)
+    return doc
+
+
+def gecersiz_ekstruzyonlari_onar(doc) -> list[str]:
+    """Reset a zero-length or non-finite extrusion vector to the default (0, 0, 1).
+
+    Every OCS conversion normalises the extrusion; a zero vector raises
+    ``ZeroDivisionError`` in ezdxf. The reset is the repair ezdxf's own
+    auditor and AutoCAD's AUDIT apply (the attribute is discarded). Only
+    the parsed document changes; the source file is never written. The
+    handles of the repaired entities are kept on the document
+    (``_sca_onarilan_ekstruzyon``) for the report.
+    """
+    onarilan: list[str] = []
+    try:
+        yerlesimler = list(doc.blocks)
+    except Exception:  # noqa: BLE001 - no block table: nothing to repair
+        return onarilan
+    for blok in yerlesimler:
+        for e in blok:
+            dxf = getattr(e, "dxf", None)
+            if dxf is None or not dxf.hasattr("extrusion"):
+                continue
+            try:
+                v = [float(c) for c in dxf.extrusion]
+            except (TypeError, ValueError):
+                v = [math.nan]
+            if all(math.isfinite(c) for c in v) and any(abs(c) > 1e-12 for c in v):
+                continue
+            dxf.discard("extrusion")
+            onarilan.append(str(dxf.get("handle", "") or ""))
+    doc._sca_onarilan_ekstruzyon = onarilan
+    return onarilan
+
+
+def _dxf_oku(yol, yabanci_xdata_atla):
     import ezdxf
     yol = str(yol)
     if not yabanci_xdata_atla:
