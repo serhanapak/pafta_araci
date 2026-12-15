@@ -70,3 +70,62 @@ def test_yetersiz_ya_da_celiskili_karar_baslikla_degismez(tmp_path):
                               dxfattribs={"layer": "BASLIK", "insert": (0.0, -0.3)})
     oneri = etiket_olcek_onerisi(doc)
     assert oneri.durum == "YETERSIZ" and oneri.neden is None
+
+
+def test_durma_iletisi_baslik_nedenini_soyler_blok_ici_etiketi_suclamaz(tmp_path):
+    """Measured on a real sheet (G01, v70): the label scale was withheld for a two-scale title,
+    but the stop message blamed the labels inside blocks ("that is why no scale"), a wrong cause.
+    The message states the titles' scales; the block-label count is kept, its causal claim is not."""
+    from pafta.birim import BirimBelirsizHatasi
+    from pafta.kat import KatPaftasi
+
+    kaynak = tmp_path / "s.dxf"
+    _pafta(kaynak)
+    doc = ezdxf.readfile(kaynak)
+    msp = doc.modelspace()
+    msp.add_text("ZEMİN KAT KOLON APLİKASYON PLANI (1/50, 1/25)", height=0.006,
+                 dxfattribs={"layer": "BASLIK", "insert": (0.0, -0.3)})
+    blok = doc.blocks.new("DETAY")
+    blok.add_text("S99 30/30", dxfattribs={"height": 0.002, "insert": (0, 0), "layer": "YAZI"})
+    msp.add_blockref("DETAY", (2.0, -0.2))
+    doc.saveas(kaynak)
+    once = kaynak.read_bytes()
+    with pytest.raises(BirimBelirsizHatasi) as bilgi:
+        with KatPaftasi(str(kaynak)) as pafta:
+            pafta.temizle(tmp_path / "cikti.dxf")
+    assert kaynak.read_bytes() == once
+    hata = bilgi.value
+    ileti = str(hata)
+    assert hata.etiket_olcek_onerisi is None
+    assert hata.blok_ici_etiket_adedi == 1
+    assert "1/25-1/50" in ileti and "birden çok çizim ölçeği" in ileti
+    assert "bu yüzden etiketlerden ölçek önerilemedi" not in ileti
+
+
+def test_blok_ici_etiket_gerekcesi_baslik_yokken_aynen_kalir(tmp_path):
+    """Without a two-scale title nothing changes: a sheet with too few model-space labels and
+    labels inside a block keeps the block-label reason (testler/test_blok_ici_etiket_siniri.py)."""
+    from pafta.birim import BirimBelirsizHatasi
+    from pafta.kat import KatPaftasi
+
+    kaynak = tmp_path / "s.dxf"
+    _pafta(kaynak, n=3)
+    doc = ezdxf.readfile(kaynak)
+    blok = doc.blocks.new("DETAY")
+    blok.add_text("S99 30/30", dxfattribs={"height": 0.002, "insert": (0, 0), "layer": "YAZI"})
+    doc.modelspace().add_blockref("DETAY", (2.0, -0.2))
+    doc.saveas(kaynak)
+    with pytest.raises(BirimBelirsizHatasi) as bilgi:
+        with KatPaftasi(str(kaynak)) as pafta:
+            pafta.temizle(tmp_path / "cikti.dxf")
+    ileti = str(bilgi.value)
+    assert "bu yüzden etiketlerden ölçek önerilemedi" in ileti
+    assert "birden çok çizim ölçeği" not in ileti
+
+
+def test_olcek_beyani_tekrarlanan_olcek_ciftini_bir_kez_yazar():
+    from pafta.kat import _olcek_beyani_metni
+    beyan = (("BODRUM KAT KOLON APLİKASYON PLANI (1/50, 1/25)", (25, 50)),
+             ("ZEMİN KAT KOLON APLİKASYON PLANI (1/50, 1/25)", (25, 50)),
+             ("KESİT Ö:1/20 - 1/50", (20, 50)))
+    assert _olcek_beyani_metni(beyan) == "1/25-1/50, 1/20-1/50"

@@ -1650,6 +1650,13 @@ def _seridi_adlandiran_kiris_etiketi(koseler, kalinlik_cm, cm_per_birim, etiketl
             return metin
     return None
 
+
+def _olcek_beyani_metni(beyan) -> str:
+    """'1/25-1/50, 1/20-1/50' from the titles that state several scales; a scale set that
+    several titles repeat (one per floor on an application sheet) is written once."""
+    return ", ".join(dict.fromkeys("1/" + "-1/".join(map(str, paydalar)) for _metin, paydalar in beyan))
+
+
 class KatPaftasi:
     """
     Statik kat planı DXF çizimini temsil eden ve analiz, temizleme ve
@@ -1974,7 +1981,15 @@ class KatPaftasi:
                         hata.blok_ici_etiket_adedi = blok_ici_etiket_adedi(getattr(self.kaynak_doc, "_doc", self.kaynak_doc))
                     except Exception:  # noqa: BLE001 - a hint must never hide the stop
                         hata.blok_ici_etiket_adedi = 0
-                    if hata.blok_ici_etiket_adedi:
+                    if oneri is not None and oneri.durum == "CELISKILI" and oneri.neden == "COKLU_OLCEK_BASLIGI":
+                        # The model-space labels did give a scale; a title stating two scales
+                        # withheld it. Say that cause, not the block labels' (measured: G01).
+                        hata.args = (hata.args[0] + _mf(
+                            " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün "
+                            "paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.",
+                            _olcek_beyani_metni(oneri.beyan)),
+                        ) + hata.args[1:]
+                    elif hata.blok_ici_etiket_adedi:
                         hata.args = (hata.args[0] + _mf(
                             " Çizimde blok içine yazılmış {0} kesit etiketi var; etiketten ölçek önerisi blok "
                             "içindeki yazıları kullanmaz (desteklenmiyor), bu yüzden etiketlerden ölçek önerilemedi.",
@@ -2886,7 +2901,7 @@ class KatPaftasi:
             rapor.bulgular.append(Bulgu(
                 "ETIKET_OLCEGI_BIRDEN_COK", "UYARI",
                 _mf("Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.",
-                    ", ".join("1/" + "-1/".join(map(str, paydalar)) for _metin, paydalar in oneri.beyan), birim),
+                    _olcek_beyani_metni(oneri.beyan), birim),
                 detay=oneri.ozet(),
             ))
         elif oneri.durum == "CELISKILI":

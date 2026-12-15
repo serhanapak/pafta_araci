@@ -1015,4 +1015,6 @@ EN = {
         "Outline measured by its perpendicular arms in its own frame ({0} arms): an arm may reach the elongated-section or the wall ratio, but the arms that certainly meet the wall ratio do not cover half of the section; further evidence needed for the column/wall type",
     "Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.":
         "A drawing title on the sheet states more than one drawing scale ({0}); one scale cannot be applied to the whole sheet. The unit {1} was selected automatically from geometry; dimensions of parts drawn at another scale are read wrongly. Select a single plan as the analysis region.",
+    " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
+        " A drawing title on the sheet states more than one drawing scale ({0}); one scale cannot apply to the whole sheet, so no scale was suggested from the column labels.",
 }

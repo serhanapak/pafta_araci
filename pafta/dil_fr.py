@@ -1016,4 +1016,6 @@ FR = {
         "Contour mesuré par ses branches perpendiculaires dans son propre repère ({0} branches) : une branche peut atteindre le rapport d'une section allongée ou d'un voile, mais les branches qui satisfont sûrement le rapport de voile ne couvrent pas la moitié de la section ; d'autres indices sont nécessaires pour le type poteau/voile",
     "Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamaz. Birim geometriden otomatik {1} seçildi; başka ölçekte çizilmiş bölümlerin ölçüleri yanlış okunur. Tek bir planı analiz bölgesi olarak seçin.":
         "Un titre de dessin de la feuille indique plus d'une échelle de dessin ({0}) ; une seule échelle ne peut pas s'appliquer à toute la feuille. L'unité {1} a été choisie automatiquement d'après la géométrie ; les dimensions des parties dessinées à une autre échelle sont mal lues. Sélectionnez un seul plan comme zone d'analyse.",
+    " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
+        " Un titre de dessin de la feuille indique plus d'une échelle de dessin ({0}) ; une seule échelle ne peut pas s'appliquer à toute la feuille, aucune échelle n'a donc été proposée à partir des étiquettes de poteaux.",
 }
