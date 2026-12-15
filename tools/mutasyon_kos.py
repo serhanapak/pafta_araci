@@ -572,6 +572,10 @@ M = [
      "network grows only through beams with both ends on it", AG_TEST, False),
     ("Q11", "pafta/kiris_ag.py", "    if len(xs) >= 3 and all(map(math.isfinite, xs + ys)):", "    if False:",
      "column contour ignored, centre square only", AG_TEST, False),
+    ("Q12", "pafta/plan_bolge.py", "        if boyut > 0 and _izgara(grup, boyut):", "        if False:",
+     "untitled column grid split among nearest titles", ["testler/test_plan_bolge.py"], False),
+    ("Q13", "pafta/plan_bolge.py", "        if bosluk <= 0.6 * h + 10.0 * th and", "        if True and",
+     "title far below a column grid still claims it", ["testler/test_plan_bolge.py"], False),
 ]
 
 

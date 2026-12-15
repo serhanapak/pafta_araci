@@ -201,3 +201,28 @@ def test_beam_labels_that_do_not_match_the_line_spacing_are_no_plan_evidence(tmp
     kodlar = {b.kod for b in rapor.bulgular}
     assert "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI" in kodlar
     assert "PAFTA_TURU_BASLIKSIZ_KALIP_PLANI" not in kodlar
+
+
+def _basliksiz_plan_ve_isaretler(path, ic_isaret=True):
+    """Two untitled plans; section marks inside them, a detail with one column below."""
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    _kat(msp, 0, None)
+    _kat(msp, 3000, None)
+    if ic_isaret:
+        for x0 in (0, 3000):
+            msp.add_text("B-B KESITI", height=60, dxfattribs={"insert": (x0 + 900, 380)})
+    msp.add_lwpolyline([(1200, -3000), (1230, -3000), (1230, -2940), (1200, -2940)], close=True,
+                       dxfattribs={"layer": "KOLON"})
+    msp.add_text("S101 KOLON DETAYI", height=60, dxfattribs={"insert": (1000, -3300)})
+    doc.saveas(path)
+    return ezdxf.readfile(path)
+
+
+@pytest.mark.parametrize("ic_isaret", [True, False])
+def test_an_untitled_plan_is_one_region_whatever_texts_lie_in_or_below_it(tmp_path, ic_isaret):
+    res = plan_bolgelerini_bul(_basliksiz_plan_ve_isaretler(tmp_path / "b.dxf", ic_isaret), ["KOLON"])
+    planlar = [p for p in res if p.tur == "PLAN"]
+    assert [p.kolon_adedi for p in planlar] == [12, 12]
+    assert all(p.baslik is None and p.tur_kaniti == "KOLON" for p in planlar)
+    assert planlar[0].xmax <= planlar[1].xmin

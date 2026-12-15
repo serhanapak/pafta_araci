@@ -276,6 +276,76 @@ def _etiket_kolon_katmani(doc) -> tuple:
     return (oneri.kolon_katmani,) if oneri.durum == "ONERI" and oneri.kolon_katmani else ()
 
 
+def _sira_sayisi(degerler, ayrim):
+    sira, son = 0, None
+    for v in sorted(degerler):
+        if son is None or v - son > ayrim:
+            sira += 1
+        son = v
+    return sira
+
+
+def _izgara(ks, boyut):
+    """Columns standing in at least two rows and two columns: a floor plan's grid."""
+    return (len(ks) >= _KUME_EN_AZ_KOLON
+            and _sira_sayisi([(k[1] + k[3]) / 2 for k in ks], boyut) >= 2
+            and _sira_sayisi([(k[0] + k[2]) / 2 for k in ks], boyut) >= 2)
+
+
+def _kolon_gruplari(ks):
+    """Columns of one drawing, linked when nearer than 2.5 typical bays.
+
+    The typical bay is the median distance from a column to its nearest
+    neighbour; drawings laid out side by side are further apart than that.
+    """
+    n = len(ks)
+    if n < 2:
+        return [list(ks)]
+    m = [((k[0] + k[2]) / 2, (k[1] + k[3]) / 2) for k in ks]
+    yakin = []
+    for i, (x, y) in enumerate(m):
+        yakin.append(min(math.hypot(x - a, y - b) for j, (a, b) in enumerate(m) if j != i))
+    adim = 2.5 * statistics.median(yakin)
+    if not (adim > 0 and math.isfinite(adim)):
+        return [list(ks)]
+    hucre: dict = {}
+    for i, (x, y) in enumerate(m):
+        hucre.setdefault((math.floor(x / adim), math.floor(y / adim)), []).append(i)
+    ata = list(range(n))
+
+    def bul(i):
+        while ata[i] != i:
+            ata[i] = ata[ata[i]]
+            i = ata[i]
+        return i
+    for i, (x, y) in enumerate(m):
+        gx, gy = math.floor(x / adim), math.floor(y / adim)
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                for j in hucre.get((gx + ox, gy + oy), ()):
+                    if j > i and math.hypot(m[j][0] - x, m[j][1] - y) <= adim:
+                        ata[bul(i)] = bul(j)
+    gruplar: dict = {}
+    for i in range(n):
+        gruplar.setdefault(bul(i), []).append(ks[i])
+    return list(gruplar.values())
+
+
+def _grup_basligi(ks, basliklar, adaylar):
+    """The title standing under a column group, within its width; None if none."""
+    x0, y0, x1, y1 = _kutu(ks)
+    w, h = x1 - x0, y1 - y0
+    en_iyi = None
+    for i in adaylar:
+        tx, ty, th = basliklar[i][0], basliklar[i][1], basliklar[i][2]
+        if ty >= y0 or not (x0 - 0.25 * w <= tx <= x1 + 0.25 * w):
+            continue
+        bosluk = y0 - ty
+        if bosluk <= 0.6 * h + 10.0 * th and (en_iyi is None or bosluk < en_iyi[0]):
+            en_iyi = (bosluk, i)
+    return None if en_iyi is None else en_iyi[1]
+
+
 def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
     """One region per titled drawing that has columns above its title."""
     msp = doc.modelspace()
@@ -309,7 +379,23 @@ def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
             disarida.append(k)
         else:
             atama.setdefault(sahip, []).append(k)
-    for i, ks in _ata(disarida, basliklar, gecerli).items():
+    # Columns outside every formwork-titled plan: a grid of them is one drawing
+    # and goes to the title under it as a whole; a grid with no title under it
+    # is an untitled plan. Single columns and rows (details, sections) keep the
+    # nearest-title rule.
+    boyut = statistics.median(max(k[2] - k[0], k[3] - k[1]) for k in kolonlar)
+    basliksiz: list[list] = []
+    tekil = []
+    for grup in _kolon_gruplari(disarida) if disarida else ():
+        if boyut > 0 and _izgara(grup, boyut):
+            i = _grup_basligi(grup, basliklar, gecerli)
+            if i is None:
+                basliksiz.append(grup)
+            else:
+                atama.setdefault(i, []).extend(grup)
+        else:
+            tekil.extend(grup)
+    for i, ks in _ata(tekil, basliklar, gecerli).items():
         atama.setdefault(i, []).extend(ks)
     kume_sonucu = _cizim_kumeleri(doc) if any(len(ks) >= 4 for ks in atama.values()) else None
     kutular = []
@@ -319,6 +405,8 @@ def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
             continue
         kutular.append([min(k[0] for k in ks), min(k[1] for k in ks),
                         max(k[2] for k in ks), max(k[3] for k in ks), len(ks), i])
+    for ks in basliksiz:
+        kutular.append([*_kutu(ks), len(ks), None])
     sonuc = []
     for no, (x0, y0, x1, y1, adet, i) in enumerate(kutular):
         pay = _PAY * max(x1 - x0, y1 - y0)
@@ -336,8 +424,13 @@ def plan_bolgelerini_bul(doc, kolon_katmanlari=()) -> list[PlanBolgesi]:
                     alt = min(alt, (y0 - d) / 2)
                 elif b >= y1:
                     ust = min(ust, (b - y1) / 2)
+        if i is None:
+            sonuc.append(PlanBolgesi(x0 - sol, y0 - alt, x1 + sag, y1 + ust, adet, None, "PLAN", "KOLON"))
+            continue
         _tx, ty, h, metin, tur_b = basliklar[i]
-        if tur_b == "DIGER":
+        if tur_b == "DIGER" and boyut > 0 and _izgara(atama[i], boyut) and _kolon_gruplari(atama[i]) == [atama[i]] and len(atama[i]) >= 3 * _KUME_EN_AZ_KOLON:
+            tur, kanit = "PLAN", "KOLON"
+        elif tur_b == "DIGER":
             tur, kanit = "DIGER", "BASLIK"
         elif tur_b == "KALIP" and adet >= 4:
             tur, kanit = "PLAN", "BASLIK"
