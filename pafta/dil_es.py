@@ -988,4 +988,8 @@ ES = {
         'Capa de muros desconocida: en una capa cuyo nombre no indica función hay una geometría con espesor y proporción de muro apoyada en una línea portante o un elemento vertical. Un muro arquitectónico da la misma geometría; no se contó como muro, requiere revisión humana',
     'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
         'No se encontró la capa de muros por su nombre; la capa {0} contiene {1} pares de líneas con geometría de muro. No se distinguen de muros arquitectónicos, así que no se contaron como muros y se listan como candidatos indecisos',
+    "Paftada kalıp planı başlığı yok, ancak {0} kiriş etiketi etikette yazan genişlikteki paralel çizgi çiftlerinin arasında duruyor; pafta detaylarla birlikte bir kalıp planı içeriyor olarak değerlendirildi.":
+        "La hoja no tiene título de plano de encofrado, pero {0} etiquetas de viga están entre pares de líneas paralelas separadas por el ancho indicado; se consideró que la hoja contiene un plano de encofrado junto con detalles.",
+    "Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.":
+        "No se encontró la capa de vigas por su nombre; la capa {0} contiene pares de caras de viga que terminan en pilares, y {1}/{2} etiquetas de viga están entre pares de líneas de esta capa separadas por el ancho indicado. Dos observaciones independientes señalan la misma capa, por lo que se leyó como capa de vigas.",
 }

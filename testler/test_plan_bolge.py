@@ -163,3 +163,41 @@ def test_whole_file_report_warns_but_a_selected_region_does_not(tmp_path):
     with KatPaftasi(str(src), birim_zorla="cm", analiz_bolgesi=(-100, -100, 1700, 1000)) as sheet:
         rapor = sheet.temizle(tmp_path / "o2.dxf")
     assert "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI" not in {b.kod for b in rapor.bulgular}
+
+
+def _detay_basligi_ve_kiris_yerlesimi(path, aralik_cm, etiket_genislik=25):
+    """Detail titles only, plus six labelled beams drawn as line pairs on an unnamed layer."""
+    _detay_paftasi(path)
+    doc = ezdxf.readfile(path)
+    msp = doc.modelspace()
+    for i in range(6):
+        y = 2000 + i * 400
+        for dy in (0, aralik_cm):
+            msp.add_line((0, y + dy), (500, y + dy), dxfattribs={"layer": "PEN7"})
+        msp.add_text(f"K{101 + i} ({etiket_genislik}/60)", height=10,
+                     dxfattribs={"insert": (200, y + aralik_cm / 2 - 5)})
+    doc.saveas(path)
+
+
+def test_untitled_formwork_plan_is_not_called_a_detail_sheet(tmp_path):
+    from pafta.kat import KatPaftasi
+
+    src = tmp_path / "plan.dxf"
+    _detay_basligi_ve_kiris_yerlesimi(src, 25)
+    with KatPaftasi(str(src), birim_zorla="cm", kapsam_onayli=True) as sheet:
+        rapor = sheet.temizle(tmp_path / "o.dxf")
+    kodlar = {b.kod for b in rapor.bulgular}
+    assert "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI" not in kodlar
+    assert "PAFTA_TURU_BASLIKSIZ_KALIP_PLANI" in kodlar
+
+
+def test_beam_labels_that_do_not_match_the_line_spacing_are_no_plan_evidence(tmp_path):
+    from pafta.kat import KatPaftasi
+
+    src = tmp_path / "detay2.dxf"
+    _detay_basligi_ve_kiris_yerlesimi(src, 60, etiket_genislik=25)  # lines 60 apart, labels say 25
+    with KatPaftasi(str(src), birim_zorla="cm", kapsam_onayli=True) as sheet:
+        rapor = sheet.temizle(tmp_path / "o.dxf")
+    kodlar = {b.kod for b in rapor.bulgular}
+    assert "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI" in kodlar
+    assert "PAFTA_TURU_BASLIKSIZ_KALIP_PLANI" not in kodlar

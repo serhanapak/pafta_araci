@@ -53,6 +53,8 @@ GEZGIN_TEST = ["testler/test_blok*.py", "testler/test_donusum_gecerliligi.py", "
 IPTAL_TEST = ["testler/test_iptal.py", "testler/test_aks_iptal_yayilimi.py", "testler/test_aks_gezgin_baglantisi.py",
               "testler/test_analiz_bolgesi.py", "testler/test_mutasyon_bosluklari.py"]
 KIRIS_TEST = KIRIS_TEST + ["testler/test_mutasyon_bosluklari.py"]
+L_TEST = ["testler/test_kiris_katmani_iki_kanit.py", "testler/test_plan_bolge.py",
+          "testler/test_perde_geometrik_belirsiz.py", "testler/test_mutasyon_bosluklari.py"]
 K_TEST = ["testler/test_perde_geometrik_belirsiz.py", "testler/test_tek_katman_aks.py",
           "testler/test_stil_bagimsizligi.py", "testler/test_demo_paftalar.py", "testler/test_belirsiz_envanter.py"]
 
@@ -522,8 +524,8 @@ M = [
      "overlap count: one outline overlapping all others makes the whole group one element (the frame case)",
      ORTUSME_TEST, False),
     # ---- 2026-12-15: style independence, label-free wall candidates, inventory ----
-    ("K01", "pafta/kat.py", '                    "sinif": "BELIRSIZ",\n                    "rakip_hipotez": ["PERDE", "MIMARI_DUVAR"],',
-     '                    "sinif": "PERDE_ADAYI",\n                    "rakip_hipotez": ["PERDE", "MIMARI_DUVAR"],',
+    ("K01", "pafta/kat.py", '                    "sinif": "BELIRSIZ",\n                    "rakip_hipotez": hipotez,',
+     '                    "sinif": "PERDE_ADAYI",\n                    "rakip_hipotez": hipotez,',
      "label-free wall candidate reported as a decided wall", K_TEST, False),
     ("K02", "pafta/belirsiz_envanter.py", 'ekle("perde_geometrik_belirsiz_adaylari", w, _perde_geometrik_girdisi, True)',
      'ekle("perde_geometrik_belirsiz_adaylari", w, _perde_geometrik_girdisi, False)',
@@ -546,6 +548,16 @@ M = [
      'g["cift_kayit"] = len(g["listeler"]) >= 1', "every undecided record flagged as a double record", K_TEST, False),
     ("K09", "pafta/kat.py", "                and not any(w.geometri_dogrulandi for w in perde_sonuc.perdeler)):",
      "                ):", "geometric wall candidates also when walls are already found (double listing)", K_TEST, False),
+    ("Q01", "pafta/kat.py", "        if etiket.durum != \"ONERI\" or etiket.katman not in geo[0]:",
+     "        if etiket.durum != \"ONERI\":", "beam layer from labels alone, without column-contact geometry", L_TEST, False),
+    ("Q02", "pafta/kat.py", "            if geo is None:\n                return",
+     "            if False:\n                return", "beam layer without the geometric observation", L_TEST, False),
+    ("Q03", "pafta/kat.py", "                return bool(plan_kutulari) or ic(diger_kutulari)",
+     "                return False", "wall candidates kept in sections and details", L_TEST, False),
+    ("Q04", "pafta/kat.py", "        if oneri.durum != \"ONERI\":\n            return None\n        return {\"durum\": \"KIRIS_ETIKETLI_YERLESIM\"",
+     "        if False:\n            return None\n        return {\"durum\": \"KIRIS_ETIKETLI_YERLESIM\"", "any labels count as formwork-plan evidence", L_TEST, False),
+    ("Q05", "pafta/kat.py", "        if abs(genislik - kalinlik_cm) > pay * kalinlik_cm:",
+     "        if False:", "beam hypothesis from a label of another width", L_TEST, False),
 ]
 
 

@@ -988,4 +988,8 @@ SV = {
         'Lagret för bärande väggar okänt: på ett lager vars namn inte anger någon roll finns en geometri med väggtjocklek och väggförhållande som vilar mot en bärande linje eller ett vertikalt element. En arkitektvägg ger samma geometri; räknades inte som vägg, kräver mänsklig granskning',
     'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
         'Inget lager för bärande väggar hittades via namnet; lagret {0} innehåller {1} linjepar med vägggeometri. De kan inte skiljas från arkitektväggar och räknades därför inte som väggar utan listas som obestämda kandidater',
+    "Paftada kalıp planı başlığı yok, ancak {0} kiriş etiketi etikette yazan genişlikteki paralel çizgi çiftlerinin arasında duruyor; pafta detaylarla birlikte bir kalıp planı içeriyor olarak değerlendirildi.":
+        "Ritningen saknar rubrik för formplan, men {0} balketiketter ligger mellan parallella linjepar på det avstånd som etiketten anger; ritningen bedömdes innehålla en formplan tillsammans med detaljer.",
+    "Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.":
+        "Inget balklager hittades via namnet; lagret {0} innehåller balkkantpar som slutar vid pelare, och {1}/{2} balketiketter ligger mellan linjepar i detta lager på det avstånd som etiketten anger. Två oberoende observationer pekar på samma lager, så det lästes som balklager.",
 }

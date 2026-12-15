@@ -100,3 +100,60 @@ def test_walls_found_by_name_rule_out_geometric_candidates(tmp_path):
     r = _rapor(doc, tmp_path)
     assert r.perde_sayisi > 0
     assert r.perde_geometrik_belirsiz_adaylari == []
+
+
+# A 25 x 500 strip along x (cm drawing); labels are (text, x, y, ux, uy, width_cm).
+_SERIT = [[0, 0], [500, 0], [500, 25], [0, 25]]
+
+
+@pytest.mark.parametrize("etiket, beklenen", [
+    (("K101 (25/60)", 250, 12, 1.0, 0.0, 25), "K101 (25/60)"),     # inside, along, same width
+    (("K101 (25/60)", 250, 40, -1.0, 0.0, 25), "K101 (25/60)"),    # just beside, reversed text
+    (("K101 (30/60)", 250, 12, 1.0, 0.0, 30), None),               # stated width differs
+    (("K101 (25/60)", 250, 12, 0.0, 1.0, 25), None),               # runs across the strip
+    (("K101 (25/60)", 250, 80, 1.0, 0.0, 25), None),               # too far from the band
+    (("K101 (25/60)", 600, 12, 1.0, 0.0, 25), None),               # beyond the strip's end
+])
+def test_beam_label_hypothesis_is_geometric(etiket, beklenen):
+    from pafta.kat import _seridi_adlandiran_kiris_etiketi
+    assert _seridi_adlandiran_kiris_etiketi(_SERIT, 25.0, 1.0, [etiket]) == beklenen
+    # Same answer with the strip's corners starting on the short side.
+    assert _seridi_adlandiran_kiris_etiketi(_SERIT[1:] + _SERIT[:1], 25.0, 1.0, [etiket]) == beklenen
+
+
+def test_labelled_beam_pair_on_an_unnamed_layer_offers_the_beam_hypothesis(tmp_path):
+    def ek(doc):
+        msp = doc.modelspace()
+        for e in list(msp):
+            if e.dxf.layer == "X-12" and e.dxftype() == "LINE":
+                a, b = e.dxf.start, e.dxf.end
+                if abs(a.y - b.y) < 1e-9 and abs(a.x - b.x) > 50:
+                    msp.add_text("K1 (25/60)", height=5, dxfattribs={"insert": ((a.x + b.x) / 2, a.y + 2)})
+    doc, truth = _cizim(0, "X-12")
+    ek(doc)
+    adaylar = _rapor(doc, tmp_path).perde_geometrik_belirsiz_adaylari
+    assert adaylar and all(a["sinif"] == "BELIRSIZ" for a in adaylar)
+    assert all(a["rakip_hipotez"][:2] == ["PERDE", "MIMARI_DUVAR"] for a in adaylar)
+
+
+def _kesit_seridi(dx):
+    """The plan's drawing copied far beside it under a section title (no plan title there)."""
+    def ek(doc):
+        msp = doc.modelspace()
+        for e in list(msp):
+            if e.dxftype() in ("TEXT", "MTEXT", "INSERT"):
+                continue
+            k = e.copy()
+            k.translate(dx, 0, 0)
+            msp.add_entity(k)
+        msp.add_text("A-A KESITI 1/50", height=40, dxfattribs={"insert": (dx, -300)})
+    return ek
+
+
+def test_wall_candidates_outside_the_floor_plan_regions_are_not_listed(tmp_path):
+    ici = _rapor(_cizim(0, "X-12")[0], tmp_path / "a").perde_geometrik_belirsiz_adaylari
+    doc, _ = _cizim(0, "X-12", _kesit_seridi(200000))
+    disari = _rapor(doc, tmp_path / "b").perde_geometrik_belirsiz_adaylari
+    assert ici  # the plan's own unnamed walls are still candidates
+    assert all(max(p[0] for p in a["koseler"]) < 150000 for a in disari)
+    assert len(disari) == len(ici)

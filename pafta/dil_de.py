@@ -988,4 +988,8 @@ DE = {
         'Wandlayer unbekannt: auf einem Layer ohne Rolle im Namen liegt eine Geometrie mit Wanddicke und Wandverhältnis, die an einer tragenden Linie oder einem vertikalen Bauteil anliegt. Eine Architekturwand ergibt dieselbe Geometrie; nicht als Wand gezählt, menschliche Prüfung nötig',
     'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
         'Kein Wandlayer über den Namen gefunden; Layer {0} enthält {1} Linienpaare mit Wandgeometrie. Sie lassen sich nicht von Architekturwänden unterscheiden, wurden daher nicht als Wand gezählt und als unentschiedene Kandidaten aufgeführt',
+    "Paftada kalıp planı başlığı yok, ancak {0} kiriş etiketi etikette yazan genişlikteki paralel çizgi çiftlerinin arasında duruyor; pafta detaylarla birlikte bir kalıp planı içeriyor olarak değerlendirildi.":
+        "Das Blatt hat keinen Titel eines Schalplans, aber {0} Balkenbeschriftungen liegen zwischen parallelen Linienpaaren im Abstand der angegebenen Breite; das Blatt wurde als Schalplan mit Details gewertet.",
+    "Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.":
+        "Kein Balkenlayer über den Namen gefunden; Layer {0} enthält an Stützen endende Balkenkantenpaare, und {1}/{2} Balkenbeschriftungen liegen zwischen Linienpaaren dieses Layers im Abstand der angegebenen Breite. Zwei unabhängige Beobachtungen nennen denselben Layer, daher wurde er als Balkenlayer gelesen.",
 }

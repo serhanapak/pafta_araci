@@ -1528,6 +1528,45 @@ ILERLEME_ASAMALARI = ("okuma", "kolon", "kiris", "perde", "dikey", "kayit", "aks
 
 _CIZIM_TURLERI = frozenset({"LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "HATCH", "INSERT", "SOLID"})
 
+
+def _kiris_etiketleri_guvenli(doc):
+    """Beam section labels (text, x, y, ux, uy, width_cm); empty on any read error."""
+    try:
+        from pafta.kiris_etiket import _etiketler
+        return [(m, *k) for m, k in _etiketler(doc.modelspace())]
+    except Exception:  # noqa: BLE001 - a hypothesis hint must never change the analysis
+        return []
+
+
+def _seridi_adlandiran_kiris_etiketi(koseler, kalinlik_cm, cm_per_birim, etiketler, pay=0.10):
+    """The beam label naming a strip, if any.
+
+    The label must run along the strip's long axis (|cos| >= 0.98), stand within
+    the strip's length and within one strip width of its band, and state a width
+    within ``pay`` of the strip's measured width. Geometry only: no layer name.
+    """
+    if not etiketler or len(koseler) < 4 or not (kalinlik_cm > 0 and cm_per_birim > 0):
+        return None
+    (x0, y0), (x1, y1), (x2, y2) = koseler[0][:2], koseler[1][:2], koseler[2][:2]
+    a = (x1 - x0, y1 - y0)
+    b = (x2 - x1, y2 - y1)
+    la, lb = math.hypot(*a), math.hypot(*b)
+    if la <= 0 or lb <= 0:
+        return None
+    (ux, uy), L, W = ((a[0] / la, a[1] / la), la, lb) if la >= lb else ((b[0] / lb, b[1] / lb), lb, la)
+    cx = sum(p[0] for p in koseler[:4]) / 4
+    cy = sum(p[1] for p in koseler[:4]) / 4
+    for metin, x, y, ex, ey, genislik in etiketler:
+        if abs(ex * ux + ey * uy) < 0.98:
+            continue
+        if abs(genislik - kalinlik_cm) > pay * kalinlik_cm:
+            continue
+        s = (x - cx) * ux + (y - cy) * uy
+        d = (x - cx) * -uy + (y - cy) * ux
+        if abs(s) <= L / 2 and abs(d) <= 1.5 * W:
+            return metin
+    return None
+
 class KatPaftasi:
     """
     Statik kat planı DXF çizimini temsil eden ve analiz, temizleme ve
@@ -2099,6 +2138,89 @@ class KatPaftasi:
                 _mf("{0} düşey eleman hiçbir plan bölgesine düşmüyor; bağlamı bilinmiyor, sınıfı değiştirilmedi, kaynak çizimle inceleyin",
                     n_disarida)))
 
+    def _kiris_katmani_iki_kanittan(self, rapor, kolon_sonuc):
+        """Beam layer from two independent observations when no name gives one.
+
+        Runs only when the column layer is known (by name, selection or
+        geometry), no beam layer is known, and the scale is known. The layer
+        is taken only when (1) lines ending at the found columns pair up at
+        beam widths on it (``kiris_katmani_geometriden``) AND (2) beam section
+        labels sit between line pairs spaced at their stated width on the same
+        layer (``kiris_katmani_onerisi``). One observation alone decides nothing.
+        """
+        if self.katman_sonucu.katmanlar.get("KIRIS") or "KIRIS" in self.secimler:
+            return
+        model = getattr(self.ayar, "olcek_modeli", None)
+        if not model or not getattr(model, "ham_birim_per_cm", None):
+            return
+        kutular = [k.kutu for k in kolon_sonuc.kolonlar if getattr(k, "kutu", None)]
+        if len(kutular) < 2:
+            return
+        try:
+            from pafta.katman_geometri import kiris_katmani_geometriden
+            from pafta.kiris_etiket import kiris_katmani_onerisi
+            taninan = [k for rol, ks in self.katman_sonucu.katmanlar.items() for k in ks]
+            haric = taninan + list(self.aks_katmanlari) + list(self.kolon_katmanlari)
+            geo = kiris_katmani_geometriden(self.msp, kutular, self.ayar, haric=haric)
+            if geo is None:
+                return
+            etiket = kiris_katmani_onerisi(self.doc, 1.0 / model.ham_birim_per_cm)
+        except Exception:  # noqa: BLE001 - an optional evidence path must not stop the analysis
+            return
+        if etiket.durum != "ONERI" or etiket.katman not in geo[0]:
+            return
+        if str(etiket.katman).casefold() in {str(k).casefold() for k in haric}:
+            return
+        self.kiris_katmanlari = [etiket.katman]
+        self.katman_sonucu.katmanlar["KIRIS"] = [etiket.katman]
+        rapor.bulgular[:] = [f for f in rapor.bulgular if f.kod != "KIRIS_KATMANI_BULUNAMADI"]
+        rapor.bulgular.append(Bulgu(
+            "KIRIS_KATMANI_GEOMETRI_VE_ETIKETTEN", "BILGI",
+            _mf("Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.",
+                etiket.katman, etiket.oy, etiket.etiket_adedi),
+            detay={"katman": etiket.katman, "etiket_oyu": etiket.oy, "etiket_adedi": etiket.etiket_adedi,
+                   "geometri_katmanlari": list(geo[0]), "geometri_oyu": geo[1]}))
+
+    def _plan_bolgesi_kutulari(self):
+        """(floor-plan boxes, other-drawing boxes): column clusters by their title
+        (``plan_bolge``), each widened by a quarter of its size on every side as in
+        the architectural-context rule. Empty when none is found or on error."""
+        if self.analiz_bolgesi is not None and self.bolge_kaynagi != "TEK_PLAN_BEYANI_TUM_CIZIM":
+            return [], []  # the user chose the region: it is the plan
+        try:
+            from pafta.plan_bolge import plan_bolgelerini_bul
+            kaynak = self.kaynak_doc if getattr(self, "kaynak_doc", None) is not None else self.doc
+            bolgeler = plan_bolgelerini_bul(kaynak, tuple(self.kolon_katmanlari))
+        except Exception:  # noqa: BLE001 - optional context; nothing is filtered without it
+            return [], []
+        plan, diger = [], []
+        for b in bolgeler:
+            g, h = b.xmax - b.xmin, b.ymax - b.ymin
+            (plan if b.tur == "PLAN" else diger).append(
+                (b.xmin - g / 4, b.ymin - h / 4, b.xmax + g / 4, b.ymax + h / 4))
+        return plan, diger
+
+    def _kalip_plani_geometri_kaniti(self):
+        """Layer- and program-independent formwork plan evidence.
+
+        At the analysis scale, at least MIN_OY beam section labels must each
+        sit between a parallel line pair spaced at the width the label states
+        (``kiris_katmani_onerisi``, one layer holding a clear majority). Title
+        words are not used. None when there is no scale or no such layout.
+        """
+        model = getattr(self.ayar, "olcek_modeli", None)
+        if not model or not getattr(model, "ham_birim_per_cm", None):
+            return None
+        try:
+            from pafta.kiris_etiket import kiris_katmani_onerisi
+            oneri = kiris_katmani_onerisi(self.doc, 1.0 / model.ham_birim_per_cm)
+        except Exception:  # noqa: BLE001 - a hint must never change the analysis
+            return None
+        if oneri.durum != "ONERI":
+            return None
+        return {"durum": "KIRIS_ETIKETLI_YERLESIM", "katman": oneri.katman, "oy": oneri.oy,
+                "etiket_adedi": oneri.etiket_adedi}
+
     def _pafta_turu_ipucu(self):
         try:
             from pafta.plan_bolge import pafta_turu_ipucu
@@ -2237,6 +2359,17 @@ class KatPaftasi:
         # schedules or application plans: counts include detail elements.
         if self.analiz_bolgesi is None or self.bolge_kaynagi == "TEK_PLAN_BEYANI_TUM_CIZIM":
             ipucu = self._pafta_turu_ipucu()
+            kanit = self._kalip_plani_geometri_kaniti() if ipucu is not None else None
+            if kanit is not None:
+                # Titles name only details, but the drawing itself carries a
+                # labelled beam layout: a formwork plan without a plan title
+                # (common on program output). Not called "not a plan".
+                ipucu = None
+                rapor.bulgular.append(Bulgu(
+                    "PAFTA_TURU_BASLIKSIZ_KALIP_PLANI", "BILGI",
+                    _mf("Paftada kalıp planı başlığı yok, ancak {0} kiriş etiketi etikette yazan genişlikteki paralel çizgi çiftlerinin arasında duruyor; pafta detaylarla birlikte bir kalıp planı içeriyor olarak değerlendirildi.", kanit["oy"]),
+                    detay=kanit,
+                ))
             if ipucu is not None:
                 rapor.bulgular.append(Bulgu(
                     "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI", "UYARI",
@@ -2919,6 +3052,7 @@ class KatPaftasi:
         rapor.cakisik_blok_sayisi = kolon_sonuc.cakisik_blok_sayisi
         rapor.sifir_olcek_blok_sayisi = kolon_sonuc.sifir_olcek_sayisi
         rapor.bulgular.extend(kolon_sonuc.bulgular)
+        self._kiris_katmani_iki_kanittan(rapor, kolon_sonuc)
         self._iptal_kontrol_et()
 
         # 2a. Wall tags before beams. No wall layer by name or choice: the
@@ -3133,6 +3267,16 @@ class KatPaftasi:
 
             def _icinde(x, y):
                 return any(k[0] <= x <= k[2] and k[1] <= y <= k[3] for k in mevcut)
+            plan_kutulari, diger_kutulari = self._plan_bolgesi_kutulari()
+
+            def _plan_disinda(x, y):
+                # A wall stands in a floor plan: a strip inside a region titled as a section,
+                # elevation or detail, or outside every found floor-plan region, is not a candidate.
+                def ic(kutular):
+                    return any(k[0] <= x <= k[2] and k[1] <= y <= k[3] for k in kutular)
+                if ic(plan_kutulari):
+                    return False
+                return bool(plan_kutulari) or ic(diger_kutulari)
             kaynak_h = getattr(self.doc, "_bolge_kaynak_handle", {}) or {}
             gerekce = _m("Perde katmanı bilinmiyor: rolü adından anlaşılmayan bir katmanda perde kalınlığında ve perde oranında bir geometri var ve bir taşıyıcı çizgiye ya da düşey elemana dayanıyor. Mimari duvar da aynı geometriyi verir; perde sayılmadı, insan denetimi gerekir")
             adaylar = []
@@ -3141,14 +3285,22 @@ class KatPaftasi:
                 ys = [p[1] for p in s.koseler]
                 if _icinde((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2):
                     continue
+                if _plan_disinda((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2):
+                    continue
                 kisa, uzun = sorted((s.kalinlik, s.uzunluk))
                 adaylar.append((s.katman, tuple(s.handles), [list(p) for p in s.koseler], kisa, uzun, "ACIK_CIZGI_CIFTI"))
             for w in konturlar:
-                if _icinde(*w.merkez):
+                if _icinde(*w.merkez) or _plan_disinda(*w.merkez):
                     continue
                 adaylar.append((w.katman, (w.kaynak_handle or w.handle,), [list(p) for p in w.geometri_noktalari],
                                 w.kalinlik, w.uzunluk, "KAPALI_KONTUR"))
+            kiris_etiketleri = _kiris_etiketleri_guvenli(self.doc)
             for katman, hs, koseler, kisa, uzun, tur in adaylar:
+                hipotez = ["PERDE", "MIMARI_DUVAR"]
+                etiket = _seridi_adlandiran_kiris_etiketi(koseler, kisa * cmpb, cmpb, kiris_etiketleri)
+                if etiket is not None:
+                    # A beam label along the strip states its width: the pair may be a beam.
+                    hipotez.append("KIRIS")
                 rapor.perde_geometrik_belirsiz_adaylari.append({
                     "katman": katman, "tur": tur,
                     "analiz_handleleri": [str(h) for h in hs],
@@ -3157,7 +3309,8 @@ class KatPaftasi:
                     "kalinlik_cm": kisa * cmpb, "uzunluk_cm": uzun * cmpb,
                     "oran": uzun / kisa if kisa > 0 else None,
                     "sinif": "BELIRSIZ",
-                    "rakip_hipotez": ["PERDE", "MIMARI_DUVAR"],
+                    "rakip_hipotez": hipotez,
+                    "kiris_etiketi": etiket,
                     "gerekce": gerekce,
                 })
             if adaylar:

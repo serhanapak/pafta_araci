@@ -987,4 +987,8 @@ EN = {
         'Wall layer unknown: on a layer whose name gives no role there is a geometry at a wall thickness and wall ratio that rests on a load-bearing line or a vertical element. An architectural wall gives the same geometry; not counted as a wall, needs human review',
     'Perde katmanı adıyla bulunamadı; {0} katmanında perde geometrisinde {1} çizgi çifti var. Mimari duvardan ayrılamadığı için perde sayılmadı, belirsiz aday olarak listelendi':
         'No wall layer was found by name; layer {0} holds {1} line pairs with wall geometry. They cannot be told apart from architectural walls, so they were not counted as walls and are listed as undecided candidates',
+    "Paftada kalıp planı başlığı yok, ancak {0} kiriş etiketi etikette yazan genişlikteki paralel çizgi çiftlerinin arasında duruyor; pafta detaylarla birlikte bir kalıp planı içeriyor olarak değerlendirildi.":
+        "The sheet has no formwork plan title, but {0} beam labels sit between parallel line pairs spaced at the width the label states; the sheet was treated as containing a formwork plan together with details.",
+    "Kiriş katmanı adıyla bulunamadı; {0} katmanında kolonlara dayanan kiriş yüzü çiftleri var ve {1}/{2} kiriş etiketi bu katmandaki, etikette yazan genişlikteki çizgi çiftlerinin arasında duruyor. İki bağımsız gözlem aynı katmanı gösterdiği için bu katman kiriş katmanı olarak okundu.":
+        "No beam layer found by name; layer {0} holds beam face pairs ending at columns, and {1}/{2} beam labels sit between line pairs on this layer spaced at the width the label states. Two independent observations name the same layer, so it was read as the beam layer.",
 }
