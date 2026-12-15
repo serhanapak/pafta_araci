@@ -182,6 +182,152 @@ def kolon_kiris_agi(adaylar, dikey_elemanlar, tol: float) -> set[int] | None:
     return ag
 
 
+# Two beam axes meet at a joint (L or T) from this angle on: the limit of the labelled
+# beam-to-beam contact evidence (pafta.kiris._kiris_kirise_baglanti_kanitlari).
+_BIRLESIM_SINUSU = math.sin(math.radians(10.0))
+
+
+def _birlesim_noktasi(x, y, yon, s, sinir, yan_pay):
+    """Point of beam axis ``s`` that carries the beam end (x, y), or None without a joint.
+
+    ``yon`` is the unit direction of the beam the end belongs to. The end must lie within
+    ``sinir`` of the axis. A beam beside a parallel one is not carried by it: for parallel
+    axes only the continuation of the same strip counts (the end within ``yan_pay`` of the
+    other axis line).
+    """
+    x0, y0, x1, y1 = s
+    dx, dy = x1 - x0, y1 - y0
+    boy = math.hypot(dx, dy)
+    if not boy > 0.0:
+        return None
+    t = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / (boy * boy)))
+    nx, ny = x0 + t * dx, y0 + t * dy
+    if math.hypot(x - nx, y - ny) > sinir:
+        return None
+    if abs(yon[0] * dy - yon[1] * dx) / boy < _BIRLESIM_SINUSU:
+        if abs((x - x0) * dy - (y - y0) * dx) / boy > yan_pay:
+            return None
+    return nx, ny
+
+
+def karsilikli_destek(adaylar, dikey_elemanlar, tol: float, zemin: set[int], aday: set[int],
+                      yari_genislik: dict, pay: float, yan_pay: float) -> dict[int, dict]:
+    """Candidates that hold one another up and are anchored on the ground, with their evidence.
+
+    ``desteklenen_uc_sayilari`` accepts a candidate whose two ends rest on ground: a vertical
+    element or a beam already reliable (``zemin``). Two beams meeting at a corner without a
+    column each rest on a column at one end and on the other beam at the corner: neither is
+    ground yet, so each waits for the other for ever. Here the undecided candidates
+    (``aday``) may carry one another:
+
+    1. S is the largest subset of ``aday`` in which every member has both ends on ground or
+       on another member of S at a joint (greatest fixed point: members with a free end are
+       taken out until none is left).
+    2. S falls into components linked by those joints. A component is accepted when its
+       ground contacts hold two support points farther apart than ``tol``. A closed ring that
+       floats, or hangs on a single column, has every end carried and no second support: it
+       stays undecided.
+
+    The result is the largest subset of ``aday`` with both properties (a set with both lies
+    in S, and each of its components inside one accepted component), so it does not depend
+    on the order of the candidates.
+
+    Contact with a vertical element is the predicate of the one-pass rule (the end inside
+    the element box widened by ``tol``); the support point is the nearest point of the box
+    itself. Contact with a beam is a joint (``_birlesim_noktasi``): the end within the two
+    half-widths plus ``pay`` of the other axis, never farther than ``tol``; a candidate
+    whose half-width is not in ``yari_genislik`` has no beam joints. Geometry only.
+
+    Returns ``{index: {"bilesen": size, "zemin_temasi": contacts, "uc_dayanaklari": [...]}}``.
+    """
+    if not aday or not (tol > 0 and math.isfinite(tol)):
+        return {}
+    kutular = _kume_kutulari([k for k in (_kutu(e, tol) for e in dikey_elemanlar or ()) if k], tol)
+    seg = [_uclar(a) for a in adaylar]
+    hucre = max(tol * 8.0, 1e-12)
+    izgara: dict = {}
+    for j in set(zemin) | set(aday):
+        s = seg[j] if 0 <= j < len(seg) else None
+        if s is None or yari_genislik.get(j) is None:
+            continue
+        x0, y0, x1, y1 = s
+        n = max(1, int(min(math.hypot(x1 - x0, y1 - y0) / hucre, _EN_COK_HUCRE)) + 1)
+        for i in range(n + 1):
+            t = i / n
+            izgara.setdefault((math.floor((x0 + (x1 - x0) * t) / hucre),
+                               math.floor((y0 + (y1 - y0) * t) / hucre)), set()).add(j)
+
+    zemin_noktasi: dict = {}      # (i, end) -> support points on ground
+    bag: dict = {}                # (i, end) -> undecided candidates that carry the end
+    ters: dict = {}               # j -> candidates with an end carried by j
+    for i in sorted(aday):
+        s = seg[i] if 0 <= i < len(seg) else None
+        h_i = yari_genislik.get(i)
+        boy = math.hypot(s[2] - s[0], s[3] - s[1]) if s is not None else 0.0
+        for uc, (x, y) in enumerate(((s[0], s[1]), (s[2], s[3])) if s is not None else ()):
+            noktalar = zemin_noktasi.setdefault((i, uc), [])
+            baglar = bag.setdefault((i, uc), set())
+            for k in kutular:
+                if k[0] <= x <= k[2] and k[1] <= y <= k[3]:
+                    noktalar.append((min(max(x, k[0] + tol), k[2] - tol), min(max(y, k[1] + tol), k[3] - tol)))
+            if h_i is None or not boy > 0.0:
+                continue
+            yon = ((s[2] - s[0]) / boy, (s[3] - s[1]) / boy)
+            gx, gy = math.floor(x / hucre), math.floor(y / hucre)
+            for j in sorted({j for ox in (-1, 0, 1) for oy in (-1, 0, 1) for j in izgara.get((gx + ox, gy + oy), ())}):
+                if j == i:
+                    continue
+                nokta = _birlesim_noktasi(x, y, yon, seg[j], min(tol, h_i + yari_genislik[j] + pay), yan_pay)
+                if nokta is None:
+                    continue
+                if j in zemin:
+                    noktalar.append(nokta)
+                else:
+                    baglar.add(j)
+                    ters.setdefault(j, set()).add(i)
+
+    def serbest(i, kume):
+        return any(not zemin_noktasi.get((i, uc)) and not (bag.get((i, uc), set()) & kume) for uc in (0, 1))
+
+    kalan = {i for i in aday if 0 <= i < len(seg) and seg[i] is not None}
+    kuyruk = [i for i in sorted(kalan) if serbest(i, kalan)]
+    while kuyruk:
+        i = kuyruk.pop()
+        if i not in kalan:
+            continue
+        kalan.discard(i)
+        kuyruk.extend(k for k in ters.get(i, ()) if k in kalan and serbest(k, kalan))
+
+    ata = {i: i for i in kalan}
+
+    def bul(i):
+        while ata[i] != i:
+            ata[i] = ata[ata[i]]
+            i = ata[i]
+        return i
+    for i in kalan:
+        for uc in (0, 1):
+            for j in bag[(i, uc)] & kalan:
+                ata[bul(i)] = bul(j)
+    bilesenler: dict = {}
+    for i in sorted(kalan):
+        bilesenler.setdefault(bul(i), []).append(i)
+
+    sonuc = {}
+    for uyeler in bilesenler.values():
+        noktalar = [n for i in uyeler for uc in (0, 1) for n in zemin_noktasi[(i, uc)]]
+        if not any(math.hypot(a[0] - b[0], a[1] - b[1]) > tol
+                   for k, a in enumerate(noktalar) for b in noktalar[k + 1:]):
+            continue
+        for i in uyeler:
+            sonuc[i] = {
+                "bilesen": len(uyeler), "zemin_temasi": len(noktalar),
+                "uc_dayanaklari": [
+                    "ZEMIN" if zemin_noktasi[(i, uc)] else "KARSILIKLI" for uc in (0, 1)],
+            }
+    return sonuc
+
+
 def desteklenen_uc_sayilari(adaylar, dikey_elemanlar, tol: float, dayanak: set[int]) -> list[int]:
     """Per candidate, how many of its two axis ends rest on a support.
 
