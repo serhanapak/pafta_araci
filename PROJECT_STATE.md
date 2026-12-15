@@ -31,6 +31,12 @@ Kalıcı bölüm: proje sahibinin 2026-12-09 talimatıyla eklendi. Teknik durum 
   2. *Gerçek pafta tutarlılığı* (128 pafta eski/yeni karşılaştırması, `-m gercek` metamorfik testleri): bir değişikliğin etkisini ve kararlılığını gösterir; doğruluk yüzdesi değildir.
   3. *Elle doğrulanmış ground truth* (bugün yalnız H01 ve P047): doğruluk yalnız buradan söylenir. GT yoksa yüzde yazılmaz; düzeltmede kullanılan pafta holdout sayılmaz.
 
+## Q. Gece turu 2026-12-15 (dal `duzeltme/beta3-motor`, yerel, gönderilmedi)
+- `ed41a56` 3. tur (etiket `guvenli/beta3-tur3`); `4a64cce` rapor şeması 1.2 ortak belirsiz envanter (yalnız yeni anahtar); `8b7c304` GT formatı `sca-gt/1` + `tools/gt_olc.py` (motor çıktısını reddeder) + `tools/sentetik_benchmark.py`; `907588a` stil bağımsızlığı testleri.
+- Tam takım 5457 passed / 5 xfailed; 128 pafta v58 = v57 (fark 0). Sonraki koşu v59.
+- Ölçülen stil bağımlılıkları (sentetik): tek katman çöküşü, DE/SV perde kaybı (perde katmanının geometrik yedeği yok; 46 gerçek pafta etkilenir, onay bekliyor). G10/E09: durmak doğru, kod değişmedi.
+- Rapor: masaüstü `SCA-Beta3-Motor-Duzeltme-20261214/05_GECE_RAPORU.md`.
+
 ## Teknik durum
 
 - **§97 (2026-12-15; GEOMETRİ ÖNCELİKLİ MOTOR, yerel, COMMIT YOK):** dal `duzeltme/perde-bolge` (taban `e78fcb8`), worktree `/private/tmp/claude-501/s/301398157724/scratchpad/pb`; yama `dogrulama/nihai_motor_20261214/pb_asama9_nihai.patch` + `yeni_dosyalar_asama6/`. Düzeltilen: kolon katmanı geometri oyu konturun başka katmandan çizgi ucuyla desteklenmesini ister (P001 etiketsiz fazla düşey 80 → 0, kolon 22/22); aks katmanı kolon/kiriş oyuna girmez (P001 aks 0 → 26); kiriş oyu yüz çifti sayar, birden çok katman seçer (P016 katman adı anlamsız: kiriş 0/8 → 8/8); kolon kalemiyle çizilmiş ikinci kiriş katmanındaki perde çiftleri perde adayı olur, kirişten çıkar (P016 etiketsiz perde 0 → 10/10, fazla güvenilir kiriş 10 → 0; P026, G13; G01 etiketli 22 perde, kiriş 116 → 94); adla bulunan aks katmanı bölgede boşsa balon oyu (P038 aks 0 → 15); mimari planda tahmini aks yok. Dört koşul (orijinal/etiketsiz/katman adı anlamsız/ikisi) P047, P008, P001, P016'da aynı; P039 C/D perde 17/21, 16/21. Tam takım 5371 passed / 1 xfailed; 128 pafta v53 ↔ v52: 26 fark (hepsi perde artışı; G01 kiriş −22), kaynak değişikliği ve hata yok, 899 s. AÇIK RİSK: tüm çizim modunda kolon katmanı açık çift kuralı G16 +56, G12 +42, P038 +23, G14 +22 perde adayı (doğrulanmadı). Rapor masaüstü `SCA-Nihai-Motor-AutoCAD-Dogrulama/`. Sonraki koşu v54.
