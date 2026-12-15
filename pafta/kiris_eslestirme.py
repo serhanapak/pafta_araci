@@ -84,7 +84,8 @@ class _EslestirmeDurumu:
         # support line grids and the per-call caches
         "support_endpoint_grid", "support_endpoint_cell", "support_lines_by_handle",
         "support_label_cache", "crossing_width_cache", "parsed_width_labels", "label_index",
-        "local_id_cache", "witness_grid_state", "peer_midpoint_grid", "parsed_fragment_labels",
+        "local_id_cache", "witness_grid_state", "peer_midpoint_grid", "peer_groups_cache",
+        "parsed_fragment_labels",
         # pair edges and the endpoint cap index
         "pair_edges", "touching", "contained_section_supported_edges",
         "cap_cell", "cap_grid", "cap_always", "edge_order",
@@ -702,6 +703,7 @@ def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_inde
     origin_y = durum.origin_y
     local_id_cache = durum.local_id_cache
     peer_midpoint_grid = durum.peer_midpoint_grid
+    peer_groups_cache = durum.peer_groups_cache
     labels = kaynak_kiris_etiketleri or ()
     if not labels or not cizgi_katmanlari:
         return False
@@ -786,6 +788,12 @@ def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_inde
     # one side. Require a unique companion on both spans; ambiguous CAD
     # layouts remain available for manual review.
     def local_peer_groups(group_index):
+        cached = peer_groups_cache.get(group_index)
+        if cached is None:
+            cached = peer_groups_cache[group_index] = tuple(_local_peer_groups(group_index))
+        return cached
+
+    def _local_peer_groups(group_index):
         p, q, _ = groups[group_index]
         u, length = _eslestirme_geometry(p, q)
         if u is None:
@@ -1343,6 +1351,9 @@ def _eslestirme_bridge_gaps(durum, find, union, check_cancel):
     gap_cell = max(ayar.kiris_en_max, tol, 1e-12)
     gap_grid = {}
     peer_midpoint_grid = durum.peer_midpoint_grid = {}
+    # Parallel companions of a fragment depend only on the fragment list and this grid,
+    # which stay fixed until the merged groups replace them: computed once per fragment.
+    durum.peer_groups_cache = {}
     for index, (p, q, _) in enumerate(groups):
         midpoint = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
         cell = max(ayar.kiris_en_max, tol, 1e-12)
