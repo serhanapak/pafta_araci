@@ -13,6 +13,7 @@ SCA itself is MIT licensed (see `LICENSE`). The packaged program also contains:
 | pyparsing | MIT | `pyparsing-*.dist-info/licenses/` in the built package |
 | typing_extensions | PSF-2.0 | `typing_extensions-*.dist-info/licenses/` in the built package |
 | CPython runtime | PSF licence and included notices | `lisanslar/python/LICENSE.txt` |
+| Libraries bundled with the CPython build (OpenSSL 3 `libssl`/`libcrypto`: Apache-2.0; zstd: BSD; zlib, libffi, expat, mpdecimal, bzip2, xz and others as present on the build platform) | Component licences | The CPython `LICENSE.txt` above lists the components of the official builds; OpenSSL 3 is Apache-2.0: text in `Apache-2.0.txt` (https://www.openssl.org/source/license.html). The macOS Python.framework licence file does not list OpenSSL, hence this entry. The list differs per platform build and must be re-checked when the Python version changes. |
 | PyInstaller bootloader | GPL with bootloader exception | `lisanslar/pyinstaller/COPYING.txt` |
 | .NET runtime (bundled DWG reader) | MIT and component-specific notices | Reader runtime `LICENSE.txt` / `ThirdPartyNotices.txt`, or `runtime-notices/` in the Windows build |
 

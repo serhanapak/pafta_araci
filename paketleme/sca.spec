@@ -63,11 +63,29 @@ a = Analysis(
     datas=veriler,
     hiddenimports=["pafta.dil_en", "pafta.dil_de", "pafta.dil_fr", "pafta.dil_it", "pafta.dil_es", "pafta.dil_sv",
                    "gui.dil_de", "gui.dil_fr", "gui.dil_it", "gui.dil_es", "gui.dil_sv"],
-    excludes=["tkinter", "matplotlib", "pytest"],
+    # SCA imports only QtCore, QtGui and QtWidgets and never opens a network connection;
+    # QtNetwork (and the tls/networkinformation plugins that come with it) is left out.
+    # Size change to be confirmed on a CI build (paket.yml, windows-kurulum.yml).
+    excludes=["tkinter", "matplotlib", "pytest", "PySide6.QtNetwork"],
 )
 # pip direct_url.json may contain the build user's absolute home/repository path.
 # RECORD describes the installation, not this rearranged frozen distribution.
 a.datas = [entry for entry in a.datas if dagitim_verisi_mi(entry[0])]
+# Qt translations: the interface loads only qtbase_<lang>.qm for its own languages
+# (gui/app.py); the other catalogues (assistant, designer, linguist, other languages)
+# are never read.
+_QT_DILLERI = {"tr", "de", "fr", "it", "es", "sv"}
+
+
+def _qt_cevirisi_gerekli(hedef):
+    parca = hedef.replace("\\", "/").split("/")
+    if "translations" not in parca or not hedef.endswith(".qm"):
+        return True
+    ad = parca[-1][:-3]
+    return ad.startswith("qtbase_") and ad[len("qtbase_"):] in _QT_DILLERI
+
+
+a.datas = [entry for entry in a.datas if _qt_cevirisi_gerekli(entry[0])]
 pyz = PYZ(a.pure)
 version_info = None
 if sys.platform == "win32":

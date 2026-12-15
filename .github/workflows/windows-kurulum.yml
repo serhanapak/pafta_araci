@@ -124,12 +124,17 @@ jobs:
           $mb = [math]::Round((Get-Item "dist/$ad").Length / 1MB, 1)
           "Setup: $ad, $mb MB, SHA-256 $hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           "ad=$ad" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+      - name: SHA256SUMS.txt for the release files
+        run: python paketleme/sha256_dogrula.py olustur dist/SHA256SUMS.txt "dist/${{ steps.kurulum.outputs.ad }}"
+      - name: SHA256SUMS.txt checks out
+        run: python paketleme/sha256_dogrula.py dogrula dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: SCA-setup-win-x64
           path: |
             dist/${{ steps.kurulum.outputs.ad }}
             dist/${{ steps.kurulum.outputs.ad }}.sha256
+            dist/SHA256SUMS.txt
             ${{ runner.temp }}/ornek
           retention-days: 14
 
@@ -144,6 +149,19 @@ jobs:
         with:
           name: SCA-setup-win-x64
           path: kurulum
+      - name: Downloaded setup program matches SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $liste = Get-ChildItem kurulum -Recurse -Filter SHA256SUMS.txt | Select-Object -First 1
+          if (-not $liste) { throw 'SHA256SUMS.txt missing from the artifact' }
+          foreach ($satir in Get-Content $liste.FullName) {
+            if (-not $satir.Trim()) { continue }
+            $beklenen, $ad = $satir -split '\s+\*?', 2
+            $dosya = Join-Path $liste.DirectoryName $ad
+            $gercek = (Get-FileHash $dosya -Algorithm SHA256).Hash
+            if ($gercek -ne $beklenen) { throw "SHA-256 mismatch: $ad" }
+            "SHA-256 OK: $ad $gercek" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
       - name: Install, run and uninstall twice, with Python unreachable
         shell: pwsh
         run: |

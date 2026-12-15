@@ -6,6 +6,7 @@ SCA lit le plan de coffrage en béton armé d'un niveau (DXF ; DWG avec le lecte
 
 • Veuillez charger uniquement le plan de coffrage en béton armé d'un seul niveau. Le chargement de plans d'architecture, de coupes, de détails de ferraillage ou de feuilles mixtes peut entraîner des résultats d'analyse erronés.
 • Chaque classe est un candidat trouvé à partir de la géométrie et des étiquettes ; un ingénieur la vérifie avant usage.
+• Plans européens, y compris les plans d'exemple demo_IT, demo_ES et demo_SV : avant l'analyse, choisissez Analyse → Règlement de calcul → EN 1998-1:2004 (Eurocode 8, expérimental). Avec le réglage par défaut TBDY 2018, leurs poutres ne sont pas appariées.
 • SCA ne modifie jamais le dessin ouvert ; les résultats sont enregistrés dans des fichiers séparés. Travaillez néanmoins sur une copie de votre dessin.
 • SCA fonctionne uniquement sur cet ordinateur : il ne nécessite ni compte ni connexion Internet et n'envoie aucune donnée.
 

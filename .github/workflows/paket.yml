@@ -151,8 +151,19 @@ jobs:
       - name: Archive macOS app preserving bundle and executable permissions
         if: runner.os == 'macOS'
         run: ditto -c -k --sequesterRsrc --keepParent "dist/Structural CAD Analyzer.app" dist/SCA-macos-arm64.zip
+      - name: SHA256SUMS.txt for the macOS archive
+        if: runner.os == 'macOS'
+        run: |
+          python paketleme/sha256_dogrula.py olustur dist/SHA256SUMS-macos-arm64.txt dist/SCA-macos-arm64.zip
+          (cd dist && shasum -a 256 -c SHA256SUMS-macos-arm64.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: SCA-${{ matrix.rid }}
           path: ${{ matrix.artifact }}
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: SCA-osx-arm64-sha256
+          path: dist/SHA256SUMS-macos-arm64.txt
           retention-days: 14
