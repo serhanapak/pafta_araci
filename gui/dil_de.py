@@ -1195,8 +1195,8 @@ DE = {
         "Quell-Handle(s)",
     "Display details":
         "Anzeigedetails",
-    "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.":
-        "Öffnen Sie einen Tragwerksplan, um zu beginnen\n\nDatei → DXF / DWG öffnen… (Strg+O), zuletzt geöffnete Dateien oder ziehen Sie eine .dxf- / .dwg-Datei hierher.\n\nWählen Sie dann einen Grundriss (oder einen Bereich) und analysieren Sie ihn.",
+    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
+        "Öffnen Sie zum Start den Schalplan eines Geschosses\n\nDatei → DXF / DWG öffnen… (Strg+O), eine zuletzt geöffnete Datei, oder ziehen Sie eine .dxf- / .dwg-Datei hierher.\n\nUmfang: eine Datei = ein Geschoss = ein Stahlbeton-Schalplan (in AutoCAD mit WBLOCK exportieren). Architekturpläne, Schnitte, Bewehrungsdetails, Ansichten und Blätter mit mehreren Geschossen werden nicht unterstützt; Ergebnisse dafür sind nicht aussagekräftig.",
     "Recent files":
         "Zuletzt geöffnet",
     "Export element list (CSV)…":

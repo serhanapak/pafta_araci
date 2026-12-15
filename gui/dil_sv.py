@@ -1195,8 +1195,8 @@ SV = {
         "Källans handle(s)",
     "Display details":
         "Visningsdetaljer",
-    "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.":
-        "Öppna en konstruktionsritning för att börja\n\nArkiv → Öppna DXF / DWG… (Ctrl+O), en senaste fil, eller dra hit en .dxf- / .dwg-fil.\n\nVälj sedan en planritning (eller ett område) och analysera den.",
+    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
+        "Öppna formritningen för ett enda våningsplan för att börja\n\nArkiv → Öppna DXF / DWG… (Ctrl+O), en senaste fil, eller dra en .dxf- / .dwg-fil hit.\n\nOmfattning: en fil = ett våningsplan = en formritning i armerad betong (exportera den från AutoCAD med WBLOCK). Arkitektritningar, sektioner, armeringsdetaljer, fasader och blad med flera våningsplan stöds inte; resultat för dem är inte meningsfulla.",
     "Recent files":
         "Senaste filer",
     "Export element list (CSV)…":

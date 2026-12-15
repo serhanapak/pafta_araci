@@ -534,8 +534,10 @@ class MainWindow(QMainWindow):
         self.scene.setBspTreeDepth(10)
         self.view = CadView(self.scene, self)
         self.view.empty_hint = _t(
-            "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, "
-            "or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.")
+            "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, "
+            "or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan "
+            "(export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and "
+            "multi-floor sheets are not supported; results on them are not meaningful.")
         self.view.file_drop_callback = self.open_drawing
         self.view.scale_changed_callback = self._update_text_lod
         self.setCentralWidget(self.view)

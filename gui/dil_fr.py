@@ -1195,8 +1195,8 @@ FR = {
         "Handle(s) source",
     "Display details":
         "Détails de l'affichage",
-    "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.":
-        "Ouvrez un dessin de structure pour commencer\n\nFichier → Ouvrir DXF / DWG… (Ctrl+O), un fichier récent, ou faites glisser un fichier .dxf / .dwg ici.\n\nChoisissez ensuite un plan d'étage (ou une zone) et analysez-le.",
+    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
+        "Ouvrez le plan de coffrage d'un seul niveau pour commencer\n\nFichier → Ouvrir DXF / DWG… (Ctrl+O), un fichier récent, ou glissez un fichier .dxf / .dwg ici.\n\nPortée : un fichier = un niveau = un plan de coffrage en béton armé (exportez-le depuis AutoCAD avec WBLOCK). Les plans d'architecture, coupes, détails de ferraillage, élévations et feuilles à plusieurs niveaux ne sont pas pris en charge ; les résultats sur ceux-ci ne sont pas significatifs.",
     "Recent files":
         "Fichiers récents",
     "Export element list (CSV)…":

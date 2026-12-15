@@ -1195,8 +1195,8 @@ ES = {
         "Handle(s) de origen",
     "Display details":
         "Detalles de visualización",
-    "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.":
-        "Abra un dibujo de estructura para empezar\n\nArchivo → Abrir DXF / DWG… (Ctrl+O), un archivo reciente, o arrastre aquí un archivo .dxf / .dwg.\n\nLuego elija una planta (o una zona) y analícela.",
+    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
+        "Para empezar, abra el plano de encofrado de una sola planta\n\nArchivo → Abrir DXF / DWG… (Ctrl+O), un archivo reciente, o arrastre aquí un archivo .dxf / .dwg.\n\nAlcance: un archivo = una planta = un plano de encofrado de hormigón armado (expórtelo desde AutoCAD con WBLOCK). Planos de arquitectura, secciones, detalles de armado, alzados y láminas con varias plantas no son compatibles; los resultados sobre ellos no son significativos.",
     "Recent files":
         "Archivos recientes",
     "Export element list (CSV)…":

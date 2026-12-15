@@ -1195,8 +1195,8 @@ IT = {
         "Handle sorgente",
     "Display details":
         "Dettagli di visualizzazione",
-    "Open a structural drawing to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nThen choose a floor plan (or select a region) and analyse it.":
-        "Aprire un disegno strutturale per iniziare\n\nFile → Apri DXF / DWG… (Ctrl+O), un file recente, o trascinare qui un file .dxf / .dwg.\n\nPoi scegliere una pianta (o un'area) e analizzarla.",
+    "Open one floor's formwork plan to start\n\nFile → Open DXF / DWG… (Ctrl+O), a recent file, or drag a .dxf / .dwg file here.\n\nScope: one file = one floor = one reinforced-concrete formwork plan (export it from AutoCAD with WBLOCK). Architectural plans, sections, rebar details, elevations and multi-floor sheets are not supported; results on them are not meaningful.":
+        "Per iniziare, apri la carpenteria di un solo piano\n\nFile → Apri DXF / DWG… (Ctrl+O), un file recente, oppure trascina qui un file .dxf / .dwg.\n\nAmbito: un file = un piano = una carpenteria in cemento armato (esportala da AutoCAD con WBLOCK). Piante architettoniche, sezioni, dettagli di armatura, prospetti e tavole con più piani non sono supportati; i risultati su di essi non sono significativi.",
     "Recent files":
         "File recenti",
     "Export element list (CSV)…":
