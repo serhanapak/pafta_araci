@@ -3,9 +3,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from ezdxf.math import Matrix44
 from pafta.hata import Bulgu
-from pafta.geometri import (basit_poligon_ozellikleri, dikdortgen_kenar_olculeri,
-                            dikdortgen_koselerini_normalize_et, ortogonal_poligon_ozellikleri,
-                            yayli_halka_ozellikleri)
+from pafta.geometri import (acik_parca_zincirleri, basit_poligon_ozellikleri, dikdortgen_kenar_olculeri,
+                            dikdortgen_koselerini_normalize_et, ortogonal_kollar, ortogonal_poligon_ozellikleri,
+                            temas_sayisal_toleransi, yayli_halka_ozellikleri)
 from pafta.katman import _siniflandir
 from pafta.baglam import rebar_circle_detail_evidence, rebar_detail_evidence_near_box
 from pafta.ortak import (
@@ -197,6 +197,133 @@ def _komsular(izgara, pt, boyut):
         for dy in (-1, 0, 1):
             for item in izgara.get((gx + dx, gy + dy), ()):
                 yield item
+
+
+class _KapaliNoktalar:
+    """A closed straight outline as the rectangle readers of ``geometri`` expect it."""
+    closed = True
+
+    def __init__(self, noktalar):
+        self._noktalar = [(float(x), float(y), 0.0) for x, y in noktalar]
+
+    def get_points(self, _format):
+        return list(self._noktalar)
+
+
+def _acik_parca_zincirleri(msp, katmanlar, tol_uc, iptal_kontrol=None):
+    """Closed sections drawn as several open pieces on one selected layer (step 2d).
+
+    Pieces are every LINE and every open LWPOLYLINE of the selected layers that step 1
+    does not close itself (end gap above ``tol_uc``); all of them count at a joint, so a
+    line meeting a joint is a branch. ``geometri.acik_parca_zincirleri`` joins ends that
+    coincide within ``temas_sayisal_toleransi`` (floating-point rounding, no drawing gap)
+    and closes a group only when every joint joins exactly two pieces. A closed group is a
+    section only when it holds an open polyline (LINE-only loops are read by step 2b and by
+    the wall engine), lies on one layer and one plane without arcs, is a simple orthogonal
+    polygon of the rectangle, L, T or U family (``ortogonal_poligon_ozellikleri``), and is
+    an exact rectangle (``dikdortgen_kenar_olculeri``) or an L/T/U the arm reading measures
+    (``ortogonal_kollar``, as for a closed polyline). A stair section (an inclined soffit,
+    or a run of steps, which the arm reading would cut into many arms) gives no section.
+
+    Returns ``(bolumler, elenenler)``: ``bolumler`` as dicts (noktalar, kenarlar for an exact
+    rectangle else None, alan, kaynaklar, katman, kot); ``elenenler`` as ``(neden, kaynaklar)``
+    for the groups holding an open polyline that gave no section.
+    """
+    from pafta.hata import AnalizIptalEdildi
+    parcalar, kaynaklar = [], []
+    for tur in ("LWPOLYLINE", "LINE"):
+        for index, entity in enumerate(katmandakiler(msp, tur, katmanlar)):
+            if index % 256 == 0 and iptal_kontrol is not None and iptal_kontrol():
+                raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
+            try:
+                if tur == "LINE":
+                    noktalar = [tuple(float(v) for v in entity.dxf.start),
+                                tuple(float(v) for v in entity.dxf.end)]
+                    yayli = False
+                else:
+                    if entity.closed:
+                        continue
+                    ham = list(entity.get_points("xyb"))
+                    if len(ham) < 2:
+                        continue
+                    ocs = entity.ocs()
+                    kot = float(entity.dxf.get("elevation", 0.0))
+                    noktalar = [tuple(float(c) for c in ocs.to_wcs((float(x), float(y), kot)))
+                                for x, y, _b in ham]
+                    yayli = any(float(b) != 0.0 for _x, _y, b in ham)
+                    if math.dist(noktalar[0][:2], noktalar[-1][:2]) <= tol_uc:
+                        continue  # step 1 closes it with its own closing edge
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                continue
+            if (any(len(p) != 3 for p in noktalar) or not all(math.isfinite(c) for p in noktalar for c in p)
+                    or noktalar[0] == noktalar[-1]):
+                continue
+            parcalar.append(noktalar)
+            kaynaklar.append((entity, tur, yayli))
+        if not parcalar:
+            return [], []  # no open polyline piece: nothing to join (LINE loops are read elsewhere)
+    olcek = max(abs(c) for parca in parcalar for p in parca for c in p[:2])
+    tolerans = temas_sayisal_toleransi(olcek)
+    bolumler, elenenler = [], []
+    for durum, siralar, noktalar in acik_parca_zincirleri(parcalar, tolerans):
+        grup = [kaynaklar[i] for i in siralar]
+        if not any(tur == "LWPOLYLINE" for _e, tur, _y in grup):
+            continue
+        varliklar = [e for e, _t, _y in grup]
+
+        def ele(neden):
+            elenenler.append((neden, varliklar))
+
+        if durum != "KAPALI":
+            ele("ZINCIR_" + durum)
+            continue
+        if len({str(e.dxf.get("layer", "")).casefold() for e in varliklar}) != 1:
+            ele("ZINCIR_KATMANLARI_FARKLI")
+            continue
+        if any(yayli for _e, _t, yayli in grup):
+            ele("ZINCIR_YAYLI")
+            continue
+        if max(p[2] for p in noktalar) - min(p[2] for p in noktalar) > tolerans:
+            ele("ZINCIR_DUZLEMSEL_DEGIL")
+            continue
+        duz = [(p[0], p[1]) for p in noktalar]
+        if basit_poligon_ozellikleri(duz) is None:
+            ele("ZINCIR_BASIT_POLIGON_DEGIL")
+            continue
+        sekil = ortogonal_poligon_ozellikleri(duz)
+        if sekil is None:
+            ele("ZINCIR_ORTOGONAL_DEGIL")
+            continue
+        if sekil["sekil"] not in ("DIKDORTGEN", "L", "T", "U"):
+            # A run of steps or any other composite outline is measurable by arms, but
+            # it is not one of the section families the arm reading was checked on.
+            ele("ZINCIR_SEKLI_DESTEKLENMIYOR")
+            continue
+        kenarlar = dikdortgen_kenar_olculeri(_KapaliNoktalar(duz))
+        if kenarlar is not None:
+            duz = [(float(x), float(y)) for x, y in dikdortgen_koselerini_normalize_et(_KapaliNoktalar(duz))]
+        elif sekil["sekil"] == "DIKDORTGEN" or ortogonal_kollar(duz) is None:
+            ele("ZINCIR_KOLLARA_AYRILAMADI")
+            continue
+        alan = poligon_alani(duz)
+        if not math.isfinite(alan) or alan <= 0:
+            ele("ZINCIR_ALAN_SIFIR")
+            continue
+        bolumler.append({"noktalar": tuple(duz), "kenarlar": kenarlar, "alan": alan, "kaynaklar": varliklar,
+                         "katman": str(varliklar[0].dxf.get("layer", "")), "kot": float(noktalar[0][2])})
+    return bolumler, elenenler
+
+
+def _ayni_kose_halkasi(a, b, tolerans):
+    """Same closed outline given from another start corner or in the other direction."""
+    if len(a) != len(b) or not a:
+        return False
+    n = len(a)
+    for yon in (list(b), list(b)[::-1]):
+        for kayma in range(n):
+            if all(math.dist(a[i], yon[(i + kayma) % n]) <= tolerans for i in range(n)):
+                return True
+    return False
 
 
 def _dikdortgen_line_donguleri(msp, katmanlar, iptal_kontrol=None):
@@ -1577,6 +1704,86 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
             _iz_kaydet(iz_, iz_asama, "gecti", iz_h, iz_p, neden="KOLON_ADAYI", olculen={"merkez": center})
         fiziksel_izgara.setdefault(_hucre_anahtari(center, hucre_boyutu), []).append((column, shape))
         sonuc.kolonlar.append(column)
+        sonuc.merkezler.append(center)
+        sonuc.kisa_kenarlar.append(short)
+
+    # --- 2d. Sections drawn as several open pieces (_acik_parca_zincirleri) ---
+    zincir_bolumleri, zincir_elenenleri = _acik_parca_zincirleri(msp, katmanlar, tol_uc, iptal_kontrol)
+    if iz_ is not None:
+        for neden, varliklar in zincir_elenenleri:
+            _iz_kaydet(iz_, "acik_parca_zinciri", "elendi",
+                       _iz_handleleri(adlar, *(str(e.dxf.get("handle", "")) for e in varliklar)),
+                       kosul="uçları birebir çakışan, her eklemde tam iki parça, tek katman ve düzlem, yaysız, "
+                             "basit ve dikdörtgen ya da kollarına ayrılabilen kapalı kontur",
+                       neden=neden, ek={"parca_sayisi": len(varliklar)})
+    for bolum in zincir_bolumleri:
+        check_cancel()
+        points, varliklar, layer = list(bolum["noktalar"]), bolum["kaynaklar"], bolum["katman"]
+        source_handles = tuple(dict.fromkeys(str(e.dxf.get("handle", "")) for e in varliklar
+                                             if e.dxf.get("handle", "")))
+        xs = [point[0] for point in points]
+        ys = [point[1] for point in points]
+        box = (min(xs), min(ys), max(xs), max(ys))
+        center = merkez(points)
+        if iz_ is not None:
+            iz_h = _iz_handleleri(adlar, *source_handles)
+            iz_p = (center, *points)
+            _iz_kaydet(iz_, "acik_parca_zinciri", "okundu", iz_h, iz_p,
+                       olculen={"kenarlar": bolum["kenarlar"], "alan": bolum["alan"], "kose_sayisi": len(points)},
+                       neden="ACIK_PARCA_ZINCIRI_KAPANDI",
+                       ek={"katman": layer, "parca_turleri": [e.dxftype() for e in varliklar]})
+        detail_context = rebar_detail_evidence_near_box(source_geometry_doc, box, layer, cache=rebar_context_cache)
+        if detail_context is not None:
+            if iz_ is not None:
+                _iz_kaydet(iz_, "acik_parca_zinciri", "elendi", iz_h, iz_p,
+                           kosul="kontur içinde tam bir donatı sembolü grubu yok (baglam.rebar_detail_evidence_near_box)",
+                           neden="KOLON_DONATI_DETAYI_BELIRSIZ")
+            report_rebar_context(detail_context, center, source_handles[0] if source_handles else "")
+            continue
+        extent = max(math.dist(points[0], p) for p in points)
+        existing = next((item for item in _komsular(fiziksel_izgara, center, hucre_boyutu)
+                         if item[0].katman.casefold() == layer.casefold()
+                         and item[0].geometri_noktalari
+                         and _ayni_kose_halkasi(points, [tuple(p[:2]) for p in item[0].geometri_noktalari],
+                                                max(extent * 1e-9, 1e-9))), None)
+        if existing is not None:
+            if iz_ is not None:
+                iz_cakisma("acik_parca_zinciri", iz_h, center, existing[0], karar="birlesti",
+                           neden="AYNI_SINIR_BASKA_TEMSIL_KAYNAK_EKLENDI")
+            existing[0].kaynak_handleleri = tuple(dict.fromkeys((*existing[0].kaynak_handleleri, *source_handles)))
+            continue
+        kesin = bolum["kenarlar"] is not None
+        short, long_ = (bolum["kenarlar"] if kesin
+                        else (min(box[2] - box[0], box[3] - box[1]), max(box[2] - box[0], box[3] - box[1])))
+        handle = source_handles[0] if source_handles else ""
+        kolon = KolonBilgi(
+            merkez=center,
+            alan=bolum["alan"],
+            kutu=box,
+            tur="ZINCIR_KONTUR",
+            entity=None,
+            handle=handle,
+            katman=layer,
+            kose_sayisi=len(points),
+            kisa_kenar=short,
+            uzun_kenar=long_,
+            olcu_durumu=KolonOlcuDurumu.KESIN if kesin else KolonOlcuDurumu.YAKLASIK,
+            geometri_noktalari=tuple(points),
+            kaynak_handle=handle,
+            kaynak_handleleri=source_handles,
+            kaynak_iliskileri=tuple({
+                "cocuk_handle": str(entity.dxf.get("handle", "")),
+                "katman": str(entity.dxf.get("layer", "")),
+                "iliski_turu": "ZINCIR_PARCASI",
+                "insert_zinciri": (),
+            } for entity in varliklar),
+        )
+        if iz_ is not None:
+            _iz_kaydet(iz_, "acik_parca_zinciri", "gecti", iz_h, iz_p, neden="KOLON_ADAYI",
+                       olculen={"merkez": center, "olcu_durumu": kolon.olcu_durumu.value})
+        shape = ("rect", tuple((x, y, bolum["kot"]) for x, y in points)) if kesin else None
+        fiziksel_izgara.setdefault(_hucre_anahtari(center, hucre_boyutu), []).append((kolon, shape))
+        sonuc.kolonlar.append(kolon)
         sonuc.merkezler.append(center)
         sonuc.kisa_kenarlar.append(short)
 

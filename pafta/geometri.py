@@ -839,6 +839,106 @@ def ortogonal_kollar(noktalar, sapma_payi=KOL_SAPMA_PAYI):
             "sapma": sapma, "alan": alan, "kutu": (min(en, boy), max(en, boy))}
 
 
+def acik_parca_zincirleri(parcalar, tolerans):
+    """Connected groups of open pieces, and the closed outline a group forms when it closes.
+
+    ``parcalar``: point lists, one per piece (a LINE, or the straight vertices of an open
+    polyline in drawing order), each at least two ``(x, y, z)`` points. Piece ends are
+    joined only when they coincide: two ends are one node when every coordinate differs by
+    at most ``tolerans`` (a floating-point allowance such as ``temas_sayisal_toleransi``,
+    not a drawing gap: ends a visible gap apart stay apart, as in the LINE loops of the
+    column and wall engines). An end that lies within ``2 * tolerans`` of a node without
+    being within ``tolerans`` of it, or near two nodes, is ambiguous.
+
+    A group is a closed outline only when every node joins exactly two piece ends: then
+    the group is a single cycle (a connected graph whose nodes all have degree two), and
+    the outline is unique. A node with one end (a dangling piece) leaves the group open;
+    a node with three or more ends, or an ambiguous end, is a branch (two outlines, or an
+    outline and a line meeting it, cannot be told apart from topology alone).
+
+    Returns ``[(durum, parca_sirasi, noktalar)]``, one entry per connected group, with
+    ``durum`` ``"KAPALI"`` (the pieces in walking order and the outline's points, each
+    node once, interior vertices of the pieces kept), ``"ACIK"`` or ``"DALLANIYOR"``
+    (pieces in index order, ``noktalar`` None). Topology only: orthogonality, simplicity,
+    planarity and size are judged by the caller.
+    """
+    hucre = 2.0 * tolerans
+    dugumler = []
+    izgara = {}
+    belirsiz = set()
+
+    def dugum(nokta):
+        ix, iy = math.floor(nokta[0] / hucre), math.floor(nokta[1] / hucre)
+        icinde, yakin = [], []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for n in izgara.get((ix + dx, iy + dy), ()):
+                    fark = max(abs(a - b) for a, b in zip(dugumler[n], nokta))
+                    if fark <= tolerans:
+                        icinde.append(n)
+                    elif fark <= hucre:
+                        yakin.append(n)
+        if len(icinde) == 1 and not yakin:
+            return icinde[0]
+        n = len(dugumler)
+        dugumler.append(nokta)
+        izgara.setdefault((ix, iy), []).append(n)
+        if icinde or yakin:
+            belirsiz.update((n, *icinde, *yakin))
+        return n
+
+    uclar = [(dugum(tuple(parca[0])), dugum(tuple(parca[-1]))) for parca in parcalar]
+    olay = {}
+    for sira, (a, b) in enumerate(uclar):
+        olay.setdefault(a, []).append(sira)
+        olay.setdefault(b, []).append(sira)
+
+    sonuc, gorulen = [], set()
+    for ilk in range(len(parcalar)):
+        if ilk in gorulen:
+            continue
+        grup, yigin = [], [ilk]
+        gorulen.add(ilk)
+        while yigin:
+            sira = yigin.pop()
+            grup.append(sira)
+            for n in uclar[sira]:
+                for diger in olay[n]:
+                    if diger not in gorulen:
+                        gorulen.add(diger)
+                        yigin.append(diger)
+        grup.sort()
+        dugum_kumesi = {n for sira in grup for n in uclar[sira]}
+        derece = {n: len(olay[n]) for n in dugum_kumesi}
+        if any(n in belirsiz for n in dugum_kumesi) or any(d > 2 for d in derece.values()):
+            sonuc.append(("DALLANIYOR", tuple(grup), None))
+            continue
+        if any(d != 2 for d in derece.values()):
+            sonuc.append(("ACIK", tuple(grup), None))
+            continue
+        # Every node has degree two: one cycle. Walk it from the first piece's start.
+        sira_listesi, noktalar = [], []
+        sira, dugum_su_an = grup[0], uclar[grup[0]][0]
+        while True:
+            a, b = uclar[sira]
+            parca = parcalar[sira]
+            yonlu = parca if a == dugum_su_an else parca[::-1]
+            noktalar.extend(tuple(p) for p in yonlu[:-1])
+            sira_listesi.append(sira)
+            dugum_su_an = b if a == dugum_su_an else a
+            sonraki = [d for d in olay[dugum_su_an] if d != sira]
+            if dugum_su_an == uclar[grup[0]][0] and len(sira_listesi) == len(grup):
+                break
+            if len(sonraki) != 1:      # a single piece closing on itself has no other piece here
+                break
+            sira = sonraki[0]
+        if len(sira_listesi) != len(grup):
+            sonuc.append(("DALLANIYOR", tuple(grup), None))
+            continue
+        sonuc.append(("KAPALI", tuple(sira_listesi), noktalar))
+    return sonuc
+
+
 def kutularin_birlesim_alani(kutular):
     """Area covered by axis-parallel boxes ``(x0, y0, x1, y1)``, overlaps counted once."""
     kutular = [k for k in kutular if k[2] > k[0] and k[3] > k[1]]

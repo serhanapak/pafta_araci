@@ -2648,7 +2648,7 @@ class MainWindow(QMainWindow):
                 approximate.append(_tf("source tag {0} #{1} · {2}", semantic.get('etiket', ''), semantic['etiket_handle'], refs))
             source_handle = str(candidate.get("kaynak_handle") or "")
             source_handles = candidate.get("kaynak_handleleri") or ([source_handle] if source_handle else [])
-            is_line_loop = candidate.get("geometri_turu") == "LINE_LOOP"
+            is_line_loop = candidate.get("geometri_turu") in ("LINE_LOOP", "ZINCIR_KONTUR")
             if is_line_loop:
                 # The report carries the exact WCS vertices reconstructed from
                 # all four source LINE entities. Render that closed contour;

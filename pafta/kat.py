@@ -284,7 +284,7 @@ def _dikey_sekil_kodu(kolon):
     if entity is None:
         if kolon.tur == 'CIRCLE':
             return 'DAIRE', 'GEOMETRI_KESIN'
-        if kolon.tur == 'LINE_LOOP':
+        if kolon.tur in ('LINE_LOOP', 'ZINCIR_KONTUR'):
             shape = ortogonal_poligon_ozellikleri(kolon.geometri_noktalari, kapali=True)
             if shape is not None:
                 return shape['sekil'], shape['olcu_guveni']
@@ -1182,7 +1182,7 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
     result=[]; by_entity={}
     for candidate_index, k in enumerate(kolonlar):
         exact = k.olcu_durumu == KolonOlcuDurumu.KESIN and all(math.isfinite(v) and v > 0 for v in (k.kisa_kenar,k.uzun_kenar))
-        if k.tur == 'LINE_LOOP':
+        if k.tur in ('LINE_LOOP', 'ZINCIR_KONTUR'):
             exact = exact and len(k.geometri_noktalari) == 4
         if k.entity is not None and k.entity.dxftype() == 'LWPOLYLINE':
             normal=k.entity.dxf.get('extrusion',(0,0,1))
@@ -1455,11 +1455,12 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
               'katman':k.katman, 'merkez':k.merkez,
               'geometri_turu':k.tur,
               # LINE_LOOP dimensions are derived from an exact four-LINE
-              # source cycle. Keep its WCS vertices so consumers can render
-              # the real outline instead of drawing the representative first
-              # LINE handle or inventing a bounding rectangle.
+              # source cycle, a ZINCIR_KONTUR outline from open pieces joined
+              # end to end. Keep the WCS vertices so consumers can render the
+              # real outline instead of drawing the representative first
+              # source handle or inventing a bounding rectangle.
               'geometri_noktalari':([list(point) for point in k.geometri_noktalari]
-                                    if k.tur == 'LINE_LOOP' and k.geometri_noktalari else []),
+                                    if k.tur in ('LINE_LOOP', 'ZINCIR_KONTUR') and k.geometri_noktalari else []),
               'kisa_kenar':k.kisa_kenar if exact else None, 'uzun_kenar':k.uzun_kenar if exact else None,
               'olcu_birimi':'HAM_CAD_BIRIMI',
               'fiziksel_olculer':({
@@ -3284,7 +3285,7 @@ class KatPaftasi:
                     len(ek_daireler), ", ".join(sorted({c.dxf.layer for c in ek_daireler}))),
                 detay={"handle": [c.dxf.handle for c in ek_daireler][:50]}))
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
-        rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP"))
+        rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP", "ZINCIR_KONTUR"))
         rapor.blok_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur == "INSERT")
         rapor.kolon_hatch_adayi_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur == "HATCH")
         rapor.acik_kolon_kapatilan = kolon_sonuc.acik_kapatilan

@@ -111,7 +111,7 @@ def kolon_katmani_geometriden(doc, msp, ayar, haric=(), iptal_kontrol=None, aks_
                 raise
             continue
         olculu = [k for k in sonuc.kolonlar
-                  if k.tur in ("POLYLINE", "LINE_LOOP") and k.kisa_kenar and k.uzun_kenar and k.kutu
+                  if k.tur in ("POLYLINE", "LINE_LOOP", "ZINCIR_KONTUR") and k.kisa_kenar and k.uzun_kenar and k.kutu
                   and alt <= k.kisa_kenar and k.uzun_kenar <= ust]
         dokunan = [sk for sk in (tasiyici_sekli(k) for k in olculu) if _dayanan_var(sk, lay, izgara, hucre, tol)]
         toplam += len(dokunan)
