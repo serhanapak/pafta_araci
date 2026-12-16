@@ -533,3 +533,46 @@ def test_kilavuz_esc_ile_analiz_iptali_vaat_etmez(kod):
     assert f"{dil._t('Analysis', dil=kod)} → {iptal}" in metin
     esc = [s for s in metin.splitlines() if s.startswith(("| Esc |", "| Échap |"))]
     assert len(esc) == 1 and dil._t("Analysis", dil=kod).lower() not in esc[0].lower()
+
+
+def test_yazma_hatasi_gizli_gecici_dosyayi_degil_secilen_dosyayi_adlandirir(qapp, tmp_path):
+    from gui.app import _write_error_text
+    hedef = tmp_path / "çıktı.analysis.dxf"
+    gecici = PermissionError(errno.EACCES, "Permission denied", str(tmp_path / ".çıktı.analysis.dxf.d2cfohs2.tmp"))
+    metin = _write_error_text(gecici, hedef)
+    assert metin.startswith("No permission to write")
+    assert str(hedef) in metin and ".tmp" not in metin
+    # Another file's path is the real clue and is kept.
+    baska = FileNotFoundError(errno.ENOENT, "No such file or directory", str(tmp_path / "kaynak.dxf"))
+    assert str(tmp_path / "kaynak.dxf") in _write_error_text(baska, hedef)
+
+
+def test_salt_okunur_klasorde_disa_aktarma_hatasi_secilen_dosyayi_adlandirir(window, tmp_path, monkeypatch):
+    import gui.app as app_modul
+    _yukle(window, _demo(tmp_path))
+    window.analyze_whole_action.trigger()
+    _bekle(lambda: window._last_report is not None and window._analysis_worker is None)
+    klasor = tmp_path / "salt okunur"
+    klasor.mkdir()
+    hedef = klasor / "plan.analysis.dxf"
+    monkeypatch.setattr(app_modul.QFileDialog, "getSaveFileName", lambda *a, **k: (str(hedef), ""))
+    kutular = []
+    monkeypatch.setattr(app_modul, "_message_box",
+                        lambda icon, parent, title, text, *a, **k: kutular.append(text) or QMessageBox.StandardButton.Ok)
+    klasor.chmod(0o555)
+    try:
+        window.export_result_action.trigger()
+    finally:
+        klasor.chmod(0o755)
+    if not kutular:
+        pytest.skip("this account can write into a read-only folder (e.g. root)")
+    assert kutular[0].startswith("No permission to write")
+    assert str(hedef) in kutular[0] and ".tmp" not in kutular[0]
+    assert not hedef.exists() and not list(klasor.iterdir())
+
+
+def test_yukleme_hatasi_gecici_kopya_yolunu_tirnagiyla_degistirir(qapp):
+    from gui.yukleme import _load_error_text
+    exc = OSError("cannot read '/var/folders/x/T/sca-drawing-snapshot-ab12/source.dxf': broken")
+    metin = _load_error_text(exc, "Plan ğü.dxf")
+    assert "'Plan ğü.dxf'" in metin and "sca-drawing-snapshot" not in metin

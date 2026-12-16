@@ -405,7 +405,9 @@ def _load_error_text(exc: BaseException, source_name: str | None = None) -> str:
     text = str(exc)
     if source_name:
         import re
-        text = re.sub(r"\S*sca-drawing-snapshot-[^\s/\\]*[/\\]source\.(?:dxf|dwg)", lambda _m: source_name, text)
+        # The path ends at a space or a quote: "'…/source.dxf'" keeps its quotes.
+        text = re.sub(r"[^\s'\"]*sca-drawing-snapshot-[^\s/\\'\"]*[/\\]source\.(?:dxf|dwg)",
+                      lambda _m: source_name, text)
     detail = f"{type(exc).__name__}: {text}"
     name = type(exc).__name__
     if isinstance(exc, _UnsupportedFileType):

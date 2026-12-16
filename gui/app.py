@@ -570,13 +570,15 @@ def _label_in_sentence(label: str) -> str:
     return label.lower() if arayuz_dili.DIL == "en" else label
 
 
-def _write_error_text(exc: OSError) -> str:
+def _write_error_text(exc: OSError, target: Path | None = None) -> str:
     """Why an output file could not be written, in the interface language.
 
     The reason comes first (disk full, no permission, folder missing), then
     the system detail with the home folder shown as ``~`` and without the
     Python class name, so a screenshot of the box can be shared without the
-    user name (UX audit 2026-12-16).
+    user name (UX audit 2026-12-16). An export writes a hidden
+    ``.<name>.<random>.tmp`` beside ``target`` first; an error on that file
+    names ``target``, the file the user chose. Any other path is kept.
     """
     import errno as _errno
     code = getattr(exc, "errno", None)
@@ -590,6 +592,10 @@ def _write_error_text(exc: OSError) -> str:
         reason = _t("The file could not be written.")
     detail = hata_gunlugu.ev_gizle(getattr(exc, "strerror", None) or str(exc))
     name = getattr(exc, "filename", None)
+    if name and target is not None:
+        failing = Path(str(name))
+        if failing.parent == target.parent and failing.name.startswith(f".{target.name}."):
+            name = target
     if name:
         detail = f"{detail}: {hata_gunlugu.ev_gizle(str(name))}"
     return f"{reason}\n\n{_t('Technical detail:')} {detail}\n\n{_t('Nothing else was changed; an existing file with this name was kept.')}"
@@ -2450,7 +2456,7 @@ class MainWindow(QMainWindow):
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
             self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc, target))
 
     def _export_element_list(self):
         if self._last_report is None:
@@ -2473,7 +2479,7 @@ class MainWindow(QMainWindow):
             count = eleman_listesi_yaz(self._last_report, target)
         except OSError as exc:
             self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc, target))
             return
         self._remember_export_folder(target)
         self.statusBar().showMessage(_tf("{0} elements written to {1}", count, target), 8000)
@@ -2518,7 +2524,7 @@ class MainWindow(QMainWindow):
                        encoding="utf-8")
         except OSError as exc:
             self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc))
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc, target))
             return
         self._remember_export_folder(target)
         self.statusBar().showMessage(_tf("{0} check marks written to {1}", len(records), target), 8000)
