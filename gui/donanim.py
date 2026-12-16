@@ -101,7 +101,8 @@ def _vm_stat(metin: str) -> int | None:
 
 def _calistir(*komut: str) -> str | None:
     try:
-        return subprocess.run(komut, capture_output=True, text=True, timeout=3, check=True,
+        return subprocess.run(komut, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=3, check=True,
                               **pencere_secenekleri()).stdout
     except (OSError, subprocess.SubprocessError):
         return None

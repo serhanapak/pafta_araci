@@ -486,7 +486,7 @@ def paket_onfiltre_gorevi(args: list[str]) -> int:
     return 0
 
 
-def _ayri_surecte_ayikla(kaynak, hedef) -> OnFiltreSonucu:
+def _ayri_surecte_ayikla(kaynak, hedef, iptal_kontrol=None) -> OnFiltreSonucu:
     """Run the filter in a child process.
 
     Python keeps freed small-object memory; in-process, the filter's working
@@ -498,33 +498,45 @@ def _ayri_surecte_ayikla(kaynak, hedef) -> OnFiltreSonucu:
     import tempfile
     # Import in the parent only: the standalone filter also runs with -I.
     from pafta.alt_surec import pencere_secenekleri
+    from pafta.alt_surec import iptal_edilebilir_calistir
+    from pafta.hata import AnalizIptalEdildi
     isaret = _isaret_tanimi()
+
+    def calistir(command, **kwargs):
+        if iptal_kontrol is None:
+            return _subprocess_run(command, **kwargs)
+        return iptal_edilebilir_calistir(command, timeout=kwargs["timeout"],
+                                        iptal_kontrol=iptal_kontrol)
+
     try:
         if getattr(sys, "frozen", False):
             # sys.executable is SCA.exe, not a Python interpreter. Dispatch
             # before Qt starts; a windowed Windows EXE has no stdout stream.
             with tempfile.TemporaryDirectory(prefix="sca-onfiltre-ipc-") as ipc:
                 rapor = Path(ipc) / "sonuc.json"
-                _subprocess_run(
+                calistir(
                     [sys.executable, "--onfiltre", str(kaynak), str(hedef), str(rapor),
                      isaret[0], *isaret[1]],
                     capture_output=True, text=True, timeout=600, check=True,
                     **pencere_secenekleri(),
                 )
                 return _sonuc_json(rapor.read_text(encoding="utf-8"))
-        done = _subprocess_run(
+        done = calistir(
             [sys.executable, "-I", str(Path(__file__).resolve()), str(kaynak), str(hedef),
              isaret[0], *isaret[1]],
             capture_output=True, text=True, timeout=600, check=True,
             **pencere_secenekleri(),
         )
         return _sonuc_json(done.stdout.strip().splitlines()[-1])
+    except AnalizIptalEdildi:
+        Path(hedef).unlink(missing_ok=True)
+        raise
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
         Path(hedef).unlink(missing_ok=True)
         return kullanilmayan_bloklari_ayikla(kaynak, hedef, isaret)
 
 
-def dxf_oku_ayiklayarak(yol: str | Path, gecici_dizin: str | Path):
+def dxf_oku_ayiklayarak(yol: str | Path, gecici_dizin: str | Path, iptal_kontrol=None):
     """Parse an ASCII DXF without its unreachable block definitions.
 
     Returns ``(doc, ozet)``. The filtered copy is written to *gecici_dizin*
@@ -537,7 +549,8 @@ def dxf_oku_ayiklayarak(yol: str | Path, gecici_dizin: str | Path):
 
     hedef = Path(gecici_dizin) / "sca_ayiklanmis.dxf"
     try:
-        sonuc = _ayri_surecte_ayikla(yol, hedef)
+        sonuc = (_ayri_surecte_ayikla(yol, hedef) if iptal_kontrol is None else
+                 _ayri_surecte_ayikla(yol, hedef, iptal_kontrol=iptal_kontrol))
     except (OSError, ValueError, MemoryError) as exc:
         sonuc = OnFiltreSonucu(False, f"hata:{type(exc).__name__}")
     if not sonuc.cikarilan_blok:

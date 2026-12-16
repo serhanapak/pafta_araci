@@ -1239,6 +1239,12 @@ IT = {
         "Impossibile creare la cartella del registro errori: {0}",
     "Error log folder: {0}":
         "Cartella del registro errori: {0}",
+    "Could not open error log folder":
+        "Impossibile aprire la cartella del registro",
+    "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
+        "Il file manager non ha aperto questa cartella:\n{0}\n\nUsa Copia percorso per aprirla manualmente.",
+    "Copy path":
+        "Copia percorso",
     "Export check marks (JSON)…":
         "Esporta i segni di controllo (JSON)…",
     "Your correct/wrong marks for this drawing, without file names, as ground truth":

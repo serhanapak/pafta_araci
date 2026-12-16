@@ -1356,6 +1356,12 @@ TR = {
         "Hata günlüğü klasörü oluşturulamadı: {0}",
     "Error log folder: {0}":
         "Hata günlüğü klasörü: {0}",
+    "Could not open error log folder":
+        "Hata günlüğü klasörü açılamadı",
+    "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
+        "Sistem dosya yöneticisi bu klasörü açamadı:\n{0}\n\nElle açmak için Yolu kopyala seçeneğini kullanın.",
+    "Copy path":
+        "Yolu kopyala",
     "Export check marks (JSON)…":
         "Kontrol işaretlerini dışa aktar (JSON)…",
     "Your correct/wrong marks for this drawing, without file names, as ground truth":

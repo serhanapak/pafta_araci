@@ -1239,6 +1239,12 @@ ES = {
         "No se pudo crear la carpeta del registro de errores: {0}",
     "Error log folder: {0}":
         "Carpeta del registro de errores: {0}",
+    "Could not open error log folder":
+        "No se pudo abrir la carpeta del registro",
+    "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
+        "El gestor de archivos no abrió esta carpeta:\n{0}\n\nUse Copiar ruta para abrirla manualmente.",
+    "Copy path":
+        "Copiar ruta",
     "Export check marks (JSON)…":
         "Exportar las marcas de revisión (JSON)…",
     "Your correct/wrong marks for this drawing, without file names, as ground truth":

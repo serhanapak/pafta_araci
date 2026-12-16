@@ -6,6 +6,8 @@ name: paket
 
 on:
   push:
+    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -23,10 +25,17 @@ jobs:
             rid: win-x64
             exe: dist/SCA/SCA.exe
             reader: PaftaDwgReader.exe
+            artifact: dist/SCA
           - os: ubuntu-latest
             rid: linux-x64
             exe: dist/SCA/SCA
             reader: PaftaDwgReader
+            artifact: dist/SCA
+          - os: macos-latest
+            rid: osx-arm64
+            exe: dist/Structural CAD Analyzer.app/Contents/MacOS/SCA
+            reader: PaftaDwgReader
+            artifact: dist/SCA-macos-arm64.zip
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
@@ -52,6 +61,17 @@ jobs:
           python -m pip install -e ".[gui]" pyinstaller
       - name: Build
         run: pyinstaller --noconfirm paketleme/sca.spec
+      - name: Packaged filter worker (no Python CLI or fallback)
+        run: python paketleme/onfiltre_duman_testi.py "${{ matrix.exe }}"
+      - name: Packaged application identity (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: '"${{ matrix.exe }}" --marka-testi "$RUNNER_TEMP/identity"'
+      - name: Packaged application identity (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process "${{ matrix.exe }}" -ArgumentList '--marka-testi', "$env:RUNNER_TEMP/identity" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Packaged application identity failed' }
       - name: DWG reader is in the package
         shell: bash
         run: test -f "dist/SCA/_internal/pafta/dwg_sidecar/publish/${{ matrix.rid }}/${{ matrix.reader }}"
@@ -62,11 +82,14 @@ jobs:
           $p = Start-Process -FilePath "${{ matrix.exe }}" -ArgumentList "--duman-testi", "$env:RUNNER_TEMP" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "smoke test failed: $($p.ExitCode)" }
           if (-not (Test-Path "$env:RUNNER_TEMP/duman_cikis.dxf")) { throw "no output DXF" }
-      - name: Packaged engine smoke test (Linux)
-        if: runner.os == 'Linux'
-        run: ${{ matrix.exe }} --duman-testi "$RUNNER_TEMP"
+      - name: Packaged engine smoke test (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: '"${{ matrix.exe }}" --duman-testi "$RUNNER_TEMP"'
+      - name: Archive macOS app preserving bundle and executable permissions
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/Structural CAD Analyzer.app" dist/SCA-macos-arm64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: SCA-${{ matrix.rid }}
-          path: dist/SCA
+          path: ${{ matrix.artifact }}
           retention-days: 14

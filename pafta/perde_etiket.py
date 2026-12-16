@@ -14,6 +14,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
+from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
 from pafta.kiris_etiket import _cizgiler, _komsu_cizgiler, _metin
 
 # "PB33 (30/260)", "P12 25/400", "SW3 30x250": code, then two sizes in cm.
@@ -54,12 +55,16 @@ def _etiketler(msp):
         kalinlik, boy = min(a, b), max(a, b)
         if not (_KALINLIK_CM[0] <= kalinlik <= _KALINLIK_CM[1]) or boy < _MIN_ORAN * kalinlik:
             continue
+        # Where the tag stands and which way it runs in the plan: an MTEXT
+        # direction vector and a TEXT on a mirrored plane are read as drawn.
         try:
-            p = e.dxf.insert
-            aci = math.radians(float(e.dxf.get("rotation", 0.0) or 0.0))
+            p = metin_wcs_noktasi(e)
+            yon = metin_wcs_yonu(e)
         except Exception:  # noqa: BLE001
             continue
-        yield float(p.x), float(p.y), math.cos(aci), math.sin(aci), kalinlik, boy
+        if yon is None:
+            continue
+        yield float(p.x), float(p.y), yon[0], yon[1], kalinlik, boy
 
 
 def perde_katmani_onerisi(doc, cm_per_birim: float, haric=()) -> PerdeKatmaniOnerisi:

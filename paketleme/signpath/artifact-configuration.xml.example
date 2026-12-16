@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PREPARATION ONLY. Not uploaded or accepted by SignPath.
+     The uploaded GitHub artifact contains only SCA.exe at its root.
+     Upstream DLLs and the mixed-source/self-contained DWG reader are excluded.
+     Eligibility of the PyInstaller executable still needs Foundation approval.
+     Validate against the schema provided by the accepted SignPath account. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="SCA.exe"
+             product-name="Structural CAD Analyzer"
+             product-version="${version}"
+             file-version="${version}"
+             original-filename="SCA.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

@@ -374,7 +374,9 @@ class DrawingLoadWorker(QThread):
                 from pafta.dwg_okuyucu import acadsharp_belge_hazirla
                 # The converter already parsed its output for validation;
                 # reuse that document instead of parsing the file again.
-                reader_owner, read_path, reader_summary, doc = acadsharp_belge_hazirla(snapshot_path)
+                reader_owner, read_path, reader_summary, doc = acadsharp_belge_hazirla(
+                    snapshot_path, cancel_event=self._cancel_requested
+                )
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
                     reader_owner.cleanup()
@@ -384,7 +386,8 @@ class DrawingLoadWorker(QThread):
                 from pafta.dxf_onfiltre import dxf_oku_ayiklayarak
                 # Unreachable block definitions are skipped (often >90 % of a
                 # sheet's size); drawn content is unchanged.
-                doc, _prefilter = dxf_oku_ayiklayarak(read_path, snapshot_owner.name)
+                doc, _prefilter = dxf_oku_ayiklayarak(
+                    read_path, snapshot_owner.name, iptal_kontrol=self._cancel_requested.is_set)
             if self._cancel_requested.is_set():
                 if reader_owner is not None:
                     reader_owner.cleanup()
@@ -405,6 +408,11 @@ class DrawingLoadWorker(QThread):
             # state: deferred to the scene build, the collector's first full
             # scan of the new objects froze the window for another ~1 s.
             gc.collect()
+            if self._cancel_requested.is_set():
+                if reader_owner is not None:
+                    reader_owner.cleanup()
+                snapshot_owner.cleanup()
+                return
             bundle = _TemporaryOwnerBundle(snapshot_owner, reader_owner)
             self._reader_owner = bundle
             memory_after = donanim.surec_bellegi()
@@ -417,6 +425,8 @@ class DrawingLoadWorker(QThread):
                 reader_owner.cleanup()
             if snapshot_owner is not None:
                 snapshot_owner.cleanup()
+            if self._cancel_requested.is_set():
+                return
             self.failed.emit(_load_error_text(exc))
 
     def release_output(self):

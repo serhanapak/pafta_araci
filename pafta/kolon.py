@@ -114,7 +114,7 @@ def _komsular(izgara, pt, boyut):
                 yield item
 
 
-def _dikdortgen_line_donguleri(msp, katmanlar):
+def _dikdortgen_line_donguleri(msp, katmanlar, iptal_kontrol=None):
     """Return simple four-LINE rectangular cycles in source endpoint topology.
 
     Topology is formed from identical WCS endpoints rather than a proximity
@@ -124,7 +124,10 @@ def _dikdortgen_line_donguleri(msp, katmanlar):
     """
     lines = []
     endpoint_edges = {}
-    for entity in katmandakiler(msp, "LINE", katmanlar):
+    from pafta.hata import AnalizIptalEdildi
+    for entity_index, entity in enumerate(katmandakiler(msp, "LINE", katmanlar)):
+        if entity_index % 128 == 0 and iptal_kontrol is not None and iptal_kontrol():
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
         handle = str(entity.dxf.get("handle", ""))
         try:
             start = tuple(float(v) for v in entity.dxf.start)
@@ -160,6 +163,8 @@ def _dikdortgen_line_donguleri(msp, katmanlar):
     visited = set()
     components = []
     for initial in range(len(lines)):
+        if initial % 128 == 0 and iptal_kontrol is not None and iptal_kontrol():
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
         if initial in visited:
             continue
         stack = [initial]
@@ -182,6 +187,8 @@ def _dikdortgen_line_donguleri(msp, katmanlar):
         })
         for start_node in component_nodes:
             def walk(node, path_nodes, path_edges):
+                if iptal_kontrol is not None and iptal_kontrol():
+                    raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
                 if len(path_edges) == 4:
                     if node != start_node or len(set(path_nodes[:-1])) != 4:
                         return
@@ -514,7 +521,13 @@ def _plan_kolon_kanitlari(block, katmanlar):
     return (bulunan, katman_bulunan) if bulunan else None
 
 
-def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> KolonAnalizSonucu:
+def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None,
+                   iptal_kontrol=None) -> KolonAnalizSonucu:
+    from pafta.hata import AnalizIptalEdildi
+    def check_cancel():
+        if iptal_kontrol is not None and iptal_kontrol():
+            raise AnalizIptalEdildi(_m("Analiz kullanıcı tarafından iptal edildi"))
+
     sonuc = KolonAnalizSonucu()
     tol_uc = ayar.tol_uc
     tol_cakisma = tol_uc * 0.2
@@ -542,7 +555,9 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
     birim_matrisi = Matrix44()
 
     # --- 1. LWPOLYLINE Kolonlar ---
-    for pl in katmandakiler(msp, "LWPOLYLINE", katmanlar):
+    for entity_index, pl in enumerate(katmandakiler(msp, "LWPOLYLINE", katmanlar)):
+        if entity_index % 64 == 0:
+            check_cancel()
         handle = pl.dxf.handle if hasattr(pl.dxf, "handle") else ""
         pts = kose_listesi_wcs(pl)
 
@@ -667,7 +682,9 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         sonuc.kisa_kenarlar.append(kb.kisa_kenar)
 
     # --- 2. CIRCLE (Dairesel) Kolonlar ---
-    for c in katmandakiler(msp, "CIRCLE", katmanlar):
+    for entity_index, c in enumerate(katmandakiler(msp, "CIRCLE", katmanlar)):
+        if entity_index % 64 == 0:
+            check_cancel()
         handle = c.dxf.handle if hasattr(c.dxf, "handle") else ""
         r = float(c.dxf.radius)
         try:
@@ -770,7 +787,10 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         sonuc.kisa_kenarlar.append(cap)
 
     # --- 2b. Four-source-LINE rectangular column outlines ---
-    for points, sides, area, source_handles, source_entities in _dikdortgen_line_donguleri(msp, katmanlar):
+    for points, sides, area, source_handles, source_entities in _dikdortgen_line_donguleri(
+        msp, katmanlar, iptal_kontrol=iptal_kontrol
+    ):
+        check_cancel()
         xs = [point[0] for point in points]
         ys = [point[1] for point in points]
         center = (sum(xs) / 4.0, sum(ys) / 4.0)
@@ -869,7 +889,9 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         sonuc.merkezler.append(center)
         sonuc.kisa_kenarlar.append(short)
 
-    for hatch in katmandakiler(msp, "HATCH", katmanlar):
+    for entity_index, hatch in enumerate(katmandakiler(msp, "HATCH", katmanlar)):
+        if entity_index % 64 == 0:
+            check_cancel()
         outline = _hatch_kolon_olculeri(hatch, birim_matrisi)
         if outline is None:
             sonuc.bulgular.append(Bulgu(
@@ -882,7 +904,9 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
         elevation = float(hatch.ocs().to_wcs((0, 0, hatch.dxf.elevation.z)).z)
         add_modelspace_rectangle(hatch, points, sides, elevation, "HATCH")
 
-    for polyline in katmandakiler(msp, "POLYLINE", katmanlar):
+    for entity_index, polyline in enumerate(katmandakiler(msp, "POLYLINE", katmanlar)):
+        if entity_index % 64 == 0:
+            check_cancel()
         outline = _eski_poliline_kolon_geometrisi(polyline)
         if outline is None:
             sonuc.bulgular.append(Bulgu(
@@ -919,12 +943,16 @@ def kolonlari_isle(doc, msp, katmanlar, ayar, duzelt=True, kaynak_doc=None) -> K
 
     plan_kanitlari = {}
     genel_katmanlar = set()
-    for referans in msp.query("INSERT"):
+    for entity_index, referans in enumerate(msp.query("INSERT")):
+        if entity_index % 32 == 0:
+            check_cancel()
         kanit = _plan_kolon_kanitlari(doc.blocks.get(referans.dxf.name), secili_katmanlar)
         if kanit:
             plan_kanitlari[referans.dxf.name] = kanit[0]
             genel_katmanlar.update(kanit[1])
-    for ins in msp.query("INSERT"):
+    for entity_index, ins in enumerate(msp.query("INSERT")):
+        if entity_index % 32 == 0:
+            check_cancel()
         blk = doc.blocks.get(ins.dxf.name)
         nested_geometry = None
         for child in blk or ():

@@ -1327,7 +1327,8 @@ class KatPaftasi:
             # Unreachable block definitions are not parsed (pafta.dxf_onfiltre);
             # drawn content and layer detection are unchanged.
             with tempfile.TemporaryDirectory(prefix="sca-onfiltre-") as gecici:
-                ham_doc, self.onfiltre_ozeti = dxf_oku_ayiklayarak(okuma_yolu, gecici)
+                ham_doc, self.onfiltre_ozeti = dxf_oku_ayiklayarak(
+                    okuma_yolu, gecici, iptal_kontrol=self.iptal_kontrol)
         if getattr(ham_doc, "dxfversion", "AC1015") < "AC1015" or not getattr(ham_doc.layers._head.dxf, "handle", None):
             yeni_doc = ezdxf.new("AC1015")
             yeni_doc.header["$INSUNITS"] = ham_doc.header.get("$INSUNITS", 0)
@@ -1387,7 +1388,8 @@ class KatPaftasi:
             if katmanlar is None:
                 katmanlar = self._katman_tani().katmanlar
             self.doc, self.bolge_bilgisi = bolge_belgesi_olustur(
-                self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar
+                self.doc, self.analiz_bolgesi or TUM_PAFTA, katmanlar,
+                iptal_kontrol=self.iptal_kontrol,
             )
             ek_metinler = getattr(self.doc, "_bolge_ek_metinler", ())
             if ek_metinler:
@@ -2004,6 +2006,7 @@ class KatPaftasi:
         kolon_sonuc = kolonlari_isle(
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=True,
             kaynak_doc=self.kaynak_doc,
+            iptal_kontrol=self.iptal_kontrol,
         )
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
         rapor.poly_kolon_sayisi = sum(1 for k in kolon_sonuc.kolonlar if k.tur in ("POLYLINE", "CIRCLE", "LINE_LOOP"))
@@ -2092,6 +2095,7 @@ class KatPaftasi:
             ortak_katmanlar=self.kolon_katmanlari,
             fiziksel_on_kontrol_guvenli=fiziksel_olcek_guvenli,
             fiziksel_on_kontrol_gerekcesi=rapor.fiziksel_on_kontrol_gerekcesi,
+            iptal_kontrol=self.iptal_kontrol,
         )
         # LINE observations describe possible wall boundaries, not separate
         # wall elements. Keep them in the detailed result while excluding
@@ -2216,6 +2220,7 @@ class KatPaftasi:
         kolon_sonuc = kolonlari_isle(
             self.doc, self.msp, self.kolon_katmanlari, self.ayar, duzelt=False,
             kaynak_doc=self.kaynak_doc,
+            iptal_kontrol=self.iptal_kontrol,
         )
         rapor.kolon_sayisi = len(kolon_sonuc.merkezler)
         # Region-isolated polylines carry temporary analysis handles. Resolve

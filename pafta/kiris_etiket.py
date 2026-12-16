@@ -14,6 +14,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
+from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
 from pafta.katman import _siniflandir, kesit_detay_katmani_mi
 
 # "K301 (25/50)", "KB12 25/60", "K-104 (30x60)": code, then width/depth in cm.
@@ -59,12 +60,16 @@ def _etiketler(msp):
         genislik = a  # TR convention b/h: the first number is the width ("(60/25)" is a flat beam)
         if not (_GENISLIK_CM[0] <= genislik <= _GENISLIK_CM[1]):
             continue
+        # Where the tag stands and which way it runs in the plan: an MTEXT
+        # direction vector and a TEXT on a mirrored plane are read as drawn.
         try:
-            p = e.dxf.insert
-            aci = math.radians(float(e.dxf.get("rotation", 0.0) or 0.0))
+            p = metin_wcs_noktasi(e)
+            yon = metin_wcs_yonu(e)
         except Exception:  # noqa: BLE001
             continue
-        yield float(p.x), float(p.y), math.cos(aci), math.sin(aci), genislik
+        if yon is None:
+            continue
+        yield float(p.x), float(p.y), yon[0], yon[1], genislik
 
 
 def _cizgiler(msp):

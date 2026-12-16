@@ -1,0 +1,50 @@
+name: Windows x64 v0.2.1 field-test package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+      SCA_AYAR_DOSYASI: ${{ runner.temp }}/sca-settings.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: python -m pip install -e ".[gui,dev]" pyinstaller
+      - run: python -m pytest -p no:cacheprovider -q
+      - run: dotnet publish pafta/dwg_sidecar/PaftaDwgReader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o pafta/dwg_sidecar/publish/win-x64
+      - run: dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "$env:RUNNER_TEMP/synthetic.dwg"
+      - run: python -m PyInstaller --noconfirm paketleme/sca.spec
+      - name: Verify built EXE identity, console absence and real DWG conversion
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist/SCA/SCA.exe').Path
+          $python = (Get-Command python.exe).Source
+          $result = "$env:RUNNER_TEMP/sca-evidence"
+          $p = Start-Process $exe -ArgumentList '--marka-testi', "`"$result`"" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Identity test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Identity check failed' }
+          $p = Start-Process $exe -ArgumentList '--yardimci-surec-testi', "`"$python`"", "`"$env:RUNNER_TEMP/synthetic.dwg`"", "`"$result`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Helper test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Helper check failed' }
+          Get-Content "$result/identity.json"
+          Get-Content "$result/helper-process.json"
+          & 'dist/SCA/_internal/Kisayollari-Kur.ps1'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Structural CAD Analyzer.lnk'
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($shortcut.TargetPath -ne $exe) { throw 'Start menu target incorrect' }
+          if ($shortcut.IconLocation -ne "$exe,0") { throw 'Start menu icon incorrect' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-identity-helper-evidence
+          path: ${{ runner.temp }}/sca-evidence

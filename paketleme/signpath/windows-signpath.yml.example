@@ -1,0 +1,150 @@
+# DISABLED DRAFT: this file is outside .github/workflows and ends in .example.
+# Not submitted to SignPath; acceptance and artifact scope are unresolved.
+# Before activation: review/pin all actions to verified immutable commits,
+# lock build dependencies, configure both human approval gates, and obtain
+# Foundation approval for the PyInstaller binary composition.
+name: Windows SignPath signing draft
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: sca-signpath
+  cancel-in-progress: false
+jobs:
+  build-and-sign:
+    if: >-
+      github.repository == 'serhanapak/pafta_araci' &&
+      github.ref == 'refs/heads/main' &&
+      vars.SIGNPATH_FOUNDATION_APPROVED == 'true' &&
+      vars.SIGNPATH_BUILD_REVIEW_COMPLETE == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    # Must have maintainer-configured required reviewers and main-only access.
+    # This does not replace manual approval in the SignPath signing policy.
+    environment: signpath-production
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check accepted account configuration without printing secrets
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          SIGNPATH_ARTIFACT_SLUG: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          SIGNPATH_CERTIFICATE_THUMBPRINT: ${{ vars.SIGNPATH_CERTIFICATE_THUMBPRINT }}
+        run: |
+          foreach ($key in @('SIGNPATH_API_TOKEN', 'SIGNPATH_ORGANIZATION_ID', 'SIGNPATH_PROJECT_SLUG', 'SIGNPATH_POLICY_SLUG', 'SIGNPATH_ARTIFACT_SLUG', 'SIGNPATH_CERTIFICATE_THUMBPRINT')) {
+            if (-not [Environment]::GetEnvironmentVariable($key)) { throw "Missing approved signing configuration: $key" }
+          }
+      - name: Install reviewed build dependencies
+        run: |
+          # DRAFT: replace this resolution with the reviewed Windows lock and
+          # verified hashes before setting SIGNPATH_BUILD_REVIEW_COMPLETE.
+          python -m pip install -e ".[gui,dev]" pyinstaller
+      - name: Run public synthetic and unit tests
+        run: python -m pytest -p no:cacheprovider -q
+      - name: Build bundled DWG reader (not selected for signing)
+        run: dotnet publish pafta/dwg_sidecar/PaftaDwgReader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o pafta/dwg_sidecar/publish/win-x64
+      - name: Create synthetic DWG fixture
+        run: dotnet run --project paketleme/deneme_dwg/DenemeDwg.csproj -c Release -- "$env:RUNNER_TEMP/synthetic.dwg"
+      - name: Build application
+        run: python -m PyInstaller --noconfirm paketleme/sca.spec
+      - name: Check packaged prefilter
+        run: python paketleme/onfiltre_duman_testi.py dist/SCA/SCA.exe
+      - name: Check identity, helpers and packaged DWG conversion
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist/SCA/SCA.exe').Path
+          $python = (Get-Command python.exe).Source
+          $evidence = "$env:RUNNER_TEMP/sca-evidence"
+          $p = Start-Process $exe -ArgumentList '--marka-testi', "`"$evidence`"" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Identity check timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Identity check failed' }
+          $p = Start-Process $exe -ArgumentList '--yardimci-surec-testi', "`"$python`"", "`"$env:RUNNER_TEMP/synthetic.dwg`"", "`"$evidence`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Helper check timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Helper check failed' }
+      - name: Check metadata and prepare exact unsigned input
+        id: metadata
+        shell: pwsh
+        run: |
+          $version = (python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])").Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid source version' }
+          $info = (Get-Item 'dist/SCA/SCA.exe').VersionInfo
+          if ($info.ProductName -ne 'Structural CAD Analyzer' -or $info.ProductVersion -ne $version -or $info.FileVersion -ne $version -or $info.OriginalFilename -ne 'SCA.exe') { throw 'Unexpected EXE metadata' }
+          New-Item -ItemType Directory -Force signing-input | Out-Null
+          Copy-Item 'dist/SCA/SCA.exe' 'signing-input/SCA.exe'
+          "version=$version" >> $env:GITHUB_OUTPUT
+          # Preserve evidence for every redistributed file other than SCA.exe.
+          Get-ChildItem 'dist/SCA' -Recurse -File | Where-Object { $_.FullName -ne (Resolve-Path 'dist/SCA/SCA.exe').Path } | ForEach-Object {
+            [pscustomobject]@{ path = $_.FullName; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+          } | ConvertTo-Json -Depth 3 | Set-Content "$env:RUNNER_TEMP/unchanged-files.json"
+      - name: Upload unsigned executable for verified origin
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: sca-unsigned-${{ github.sha }}
+          path: signing-input/SCA.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Request signing (requires manual SignPath approval)
+        id: signing
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+          parameters: |
+            version: ${{ toJSON(steps.metadata.outputs.version) }}
+      - name: Verify approved signature and assemble final ZIP
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ steps.metadata.outputs.version }}
+          EXPECTED_CERTIFICATE: ${{ vars.SIGNPATH_CERTIFICATE_THUMBPRINT }}
+          SIGNING_REQUEST_ID: ${{ steps.signing.outputs.signing-request-id }}
+        run: |
+          $files = @(Get-ChildItem signed -Recurse -File)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'SCA.exe') { throw 'Unexpected signed output structure' }
+          $sig = Get-AuthenticodeSignature -LiteralPath $files[0].FullName
+          if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate -or -not $sig.TimeStamperCertificate) { throw 'Signature, trust or timestamp verification failed' }
+          if ($sig.SignerCertificate.Thumbprint -ne $env:EXPECTED_CERTIFICATE) { throw 'Unapproved signing certificate' }
+          $info = $files[0].VersionInfo
+          if ($info.ProductName -ne 'Structural CAD Analyzer' -or $info.ProductVersion -ne $env:EXPECTED_VERSION -or $info.FileVersion -ne $env:EXPECTED_VERSION -or $info.OriginalFilename -ne 'SCA.exe') { throw 'Signed metadata changed' }
+          foreach ($row in (Get-Content "$env:RUNNER_TEMP/unchanged-files.json" -Raw | ConvertFrom-Json)) {
+            if ((Get-FileHash $row.path -Algorithm SHA256).Hash -ne $row.sha256) { throw 'A non-selected package file changed' }
+          }
+          Copy-Item $files[0].FullName 'dist/SCA/SCA.exe' -Force
+          Compress-Archive -Path dist/SCA -DestinationPath dist/SCA-win-x64-signed.zip
+          $hash = (Get-FileHash dist/SCA-win-x64-signed.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SCA-win-x64-signed.zip" | Set-Content -Encoding ascii dist/SCA-win-x64-signed.zip.sha256
+          [pscustomobject]@{ commit = $env:GITHUB_SHA; version = $env:EXPECTED_VERSION; request = $env:SIGNING_REQUEST_ID; signerThumbprint = $sig.SignerCertificate.Thumbprint; status = [string]$sig.Status; timestampPresent = [bool]$sig.TimeStamperCertificate; zipSha256 = $hash } | ConvertTo-Json | Set-Content dist/signing-evidence.json
+      - name: Retain verified output for maintainer review (no release publication)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sca-signed-review-${{ github.sha }}
+          path: |
+            dist/SCA-win-x64-signed.zip
+            dist/SCA-win-x64-signed.zip.sha256
+            dist/signing-evidence.json
+          if-no-files-found: error
+          retention-days: 14

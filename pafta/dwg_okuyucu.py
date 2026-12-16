@@ -10,6 +10,7 @@ import platform
 import shutil
 import subprocess
 import tempfile
+import time
 
 import ezdxf
 
@@ -63,13 +64,13 @@ def _acadsharp_command() -> list[str]:
     )
 
 
-def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600):
+def acadsharp_dxf_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=None):
     """Convert one DWG to a private temporary DXF and return its owner and report."""
-    owner, output, report, _parsed = acadsharp_belge_hazirla(kaynak, timeout)
+    owner, output, report, _parsed = acadsharp_belge_hazirla(kaynak, timeout, cancel_event)
     return owner, output, report
 
 
-def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
+def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600, cancel_event=None):
     """Like :func:`acadsharp_dxf_hazirla`, also returning the parsed document.
 
     The converted DXF is parsed once for validation; that read-only parse is
@@ -83,10 +84,15 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
     output = Path(owner.name) / "converted.dxf"
     command = [*_acadsharp_command(), "convert", str(source), str(output)]
     try:
-        process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
-                                 **pencere_secenekleri())
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        if cancel_event is None:
+            process = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
+                                     **pencere_secenekleri())
+        else:
+            process = _run_cancellable_reader(command, timeout, cancel_event)
+    except (OSError, subprocess.TimeoutExpired, DwgDonusumHatasi) as exc:
         owner.cleanup()
+        if isinstance(exc, DwgDonusumHatasi):
+            raise
         raise DwgDonusumHatasi(_mf("ACadSharp yan süreci çalıştırılamadı: {0}", exc)) from exc
 
     try:
@@ -294,3 +300,40 @@ def acadsharp_belge_hazirla(kaynak: str | Path, timeout: int = 600):
         "unused_block_prefilter": prefilter.ozet(),
     }
     return owner, output, report, parsed
+
+
+def _run_cancellable_reader(command, timeout, cancel_event):
+    """Run the reader with bounded polling so a load cancellation can stop it."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               **pencere_secenekleri())
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            if cancel_event.is_set():
+                process.terminate()
+                try:
+                    stdout, stderr = process.communicate(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    stdout, stderr = process.communicate()
+                raise DwgDonusumHatasi(_m("Analiz kullanıcı tarafından iptal edildi"))
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                process.kill()
+                stdout, stderr = process.communicate()
+                raise subprocess.TimeoutExpired(command, timeout, output=stdout, stderr=stderr)
+            try:
+                stdout, stderr = process.communicate(timeout=min(0.1, remaining))
+                break
+            except subprocess.TimeoutExpired:
+                continue
+    except BaseException:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
+        raise
+    return subprocess.CompletedProcess(
+        command, process.returncode,
+        stdout.decode("utf-8", errors="replace"),
+        stderr.decode("utf-8", errors="replace"),
+    )
