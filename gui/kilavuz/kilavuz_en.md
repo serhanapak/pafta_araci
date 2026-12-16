@@ -59,7 +59,7 @@ The results are **candidates**. Do not use them for design, quantities or code d
   - Right-click a layer for *Show only this layer* (like LAYISO in AutoCAD).
 - **Right: Properties:** details of the selected object or result.
 - **Bottom: Analysis results:** summary, element list, findings. Ctrl+F searches the results.
-- **Status bar:** pointer coordinates (raw drawing units), unit status, selected region, open file.
+- **Status bar:** pointer coordinates (raw drawing units), unit status, selected region, open file. While a drawing is read or analysed, its progress and elapsed time take the coordinates' place; during an analysis a **Cancel analysis** button appears beside them. Short messages (next step, export result) appear there too.
 - **View → Theme:** window colours *Follow the system*, *Light* or *Dark*; the choice is saved. The drawing area background is a separate choice: **View → Work area →** *Light* or *Dark*.
 - **First start:** the *Quick start* is shown once when the program first opens; afterwards it is in the *Help* menu.
 
@@ -101,7 +101,7 @@ Some Sta4CAD sheets name layers by pen number (PENC1, PENC2…). On those sheets
 
 ## 8. Analysis and results
 
-**2 · Analyze region** runs the analysis in the background. If it takes long, **Cancel analysis** (Esc) stops it at a safe point.
+**2 · Analyze region** runs the analysis in the background. If it takes long, **Cancel analysis** (button in the status bar, or Analysis → Cancel analysis) stops it at a safe point.
 
 In the results panel:
 - **Summary:** numbers of column candidates, wall-type candidates, boundary reviews, uncertain items and beams; unit and scale status.
@@ -130,6 +130,8 @@ The **reason** column of each row says which evidence the decision rests on.
 
 Choose it under **Analysis → Design code**. It applies to the next analysis.
 
+**European drawings** (also the sample plans `demo_IT.dxf`, `demo_ES.dxf` and `demo_SV.dxf`): choose **EN 1998-1** here before analysing. European beam labels (families T, V and B) and wall layer names (e.g. BETONGVAGG, Stahlbetonwand, MURO + HA) are recognised only under this profile; under the default such a drawing can show no paired beams.
+
 - **TBDY 2018 (Turkish Building Earthquake Code, 2018)**, the default. Wall definition: long side / thickness **at least 6** (7.6.1.2). A ratio of exactly 6.0 is a wall-type candidate. Column prescreen: short side 300 mm, circular column diameter 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocode 8, experimental).** Wall: lw/bw **greater than 4** (5.1.2). DCH column section prescreen 250 mm (5.5.1.2.2). Not yet validated on European sheets.
   The name *Eurocode* changes with the language; each country publishes the same standard under its national body: TS EN 1998-1 (Türkiye), DIN EN 1998-1 (Germany, "Eurocode 8"), NF EN 1998-1 (France, "Eurocode 8"), UNI EN 1998-1 (Italy, "Eurocodice 8"), UNE-EN 1998-1 (Spain, "Eurocódigo 8"), SS-EN 1998-1 (Sweden, "Eurokod 8"). National Annex (NA) values are not used by this program.
@@ -152,7 +154,7 @@ Column size prescreens are *not non-compliance findings*. The member's physical 
 | + / − | Zoom in / out |
 | Mouse wheel | Zoom at the pointer |
 | Middle-button drag | Pan |
-| Esc | Cancel the current interaction (region selection, calibration, analysis) |
+| Esc | Cancel the current interaction (region selection, calibration) |
 | Ctrl+F | Search results |
 | Double-click a row | Zoom to the member |
 | F3 / Shift+F3 | Next / previous uncertain item |

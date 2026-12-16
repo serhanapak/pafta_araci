@@ -59,7 +59,7 @@ I risultati sono **candidati**. Non usateli per il progetto, i computi o decisio
   - Il clic destro su un layer offre *Mostra solo questo layer* (come LAYISO in AutoCAD).
 - **A destra: Proprietà:** dettagli dell'oggetto o del risultato selezionato.
 - **In basso: Risultati dell'analisi:** riepilogo, elenco degli elementi, rilievi. Ctrl+F cerca nei risultati.
-- **Barra di stato:** coordinate del puntatore (unità grezze del disegno), stato dell'unità, area scelta, file aperto.
+- **Barra di stato:** coordinate del puntatore (unità grezze del disegno), stato dell'unità, area scelta, file aperto. Durante la lettura o l'analisi di un disegno, l'avanzamento e il tempo trascorso prendono il posto delle coordinate; durante un'analisi accanto compare il pulsante **Annulla l'analisi**. Vi compaiono anche i messaggi brevi (passo successivo, esito dell'esportazione).
 - **Vista → Tema:** colori della finestra *Segui il sistema*, *Chiaro* o *Scuro*; la scelta viene salvata. Lo sfondo dell'area di disegno è una scelta separata: **Vista → Area di lavoro →** *Chiaro* o *Scuro*.
 - **Primo avvio:** al primo avvio la *Guida rapida* viene mostrata una volta; in seguito si trova nel menu *Aiuto*.
 
@@ -101,7 +101,7 @@ Alcune tavole Sta4CAD danno ai layer il numero della penna (PENC1, PENC2…). Su
 
 ## 8. Analisi e risultati
 
-**2 · Analizza l'area** esegue l'analisi in background. Se dura a lungo, **Annulla l'analisi** (Esc) la ferma in un punto sicuro.
+**2 · Analizza l'area** esegue l'analisi in background. Se dura a lungo, **Annulla l'analisi** (pulsante nella barra di stato, oppure Analisi → Annulla l'analisi) la ferma in un punto sicuro.
 
 Nel pannello dei risultati:
 - **Riepilogo:** numero di pilastri candidati, tipi di parete candidati, casi al limite, elementi incerti e travi; stato di unità e scala.
@@ -130,6 +130,8 @@ La colonna **motivazione** di ogni riga indica su quali indizi si basa la decisi
 
 Si sceglie in **Analisi → Normativa di progetto**. Vale per l'analisi successiva.
 
+**Disegni europei** (anche le piante di esempio `demo_IT.dxf`, `demo_ES.dxf` e `demo_SV.dxf`): scegliere qui **EN 1998-1** prima dell'analisi. Le etichette europee delle travi (famiglie T, V e B) e i nomi dei layer delle pareti (ad es. BETONGVAGG, Stahlbetonwand, MURO + HA) sono riconosciuti solo con questo profilo; con il profilo predefinito un disegno simile può non mostrare alcuna trave accoppiata.
+
 - **TBDY 2018 (Normativa sismica turca per gli edifici, 2018)**, predefinito. Definizione di parete: lato lungo / spessore **almeno 6** (7.6.1.2). Un rapporto di esattamente 6,0 è un tipo di parete candidato. Preselezione dei pilastri: lato corto 300 mm, diametro dei pilastri circolari 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocodice 8, sperimentale).** Parete: lw/bw **maggiore di 4** (5.1.2). Preselezione della sezione dei pilastri DCH 250 mm (5.5.1.2.2). Non ancora convalidato su tavole europee.
   Il nome *Eurocodice* cambia con la lingua; ogni paese pubblica la stessa norma tramite il proprio ente nazionale: UNI EN 1998-1 (Italia, «Eurocodice 8»), DIN EN 1998-1 (Germania, «Eurocode 8»), NF EN 1998-1 (Francia, «Eurocode 8»), UNE-EN 1998-1 (Spagna, «Eurocódigo 8»), SS-EN 1998-1 (Svezia, «Eurokod 8»), TS EN 1998-1 (Turchia). I valori delle Appendici nazionali (NA) non sono usati da questo programma.
@@ -152,7 +154,7 @@ Le preselezioni delle dimensioni dei pilastri *non sono rilievi di non conformit
 | + / − | Ingrandisci / riduci |
 | Rotella | Ingrandisci sotto il puntatore |
 | Trascinamento con il tasto centrale | Sposta la vista |
-| Esc | Annulla l'interazione in corso (scelta dell'area, calibrazione, analisi) |
+| Esc | Annulla l'interazione in corso (scelta dell'area, calibrazione) |
 | Ctrl+F | Cerca nei risultati |
 | Doppio clic su una riga | Vai all'elemento |
 | F3 / Shift+F3 | Elemento incerto successivo / precedente |

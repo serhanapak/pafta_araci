@@ -235,42 +235,77 @@ def _source_contexts(handles: Any, source_records: dict[str, list[EntityRecord]]
 
 def _header_unit(code: Any) -> str:
     try:
-        return {0: "unitless", 1: "inches", 2: "feet", 3: "miles", 4: "mm",
-                5: "cm", 6: "m", 7: "km"}.get(int(code), "unsupported code")
+        return {0: _t("unitless"), 1: _t("inches"), 2: _t("feet"), 3: _t("miles"), 4: "mm",
+                5: "cm", 6: "m", 7: "km"}.get(int(code), _t("unsupported code"))
     except (TypeError, ValueError):
-        return "unset"
+        return _t("unset")
 
 
 def _format_line(value: Any) -> str:
     if not _valid_line_geometry(value):
-        return "unavailable"
+        return _t("unavailable")
     return (_tf("({0}, {1}) → ({2}, {3}) raw units", _format_number(value[0][0]), _format_number(value[0][1]), _format_number(value[1][0]), _format_number(value[1][1])))
 
 
 def _format_dimensions(value: Any) -> str:
     if not isinstance(value, (tuple, list)) or len(value) != 2:
-        return "unavailable"
+        return _t("unavailable")
     return f"{_format_number(value[0])} × {_format_number(value[1])}"
 
 
-def _format_property(value: Any) -> str:
+_EMPTY_PROPERTY = "—"
+
+
+def _format_property(value: Any, *, codes: bool = True) -> str:
+    """A property value as an engineer reads it, never a Python literal.
+
+    None and empty containers show "—" and booleans a translated Yes/No, at
+    every level. With ``codes`` a top-level value that is exactly a known
+    engine status code shows its translated name (language audit #4).
+    Nested values are never translated: their keys are raw report keys and
+    they hold drawing data (a layer named "KOLON" is a layer name, not the
+    class "Column candidate"). Unknown codes stay as they are; the raw codes
+    are in the analysis report and the CSV.
+    """
+    if value is None:
+        return _EMPTY_PROPERTY
+    if isinstance(value, bool):
+        return _t("Yes") if value else _t("No")
+    if isinstance(value, (dict, tuple, list)) and not value:
+        return _EMPTY_PROPERTY
+    if isinstance(value, str):
+        if not value.strip():
+            return _EMPTY_PROPERTY
+        if codes:
+            known = _known_code_name(value.strip())
+            if known is not None:
+                return known
+        return value
     if isinstance(value, dict):
-        return "; ".join(f"{key}: {_format_property(item)}" for key, item in value.items())
+        return "; ".join(f"{key}: {_format_property(item, codes=False)}" for key, item in value.items())
     if isinstance(value, (tuple, list)):
-        return "[" + _number_separator().join(_format_property(item) for item in value) + "]"
+        return "[" + _number_separator().join(_format_property(item, codes=False) for item in value) + "]"
     if hasattr(value, "tolist"):
         try:
-            return _format_property(value.tolist())
+            return _format_property(value.tolist(), codes=codes)
         except (ValueError, TypeError):
             pass
     if isinstance(value, float):
         return _format_number(value, 6)
     try:
         if hasattr(value, "item"):
-            return _format_property(value.item())
+            return _format_property(value.item(), codes=codes)
     except (ValueError, TypeError):
         pass
     return str(value)
+
+
+def _known_code_name(code: str) -> str | None:
+    """Translated name of a known engine code; None for anything else."""
+    friendly = _FRIENDLY_CACHE.get(arayuz_dili.DIL)
+    if friendly is None:
+        friendly = _FRIENDLY_CACHE[arayuz_dili.DIL] = _friendly_codes()
+    return friendly.get(code)
 
 
 # Unit-status words that make the unit label a warning, in every interface
@@ -386,6 +421,10 @@ def _friendly_codes():
         "OTOMATIK_GEOMETRI_BASLIK_UYUMLU": _t("Automatic geometry choice; header recognized"),
         "OTOMATIK_GEOMETRI_BASLIK_YOK": _t("Automatic geometry choice; header unavailable"),
         "DIKDORTGEN": _t("Rectangular contour"),
+        "OTOMATIK": _t("Automatic"),
+        "KOSULLU_OLCEK_HIPOTEZI": _t("Conditional scale hypothesis"),
+        "DOGRULANMAMIS_OLCEK": _t("Unverified scale"),
+        "GEOMETRI_KESIN": _t("Exact geometry"),
         "L": _t("L-shaped contour"),
         "U": _t("U-shaped contour"),
         "T": _t("T-shaped contour"),
@@ -393,8 +432,8 @@ def _friendly_codes():
 
 
 # A keyboard key as printed in the shortcut list: optional modifiers, then a
-# letter, a function key, Esc or a zoom sign. Mouse actions are not keys.
-_KEYCAP = re.compile(r"(?:(?:Ctrl|Strg|Shift|Alt|Cmd)\+)*(?:[A-Z]|F\d{1,2}|Esc|[+\-−])")
+# letter, a digit, a function key, Esc (FR Échap) or a zoom sign. Mouse actions are not keys.
+_KEYCAP = re.compile(r"(?:(?:Ctrl|Strg|Shift|Alt|Cmd)\+)*(?:[A-Z0-9]|F\d{1,2}|Esc|Échap|[+\-−])")
 
 
 def _shortcuts_html(text: str) -> str:
@@ -421,17 +460,26 @@ def _shortcuts_html(text: str) -> str:
     return '<table cellspacing="0" cellpadding="0">' + "".join(rows) + "</table>"
 
 
-def _quick_start_html(text: str, labels: tuple[str, ...]) -> str:
-    """Numbered steps and a separate note, with interface names in bold."""
+def _quick_start_html(text: str, labels: tuple[str, ...], menus: tuple[str, ...] = ()) -> str:
+    """Numbered steps and a separate note, with interface names in bold.
+
+    A menu name is bold only where it opens a menu path ("File → …"): the
+    German menu "Datei" is also the ordinary word for a file ("DWG-Datei"),
+    which must stay plain (language audit #13).
+    """
     import html as _html
 
     names = {label.rstrip("…").strip() for label in labels if label.strip()}
+    menu_names = {menu.strip() for menu in menus if menu.strip()}
 
     def emphasise(part: str) -> str:
         result = _html.escape(part)
         for name in sorted(names, key=len, reverse=True):
             escaped = _html.escape(name)
             pattern = r"(?<![\w>])" + re.escape(escaped) + r"(?![\w<])"
+            result = re.sub(pattern, lambda m: f"<b>{m.group(0)}</b>", result)
+        for name in sorted(menu_names, key=len, reverse=True):
+            pattern = r"(?<![\w>])" + re.escape(_html.escape(name)) + r"(?=\s*→)"
             result = re.sub(pattern, lambda m: f"<b>{m.group(0)}</b>", result)
         return result
 

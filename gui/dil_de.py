@@ -1019,8 +1019,6 @@ DE = {
         "Vom Benutzer gewählte Einheit; Einheit der Kopfzeile unbekannt",
     "User-supplied calibration is an explicit scale hypothesis. WCS coordinates and geometry remain raw; INSUNITS conflicts and physical-check restrictions remain active. Physical evidence is user-attested, not software-audited.":
         "Eine vom Benutzer gelieferte Kalibrierung ist eine ausdrückliche Maßstabsannahme. WCS-Koordinaten und Geometrie bleiben roh; INSUNITS-Konflikte und Einschränkungen der physischen Prüfung bleiben aktiv. Der physische Nachweis ist eine Benutzererklärung, nicht von der Software geprüft.",
-    "Value":
-        "Wert",
     "Vertical":
         "Vertikal",
     "Vertical candidate {0:03d} · {1}":
@@ -1115,8 +1113,6 @@ DE = {
         "Querschnittsangabe {0} #{1}",
     "selected region and exact source hash":
         "gewählter Bereich und exakte Quellprüfsumme",
-    "source tag {0} #{1} · detail {2}":
-        "Quellbeschriftung {0} #{1} · Detail {2}",
     "unrepresentable dimension scale proposal":
         "nicht darstellbarer Maßstabsvorschlag aus Bemaßung",
     "unverified scale hypothesis":
@@ -1264,7 +1260,7 @@ DE = {
     "You marked this result as wrong":
         "Sie haben dieses Ergebnis als falsch markiert",
     "Not checked yet: right-click, or Ctrl+1 correct / Ctrl+2 wrong":
-        "Noch nicht geprüft: Rechtsklick oder Ctrl+1 richtig / Ctrl+2 falsch",
+        "Noch nicht geprüft: Rechtsklick oder Strg+1 richtig / Strg+2 falsch",
     "Select a result row first":
         "Zuerst eine Ergebniszeile wählen",
     "This row has no source handle; it cannot be marked":
@@ -1274,11 +1270,11 @@ DE = {
     "Checked results in this drawing: {0} correct, {1} wrong":
         "Geprüfte Ergebnisse in dieser Zeichnung: {0} richtig, {1} falsch",
     "Mark as correct (Ctrl+1)":
-        "Als richtig markieren (Ctrl+1)",
+        "Als richtig markieren (Strg+1)",
     "Mark as wrong (Ctrl+2)":
-        "Als falsch markieren (Ctrl+2)",
+        "Als falsch markieren (Strg+2)",
     "Clear check mark (Ctrl+0)":
-        "Prüfmarke entfernen (Ctrl+0)",
+        "Prüfmarke entfernen (Strg+0)",
     "Mark result as correct":
         "Ergebnis als richtig markieren",
     "Mark result as wrong":
@@ -1289,8 +1285,6 @@ DE = {
         "Fehlerprotokoll-Ordner öffnen",
     "The error log folder could not be created: {0}":
         "Der Ordner für das Fehlerprotokoll konnte nicht angelegt werden: {0}",
-    "Error log folder: {0}":
-        "Ordner des Fehlerprotokolls: {0}",
     "Could not open error log folder":
         "Fehlerprotokoll-Ordner konnte nicht geöffnet werden",
     "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
@@ -1315,10 +1309,10 @@ DE = {
         "Tastatur und Maus…",
     "Keyboard and mouse":
         "Tastatur und Maus",
-    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
-        "1. Öffnen Sie eine DXF- oder DWG-Datei (Strg+O, Zuletzt geöffnet oder per Ziehen auf das Fenster). Die Quelle wird nie verändert.\n2. Enthält das Planblatt mehrere Grundrisse, wählen Sie einen in der Planliste; andernfalls mit 1 · Bereich wählen ein Rechteck um einen Grundriss ziehen. Bei einer Datei mit nur einem Grundriss kann Gesamte Zeichnung = ein Grundriss verwendet werden.\n3. Klicken Sie auf 2 · Bereich analysieren. Ist die Einheit unklar (z. B. ein 1/50-Plan in Papiermetern), bietet das Programm den aus den Stützenbeschriftungen gelesenen Maßstab an; akzeptieren Sie ihn nur, wenn er zum Schriftfeld passt.\n4. Lesen Sie zuerst die Zeile Zusammenfassung. Doppelklick auf eine Ergebniszeile zoomt dorthin; Strg+F durchsucht die Ergebnisse.\n5. Datei → Bauteilliste exportieren (CSV) liefert eine Tabelle; Analyse-DXF exportieren liefert die markierte Zeichnung.\n\nJede Klasse ist ein aus Geometrie und Beschriftungen gefundener Kandidat; vor der Verwendung prüft sie ein Ingenieur.",
+    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. A file with a single plan can use Whole drawing = one plan. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
+        "1. Öffnen Sie eine DXF- oder DWG-Datei (Strg+O, Zuletzt geöffnet oder per Ziehen auf das Fenster). Die Quelle wird nie verändert.\n2. Bei einer Datei mit nur einem Grundriss kann Gesamte Zeichnung = ein Grundriss verwendet werden. Enthält das Planblatt mehrere Grundrisse, wählen Sie einen in der Planliste; andernfalls mit 1 · Bereich wählen ein Rechteck um einen Grundriss ziehen.\n3. Klicken Sie auf 2 · Bereich analysieren. Ist die Einheit unklar (z. B. ein 1/50-Plan in Papiermetern), bietet das Programm den aus den Stützenbeschriftungen gelesenen Maßstab an; akzeptieren Sie ihn nur, wenn er zum Schriftfeld passt.\n4. Lesen Sie zuerst die Zeile Zusammenfassung. Doppelklick auf eine Ergebniszeile zoomt dorthin; Strg+F durchsucht die Ergebnisse.\n5. Datei → Bauteilliste exportieren (CSV) liefert eine Tabelle; Analyse-DXF exportieren liefert die markierte Zeichnung.\n\nJede Klasse ist ein aus Geometrie und Beschriftungen gefundener Kandidat; vor der Verwendung prüft sie ein Ingenieur.",
     "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
-        "Strg+O  Zeichnung öffnen\nF  Zeichnung einpassen\n+ / −  vergrößern / verkleinern\nMausrad  am Mauszeiger zoomen\nMittlere Maustaste ziehen  verschieben\nEsc  aktuelle Interaktion abbrechen\nStrg+F  Ergebnisse durchsuchen\nDoppelklick auf ein Ergebnis  zum Bauteil zoomen\nF3 / Shift+F3  nächster / vorheriger unklarer Eintrag\nCtrl+1 / Ctrl+2 / Ctrl+0  Ergebnis richtig / falsch markieren, Marke entfernen\nF1  Benutzerhandbuch\nStrg+Q  beenden",
+        "Strg+O  Zeichnung öffnen\nF  Zeichnung einpassen\n+ / −  vergrößern / verkleinern\nMausrad  am Mauszeiger zoomen\nMittlere Maustaste ziehen  verschieben\nEsc  aktuelle Interaktion abbrechen\nStrg+F  Ergebnisse durchsuchen\nDoppelklick auf ein Ergebnis  zum Bauteil zoomen\nF3 / Shift+F3  nächster / vorheriger unklarer Eintrag\nStrg+1 / Strg+2 / Strg+0  Ergebnis richtig / falsch markieren, Marke entfernen\nF1  Benutzerhandbuch\nStrg+Q  beenden",
     "Show only this layer":
         "Nur diesen Layer anzeigen",
     "Show only these {0} layers":
@@ -1456,8 +1450,10 @@ DE = {
         'Unsicherheitsinventar',
     'Each record needs human review; none is a verified member or a decided non-member':
         'Jeder Eintrag erfordert eine menschliche Prüfung; keiner ist ein bestätigtes Bauteil oder ein entschiedenes Nicht-Bauteil',
-    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
-        'Ein Eintrag je Quellgeometrie über alle Ergebnislisten (Berichtsschlüssel belirsiz_envanter, belirsiz_ozet)',
+    'One record per source geometry across every result list':
+        'Ein Eintrag je Quellgeometrie über alle Ergebnislisten',
+    'Report keys':
+        'Berichtsschlüssel',
     # Finding codes that reached the results table untranslated (Beta 3 language audit).
     'Axis label not matched':
         'Achsbeschriftung nicht zugeordnet',
@@ -1467,4 +1463,50 @@ DE = {
         'Gesamte Zeichnung als ein Grundriss analysiert',
     'Beam or wall: not distinguishable':
         'Balken oder Wand: nicht unterscheidbar',
+    'Yes':
+        'Ja',
+    'No':
+        'Nein',
+    'Conditional scale hypothesis':
+        'Bedingte Maßstabshypothese',
+    'Unverified scale':
+        'Ungeprüfter Maßstab',
+    'Exact geometry':
+        'Exakte Geometrie',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        'Nicht genügend freier Speicherplatz. Geben Sie Speicher frei oder wählen Sie ein anderes Laufwerk und exportieren Sie erneut.',
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        'Keine Schreibberechtigung für diesen Ordner. Wählen Sie einen eigenen Ordner, z. B. Dokumente.',
+    'The folder does not exist or is not reachable. Choose another folder.':
+        'Der Ordner existiert nicht oder ist nicht erreichbar. Wählen Sie einen anderen Ordner.',
+    'The file could not be written.':
+        'Die Datei konnte nicht geschrieben werden.',
+    'Nothing else was changed; an existing file with this name was kept.':
+        'Sonst wurde nichts geändert; eine vorhandene Datei mit diesem Namen blieb erhalten.',
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        'Wählen Sie eine .dxf- oder .dwg-Datei. Andere Formate (PDF, Bilder, Text) können nicht analysiert werden; speichern Sie den Plan zuerst in Ihrem CAD-Programm als DXF.',
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'Die Datei ist leer (0 Byte). Sie wird vielleicht noch kopiert oder heruntergeladen; warten Sie, bis sie vollständig ist, oder speichern Sie sie in Ihrem CAD-Programm erneut.',
+    'The file is empty (0 bytes).':
+        'Die Datei ist leer (0 Byte).',
+    'Unit ambiguous':
+        'Einheit unklar',
+    'Calibration invalid':
+        'Kalibrierung ungültig',
+    'unrecognized':
+        'nicht erkannt',
+    'unitless':
+        'ohne Einheit',
+    'inches':
+        'Zoll',
+    'feet':
+        'Fuß',
+    'miles':
+        'Meilen',
+    'unsupported code':
+        'nicht unterstützter Code',
+    'unset':
+        'nicht gesetzt',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        'Europäische Zeichnungen (auch die Beispielpläne demo_IT, demo_ES und demo_SV): zuerst Analyse → Bemessungsnorm → EN 1998-1 wählen; europäische Balkenbeschriftungen und Wand-Layernamen werden nur in diesem Profil erkannt.',
 }

@@ -386,14 +386,39 @@ def _collect_display(doc, cancelled=lambda: False) -> _DisplayBuild:
     return _DisplayBuild(records, per_layer_paths, texts, unsupported, layer_counts, source_counts)
 
 
-def _load_error_text(exc: BaseException) -> str:
+class _UnsupportedFileType(ValueError):
+    """The chosen file is not a .dxf or .dwg drawing."""
+
+
+class _EmptyFile(ValueError):
+    """The chosen file has no content (0 bytes)."""
+
+
+def _load_error_text(exc: BaseException, source_name: str | None = None) -> str:
     """What went wrong and what to do, in the interface language; then the detail.
 
     The technical line is kept so a bug report still names the exception.
+    The read-only working copy's temporary path is replaced by the chosen
+    file's name: "…/sca-drawing-snapshot-…/source.dxf" named a file the user
+    never chose (UX audit 2026-12-16).
     """
-    detail = f"{type(exc).__name__}: {exc}"
     text = str(exc)
+    if source_name:
+        import re
+        # The path ends at a space or a quote: "'…/source.dxf'" keeps its quotes.
+        text = re.sub(r"[^\s'\"]*sca-drawing-snapshot-[^\s/\\'\"]*[/\\]source\.(?:dxf|dwg)",
+                      lambda _m: source_name, text)
     name = type(exc).__name__
+    # Some readers name the class in the message ("DXFStructureError: missing
+    # ENDSEC tag."): the detail names it once.
+    detail = text if text.startswith(f"{name}:") else f"{name}: {text}"
+    if isinstance(exc, _UnsupportedFileType):
+        return _t("Only DXF and DWG drawings are supported") + "\n\n" + _t(
+            "Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; "
+            "save the plan as DXF in your CAD program first.")
+    if isinstance(exc, _EmptyFile):
+        return _t("The file is empty (0 bytes). It may still be copying or downloading; "
+                  "wait until it is complete, or save it again in your CAD program.")
     if isinstance(exc, FileNotFoundError):
         advice = _t("The file was not found. It may have been moved, renamed or deleted.")
     elif isinstance(exc, PermissionError):
@@ -454,7 +479,9 @@ class DrawingLoadWorker(QThread):
             reader_summary = None
             doc = None
             if suffix not in {".dwg", ".dxf"}:
-                raise ValueError(_t("Only DXF and DWG drawings are supported"))
+                raise _UnsupportedFileType(_t("Only DXF and DWG drawings are supported"))
+            if Path(self.file_path).stat().st_size == 0:
+                raise _EmptyFile(_t("The file is empty (0 bytes)."))
             snapshot_owner = tempfile.TemporaryDirectory(prefix="sca-drawing-snapshot-")
             snapshot_path = Path(snapshot_owner.name) / f"source{suffix}"
             shutil.copyfile(self.file_path, snapshot_path)
@@ -537,7 +564,7 @@ class DrawingLoadWorker(QThread):
                 snapshot_owner.cleanup()
             if self._cancel_requested.is_set():
                 return
-            self.failed.emit(_load_error_text(exc))
+            self.failed.emit(_load_error_text(exc, Path(self.file_path).name))
 
     def _devral(self):
         """Build the view of a handed-over document, then verify its source again.
@@ -568,7 +595,7 @@ class DrawingLoadWorker(QThread):
             owner.cleanup()
             if self._cancel_requested.is_set():
                 return
-            self.failed.emit(_load_error_text(exc))
+            self.failed.emit(_load_error_text(exc, Path(self.file_path).name))
             return
         if kaynak is None:
             owner.cleanup()

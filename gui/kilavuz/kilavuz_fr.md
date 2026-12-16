@@ -59,7 +59,7 @@ Les résultats sont des **candidats**. Ne les utilisez pas pour le calcul, les m
   - Un clic droit sur un calque propose *Afficher seulement ce calque* (comme LAYISO dans AutoCAD).
 - **À droite : Propriétés :** détails de l'objet ou du résultat sélectionné.
 - **En bas : Résultats de l'analyse :** résumé, liste des éléments, constats. Ctrl+F cherche dans les résultats.
-- **Barre d'état :** coordonnées du pointeur (unités brutes du dessin), état de l'unité, zone choisie, fichier ouvert.
+- **Barre d'état :** coordonnées du pointeur (unités brutes du dessin), état de l'unité, zone choisie, fichier ouvert. Pendant la lecture ou l'analyse d'un dessin, la progression et le temps écoulé remplacent les coordonnées ; pendant une analyse, le bouton **Annuler l'analyse** apparaît à côté. Les messages courts (étape suivante, résultat d'export) s'y affichent aussi.
 - **Affichage → Thème :** couleurs de la fenêtre *Suivre le système*, *Clair* ou *Sombre* ; le choix est enregistré. Le fond de la zone de dessin est un choix distinct : **Affichage → Zone de travail →** *Clair* ou *Sombre*.
 - **Premier démarrage :** le *Démarrage rapide* s'affiche une fois au premier lancement ; ensuite il se trouve dans le menu *Aide*.
 
@@ -101,7 +101,7 @@ Certaines planches Sta4CAD nomment les calques d'après le numéro de plume (PEN
 
 ## 8. Analyse et résultats
 
-**2 · Analyser la zone** lance l'analyse en arrière-plan. Si elle dure longtemps, **Annuler l'analyse** (Échap) l'arrête à un point sûr.
+**2 · Analyser la zone** lance l'analyse en arrière-plan. Si elle dure longtemps, **Annuler l'analyse** (bouton de la barre d'état, ou Analyse → Annuler l'analyse) l'arrête à un point sûr.
 
 Dans le panneau des résultats :
 - **Résumé :** nombres de poteaux candidats, de types de voile candidats, de cas limites, d'éléments incertains et de poutres ; état de l'unité et de l'échelle.
@@ -130,6 +130,8 @@ La colonne **motif** de chaque ligne indique sur quels indices repose la décisi
 
 À choisir dans **Analyse → Règlement de calcul**. Il s'applique à l'analyse suivante.
 
+**Dessins européens** (y compris les plans d'exemple `demo_IT.dxf`, `demo_ES.dxf` et `demo_SV.dxf`) : choisissez ici **EN 1998-1** avant l'analyse. Les étiquettes de poutres européennes (familles T, V et B) et les noms de calques de voiles (p. ex. BETONGVAGG, Stahlbetonwand, MURO + HA) ne sont reconnus qu'avec ce profil ; avec le profil par défaut, un tel dessin peut n'afficher aucune poutre appariée.
+
 - **TBDY 2018 (Règlement parasismique turc des bâtiments, 2018)**, par défaut. Définition du voile : grand côté / épaisseur **au moins 6** (7.6.1.2). Un rapport d'exactement 6,0 est un type de voile candidat. Présélection des poteaux : petit côté 300 mm, diamètre des poteaux circulaires 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocode 8, expérimental).** Voile : lw/bw **supérieur à 4** (5.1.2). Présélection de section des poteaux DCH 250 mm (5.5.1.2.2). Pas encore validé sur des planches européennes.
   Le nom *Eurocode* varie selon la langue ; chaque pays publie la même norme par son organisme national : NF EN 1998-1 (France, « Eurocode 8 »), DIN EN 1998-1 (Allemagne), UNI EN 1998-1 (Italie, « Eurocodice 8 »), UNE-EN 1998-1 (Espagne, « Eurocódigo 8 »), SS-EN 1998-1 (Suède, « Eurokod 8 »), TS EN 1998-1 (Turquie). Les valeurs des Annexes nationales (AN) ne sont pas utilisées par ce programme.
@@ -152,8 +154,8 @@ Les présélections des dimensions de poteaux *ne sont pas des constats de non-c
 | + / − | Zoom avant / arrière |
 | Molette | Zoomer sous le pointeur |
 | Glisser avec le bouton du milieu | Déplacer la vue |
-| Échap | Annuler l'interaction en cours (choix de zone, étalonnage, analyse) |
-| Ctrl+F | Chercher dans les résultats |
+| Échap | Annuler l'interaction en cours (choix de zone, étalonnage) |
+| Ctrl+F | Rechercher dans les résultats |
 | Double-clic sur une ligne | Zoomer sur l'élément |
 | F3 / Shift+F3 | Élément incertain suivant / précédent |
 | Ctrl+1 / Ctrl+2 / Ctrl+0 | Marquer le résultat choisi correct / faux, effacer la marque |

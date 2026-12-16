@@ -1019,8 +1019,6 @@ ES = {
         "Unidad elegida por el usuario; unidad de la cabecera desconocida",
     "User-supplied calibration is an explicit scale hypothesis. WCS coordinates and geometry remain raw; INSUNITS conflicts and physical-check restrictions remain active. Physical evidence is user-attested, not software-audited.":
         "La calibración del usuario es una hipótesis de escala explícita. Las coordenadas SCU y la geometría siguen brutas; los conflictos INSUNITS y las restricciones de control físico siguen activos. La prueba física la declara el usuario, el programa no la audita.",
-    "Value":
-        "Valor",
     "Vertical":
         "Vertical",
     "Vertical candidate {0:03d} · {1}":
@@ -1115,8 +1113,6 @@ ES = {
         "nota de sección {0} n.º {1}",
     "selected region and exact source hash":
         "zona elegida y hash de origen exacto",
-    "source tag {0} #{1} · detail {2}":
-        "etiqueta de origen {0} n.º {1} · detalle {2}",
     "unrepresentable dimension scale proposal":
         "propuesta de escala de cota no representable",
     "unverified scale hypothesis":
@@ -1289,8 +1285,6 @@ ES = {
         "Abrir la carpeta del registro de errores",
     "The error log folder could not be created: {0}":
         "No se pudo crear la carpeta del registro de errores: {0}",
-    "Error log folder: {0}":
-        "Carpeta del registro de errores: {0}",
     "Could not open error log folder":
         "No se pudo abrir la carpeta del registro",
     "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
@@ -1315,8 +1309,8 @@ ES = {
         "Teclado y ratón…",
     "Keyboard and mouse":
         "Teclado y ratón",
-    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
-        "1. Abra un DXF o DWG (Ctrl+O, Archivos recientes, o arrástrelo a la ventana). El origen nunca se modifica.\n2. Si el plano tiene varias plantas, elija una en la lista Planta; si no, use 1 · Elegir zona y trace un rectángulo alrededor de una planta. Un archivo con una sola planta puede usar Todo el dibujo = una planta.\n3. Pulse 2 · Analizar zona. Si la unidad no está clara (p. ej. un plano 1/50 dibujado en metros de papel), el programa propone la escala leída en las etiquetas de pilares; acéptela solo si coincide con el cajetín.\n4. Lea primero la fila Resumen. Doble clic en una fila de resultado para acercarse; Ctrl+F busca en los resultados.\n5. Archivo → Exportar lista de elementos (CSV) da una hoja de cálculo; Exportar DXF de análisis da el dibujo marcado.\n\nCada clase es un candidato hallado a partir de la geometría y las etiquetas; un ingeniero lo comprueba antes de usarlo.",
+    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. A file with a single plan can use Whole drawing = one plan. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
+        "1. Abra un DXF o DWG (Ctrl+O, Archivos recientes, o arrástrelo a la ventana). El origen nunca se modifica.\n2. Un archivo con una sola planta puede usar Todo el dibujo = una planta. Si el plano tiene varias plantas, elija una en la lista Planta; si no, use 1 · Elegir zona y trace un rectángulo alrededor de una planta.\n3. Pulse 2 · Analizar zona. Si la unidad no está clara (p. ej. un plano 1/50 dibujado en metros de papel), el programa propone la escala leída en las etiquetas de pilares; acéptela solo si coincide con el cajetín.\n4. Lea primero la fila Resumen. Doble clic en una fila de resultado para acercarse; Ctrl+F busca en los resultados.\n5. Archivo → Exportar lista de elementos (CSV) da una hoja de cálculo; Exportar DXF de análisis da el dibujo marcado.\n\nCada clase es un candidato hallado a partir de la geometría y las etiquetas; un ingeniero lo comprueba antes de usarlo.",
     "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
         "Ctrl+O  abrir dibujo\nF  ajustar el dibujo\n+ / −  zoom\nRueda del ratón  zoom en el puntero\nArrastrar con el botón central  desplazar\nEsc  cancelar la interacción en curso\nCtrl+F  buscar en los resultados\nDoble clic en un resultado  acercarse al elemento\nF3 / Shift+F3  elemento incierto siguiente / anterior\nCtrl+1 / Ctrl+2 / Ctrl+0  marcar el resultado correcto / erróneo, quitar la marca\nF1  guía de uso\nCtrl+Q  salir",
     "Show only this layer":
@@ -1456,8 +1450,10 @@ ES = {
         'Inventario de incertidumbres',
     'Each record needs human review; none is a verified member or a decided non-member':
         'Cada registro requiere revisión humana; ninguno es un elemento verificado ni un no-elemento decidido',
-    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
-        'Un registro por geometría de origen en todas las listas de resultados (claves del informe belirsiz_envanter, belirsiz_ozet)',
+    'One record per source geometry across every result list':
+        'Un registro por geometría de origen en todas las listas de resultados',
+    'Report keys':
+        'Claves del informe',
     # Finding codes that reached the results table untranslated (Beta 3 language audit).
     'Axis label not matched':
         'Etiqueta de eje no emparejada',
@@ -1467,4 +1463,50 @@ ES = {
         'Todo el dibujo analizado como una planta',
     'Beam or wall: not distinguishable':
         'Viga o muro: no distinguible',
+    'Yes':
+        'Sí',
+    'No':
+        'No',
+    'Conditional scale hypothesis':
+        'Hipótesis de escala condicional',
+    'Unverified scale':
+        'Escala sin verificar',
+    'Exact geometry':
+        'Geometría exacta',
+    'Not enough free disk space. Free some space or choose another drive, then export again.':
+        'No hay suficiente espacio libre en el disco. Libere espacio o elija otra unidad y vuelva a exportar.',
+    'No permission to write in this folder. Choose a folder you own, e.g. Documents.':
+        'Sin permiso de escritura en esta carpeta. Elija una carpeta propia, p. ej. Documentos.',
+    'The folder does not exist or is not reachable. Choose another folder.':
+        'La carpeta no existe o no es accesible. Elija otra carpeta.',
+    'The file could not be written.':
+        'No se pudo escribir el archivo.',
+    'Nothing else was changed; an existing file with this name was kept.':
+        'No se modificó nada más; se conservó el archivo existente con este nombre.',
+    'Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; save the plan as DXF in your CAD program first.':
+        'Elija un archivo .dxf o .dwg. Otros formatos (PDF, imágenes, texto) no se pueden analizar; guarde primero el plano como DXF en su programa CAD.',
+    'The file is empty (0 bytes). It may still be copying or downloading; wait until it is complete, or save it again in your CAD program.':
+        'El archivo está vacío (0 bytes). Puede que aún se esté copiando o descargando; espere a que termine, o guárdelo de nuevo en su programa CAD.',
+    'The file is empty (0 bytes).':
+        'El archivo está vacío (0 bytes).',
+    'Unit ambiguous':
+        'Unidad ambigua',
+    'Calibration invalid':
+        'Calibración no válida',
+    'unrecognized':
+        'no reconocido',
+    'unitless':
+        'sin unidad',
+    'inches':
+        'pulgadas',
+    'feet':
+        'pies',
+    'miles':
+        'millas',
+    'unsupported code':
+        'código no admitido',
+    'unset':
+        'no definido',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        'Dibujos europeos (también los planos de ejemplo demo_IT, demo_ES y demo_SV): antes del análisis elija Análisis → Norma de cálculo → EN 1998-1; las etiquetas europeas de vigas y los nombres de capa de muros solo se reconocen con este perfil.',
 }

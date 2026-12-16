@@ -79,6 +79,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QToolBar,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
 )
@@ -292,6 +293,83 @@ class LayerTree(QTreeWidget):
         super().mousePressEvent(event)
 
 
+class _KisaltilanEtiket(QLabel):
+    """Status-bar label that ends in "…" when it does not fit.
+
+    The unit text was cut mid-word at 1280 px and, in a small window, painted
+    over the region label (language audit #6/#7). ``text()`` keeps the full
+    text (callers, tests); only the painted text is shortened. The label never
+    shrinks below its first ``min_chars`` characters, so the unit ("UNIT: cm")
+    stays readable. With ``auto_tooltip`` an elided label shows the full text
+    as its tooltip; the unit label sets its own tooltip. ``hint_chars`` caps
+    the preferred width (characters), so a long text does not push its
+    neighbours; the label still takes free space given to it by stretch.
+    """
+
+    def __init__(self, text: str = "", parent=None, *, min_chars: int = 12, auto_tooltip: bool = True,
+                 hint_chars: int | None = None):
+        super().__init__(parent)
+        self._tam = ""
+        self._min_chars = min_chars
+        self._hint_chars = hint_chars
+        self._auto_tooltip = auto_tooltip
+        self._elide = Qt.TextElideMode.ElideRight
+        # Keep status-bar text off the window frame (left X, right file name).
+        self.setContentsMargins(8, 0, 8, 0)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt name
+        self._tam = str(text)
+        self._kisalt()
+
+    def set_elide_mode(self, mode: Qt.TextElideMode) -> None:
+        if mode != self._elide:
+            self._elide = mode
+            self._kisalt()
+
+    def text(self) -> str:  # noqa: N802 - Qt name
+        return self._tam
+
+    def _pay(self) -> int:
+        margins = self.contentsMargins()
+        return margins.left() + margins.right() + 8      # 8: style padding of the warning colour
+
+    def _kisalt(self) -> None:
+        width = self.width() - self._pay()
+        metrics = self.fontMetrics()
+        shown = self._tam
+        if width > 0 and metrics.horizontalAdvance(self._tam) > width:
+            shown = metrics.elidedText(self._tam, self._elide, width)
+        if QLabel.text(self) != shown:
+            QLabel.setText(self, shown)
+        if self._auto_tooltip:
+            self.setToolTip(self._tam if shown != self._tam else "")
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        text = self._tam
+        if self._hint_chars is not None and len(text) > self._hint_chars:
+            text = text[:self._hint_chars] + "…"
+        hint.setWidth(self.fontMetrics().horizontalAdvance(text) + self._pay())
+        return hint
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        metrics = self.fontMetrics()
+        head = self._tam if len(self._tam) <= self._min_chars else self._tam[:self._min_chars] + "…"
+        hint.setWidth(metrics.horizontalAdvance(head) + self._pay())
+        return hint
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._kisalt()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._kisalt()
+
+
 def _unit_stop_explanation(result):
     """Plain explanation of an automatic unit stop: ((result, status, source, details), properties).
 
@@ -332,7 +410,7 @@ def _unit_stop_explanation(result):
         _t("Verified samples"): int(result.adet or 0),
         _t("Stop code"): code or "—",
     }
-    return (summary, code or "UNIT AMBIGUOUS", "", f"{reason} {actions}"), properties
+    return (summary, code or _t("Unit ambiguous"), "", f"{reason} {actions}"), properties
 
 
 class AnalysisWorker(QThread):
@@ -469,6 +547,58 @@ class AnalysisWorker(QThread):
             self._temp_owner.cleanup()
             self._temp_owner = None
             self.output_dxf_path = None
+
+
+def _without_class_name(message: str) -> str:
+    """An expected stop's engine message without its Python class prefix.
+
+    The worker reports "BirimBelirsizHatasi: <text>"; the class decides the
+    branch in _analysis_failed, but the user reads only the text (audit #15).
+    """
+    match = re.match(r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Hatasi|Exception): ", message)
+    return message[match.end():] if match else message
+
+
+def _label_in_sentence(label: str) -> str:
+    """A control label placed inside a translated sentence.
+
+    Only English puts it mid-sentence in lower case ("used by the columns
+    analysis"). German nouns keep their capital ("Stützen-Analyse"), Turkish
+    starts the sentence with it ("Kolonlar analizinde"), and French, Italian,
+    Spanish and Swedish quote the label as shown (language audit #14).
+    """
+    return label.lower() if arayuz_dili.DIL == "en" else label
+
+
+def _write_error_text(exc: OSError, target: Path | None = None) -> str:
+    """Why an output file could not be written, in the interface language.
+
+    The reason comes first (disk full, no permission, folder missing), then
+    the system detail with the home folder shown as ``~`` and without the
+    Python class name, so a screenshot of the box can be shared without the
+    user name (UX audit 2026-12-16). An export writes a hidden
+    ``.<name>.<random>.tmp`` beside ``target`` first; an error on that file
+    names ``target``, the file the user chose. Any other path is kept.
+    """
+    import errno as _errno
+    code = getattr(exc, "errno", None)
+    if code == _errno.ENOSPC or code == getattr(_errno, "EDQUOT", -1):
+        reason = _t("Not enough free disk space. Free some space or choose another drive, then export again.")
+    elif isinstance(exc, PermissionError) or code in (_errno.EACCES, _errno.EPERM, _errno.EROFS):
+        reason = _t("No permission to write in this folder. Choose a folder you own, e.g. Documents.")
+    elif isinstance(exc, FileNotFoundError) or code == _errno.ENOENT:
+        reason = _t("The folder does not exist or is not reachable. Choose another folder.")
+    else:
+        reason = _t("The file could not be written.")
+    detail = hata_gunlugu.ev_gizle(getattr(exc, "strerror", None) or str(exc))
+    name = getattr(exc, "filename", None)
+    if name and target is not None:
+        failing = Path(str(name))
+        if failing.parent == target.parent and failing.name.startswith(f".{target.name}."):
+            name = target
+    if name:
+        detail = f"{detail}: {hata_gunlugu.ev_gizle(str(name))}"
+    return f"{reason}\n\n{_t('Technical detail:')} {detail}\n\n{_t('Nothing else was changed; an existing file with this name was kept.')}"
 
 
 def _plain_summary(report) -> tuple[str, str, str, str]:
@@ -627,6 +757,7 @@ class MainWindow(QMainWindow):
         self.view.calibration_hover_callback = self._calibration_snap_hover
         self.scene.selectionChanged.connect(self._analysis_graphic_selected)
         self._busy_text = ""
+        self._busy_message = ""          # the progress message last shown by the clock
         self._busy_stage = ""
         self._busy_started = 0.0
         self._busy_cancel_requested = False
@@ -689,7 +820,7 @@ class MainWindow(QMainWindow):
             selector.setMaximumHeight(25)
             selector.addItem(_t("Automatic"), None)
             selector.setToolTip(
-                _tf("Select the source layer used by the {0} analysis. This is independent of source-layer visibility.", label.lower())
+                _tf("Select the source layer used by the {0} analysis. This is independent of source-layer visibility.", _label_in_sentence(label))
             )
             self.analysis_layer_form.addRow(label, selector)
             self._analysis_layer_selectors[role] = selector
@@ -771,7 +902,7 @@ class MainWindow(QMainWindow):
                            ("low_evidence_axes", _t("Low-evidence references")),
                            ("uncertain", _t("Uncertain"))):
             checkbox = QCheckBox(label)
-            checkbox.setToolTip(_tf("Show or hide {0} analysis overlays; source drawing layers are controlled separately", label.lower()))
+            checkbox.setToolTip(_tf("Show or hide {0} analysis overlays; source drawing layers are controlled separately", _label_in_sentence(label)))
             checkbox.setChecked(key != "low_evidence_axes")
             checkbox.toggled.connect(lambda visible, category=key: self._set_analysis_category_visible(category, visible))
             controls.addWidget(checkbox)
@@ -955,6 +1086,10 @@ class MainWindow(QMainWindow):
         )
         self.reset_calibration_action.setEnabled(False)
         self.reset_calibration_action.triggered.connect(self._clear_active_calibration)
+        # Nothing to select, analyse or calibrate before a drawing is open
+        # (language audit #22); _drawing_loaded enables them.
+        for action in self._drawing_actions():
+            action.setEnabled(False)
         analysis_menu.addAction(self.reset_calibration_action)
         analysis_menu.addSeparator()
         code_menu = analysis_menu.addMenu(_t("Design code"))
@@ -1009,7 +1144,8 @@ class MainWindow(QMainWindow):
         self._themed_icons = [(open_action, "open"), (fit_action, "fit"), (zoom_in, "zoom_in"),
                               (zoom_out, "zoom_out"), (background_action, "background"),
                               (self.select_region_action, "region"), (self.analyze_action, "analyze"),
-                              (self.calibrate_action, "scale"), (self.analyze_whole_action, "fit")]
+                              (self.calibrate_action, "scale"), (self.analyze_whole_action, "fit"),
+                              (self.export_result_action, "export")]
         self._apply_themed_icons()
         for action, tip in ((open_action, _t("Open DXF (Ctrl+O)")), (fit_action, _t("Fit drawing (F)")),
                             (zoom_in, _t("Zoom in (+)")), (zoom_out, _t("Zoom out (−)")),
@@ -1017,6 +1153,10 @@ class MainWindow(QMainWindow):
             action.setToolTip(tip)
             action.setStatusTip(tip)
         toolbar.addAction(open_action)
+        # One click from a result to the marked drawing (was File → Export…);
+        # disabled until an analysis result exists.
+        self.export_result_action.setToolTip(_t("Export analysis DXF…"))
+        toolbar.addAction(self.export_result_action)
         toolbar.addAction(fit_action)
         toolbar.addAction(zoom_in)
         toolbar.addAction(zoom_out)
@@ -1201,22 +1341,54 @@ class MainWindow(QMainWindow):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
         self.doc_label = self._label(_t("No drawing"))
         self.region_label = self._label(_t("Region: not selected"))
-        self.unit_status_statusbar = self._label(_t("UNIT: not analyzed"))
-        self.unit_status_statusbar.setMinimumWidth(260)
+        # The whole unit text is in the results panel; here its first words.
+        self.unit_status_statusbar = _KisaltilanEtiket(_t("UNIT: not analyzed"), min_chars=16,
+                                                       auto_tooltip=False, hint_chars=48)
         self.unit_status_statusbar.setToolTip(_t("Unit selection and DXF header conflict remain visible here"))
-        self.statusBar().addPermanentWidget(self.coords_label, 1)
-        self.statusBar().addPermanentWidget(self.unit_status_statusbar, 1)
-        self.statusBar().addPermanentWidget(self.region_label)
-        self.statusBar().addPermanentWidget(self.doc_label)
+        # A temporary message (progress of a read or an analysis, a hint, an
+        # export result) is shown in this label, in the coordinates' place.
+        # Qt paints a message itself only left of the first permanent widget;
+        # the coordinates were that widget, with stretch, so the message area
+        # was 0 px wide and no message was ever visible (UX audit 2026-12-16).
+        # A long message ends in "…" and shows the whole text on hover.
+        # Preferred width: a whole progress line ("… · beams · 12 s"); when
+        # the bar is short of space every label gives up the same amount.
+        self.message_label = _KisaltilanEtiket(min_chars=12, hint_chars=64)
+        self.message_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.message_label.hide()
+        # Shown only while an analysis runs, next to its progress message;
+        # before, cancelling was reachable only through the Analysis menu.
+        self.cancel_analysis_button = QToolButton()
+        self.cancel_analysis_button.setDefaultAction(self.cancel_analysis_action)
+        self.cancel_analysis_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.cancel_analysis_button.hide()
+        bar = self.statusBar()
+        bar.addPermanentWidget(self.message_label, 1)
+        bar.addPermanentWidget(self.coords_label, 1)
+        bar.addPermanentWidget(self.cancel_analysis_button)
+        # No stretch: the unit box fits its text (whole text on hover) and the
+        # free width goes to the message, or to the coordinates.
+        bar.addPermanentWidget(self.unit_status_statusbar)
+        bar.addPermanentWidget(self.region_label)
+        bar.addPermanentWidget(self.doc_label)
+        bar.messageChanged.connect(self._show_status_message)
+
+    def _show_status_message(self, text: str) -> None:
+        """While a temporary message is shown it takes the coordinates' place."""
+        # A progress line ends in its clock ("… · beams · 12 s"): its middle
+        # gives way, so a long read or analysis never looks frozen in a narrow
+        # bar. Any other message ends in "…".
+        progress = bool(text) and text == getattr(self, "_busy_message", "")
+        self.message_label.set_elide_mode(
+            Qt.TextElideMode.ElideMiddle if progress else Qt.TextElideMode.ElideRight)
+        self.message_label.setText(text)
+        self.message_label.setVisible(bool(text))
+        self.coords_label.setVisible(not text)
 
     @staticmethod
     def _label(text: str):
-        from PySide6.QtWidgets import QLabel
-
-        label = QLabel(text)
-        # Keep status-bar text off the window frame (left X, right file name).
-        label.setContentsMargins(8, 0, 8, 0)
-        return label
+        # Elided, never painted over its neighbour in a small window.
+        return _KisaltilanEtiket(text)
 
     _RECENT_KEY = "arayuz/son_dosyalar"
     _RECENT_LIMIT = 8
@@ -1429,7 +1601,7 @@ class MainWindow(QMainWindow):
         self.view.set_calibration_pick_slot(slot)
         self.view.setFocus(Qt.FocusReason.OtherFocusReason)
         self.statusBar().showMessage(
-            _tf("Pick point {0}; endpoint/midpoint snaps are active. ESC cancels.", 'A' if slot == 0 else 'B'), 0
+            _tf("Pick point {0}; endpoint/midpoint snaps are active. ESC cancels.", 'A' if slot == 0 else 'B'), 30000
         )
 
     def _calibration_pick_cancelled(self):
@@ -1673,7 +1845,9 @@ class MainWindow(QMainWindow):
         self._analysis_finished()
 
     def _drawing_load_failed(self, message: str):
-        _message_box(QMessageBox.Icon.Critical, self, _t("CAD drawing could not be opened"), message)
+        # Home folder as "~": the box is often photographed for a bug report.
+        _message_box(QMessageBox.Icon.Critical, self, _t("CAD drawing could not be opened"),
+                     hata_gunlugu.ev_gizle(message))
         self.statusBar().showMessage(_t("CAD load failed"), 8000)
 
     def _drawing_load_finished(self):
@@ -1739,6 +1913,10 @@ class MainWindow(QMainWindow):
         self.analyze_whole_action.setEnabled(False)
         donanim.bellegi_birak()
 
+    def _drawing_actions(self):
+        return (self.select_region_action, self.analyze_action, self.analyze_whole_action,
+                self.calibrate_action)
+
     def _deferred_close_if_ready(self):
         if not self._close_pending:
             return
@@ -1796,6 +1974,8 @@ class MainWindow(QMainWindow):
             old_reader_owner.cleanup()
         parse_done = time.perf_counter()
         self._doc_for_color = doc
+        for action in self._drawing_actions():
+            action.setEnabled(True)
         self.view.set_region_selection_mode(False)
         self.select_region_action.setChecked(False)
         self._region_bounds = None
@@ -1928,7 +2108,8 @@ class MainWindow(QMainWindow):
             next_step = _t("This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed")
         self.statusBar().showMessage(
             _tf("Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}", self._load_metrics['total_seconds'], warnings, next_step) if warnings else
-            _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step)
+            _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step),
+            30000,      # then the pointer coordinates come back in its place
         )
         # Region carried over from the previous window (language change).
         region, self._pending_region = self._pending_region, None
@@ -2058,6 +2239,9 @@ class MainWindow(QMainWindow):
             self.scene.removeItem(self._region_overlay)
             self._region_overlay = None
             self._region_bounds = None
+        if whole_plan:
+            # Also without an earlier region: the status bar must name the
+            # scope the analysis really uses (language audit #9).
             self.region_label.setText(_t("Region: whole drawing (single floor plan)"))
         if self._region_bounds is None and not whole_plan:
             self.statusBar().showMessage(
@@ -2110,6 +2294,7 @@ class MainWindow(QMainWindow):
         self._analysis_worker.finished.connect(self._analysis_worker_finished)
         self._analysis_worker.stage.connect(self._analysis_stage)
         self.cancel_analysis_action.setEnabled(True)
+        self.cancel_analysis_button.show()
         self._analysis_worker.release_memory_after = self._hardware.sinif == "DUSUK"
         # Few cores: the analysis yields to the window so it stays responsive.
         # Priority changes scheduling only, never the result.
@@ -2193,7 +2378,7 @@ class MainWindow(QMainWindow):
         if not self._sonuc_eski:
             self._sonuc_eski = True
             self._append_result_row(
-                _t("Source file"), _t("Results belong to the previous version"), "WARNING", "",
+                _t("Source file"), _t("Results belong to the previous version"), _friendly_code("UYARI"), "",
                 _tf("The file on disk changed after the analysis (analysed SHA-256 {0}…, on disk: {1}). "
                     "These results belong to the previous version of the file; exports are disabled. "
                     "Open the drawing again and run the analysis on the current file.", analysed, disk_text))
@@ -2212,6 +2397,33 @@ class MainWindow(QMainWindow):
             (digest or "")[:12] or "—"), 10000)
         return True
 
+    _EXPORT_FOLDER_KEY = "arayuz/cikti_klasoru"
+
+    def _export_start(self, default_name: str) -> str:
+        """Suggested save path: the last export folder, else the drawing's folder, else home.
+
+        Starting in the home folder made every first export a folder search.
+        Only the start of the dialog changes: the source can still never be a
+        target, and the dialog still asks before replacing an existing file.
+        """
+        candidates = []
+        try:
+            saved = str(arayuz_dili.ayarlar().value(self._EXPORT_FOLDER_KEY, "") or "")
+        except Exception:  # noqa: BLE001 - preferences are optional
+            saved = ""
+        if saved:
+            candidates.append(Path(saved))
+        if self._file_path:
+            candidates.append(Path(self._file_path).parent)
+        folder = next((c for c in candidates if c.is_dir()), Path.home())
+        return str(folder / default_name)
+
+    def _remember_export_folder(self, target: Path) -> None:
+        try:
+            arayuz_dili.ayarlar().setValue(self._EXPORT_FOLDER_KEY, str(Path(target).parent))
+        except Exception:  # noqa: BLE001 - preferences are optional
+            pass
+
     def _export_analysis_dxf(self):
         source = self._analysis_output_path
         if not source or not Path(source).is_file() or self._last_report is None or self._last_axis_report is None:
@@ -2221,7 +2433,7 @@ class MainWindow(QMainWindow):
             return
         default_name = Path(self._file_path or "analysis").with_suffix(".analysis.dxf").name
         target_text, _ = QFileDialog.getSaveFileName(
-            self, _t("Export analysis DXF"), str(Path.home() / default_name), _t("DXF drawings (*.dxf)")
+            self, _t("Export analysis DXF"), self._export_start(default_name), _t("DXF drawings (*.dxf)")
         )
         if not target_text:
             return
@@ -2240,11 +2452,13 @@ class MainWindow(QMainWindow):
                 temporary = Path(stream.name)
             shutil.copyfile(source, temporary)
             os.replace(temporary, target)
+            self._remember_export_folder(target)
             self.statusBar().showMessage(_tf("Analysis DXF exported: {0}", target), 8000)
         except OSError as exc:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc, target))
 
     def _export_element_list(self):
         if self._last_report is None:
@@ -2255,7 +2469,7 @@ class MainWindow(QMainWindow):
         from gui.tablo import eleman_listesi_yaz
         default_name = Path(self._file_path or "analysis").with_suffix(".elements.csv").name
         target_text, _ = QFileDialog.getSaveFileName(
-            self, _t("Export element list (CSV)…"), str(Path.home() / default_name), _t("CSV tables (*.csv)"))
+            self, _t("Export element list (CSV)…"), self._export_start(default_name), _t("CSV tables (*.csv)"))
         if not target_text:
             return
         target = Path(target_text).expanduser()
@@ -2266,8 +2480,10 @@ class MainWindow(QMainWindow):
         try:
             count = eleman_listesi_yaz(self._last_report, target)
         except OSError as exc:
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc, target))
             return
+        self._remember_export_folder(target)
         self.statusBar().showMessage(_tf("{0} elements written to {1}", count, target), 8000)
 
     def _export_check_marks(self) -> None:
@@ -2293,7 +2509,7 @@ class MainWindow(QMainWindow):
             records.append({"anahtar": key, "katman_kategorisi": category, "handle": handle,
                             "durum": state, "satir": rows.get(key)})
         target_text, _ = QFileDialog.getSaveFileName(
-            self, _t("Export check marks (JSON)…"), str(Path.home() / f"kontrol_{digest[:12]}.json"),
+            self, _t("Export check marks (JSON)…"), self._export_start(f"kontrol_{digest[:12]}.json"),
             _t("JSON files (*.json)"))
         if not target_text:
             return
@@ -2309,8 +2525,10 @@ class MainWindow(QMainWindow):
             atomik_yaz(target, lambda stream: stream.write(json.dumps(data, ensure_ascii=False, indent=1)),
                        encoding="utf-8")
         except OSError as exc:
-            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), f"{type(exc).__name__}: {exc}")
+            self.statusBar().showMessage(_t("Export failed"), 8000)  # not the previous export's success
+            _message_box(QMessageBox.Icon.Critical, self, _t("Export failed"), _write_error_text(exc, target))
             return
+        self._remember_export_folder(target)
         self.statusBar().showMessage(_tf("{0} check marks written to {1}", len(records), target), 8000)
 
     def _cancel_analysis(self):
@@ -2343,6 +2561,7 @@ class MainWindow(QMainWindow):
         self.analyze_action.setEnabled(True)
         self.analyze_whole_action.setEnabled(True)
         self.cancel_analysis_action.setEnabled(False)
+        self.cancel_analysis_button.hide()
         worker, self._analysis_worker = self._analysis_worker, None
         if worker is not None:
             worker.deleteLater()
@@ -2411,20 +2630,22 @@ class MainWindow(QMainWindow):
         self._last_axis_report = None
         self.results_table.setRowCount(0)
         if "BirimBelirsizHatasi" in message and "Kalibrasyon" in message:
-            self._append_result_row(_t("Calibration"), _t("Analysis stopped"), "CALIBRATION INVALID", "", message)
+            self._append_result_row(_t("Calibration"), _t("Analysis stopped"), _t("Calibration invalid"), "",
+                                    _without_class_name(message))
             self._set_unit_status(_t("UNIT: CALIBRATION INCONSISTENT — analysis stopped"), warning=True)
             self.statusBar().showMessage(_t("Analysis stopped: calibration references conflict or are insufficient"), 10000)
         elif "BirimBelirsizHatasi" in message:
             details = (_t("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
-                       "when appropriate; the resulting report will retain the conflict warning. ") + message)
-            self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), "UNIT AMBIGUOUS", "", details)
+                       "when appropriate; the resulting report will retain the conflict warning. ")
+                       + _without_class_name(message))
+            self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), _t("Unit ambiguous"), "", details)
             evidence = _unit_stop_explanation(getattr(self._analysis_worker, "unit_result", None))
             if evidence is not None:
                 cells, properties = evidence
                 self._append_result_row(_t("Unit evidence"), *cells, properties=properties)
             hint = getattr(self._analysis_worker, "sheet_type_hint", None)
             if hint and hint.get("ornek_basliklar"):
-                self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", _tf(
+                self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), _friendly_code("UYARI"), "", _tf(
                     "The sheet's own titles name sections, details or other drawings, not a floor formwork plan "
                     "(e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include "
                     "non-structural shapes such as furniture or stair outlines.", hint["ornek_basliklar"][0]))
@@ -2454,7 +2675,8 @@ class MainWindow(QMainWindow):
                 beam = getattr(self._analysis_worker, "beam_layer_suggestion", None)
                 self._offer_label_scale(suggestion, beam if beam is not None and beam.durum == "ONERI" else None)
         else:
-            self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "", message)
+            self._append_result_row(_t("Analysis error"), _t("No analysis result"), _friendly_code("HATA"), "",
+                                    hata_gunlugu.ev_gizle(message))
             self._set_unit_status(_t("Unit status unavailable — analysis failed"), warning=True)
             self.statusBar().showMessage(_t("Analysis failed; details are in the results panel"), 8000)
         self.results_dock.show()
@@ -2485,8 +2707,8 @@ class MainWindow(QMainWindow):
         self._append_result_row(_t("Summary"), *_plain_summary(report))
         sheet_type = next((b for b in report.bulgular if b.kod == "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI"), None)
         if sheet_type is not None:
-            self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", sheet_type.mesaj or "")
-        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, _friendly_code(report.geometrik_olcu_birimi)))
+            self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), _friendly_code("UYARI"), "", sheet_type.mesaj or "")
+        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or _t('unrecognized'), report.birim_geometrik_adayi or _t('unknown'), report.birim, _friendly_code(report.geometrik_olcu_birimi)))
         if report.kalibrasyon_durumu:
             unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", _friendly_code(report.kalibrasyon_durumu), report.birim, report.olcek_ham_birim_per_birim))
         unit_details += _tf("; physical prescreen: {0}", _friendly_code(report.fiziksel_on_kontrol_durumu))
@@ -2788,8 +3010,9 @@ class MainWindow(QMainWindow):
         self._append_result_row(
             _t("Uncertain inventory"), text,
             _t("Each record needs human review; none is a verified member or a decided non-member"), "",
-            _t("One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)"),
-            properties=properties)
+            _t("One record per source geometry across every result list"),
+            # The JSON report keys are technical data: Properties, not the sentence (audit #17).
+            properties={**properties, _t("Report keys"): "belirsiz_envanter, belirsiz_ozet"})
 
     @staticmethod
     def _overlap_count_note(report):
@@ -3096,6 +3319,19 @@ class MainWindow(QMainWindow):
         if row >= 0:
             self._result_row_selected(row, self.results_table.currentColumn())
 
+    @staticmethod
+    def _verbatim_property_keys() -> set[str]:
+        """Properties shown exactly as stored: drawing data and the technical codes.
+
+        Layer names, label texts and grid labels come from the drawing ("KOLON",
+        "T"); the "Technical …" rows exist to show the raw engine code next to
+        the translated text in the table.
+        """
+        return {_t("Layer"), _t("Source label layer"), _t("Grid label layer"), _t("Source label text"),
+                _t("Grid label"), _t("Technical finding code"), _t("Technical class"),
+                _t("Technical shape code"), _t("Technical geometry status"),
+                _t("Technical source-label status")}
+
     def _show_result_properties(self, row: int):
         item = self.results_table.item(row, 0)
         if item is None:
@@ -3107,11 +3343,17 @@ class MainWindow(QMainWindow):
         properties.setdefault(_t("Source handle(s)"), self.results_table.item(row, 3).text())
         properties.setdefault(_t("Display details"), self.results_table.item(row, 4).text())
         self.properties.setRowCount(0)
+        verbatim = self._verbatim_property_keys()
         for key, value in properties.items():
             property_row = self.properties.rowCount()
             self.properties.insertRow(property_row)
-            self.properties.setItem(property_row, 0, QTableWidgetItem(str(key)))
-            self.properties.setItem(property_row, 1, QTableWidgetItem(_format_property(value)))
+            name_item = QTableWidgetItem(str(key))
+            value_item = QTableWidgetItem(_format_property(value, codes=key not in verbatim))
+            # The narrow dock elides long names and values; the tooltip keeps them readable.
+            name_item.setToolTip(name_item.text())
+            value_item.setToolTip(value_item.text())
+            self.properties.setItem(property_row, 0, name_item)
+            self.properties.setItem(property_row, 1, value_item)
         self.props_dock.show()
 
     def _reset_unit_status(self):
@@ -3709,7 +3951,7 @@ class MainWindow(QMainWindow):
         reader_details = ""
         if self._reader_summary:
             reader_details = (
-                _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', 'unknown'), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
+                _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', _t('unknown')), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
             )
         text = (
             _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, metrics.get('modelspace_entities', 0), metrics.get('display_entities', 0), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
@@ -3763,7 +4005,7 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key.replace("_", " ").title()))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', 'unavailable')))
+        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', _t('unavailable'))), 8000)
 
     def _show_properties(self, record: EntityRecord):
         if self._selected_item is not None:
@@ -3781,7 +4023,7 @@ class MainWindow(QMainWindow):
         self.properties.setRowCount(0)
         values = {
             _t("DXF type"): record.entity_type,
-            _t("Source handle"): record.handle or "unavailable",
+            _t("Source handle"): record.handle or _t("unavailable"),
             _t("Analysis handle"): record.analysis_handle or _t("virtual/no handle"),
             _t("Layer"): record.layer,
             _t("MINSERT placement"): record.placement_id or "—",
@@ -3800,12 +4042,13 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or 'unavailable'))
+        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or _t('unavailable')), 8000)
 
     # ------------------------------------------------------------- comfort
     def _busy_start(self, text: str) -> None:
         """Show elapsed seconds so a long read or analysis never looks frozen."""
         self._busy_text = text
+        self._busy_message = text       # the caller shows ``text`` until the first tick
         self._busy_stage = ""
         self._busy_cancel_requested = False
         self._busy_closing_requested = False
@@ -3814,7 +4057,14 @@ class MainWindow(QMainWindow):
 
     def _busy_stop(self) -> None:
         self._busy_timer.stop()
+        # A progress message has no timeout. Left on screen after its work
+        # ended (a read cancelled without a result, a failure reported only in
+        # the results table), it would keep the coordinates hidden; a result
+        # message already written over it is kept.
+        if self._busy_text and self.statusBar().currentMessage() in (self._busy_text, self._busy_message):
+            self.statusBar().clearMessage()
         self._busy_text = ""
+        self._busy_message = ""
         self._busy_stage = ""
         self._busy_cancel_requested = False
         self._busy_closing_requested = False
@@ -3834,19 +4084,17 @@ class MainWindow(QMainWindow):
         clock = _tf("{0} s", elapsed) if elapsed < 60 else _tf("{0} min {1} s", elapsed // 60, elapsed % 60)
         stage = getattr(self, "_busy_stage", "")
         if self._busy_closing_requested:
-            self.statusBar().showMessage(
-                _t("Closing after the current read or analysis reaches a safe cancellation checkpoint…")
-                + f" · {clock}"
-            )
+            message = (_t("Closing after the current read or analysis reaches a safe cancellation checkpoint…")
+                       + f" · {clock}")
         elif self._busy_cancel_requested:
-            self.statusBar().showMessage(
-                _t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded")
-                + f" · {clock}"
-            )
+            message = (_t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded")
+                       + f" · {clock}")
         elif stage:
-            self.statusBar().showMessage(_tf("{0} · {1} · {2}", self._busy_text, stage, clock))
+            message = _tf("{0} · {1} · {2}", self._busy_text, stage, clock)
         else:
-            self.statusBar().showMessage(_tf("{0} {1}", self._busy_text, clock))
+            message = _tf("{0} {1}", self._busy_text, clock)
+        self._busy_message = message
+        self.statusBar().showMessage(message)
 
     def _filter_results(self, text: str) -> None:
         needle = (text or "").strip().replace("İ", "i").casefold()
@@ -3888,16 +4136,23 @@ class MainWindow(QMainWindow):
     def _show_quick_start(self) -> None:
         labels = (_t("1 · Select region"), _t("2 · Analyze region"), _t("Whole drawing = one plan"),
                   _t("Recent files"), _t("Export element list (CSV)…"), _t("Export analysis DXF…"),
-                  _t("File"), _t("Summary"))
+                  _t("Summary"))
         self._show_help_page(_t("Quick start"), _quick_start_html(_t(
             "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n"
-            "2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region "
-            "and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n"
+            # Beta 3 supports single-plan files first, so the single-plan action leads (audit #21).
+            "2. A file with a single plan can use Whole drawing = one plan. If the sheet holds several floor plans, "
+            "pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan.\n"
             "3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program "
             "offers the scale it reads from the column labels; accept it only if it matches the title block.\n"
             "4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n"
             "5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\n"
-            "Every class is a candidate found from geometry and labels; an engineer checks it before use."), labels))
+            "Every class is a candidate found from geometry and labels; an engineer checks it before use.")
+            # European label and layer names are read only under EN 1998-1; the
+            # IT/ES/SV sample plans showed 0 paired beams under the default (language audit #1).
+            + "\n" + _t("European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → "
+                        "Design code → EN 1998-1 before analysing; European beam labels and wall layer names are "
+                        "recognised only under that profile."), labels,
+            menus=(_t("File"), _t("Analysis"), _t("Design code"))))
 
     def _show_user_guide(self) -> None:
         """The full user guide in the interface language (English if missing)."""

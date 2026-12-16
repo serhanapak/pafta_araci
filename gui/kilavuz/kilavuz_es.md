@@ -59,7 +59,7 @@ Los resultados son **candidatos**. No los use para el cálculo, las mediciones n
   - Con el botón derecho sobre una capa aparece *Mostrar solo esta capa* (como LAYISO en AutoCAD).
 - **Derecha: Propiedades:** detalles del objeto o resultado seleccionado.
 - **Abajo: Resultados del análisis:** resumen, lista de elementos, hallazgos. Ctrl+F busca en los resultados.
-- **Barra de estado:** coordenadas del puntero (unidades brutas del dibujo), estado de la unidad, zona elegida, archivo abierto.
+- **Barra de estado:** coordenadas del puntero (unidades brutas del dibujo), estado de la unidad, zona elegida, archivo abierto. Mientras se lee o se analiza un dibujo, el progreso y el tiempo transcurrido ocupan el lugar de las coordenadas; durante un análisis aparece a su lado el botón **Cancelar el análisis**. Allí aparecen también los mensajes breves (paso siguiente, resultado de la exportación).
 - **Ver → Tema:** colores de la ventana *Seguir el sistema*, *Claro* u *Oscuro*; la elección se guarda. El fondo del área de dibujo es una elección aparte: **Ver → Zona de trabajo →** *Claro* u *Oscuro*.
 - **Primer inicio:** el *Inicio rápido* se muestra una vez la primera vez que se abre el programa; después está en el menú *Ayuda*.
 
@@ -103,7 +103,7 @@ Algunos planos de Sta4CAD nombran las capas por número de pluma (PENC1, PENC2�
 
 ## 8. Análisis y resultados
 
-**2 · Analizar zona** ejecuta el análisis en segundo plano. Si tarda mucho, **Cancelar el análisis** (Esc) lo detiene en un punto seguro.
+**2 · Analizar zona** ejecuta el análisis en segundo plano. Si tarda mucho, **Cancelar el análisis** (botón de la barra de estado, o Análisis → Cancelar el análisis) lo detiene en un punto seguro.
 
 En el panel de resultados:
 - **Resumen:** número de pilares candidatos, tipos de muro candidatos, casos límite, elementos inciertos y vigas; estado de la unidad y la escala.
@@ -132,6 +132,8 @@ La columna **motivo** de cada fila indica en qué indicios se basa la decisión.
 
 Se elige en **Análisis → Norma de cálculo**. Se aplica al análisis siguiente.
 
+**Dibujos europeos** (también los planos de ejemplo `demo_IT.dxf`, `demo_ES.dxf` y `demo_SV.dxf`): elija aquí **EN 1998-1** antes del análisis. Las etiquetas europeas de vigas (familias T, V y B) y los nombres de capa de muros (p. ej. BETONGVAGG, Stahlbetonwand, MURO + HA) solo se reconocen con este perfil; con el perfil por defecto, un dibujo así puede no mostrar ninguna viga emparejada.
+
 - **TBDY 2018 (Reglamento sísmico turco de edificación, 2018)**, por defecto. Definición de muro: lado largo / espesor **al menos 6** (7.6.1.2). Una relación de exactamente 6,0 es un tipo de muro candidato. Preselección de pilares: lado corto 300 mm, diámetro de pilares circulares 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocódigo 8, experimental).** Muro: lw/bw **mayor que 4** (5.1.2). Preselección de sección de pilares DCH 250 mm (5.5.1.2.2). Aún no validado con planos europeos.
   El nombre *Eurocódigo* cambia según el idioma; cada país publica la misma norma por su organismo nacional: UNE-EN 1998-1 (España, «Eurocódigo 8»), DIN EN 1998-1 (Alemania, «Eurocode 8»), NF EN 1998-1 (Francia, «Eurocode 8»), UNI EN 1998-1 (Italia, «Eurocodice 8»), SS-EN 1998-1 (Suecia, «Eurokod 8»), TS EN 1998-1 (Turquía). Este programa no usa los valores de los Anejos Nacionales (AN).
@@ -151,10 +153,10 @@ Las preselecciones de dimensiones de pilares *no son hallazgos de incumplimiento
 |---|---|
 | Ctrl+O | Abrir un dibujo |
 | F | Ajustar el dibujo |
-| + / − | Ampliar / reducir |
-| Rueda del ratón | Ampliar bajo el puntero |
+| + / − | Acercar / alejar |
+| Rueda del ratón | Acercar bajo el puntero |
 | Arrastrar con el botón central | Desplazar la vista |
-| Esc | Cancelar la interacción en curso (elección de zona, calibración, análisis) |
+| Esc | Cancelar la interacción en curso (elección de zona, calibración) |
 | Ctrl+F | Buscar en los resultados |
 | Doble clic en una fila | Ir al elemento |
 | F3 / Shift+F3 | Elemento incierto siguiente / anterior |
