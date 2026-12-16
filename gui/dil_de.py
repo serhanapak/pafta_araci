@@ -1489,4 +1489,22 @@ DE = {
         'Die Datei ist leer (0 Byte). Sie wird vielleicht noch kopiert oder heruntergeladen; warten Sie, bis sie vollständig ist, oder speichern Sie sie in Ihrem CAD-Programm erneut.',
     'The file is empty (0 bytes).':
         'Die Datei ist leer (0 Byte).',
+    'Unit ambiguous':
+        'Einheit unklar',
+    'Calibration invalid':
+        'Kalibrierung ungültig',
+    'unrecognized':
+        'nicht erkannt',
+    'unitless':
+        'ohne Einheit',
+    'inches':
+        'Zoll',
+    'feet':
+        'Fuß',
+    'miles':
+        'Meilen',
+    'unsupported code':
+        'nicht unterstützter Code',
+    'unset':
+        'nicht gesetzt',
 }

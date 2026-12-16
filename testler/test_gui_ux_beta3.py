@@ -349,3 +349,49 @@ def test_hizli_baslangic_tek_plan_yolu_ile_baslar(qapp, kod, monkeypatch):
     region = _html.escape(dil._t("1 · Select region", dil=kod))
     assert step2.index(whole) < step2.index(region)      # the single-plan action comes first
     assert html.count(f"<b>{dil._t('File', dil=kod)}</b>") <= 1
+
+
+def test_birim_ve_kalibrasyon_durmasi_sinif_adi_ve_ingilizce_sozcuk_gostermez(window):
+    from gui.app import _without_class_name
+    assert _without_class_name("BirimBelirsizHatasi: birim belirlenemedi") == "birim belirlenemedi"
+    assert _without_class_name("KeyError: 'x'") == "'x'"
+    assert _without_class_name("Region: whole drawing") == "Region: whole drawing"
+
+    class Worker:
+        sheet_type_hint = None
+        label_scale_suggestion = None
+        cluster_scale_suggestions = []
+        unit_result = None
+
+    window._analysis_worker = Worker()
+    try:
+        window._analysis_failed("BirimBelirsizHatasi: Kalibrasyon referansları çelişiyor")
+        cells = [window.results_table.item(0, c).text() for c in range(5)]
+        assert cells[2] == "Calibration invalid" and "BirimBelirsizHatasi" not in cells[4]
+        window._analysis_failed("BirimBelirsizHatasi: birim belirlenemedi")
+        cells = [window.results_table.item(0, c).text() for c in range(5)]
+        assert cells[2] == "Unit ambiguous" and "BirimBelirsizHatasi" not in cells[4]
+        assert cells[4].endswith("birim belirlenemedi")
+    finally:
+        window._analysis_worker = None
+
+
+@pytest.mark.parametrize("kod,beklenen", [("de", "ohne Einheit"), ("tr", "birimsiz"), ("en", "unitless")])
+def test_baslik_birimi_adi_cevrilir(qapp, kod, beklenen):
+    from gui import dil as arayuz_dili
+    from gui.bicim import _header_unit
+    eski = arayuz_dili.DIL
+    try:
+        arayuz_dili.DIL = kod
+        assert _header_unit(0) == beklenen and _header_unit(5) == "cm"
+    finally:
+        arayuz_dili.DIL = eski
+
+
+def test_kilavuz_arayuzun_sozcugunu_kullanir():
+    from gui import dil
+    fr = (KOK / "gui" / "kilavuz" / "kilavuz_fr.md").read_text(encoding="utf-8")
+    es = (KOK / "gui" / "kilavuz" / "kilavuz_es.md").read_text(encoding="utf-8")
+    assert f"| Ctrl+F | {dil._t('Search results', dil='fr')} |" in fr
+    assert f"| + / − | {dil._t('Zoom in', dil='es')} / {dil._t('Zoom out', dil='es').lower()} |" in es
+    assert "Ampliar" not in es

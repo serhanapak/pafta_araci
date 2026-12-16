@@ -1489,4 +1489,22 @@ FR = {
         'Le fichier est vide (0 octet). Il est peut-être encore en cours de copie ou de téléchargement ; attendez la fin, ou enregistrez-le à nouveau dans votre logiciel de CAO.',
     'The file is empty (0 bytes).':
         'Le fichier est vide (0 octet).',
+    'Unit ambiguous':
+        'Unité ambiguë',
+    'Calibration invalid':
+        'Étalonnage invalide',
+    'unrecognized':
+        'non reconnu',
+    'unitless':
+        'sans unité',
+    'inches':
+        'pouces',
+    'feet':
+        'pieds',
+    'miles':
+        'milles',
+    'unsupported code':
+        'code non pris en charge',
+    'unset':
+        'non défini',
 }

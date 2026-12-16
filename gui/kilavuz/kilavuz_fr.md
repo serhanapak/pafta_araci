@@ -153,7 +153,7 @@ Les présélections des dimensions de poteaux *ne sont pas des constats de non-c
 | Molette | Zoomer sous le pointeur |
 | Glisser avec le bouton du milieu | Déplacer la vue |
 | Échap | Annuler l'interaction en cours (choix de zone, étalonnage, analyse) |
-| Ctrl+F | Chercher dans les résultats |
+| Ctrl+F | Rechercher dans les résultats |
 | Double-clic sur une ligne | Zoomer sur l'élément |
 | F3 / Shift+F3 | Élément incertain suivant / précédent |
 | Ctrl+1 / Ctrl+2 / Ctrl+0 | Marquer le résultat choisi correct / faux, effacer la marque |

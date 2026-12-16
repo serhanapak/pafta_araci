@@ -1489,4 +1489,22 @@ ES = {
         'El archivo está vacío (0 bytes). Puede que aún se esté copiando o descargando; espere a que termine, o guárdelo de nuevo en su programa CAD.',
     'The file is empty (0 bytes).':
         'El archivo está vacío (0 bytes).',
+    'Unit ambiguous':
+        'Unidad ambigua',
+    'Calibration invalid':
+        'Calibración no válida',
+    'unrecognized':
+        'no reconocido',
+    'unitless':
+        'sin unidad',
+    'inches':
+        'pulgadas',
+    'feet':
+        'pies',
+    'miles':
+        'millas',
+    'unsupported code':
+        'código no admitido',
+    'unset':
+        'no definido',
 }

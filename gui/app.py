@@ -396,7 +396,7 @@ def _unit_stop_explanation(result):
         _t("Verified samples"): int(result.adet or 0),
         _t("Stop code"): code or "—",
     }
-    return (summary, code or "UNIT AMBIGUOUS", "", f"{reason} {actions}"), properties
+    return (summary, code or _t("Unit ambiguous"), "", f"{reason} {actions}"), properties
 
 
 class AnalysisWorker(QThread):
@@ -533,6 +533,16 @@ class AnalysisWorker(QThread):
             self._temp_owner.cleanup()
             self._temp_owner = None
             self.output_dxf_path = None
+
+
+def _without_class_name(message: str) -> str:
+    """An expected stop's engine message without its Python class prefix.
+
+    The worker reports "BirimBelirsizHatasi: <text>"; the class decides the
+    branch in _analysis_failed, but the user reads only the text (audit #15).
+    """
+    match = re.match(r"[A-Za-z_][A-Za-z0-9_]*(?:Error|Hatasi|Exception): ", message)
+    return message[match.end():] if match else message
 
 
 def _label_in_sentence(label: str) -> str:
@@ -2309,7 +2319,7 @@ class MainWindow(QMainWindow):
         if not self._sonuc_eski:
             self._sonuc_eski = True
             self._append_result_row(
-                _t("Source file"), _t("Results belong to the previous version"), "WARNING", "",
+                _t("Source file"), _t("Results belong to the previous version"), _friendly_code("UYARI"), "",
                 _tf("The file on disk changed after the analysis (analysed SHA-256 {0}…, on disk: {1}). "
                     "These results belong to the previous version of the file; exports are disabled. "
                     "Open the drawing again and run the analysis on the current file.", analysed, disk_text))
@@ -2560,20 +2570,22 @@ class MainWindow(QMainWindow):
         self._last_axis_report = None
         self.results_table.setRowCount(0)
         if "BirimBelirsizHatasi" in message and "Kalibrasyon" in message:
-            self._append_result_row(_t("Calibration"), _t("Analysis stopped"), "CALIBRATION INVALID", "", message)
+            self._append_result_row(_t("Calibration"), _t("Analysis stopped"), _t("Calibration invalid"), "",
+                                    _without_class_name(message))
             self._set_unit_status(_t("UNIT: CALIBRATION INCONSISTENT — analysis stopped"), warning=True)
             self.statusBar().showMessage(_t("Analysis stopped: calibration references conflict or are insufficient"), 10000)
         elif "BirimBelirsizHatasi" in message:
             details = (_t("Automatic unit safety stopped the analysis. Review the source and choose an explicit unit only "
-                       "when appropriate; the resulting report will retain the conflict warning. ") + message)
-            self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), "UNIT AMBIGUOUS", "", details)
+                       "when appropriate; the resulting report will retain the conflict warning. ")
+                       + _without_class_name(message))
+            self._append_result_row(_t("Unit safety"), _t("Analysis stopped"), _t("Unit ambiguous"), "", details)
             evidence = _unit_stop_explanation(getattr(self._analysis_worker, "unit_result", None))
             if evidence is not None:
                 cells, properties = evidence
                 self._append_result_row(_t("Unit evidence"), *cells, properties=properties)
             hint = getattr(self._analysis_worker, "sheet_type_hint", None)
             if hint and hint.get("ornek_basliklar"):
-                self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", _tf(
+                self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), _friendly_code("UYARI"), "", _tf(
                     "The sheet's own titles name sections, details or other drawings, not a floor formwork plan "
                     "(e.g. '{0}'). Choosing a unit by hand analyses it anyway, and the counts will include "
                     "non-structural shapes such as furniture or stair outlines.", hint["ornek_basliklar"][0]))
@@ -2603,7 +2615,7 @@ class MainWindow(QMainWindow):
                 beam = getattr(self._analysis_worker, "beam_layer_suggestion", None)
                 self._offer_label_scale(suggestion, beam if beam is not None and beam.durum == "ONERI" else None)
         else:
-            self._append_result_row(_t("Analysis error"), _t("No analysis result"), "ERROR", "",
+            self._append_result_row(_t("Analysis error"), _t("No analysis result"), _friendly_code("HATA"), "",
                                     hata_gunlugu.ev_gizle(message))
             self._set_unit_status(_t("Unit status unavailable — analysis failed"), warning=True)
             self.statusBar().showMessage(_t("Analysis failed; details are in the results panel"), 8000)
@@ -2635,8 +2647,8 @@ class MainWindow(QMainWindow):
         self._append_result_row(_t("Summary"), *_plain_summary(report))
         sheet_type = next((b for b in report.bulgular if b.kod == "PAFTA_TURU_KAT_PLANI_DEGIL_GIBI"), None)
         if sheet_type is not None:
-            self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), "WARNING", "", sheet_type.mesaj or "")
-        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or 'unrecognized', report.birim_geometrik_adayi or 'unknown', report.birim, _friendly_code(report.geometrik_olcu_birimi)))
+            self._append_result_row(_t("Sheet type"), _t("Not a formwork plan?"), _friendly_code("UYARI"), "", sheet_type.mesaj or "")
+        unit_details = (_tf("DXF $INSUNITS={0} ({1}); geometric hypothesis: {2}; analysis unit: {3}; geometry and coordinates remain {4}", report.birim_insunits_kodu, report.birim_baslik or _t('unrecognized'), report.birim_geometrik_adayi or _t('unknown'), report.birim, _friendly_code(report.geometrik_olcu_birimi)))
         if report.kalibrasyon_durumu:
             unit_details += (_tf("; custom calibration {0}: 1 {1} = {2:.12g} raw CAD units; physical scale is user-supplied, not independently verified", _friendly_code(report.kalibrasyon_durumu), report.birim, report.olcek_ham_birim_per_birim))
         unit_details += _tf("; physical prescreen: {0}", _friendly_code(report.fiziksel_on_kontrol_durumu))
@@ -3879,7 +3891,7 @@ class MainWindow(QMainWindow):
         reader_details = ""
         if self._reader_summary:
             reader_details = (
-                _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', 'unknown'), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
+                _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', _t('unknown')), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
             )
         text = (
             _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, metrics.get('modelspace_entities', 0), metrics.get('display_entities', 0), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
@@ -3933,7 +3945,7 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key.replace("_", " ").title()))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', 'unavailable')))
+        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', _t('unavailable'))))
 
     def _show_properties(self, record: EntityRecord):
         if self._selected_item is not None:
@@ -3951,7 +3963,7 @@ class MainWindow(QMainWindow):
         self.properties.setRowCount(0)
         values = {
             _t("DXF type"): record.entity_type,
-            _t("Source handle"): record.handle or "unavailable",
+            _t("Source handle"): record.handle or _t("unavailable"),
             _t("Analysis handle"): record.analysis_handle or _t("virtual/no handle"),
             _t("Layer"): record.layer,
             _t("MINSERT placement"): record.placement_id or "—",
@@ -3970,7 +3982,7 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or 'unavailable'))
+        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or _t('unavailable')))
 
     # ------------------------------------------------------------- comfort
     def _busy_start(self, text: str) -> None:

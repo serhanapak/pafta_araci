@@ -235,21 +235,21 @@ def _source_contexts(handles: Any, source_records: dict[str, list[EntityRecord]]
 
 def _header_unit(code: Any) -> str:
     try:
-        return {0: "unitless", 1: "inches", 2: "feet", 3: "miles", 4: "mm",
-                5: "cm", 6: "m", 7: "km"}.get(int(code), "unsupported code")
+        return {0: _t("unitless"), 1: _t("inches"), 2: _t("feet"), 3: _t("miles"), 4: "mm",
+                5: "cm", 6: "m", 7: "km"}.get(int(code), _t("unsupported code"))
     except (TypeError, ValueError):
-        return "unset"
+        return _t("unset")
 
 
 def _format_line(value: Any) -> str:
     if not _valid_line_geometry(value):
-        return "unavailable"
+        return _t("unavailable")
     return (_tf("({0}, {1}) → ({2}, {3}) raw units", _format_number(value[0][0]), _format_number(value[0][1]), _format_number(value[1][0]), _format_number(value[1][1])))
 
 
 def _format_dimensions(value: Any) -> str:
     if not isinstance(value, (tuple, list)) or len(value) != 2:
-        return "unavailable"
+        return _t("unavailable")
     return f"{_format_number(value[0])} × {_format_number(value[1])}"
 
 

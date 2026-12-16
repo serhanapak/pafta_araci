@@ -151,8 +151,8 @@ Las preselecciones de dimensiones de pilares *no son hallazgos de incumplimiento
 |---|---|
 | Ctrl+O | Abrir un dibujo |
 | F | Ajustar el dibujo |
-| + / − | Ampliar / reducir |
-| Rueda del ratón | Ampliar bajo el puntero |
+| + / − | Acercar / alejar |
+| Rueda del ratón | Acercar bajo el puntero |
 | Arrastrar con el botón central | Desplazar la vista |
 | Esc | Cancelar la interacción en curso (elección de zona, calibración, análisis) |
 | Ctrl+F | Buscar en los resultados |

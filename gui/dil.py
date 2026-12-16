@@ -1606,4 +1606,22 @@ TR = {
         'Dosya boş (0 bayt). Kopyalanması ya da indirilmesi sürüyor olabilir; tamamlanmasını bekleyin ya da CAD programınızda yeniden kaydedin.',
     'The file is empty (0 bytes).':
         'Dosya boş (0 bayt).',
+    'Unit ambiguous':
+        'Birim belirsiz',
+    'Calibration invalid':
+        'Kalibrasyon geçersiz',
+    'unrecognized':
+        'tanınmadı',
+    'unitless':
+        'birimsiz',
+    'inches':
+        'inç',
+    'feet':
+        'fit',
+    'miles':
+        'mil',
+    'unsupported code':
+        'desteklenmeyen kod',
+    'unset':
+        'tanımlanmamış',
 }

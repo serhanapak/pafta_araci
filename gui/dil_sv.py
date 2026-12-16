@@ -1489,4 +1489,22 @@ SV = {
         'Filen är tom (0 byte). Den kanske fortfarande kopieras eller laddas ned; vänta tills den är klar, eller spara den igen i ert CAD-program.',
     'The file is empty (0 bytes).':
         'Filen är tom (0 byte).',
+    'Unit ambiguous':
+        'Enhet tvetydig',
+    'Calibration invalid':
+        'Kalibrering ogiltig',
+    'unrecognized':
+        'inte igenkänd',
+    'unitless':
+        'utan enhet',
+    'inches':
+        'tum',
+    'feet':
+        'fot',
+    'miles':
+        'engelska mil',
+    'unsupported code':
+        'kod som inte stöds',
+    'unset':
+        'inte angiven',
 }

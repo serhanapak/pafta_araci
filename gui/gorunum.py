@@ -96,7 +96,7 @@ def _rss_delta_bytes(before: int | None, after: int | None) -> int | None:
 
 
 def _rss_mib(value: int | None) -> str:
-    return f"{value / 1048576:.1f}" if value is not None else "unavailable"
+    return f"{value / 1048576:.1f}" if value is not None else _t("unavailable")
 
 
 # SCA_PERF_LOG=<file>: append one line per viewport paint (time, ms, scale)
