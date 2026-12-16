@@ -32,7 +32,15 @@ Kalıcı bölüm: proje sahibinin 2026-12-09 talimatıyla eklendi. Teknik durum 
   2. *Gerçek pafta tutarlılığı* (128 pafta eski/yeni karşılaştırması, `-m gercek` metamorfik testleri): bir değişikliğin etkisini ve kararlılığını gösterir; doğruluk yüzdesi değildir.
   3. *Elle doğrulanmış ground truth* (bugün yalnız H01 ve P047): doğruluk yalnız buradan söylenir. GT yoksa yüzde yazılmaz; düzeltmede kullanılan pafta holdout sayılmaz.
 
+## Q. Gece turu 2026-12-15 (dal `duzeltme/beta3-motor`, yerel, gönderilmedi)
+- `ed41a56` 3. tur (etiket `guvenli/beta3-tur3`); `4a64cce` rapor şeması 1.2 ortak belirsiz envanter (yalnız yeni anahtar); `8b7c304` GT formatı `sca-gt/1` + `tools/gt_olc.py` (motor çıktısını reddeder) + `tools/sentetik_benchmark.py`; `907588a` stil bağımsızlığı testleri.
+- Tam takım 5457 passed / 5 xfailed; 128 pafta v58 = v57 (fark 0). Sonraki koşu v59.
+- Ölçülen stil bağımlılıkları (sentetik): tek katman çöküşü, DE/SV perde kaybı (perde katmanının geometrik yedeği yok; 46 gerçek pafta etkilenir, onay bekliyor). G10/E09: durmak doğru, kod değişmedi.
+- Rapor: masaüstü `SCA-Beta3-Motor-Duzeltme-20261214/05_GECE_RAPORU.md`.
+
 ## Teknik durum
+
+- **§97 (2026-12-15; GEOMETRİ ÖNCELİKLİ MOTOR, yerel, COMMIT YOK):** dal `duzeltme/perde-bolge` (taban `e78fcb8`), worktree `/private/tmp/claude-501/s/301398157724/scratchpad/pb`; yama `dogrulama/nihai_motor_20261214/pb_asama9_nihai.patch` + `yeni_dosyalar_asama6/`. Düzeltilen: kolon katmanı geometri oyu konturun başka katmandan çizgi ucuyla desteklenmesini ister (P001 etiketsiz fazla düşey 80 → 0, kolon 22/22); aks katmanı kolon/kiriş oyuna girmez (P001 aks 0 → 26); kiriş oyu yüz çifti sayar, birden çok katman seçer (P016 katman adı anlamsız: kiriş 0/8 → 8/8); kolon kalemiyle çizilmiş ikinci kiriş katmanındaki perde çiftleri perde adayı olur, kirişten çıkar (P016 etiketsiz perde 0 → 10/10, fazla güvenilir kiriş 10 → 0; P026, G13; G01 etiketli 22 perde, kiriş 116 → 94); adla bulunan aks katmanı bölgede boşsa balon oyu (P038 aks 0 → 15); mimari planda tahmini aks yok. Dört koşul (orijinal/etiketsiz/katman adı anlamsız/ikisi) P047, P008, P001, P016'da aynı; P039 C/D perde 17/21, 16/21. Tam takım 5371 passed / 1 xfailed; 128 pafta v53 ↔ v52: 26 fark (hepsi perde artışı; G01 kiriş −22), kaynak değişikliği ve hata yok, 899 s. AÇIK RİSK: tüm çizim modunda kolon katmanı açık çift kuralı G16 +56, G12 +42, P038 +23, G14 +22 perde adayı (doğrulanmadı). Rapor masaüstü `SCA-Nihai-Motor-AutoCAD-Dogrulama/`. Sonraki koşu v54.
 
 - **SCA-001 durumu (2026-12-09):** bağımsız Kaggle bulgusu küçük sentetik çizimlerle yeniden üretildi. Kök neden: `_oneri` rakip ölçeği yalnızca lider sayısının en az yarısı olduğunda çelişki sayıyor; 5 ana plan kolonu 11 detay kolonu tarafından bastırılabiliyor. Ayrıca kapalı geometri çelişkisi LINE yedeğiyle örtülebiliyordu.
 - **SCA-001 düzeltmesi:** `pafta/etiket_olcek.py`, ikinci bağımsız ölçek en az `MIN_ESLESME=5` konumda destekleniyorsa çoğunluktan bağımsız `CELISKILI` döndürüyor. Aynı konumun tekrarları sayımı artırmıyor. Kapalı geometri sonucu `YETERSIZ` değilse LINE yedeği devreye girmiyor. Birim ve kullanıcı onay kapıları değişmedi.
@@ -122,6 +130,71 @@ Ayrıntı ve kanıt yukarıdaki teknik durumda ve `docs/teknik_denetim_20261206.
 ## Açık problemler ve kalan görevler (öncelik sırasıyla)
 
 Katman sırası proje önceliğidir (motor doğruluğu → performans → kullanıcı deneyimi → güvenlik ve dağıtım → kapsam). 1. katman proje sahibinin 2026-12-09 talimatındaki sıradır. Katman içi sıra ve kabul ölçütleri `docs/yol_haritasi.md` içindedir; proje sahibi sırayı değiştirirse o geçerlidir. Motor işlerinde geometri/birim/tolerans değişikliğinden önce onay, sonra gerçek pafta ölçümü gerekir.
+
+### G. Gerçek pafta görsel denetimi sonrası perde ve bölge düzeltmesi (2026-12-14; dal `duzeltme/perde-bolge`, taban `e78fcb8`, YEREL, COMMIT YOK; merge/etiket/yayın YOK)
+
+- **Onay:** Proje sahibi KN-1 (perde) ve KN-2 (bölge) düzeltmelerini onayladı. Commit ayrıca onay ister. Rapor masaüstü `SCA-Tam-Gorsel-Dogrulama/` (00–06; düzeltme `05_DUZELTME_VE_REGRESYON.md`).
+- **KN-1 (`pafta/perde_etiket.py` `etiketli_perde_seritleri`, `pafta/kat.py` adım 2a):**
+  - Perde oylaması kiriş katmanı dahil bir kiriş katmanını seçiyorsa, o katmanda her perde etiketinin iki ölçüsüyle (±%3) eşleşen çizgi çifti perde adayı olur ve o çiftin kiriş adayları ayrılır. Yeni eşik yok.
+  - Ad ile bulunmuş perde katmanı (`WALL`) bunu engellemez.
+  - Örnekler: G01 p1 24 sahte kiriş → 24 PD perdesi; G02 p2 87 → 59 kiriş (= KB etiket sayısı).
+- **KN-2 (`pafta/plan_bolge.py` `_cizim_kumesine_kirp`):**
+  - Başlığın kolonları birden çok mürekkep kümesine dağılıyorsa yalnız başlığa en yakın kolonun kümesi tutulur. Kümede 4 kolon kalmıyorsa kesilmez.
+  - Tek plan ve yanında başlıklı başka çizim varsa (`baska_cizim_basligi`), arayüz tek planı da listeler.
+  - Kolon aralığına dayalı iki deneme, P073 üst sıra planlarının kendi kolonlarını kestiği için geri alındı.
+- **Yapılmadı:** "karışık bağlamda güvenilir kiriş verme". `BOLGE_KARISIK_CIZIM_BAGLAMI` olan 44 denetim planından 16'sı AutoCAD sayımıyla birebir doğruydu; kural onları bozardı.
+- **Doğrulama:**
+  - Tam takım 5302 passed / 4 deselected / 1 xfailed (taban 5292; yeni test 10; eski kodda kalan yeniden üretim testleri dahil).
+  - 128 pafta: `sonuclar_v50_fce_taban.jsonl` (taban) ↔ `sonuclar_v51_perde_bolge.jsonl`: 24 pafta farklı, hepsinde `PERDE_KIRIS_KATMANINDA_ETIKETLI`. 12 paftada KOLON → PERDE_ADAYI geçişi var: tam 6,0 oranlı eleman, eski KOLON sınıfı yalnız sahte kiriş temasıyla destekleniyordu. Kaynak değişimi 0.
+  - Bölge listesi 128 pafta: 103 aynı, 25 farklı; plan sayısı ve ≥4 kolonlu bölge sayısı hepsinde aynı.
+  - Bölge bulma süresi en fazla +5,2 s (G04).
+  - Sonraki koşu v52.
+- **Açık:** G04 bölge sınırının görsel kontrolü; G05 mimari plan bölgesi çok dar (KN-3); KN-3 ve KN-4 onay bekliyor; 22 pafta arayüz yolu yeniden sayımı yapılmadı.
+
+### F. Opus nihai tamamlama (2026-12-14; aynı dal `gelistirme/fable-critical-engineering`, Fable ucu `c22cdae` üstüne 9 commit + belge, YEREL, GÖNDERİLMEDİ; merge/etiket/yayın YOK)
+- Kapsam: Astra ikinci denetiminin B01–B08 bulguları ve K100. Astra'nın hükmü BEKLENİYOR; aşağıdakiler geliştiricinin beyanıdır.
+- Düzeltilen: B07 TBDY 7.7.1 → 7.3.1.1 boyut koşulları sınırlı süneklikte de uygulanır, karma/bilinmeyen süneklik UYGULANAMAZ (`71b10c0`); B08 sonlu/pozitif olmayan, sırası bozuk ölçü ve kat yüksekliği hiçbir zaman UYGUN değil, YETERSIZ_VERI (`71b10c0`); B02 kesit etiketi eşleştirmesi rol farkında (`393156a`); B03 sıfır boylu / tam 45° kiriş ekseni aks yönü kanıtı değil (`c29cd2c`); B04 tek temas toleransı `geometri.temas_sayisal_toleransi` (32 ULP), B05 eksik koordinatlı nokta, B06 kontur değişince önbellek (`9e40802`); B01 yalnız test (`c7d0291`; çözüm Fable `8a88c60`); K100 0,8 örtüşme sınırına göreli sayısal pay 1e-12, 0,8 DEĞİŞMEDİ (`2736b35`); eşik haritası (`d337a1d`); mutasyon listesi T06 (`a6c306d`).
+- Kanıt: hedefli testler (yeni testler eski motorda kalıyor); Astra'nın açık betikleri `hukum` 22 → 0 hata; K100 sondası ×1…×100 ölçekte hepsi 40/66 (önce ×7/×10/×100'de 26–24 güvenilir); kiriş altın kaydı (`1a0dd47`'de yeniden yazıldı) 3.000 + 400 + 17 senaryoda fark 0; tam takım `d337a1d`'de 5289 passed / 1 failed (mutasyon listesi T06 eskimişti, `a6c306d` düzeltti, hedefli doğrulandı) / 1 xfailed; düzeltmeden sonra tam takım koşmadı.
+- RC: arşiv kopyasında Fable + Opus commit'leri uygulandı (yonetmelik/tutarlılık/küme RC'de yok: B01/B02/B07/B08 RC'yi etkilemez); tam takım 4847 passed / 2 failed (eşik haritası girdisi; RC'nin 4. iş akışıyla `test_glibc_tabani` sayısı). RC dalına DOKUNULMADI.
+- Görsel inceleme (offscreen arayüz, 7 gerçek pafta; bağımsız doğrulama DEĞİL): satıra yakınlaştırma/seçim kağıt ölçeğinde metre paftada bozuk (`gui/gorunum.py` `AnalysisGraphic.shape()` 10 sahne birimi kalem, DÜZELTİLMEDİ); P073 plan bölgesi mimari planları da kapsıyor (157 kirişin 128'i dışarıda); G02 plan listesinde başlıklar iki kez; Türkçe arayüzde İngilizce kalan metinler; K100 arayüz yolu 16/24 ↔ test yolu 18/40 açıklanmadı.
+- Ölçülmeyen: bu commit'lerin 128 pafta etkisi; RC + düzeltmeler 117/128; CI; Windows/Linux masaüstü; Ubuntu 22.04; A06/A09/A10. Rapor: masaüstü `SCA-Opus-Final-Completion/` (00–03, `kanit/`).
+
+### E. Kritik mühendislik turu (2026-12-13/14; dal `gelistirme/fable-critical-engineering`, taban `10d8bc0`, YEREL, GÖNDERİLMEDİ; merge/etiket/yayın YOK; AŞAMA SAHİP TALİMATIYLA KAPATILDI)
+- Kapsam: Astra bağımsız denetiminin bulguları. Astra'nın hükmü BEKLENİYOR; aşağıdakiler geliştiricinin beyanıdır.
+- Düzeltilen (yerel commit'ler): A01 kaymış/dönük/iç içe dikey kontur kopyası artık bildirilir, sayım aralık olarak (`pafta/ortusme.py`); A02 glibc denetimi kapalı başarısız, CI adımı hata kodunu yutmaz; A04 kirişin perde konturuna uç teması ayrı alanda (`perde_kontur_temas_adaylari`); A05 küme ayrımı grupların kendi aralığıyla, tekrar bire bir eşleşmeyle (`docs/kume_algoritmasi.md`); A07 kesit etiketi uyuşmazlığı aile başına, %80 kapısı kalktı (`docs/kesit_etiketi_kurali.md`); A08 blok içi etiket sayılır ve söylenir (öneri kapalı); A12 CI atlama nedenleri ve JUnit; rapor şeması 1.1; mutasyon listesinde 12 eskimiş girdi onarıldı.
+- Yeni bulgu: `-m gercek` K100 ölçek varyantı KALIYOR (tabanda da). İki neden: başlık kutusu standart ölçek listesine bağlıydı (düzeltildi, `1a0dd47`; DAVRANIŞ DEĞİŞİKLİĞİ, sahip onayı bekliyor, 128 paftada ÖLÇÜLMEDİ); kiriş eşleştirmede 0,8 örtüşme sınırı ölçek + öteleme altında kararsız (DEĞİŞTİRİLMEDİ, tolerans kararı).
+- Kanıt: tam takım 5188 passed / 4 deselected / 1 xfailed (`1a0dd47` motoru; sonraki belge commit'inde koşmadı). Senaryolar 50.400: yanlış kabul 0, yanlış ret 0 (iki kâhin de geliştiricinin). 128 pafta tam rapor taban ↔ `77db026`: durum farkı 0; kiriş ve dikey eleman listeleri yeni alanlar dışında 366/366 raporda aynı; kaynak SHA 128/128 aynı.
+- Ölçülmeyen / yapılmayan: performans, bellek ve iptal aralığı (A09); `1a0dd47` için 128 pafta; RC + `bd4fdb2` yalnız 11/128 paftada (36/36 rapor bayt eşit); A03, A10; CI'da hiçbir şey koşmadı; Windows/Linux masaüstü; bağımsız mühendis doğrulaması. A04 alanı 128 gerçek paftada boş (etkisi yalnız sentetikte kanıtlı).
+- RC: kök neden RC'de `bd4fdb2` yokluğu; yalıtılmış kopyada 488 + 842 hata → 0. RC dalına DOKUNULMADI.
+- Rapor: masaüstü `SCA-Fable-Critical-Engineering-20261213/` (00–19, `astra_denetim_paketi/`); özel kayıtlar `dogrulama/fable_critical_20261213/`. Kalanlar `docs/yol_haritasi.md` → “Beta.4”.
+
+### D. Derin mühendislik turu (2026-12-13; dal `gelistirme/fable-deep-engineering`, taban `c00f319`, YEREL, GÖNDERİLMEDİ; merge/etiket/yayın YOK)
+
+- **Beyanlar (`8ed1bbf`, `5ec4cfc`, yalnız belge):** README referans türleri (bağımsız 0, geliştirici yapımı, çıktıdan türetilmiş), H01 sayıları koşu koşu, P047 bağımsız kanıt değil, 128 dosyanın bileşimi, indirme kutusu, "inşaat mühendisliği öğrencisi". Beta.3 dalına ayrı alınabilir.
+- **Sessiz yanlışlar (`1ccd699`):** `pafta/tutarlilik.py`: ayrık düşey eleman kümeleri, ölçekli kopya, düzen tekrarı (`DIKEY_KUMELER_AYRIK`, `DIKEY_KUME_OLCEKLI_KOPYA`, `DIKEY_KUME_DUZEN_TEKRARI`) ve kesit etiketi denetimi (`KESIT_ETIKETI_UYUSMUYOR`, `KESIT_ETIKETLERI_ORTAK_CARPAN`). Hepsi UYARI; eleman silinmez. Etiket kuralı gerçek paftadaki yanlış alarmlardan sonra sıkılaştırıldı (çizimdeki etiketlerin en az %80'i tek çarpanla uyuşmadan eleman adlandırılmaz).
+- **Performans/iptal (`8dceb8b`, `35c0091`):** "tüm çizim tek plan" yolunda patlatılmış ölçü kanıtı araması G02'de 160 → 26 s, sonuç 28 gerçek paftada aynı; aynı koşulda toplam analiz 257 → 120 s; en uzun iptalsiz aralık 163 → 16,9 s (kalan: dosya okuma ~17 s, çıktı yazma ~10 s). 500 ms hedefine ULAŞILMADI.
+- **Test (`168b815`, `87906cd`, `91e8757`):** iki gerçek mutasyon boşluğu kapandı (aks balonu yön sayısı, yükleme–analiz arası kaynak denetimi); ölü `kolon_cakisik_mi` silindi; mutasyon aracına 15 girdi (15/15 yakalanıyor).
+- **Linux (`2aeaf00`):** paket işi `ubuntu-24.04`, `paketleme/glibc_tabani.py` denetimi (taban 2.39). glibc 2.43 gereksinimi koşucudan toplanan sistem kütüphanelerinden geliyordu. CI'DA KOŞMADI.
+- **Doğrulama:** tam takım 4862 passed / 2 xfailed; `sonuclar_v49_fde.jsonl` ↔ v48: 128 kayıt, 19 paftada fark, hepsi yeni uyarı kodları (küme 13 pafta, düzen tekrarı 1, etiket 6), başka fark 0, kaynak SHA aynı. Sonraki koşu v50.
+- **YAPILMADI:** 127 pafta tam rapor karşılaştırması; 25.200 senaryo; GUI süre/bellek ölçümü; paket derleme; CI; gerçek Qt olay döngüsünde iptal ölçümü; örtüşen kolon uyarısı; küme uyarılarının insan gözüyle doğrulaması (G06, G09, G10, G13, G16, P006, P008, P013, P014, P032, P038, P090, P104).
+- TBDY 7.3.1.1 ve 7.6.1.2 resmî metinden doğrulandı (Resmî Gazete ek PDF s.135, s.147).
+- Rapor: masaüstü `SCA-Fable-Deep-Engineering-20261213/` (00–18).
+
+### B4. Beta.3 yayın adayı nihai doğrulama (2026-12-13; rc ve gel GÖNDERİLDİ, sahip yetkisiyle; main merge/etiket/yayın YOK)
+- rc `rc/v0.2.2-beta.3` uç `091024a`: `f1a0eb7` sürüm 0.2.2b3 + CHANGELOG + `windows-release.yml` adları; `24063a7` meşgul saati sonuç iletisinin üstüne yazmaz (CI macOS kusuru; işçinin sonucu ile `finished` iki kuyruk olayı, saat yalnız `finished`'da duruyordu; `testler/test_gui_mesgul_saati.py` eski kodda 4/4 kalır); `6cdac67` + `091024a` `windows-temiz-acilis.yml` ve `paketleme/windows_bagimlilik_denetimi.py` (paket dışı). `pafta/`, `tools/` `e727b14` ile aynı. Testler 49112444655 4/4 ilk denemede (macOS 4689, Windows 4676, Ubuntu 3.14 4673, Ubuntu 3.11 4656; 4 xfailed). `24063a7`'nin ilk koşusunda Windows `test_reader_process_is_terminated_and_tempdir_cleaned_on_cancel` bir kez 2 s bütçesini aştı (kod değişmemiş, 14 eski kalmada hiç yok); dokunulmadı, yeniden koşu geçti.
+- Paketler paket koşusu 49108364919'dan (`24063a7`), 0.2.2b3: macOS zip `4937322d…ee76a`, Linux tar.gz `0222859d…6cb7` (CI klasörü, yeniden derleme yok; glibc ≥ 2.43), Windows zip `68bfba3a…4f847` (CI klasörü + kökte paket içindekiyle aynı `build-info.json`; `windows-ikinci-test.ps1` onu kökte arar, `paket.yml` koymaz). macOS Unicode yolda duman/DWG/7 dil/arayüz geçti (ad-hoc, notarize değil).
+- Windows CrossOver'da "DLL load failed while importing QtWidgets": PAKET KUSURU DEĞİL. Wine yükleyici izinde tek kök `icuuc.dll ← Qt6Core.dll`; `icuuc.dll` Windows 10 1703+ sistem ICU'su, Wine sağlamaz; paketin 42 sistem DLL'inden şişede yalnız o yok; Python/MSVC/UCRT pakette. `windows-temiz-acilis` 49112444596 (Server 2025, Python erişilemez, Unicode yol, test edilen manifest = teslim zip'i): saha betiği 7 dil + motor + paketteki DWG okuyucu geçti, gerçek pencere açıldı, ICU System32'den, çalışma zamanları paketten, paket/Windows dışında modül yok (Defender `MpOav.dll` ayrı sınıf). Asgari Windows Qt 6.12.1'e göre 10 1809+ / 11. Gerçek Windows 10/11 ve Linux masaüstü testi YAPILMADI.
+- gel `gelistirme/uluslararasi` uç `f8f3793` (= `24063a7` cherry-pick; `8ac8971` sahip kararları, `feca4a5` İsveç uygunluk iddiası yok): X1/X2 deneyi iki koşu aynı, 1.330 → 0; 127 tam rapor gel ↔ rc bayt eşit; 4744 / 2 xfailed; CI 49108391463 4/4.
+- İptal gecikmesi kök nedeni (salt okunur iz `dogrulama/beta3_20261213/perf/iptal_iz.py`): kiriş son işlemesi `_kaynak_etiket_eslesmeleri` / `_dusey_gorunus_bolgelerini_topla` → `cizim_kume._parcalar` (6,1–7,5 s) ve aks aşamasında `profil.build_region_profile` → `_drawing_region_proposals` → `_extent` (6,1–11,2 s) iptal denetimsiz. Düzeltme (döngülere `iptal_kontrol`) ayrı dalda, sahip onayıyla; Beta.3'e girmez.
+- Rapor masaüstü `SCA-Beta3-Nihai-Yayin-Dogrulama/` (00–10, `ILERLEME.md`, `paketler/`, `kanit/`); özel kayıtlar `dogrulama/beta3_20261213/`. Sahip kararı: saha testi → ön sürüm yayını/etiket; iptal düzeltmesi dalı; `windows-temiz-acilis`'in paket iş akışına katılması.
+
+### B3. Beta.3 adayı ve uluslararası geliştirme (2026-12-13; sonra GÖNDERİLDİ, bkz. B4; merge/release yok)
+- Codex ikinci denetimi (masaüstü `SCA-Codex-Ikinci-Nihai-Denetim-20261213/`): CONDITIONAL GO. Kod koşulları (N1, N2, X3 anlatımı, A ayrı onay) sağlandı; dağıtım koşulları (dört CI, paket, Windows DPI/elle denemeler) push gerektirir, sahip onayı bekler.
+- Beta.3 adayı `rc/v0.2.2-beta.3` (taban `1b42137`): `545dae6` N1, `4d795b5` N2, `61c7d64` belge, `e727b14` X3 sözleşmesi. Doğrulama: tam takım 4685 passed / 4 xfailed (silinen/gevşetilen test yok); Codex `kabul.py` 5/5, `ek_kabul.py` 2/2, `mut.py` f1/tp/cache/hatch/atom yakalanıyor; v48 = v47 (128/128); kaynak SHA aynı (G04 kodu iki ayrı dosyadır; P105'in `eslesme.json` SHA'sı 2026-12-06'dan eski, oturum başıyla aynı); 127 tam rapor beklenmeyen fark 0; H01/P047 GT eski = yeni; gizlilik taraması temiz.
+- Geliştirme `gelistirme/uluslararasi` (Beta.3'e girmez): `bd4fdb2` X1/X2 öneri A (her yönelim kendi doğrusunun uzunluğuyla; eps formülü aynı; kâhin 25.200 senaryoda 488+842 → 0; gerçek 127 rapor bayt eşit), `ccd7115` bağımsız doğrulama belgeleri (`docs/dogrulama/`), `ca6a79e` yönetmelik motoru (`pafta/yonetmelik_motoru.py`, `pafta/yonetmelik_profilleri.py`, `tools/yonetmelik_kontrol.py`; UYGUN/UYGUN_DEGIL/YETERSIZ_VERI/UYGULANAMAZ/DESTEKLENMIYOR; yalnız BIRINCIL kaynak etkin), `b2fbe48` İsveç profili (BFS 2024:6; EN 1998 uygulanmıyor; etkin kontrol yok) + `docs/yonetmelik_kaynaklari.md`. Tam takım 4744 passed / 2 xfailed (kalan X3, X4).
+- Performans (G02/G04/P073, dönüşümlü iki tur): taban = aday ±%1. Araştırma hedeflerinin hiçbiri tutmuyor; iptal gecikmesi 1 ms – 5,8 s (medyan 833 ms); geciktiren döngüler B4'te kanıtlandı. Araç `dogrulama/beta3_20261213/perf/iptal_olc.py`.
+- Sahip kararları: push/CI/paket/elle denemeler; X1/X2'nin sürüme alınması; X3 seçeneği (a bugün, b ayrı perde alanı önerilen, c tek liste); oran tam 4 sınır durumu (EN 1992-1-1 ↔ EN 1998-1); İsveç paftasında EN 1998 ön taraması (öneri: ülke seçimi ve UYGULANAMAZ). İnsan gerektiren: Boverket sayfalarının elle doğrulanması, lisanslı EN 1998-1 ile 5.4.1.2.3(1), İsveç ulusal eki, holdout ve saha testleri.
+- Rapor masaüstü `SCA-Profesyonel-Uluslararasi-Gelistirme-20261213/` (00–17, `ILERLEME.md`); özel kayıtlar `dogrulama/beta3_20261213/`. Sonraki koşu v49.
 
 ### C. Codex bağımsız denetimi NO-GO bulguları (2026-12-13; dal `performans/bellek-ux`, ürün ucu `bf1e28a` + test düzeltmesi `0dfface` + belge commit'leri; 2026-12-13 sahip talimatıyla GÖNDERİLDİ, force yok; CI 49094980030 4/4 geçti; merge/Beta.3 yok, Codex ikinci denetimi bekleniyor)
 - Codex (masaüstü `SCA-Codex-Bagimsiz-Nihai-Denetim-20261213/`) Beta.3 için NO-GO verdi: yedi kusur (B1–B7) ve ek kanıt istekleri. Hepsi ayrı commit'lerle giderildi. Rapor masaüstü `SCA-Codex-Bulgulari-Duzeltme-20261213/` (00 özet, 01 kusurlar, 02 ek denetim, 03 doğrulama, 04 Codex ikinci denetim devri); özel kayıtlar `dogrulama/codex_duzeltme_20261213/`.
@@ -359,6 +432,30 @@ Gerçek paftalarda hafif eski/yeni karşılaştırmaya izin (yalnız etiket öl�
 
 Ortak ajan hafızasını (bu dosya) her anlamlı aşamadan sonra doğrulanmış sonuçlarla güncelle; onay olmadan commit/push/merge/release yapma.
 
+### Yerel deney — astra/kiris-matematik (commit öncesi kayıt)
+
+e951350 tabanlı, üretime alınmadı. Ortak açıortay, çift yönlü uç kontrolü,
+yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimde
+268 → 0 sapma. G01, K100, H01 güvenilir kaynakları korundu. K100'de
+32 aks balonu çizgisi belirsiz listesinden çıktı. Son hedefli paket 342
+passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
+eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
+Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.
+
+
+## R. Gündüz turu 2026-12-15 (dal duzeltme/beta3-motor, `014f557`, yerel)
+Sahip onaylı 8 madde. Perde katman adları profilden bağımsız (de StB+Wand, UE yazımları). Perde kaynağı yoksa etiketsiz perde adayları yalnız BELIRSIZ PERDE|MIMARI_DUVAR (`perde_geometrik_belirsiz_adaylari`, şema 1.3; sayılmaz). Tek geometri katmanı aks katmanı seçilmez (`AKS_KATMANI_TEK_KATMAN`). Arayüzde belirsiz envanter satırı (7 dil). Mutasyon K01–K09 9/9 öldürülüyor. Tam takım 5481 passed / 3 xfailed. 128 pafta v59 ↔ v58: 12 paftada yalnız yeni uyarı, sayılar aynı. Kalibrasyonlu 8 paftada 10–59 aday (P036/P038 ÇATI konturları muhtemel gürültü, görsel kontrol bekliyor). Tek katman rol ayrımı açık (strict xfail). Çıktı doğrulamasına ve büyük refactoring'e dokunulmadı. Sonraki koşu v60.
+
+## S. Kiriş kök nedeni ve kapsam turu 2026-12-15 (yerel, dal `duzeltme/beta3-motor`, commit `3a2fc38`)
+- Kök neden (P013/P014/P104/P008/P001 kiriş 0): ÜRÜN değil, 128 pafta regresyon aracı. CLI/GUI etiket ölçeğini kabul ederken kiriş etiketlerinden önerilen kiriş katmanını da uygular; `kosu.py` uygulamıyordu (düzeltildi, `_urun_secimleri`). v60 = eski motor + düzeltilmiş araç: yalnız bu 5 paftada kiriş 0 → 44…170 (belirsiz kiriş de çok: P013 883, P014 1250; PENC3 başka çizgi de taşıyor).
+- Kapsam: `pafta_turu_ipucu` yalnız başlık okuyordu; başlıksız kalıp planı (yalnız detay başlıkları) "kat planı değil" sayılıyordu. Yeni geometri kanıtı: ≥5 kiriş etiketi etikette yazan genişlikteki çizgi çiftinin arasında → `PAFTA_TURU_BASLIKSIZ_KALIP_PLANI` (BILGI), uyarı yok.
+- Kiriş katmanı iki kanıttan: kolon katmanı bilinir, kiriş katmanı bilinmezken kolon temaslı yüz çiftleri VE kiriş etiketleri aynı katmanı gösterirse (`KIRIS_KATMANI_GEOMETRI_VE_ETIKETTEN`). 128 gerçek paftada hiç tetiklenmedi (etkisi ölçülemedi).
+- Geometrik perde adayları: aynı genişlikte kiriş etiketi boyunca uzanıyorsa `KIRIS` hipotezi eklenir; kesit/detay başlıklı bölgede veya bulunan plan bölgelerinin dışındakiler listelenmez.
+- v61 ↔ v60: 10 pafta, sayı değişimi 0; P013/P014/P104 uyarı → başlıksız kalıp planı bilgisi; P017/P062/P093/G07/P036/P038 geometrik perde adayı uyarısı kalktı (kesit/plan dışı). Kaynak SHA aynı, hata yok. Tam takım 5496 passed / 3 xfailed. Mutantlar Q01–Q05 + K01 yakalandı.
+- Mimari negatif grup (dosya adına göre G04, G07, G12, G15, G16, P036, P038; `dogrulama/araclar/mimari_negatif.py`): doğruluk ölçümüne girmez. P036 içinde "ZEMIN KAT KALIP PLANI" bölgesi var (13 kolon oradan); ad tek başına mimari/statik ayrımı değildir.
+- Kalan 19 "kat planı değil gibi" paftada K-etiketi yok, yalnız S/SB/PB (kolon aplikasyonu/temel olası; doğrulanmadı).
+- P013/P014/P015 geliştirmede kullanıldı: bağımsız doğruluk kanıtı değildir.
+
 ### S.2 Kolon–kiriş ağı (2026-12-15, `duzeltme/beta3-motor` `d9d2bfb`, yerel, GÖNDERİLMEDİ)
 - `pafta/kiris_ag.py`: kiriş adayı, en az 3 elemanlı düşey eleman kümesine doğrudan ya da başka kirişler üzerinden ulaşmıyorsa BELIRSIZ (`KIRIS_KOLON_AGI_DISINDA`); ağdaki, iki ucu dayanan çift yüzlü aday donatı detayı/çoklu kontur sezgisini tartar (`KIRIS_AG_KANITIYLA_KABUL`); merdiven/görünüş/tekrar doku kanıtı tartılmaz. Şema 1.4 (`kiris_ag_disi_aday_sayisi`). Mutantlar Q06–Q10 yakalandı.
 - Tam takım 5513 passed / 3 xfailed. GT: P047 25/25, kiriş 38/0/0; H01 dikey 38/43, kiriş 53/30/1 (önce = sonra; kayıp 0). G09 ölçümü kolon katmanı nedeniyle ağı sınamadı (kapsam dışı).
@@ -374,7 +471,7 @@ Ortak ajan hafızasını (bu dosya) her anlamlı aşamadan sonra doğrulanmış 
 - KAPSAM (sahip): Beta 3 girdisi = bir dosya, bir kat, bir betonarme kalıp planı (AutoCAD WBLOCK ile ayrı dosya). Mimari plan, kesit, donatı detayı, görünüş, çok katlı/karma pafta kapsam dışı; otomatik ayrıştırma ve elle bölge seçimi Beta 3 için zorunlu değil, ertelendi (silinmedi). Öncelik: kolon, yuvarlak/L/düzensiz kolon, kiriş, kolon–kiriş ve kiriş–kiriş bağlantısı, perde, yanlış/eksik tespit, hız/bellek. Kapsam daraltması doğruluk artışı diye sunulmaz.
 - Motor dalı `duzeltme/beta3-motor`: güvenli nokta `c4e68ab` (etiket `guvenli/v64-kontur`, v64 regresyonu) + `e7db4ae` (arayüz boş ekranında 7 dilde kapsam uyarısı; `testler/test_kapsam_uyarisi.py`; tam takım 5521 passed / 3 xfailed). GÖNDERİLMEDİ.
 - Plan bölgesi ızgara deneyi `deney/plan-izgara` `2fd5c0f`: P013/P014 planları başlıksız PLAN bölgesi olarak doğru çıktı, ama tam takımda `test_plan_bolge_kume` iki testi kaldı (başlıksız komşu çizim plana giriyor). BAŞARISIZ sayıldı, motora katılmadı; kapsam kararıyla ertelendi.
-- README dalı `docs/readme-beta3` (`origin/main` üstü, worktree `/Users/serhanapak/sca-calisma/readme-beta3`) `ce7973c`: İngilizce/Türkçe README baştan (kapsam, WBLOCK rehberi, desteklenen/desteklenmeyen çizimler, kurulum, hızlı başlangıç, demo çıktısı, mimari, benchmark, sınırlamalar, yol haritası, katkı, atıf); gerçek arayüz ekran görüntüleri `docs/gorseller/beta3_*.png` (offscreen Qt, demo plan); DOI/teşekkür/lisans/imza bölümleri korundu; `docs/yol_haritasi.md`'ye Beta 3 dokümantasyon yayın kriterleri D1–D10. Temiz venv'de doğrulandı: kurulum, demo üret/koş, `pafta-temizle --tek-plan --json` (18/2/31/0), Python örneği. DOĞRULANMADI: DWG ve `--etiket-olcegi` komutları temiz ortamda (okuyucu/DWG yok). GÖNDERİLMEDİ.
+- README dalı `docs/readme-beta3` (`origin/main` üstü, worktree `~/sca-calisma/readme-beta3`) `ce7973c`: İngilizce/Türkçe README baştan (kapsam, WBLOCK rehberi, desteklenen/desteklenmeyen çizimler, kurulum, hızlı başlangıç, demo çıktısı, mimari, benchmark, sınırlamalar, yol haritası, katkı, atıf); gerçek arayüz ekran görüntüleri `docs/gorseller/beta3_*.png` (offscreen Qt, demo plan); DOI/teşekkür/lisans/imza bölümleri korundu; `docs/yol_haritasi.md`'ye Beta 3 dokümantasyon yayın kriterleri D1–D10. Temiz venv'de doğrulandı: kurulum, demo üret/koş, `pafta-temizle --tek-plan --json` (18/2/31/0), Python örneği. DOĞRULANMADI: DWG ve `--etiket-olcegi` komutları temiz ortamda (okuyucu/DWG yok). GÖNDERİLMEDİ.
 - Bağlantı denetimi: tüm yerel bağlantı/çapalar var; dış bağlantılar 200 (Figshare DOI 202 bot koruması). BULGU: `CITATION.cff` ve `codemeta.json` içindeki Software Heritage adresi `.../snapshot/<id>/` 404 veriyor (kayıt API'de var; çalışan biçim `https://archive.softwareheritage.org/swh:1:snp:<id>`). Dosyalar başka çalışmanın; değiştirilmedi, sahip onayı bekler.
 - Katalog geri bildirimi: tek ret (awelist #51) olgunluk/benimsenme kontrol listesinin kanıtsız işaretlenmesi nedeniyle; README biçimi değil. README'de yalnız birleşmiş iki liste (awesome-digital-civil-engineering, Awesome-AECO) yazıldı, ikisi de listelerde görüldü.
 - Tek kat benchmark iskeleti (özel) `dogrulama/benchmark_tek_kat/` (`kume.json`, `kos.py`): şimdilik P047 + H01 (ikisi de holdout değil). `e7db4ae`: düşey TP/FP/FN 63/0/5, güvenilir kiriş 91/30/1 (H01 ham referans). Bekleyen: P013/P014/P008/P001 planlarına sahip onaylı referans; o zamana kadar doğruluk yüzdesi yayımlanmaz.
@@ -442,10 +539,10 @@ Tam rapor: `OPUS_BETA3_MOTOR_RAPORU.md` §10 (kopyası `duzeltme/beta3-motor` k�
 - **Gözlem (salt okuma, `gh pr view 10`):** PR #10 (`fix/swh-canonical-20261215`) 2026-12-15 14:06 UTC'de `main`'e birleşmiş. Yukarıdaki iki Codex satırındaki "PR #10 açık" notu eskidi; Codex'in kaydı değiştirilmedi.
 - Sonraki 128 pafta koşusu **v74**. Değerlendirme belgeleri: `SCA_KAPSAMLI_PROFESYONEL_VE_KARIYER_DEGERLENDIRMESI.md`, `SCA_95_KALITE_HEDEFI_VE_YOL_HARITASI.md` (depo kökü, izlenmiyor).
 
-### S.10 Beta 3 test sürümü adayı: kurulum, kararlılık, arayüz, bağımsız denetim (2026-12-16, yerel, GÖNDERİLMEDİ)
-Tam rapor masaüstü `SCA-Beta3-Test-Surumu-Raporu-20261216/00_SABAH_RAPORU.md` (özel); çalışma notları `dogrulama/beta3_hazirlik_20261216/notlar.md`. Push, uzak merge, release YOK. Bütün ağır koşular `taskpolicy -b`, sıralı, tek süreç (sahibin ısı talimatı); bu yüzden süreler önceki kayıtlarla karşılaştırılamaz, bellek karşılaştırılabilir.
+### S.10 Beta 3 test sürümü adayı: kurulum, kararlılık, arayüz, bağımsız denetim (2026-12-16; aday sahip izniyle `beta3/test-surumu` olarak GÖNDERİLDİ, bkz. S.11)
+Tam rapor masaüstü `SCA-Beta3-Test-Surumu-Raporu-20261216/00_SABAH_RAPORU.md` (özel); çalışma notları `dogrulama/beta3_hazirlik_20261216/notlar.md`. Uzak merge ve release YOK; gönderimler S.11'de. Bütün ağır koşular `taskpolicy -b`, sıralı, tek süreç (sahibin ısı talimatı); bu yüzden süreler önceki kayıtlarla karşılaştırılamaz, bellek karşılaştırılabilir.
 - **Motor dalı `duzeltme/beta3-motor` = `5e70065`**: (A) ölçek düzeltmesi birleşti. **v74** = v70; v69'a göre 6 pafta, hepsi açıklandı. Küme düzeyinde (a) deneyi `deney/opus-kume-baslik-a` `9108822` (**v75**: P058, P067, G01, G02 doğru cm ipucunu kaybediyor), birleştirilmedi; önerim hayır. B ve açık zincir Beta 3'e alınmadı (sahip talimatı).
-- **Beta 3 adayı: dal `beta3/test-surumu`**, worktree `~/sca-calisma/beta3-test`, uç **`e005095`** (kök ağaç `7496aaa…`; motor `pafta/` `11c013d` ile aynı). Taban `1d3ce15` (= `5e70065` + RC/README).
+- **Beta 3 adayı: dal `beta3/test-surumu`**, worktree `~/sca-calisma/beta3-test`, kod ucu **`601311f`** (kök ağaç `7496aaa…`; gönderimden önceki yeniden yazımla eski `e005095`, S.11), üstünde devir belgesi commit'i. Taban `1d3ce15` (= `5e70065` + RC/README).
 - Birleşen dallar:
   - `beta3/kararlilik`: fuzz çökmeleri D1, D2, D3, D9.
   - `beta3/dagitim`: test eden belgeleri `docs/beta3/`, SHA-256 doğrulama, lisans bildirimleri, küçültme.
@@ -453,17 +550,17 @@ Tam rapor masaüstü `SCA-Beta3-Test-Surumu-Raporu-20261216/00_SABAH_RAPORU.md` 
   - `beta3/genis-test`: 5.500 senaryolu kampanya, 8 katı xfail G1–G6.
   - `beta3/ux`: İptal düğmesi, 5 tıklamada çıktı, gizlilik iletileri.
   - `beta3/perde-kimlik`.
-  - `beta3/denetim-duzeltmeleri` (`d4cb51f`; denetçi bulguları O1, O2, O3, L2, L3 + belge `c508237`).
-  - `beta3/sayi-bicimi` (`11c013d` + `bf1eec4`; ondalıklar arayüz dilinde, süre birimi her dilde boşluklu `81b3f00`, antet katı xfail `3b1c7df`).
+  - `beta3/denetim-duzeltmeleri` (`66ddb78`, eski `d4cb51f`; denetçi bulguları O1, O2, O3, L2, L3 + belge `6f4ea08`, eski `c508237`).
+  - `beta3/sayi-bicimi` (`90677f8` + `4d28ebd`, eski `11c013d` + `bf1eec4`; ondalıklar arayüz dilinde, süre birimi her dilde boşluklu `81b3f00`, antet katı xfail `3b1c7df`).
 - Ayrıca doğrudan commit'ler:
-  - Inno Setup kurulumu `dd6a280` + `7912a6e`: **HİÇ DERLENMEDİ**, CI `windows-kurulum.yml` gönderim onayı bekliyor.
+  - Inno Setup kurulumu `dd6a280` + `7912a6e`: yerelde derlenmedi; CI `windows-kurulum.yml` sonucu S.11.
   - Ön filtre sahipsiz nesne `7743748`.
   - `donusum.py` ölü kod `5fe3651`.
 - **128 pafta:**
   - **v76** (`ca6065e`) = v74 (128/128, 0 fark; kaynak SHA aynı; hata 0).
-  - **v77** (`e005095`, koşu ağacı `~/sca-calisma/opus/v77`) ⟨BEKLİYOR⟩.
+  - **v77** (`e005095` = `601311f` ağacı, koşu ağacı `~/sca-calisma/opus/v77`): v76 ile **128/128 aynı** (G02 tek başına yeniden koşuyla); kaynak SHA değişmedi, hata 0. Ayrıntı S.11.
   - Sonraki koşu **v78**.
-- **Tam takım** son aday `bf1eec4`: 5.935 geçti / 6 kaldı / 12 katı xfail (arka plan önceliği, 2.637 s). Kalan 6, zaman sınırlı GUI/iptal testi; normal öncelikte 6/6 geçti. Toplam **5.941 geçiyor**. `e005095` yalnız iki açıklama satırıyla farklı; `test_gunluk` 4/4.
+- **Tam takım** son aday `bf1eec4` (yeniden yazımdan sonra `4d28ebd`): 5.935 geçti / 6 kaldı / 12 katı xfail (arka plan önceliği, 2.637 s). Kalan 6, zaman sınırlı GUI/iptal testi; normal öncelikte 6/6 geçti. Toplam **5.941 geçiyor**. Son ağaç `7496aaa…` bundan yalnız iki açıklama satırıyla farklı; `test_gunluk` 4/4.
 - **Bağımsız son denetim** `dogrulama/beta3_hazirlik_20261216/bagimsiz_denetim/BAGIMSIZ_SON_DENETIM.md` (denetlenen `6f83d7e`):
   - Karar: "koşullu GO, bugünkü hâliyle NO-GO". Engeller: kurucu derlenmedi, CI yok, son adayda 128 pafta yok, Windows elle duman testi yok, belge yer tutucuları, son HEAD'de tam takım yok.
   - 37 ölçüt ortalaması 57,8; 95'e uzaklık 37,2. Puanlar öneridir, geliştirmeye katılmamış bir insan onaylamalı.
@@ -472,13 +569,62 @@ Tam rapor masaüstü `SCA-Beta3-Test-Surumu-Raporu-20261216/00_SABAH_RAPORU.md` 
   - O1 `0d63696`: ağ ızgarasında dev kutu. D6 yeniden üreticisi 10 km dairede 2.445 MB → 89 MB, 10⁹'da öldürülme → 89 MB; kolon sayısı aynı.
   - O2 `ba4e0db`: dışa aktarma kaynakla aynı dosyayı harf farkıyla hedefleyince kaynağın üzerine yazıyordu; `samefile`.
   - O3 `8339e12`: ölçek vetosu hata verirse öneri `CELISKILI`/`OLCEK_DENETIMI_YAPILAMADI`. 2026-12-10 §58 testi ters çevrildi; geri alınabilir, sahip kararı.
-  - L2 `c6c55e3`: günlükte 8.3 ev yolu ve çizim klasörü maskeleniyor.
+  - L2 `9cd0f9e` (eski `c6c55e3`): günlükte 8.3 ev yolu ve çizim klasörü maskeleniyor.
   - L3 `f1cde0b`: kurulum `_internal`'ı yalnız `SCA.exe` varsa siler; derlenmedi.
 - **Yeni bulgu (düzeltilmedi, sahip kararı):** P001'de antet çerçevesi ve logo harfleri (kalem katmanı PENC4) 11 "perde şekli adayı" olarak listeleniyor. Sayılara ve çıktıya girmiyor. Beta 2'de de aynı. Katı xfail `testler/test_antet_kontur_bulgusu.py`.
 - **Yapılmayanlar:**
   - Ekranda AutoCAD karşılaştırması: ekran denetimi kapalı; yerine ezdxf ile bağımsız çizim ve karşılaştırma.
   - Temiz Windows'ta kur/çalıştır/kaldır.
-  - Kurucu derlemesi: CrossOver'a Inno kurulumu izin bekliyor.
+  - Kurucunun yerelde derlenmesi (CI'da derlenir, S.11).
   - pip-audit: dış servis, onay gerekir.
   - Normal öncelikte performans ölçümü: ısı.
 - Koşu ağaçları (değiştirme): `~/sca-calisma/opus/v76` (`ca6065e`), `~/sca-calisma/opus/v77`, `~/sca-calisma/beta2-taban` (`b959355`).
+
+### S.11 Geliştirme arası ve devir (2026-12-16; sahip talimatı)
+**Devir raporu: depo kökü `DEVIR_RAPORU_20261216.md`** (dal `beta3/test-surumu`; önceki devir raporlarının yanında). Aylar sonra dönüşte önce onu okuyun.
+- **Sahip talimatı (2026-12-16):** geliştirmeye ara.
+  - Tamamen doğrulanmış değişiklikler Beta 3 aday dalına; doğrulaması eksik ya da deneysel olanlar ayrı dallarda yedek olarak GitHub'a.
+  - main ve yayımlanmış sürümler korunur.
+  - Release, force push ve dal silme yok.
+  - Yedekleme ve belgelemeden sonra geliştirme durur.
+- **Gönderim öncesi yeniden yazım** (yalnız gönderilmemiş commit'ler; force push gerekmedi):
+  - Örnek Windows kısa ev yolu gerçek bir kişinin adını taşıyordu: hem `c6c55e3`'ün mesajında hem iki açıklama satırını ekleyen yamasında. İkisinden de çıkarıldı.
+  - Son ağaç aynı kaldı (`7496aaa…`).
+  - Eşleme: `c6c55e3`→`9cd0f9e`, `c508237`→`6f4ea08`, `d4cb51f`→`66ddb78`, `11c013d`→`90677f8`, `bf1eec4`→`4d28ebd`, `6e0f587`→`8b22cc2` (artık dosya değiştirmez), `e005095`→`601311f`.
+  - Özel raporlar eski kimlikleri kullanır.
+- **Yedek dallar** (GitHub, `yedek/20261216/…`, 21 dal, 2026-12-16 ~09:55):
+  - 16 dal işaretçisi: uç commit dosya değiştirmez, `[skip ci]`; asıl uç = `^`.
+    - `beta3-aday-v77-oncesi`;
+    - `deney/opus-kume-baslik-a`, `deney/opus-olcek-b-kollu`, `deney/opus-acik-zincir`, `deney/kayit-dogrulama`, `deney/plan-izgara`;
+    - `aday/olcek-ve-kume`;
+    - `duzeltme/perde-insert-kontur`, `duzeltme/ortak-katman-hatch`, `duzeltme/geometri-kahin`;
+    - `duzeltme/codex-{benchmark,devir,x5,dugme,atomik}`;
+    - `yedek/paket-oncesi-011d715`.
+  - 5 anlık görüntü (commit edilmemiş işler; çalışma ağaçlarına dokunulmadı): `calisma-kopyasi` (iki kariyer belgesi hariç), `astra-*-calisma` ×4.
+  - CI tetiklenmedi. Gönderimden sonra her yerel dalın commit'leri uzakta (fetch ile doğrulandı).
+  - Yalnız yerel kalan: `yedek-yerel/calisma-kopyasi-20261216` (kariyer belgeleri dahil).
+- **Gizlilik taraması:**
+  - Yöntem: gönderilen her commit'in mesajı, yazarı, eklenen her satırı ve yolları; özel eşlemelerden 191 terim, kişi adları, e-posta, ev yolu, parsel.
+  - Pafta adı, kişi, e-posta ve kadastro bulgusu 0.
+  - Dört README/kapsam görseli gözle açıldı: hepsi sentetik demo ya da boş başlangıç ekranı.
+  - `CLAUDE.md` ve bu belgedeki iki test eden adı çıkarıldı.
+- **v77** (`sonuclar_v77_beta3_son.jsonl`; 08:15–10:20, arka plan önceliği, `--paralel 1`):
+  - 128 kaydın 127'si v76 ile birebir aynı: durumlar, eleman sayıları, sınıflar (`tam_kars.py`, `kayit_analiz.py`). Kaynak değişimi 0.
+  - G02 toplu koşuda sürücünün 20 dk sınırına takıldı (`ZAMAN_ASIMI_20dk`).
+    - Tek başına, sınırsız yeniden koşu (`sonuclar_v77b_G02_tek.jsonl`, betik `dogrulama/beta3_hazirlik_20261216/kanit_son/g02_tek.sh`): 941 s, tepe 1.888 MB (v76: 1.036 s, 2.310 MB); kaynak değişmedi.
+    - G02'si bu kayıtla değiştirilen kopya (`sonuclar_v77c_G02_birlesik.jsonl`) ↔ v76: **128/128 aynı, fark 0**.
+  - Zaman aşımının nedeni ortam: koşunun ilk saatinde makinede yeniden yazım ve gizlilik taraması çalışıyordu.
+    - Küçük paftalarda medyan süre oranı 1,34.
+    - En ağır 10 paftanın hepsi daha hızlı bitti (ör. P073 602 → 377 s); tepe bellek de düştü (P073 1.922 → 1.336 MB).
+    - Olası neden O1 (`0d63696`). v76 ağacında A/B yapılmadı (sahip talimatı: yeni test yok).
+    - Arka plan önceliğindeki süreler performans ölçümü değildir.
+- **Aday dalın gönderimi:** 2026-12-16, sahip izniyle; yeni dal, force yok. Kod ucu `601311f`; üstünde devir belgesi commit'i `148d4d1`; bu satırı yazan belge commit'i en üstte (CI'yı tetiklemez).
+- **CI:** gönderimle `148d4d1` üzerinde iki iş akışı başladı (2026-12-16 07:39 UTC): `testler` 49745662522 (4 iş) ve `windows-kurulum` 49745662591.
+  - Kullanım sınırı nedeniyle takibi sahip talimatıyla **Codex'e bırakıldı**; komutlar devir raporu §11.
+  - Sonucu bu satıra yazın. Yalnız bu dosya ile `CLAUDE.md` değişirse CI yeniden başlamaz.
+- **Karar:** motor ve otomatik doğrulama açısından GO; mühendislere dağıtım açısından NO-GO. Açık koşullar: CI, gerçek Windows masaüstünde elle duman testi, indirme adresi ve SHA-256 (release; sahibin kararı). Gerekçe: devir raporu §5.
+- **Dokunulmayanlar:**
+  - `rc/v0.2.2-beta.3` (eski aday, `beta3/test-surumu`'nun atası);
+  - Codex çalışma ağacı;
+  - `~/SCA-PyPI-20261214` (9 commit edilmemiş değişiklik; sahibine bildirildi).
+- **Sıradaki işler:** devir raporu §6 (kararlar) ve §7 (öncelik sırası). Sonraki 128 pafta koşusu **v78**.
