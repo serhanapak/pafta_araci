@@ -95,13 +95,20 @@ jobs:
             "$env:ChocolateyInstall\bin\ISCC.exe",
             "$env:ChocolateyInstall\lib\innosetup\tools\ISCC.exe"
           )
-          function Uygun($yol) {
-            if (-not $yol) { return $false }
-            $v = (Get-Item $yol).VersionInfo
-            return $v.FileMajorPart -eq 6 -and $v.FileMinorPart -ge 3
+          function Surum($yol) {
+            if (-not $yol -or -not (Test-Path -LiteralPath $yol -PathType Leaf)) { return $null }
+            $item = Get-Item -LiteralPath $yol
+            $vi = $item.VersionInfo
+            "ISCC candidate: type=$($item.GetType().FullName) path=$($item.FullName) exists=$([bool](Test-Path -LiteralPath $item.FullName -PathType Leaf))" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            "ISCC VersionInfo: FileVersion=$($vi.FileVersion) ProductVersion=$($vi.ProductVersion) Major=$($vi.FileMajorPart) Minor=$($vi.FileMinorPart)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            $raw = @($vi.ProductVersion, $vi.FileVersion) | Where-Object { $_ } | Select-Object -First 1
+            if ($raw -match '(\d+)\.(\d+)(?:\.(\d+))?') {
+              return [version]::new([int]$Matches[1], [int]$Matches[2], [int]($Matches[3] ?? 0))
+            }
+            return $null
           }
-          # The runner image ships Inno Setup 6 (6.7.1 on Windows Server 2025, 2026-12); the
-          # Chocolatey package of the same version is the fallback.
+          # The runner image may contain a stale Chocolatey registration. Use a
+          # valid existing compiler first; repair only when no executable exists.
           $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) {
             $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
@@ -114,7 +121,8 @@ jobs:
             $iscc = Get-ChildItem @($env:ProgramFiles, $programFilesX86) -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
               Select-Object -ExpandProperty FullName -First 1
           }
-          if (-not (Uygun $iscc)) {
+          $innoVersion = Surum $iscc
+          if (-not $innoVersion) {
             # The hosted image can retain Chocolatey's package registration
             # while the executable is absent; force repairs that runner-local
             # installation before discovery is retried.
@@ -138,9 +146,14 @@ jobs:
               $iscc = Get-ChildItem @($env:ProgramFiles, $programFilesX86) -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
                 Select-Object -ExpandProperty FullName -First 1
             }
+            $innoVersion = Surum $iscc
           }
-          if (-not (Uygun $iscc)) { throw 'ISCC.exe 6.3 or later not found' }
-          "Inno Setup $((Get-Item $iscc).VersionInfo.FileVersion): $iscc" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if (-not $iscc -or -not $innoVersion -or $innoVersion -lt [version]'6.3.0') {
+            throw "ISCC.exe 6.3 or later not found or unsupported (path=$iscc, version=$innoVersion)"
+          }
+          $help = (& $iscc /? 2>&1 | Out-String).Trim()
+          "ISCC help probe: $($help.Substring(0, [Math]::Min(180, $help.Length)))" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "Inno Setup $innoVersion ($((Get-Item -LiteralPath $iscc).VersionInfo.FileVersion)): $iscc" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           "ISCC=$iscc" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Build the setup program
         id: kurulum
