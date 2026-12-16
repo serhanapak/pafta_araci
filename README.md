@@ -10,6 +10,8 @@
 [![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
 [![DOI](https://img.shields.io/badge/DOI-10.6084%2Fm9.figshare.35325967-blue)](https://doi.org/10.6084/m9.figshare.35325967)
 
+[![DOI · Citable Research Software](docs/gorseller/doi-citable-research-software.svg)](https://doi.org/10.6084/m9.figshare.35325967)
+
 <a href="https://www.producthunt.com/products/structural-cad-analyzer?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-structural-cad-analyzer" target="_blank" rel="noopener noreferrer"><img alt="Structural CAD Analyzer - Review structural DWG and DXF floor plans before issue | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1358295&amp;theme=neutral&amp;t=1797414045562"></a>
 
 English | [Türkçe](README.tr.md)
