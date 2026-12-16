@@ -3663,7 +3663,11 @@ class KatPaftasi:
             for w in konturlar:
                 if _icinde(*w.merkez) or _plan_disinda(*w.merkez):
                     continue
-                adaylar.append((w.katman, (w.kaynak_handle or w.handle,), [list(p) for p in w.geometri_noktalari],
+                # Like a strip's faces: the outline's handle in the analysed document;
+                # ``kaynak_handleleri`` below maps it to the source (on a region copy
+                # the two differ, on the source document they are the same).
+                adaylar.append((w.katman, (w.analiz_handle or w.kaynak_handle or w.handle,),
+                                [list(p) for p in w.geometri_noktalari],
                                 w.kalinlik, w.uzunluk, "KAPALI_KONTUR"))
             kiris_etiketleri = _kiris_etiketleri_guvenli(self.doc)
             for katman, hs, koseler, kisa, uzun, tur in adaylar:
