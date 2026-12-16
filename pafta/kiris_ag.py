@@ -33,6 +33,8 @@ def _kutu(e, pay):
     if not (math.isfinite(r) and r > 0):
         return k
     x, y = float(m[0]), float(m[1])
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return k
     kare = (x - r - pay, y - r - pay, x + r + pay, y + r + pay)
     # Never smaller than the centre square used before the contour was read.
     return kare if k is None else (min(k[0], kare[0]), min(k[1], kare[1]), max(k[2], kare[2]), max(k[3], kare[3]))
@@ -140,9 +142,23 @@ def kolon_kiris_agi(adaylar, dikey_elemanlar, tol: float) -> set[int] | None:
         for x, y in ((s[0], s[1]), (s[2], s[3])):
             uc_izgara.setdefault((math.floor(x / hucre), math.floor(y / hucre)), []).append(i)
     kutu_izgara: dict = {}
+    # A box spanning more cells than a segment walk ever visits is tested directly by
+    # every query instead of filling the grid: a 10 km circle on the column layer of a
+    # cm drawing filled about 10^7 cells (2.4 GB) and a larger one never finished
+    # (Beta 3 independent audit, O1). The grid is only a pre-filter and the exact test
+    # below decides, so the network is the same.
+    genis_kutular: list[int] = []
     for j, k in enumerate(kutular):
-        for gx in range(math.floor(k[0] / hucre), math.floor(k[2] / hucre) + 1):
-            for gy in range(math.floor(k[1] / hucre), math.floor(k[3] / hucre) + 1):
+        if not all(map(math.isfinite, k)):
+            genis_kutular.append(j)
+            continue
+        gx0, gx1 = math.floor(k[0] / hucre), math.floor(k[2] / hucre)
+        gy0, gy1 = math.floor(k[1] / hucre), math.floor(k[3] / hucre)
+        if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > _EN_COK_HUCRE:
+            genis_kutular.append(j)
+            continue
+        for gx in range(gx0, gx1 + 1):
+            for gy in range(gy0, gy1 + 1):
                 kutu_izgara.setdefault((gx, gy), []).append(j)
 
     def hucreler(s):
@@ -165,6 +181,7 @@ def kolon_kiris_agi(adaylar, dikey_elemanlar, tol: float) -> set[int] | None:
         if s is None:
             continue
         adaylar_k = {j for c in hucreler(s) for j in kutu_izgara.get(c, ())}
+        adaylar_k.update(genis_kutular)
         if any(_kutudan_gecer(s, kutular[j]) for j in adaylar_k):
             ag.add(i)
             kuyruk.append(i)
