@@ -576,3 +576,16 @@ def test_yukleme_hatasi_gecici_kopya_yolunu_tirnagiyla_degistirir(qapp):
     exc = OSError("cannot read '/var/folders/x/T/sca-drawing-snapshot-ab12/source.dxf': broken")
     metin = _load_error_text(exc, "Plan ğü.dxf")
     assert "'Plan ğü.dxf'" in metin and "sca-drawing-snapshot" not in metin
+
+
+def test_birim_kutusu_metnine_gore_genislik_alir(window):
+    window.resize(1600, 900)
+    window.show()
+    tam = "UNIT UNVERIFIED · DXF $INSUNITS=5 (cm); header metadata does not verify physical units"
+    window._set_unit_status(tam, warning=True)
+    _dur(0.2)
+    unit = window.unit_status_statusbar
+    assert QLabel.text(unit) == unit.text()                   # room enough: nothing elided
+    assert unit.width() <= unit.sizeHint().width() + 2        # the orange box fits its text
+    assert unit.toolTip() == tam                              # whole unit text on hover
+    assert window.coords_label.width() > unit.width()         # free width goes to coordinates/messages

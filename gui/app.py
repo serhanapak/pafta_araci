@@ -1366,7 +1366,9 @@ class MainWindow(QMainWindow):
         bar.addPermanentWidget(self.message_label, 1)
         bar.addPermanentWidget(self.coords_label, 1)
         bar.addPermanentWidget(self.cancel_analysis_button)
-        bar.addPermanentWidget(self.unit_status_statusbar, 1)
+        # No stretch: the unit box fits its text (whole text on hover) and the
+        # free width goes to the message, or to the coordinates.
+        bar.addPermanentWidget(self.unit_status_statusbar)
         bar.addPermanentWidget(self.region_label)
         bar.addPermanentWidget(self.doc_label)
         bar.messageChanged.connect(self._show_status_message)
