@@ -309,6 +309,18 @@ masaüstü raporunun `15_KALAN_ANA_SURUM_ENGELLERI.csv` dosyasındadır.
 | B4-8 | Blok içi kesit etiketinden ölçek önerisi | Astra A08, b10 | Sahip kararıyla kapalı; karar değişirse |
 | B4-9 | `-m gercek` testlerinin düzenli koşturulması için yerel yordam | bu tur | CI'da seçim dışı; tabanda kalan test fark edilmemişti |
 
+### B4 sektör geri bildirimleri (2026-12-16; uygulama yapılmadı)
+
+Bu maddeler, Beta 3 adayını değiştirmeden, bağımsız sektör görüşü olarak Beta 4
+önceliklendirmesine kaydedildi. Öneri mevcut davranışla karşılanıyorsa bu,
+kullanıcıya özel bir gereksinimin bütünüyle çözüldüğü anlamına gelmez; ayrı
+doğrulama ve kabul ölçütü gerekir.
+
+| Kaynak | Geri bildirim | Mevcut Beta 3 durumu | Beta 4 için kabul ölçütü |
+|---|---|---|---|
+| Anonim sektör geri bildirimi A | Ofise özel otomatik layer standardizasyonu | **Karşılanmıyor.** Katman adları için sözlük/öneri ve geometrik kanıt yolları var; ofis profili tanımlama, eşleme, önizleme ve güvenli çıktı standardizasyonu yok. | En az iki anonim ofis profiliyle katman eşleme önerisi; kullanıcı onayı olmadan kaynak çizime yazmama; eşleme/çakışma/uygulanmayan satırların raporu; geri alınabilir ayrı dışa aktarma. |
+| Anonim sektör geri bildirimi B | Çoklu geometrik kanıt, güven puanlaması, belirsizlik yönetimi, bağımsız etiketli test setleri ve birim kontrolü | **Kısmen karşılanıyor.** Kaynak nesne ilişkileri, birim/ölçek kapıları, `BELIRSIZ` sonuçlar ve sentetik testler mevcut; ancak bağımsız etiketli set kapsamı, kalibre edilmiş güven puanı ve çoklu kanıtın kullanıcıya tutarlı sunumu tamamlanmış değil. | Bağımsız holdout + en az iki mühendis etiketlemesi; kanıt türleri ve çelişkilerin raporda görünmesi; güven puanının doğrulama yöntemi; birim/ölçek belirsizliğinde güvenli durma; test setinin ürün verisinden ayrılması. |
+
 ## Uzun vadeli kalite hedefi: her ölçütte ≥ 95 (2026-12-15, sahip)
 
 - **Hedef:** kapsamlı değerlendirmenin bütün ölçütlerinde ayrı ayrı en az 95/100; ağırlıklı ortalamanın 95 olması yetmez. Amaç uluslararası mühendislik kariyeri için profesyonel portföy; yazılım kalitesi profesyonel ürün standardında olmalı.
