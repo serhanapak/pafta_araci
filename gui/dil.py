@@ -1624,4 +1624,6 @@ TR = {
         'desteklenmeyen kod',
     'unset':
         'tanımlanmamış',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        'Avrupa paftaları (demo_IT, demo_ES ve demo_SV örnek paftaları dahil): analizden önce Analiz → Yönetmelik → EN 1998-1 seçin; Avrupa kiriş etiketleri ve perde katman adları yalnız bu profilde tanınır.',
 }

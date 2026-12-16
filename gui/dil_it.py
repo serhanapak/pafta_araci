@@ -1507,4 +1507,6 @@ IT = {
         'codice non supportato',
     'unset':
         'non impostato',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        "Disegni europei (anche le piante di esempio demo_IT, demo_ES e demo_SV): prima dell'analisi scegliere Analisi → Normativa di progetto → EN 1998-1; le etichette europee delle travi e i nomi dei layer delle pareti sono riconosciuti solo con questo profilo.",
 }

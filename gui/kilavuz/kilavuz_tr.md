@@ -130,6 +130,8 @@ Her satırın **gerekçe** sütunu, kararın hangi kanıta dayandığını yazar
 
 **Analiz → Yönetmelik** menüsünden seçilir. Bir sonraki analizde geçerli olur.
 
+**Avrupa paftaları** (`demo_IT.dxf`, `demo_ES.dxf` ve `demo_SV.dxf` örnek paftaları dahil): analizden önce burada **EN 1998-1**'i seçin. Avrupa kiriş etiketleri (T, V ve B aileleri) ve perde katman adları (ör. BETONGVAGG, Stahlbetonwand, MURO + HA) yalnız bu profilde tanınır; varsayılan profilde böyle bir paftada hiç eşlenmiş kiriş çıkmayabilir.
+
 - **TBDY 2018 (Türkiye Bina Deprem Yönetmeliği, 2018)**, varsayılan. Perde tanımı: uzun kenar / kalınlık **en az 6** (7.6.1.2). Tam 6,0 oran perde adayıdır. Kolon kısa kenarı ön kontrolü 300 mm, dairesel kolon çapı 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocode 8, deneysel)**. Perde: lw/bw **4'ten büyük** (5.1.2). DCH kolon kesit ön kontrolü 250 mm (5.5.1.2.2). Avrupa paftalarıyla henüz doğrulanmadı.
   *Eurocode* adı dillere göre değişir; standart her ülkede aynı numarayla ulusal kuruluşça yayımlanır: TS EN 1998-1 (Türkiye), DIN EN 1998-1 (Almanya, "Eurocode 8"), NF EN 1998-1 (Fransa, "Eurocode 8"), UNI EN 1998-1 (İtalya, "Eurocodice 8"), UNE-EN 1998-1 (İspanya, "Eurocódigo 8"), SS-EN 1998-1 (İsveç, "Eurokod 8"). Ulusal Ek (NA) değerleri bu programda kullanılmaz.

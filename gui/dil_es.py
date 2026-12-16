@@ -1507,4 +1507,6 @@ ES = {
         'código no admitido',
     'unset':
         'no definido',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        'Dibujos europeos (también los planos de ejemplo demo_IT, demo_ES y demo_SV): antes del análisis elija Análisis → Norma de cálculo → EN 1998-1; las etiquetas europeas de vigas y los nombres de capa de muros solo se reconocen con este perfil.',
 }

@@ -4146,8 +4146,13 @@ class MainWindow(QMainWindow):
             "offers the scale it reads from the column labels; accept it only if it matches the title block.\n"
             "4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n"
             "5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\n"
-            "Every class is a candidate found from geometry and labels; an engineer checks it before use."), labels,
-            menus=(_t("File"),)))
+            "Every class is a candidate found from geometry and labels; an engineer checks it before use.")
+            # European label and layer names are read only under EN 1998-1; the
+            # IT/ES/SV sample plans showed 0 paired beams under the default (language audit #1).
+            + "\n" + _t("European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → "
+                        "Design code → EN 1998-1 before analysing; European beam labels and wall layer names are "
+                        "recognised only under that profile."), labels,
+            menus=(_t("File"), _t("Analysis"), _t("Design code"))))
 
     def _show_user_guide(self) -> None:
         """The full user guide in the interface language (English if missing)."""

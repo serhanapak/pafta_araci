@@ -1507,4 +1507,6 @@ DE = {
         'nicht unterstützter Code',
     'unset':
         'nicht gesetzt',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        'Europäische Zeichnungen (auch die Beispielpläne demo_IT, demo_ES und demo_SV): zuerst Analyse → Bemessungsnorm → EN 1998-1 wählen; europäische Balkenbeschriftungen und Wand-Layernamen werden nur in diesem Profil erkannt.',
 }

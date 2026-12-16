@@ -1507,4 +1507,6 @@ SV = {
         'kod som inte stöds',
     'unset':
         'inte angiven',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        'Europeiska ritningar (även exempelritningarna demo_IT, demo_ES och demo_SV): välj Analys → Dimensioneringsregler → EN 1998-1 före analysen; europeiska balketiketter och lagernamn för väggar känns igen bara med denna profil.',
 }

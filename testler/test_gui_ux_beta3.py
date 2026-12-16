@@ -598,3 +598,29 @@ def test_yukleme_hatasi_sinif_adini_bir_kez_yazar(qapp):
     assert metin.startswith("The file is damaged or is not a DXF drawing.")
     assert metin.count("DXFStructureError") == 1 and metin.endswith("DXFStructureError: missing ENDSEC tag.")
     assert _load_error_text(OSError("boom"), "plan.dxf") == "OSError: boom"
+
+
+@pytest.mark.parametrize("kod", ["tr", "en", "de", "fr", "it", "es", "sv"])
+def test_avrupa_paftasi_icin_en1998_yolu_soylenir(qapp, kod, monkeypatch):
+    """Language audit #1: European beam labels and wall layers are read only
+    under EN 1998-1; the IT/ES/SV sample plans showed 0 paired beams under the
+    default and nothing on screen said why."""
+    import html as _html
+    from gui import dil
+    from gui.app import MainWindow
+    shown = {}
+    monkeypatch.setattr(MainWindow, "_show_help_page", lambda self, title, html: shown.setdefault("html", html))
+    monkeypatch.setattr(dil, "DIL", kod)
+    win = MainWindow()
+    try:
+        win._show_quick_start()
+    finally:
+        win.close()
+    sayfa = shown["html"]
+    menu = _html.escape(dil._t("Analysis", dil=kod))
+    norm = _html.escape(dil._t("Design code", dil=kod))
+    assert f"<b>{menu}</b> → <b>{norm}</b> → EN 1998-1" in sayfa
+    assert "demo_IT" in sayfa and "demo_SV" in sayfa
+    rehber = (KOK / "gui" / "kilavuz" / f"kilavuz_{kod}.md").read_text(encoding="utf-8")
+    bolum = rehber.split("## 10.", 1)[1].split("## 11.", 1)[0]
+    assert "**EN 1998-1**" in bolum and "`demo_IT.dxf`" in bolum and "BETONGVAGG" in bolum

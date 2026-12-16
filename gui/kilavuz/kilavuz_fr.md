@@ -130,6 +130,8 @@ La colonne **motif** de chaque ligne indique sur quels indices repose la décisi
 
 À choisir dans **Analyse → Règlement de calcul**. Il s'applique à l'analyse suivante.
 
+**Dessins européens** (y compris les plans d'exemple `demo_IT.dxf`, `demo_ES.dxf` et `demo_SV.dxf`) : choisissez ici **EN 1998-1** avant l'analyse. Les étiquettes de poutres européennes (familles T, V et B) et les noms de calques de voiles (p. ex. BETONGVAGG, Stahlbetonwand, MURO + HA) ne sont reconnus qu'avec ce profil ; avec le profil par défaut, un tel dessin peut n'afficher aucune poutre appariée.
+
 - **TBDY 2018 (Règlement parasismique turc des bâtiments, 2018)**, par défaut. Définition du voile : grand côté / épaisseur **au moins 6** (7.6.1.2). Un rapport d'exactement 6,0 est un type de voile candidat. Présélection des poteaux : petit côté 300 mm, diamètre des poteaux circulaires 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocode 8, expérimental).** Voile : lw/bw **supérieur à 4** (5.1.2). Présélection de section des poteaux DCH 250 mm (5.5.1.2.2). Pas encore validé sur des planches européennes.
   Le nom *Eurocode* varie selon la langue ; chaque pays publie la même norme par son organisme national : NF EN 1998-1 (France, « Eurocode 8 »), DIN EN 1998-1 (Allemagne), UNI EN 1998-1 (Italie, « Eurocodice 8 »), UNE-EN 1998-1 (Espagne, « Eurocódigo 8 »), SS-EN 1998-1 (Suède, « Eurokod 8 »), TS EN 1998-1 (Turquie). Les valeurs des Annexes nationales (AN) ne sont pas utilisées par ce programme.

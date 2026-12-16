@@ -1507,4 +1507,6 @@ FR = {
         'code non pris en charge',
     'unset':
         'non défini',
+    'European drawings (also the sample plans demo_IT, demo_ES and demo_SV): choose Analysis → Design code → EN 1998-1 before analysing; European beam labels and wall layer names are recognised only under that profile.':
+        "Dessins européens (y compris les plans d'exemple demo_IT, demo_ES et demo_SV) : avant l'analyse, choisissez Analyse → Règlement de calcul → EN 1998-1 ; les étiquettes de poutres et les noms de calques de voiles européens ne sont reconnus qu'avec ce profil.",
 }

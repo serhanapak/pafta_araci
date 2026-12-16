@@ -130,6 +130,8 @@ La colonna **motivazione** di ogni riga indica su quali indizi si basa la decisi
 
 Si sceglie in **Analisi → Normativa di progetto**. Vale per l'analisi successiva.
 
+**Disegni europei** (anche le piante di esempio `demo_IT.dxf`, `demo_ES.dxf` e `demo_SV.dxf`): scegliere qui **EN 1998-1** prima dell'analisi. Le etichette europee delle travi (famiglie T, V e B) e i nomi dei layer delle pareti (ad es. BETONGVAGG, Stahlbetonwand, MURO + HA) sono riconosciuti solo con questo profilo; con il profilo predefinito un disegno simile può non mostrare alcuna trave accoppiata.
+
 - **TBDY 2018 (Normativa sismica turca per gli edifici, 2018)**, predefinito. Definizione di parete: lato lungo / spessore **almeno 6** (7.6.1.2). Un rapporto di esattamente 6,0 è un tipo di parete candidato. Preselezione dei pilastri: lato corto 300 mm, diametro dei pilastri circolari 350 mm (7.3.1.1).
 - **EN 1998-1:2004 (Eurocodice 8, sperimentale).** Parete: lw/bw **maggiore di 4** (5.1.2). Preselezione della sezione dei pilastri DCH 250 mm (5.5.1.2.2). Non ancora convalidato su tavole europee.
   Il nome *Eurocodice* cambia con la lingua; ogni paese pubblica la stessa norma tramite il proprio ente nazionale: UNI EN 1998-1 (Italia, «Eurocodice 8»), DIN EN 1998-1 (Germania, «Eurocode 8»), NF EN 1998-1 (Francia, «Eurocode 8»), UNE-EN 1998-1 (Spagna, «Eurocódigo 8»), SS-EN 1998-1 (Svezia, «Eurokod 8»), TS EN 1998-1 (Turchia). I valori delle Appendici nazionali (NA) non sono usati da questo programma.
