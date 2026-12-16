@@ -624,3 +624,21 @@ def test_avrupa_paftasi_icin_en1998_yolu_soylenir(qapp, kod, monkeypatch):
     rehber = (KOK / "gui" / "kilavuz" / f"kilavuz_{kod}.md").read_text(encoding="utf-8")
     bolum = rehber.split("## 10.", 1)[1].split("## 11.", 1)[0]
     assert "**EN 1998-1**" in bolum and "`demo_IT.dxf`" in bolum and "BETONGVAGG" in bolum
+
+
+def test_dogrulanmamis_olcek_kodu_olcek_olarak_okunur(qapp):
+    """DOGRULANMAMIS_OLCEK is the "Scale evidence level" of a report without a
+    verified scale: it names a scale, not a dimension, in every language."""
+    from gui import dil as arayuz_dili
+    from gui.bicim import _FRIENDLY_CACHE, _format_property
+    eski = arayuz_dili.DIL
+    beklenen = {"en": "Unverified scale", "tr": "Doğrulanmamış ölçek", "de": "Ungeprüfter Maßstab",
+                "fr": "Échelle non vérifiée", "it": "Scala non verificata", "es": "Escala sin verificar",
+                "sv": "Okontrollerad skala"}
+    try:
+        for kod, ad in beklenen.items():
+            arayuz_dili.DIL = kod
+            _FRIENDLY_CACHE.pop(kod, None)
+            assert _format_property("DOGRULANMAMIS_OLCEK") == ad
+    finally:
+        arayuz_dili.DIL = eski

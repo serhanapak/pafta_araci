@@ -423,7 +423,7 @@ def _friendly_codes():
         "DIKDORTGEN": _t("Rectangular contour"),
         "OTOMATIK": _t("Automatic"),
         "KOSULLU_OLCEK_HIPOTEZI": _t("Conditional scale hypothesis"),
-        "DOGRULANMAMIS_OLCEK": _t("Unverified dimension"),
+        "DOGRULANMAMIS_OLCEK": _t("Unverified scale"),
         "GEOMETRI_KESIN": _t("Exact geometry"),
         "L": _t("L-shaped contour"),
         "U": _t("U-shaped contour"),

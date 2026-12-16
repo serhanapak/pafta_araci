@@ -1469,8 +1469,8 @@ DE = {
         'Nein',
     'Conditional scale hypothesis':
         'Bedingte Maßstabshypothese',
-    'Unverified dimension':
-        'Nicht verifiziertes Maß',
+    'Unverified scale':
+        'Ungeprüfter Maßstab',
     'Exact geometry':
         'Exakte Geometrie',
     'Not enough free disk space. Free some space or choose another drive, then export again.':

@@ -1586,8 +1586,8 @@ TR = {
         'Hayır',
     'Conditional scale hypothesis':
         'Koşullu ölçek varsayımı',
-    'Unverified dimension':
-        'Doğrulanmamış ölçü',
+    'Unverified scale':
+        'Doğrulanmamış ölçek',
     'Exact geometry':
         'Kesin geometri',
     'Not enough free disk space. Free some space or choose another drive, then export again.':

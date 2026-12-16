@@ -1469,8 +1469,8 @@ SV = {
         'Nej',
     'Conditional scale hypothesis':
         'Villkorlig skalhypotes',
-    'Unverified dimension':
-        'Ej verifierat mått',
+    'Unverified scale':
+        'Okontrollerad skala',
     'Exact geometry':
         'Exakt geometri',
     'Not enough free disk space. Free some space or choose another drive, then export again.':

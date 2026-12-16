@@ -1469,8 +1469,8 @@ ES = {
         'No',
     'Conditional scale hypothesis':
         'Hipótesis de escala condicional',
-    'Unverified dimension':
-        'Dimensión no verificada',
+    'Unverified scale':
+        'Escala sin verificar',
     'Exact geometry':
         'Geometría exacta',
     'Not enough free disk space. Free some space or choose another drive, then export again.':
