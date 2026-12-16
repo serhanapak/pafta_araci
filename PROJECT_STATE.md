@@ -618,8 +618,8 @@ Tam rapor masaüstü `SCA-Beta3-Test-Surumu-Raporu-20261216/00_SABAH_RAPORU.md` 
     - En ağır 10 paftanın hepsi daha hızlı bitti (ör. P073 602 → 377 s); tepe bellek de düştü (P073 1.922 → 1.336 MB).
     - Olası neden O1 (`0d63696`). v76 ağacında A/B yapılmadı (sahip talimatı: yeni test yok).
     - Arka plan önceliğindeki süreler performans ölçümü değildir.
-- **Aday dalın gönderimi:** 2026-12-16, sahip izniyle; yeni dal, force yok. Kod ucu `601311f`; üstünde devir belgesi commit'i (kimlik: `git rev-parse origin/beta3/test-surumu`).
-- **CI:** gönderimle `testler` (4 iş) ve `windows-kurulum` başladı.
+- **Aday dalın gönderimi:** 2026-12-16, sahip izniyle; yeni dal, force yok. Kod ucu `601311f`; üstünde devir belgesi commit'i `148d4d1`; bu satırı yazan belge commit'i en üstte (CI'yı tetiklemez).
+- **CI:** gönderimle `148d4d1` üzerinde iki iş akışı başladı (2026-12-16 07:39 UTC): `testler` 49745662522 (4 iş) ve `windows-kurulum` 49745662591.
   - Kullanım sınırı nedeniyle takibi sahip talimatıyla **Codex'e bırakıldı**; komutlar devir raporu §11.
   - Sonucu bu satıra yazın. Yalnız bu dosya ile `CLAUDE.md` değişirse CI yeniden başlamaz.
 - **Karar:** motor ve otomatik doğrulama açısından GO; mühendislere dağıtım açısından NO-GO. Açık koşullar: CI, gerçek Windows masaüstünde elle duman testi, indirme adresi ve SHA-256 (release; sahibin kararı). Gerekçe: devir raporu §5.

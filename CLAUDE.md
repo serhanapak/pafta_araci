@@ -21,7 +21,7 @@ kalan bütün görevler aynı dosyanın son iki bölümündedir.
 - **§101 (2026-12-16; GELİŞTİRME ARASI, sahip talimatı):** GELİŞTİRME DURDURULDU; yeni iş sahibin yeni talimatıyla başlar.
   - ÖNCE dal `beta3/test-surumu`'daki depo kökü `DEVIR_RAPORU_20261216.md`'yi, sonra `PROJECT_STATE.md` → "S.11" oku.
   - Beta 3 adayı GitHub'da: `beta3/test-surumu` (kod ucu `601311f` + belge commit'leri). Release, etiket, main merge YOK.
-  - CI (`testler`, `windows-kurulum`) gönderimle başladı. Takibi **Codex'e bırakıldı** (komutlar devir raporu §11); sonucu S.11'e yaz. Yalnız `PROJECT_STATE.md`/`CLAUDE.md` değişirse CI yeniden başlamaz.
+  - CI `148d4d1` üzerinde başladı: `testler` 49745662522, `windows-kurulum` 49745662591. Takibi **Codex'e bırakıldı** (komutlar devir raporu §11); sonucu S.11'e yaz. Yalnız `PROJECT_STATE.md`/`CLAUDE.md` değişirse CI yeniden başlamaz.
   - Karar: motor ve otomatik doğrulama açısından GO; mühendislere dağıtım açısından NO-GO (devir raporu §5).
   - Doğrulanmamış ve deneysel işler `yedek/20261216/…` adlı 21 yedek dalda (GitHub, `[skip ci]`).
     - Dal işaretçilerinde asıl uç `^`'dır; anlık görüntülerde uç commit'in kendisidir.
