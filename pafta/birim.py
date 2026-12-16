@@ -3,11 +3,11 @@ import statistics
 from dataclasses import dataclass
 from pafta import blok_gezgini as _bg
 from pafta.hata import Bulgu
-from pafta.geometri import dikdortgen_kenar_olculeri
+from pafta.geometri import dikdortgen_kenar_olculeri, koordinat_buyuklugu
 from pafta.kolon import _hatch_kolon_olculeri, _insert_etkin_katman
 from pafta.yonetmelik import YonetmelikProfili, profil_al
 from pafta.dil import _m, _mf
-from pafta.donusum import referans_gecerli as _referans_gecerli
+from pafta.donusum import COZUNURLUK_BIT, referans_gecerli as _referans_gecerli
 from pafta import kirpma
 from pafta import iz as _iz
 
@@ -417,11 +417,30 @@ def _kanit_sayilari_dogrusal(kanitlar):
     return len(fiziksel), model if model else int(insert_var)
 
 
-def _geometrik_aday(deger):
-    uygun = [
-        birim for birim, carpan in CM_KARSILIGI.items()
-        if KISA_KENAR_CM[0] <= deger * carpan <= KISA_KENAR_CM[1]
-    ]
+def _geometrik_aday(kanit):
+    deger = kanit.olcu
+    ham_pay = 0.0
+    if kanit.tur == "rect" and math.isfinite(deger):
+        koordinat_ulp = math.ulp(koordinat_buyuklugu(kanit.geometri))
+        # Only resolve rounding at a boundary for well-resolved geometry.
+        # Use the same minimum precision as the block transformation check.
+        if koordinat_ulp <= math.ldexp(deger, -COZUNURLUK_BIT):
+            # Half an ULP per endpoint coordinate gives at most one per
+            # difference, or sqrt(2) in the norm. The opposite-side mean
+            # retains that bound. Four length ULPs cover arithmetic in the
+            # differences, norms and mean.
+            ham_pay = math.sqrt(2.0) * koordinat_ulp + 4.0 * math.ulp(deger)
+
+    alt, ust = KISA_KENAR_CM
+    uygun = []
+    for birim, carpan in CM_KARSILIGI.items():
+        cm = deger * carpan
+        if not math.isfinite(cm):
+            continue
+        # Account for the representation of the scale factor and the product.
+        pay_cm = ham_pay * carpan + 2.0 * math.ulp(cm) if ham_pay else 0.0
+        if max(alt - cm, cm - ust) <= pay_cm:
+            uygun.append(birim)
     return uygun[0] if len(uygun) == 1 else None
 
 
@@ -566,14 +585,14 @@ def _kanitlardan_tahmin(baslik, kanitlar):
             fiziksel=fiziksel_adet, bagimsiz=bagimsiz_adet,
         )
 
-    adaylar = [_geometrik_aday(deger) for deger in kisa]
+    adaylar = [_geometrik_aday(kanit) for kanit in kanitlar]
     bulunanlar = {aday for aday in adaylar if aday is not None}
     if izl is not None:
         dagilim = {}
         for aday in adaylar:
             dagilim[str(aday)] = dagilim.get(str(aday), 0) + 1
         izl.kaydet("birim", "aday", "aday",
-                   kosul="kisa kenar * cm_karsiligi KISA_KENAR_CM araliginda tek birim",
+                   kosul="kisa kenar * cm_karsiligi KISA_KENAR_CM araliginda tek birim (dikdortgende ULP payli)",
                    olculen={"dagilim": dagilim, "medyan": med}, esik={"KISA_KENAR_CM": KISA_KENAR_CM,
                                                                       "CM_KARSILIGI": CM_KARSILIGI})
     if len(bulunanlar) > 1:

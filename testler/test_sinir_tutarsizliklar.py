@@ -15,7 +15,6 @@ from pafta.geometri import ortogonal_poligon_ozellikleri
 from tools import esik_kesfi as ek
 
 V = ek.Varyant
-XF = pytest.mark.xfail(strict=True, raises=AssertionError)
 
 
 # 1. Beam pairing broad phase (kiris_eslestirme._eslestirme_candidate_group_pairs)
@@ -34,20 +33,18 @@ def test_paralel_olmayan_kenar_cifti_orijinden_uzakta_kaybolur(v):
     assert ek.kiris_aci(0.05, v) == (1, 0, 0)
 
 
-# 2. The beam path now opts into the local frame. The default in
-#    geometri.ortogonal_poligon_ozellikleri still uses
-#    DIKDORTGEN_BAGIL_TOLERANSI x the AXIS-ALIGNED extent, documented as "of
-#    its size". Rotating the outline changes the axis-aligned extent (300 x 30
-#    at 45 deg: 233 instead of 300), so the same skewed outline is a
-#    rectangle at 0/30/60/90 deg and not at 45 deg.
+# 2. The world-axis box shrinks from 300 to about 233 cm at 45 degrees.
+#    Using the local span keeps the same relative fit criterion.
 
-@XF
+
 def test_dikdortgen_toleransi_donuse_bagli():
-    def cevre(e, a):
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        return [(x * c - y * s, x * s + y * c) for x, y in [(0, 0), (300, 0), (300, 30 + e), (0, 30)]]
-    sekiller = [(ortogonal_poligon_ozellikleri(cevre(0.09, a)) or {}).get("sekil") for a in (0, 30, 45, 60, 90)]
-    assert len(set(sekiller)) == 1, sekiller
+    acilar = (0, 30, 45, 60, 90)
+    for sapma, beklenen in ((0.09, "DIKDORTGEN"), (0.13, None)):
+        for aci in acilar:
+            v = V("cm", aci=aci)
+            cevre = [v(x, y) for x, y in [(0, 0), (300, 0), (300, 30 + sapma), (0, 30)]]
+            sonuc = ortogonal_poligon_ozellikleri(cevre)
+            assert (sonuc or {}).get("sekil") == beklenen, (sapma, aci)
 
 
 def test_kiris_dikdortgen_cevresi_donuse_bagli():
@@ -55,8 +52,7 @@ def test_kiris_dikdortgen_cevresi_donuse_bagli():
 
 
 # 3. Each pair used to straddle an inclusive limit solely due to rounding.
-#    Beam comparisons now account for numerical error. The two unit-window
-#    cases remain strict expected failures.
+#    Beam and unit-window comparisons account for their respective numerical error.
 
 ESIT_DEGER = [
     # probe, physical value (cm), variant A, variant B
@@ -70,14 +66,28 @@ ESIT_DEGER = [
 ]
 
 
-def _sonuc(ad, deger, v):
-    r = getattr(ek, ad)(deger, v)
-    return r if ad != "birim_kisa_kenar" else (r is not None)
-
-
 @pytest.mark.parametrize("ad,deger,a,b", [
-    pytest.param(*c, marks=XF if c[0] == "birim_kisa_kenar" else (), id=f"{c[0]}={c[1]:g}")
-    for c in ESIT_DEGER
+    pytest.param(*c, id=f"{c[0]}={c[1]:g}") for c in ESIT_DEGER
 ])
 def test_bantsiz_esik_tam_degerde_yuvarlamaya_kalir(ad, deger, a, b):
-    assert _sonuc(ad, deger, a) == _sonuc(ad, deger, b)
+    sonuc = getattr(ek, ad)
+    if ad == "birim_kisa_kenar":
+        assert sonuc(deger, a) == a.birim
+        assert sonuc(deger, b) == b.birim
+    else:
+        assert sonuc(deger, a) == sonuc(deger, b)
+
+
+@pytest.mark.parametrize("sinir,dis_yon", [(15.0, -1), (120.0, 1)], ids=["alt", "ust"])
+def test_birim_siniri_gercek_kenar_farkini_korur(sinir, dis_yon):
+    # 10^-6 cm is small, but well resolved at these coordinates in every unit.
+    fark = 1e-6 * dis_yon
+    for birim in ("mm", "cm", "m"):
+        olcek = V(birim).ham(1e6)
+        for v in (V(birim, aci=30), V(birim, olcek, 45.0, True)):
+            assert ek.birim_kisa_kenar(sinir + fark, v) is None
+            assert ek.birim_kisa_kenar(sinir, v) == birim
+            assert ek.birim_kisa_kenar(sinir - fark, v) == birim
+
+    # At poor coordinate resolution do not use a large ULP as a design margin.
+    assert ek.birim_kisa_kenar(sinir + math.ulp(2.0**48) * dis_yon, V("cm", 2.0**48)) is None

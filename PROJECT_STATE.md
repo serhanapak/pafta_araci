@@ -195,3 +195,12 @@ yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimd
 passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
 eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
 Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.
+
+### Yerel deney — astra/birim-geometri-matematik
+
+Taban `682f08a65aec161e572022464a65290b19a9726e`. Üç hedefli sentetik
+hata yeniden üretildi. 15/120 cm birim penceresinde doğrulanmış dikdörtgenin
+koordinat çözünürlüğünden yuvarlama payı türetildi. Ortak ortogonal kontur
+hesabının varsayılanı mevcut yerel ölçek yolu oldu. Sekiz hedefli node
+geçti. Tam paket ve gerçek pafta doğrulaması yapılmadı. Commit yok.
+Yama ve ölçümler `~/Desktop/SCA-Birim-Geometri-Denetimi` dizininde.
