@@ -408,8 +408,10 @@ def _load_error_text(exc: BaseException, source_name: str | None = None) -> str:
         # The path ends at a space or a quote: "'…/source.dxf'" keeps its quotes.
         text = re.sub(r"[^\s'\"]*sca-drawing-snapshot-[^\s/\\'\"]*[/\\]source\.(?:dxf|dwg)",
                       lambda _m: source_name, text)
-    detail = f"{type(exc).__name__}: {text}"
     name = type(exc).__name__
+    # Some readers name the class in the message ("DXFStructureError: missing
+    # ENDSEC tag."): the detail names it once.
+    detail = text if text.startswith(f"{name}:") else f"{name}: {text}"
     if isinstance(exc, _UnsupportedFileType):
         return _t("Only DXF and DWG drawings are supported") + "\n\n" + _t(
             "Choose a .dxf or .dwg file. Other formats (PDF, images, text) cannot be analysed; "

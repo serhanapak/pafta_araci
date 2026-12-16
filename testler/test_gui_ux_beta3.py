@@ -589,3 +589,12 @@ def test_birim_kutusu_metnine_gore_genislik_alir(window):
     assert unit.width() <= unit.sizeHint().width() + 2        # the orange box fits its text
     assert unit.toolTip() == tam                              # whole unit text on hover
     assert window.coords_label.width() > unit.width()         # free width goes to coordinates/messages
+
+
+def test_yukleme_hatasi_sinif_adini_bir_kez_yazar(qapp):
+    from ezdxf.lldxf.const import DXFStructureError
+    from gui.yukleme import _load_error_text
+    metin = _load_error_text(DXFStructureError("DXFStructureError: missing ENDSEC tag."), "plan.dxf")
+    assert metin.startswith("The file is damaged or is not a DXF drawing.")
+    assert metin.count("DXFStructureError") == 1 and metin.endswith("DXFStructureError: missing ENDSEC tag.")
+    assert _load_error_text(OSError("boom"), "plan.dxf") == "OSError: boom"
