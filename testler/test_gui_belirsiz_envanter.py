@@ -14,7 +14,7 @@ _ANAHTARLAR = (
     "{0} undecided geometries: beams {1}, vertical elements {2}, label-free wall candidates {3}; in two lists {4}; also decided elsewhere {5}",
     "Uncertain inventory", "Competing hypotheses", "Beam uncertainty rate", "Vertical uncertainty rate",
     "Each record needs human review; none is a verified member or a decided non-member",
-    "One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)",
+    "One record per source geometry across every result list", "Report keys",
 )
 
 

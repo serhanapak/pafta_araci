@@ -1019,8 +1019,6 @@ FR = {
         "Unité choisie par l'utilisateur ; unité de l'en-tête inconnue",
     "User-supplied calibration is an explicit scale hypothesis. WCS coordinates and geometry remain raw; INSUNITS conflicts and physical-check restrictions remain active. Physical evidence is user-attested, not software-audited.":
         "L'étalonnage fourni par l'utilisateur est une hypothèse d'échelle explicite. Les coordonnées SCG et la géométrie restent brutes ; les conflits INSUNITS et les restrictions de contrôle physique restent actifs. La preuve physique est attestée par l'utilisateur, non auditée par le logiciel.",
-    "Value":
-        "Valeur",
     "Vertical":
         "Vertical",
     "Vertical candidate {0:03d} · {1}":
@@ -1115,8 +1113,6 @@ FR = {
         "note de section {0} n°{1}",
     "selected region and exact source hash":
         "zone choisie et hachage source exact",
-    "source tag {0} #{1} · detail {2}":
-        "étiquette source {0} n°{1} · détail {2}",
     "unrepresentable dimension scale proposal":
         "proposition d'échelle de cote non représentable",
     "unverified scale hypothesis":
@@ -1289,8 +1285,6 @@ FR = {
         "Ouvrir le dossier du journal d'erreurs",
     "The error log folder could not be created: {0}":
         "Le dossier du journal d'erreurs n'a pas pu être créé : {0}",
-    "Error log folder: {0}":
-        "Dossier du journal d'erreurs : {0}",
     "Could not open error log folder":
         "Impossible d’ouvrir le dossier du journal",
     "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
@@ -1315,8 +1309,8 @@ FR = {
         "Clavier et souris…",
     "Keyboard and mouse":
         "Clavier et souris",
-    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
-        "1. Ouvrez un DXF ou un DWG (Ctrl+O, Fichiers récents, ou glissez-le sur la fenêtre). La source n'est jamais modifiée.\n2. Si la planche contient plusieurs plans d'étage, choisissez-en un dans la liste Plan ; sinon utilisez 1 · Choisir la zone et tracez un rectangle autour d'un plan. Un fichier à plan unique peut utiliser Tout le dessin = un plan.\n3. Appuyez sur 2 · Analyser la zone. Si l'unité est incertaine (p. ex. une planche 1/50 dessinée en mètres papier), le programme propose l'échelle lue dans les étiquettes de poteaux ; acceptez-la seulement si elle correspond au cartouche.\n4. Lisez d'abord la ligne Résumé. Double-cliquez sur une ligne de résultat pour y zoomer ; Ctrl+F cherche dans les résultats.\n5. Fichier → Exporter la liste des éléments (CSV) donne un tableur ; Exporter le DXF d'analyse donne le dessin annoté.\n\nChaque classe est un candidat trouvé à partir de la géométrie et des étiquettes ; un ingénieur la vérifie avant usage.",
+    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. A file with a single plan can use Whole drawing = one plan. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
+        "1. Ouvrez un DXF ou un DWG (Ctrl+O, Fichiers récents, ou glissez-le sur la fenêtre). La source n'est jamais modifiée.\n2. Un fichier à plan unique peut utiliser Tout le dessin = un plan. Si la planche contient plusieurs plans d'étage, choisissez-en un dans la liste Plan ; sinon utilisez 1 · Choisir la zone et tracez un rectangle autour d'un plan.\n3. Appuyez sur 2 · Analyser la zone. Si l'unité est incertaine (p. ex. une planche 1/50 dessinée en mètres papier), le programme propose l'échelle lue dans les étiquettes de poteaux ; acceptez-la seulement si elle correspond au cartouche.\n4. Lisez d'abord la ligne Résumé. Double-cliquez sur une ligne de résultat pour y zoomer ; Ctrl+F cherche dans les résultats.\n5. Fichier → Exporter la liste des éléments (CSV) donne un tableur ; Exporter le DXF d'analyse donne le dessin annoté.\n\nChaque classe est un candidat trouvé à partir de la géométrie et des étiquettes ; un ingénieur la vérifie avant usage.",
     "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
         "Ctrl+O  ouvrir un dessin\nF  ajuster le dessin\n+ / −  zoom\nMolette  zoom sous le pointeur\nGlisser avec le bouton du milieu  déplacer la vue\nÉchap  annuler l'interaction en cours\nCtrl+F  rechercher dans les résultats\nDouble-clic sur un résultat  zoomer sur l'élément\nF3 / Shift+F3  élément incertain suivant / précédent\nCtrl+1 / Ctrl+2 / Ctrl+0  marquer le résultat correct / faux, effacer la marque\nF1  guide d'utilisation\nCtrl+Q  quitter",
     "Show only this layer":
@@ -1456,8 +1450,10 @@ FR = {
         'Inventaire des incertitudes',
     'Each record needs human review; none is a verified member or a decided non-member':
         "Chaque enregistrement exige un contrôle humain ; aucun n'est un élément vérifié ni un non-élément décidé",
-    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
-        'Un enregistrement par géométrie source sur toutes les listes de résultats (clés du rapport belirsiz_envanter, belirsiz_ozet)',
+    'One record per source geometry across every result list':
+        'Un enregistrement par géométrie source sur toutes les listes de résultats',
+    'Report keys':
+        'Clés du rapport',
     # Finding codes that reached the results table untranslated (Beta 3 language audit).
     'Axis label not matched':
         "Étiquette d'axe non appariée",

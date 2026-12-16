@@ -460,17 +460,26 @@ def _shortcuts_html(text: str) -> str:
     return '<table cellspacing="0" cellpadding="0">' + "".join(rows) + "</table>"
 
 
-def _quick_start_html(text: str, labels: tuple[str, ...]) -> str:
-    """Numbered steps and a separate note, with interface names in bold."""
+def _quick_start_html(text: str, labels: tuple[str, ...], menus: tuple[str, ...] = ()) -> str:
+    """Numbered steps and a separate note, with interface names in bold.
+
+    A menu name is bold only where it opens a menu path ("File → …"): the
+    German menu "Datei" is also the ordinary word for a file ("DWG-Datei"),
+    which must stay plain (language audit #13).
+    """
     import html as _html
 
     names = {label.rstrip("…").strip() for label in labels if label.strip()}
+    menu_names = {menu.strip() for menu in menus if menu.strip()}
 
     def emphasise(part: str) -> str:
         result = _html.escape(part)
         for name in sorted(names, key=len, reverse=True):
             escaped = _html.escape(name)
             pattern = r"(?<![\w>])" + re.escape(escaped) + r"(?![\w<])"
+            result = re.sub(pattern, lambda m: f"<b>{m.group(0)}</b>", result)
+        for name in sorted(menu_names, key=len, reverse=True):
+            pattern = r"(?<![\w>])" + re.escape(_html.escape(name)) + r"(?=\s*→)"
             result = re.sub(pattern, lambda m: f"<b>{m.group(0)}</b>", result)
         return result
 

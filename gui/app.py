@@ -535,6 +535,17 @@ class AnalysisWorker(QThread):
             self.output_dxf_path = None
 
 
+def _label_in_sentence(label: str) -> str:
+    """A control label placed inside a translated sentence.
+
+    Only English puts it mid-sentence in lower case ("used by the columns
+    analysis"). German nouns keep their capital ("Stützen-Analyse"), Turkish
+    starts the sentence with it ("Kolonlar analizinde"), and French, Italian,
+    Spanish and Swedish quote the label as shown (language audit #14).
+    """
+    return label.lower() if arayuz_dili.DIL == "en" else label
+
+
 def _write_error_text(exc: OSError) -> str:
     """Why an output file could not be written, in the interface language.
 
@@ -778,7 +789,7 @@ class MainWindow(QMainWindow):
             selector.setMaximumHeight(25)
             selector.addItem(_t("Automatic"), None)
             selector.setToolTip(
-                _tf("Select the source layer used by the {0} analysis. This is independent of source-layer visibility.", label.lower())
+                _tf("Select the source layer used by the {0} analysis. This is independent of source-layer visibility.", _label_in_sentence(label))
             )
             self.analysis_layer_form.addRow(label, selector)
             self._analysis_layer_selectors[role] = selector
@@ -860,7 +871,7 @@ class MainWindow(QMainWindow):
                            ("low_evidence_axes", _t("Low-evidence references")),
                            ("uncertain", _t("Uncertain"))):
             checkbox = QCheckBox(label)
-            checkbox.setToolTip(_tf("Show or hide {0} analysis overlays; source drawing layers are controlled separately", label.lower()))
+            checkbox.setToolTip(_tf("Show or hide {0} analysis overlays; source drawing layers are controlled separately", _label_in_sentence(label)))
             checkbox.setChecked(key != "low_evidence_axes")
             checkbox.toggled.connect(lambda visible, category=key: self._set_analysis_category_visible(category, visible))
             controls.addWidget(checkbox)
@@ -2927,8 +2938,9 @@ class MainWindow(QMainWindow):
         self._append_result_row(
             _t("Uncertain inventory"), text,
             _t("Each record needs human review; none is a verified member or a decided non-member"), "",
-            _t("One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)"),
-            properties=properties)
+            _t("One record per source geometry across every result list"),
+            # The JSON report keys are technical data: Properties, not the sentence (audit #17).
+            properties={**properties, _t("Report keys"): "belirsiz_envanter, belirsiz_ozet"})
 
     @staticmethod
     def _overlap_count_note(report):
@@ -4046,16 +4058,18 @@ class MainWindow(QMainWindow):
     def _show_quick_start(self) -> None:
         labels = (_t("1 · Select region"), _t("2 · Analyze region"), _t("Whole drawing = one plan"),
                   _t("Recent files"), _t("Export element list (CSV)…"), _t("Export analysis DXF…"),
-                  _t("File"), _t("Summary"))
+                  _t("Summary"))
         self._show_help_page(_t("Quick start"), _quick_start_html(_t(
             "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n"
-            "2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region "
-            "and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n"
+            # Beta 3 supports single-plan files first, so the single-plan action leads (audit #21).
+            "2. A file with a single plan can use Whole drawing = one plan. If the sheet holds several floor plans, "
+            "pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan.\n"
             "3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program "
             "offers the scale it reads from the column labels; accept it only if it matches the title block.\n"
             "4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n"
             "5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\n"
-            "Every class is a candidate found from geometry and labels; an engineer checks it before use."), labels))
+            "Every class is a candidate found from geometry and labels; an engineer checks it before use."), labels,
+            menus=(_t("File"),)))
 
     def _show_user_guide(self) -> None:
         """The full user guide in the interface language (English if missing)."""

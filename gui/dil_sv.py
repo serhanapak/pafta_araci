@@ -1019,8 +1019,6 @@ SV = {
         "Enhet vald av användaren; filhuvudets enhet okänd",
     "User-supplied calibration is an explicit scale hypothesis. WCS coordinates and geometry remain raw; INSUNITS conflicts and physical-check restrictions remain active. Physical evidence is user-attested, not software-audited.":
         "Användarens kalibrering är en uttrycklig skalhypotes. WCS-koordinater och geometri förblir råa; INSUNITS-konflikter och begränsningar för fysisk kontroll gäller fortfarande. Fysiska bevis intygas av användaren, inte granskade av programmet.",
-    "Value":
-        "Värde",
     "Vertical":
         "Vertikal",
     "Vertical candidate {0:03d} · {1}":
@@ -1115,8 +1113,6 @@ SV = {
         "sektionsanteckning {0} nr {1}",
     "selected region and exact source hash":
         "valt område och exakt källhash",
-    "source tag {0} #{1} · detail {2}":
-        "källetikett {0} nr {1} · detalj {2}",
     "unrepresentable dimension scale proposal":
         "skalförslag från mått som inte kan representeras",
     "unverified scale hypothesis":
@@ -1289,8 +1285,6 @@ SV = {
         "Öppna mappen med fellogg",
     "The error log folder could not be created: {0}":
         "Mappen för felloggen kunde inte skapas: {0}",
-    "Error log folder: {0}":
-        "Mapp för felloggen: {0}",
     "Could not open error log folder":
         "Det gick inte att öppna felloggsmappen",
     "The system file manager did not open this folder:\n{0}\n\nUse Copy path to open it manually.":
@@ -1315,8 +1309,8 @@ SV = {
         "Tangentbord och mus…",
     "Keyboard and mouse":
         "Tangentbord och mus",
-    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan. A file with a single plan can use Whole drawing = one plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
-        "1. Öppna en DXF eller DWG (Ctrl+O, Senaste filer, eller dra den till fönstret). Källan ändras aldrig.\n2. Om ritningsbladet har flera planritningar, välj en i listan Plan; annars använd 1 · Välj område och dra en rektangel runt en planritning. En fil med en enda plan kan använda Hela ritningen = en plan.\n3. Tryck på 2 · Analysera område. Om enheten är oklar (t.ex. ett 1/50-blad ritat i pappersmeter) föreslår programmet skalan det läser ur pelaretiketterna; godta den bara om den stämmer med namnrutan.\n4. Läs först raden Sammanfattning. Dubbelklicka på en resultatrad för att zooma dit; Ctrl+F söker i resultaten.\n5. Arkiv → Exportera elementlista (CSV) ger ett kalkylblad; Exportera analys-DXF ger den markerade ritningen.\n\nVarje klass är en kandidat hittad ur geometri och etiketter; en ingenjör kontrollerar den före användning.",
+    "1. Open a DXF or DWG (Ctrl+O, Recent files, or drag it onto the window). The source is never changed.\n2. A file with a single plan can use Whole drawing = one plan. If the sheet holds several floor plans, pick one in the Plan list; otherwise use 1 · Select region and drag a rectangle around one floor plan.\n3. Press 2 · Analyze region. If the unit is unclear (e.g. a 1/50 sheet drawn in paper metres), the program offers the scale it reads from the column labels; accept it only if it matches the title block.\n4. Read the Summary row first. Double-click a result row to zoom to it; Ctrl+F searches the results.\n5. File → Export element list (CSV) gives a spreadsheet; Export analysis DXF gives the marked drawing.\n\nEvery class is a candidate found from geometry and labels; an engineer checks it before use.":
+        "1. Öppna en DXF eller DWG (Ctrl+O, Senaste filer, eller dra den till fönstret). Källan ändras aldrig.\n2. En fil med en enda plan kan använda Hela ritningen = en plan. Om ritningsbladet har flera planritningar, välj en i listan Plan; annars använd 1 · Välj område och dra en rektangel runt en planritning.\n3. Tryck på 2 · Analysera område. Om enheten är oklar (t.ex. ett 1/50-blad ritat i pappersmeter) föreslår programmet skalan det läser ur pelaretiketterna; godta den bara om den stämmer med namnrutan.\n4. Läs först raden Sammanfattning. Dubbelklicka på en resultatrad för att zooma dit; Ctrl+F söker i resultaten.\n5. Arkiv → Exportera elementlista (CSV) ger ett kalkylblad; Exportera analys-DXF ger den markerade ritningen.\n\nVarje klass är en kandidat hittad ur geometri och etiketter; en ingenjör kontrollerar den före användning.",
     "Ctrl+O  open drawing\nF  fit drawing\n+ / −  zoom\nMouse wheel  zoom at the pointer\nMiddle button drag  pan\nEsc  cancel the current interaction\nCtrl+F  search results\nDouble-click a result  zoom to the element\nF3 / Shift+F3  next / previous uncertain item\nCtrl+1 / Ctrl+2 / Ctrl+0  mark the result correct / wrong, clear the mark\nF1  user guide\nCtrl+Q  quit":
         "Ctrl+O  öppna ritning\nF  anpassa ritningen\n+ / −  zooma\nMushjul  zooma vid pekaren\nDra med mittknappen  panorera\nEsc  avbryt pågående interaktion\nCtrl+F  sök i resultaten\nDubbelklicka på ett resultat  zooma till elementet\nF3 / Shift+F3  nästa / föregående osäkra post\nCtrl+1 / Ctrl+2 / Ctrl+0  markera resultatet som rätt / fel, ta bort markeringen\nF1  användarhandbok\nCtrl+Q  avsluta",
     "Show only this layer":
@@ -1456,8 +1450,10 @@ SV = {
         'Osäkerhetsinventering',
     'Each record needs human review; none is a verified member or a decided non-member':
         'Varje post kräver mänsklig granskning; ingen är ett verifierat element eller ett avgjort icke-element',
-    'One record per source geometry across every result list (report keys belirsiz_envanter, belirsiz_ozet)':
-        'En post per källgeometri över alla resultatlistor (rapportnycklar belirsiz_envanter, belirsiz_ozet)',
+    'One record per source geometry across every result list':
+        'En post per källgeometri över alla resultatlistor',
+    'Report keys':
+        'Rapportnycklar',
     # Finding codes that reached the results table untranslated (Beta 3 language audit).
     'Axis label not matched':
         'Axelbeteckning inte matchad',

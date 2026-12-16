@@ -300,3 +300,52 @@ def test_cokme_gunlugu_sonraki_acilista_ev_klasorunu_gizler(tmp_path):
     assert ev not in metin and "Segmentation fault" in metin
     assert os.path.join("~", "AppData") in metin
     gunluk.cokme_gunlugunu_temizle(tmp_path / "yok.log")   # a missing log is not an error
+
+
+@pytest.mark.parametrize("kod,beklenen", [("en", "columns"), ("de", "Stützen"), ("tr", "Kolonlar")])
+def test_ipucunda_etiket_buyuk_harfini_korur(qapp, kod, beklenen):
+    from gui import dil as arayuz_dili
+    from gui.app import _label_in_sentence
+    eski = arayuz_dili.DIL
+    try:
+        arayuz_dili.DIL = kod
+        assert _label_in_sentence(arayuz_dili._t("Columns")) == beklenen
+    finally:
+        arayuz_dili.DIL = eski
+
+
+@pytest.mark.parametrize("kod", ["tr", "en", "de", "fr", "it", "es", "sv"])
+def test_arayuz_cumlesinde_rapor_anahtari_yok(qapp, kod):
+    from gui import dil
+    metin = dil._t("One record per source geometry across every result list", dil=kod)
+    assert "belirsiz_" not in metin and "report keys" not in metin.lower()
+
+
+def test_hizli_baslangic_menu_adini_yalniz_menu_yolunda_kalin_yazar(qapp):
+    from gui.bicim import _quick_start_html
+    sayfa = _quick_start_html("1. Öffnen Sie eine DWG-Datei.\n2. Bei einer Datei mit nur einem Grundriss …\n"
+                              "3. Datei → Bauteilliste exportieren (CSV)", ("Bauteilliste exportieren (CSV)…",),
+                              menus=("Datei",))
+    assert sayfa.count("<b>Datei</b>") == 1 and "<b>Datei</b> →" in sayfa
+    assert "DWG-Datei." in sayfa and "einer Datei mit" in sayfa
+
+
+@pytest.mark.parametrize("kod", ["tr", "en", "de", "fr", "it", "es", "sv"])
+def test_hizli_baslangic_tek_plan_yolu_ile_baslar(qapp, kod, monkeypatch):
+    from gui import dil
+    from gui.app import MainWindow
+    shown = {}
+    monkeypatch.setattr(MainWindow, "_show_help_page", lambda self, title, html: shown.setdefault("html", html))
+    monkeypatch.setattr(dil, "DIL", kod)
+    win = MainWindow()
+    try:
+        win._show_quick_start()
+    finally:
+        win.close()
+    html = shown["html"]
+    step2 = html.split("<li", 3)[2]
+    import html as _html
+    whole = _html.escape(dil._t("Whole drawing = one plan", dil=kod))
+    region = _html.escape(dil._t("1 · Select region", dil=kod))
+    assert step2.index(whole) < step2.index(region)      # the single-plan action comes first
+    assert html.count(f"<b>{dil._t('File', dil=kod)}</b>") <= 1
