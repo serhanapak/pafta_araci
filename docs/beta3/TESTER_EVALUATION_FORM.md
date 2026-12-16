@@ -133,7 +133,7 @@ Colours in SCA's window are display colours. The output DXF uses the layer colou
 | Layer PERDE_EKSEN | added; colour 4 (cyan); wall axes; count: ____ | | |
 | Layer AKS_TAHMIN | only if Analysis → Write estimated axes to DXF (AKS_TAHMIN) was on; colour 3 (green), DASHED | | |
 | Positions | the ID command at three points (two column corners, one axis intersection) gives the same coordinates in the original and in the output | | |
-| Original entities | all still present. According to the program code, SCA may close open column outlines or remove duplicate outlines in the output copy and lists these as findings. Write any difference. | | |
+| Original entities | all still present; only what is listed as a finding may be changed or missing: closed open column outlines (`KOLON_ACIK_KAPATILDI`), removed invalid or duplicate column outlines (`KOLON_GECERSIZ`, `KOLON_CAKISIK`), overlapping beam lines (`KIRIS_CAKISIK`) and zero-length beam lines (`KIRIS_SIFIR_BOY`). Does the object-count difference on a layer equal the total of these findings: ____. Write any other difference. | | |
 | Source file | unchanged; the output is a separate file | | |
 
 ## 6. System Usability Scale (SUS)

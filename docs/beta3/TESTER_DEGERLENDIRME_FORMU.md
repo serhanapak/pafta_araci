@@ -133,7 +133,7 @@ SCA penceresindeki renkler görüntü renkleridir. Çıktı DXF'i aşağıdaki k
 | PERDE_EKSEN katmanı | eklendi; renk 4 (camgöbeği); perde eksenleri; sayı: ____ | | |
 | AKS_TAHMIN katmanı | yalnız Analiz → Tahmini aksları DXF'e yaz (AKS_TAHMIN) açıksa; renk 3 (yeşil), DASHED | | |
 | Konumlar | üç noktada (iki kolon köşesi, bir aks kesişimi) ID komutu özgün dosyada ve çıktıda aynı koordinatı veriyor | | |
-| Özgün nesneler | hepsi duruyor. Program koduna göre SCA çıktı kopyasında açık kolon dış hatlarını kapatabilir ya da yinelenen dış hatları kaldırabilir ve bunları bulgu olarak listeler. Her farkı yazın. | | |
+| Özgün nesneler | hepsi duruyor; yalnız bulgu olarak listelenenler değişmiş ya da eksik olabilir: kapatılan açık kolon dış hatları (`KOLON_ACIK_KAPATILDI`), kaldırılan geçersiz ya da yinelenen kolon dış hatları (`KOLON_GECERSIZ`, `KOLON_CAKISIK`), üst üste binen kiriş çizgileri (`KIRIS_CAKISIK`) ve sıfır uzunluklu kiriş çizgileri (`KIRIS_SIFIR_BOY`). Bir katmandaki nesne sayısı farkı bu bulguların toplamına eşit mi: ____. Başka her farkı yazın. | | |
 | Kaynak dosya | değişmedi; çıktı ayrı bir dosya | | |
 
 ## 6. Sistem Kullanılabilirlik Ölçeği (SUS)

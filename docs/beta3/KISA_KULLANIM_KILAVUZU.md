@@ -102,7 +102,7 @@ Tam JSON raporu bu sürümde yalnız komut satırından alınır.
 | AKS_TAHMIN | 3 (yeşil), DASHED | tahmini akslar; yalnız Analiz → Tahmini aksları DXF'e yaz (AKS_TAHMIN) açıksa |
 
 3. Koordinatlar kaydırılmaz. İki ya da üç noktayı iki dosyada da ID komutuyla denetleyin.
-4. SCA çıktı kopyasında açık kolon dış hatlarını kapatabilir ya da yinelenen dış hatları kaldırabilir; bunlar bulgu olarak görünür. Kaynak dosya hiç değişmez.
+4. SCA çıktı kopyasında bazı nesneleri düzeltir ya da kaldırır ve her birini bulgu olarak listeler: açık kolon dış hatlarını kapatır (`KOLON_ACIK_KAPATILDI`); geçersiz ya da yinelenen kolon dış hatlarını (`KOLON_GECERSIZ`, `KOLON_CAKISIK`), üst üste binen kiriş çizgilerini (`KIRIS_CAKISIK`) ve sıfır uzunluklu kiriş çizgilerini (`KIRIS_SIFIR_BOY`) kaldırır. Bu yüzden bir kaynak katmandaki nesne sayısı çıktıda bu bulguların toplamı kadar az olabilir (bir geliştirme paftasında kiriş katmanında 53 + 26 = 79 çizgi). Kaynak dosya hiç değişmez.
 
 ## 9. Kendi dosyanızı hazırlama
 

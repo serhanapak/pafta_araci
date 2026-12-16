@@ -102,7 +102,7 @@ The full JSON report is available only from the command line in this version.
 | AKS_TAHMIN | 3 (green), DASHED | estimated axes; only if Analysis → Write estimated axes to DXF (AKS_TAHMIN) is on |
 
 3. Coordinates are not moved. Check two or three points with the ID command in both files.
-4. SCA may close open column outlines or remove duplicate outlines in the output copy; these appear as findings. The source file is never changed.
+4. In the output copy SCA fixes or removes some objects and lists each one as a finding: it closes open column outlines (`KOLON_ACIK_KAPATILDI`) and removes invalid or duplicate column outlines (`KOLON_GECERSIZ`, `KOLON_CAKISIK`), overlapping beam lines (`KIRIS_CAKISIK`) and zero-length beam lines (`KIRIS_SIFIR_BOY`). The number of objects on a source layer in the output can therefore be lower by the total of these findings (on one development sheet, 53 + 26 = 79 lines on the beam layer). The source file is never changed.
 
 ## 9. Prepare your own file
 
