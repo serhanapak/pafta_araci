@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="54" viewBox="0 0 250 54" role="img" aria-labelledby="title desc">
+  <title id="title">DOI · Citable Research Software</title>
+  <desc id="desc">Structural CAD Analyzer software record on Figshare with DOI 10.6084/m9.figshare.35325967</desc>
+  <rect width="250" height="54" rx="7" fill="#112e42"/>
+  <rect x="1" y="1" width="248" height="52" rx="6" fill="none" stroke="#2fc7bf"/>
+  <circle cx="27" cy="27" r="15" fill="#2fc7bf"/>
+  <text x="27" y="32" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#112e42">DOI</text>
+  <text x="51" y="22" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#ffffff">CITABLE RESEARCH SOFTWARE</text>
+  <text x="51" y="38" font-family="monospace" font-size="9" fill="#b9d9dc">10.6084/m9.figshare.35325967</text>
+</svg>
