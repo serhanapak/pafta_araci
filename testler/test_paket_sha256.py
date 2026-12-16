@@ -1,4 +1,5 @@
 import hashlib
+import os
 import shutil
 import subprocess
 import sys
@@ -65,6 +66,9 @@ def test_windows_bicimi_okunur(tmp_path):
 def test_shasum_ile_uyumlu(tmp_path):
     a, b = _dosyalar(tmp_path)
     s.olustur(tmp_path / "SHA256SUMS.txt", [a, b])
+    env = os.environ.copy()
+    if os.name == "nt" and not env.get("ComSpec"):
+        env["ComSpec"] = os.environ.get("SystemRoot", r"C:\Windows") + r"\System32\cmd.exe"
     r = subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS.txt"], cwd=tmp_path,
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stdout + r.stderr

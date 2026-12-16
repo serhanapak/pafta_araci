@@ -87,7 +87,12 @@ jobs:
       - name: Inno Setup compiler (6.3 or later)
         shell: pwsh
         run: |
-          $yollar = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          $yollar = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:ChocolateyToolsLocation\InnoSetup\ISCC.exe",
+            "$env:ChocolateyInstall\bin\ISCC.exe"
+          )
           function Uygun($yol) {
             if (-not $yol) { return $false }
             $v = (Get-Item $yol).VersionInfo
@@ -96,10 +101,16 @@ jobs:
           # The runner image ships Inno Setup 6 (6.7.1 on Windows Server 2025, 2026-12); the
           # Chocolatey package of the same version is the fallback.
           $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          }
           if (-not (Uygun $iscc)) {
             choco install innosetup --version=6.7.1 --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed' }
             $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $iscc) {
+              $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+            }
           }
           if (-not (Uygun $iscc)) { throw 'ISCC.exe 6.3 or later not found' }
           "Inno Setup $((Get-Item $iscc).VersionInfo.FileVersion): $iscc" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY

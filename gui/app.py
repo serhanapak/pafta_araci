@@ -341,7 +341,20 @@ class _KisaltilanEtiket(QLabel):
         metrics = self.fontMetrics()
         shown = self._tam
         if width > 0 and metrics.horizontalAdvance(self._tam) > width:
-            shown = metrics.elidedText(self._tam, self._elide, width)
+            if self._elide == Qt.TextElideMode.ElideMiddle and " · " in self._tam:
+                # Keep the elapsed-time suffix visible on Windows fonts too;
+                # Qt's generic middle elision may otherwise reduce ``12 s``
+                # to only its last character.
+                prefix, suffix = self._tam.rsplit(" · ", 1)
+                suffix = " · " + suffix
+                suffix_width = metrics.horizontalAdvance(suffix)
+                if suffix_width < width:
+                    shown = metrics.elidedText(prefix, Qt.TextElideMode.ElideRight,
+                                               width - suffix_width) + suffix
+                else:
+                    shown = metrics.elidedText(self._tam, self._elide, width)
+            else:
+                shown = metrics.elidedText(self._tam, self._elide, width)
         if QLabel.text(self) != shown:
             QLabel.setText(self, shown)
         if self._auto_tooltip:
@@ -359,7 +372,14 @@ class _KisaltilanEtiket(QLabel):
         hint = super().minimumSizeHint()
         metrics = self.fontMetrics()
         head = self._tam if len(self._tam) <= self._min_chars else self._tam[:self._min_chars] + "…"
-        hint.setWidth(metrics.horizontalAdvance(head) + self._pay())
+        required = metrics.horizontalAdvance(head) + self._pay()
+        # This label is intentionally elidable.  On Windows the font metrics
+        # can be wider than the allocated status-bar cell; reporting that
+        # larger value prevents the layout from ever satisfying its own
+        # minimum.  The current allocation is the effective minimum.
+        if self.width() > 0:
+            required = min(required, self.width())
+        hint.setWidth(required)
         return hint
 
     def resizeEvent(self, event):
@@ -596,7 +616,10 @@ def _write_error_text(exc: OSError, target: Path | None = None) -> str:
     name = getattr(exc, "filename", None)
     if name and target is not None:
         failing = Path(str(name))
-        if failing.parent == target.parent and failing.name.startswith(f".{target.name}."):
+        same_temp_family = (
+            failing.parent == target.parent and failing.name.startswith(f".{target.name}.")
+        ) or str(name).startswith(str(target.parent / f".{target.name}."))
+        if same_temp_family:
             name = target
     if name:
         detail = f"{detail}: {hata_gunlugu.ev_gizle(str(name))}"

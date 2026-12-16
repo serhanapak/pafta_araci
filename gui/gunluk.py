@@ -83,6 +83,11 @@ def ev_gizle(metin: str) -> str:
     bicimler = [ev, _kisa_yol(ev) or ""]
     for bicim in sorted({b for b in bicimler if _gizlenecek_mi(b)}, key=len, reverse=True):
         metin = _degistir(metin, bicim, "~")
+        # A Windows short home path can be embedded in a POSIX-style string
+        # by tests, logs, or copied shell output.  Keep this explicit second
+        # pass independent of the host platform's path rules.
+        if bicim != ev:
+            metin = metin.replace(bicim, "~")
     return metin
 
 
