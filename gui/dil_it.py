@@ -65,8 +65,8 @@ IT = {
         "contorni sovrapposti: da {0} a {1} elementi distinti",
     "unknown":
         "sconosciuto",
-    "{0:.1f} GB":
-        "{0:.1f} GB",
+    "{0} GB":
+        "{0} GB",
     "Low (8 GB class or ≤ 2 cores)":
         "Bassa (classe 8 GB o ≤ 2 core)",
     "Medium":
@@ -93,8 +93,8 @@ IT = {
         "Classe della macchina",
     "Single-core speed score":
         "Punteggio di velocità single-core",
-    "{0:.1f} million operations/s (compares machines only)":
-        "{0:.1f} milioni di operazioni/s (serve solo a confrontare le macchine)",
+    "{0} million operations/s (compares machines only)":
+        "{0} milioni di operazioni/s (serve solo a confrontare le macchine)",
     "Memory of the open drawing":
         "Memoria del disegno aperto",
     "the open drawing is released before another is read":
@@ -113,8 +113,8 @@ IT = {
         "Il disegno è dipinto dal motore raster di Qt su ogni macchina; i risultati dell'analisi non dipendono mai dalla scheda grafica.",
     "Low memory":
         "Memoria scarsa",
-    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
-        "L'analisi di questo disegno dovrebbe richiedere circa {0:.1f} GB di memoria in più; {1:.1f} GB sono liberi. Il computer può rallentare molto. Chiudi altri programmi prima di continuare.\n\nAvviare comunque l'analisi?",
+    "The analysis of this drawing is expected to need about {0} GB more memory; {1} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "L'analisi di questo disegno dovrebbe richiedere circa {0} GB di memoria in più; {1} GB sono liberi. Il computer può rallentare molto. Chiudi altri programmi prima di continuare.\n\nAvviare comunque l'analisi?",
     'Work area':
         'Area di lavoro',
     'Switch between light and dark work area':
@@ -521,8 +521,8 @@ IT = {
         "Significato dell'estensione",
     "File":
         "File",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "File: {0}\nVersione DXF: {1}\nCodice grezzo $INSUNITS dell'intestazione: {2!r} (solo metadato; nessuna unità dedotta)\n\nEntità dello spazio modello: {3}\nIstanze di geometria mostrate: {4}\nLayer mostrati: {5}\nCaricamento: {6:.3f}s lettura + {7:.3f}s costruzione della scena\nAumento RSS / picco del processo: {8} / {9} MiB\n\n{10}\nTipi mostrati: {11}\n\nConteggi non resi / non supportati: {12}\n\nLimiti di visualizzazione: la tassellazione delle curve è approssimata; i glifi usano i font del sistema; tipi e spessori di linea delle entità e alcuni comportamenti dei blocchi annotativi/dinamici non sono riprodotti del tutto. È una vista di controllo in sola lettura, non un editor CAD né un risultato di analisi.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "File: {0}\nVersione DXF: {1}\nCodice grezzo $INSUNITS dell'intestazione: {2!r} (solo metadato; nessuna unità dedotta)\n\nEntità dello spazio modello: {3}\nIstanze di geometria mostrate: {4}\nLayer mostrati: {5}\nCaricamento: {6}s lettura + {7}s costruzione della scena\nAumento RSS / picco del processo: {8} / {9} MiB\n\n{10}\nTipi mostrati: {11}\n\nConteggi non resi / non supportati: {12}\n\nLimiti di visualizzazione: la tassellazione delle curve è approssimata; i glifi usano i font del sistema; tipi e spessori di linea delle entità e alcuni comportamenti dei blocchi annotativi/dinamici non sono riprodotti del tutto. È una vista di controllo in sola lettura, non un editor CAD né un risultato di analisi.",
     "Filter layers…":
         "Filtra i layer…",
     "Finding":
@@ -601,10 +601,10 @@ IT = {
         "Layer",
     "Load saved calibration":
         "Carica la calibrazione salvata",
-    "Loaded read-only · {0:.2f}s · {1}":
-        "Caricato in sola lettura · {0:.2f}s · {1}",
-    "Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}":
-        "Caricato in sola lettura · {0:.2f}s · {1} istanze di entità non supportate/non rese · {2}",
+    "Loaded read-only · {0}s · {1}":
+        "Caricato in sola lettura · {0}s · {1}",
+    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
+        "Caricato in sola lettura · {0}s · {1} istanze di entità non supportate/non rese · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Riferimenti salvati caricati per lo stesso percorso sorgente e lo stesso hash del contenuto. Controllare prima di applicare.",
     "Low evidence · not a source axis":
@@ -1047,8 +1047,8 @@ IT = {
         "Coordinate WCS; unità grezze del disegno",
     "WCS point {0}":
         "Punto WCS {0}",
-    "WCS region: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}":
-        "Area WCS: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}",
+    "WCS region: {0}, {1} — {2}, {3}":
+        "Area WCS: {0}; {1} — {2}; {3}",
     "WCS span":
         "Luce WCS",
     "WCS witness points projected along OCS dimension direction":
@@ -1077,8 +1077,8 @@ IT = {
         "Handle testimone + di base",
     "Write estimated axes to DXF (AKS_TAHMIN)":
         "Scrivi gli assi stimati nel DXF (AKS_TAHMIN)",
-    "X {0:,.3f}   Y {1:,.3f}   (raw drawing units)":
-        "X {0:,.3f}   Y {1:,.3f}   (unità grezze del disegno)",
+    "X {0:.3f}   Y {1:.3f}   (raw drawing units)":
+        "X {0:.3f}   Y {1:.3f}   (unità grezze del disegno)",
     "X —   Y —   (raw drawing units)":
         "X —   Y —   (unità grezze del disegno)",
     "Zoom in":

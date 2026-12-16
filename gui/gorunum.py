@@ -96,7 +96,10 @@ def _rss_delta_bytes(before: int | None, after: int | None) -> int | None:
 
 
 def _rss_mib(value: int | None) -> str:
-    return f"{value / 1048576:.1f}" if value is not None else _t("unavailable")
+    if value is None:
+        return _t("unavailable")
+    text = f"{value / 1048576:.1f}"
+    return text if arayuz_dili.DIL == "en" else text.replace(".", ",")
 
 
 # SCA_PERF_LOG=<file>: append one line per viewport paint (time, ms, scale)
