@@ -288,7 +288,7 @@ def _desteklenmeyen_destek(sekiller, etiketler) -> int:
     return max(map(len, kumeler), default=0)
 
 
-def _cizgi_sekilleri(msp):
+def _cizgi_sekilleri(msp, hatalar=None):
     """Four separate LINEs closing a rectangle (docs §37).
 
     Sta4CAD pen-layer sheets (PENC3/PENC4) draw every column this way and have
@@ -308,6 +308,10 @@ def _cizgi_sekilleri(msp):
         raise
     except Exception as _hata:  # noqa: BLE001 - loop search is optional evidence
         _yutulan_hata("etiket_olcek._cizgi_sekilleri", _hata)
+        # Next to a closed-shape suggestion these loops are veto evidence: the
+        # caller that decides a scale must know that they are missing.
+        if hatalar is not None:
+            hatalar.append(type(_hata).__name__)
         donguler = ()
     for pts, kenarlar, _alan, _handles, ents in donguler:
         yield _sekil(ents[0].dxf.layer, "line", pts, kenarlar)
@@ -425,6 +429,22 @@ def coklu_olcek_basliklari(msp) -> list[tuple[str, tuple[int, ...]]]:
     return sonuc
 
 
+def _denetlenemeyen_oneri(oneri) -> EtiketOlcekOnerisi:
+    """A suggestion whose safety check could not run is withheld (fails closed).
+
+    A wrong scale is worse than no scale: when a check that can only withhold a
+    suggestion raises, the suggestion is not offered as if the check had passed
+    (Beta 3 independent audit, O3). The skipped step is still reported
+    (``ADIM_HATASI_ATLANDI``) and the stop message says why there is no
+    suggestion.
+    """
+    if oneri.durum != "ONERI":
+        return oneri
+    return EtiketOlcekOnerisi("CELISKILI", eslesme_adedi=oneri.eslesme_adedi,
+                              rakip=((oneri.kolon_katmani, oneri.cm_per_birim, oneri.eslesme_adedi),),
+                              neden="OLCEK_DENETIMI_YAPILAMADI")
+
+
 def _coklu_olcek_basligiyla_durdur(oneri, msp) -> EtiketOlcekOnerisi:
     """ONERI -> CELISKILI when a drawing title states several scales (see above)."""
     if oneri.durum != "ONERI":
@@ -433,9 +453,9 @@ def _coklu_olcek_basligiyla_durdur(oneri, msp) -> EtiketOlcekOnerisi:
         beyan = coklu_olcek_basliklari(msp)
     except _KRITIK_HATALAR:
         raise
-    except Exception as _hata:  # noqa: BLE001 - titles are extra caution; without them the decision stands
+    except Exception as _hata:  # noqa: BLE001 - recorded; the suggestion is withheld, not passed
         _yutulan_hata("etiket_olcek._coklu_olcek_basligiyla_durdur", _hata)
-        return oneri
+        return _denetlenemeyen_oneri(oneri)
     izl = _iz.etkin()
     if not beyan:
         if izl is not None:
@@ -454,15 +474,18 @@ def etiket_olcek_onerisi(doc, coklu_olcek_basligi: bool = True) -> EtiketOlcekOn
     """Return the best-supported (scale, column layer) or why there is none.
 
     ``coklu_olcek_basligi=False`` skips the multi-scale title check: for a caller that
-    reads only the column layer (plan region finding), not the scale.
+    reads only the column layer (plan region finding), not the scale. Only a call that
+    decides the scale (the default) withholds a suggestion whose safety check could
+    not run.
     """
     msp = doc.modelspace()
     etiketler, kapali = list(_etiketler(msp)), list(_sekiller(msp))
     cizgi = []
+    cizgi_hatalari = []
 
     def cizgiler():
         if not cizgi:
-            cizgi.append(list(_cizgi_sekilleri(msp)))
+            cizgi.append(list(_cizgi_sekilleri(msp, cizgi_hatalari)))
         return cizgi[0]
 
     izl = _iz.etkin()
@@ -479,11 +502,15 @@ def etiket_olcek_onerisi(doc, coklu_olcek_basligi: bool = True) -> EtiketOlcekOn
                                                    etiketler, kapali, cizgiler)
         except _KRITIK_HATALAR:
             raise
-        except Exception as hata:  # noqa: BLE001 - context is extra caution; without it the decision stands
+        except Exception as hata:  # noqa: BLE001 - recorded; a scale decision is withheld below
             _yutulan_hata("etiket_olcek.etiket_olcek_onerisi", hata)
             if izl is not None:
                 izl.kaydet("etiket", "dusey_gorunus", "atlandi", neden="BAGLAM_HATASI",
                            ek={"hata": type(hata).__name__})
+            if coklu_olcek_basligi:
+                oneri = _denetlenemeyen_oneri(oneri)
+    if coklu_olcek_basligi and cizgi_hatalari:
+        oneri = _denetlenemeyen_oneri(oneri)
     if coklu_olcek_basligi:
         oneri = _coklu_olcek_basligiyla_durdur(oneri, msp)
     if izl is not None:
@@ -977,10 +1004,11 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
     for s in _sekiller(msp):
         kapali.setdefault(sonuc.kume_no((s[2] + s[4]) / 2, (s[3] + s[5]) / 2), []).append(s)
     cizgi_hazir = []
+    cizgi_hatalari = []
 
     def cizgiler(no):
         if not cizgi_hazir:
-            for s in _cizgi_sekilleri(msp):
+            for s in _cizgi_sekilleri(msp, cizgi_hatalari):
                 cizgi.setdefault(sonuc.kume_no((s[2] + s[4]) / 2, (s[3] + s[5]) / 2), []).append(s)
             cizgi_hazir.append(True)
         return cizgi.get(no, [])
@@ -1012,4 +1040,6 @@ def kume_olcek_onerileri(doc, kume_sonucu=None) -> list[tuple]:
                                                  "listede": oneri.durum != "YETERSIZ" or bool(oneri.eslesme_adedi)})
         if oneri.durum != "YETERSIZ" or oneri.eslesme_adedi:
             cikti.append((kume, oneri))
+    if cizgi_hatalari:
+        cikti = [(kume, _denetlenemeyen_oneri(oneri)) for kume, oneri in cikti]
     return cikti

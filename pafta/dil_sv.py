@@ -6,6 +6,8 @@ by a native-speaking engineer.
 """
 
 SV = {
+    ' Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri çalıştırılamadı; doğrulanmamış ölçek önerilmedi.':
+        ' Pelarbeteckningarna anger en skala, men en av säkerhetskontrollerna för detta förslag kunde inte köras; ingen overifierad skala föreslogs.',
     'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
         'Inget axellager hittades via namnet; linjerna som utgår från märkta axelbubblor pekar på lagret {0} ({1} bubblor). Det lagret lästes som axellager.',
     'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':

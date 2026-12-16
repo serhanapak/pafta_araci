@@ -167,3 +167,51 @@ def test_aks_acikliklari_kagit_olcekli_paftada_cm_olarak_raporlanir(tmp_path):
     assert rapor.aks_kaynagi == "kaynak"
     assert rapor.aciklik_x == pytest.approx([500.0, 500.0, 400.0], abs=1.0)
     assert rapor.aciklik_y == pytest.approx([400.0], abs=1.0)
+
+
+# ---- Beta 3 independent audit O3: a scale check that cannot run withholds the suggestion.
+# A wrong scale is worse than none: the checks below can only withhold a suggestion, so an
+# exception inside one must not let the suggestion through as if it had passed.
+def _bozuk(*_args, **_kwargs):
+    raise RuntimeError("injected failure")
+
+
+_VETO_ADIMLARI = [
+    "pafta.etiket_olcek.coklu_olcek_basliklari",          # multi-scale drawing titles
+    "pafta.cizim_baglam.dusey_gorunus_bolgeleri",          # elevations and sections
+    "pafta.etiket_olcek._dikdortgen_line_donguleri",       # LINE rectangles (cross-representation)
+]
+
+
+@pytest.mark.parametrize("adim", _VETO_ADIMLARI)
+def test_calisamayan_olcek_denetimi_oneriyi_durdurur(tmp_path, monkeypatch, adim):
+    src = tmp_path / "s.dxf"
+    _pafta(src)
+    doc = ezdxf.readfile(src)
+    assert etiket_olcek_onerisi(doc).durum == "ONERI"
+    monkeypatch.setattr(adim, _bozuk)
+    oneri = etiket_olcek_onerisi(doc)
+    assert (oneri.durum, oneri.neden, oneri.cm_per_birim) == ("CELISKILI", "OLCEK_DENETIMI_YAPILAMADI", None)
+
+
+@pytest.mark.parametrize("adim", _VETO_ADIMLARI[1:])
+def test_yalniz_kolon_katmanini_okuyan_cagri_etkilenmez(tmp_path, monkeypatch, adim):
+    """Plan-region finding reads only the column layer (coklu_olcek_basligi=False)."""
+    src = tmp_path / "s.dxf"
+    _pafta(src)
+    monkeypatch.setattr(adim, _bozuk)
+    oneri = etiket_olcek_onerisi(ezdxf.readfile(src), coklu_olcek_basligi=False)
+    assert oneri.durum == "ONERI" and oneri.kolon_katmani == "TER"
+
+
+def test_birim_durmasi_denetlenemeyen_oneriyi_sunmaz_ve_nedenini_soyler(tmp_path, monkeypatch):
+    from pafta.dil import _m
+    src = tmp_path / "s.dxf"
+    _pafta(src, kolon_katmani="PENC3", hatch=False)
+    monkeypatch.setattr("pafta.etiket_olcek.coklu_olcek_basliklari", _bozuk)
+    with pytest.raises(BirimBelirsizHatasi) as info:
+        with KatPaftasi(str(src)) as sheet:
+            sheet.temizle(tmp_path / "o1.dxf")
+    assert info.value.etiket_olcek_onerisi is None
+    assert _m(" Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri "
+              "çalıştırılamadı; doğrulanmamış ölçek önerilmedi.") in str(info.value)

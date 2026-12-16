@@ -6,6 +6,8 @@ by a native-speaking engineer.
 """
 
 DE = {
+    ' Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri çalıştırılamadı; doğrulanmamış ölçek önerilmedi.':
+        ' Die Stützenbeschriftungen zeigen einen Maßstab an, aber eine der Sicherheitsprüfungen dieses Vorschlags konnte nicht ausgeführt werden; ein ungeprüfter Maßstab wurde nicht vorgeschlagen.',
     'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
         'Kein Achsenlayer über den Namen gefunden; die Linien, die von beschrifteten Achsblasen ausgehen, verweisen auf Layer {0} ({1} Blasen). Dieser Layer wurde als Achsenlayer gelesen.',
     'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':

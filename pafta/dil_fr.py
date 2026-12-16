@@ -6,6 +6,8 @@ by a native-speaking engineer.
 """
 
 FR = {
+    ' Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri çalıştırılamadı; doğrulanmamış ölçek önerilmedi.':
+        " Les étiquettes de poteaux indiquent une échelle, mais l'un des contrôles de sécurité de cette proposition n'a pas pu s'exécuter ; aucune échelle non vérifiée n'a été proposée.",
     'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
         "Aucun calque d'axes trouvé par son nom ; les lignes partant des bulles d'axe étiquetées désignent le calque {0} ({1} bulles). Ce calque a été lu comme calque des axes.",
     'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':

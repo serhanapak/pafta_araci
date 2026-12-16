@@ -142,7 +142,14 @@ def test_cizgi_onerisinin_yanindaki_karma_rakip_grup_da_sayilir(kapali, cizgi, b
         assert (oneri.cm_per_birim, oneri.kolon_katmani) == (5000, "PENC4")
 
 
-def test_cizgi_dongusu_aramasi_hata_verirse_kapali_oneri_korunur(monkeypatch):
+def test_cizgi_dongusu_aramasi_hata_verirse_kapali_oneri_durdurulur(monkeypatch):
+    """Next to a closed-shape suggestion the LINE loops are veto evidence only.
+
+    Until 2026-12-16 a failed loop search kept the suggestion (robustness). Beta 3
+    independent audit O3: a check that can only withhold a suggestion must not let
+    it through when it cannot run; a wrong scale is worse than none. The failure is
+    still caught (no crash) and reported as a skipped step.
+    """
     def bozuk(_msp, _katmanlar):
         yield from ()
         raise RuntimeError("loop search failed")
@@ -150,7 +157,8 @@ def test_cizgi_dongusu_aramasi_hata_verirse_kapali_oneri_korunur(monkeypatch):
     monkeypatch.setattr(etiket_olcek, "_dikdortgen_line_donguleri", bozuk)
     doc = _plan()
     _grup(doc.modelspace(), 5, olcek=2500, cizim=_cizgi, etiket=_d, y=1.0, katman="PENC3")
-    assert etiket_olcek_onerisi(doc).durum == "ONERI"
+    oneri = etiket_olcek_onerisi(doc)
+    assert (oneri.durum, oneri.neden) == ("CELISKILI", "OLCEK_DENETIMI_YAPILAMADI")
 
 
 @pytest.mark.parametrize("metin,beklenen", [
