@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtCore import QEventLoop, QTimer
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QToolBar
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QToolBar, QWidget
 
 KOK = Path(__file__).resolve().parents[1]
 
@@ -395,3 +395,141 @@ def test_kilavuz_arayuzun_sozcugunu_kullanir():
     assert f"| Ctrl+F | {dil._t('Search results', dil='fr')} |" in fr
     assert f"| + / − | {dil._t('Zoom in', dil='es')} / {dil._t('Zoom out', dil='es').lower()} |" in es
     assert "Ampliar" not in es
+
+
+def _ust_uste_binmez(widgets):
+    rects = sorted((w.geometry().x(), w.geometry().right()) for w in widgets if w.isVisible())
+    for (_x0, right), (x1, _r) in zip(rects, rects[1:]):
+        assert right < x1
+
+
+def test_durum_mesaji_gorunur_ve_koordinatlarin_yerini_alir(window):
+    """Progress, hints and export results must be readable in the status bar.
+
+    The coordinates were the first permanent widget, with stretch; Qt paints a
+    temporary message only left of the first permanent widget, so the message
+    area was 0 px wide and no message was ever visible.
+    """
+    window.show()
+    bar = window.statusBar()
+    bar.clearMessage()
+    _dur(0.2)
+    assert window.coords_label.isVisible() and not window.message_label.isVisible()
+    ilerleme = "Analysis running in background… · Beams · 12 s"
+    bar.showMessage(ilerleme)
+    _dur(0.2)
+    assert window.message_label.isVisible() and not window.coords_label.isVisible()
+    assert QLabel.text(window.message_label) == ilerleme      # the whole progress text is painted
+    # Qt's own message area (left of the first permanent widget) stays empty:
+    # the text is painted once, by the label.
+    ilk = min(w.geometry().x() for w in bar.findChildren(QWidget) if w.isVisible() and w.parent() is bar)
+    assert ilk - 2 <= 6
+    uzun = "Loaded read-only · 0.24s · " + "Next: choose the unit, then Analysis → Select analysis region. " * 4
+    bar.showMessage(uzun)
+    _dur(0.2)
+    assert QLabel.text(window.message_label).endswith("…")   # elided, never cut mid-letter
+    assert window.message_label.toolTip() == uzun              # whole text on hover
+    bar.clearMessage()
+    _dur(0.2)
+    assert window.coords_label.isVisible() and not window.message_label.isVisible()
+
+
+def test_kucuk_pencerede_durum_mesaji_ve_iptal_dugmesi_okunur(window):
+    window.resize(700, 500)
+    window.show()
+    window._set_unit_status("EINHEIT: cm · Automatische geometriebasierte Wahl · Automatische Geometriewahl; "
+                            "Kopfzeile erkannt · DXF $INSUNITS=5", warning=False)
+    window.region_label.setText("Bereich: gesamte Zeichnung (ein Grundriss)")
+    window.doc_label.setText("AC1027 · INSUNITS=5 · 12.345 angezeigt · ACadSharp")
+    window.cancel_analysis_button.show()
+    window.statusBar().showMessage("Analyse läuft im Hintergrund… · Balken · 12 s")
+    _dur(0.3)
+    mesaj = window.message_label
+    assert mesaj.isVisible() and mesaj.width() >= mesaj.minimumSizeHint().width() > 0
+    assert QLabel.text(mesaj).startswith("Analyse")
+    dugme = window.cancel_analysis_button
+    assert dugme.isVisible() and dugme.width() >= dugme.sizeHint().width()   # "Cancel analysis" never cut
+    _ust_uste_binmez([mesaj, dugme, window.unit_status_statusbar, window.region_label, window.doc_label])
+
+
+def test_ilerleme_mesaji_is_bitince_kalmaz_sonuc_mesaji_kalir(window):
+    window.show()
+    bar = window.statusBar()
+    window._busy_start("Reading CAD drawing…")
+    bar.showMessage("Reading CAD drawing…")
+    window._busy_tick()
+    assert bar.currentMessage().startswith("Reading CAD drawing…")
+    window._busy_stop()                      # e.g. a read cancelled without a result
+    assert bar.currentMessage() == ""
+    _dur(0.1)
+    assert window.coords_label.isVisible()
+    window._busy_start("Analysis running in background…")
+    window._busy_tick()
+    bar.showMessage("Analysis DXF exported: x.dxf", 8000)   # a result written over the progress
+    window._busy_stop()
+    assert bar.currentMessage() == "Analysis DXF exported: x.dxf"
+
+
+def test_iptal_dugmesi_analiz_surerken_gorunur_bilgi_mesajlari_sureli(window, tmp_path, monkeypatch):
+    window.show()
+    bar = window.statusBar()
+    kayit = []
+    gercek = bar.showMessage
+
+    def kaydet(text, timeout=0):
+        kayit.append((text, timeout))
+        gercek(text, timeout)
+    monkeypatch.setattr(bar, "showMessage", kaydet)
+    dugme = window.cancel_analysis_button
+    assert dugme.isHidden()
+    _yukle(window, _demo(tmp_path))
+    window.analyze_whole_action.trigger()
+    assert not dugme.isHidden() and dugme.isEnabled()
+    assert dugme.defaultAction() is window.cancel_analysis_action
+    _bekle(lambda: window._last_report is not None and window._analysis_worker is None)
+    assert dugme.isHidden()
+    window._show_properties(window.records[0])
+    assert kayit
+    ilerleme = ("Reading CAD drawing…", "Analysis running in background…")
+    for text, timeout in kayit:
+        # Anything but a progress message ends, and the coordinates come back.
+        assert text.startswith(ilerleme) or timeout > 0, text
+    assert not bar.currentMessage().startswith(ilerleme)
+
+
+@pytest.mark.parametrize("kod", ["en", "de"])
+def test_dar_durum_cubugunda_ilerleme_saati_gorunur(window, kod, monkeypatch):
+    import re
+    from gui import dil as arayuz_dili
+    monkeypatch.setattr(arayuz_dili, "DIL", kod)
+    window.resize(700, 500)
+    window.show()
+    window.cancel_analysis_button.show()
+    window._busy_start(arayuz_dili._t("Analysis running in background…"))
+    window._busy_started -= 12
+    window._analysis_stage("kiris")
+    _dur(0.2)
+    painted = QLabel.text(window.message_label)
+    assert "…" in painted[1:-1]                             # elided in the middle …
+    assert re.search(r"1\d s$", painted), painted           # … so the running clock stays visible
+    assert window.message_label.toolTip() == window.statusBar().currentMessage()
+    window._busy_stop()
+    window.statusBar().showMessage("Next: " + "choose the unit, then analyse the plan. " * 4)
+    _dur(0.2)
+    assert QLabel.text(window.message_label).endswith("…")   # other messages keep their beginning
+
+
+@pytest.mark.parametrize("kod", ["tr", "en", "de", "fr", "it", "es", "sv"])
+def test_kilavuz_esc_ile_analiz_iptali_vaat_etmez(kod):
+    """Esc cancels a region selection or a calibration pick, never a running analysis.
+
+    Every guide said "Cancel analysis (Esc)"; Esc never cancelled one. The
+    guide now names the status-bar button and the Analysis menu.
+    """
+    from gui import dil
+    metin = (KOK / "gui" / "kilavuz" / f"kilavuz_{kod}.md").read_text(encoding="utf-8")
+    iptal = dil._t("Cancel analysis", dil=kod)
+    assert f"**{iptal}** (Esc)" not in metin and f"**{iptal}** (Échap)" not in metin
+    assert f"{dil._t('Analysis', dil=kod)} → {iptal}" in metin
+    esc = [s for s in metin.splitlines() if s.startswith(("| Esc |", "| Échap |"))]
+    assert len(esc) == 1 and dil._t("Analysis", dil=kod).lower() not in esc[0].lower()

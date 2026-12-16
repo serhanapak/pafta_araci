@@ -59,7 +59,7 @@ The results are **candidates**. Do not use them for design, quantities or code d
   - Right-click a layer for *Show only this layer* (like LAYISO in AutoCAD).
 - **Right: Properties:** details of the selected object or result.
 - **Bottom: Analysis results:** summary, element list, findings. Ctrl+F searches the results.
-- **Status bar:** pointer coordinates (raw drawing units), unit status, selected region, open file.
+- **Status bar:** pointer coordinates (raw drawing units), unit status, selected region, open file. While a drawing is read or analysed, its progress and elapsed time take the coordinates' place; during an analysis a **Cancel analysis** button appears beside them. Short messages (next step, export result) appear there too.
 - **View → Theme:** window colours *Follow the system*, *Light* or *Dark*; the choice is saved. The drawing area background is a separate choice: **View → Work area →** *Light* or *Dark*.
 - **First start:** the *Quick start* is shown once when the program first opens; afterwards it is in the *Help* menu.
 
@@ -101,7 +101,7 @@ Some Sta4CAD sheets name layers by pen number (PENC1, PENC2…). On those sheets
 
 ## 8. Analysis and results
 
-**2 · Analyze region** runs the analysis in the background. If it takes long, **Cancel analysis** (Esc) stops it at a safe point.
+**2 · Analyze region** runs the analysis in the background. If it takes long, **Cancel analysis** (button in the status bar, or Analysis → Cancel analysis) stops it at a safe point.
 
 In the results panel:
 - **Summary:** numbers of column candidates, wall-type candidates, boundary reviews, uncertain items and beams; unit and scale status.
@@ -152,7 +152,7 @@ Column size prescreens are *not non-compliance findings*. The member's physical 
 | + / − | Zoom in / out |
 | Mouse wheel | Zoom at the pointer |
 | Middle-button drag | Pan |
-| Esc | Cancel the current interaction (region selection, calibration, analysis) |
+| Esc | Cancel the current interaction (region selection, calibration) |
 | Ctrl+F | Search results |
 | Double-click a row | Zoom to the member |
 | F3 / Shift+F3 | Next / previous uncertain item |

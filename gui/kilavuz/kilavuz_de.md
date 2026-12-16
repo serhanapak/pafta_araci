@@ -59,7 +59,7 @@ Die Ergebnisse sind **Kandidaten**. Verwenden Sie sie erst für Bemessung, Menge
   - Rechtsklick auf einen Layer bietet *Nur diesen Layer anzeigen* (wie LAYISO in AutoCAD).
 - **Rechts: Eigenschaften:** Details zum gewählten Objekt oder Ergebnis.
 - **Unten: Analyseergebnisse:** Zusammenfassung, Bauteilliste, Befunde. Strg+F durchsucht die Ergebnisse.
-- **Statusleiste:** Zeigerkoordinaten (rohe Zeichnungseinheiten), Einheitenstatus, gewählter Bereich, offene Datei.
+- **Statusleiste:** Zeigerkoordinaten (rohe Zeichnungseinheiten), Einheitenstatus, gewählter Bereich, offene Datei. Während eine Zeichnung gelesen oder analysiert wird, stehen an der Stelle der Koordinaten Fortschritt und verstrichene Zeit; während einer Analyse erscheint daneben die Schaltfläche **Analyse abbrechen**. Auch kurze Meldungen (nächster Schritt, Exportergebnis) erscheinen dort.
 - **Ansicht → Design:** Fensterfarben *System folgen*, *Hell* oder *Dunkel*; die Wahl wird gespeichert. Der Hintergrund des Zeichenbereichs ist eine eigene Wahl: **Ansicht → Arbeitsfläche →** *Hell* oder *Dunkel*.
 - **Erster Start:** Beim ersten Öffnen wird der *Schnellstart* einmal gezeigt; danach steht er im Menü *Hilfe*.
 
@@ -101,7 +101,7 @@ Manche Sta4CAD-Pläne benennen Layer nach Stiftnummer (PENC1, PENC2…). Dort fi
 
 ## 8. Analyse und Ergebnisse
 
-**2 · Bereich analysieren** führt die Analyse im Hintergrund aus. Dauert sie lange, hält **Analyse abbrechen** (Esc) sie an einem sicheren Punkt an.
+**2 · Bereich analysieren** führt die Analyse im Hintergrund aus. Dauert sie lange, hält **Analyse abbrechen** (Schaltfläche in der Statusleiste oder Analyse → Analyse abbrechen) sie an einem sicheren Punkt an.
 
 Im Ergebnisbereich:
 - **Zusammenfassung:** Zahl der Stützenkandidaten, Wandtypkandidaten, Grenzfälle, unklaren Einträge und Balken; Status von Einheit und Maßstab.
@@ -152,7 +152,7 @@ Die Vorprüfungen der Stützenmaße sind *keine Feststellung einer Nichteinhaltu
 | + / − | Vergrößern / verkleinern |
 | Mausrad | Am Zeiger zoomen |
 | Ziehen mit mittlerer Taste | Verschieben |
-| Esc | Aktuelle Interaktion abbrechen (Bereichswahl, Kalibrierung, Analyse) |
+| Esc | Aktuelle Interaktion abbrechen (Bereichswahl, Kalibrierung) |
 | Strg+F | Ergebnisse durchsuchen |
 | Doppelklick auf eine Zeile | Zum Bauteil zoomen |
 | F3 / Shift+F3 | Nächster / vorheriger unklarer Eintrag |

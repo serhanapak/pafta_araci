@@ -59,7 +59,7 @@ Resultaten är **kandidater**. Använd dem inte för dimensionering, mängdberä
   - Högerklick på ett lager ger *Visa bara detta lager* (som LAYISO i AutoCAD).
 - **Höger: Egenskaper:** detaljer om valt objekt eller resultat.
 - **Nederst: Analysresultat:** sammanfattning, elementlista, iakttagelser. Ctrl+F söker i resultaten.
-- **Statusfält:** pekarens koordinater (råa ritningsenheter), enhetsstatus, valt område, öppen fil.
+- **Statusfält:** pekarens koordinater (råa ritningsenheter), enhetsstatus, valt område, öppen fil. Medan en ritning läses eller analyseras visas förlopp och förfluten tid i koordinaternas ställe; under en analys visas knappen **Avbryt analysen** bredvid. Korta meddelanden (nästa steg, exportresultat) visas också där.
 - **Visa → Tema:** fönsterfärger *Följ systemet*, *Ljust* eller *Mörkt*; valet sparas. Ritytans bakgrund är ett separat val: **Visa → Arbetsyta →** *Ljust* eller *Mörkt*.
 - **Första start:** *Snabbstart* visas en gång när programmet öppnas första gången; sedan finns den i menyn *Hjälp*.
 
@@ -101,7 +101,7 @@ Vissa Sta4CAD-ritningar namnger lager efter pennummer (PENC1, PENC2…). Där hi
 
 ## 8. Analys och resultat
 
-**2 · Analysera område** kör analysen i bakgrunden. Tar den lång tid stoppar **Avbryt analysen** (Esc) den vid en säker punkt.
+**2 · Analysera område** kör analysen i bakgrunden. Tar den lång tid stoppar **Avbryt analysen** (knappen i statusfältet eller Analys → Avbryt analysen) den vid en säker punkt.
 
 I resultatpanelen:
 - **Sammanfattning:** antal pelarkandidater, väggtypskandidater, gränsfall, osäkra poster och balkar; status för enhet och skala.
@@ -152,7 +152,7 @@ Förgranskningarna av pelarmått är *inga iakttagelser om bristande överensst�
 | + / − | Zooma in / ut |
 | Mushjul | Zooma vid pekaren |
 | Dra med mittknappen | Panorera |
-| Esc | Avbryt pågående interaktion (områdesval, kalibrering, analys) |
+| Esc | Avbryt pågående interaktion (områdesval, kalibrering) |
 | Ctrl+F | Sök i resultaten |
 | Dubbelklicka på en rad | Gå till elementet |
 | F3 / Shift+F3 | Nästa / föregående osäkra post |

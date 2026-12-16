@@ -59,7 +59,7 @@ I risultati sono **candidati**. Non usateli per il progetto, i computi o decisio
   - Il clic destro su un layer offre *Mostra solo questo layer* (come LAYISO in AutoCAD).
 - **A destra: Proprietà:** dettagli dell'oggetto o del risultato selezionato.
 - **In basso: Risultati dell'analisi:** riepilogo, elenco degli elementi, rilievi. Ctrl+F cerca nei risultati.
-- **Barra di stato:** coordinate del puntatore (unità grezze del disegno), stato dell'unità, area scelta, file aperto.
+- **Barra di stato:** coordinate del puntatore (unità grezze del disegno), stato dell'unità, area scelta, file aperto. Durante la lettura o l'analisi di un disegno, l'avanzamento e il tempo trascorso prendono il posto delle coordinate; durante un'analisi accanto compare il pulsante **Annulla l'analisi**. Vi compaiono anche i messaggi brevi (passo successivo, esito dell'esportazione).
 - **Vista → Tema:** colori della finestra *Segui il sistema*, *Chiaro* o *Scuro*; la scelta viene salvata. Lo sfondo dell'area di disegno è una scelta separata: **Vista → Area di lavoro →** *Chiaro* o *Scuro*.
 - **Primo avvio:** al primo avvio la *Guida rapida* viene mostrata una volta; in seguito si trova nel menu *Aiuto*.
 
@@ -101,7 +101,7 @@ Alcune tavole Sta4CAD danno ai layer il numero della penna (PENC1, PENC2…). Su
 
 ## 8. Analisi e risultati
 
-**2 · Analizza l'area** esegue l'analisi in background. Se dura a lungo, **Annulla l'analisi** (Esc) la ferma in un punto sicuro.
+**2 · Analizza l'area** esegue l'analisi in background. Se dura a lungo, **Annulla l'analisi** (pulsante nella barra di stato, oppure Analisi → Annulla l'analisi) la ferma in un punto sicuro.
 
 Nel pannello dei risultati:
 - **Riepilogo:** numero di pilastri candidati, tipi di parete candidati, casi al limite, elementi incerti e travi; stato di unità e scala.
@@ -152,7 +152,7 @@ Le preselezioni delle dimensioni dei pilastri *non sono rilievi di non conformit
 | + / − | Ingrandisci / riduci |
 | Rotella | Ingrandisci sotto il puntatore |
 | Trascinamento con il tasto centrale | Sposta la vista |
-| Esc | Annulla l'interazione in corso (scelta dell'area, calibrazione, analisi) |
+| Esc | Annulla l'interazione in corso (scelta dell'area, calibrazione) |
 | Ctrl+F | Cerca nei risultati |
 | Doppio clic su una riga | Vai all'elemento |
 | F3 / Shift+F3 | Elemento incerto successivo / precedente |

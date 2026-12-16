@@ -79,6 +79,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QToolBar,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
 )
@@ -300,14 +301,19 @@ class _KisaltilanEtiket(QLabel):
     text (callers, tests); only the painted text is shortened. The label never
     shrinks below its first ``min_chars`` characters, so the unit ("UNIT: cm")
     stays readable. With ``auto_tooltip`` an elided label shows the full text
-    as its tooltip; the unit label sets its own tooltip.
+    as its tooltip; the unit label sets its own tooltip. ``hint_chars`` caps
+    the preferred width (characters), so a long text does not push its
+    neighbours; the label still takes free space given to it by stretch.
     """
 
-    def __init__(self, text: str = "", parent=None, *, min_chars: int = 12, auto_tooltip: bool = True):
+    def __init__(self, text: str = "", parent=None, *, min_chars: int = 12, auto_tooltip: bool = True,
+                 hint_chars: int | None = None):
         super().__init__(parent)
         self._tam = ""
         self._min_chars = min_chars
+        self._hint_chars = hint_chars
         self._auto_tooltip = auto_tooltip
+        self._elide = Qt.TextElideMode.ElideRight
         # Keep status-bar text off the window frame (left X, right file name).
         self.setContentsMargins(8, 0, 8, 0)
         self.setText(text)
@@ -315,6 +321,11 @@ class _KisaltilanEtiket(QLabel):
     def setText(self, text: str) -> None:  # noqa: N802 - Qt name
         self._tam = str(text)
         self._kisalt()
+
+    def set_elide_mode(self, mode: Qt.TextElideMode) -> None:
+        if mode != self._elide:
+            self._elide = mode
+            self._kisalt()
 
     def text(self) -> str:  # noqa: N802 - Qt name
         return self._tam
@@ -328,7 +339,7 @@ class _KisaltilanEtiket(QLabel):
         metrics = self.fontMetrics()
         shown = self._tam
         if width > 0 and metrics.horizontalAdvance(self._tam) > width:
-            shown = metrics.elidedText(self._tam, Qt.TextElideMode.ElideRight, width)
+            shown = metrics.elidedText(self._tam, self._elide, width)
         if QLabel.text(self) != shown:
             QLabel.setText(self, shown)
         if self._auto_tooltip:
@@ -336,7 +347,10 @@ class _KisaltilanEtiket(QLabel):
 
     def sizeHint(self):
         hint = super().sizeHint()
-        hint.setWidth(self.fontMetrics().horizontalAdvance(self._tam) + self._pay())
+        text = self._tam
+        if self._hint_chars is not None and len(text) > self._hint_chars:
+            text = text[:self._hint_chars] + "…"
+        hint.setWidth(self.fontMetrics().horizontalAdvance(text) + self._pay())
         return hint
 
     def minimumSizeHint(self):
@@ -737,6 +751,7 @@ class MainWindow(QMainWindow):
         self.view.calibration_hover_callback = self._calibration_snap_hover
         self.scene.selectionChanged.connect(self._analysis_graphic_selected)
         self._busy_text = ""
+        self._busy_message = ""          # the progress message last shown by the clock
         self._busy_stage = ""
         self._busy_started = 0.0
         self._busy_cancel_requested = False
@@ -1320,13 +1335,47 @@ class MainWindow(QMainWindow):
         self.coords_label = self._label(_t("X —   Y —   (raw drawing units)"))
         self.doc_label = self._label(_t("No drawing"))
         self.region_label = self._label(_t("Region: not selected"))
+        # The whole unit text is in the results panel; here its first words.
         self.unit_status_statusbar = _KisaltilanEtiket(_t("UNIT: not analyzed"), min_chars=16,
-                                                       auto_tooltip=False)
+                                                       auto_tooltip=False, hint_chars=48)
         self.unit_status_statusbar.setToolTip(_t("Unit selection and DXF header conflict remain visible here"))
-        self.statusBar().addPermanentWidget(self.coords_label, 1)
-        self.statusBar().addPermanentWidget(self.unit_status_statusbar, 1)
-        self.statusBar().addPermanentWidget(self.region_label)
-        self.statusBar().addPermanentWidget(self.doc_label)
+        # A temporary message (progress of a read or an analysis, a hint, an
+        # export result) is shown in this label, in the coordinates' place.
+        # Qt paints a message itself only left of the first permanent widget;
+        # the coordinates were that widget, with stretch, so the message area
+        # was 0 px wide and no message was ever visible (UX audit 2026-12-16).
+        # A long message ends in "…" and shows the whole text on hover.
+        # Preferred width: a whole progress line ("… · beams · 12 s"); when
+        # the bar is short of space every label gives up the same amount.
+        self.message_label = _KisaltilanEtiket(min_chars=12, hint_chars=64)
+        self.message_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.message_label.hide()
+        # Shown only while an analysis runs, next to its progress message;
+        # before, cancelling was reachable only through the Analysis menu.
+        self.cancel_analysis_button = QToolButton()
+        self.cancel_analysis_button.setDefaultAction(self.cancel_analysis_action)
+        self.cancel_analysis_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.cancel_analysis_button.hide()
+        bar = self.statusBar()
+        bar.addPermanentWidget(self.message_label, 1)
+        bar.addPermanentWidget(self.coords_label, 1)
+        bar.addPermanentWidget(self.cancel_analysis_button)
+        bar.addPermanentWidget(self.unit_status_statusbar, 1)
+        bar.addPermanentWidget(self.region_label)
+        bar.addPermanentWidget(self.doc_label)
+        bar.messageChanged.connect(self._show_status_message)
+
+    def _show_status_message(self, text: str) -> None:
+        """While a temporary message is shown it takes the coordinates' place."""
+        # A progress line ends in its clock ("… · beams · 12 s"): its middle
+        # gives way, so a long read or analysis never looks frozen in a narrow
+        # bar. Any other message ends in "…".
+        progress = bool(text) and text == getattr(self, "_busy_message", "")
+        self.message_label.set_elide_mode(
+            Qt.TextElideMode.ElideMiddle if progress else Qt.TextElideMode.ElideRight)
+        self.message_label.setText(text)
+        self.message_label.setVisible(bool(text))
+        self.coords_label.setVisible(not text)
 
     @staticmethod
     def _label(text: str):
@@ -1544,7 +1593,7 @@ class MainWindow(QMainWindow):
         self.view.set_calibration_pick_slot(slot)
         self.view.setFocus(Qt.FocusReason.OtherFocusReason)
         self.statusBar().showMessage(
-            _tf("Pick point {0}; endpoint/midpoint snaps are active. ESC cancels.", 'A' if slot == 0 else 'B'), 0
+            _tf("Pick point {0}; endpoint/midpoint snaps are active. ESC cancels.", 'A' if slot == 0 else 'B'), 30000
         )
 
     def _calibration_pick_cancelled(self):
@@ -2051,7 +2100,8 @@ class MainWindow(QMainWindow):
             next_step = _t("This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed")
         self.statusBar().showMessage(
             _tf("Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}", self._load_metrics['total_seconds'], warnings, next_step) if warnings else
-            _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step)
+            _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step),
+            30000,      # then the pointer coordinates come back in its place
         )
         # Region carried over from the previous window (language change).
         region, self._pending_region = self._pending_region, None
@@ -2236,6 +2286,7 @@ class MainWindow(QMainWindow):
         self._analysis_worker.finished.connect(self._analysis_worker_finished)
         self._analysis_worker.stage.connect(self._analysis_stage)
         self.cancel_analysis_action.setEnabled(True)
+        self.cancel_analysis_button.show()
         self._analysis_worker.release_memory_after = self._hardware.sinif == "DUSUK"
         # Few cores: the analysis yields to the window so it stays responsive.
         # Priority changes scheduling only, never the result.
@@ -2502,6 +2553,7 @@ class MainWindow(QMainWindow):
         self.analyze_action.setEnabled(True)
         self.analyze_whole_action.setEnabled(True)
         self.cancel_analysis_action.setEnabled(False)
+        self.cancel_analysis_button.hide()
         worker, self._analysis_worker = self._analysis_worker, None
         if worker is not None:
             worker.deleteLater()
@@ -3945,7 +3997,7 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key.replace("_", " ").title()))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', _t('unavailable'))))
+        self.statusBar().showMessage(_tf("Selected source text · handle {0}", data.get('source_handle', _t('unavailable'))), 8000)
 
     def _show_properties(self, record: EntityRecord):
         if self._selected_item is not None:
@@ -3982,12 +4034,13 @@ class MainWindow(QMainWindow):
             self.properties.insertRow(row)
             self.properties.setItem(row, 0, QTableWidgetItem(key))
             self.properties.setItem(row, 1, QTableWidgetItem(str(value)))
-        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or _t('unavailable')))
+        self.statusBar().showMessage(_tf("Selected {0} · source handle {1}", record.entity_type, record.handle or _t('unavailable')), 8000)
 
     # ------------------------------------------------------------- comfort
     def _busy_start(self, text: str) -> None:
         """Show elapsed seconds so a long read or analysis never looks frozen."""
         self._busy_text = text
+        self._busy_message = text       # the caller shows ``text`` until the first tick
         self._busy_stage = ""
         self._busy_cancel_requested = False
         self._busy_closing_requested = False
@@ -3996,7 +4049,14 @@ class MainWindow(QMainWindow):
 
     def _busy_stop(self) -> None:
         self._busy_timer.stop()
+        # A progress message has no timeout. Left on screen after its work
+        # ended (a read cancelled without a result, a failure reported only in
+        # the results table), it would keep the coordinates hidden; a result
+        # message already written over it is kept.
+        if self._busy_text and self.statusBar().currentMessage() in (self._busy_text, self._busy_message):
+            self.statusBar().clearMessage()
         self._busy_text = ""
+        self._busy_message = ""
         self._busy_stage = ""
         self._busy_cancel_requested = False
         self._busy_closing_requested = False
@@ -4016,19 +4076,17 @@ class MainWindow(QMainWindow):
         clock = _tf("{0} s", elapsed) if elapsed < 60 else _tf("{0} min {1} s", elapsed // 60, elapsed % 60)
         stage = getattr(self, "_busy_stage", "")
         if self._busy_closing_requested:
-            self.statusBar().showMessage(
-                _t("Closing after the current read or analysis reaches a safe cancellation checkpoint…")
-                + f" · {clock}"
-            )
+            message = (_t("Closing after the current read or analysis reaches a safe cancellation checkpoint…")
+                       + f" · {clock}")
         elif self._busy_cancel_requested:
-            self.statusBar().showMessage(
-                _t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded")
-                + f" · {clock}"
-            )
+            message = (_t("Cancellation requested; work will stop at the next safe checkpoint and partial results will be discarded")
+                       + f" · {clock}")
         elif stage:
-            self.statusBar().showMessage(_tf("{0} · {1} · {2}", self._busy_text, stage, clock))
+            message = _tf("{0} · {1} · {2}", self._busy_text, stage, clock)
         else:
-            self.statusBar().showMessage(_tf("{0} {1}", self._busy_text, clock))
+            message = _tf("{0} {1}", self._busy_text, clock)
+        self._busy_message = message
+        self.statusBar().showMessage(message)
 
     def _filter_results(self, text: str) -> None:
         needle = (text or "").strip().replace("İ", "i").casefold()
