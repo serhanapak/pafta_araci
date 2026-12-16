@@ -7,8 +7,12 @@
 
 # Structural CAD Analyzer
 
-[![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
-[![DOI](https://img.shields.io/badge/DOI-10.6084%2Fm9.figshare.35325967-blue)](https://doi.org/10.6084/m9.figshare.35325967)
+<p align="center">
+  <a href="https://doi.org/10.6084/m9.figshare.35325967"><img alt="DOI · Atıf verilebilir araştırma yazılımı" width="250" height="54" src="docs/gorseller/doi-citable-research-software.svg"></a>
+  <a href="https://www.producthunt.com/products/structural-cad-analyzer?utm_source=badge-follow&amp;utm_medium=badge&amp;utm_campaign=badge-structural-cad-analyzer" target="_blank" rel="noopener noreferrer"><img alt="Structural CAD Analyzer’ı Product Hunt’ta takip edin" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/follow.svg?product_id=1358295&amp;theme=neutral"></a>
+</p>
+
+<p align="center"><a href="https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml"><img alt="CI testleri" src="https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg"></a></p>
 
 [English](README.md) | Türkçe
 
@@ -21,9 +25,9 @@ Doğrulama yöntemi, ölçülen sonuçlar ve performans ayrıntıları İngilizc
 [README](README.md)'de; tüm denetim kaydı
 [`docs/teknik_denetim_20261206.md`](docs/teknik_denetim_20261206.md)'de.
 
-> **Test edecek mühendisler için indirme — v0.2.2-beta.1 (ön sürüm).**
+> **Test edecek mühendisler için indirme — v0.2.2-beta.2 (ön sürüm).**
 > Windows x64 ve macOS Apple Silicon paketleri, SHA-256 dosyaları ve üretilmiş
-> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> örnek pafta [yayın sayfasındadır](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2).
 > Önce kısa [test rehberini](docs/beta_test_rehberi.md#türkçe) okuyun: kurulum, ilk
 > deneme, bilinen sınırlamalar ve sorun bildirme. Paketler kod imzalı ya da
 > notarize edilmiş değildir.

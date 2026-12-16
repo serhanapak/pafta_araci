@@ -7,17 +7,19 @@
 
 # Structural CAD Analyzer (SCA)
 
-[![testler](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg)](https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml)
-[![DOI · Citable Research Software](docs/gorseller/doi-citable-research-software.svg)](https://doi.org/10.6084/m9.figshare.35325967)
+<p align="center">
+  <a href="https://doi.org/10.6084/m9.figshare.35325967"><img alt="DOI · Citable Research Software" width="250" height="54" src="docs/gorseller/doi-citable-research-software.svg"></a>
+  <a href="https://www.producthunt.com/products/structural-cad-analyzer?utm_source=badge-follow&amp;utm_medium=badge&amp;utm_campaign=badge-structural-cad-analyzer" target="_blank" rel="noopener noreferrer"><img alt="Follow Structural CAD Analyzer on Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/follow.svg?product_id=1358295&amp;theme=neutral"></a>
+</p>
 
-<a href="https://www.producthunt.com/products/structural-cad-analyzer?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-structural-cad-analyzer" target="_blank" rel="noopener noreferrer"><img alt="Structural CAD Analyzer - Review structural DWG and DXF floor plans before issue | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1358295&amp;theme=neutral&amp;t=1797414045562"></a>
+<p align="center"><a href="https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml"><img alt="CI tests" src="https://github.com/serhanapak/pafta_araci/actions/workflows/testler.yml/badge.svg"></a></p>
 
 English | [Türkçe](README.tr.md)
 
-> **Download for testers — v0.2.2-beta.1 (pre-release).**
+> **Download for testers — v0.2.2-beta.2 (pre-release).**
 > Windows x64 and macOS Apple Silicon packages, SHA-256 files and a generated
 > sample plan are on the
-> [release page](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.1).
+> [release page](https://github.com/serhanapak/pafta_araci/releases/tag/v0.2.2-beta.2).
 > Start with the short [tester guide](docs/beta_test_rehberi.md) (English and
 > Turkish): installation, first run, known limitations and how to report a
 > problem. The packages are not code-signed or notarized.
