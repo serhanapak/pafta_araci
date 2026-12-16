@@ -115,7 +115,10 @@ jobs:
               Select-Object -ExpandProperty FullName -First 1
           }
           if (-not (Uygun $iscc)) {
-            choco install innosetup --version=6.7.1 --no-progress -y
+            # The hosted image can retain Chocolatey's package registration
+            # while the executable is absent; force repairs that runner-local
+            # installation before discovery is retried.
+            choco install innosetup --version=6.7.1 --force --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed' }
             $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $iscc) {
