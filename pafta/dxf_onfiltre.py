@@ -279,6 +279,7 @@ def kullanilmayan_bloklari_ayikla(kaynak: str | Path, hedef: str | Path,
     # roots; otherwise every block with a draw-order table looks referenced.
     extra_spans: dict[int, list[tuple[int, int]]] = {}
     object_spans: list[tuple[int, int]] = []
+    handle_of_span: dict[tuple[int, int], bytes] = {}
     objects = sections.get(b"OBJECTS")
     if objects is not None:
         owner_of: dict[bytes, bytes] = {}
@@ -293,6 +294,7 @@ def kullanilmayan_bloklari_ayikla(kaynak: str | Path, hedef: str | Path,
             if own:
                 own = own.upper().lstrip(b"0")
                 spans_by_handle[own] = (pos, end)
+                handle_of_span[(pos, end)] = own
                 if owner:
                     owner_of[own] = owner.upper().lstrip(b"0")
         for own, span in spans_by_handle.items():
@@ -323,6 +325,7 @@ def kullanilmayan_bloklari_ayikla(kaynak: str | Path, hedef: str | Path,
     by_name = {block.ad.lower(): block for block in blocks}
 
     reachable: set[int] = set()
+    kept_pointers: set[bytes] = set(handle_refs)
     queue = [block for block in blocks if always_kept(block)]
     queue += [by_name[name] for name in name_refs if name in by_name]
     queue += [block for handle in handle_refs for block in by_handle.get(handle, ())]
@@ -339,6 +342,7 @@ def kullanilmayan_bloklari_ayikla(kaynak: str | Path, hedef: str | Path,
                 if target is not None and id(target) not in reachable:
                     queue.append(target)
             for handle in tags.pointers(start, end):
+                kept_pointers.add(handle)
                 queue.extend(target for target in by_handle.get(handle, ())
                              if id(target) not in reachable)
 
@@ -373,13 +377,47 @@ def kullanilmayan_bloklari_ayikla(kaynak: str | Path, hedef: str | Path,
         return OnFiltreSonucu(True, "cikarilacak_blok_yok", len(blocks),
                               blok_tur_sayilari=inventory, blok_tanimi_sayisi=definitions)
 
+    # Objects owned by a removed definition (its extension dictionary, its
+    # draw-order table, dynamic-block data) go with it. Left behind they are
+    # orphans whose owner no longer exists: every reader that audits the file
+    # (AutoCAD AUDIT, ezdxf) reports and deletes them, and the analysis output
+    # carried them (real sheet P014: SORTENTSTABLE of a removed block). A
+    # removed block keeps all of its owned objects when anything that stays
+    # points at one of them, so no kept pointer is left dangling.
+    kept_object_spans = {span for block in blocks if id(block) in reachable
+                         for span in extra_spans.get(id(block), [])}
+    units = {id(block): {span for span in extra_spans.get(id(block), [])
+                         if span not in kept_object_spans}
+             for block in removed}
+    units = {key: spans for key, spans in units.items() if spans}
+    unit_handles = {key: {handle_of_span[span] for span in spans if span in handle_of_span}
+                    for key, spans in units.items()}
+    unit_pointers = {key: set().union(*(tags.pointers(*span) for span in spans))
+                     for key, spans in units.items()}
+    kept_units: set[int] = set()
+    changed = True
+    while changed:
+        changed = False
+        for key in units:
+            if key not in kept_units and unit_handles[key] & kept_pointers:
+                kept_units.add(key)
+                kept_pointers |= unit_pointers[key]
+                changed = True
+    kept_unit_spans = {span for key in kept_units for span in units[key]}
+    object_cut = sorted({span for key, spans in units.items() if key not in kept_units
+                         for span in spans} - kept_unit_spans)
+
     cut = sorted([(b.bas, b.son) for b in removed] + [b.kayit for b in removed if b.kayit])
+    # The gain gate counts definitions only, as before owned objects were cut.
     removed_bytes = sum(end - start for start, end in cut)
     if removed_bytes < ASGARI_KAZANC_ORANI * len(text):
         # Writing and parsing a near-identical copy costs more than it saves
         # (real sheet G02: 7 MB of 66 MB removable, +2 s, +75 MB peak).
         return OnFiltreSonucu(True, "kazanc_dusuk", len(blocks),
                               blok_tur_sayilari=inventory, blok_tanimi_sayisi=definitions)
+    cut = sorted(cut + object_cut)
+    removed_bytes = sum(end - start for start, end in cut)
+    cut_object_handles = [handle_of_span[span] for span in object_cut if span in handle_of_span]
     with open(hedef, "wb") as out:
         cursor = 0
         for start, end in cut:
@@ -390,7 +428,8 @@ def kullanilmayan_bloklari_ayikla(kaynak: str | Path, hedef: str | Path,
         True, "", len(blocks), len(removed), removed_bytes,
         [block.ad.decode("ascii", "replace") for block in removed[:10]],
         inventory, definitions, layer_types, layer_marks,
-        max((int(h, 16) for b in removed for h in b.handles if _HEX.fullmatch(h)), default=0),
+        max((int(h, 16) for h in [*(h for b in removed for h in b.handles), *cut_object_handles]
+             if _HEX.fullmatch(h)), default=0),
     )
 
 

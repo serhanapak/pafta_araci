@@ -60,6 +60,9 @@ def test_unreachable_blocks_are_removed_and_reachable_ones_kept(tmp_path):
     assert drawn(doc) == drawn(original)
     auditor = doc.audit()
     assert not auditor.has_errors
+    # ezdxf "fixes" an orphan silently (deletes it): has_errors alone missed the
+    # draw-order table left behind by the removed UNUSED block.
+    assert not auditor.fixes, [fix.message for fix in auditor.fixes]
 
 
 def test_nothing_to_remove_leaves_target_unwritten(tmp_path):
@@ -143,3 +146,55 @@ def test_value_lines_that_look_like_codes_are_not_references(tmp_path):
     result = kullanilmayan_bloklari_ayikla(src, out)
     assert "UNUSED" in result.cikarilan_ornek
     assert {e.dxf.text for e in ezdxf.readfile(out).modelspace()} == {"340", str(handle), "2", "UNUSED"}
+
+
+def _owned_objects_drawing(path, *, kept_pointer: bool):
+    """UNUSED owns a draw-order table and an entity extension dictionary."""
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("USED").add_line((0, 0), (1, 1))
+    doc.modelspace().add_blockref("USED", (0, 0))
+    unused = doc.blocks.new("UNUSED")
+    for i in range(400):  # removable part must exceed the minimum gain
+        unused.add_line((i, 0), (i, 1))
+    first = unused.add_line((0, 0), (9, 9))
+    second = unused.add_line((9, 0), (0, 9))
+    note = first.new_extension_dict().add_xrecord("SCA_NOTE")
+    note.reset([(1, "entity data")])
+    # Created last: the owned objects hold the highest handles in the file.
+    unused.set_redraw_order({first.dxf.handle: "A", second.dxf.handle: "B"})
+    sortents = unused.block_record.get_extension_dict()["ACAD_SORTENTS"]
+    if kept_pointer:
+        doc.rootdict.add_xrecord("SCA_KEEP").reset([(340, sortents.dxf.handle)])
+    doc.saveas(path)
+    return sortents.dxf.handle, note.dxf.handle
+
+
+def test_objects_owned_by_a_removed_block_are_removed_with_it(tmp_path):
+    """Real sheet P014: the draw-order table of a removed block stayed as an orphan."""
+    src, out = tmp_path / "in.dxf", tmp_path / "out.dxf"
+    sortents, note = _owned_objects_drawing(src, kept_pointer=False)
+
+    result = kullanilmayan_bloklari_ayikla(src, out)
+
+    assert "UNUSED" in result.cikarilan_ornek
+    doc = ezdxf.readfile(out)
+    assert doc.entitydb.get(sortents) is None
+    assert doc.entitydb.get(note) is None  # owned through an entity of the block
+    auditor = doc.audit()
+    assert not auditor.has_errors and not auditor.fixes, [fix.message for fix in auditor.fixes]
+    # Removed objects still own their handles in the source drawing.
+    assert result.en_yuksek_ayiklanan_handle >= max(int(sortents, 16), int(note, 16))
+
+
+def test_owned_objects_stay_when_kept_data_points_at_them(tmp_path):
+    """Cutting an object something kept points at would leave that pointer dangling."""
+    src, out = tmp_path / "in.dxf", tmp_path / "out.dxf"
+    sortents, _note = _owned_objects_drawing(src, kept_pointer=True)
+
+    result = kullanilmayan_bloklari_ayikla(src, out)
+
+    assert "UNUSED" in result.cikarilan_ornek
+    doc = ezdxf.readfile(out)
+    assert doc.entitydb.get(sortents) is not None
+    pointer = doc.rootdict["SCA_KEEP"]
+    assert [value for code, value in pointer.tags if code == 340] == [sortents]
