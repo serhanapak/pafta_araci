@@ -521,8 +521,8 @@ IT = {
         "Significato dell'estensione",
     "File":
         "File",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "File: {0}\nVersione DXF: {1}\nCodice grezzo $INSUNITS dell'intestazione: {2!r} (solo metadato; nessuna unità dedotta)\n\nEntità dello spazio modello: {3:,}\nIstanze di geometria mostrate: {4:,}\nLayer mostrati: {5}\nCaricamento: {6:.3f}s lettura + {7:.3f}s costruzione della scena\nAumento RSS / picco del processo: {8} / {9} MiB\n\n{10}\nTipi mostrati: {11}\n\nConteggi non resi / non supportati: {12}\n\nLimiti di visualizzazione: la tassellazione delle curve è approssimata; i glifi usano i font del sistema; tipi e spessori di linea delle entità e alcuni comportamenti dei blocchi annotativi/dinamici non sono riprodotti del tutto. È una vista di controllo in sola lettura, non un editor CAD né un risultato di analisi.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "File: {0}\nVersione DXF: {1}\nCodice grezzo $INSUNITS dell'intestazione: {2!r} (solo metadato; nessuna unità dedotta)\n\nEntità dello spazio modello: {3}\nIstanze di geometria mostrate: {4}\nLayer mostrati: {5}\nCaricamento: {6:.3f}s lettura + {7:.3f}s costruzione della scena\nAumento RSS / picco del processo: {8} / {9} MiB\n\n{10}\nTipi mostrati: {11}\n\nConteggi non resi / non supportati: {12}\n\nLimiti di visualizzazione: la tassellazione delle curve è approssimata; i glifi usano i font del sistema; tipi e spessori di linea delle entità e alcuni comportamenti dei blocchi annotativi/dinamici non sono riprodotti del tutto. È una vista di controllo in sola lettura, non un editor CAD né un risultato di analisi.",
     "Filter layers…":
         "Filtra i layer…",
     "Finding":
@@ -1171,8 +1171,8 @@ IT = {
         "UNITÀ: PERSONALIZZATA {0} · {1:.8g} grezzo/unità",
     "UNIT: CUSTOM {0} · {1:.8g} raw/unit · {2}":
         "UNITÀ: PERSONALIZZATA {0} · {1:.8g} grezzo/unità · {2}",
-    "{0} · {1} · {2:,} displayed{3}":
-        "{0} · {1} · {2:,} mostrati{3}",
+    "{0} · {1} · {2} displayed{3}":
+        "{0} · {1} · {2} mostrati{3}",
     "UNIT: {0} · {1} · {2}":
         "UNITÀ: {0} · {1} · {2}",
     "none":

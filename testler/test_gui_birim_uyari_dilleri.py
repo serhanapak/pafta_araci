@@ -42,3 +42,22 @@ def test_gercek_celiski_hala_uyari(metin):
 def test_cumle_kaldirilinca_ayni_metindeki_gercek_celiski_kalir():
     metin = f"{_ceviri('en')} The selected analysis unit conflicts with the DXF header."
     assert _uyari_mi(metin)
+
+
+@pytest.mark.parametrize("dil, beklenen", [("en", "9,990"), ("tr", "9 990"), ("de", "9 990"),
+                                           ("fr", "12 345 678"), ("sv", "1 000")])
+def test_sayi_gruplari_dilin_ondalik_isaretiyle_karismaz(monkeypatch, dil, beklenen):
+    """"9,990" reads as nine point nine nine in Turkish: counts group with a no-break space."""
+    from gui import dil as arayuz_dili
+    from gui.bicim import _format_count
+    monkeypatch.setattr(arayuz_dili, "DIL", dil)
+    deger = {"9,990": 9990, "9 990": 9990, "12 345 678": 12345678, "1 000": 1000}[beklenen]
+    assert _format_count(deger) == beklenen
+
+
+def test_katalog_sablonlarinda_binlik_virgul_bicimi_kalmadi():
+    from pathlib import Path
+    kok = Path(__file__).resolve().parents[1] / "gui"
+    # Only gui.bicim._format_count groups digits; the catalogs and the window must not.
+    for yol in [*kok.glob("dil*.py"), kok / "app.py"]:
+        assert ":,}" not in yol.read_text(encoding="utf-8"), yol.name

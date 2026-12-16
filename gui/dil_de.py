@@ -521,8 +521,8 @@ DE = {
         "Bedeutung der Ausdehnung",
     "File":
         "Datei",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Datei: {0}\nDXF-Version: {1}\n$INSUNITS-Rohcode der Kopfzeile: {2!r} (nur Metadaten; keine Einheitenableitung)\n\nObjekte im Modellbereich: {3:,}\nAngezeigte Geometrieinstanzen: {4:,}\nAngezeigte Layer: {5}\nLaden: {6:.3f} s Einlesen + {7:.3f} s Szenenaufbau\nRSS-Zuwachs / Prozessspitze: {8} / {9} MiB\n\n{10}\nAngezeigte Typen: {11}\n\nNicht dargestellt / nicht unterstützt: {12}\n\nDarstellungsgrenzen: Kurven werden näherungsweise zerlegt; Textglyphen nutzen lokale Systemschriftmetriken; Linientyp/Linienstärke einzelner Objekte und manches Verhalten beschriftungsabhängiger/dynamischer Blöcke wird nicht vollständig wiedergegeben. Dies ist eine schreibgeschützte Prüfansicht, kein CAD-Editor und kein Analyseergebnis.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Datei: {0}\nDXF-Version: {1}\n$INSUNITS-Rohcode der Kopfzeile: {2!r} (nur Metadaten; keine Einheitenableitung)\n\nObjekte im Modellbereich: {3}\nAngezeigte Geometrieinstanzen: {4}\nAngezeigte Layer: {5}\nLaden: {6:.3f} s Einlesen + {7:.3f} s Szenenaufbau\nRSS-Zuwachs / Prozessspitze: {8} / {9} MiB\n\n{10}\nAngezeigte Typen: {11}\n\nNicht dargestellt / nicht unterstützt: {12}\n\nDarstellungsgrenzen: Kurven werden näherungsweise zerlegt; Textglyphen nutzen lokale Systemschriftmetriken; Linientyp/Linienstärke einzelner Objekte und manches Verhalten beschriftungsabhängiger/dynamischer Blöcke wird nicht vollständig wiedergegeben. Dies ist eine schreibgeschützte Prüfansicht, kein CAD-Editor und kein Analyseergebnis.",
     "Filter layers…":
         "Layer filtern…",
     "Finding":
@@ -1171,8 +1171,8 @@ DE = {
         "EINHEIT: BENUTZERDEFINIERT {0} · {1:.8g} roh/Einheit",
     "UNIT: CUSTOM {0} · {1:.8g} raw/unit · {2}":
         "EINHEIT: BENUTZERDEFINIERT {0} · {1:.8g} roh/Einheit · {2}",
-    "{0} · {1} · {2:,} displayed{3}":
-        "{0} · {1} · {2:,} angezeigt{3}",
+    "{0} · {1} · {2} displayed{3}":
+        "{0} · {1} · {2} angezeigt{3}",
     "UNIT: {0} · {1} · {2}":
         "EINHEIT: {0} · {1} · {2}",
     "none":

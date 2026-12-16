@@ -145,6 +145,7 @@ from gui.bicim import (  # noqa: F401 - re-exported
     _candidate_axis_path,
     _format_number,
     _number_separator,
+    _format_count,
     _source_contexts,
     _header_unit,
     _format_line,
@@ -2092,7 +2093,7 @@ class MainWindow(QMainWindow):
         if self._reader_summary:
             notices = sum(self._reader_summary.get("warning_counts", {}).values())
             reader_text = _tf(" · ACadSharp · {0} reader notices", notices)
-        self.doc_label.setText(_tf("{0} · {1} · {2:,} displayed{3}", self._dxf_version, unit_text, len(self.records), reader_text))
+        self.doc_label.setText(_tf("{0} · {1} · {2} displayed{3}", self._dxf_version, unit_text, _format_count(len(self.records)), reader_text))
         self.setWindowTitle(_tf("Structural CAD Analyzer — {0}", Path(self._file_path).name))
         self._region_bounds = None
         self.region_label.setText(_t("Region: not selected"))
@@ -3540,7 +3541,7 @@ class MainWindow(QMainWindow):
         self.layer_tree.clear()
         for layer in sorted(self._layer_counts):
             color = _rgb_for_layer(doc, layer, self._dark_background)
-            item = QTreeWidgetItem(["", "", layer, f"{self._layer_counts[layer]:,}"])
+            item = QTreeWidgetItem(["", "", layer, _format_count(self._layer_counts[layer])])
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(0, Qt.CheckState.Checked)
             item.setIcon(1, _layer_swatch(color))
@@ -3954,7 +3955,7 @@ class MainWindow(QMainWindow):
                 _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', _t('unknown')), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
             )
         text = (
-            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, metrics.get('modelspace_entities', 0), metrics.get('display_entities', 0), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
+            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, _format_count(metrics.get('modelspace_entities', 0)), _format_count(metrics.get('display_entities', 0)), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
         )
         _message_box(QMessageBox.Icon.Information, self, _t("Drawing information"), text)
 

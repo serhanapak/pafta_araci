@@ -210,6 +210,22 @@ def _format_number(value: Any, precision: int = 3) -> str:
     return text if arayuz_dili.DIL == "en" else text.replace(".", ",")
 
 
+def _format_count(value: Any) -> str:
+    """A whole count with digit groups the interface language reads correctly.
+
+    "{:,}" wrote "9,990" in every language; a Turkish or continental European reader
+    takes that for nine point nine nine (Beta 3 language check). English keeps the comma;
+    the other languages group with a no-break space (ISO 80000-1), which no language
+    reads as a decimal mark.
+    """
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return str(value)
+    text = f"{number:,}"
+    return text if arayuz_dili.DIL == "en" else text.replace(",", "\u00a0")
+
+
 def _number_separator() -> str:
     """Between numbers in a list: "; " where the decimal mark is a comma ("232,6; -228,2")."""
     return ", " if arayuz_dili.DIL == "en" else "; "

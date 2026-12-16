@@ -521,8 +521,8 @@ SV = {
         "Utsträckningens betydelse",
     "File":
         "Arkiv",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Fil: {0}\nDXF-version: {1}\nRå $INSUNITS-kod i filhuvudet: {2!r} (endast metadata; ingen enhet härleds)\n\nObjekt i modellrymden: {3:,}\nVisade geometriinstanser: {4:,}\nVisade lager: {5}\nInläsning: {6:.3f}s läsning + {7:.3f}s scenbygge\nRSS-ökning / processens topp: {8} / {9} MiB\n\n{10}\nVisade typer: {11}\n\nAntal som inte ritats / inte stöds: {12}\n\nVisningens begränsningar: kurvornas tessellering är ungefärlig; tecken använder systemets typsnitt; objektens linjetyp/linjebredd och visst beteende hos annotativa/dynamiska block återges inte helt. Detta är en skrivskyddad granskningsvy, inte en CAD-redigerare eller ett analysresultat.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Fil: {0}\nDXF-version: {1}\nRå $INSUNITS-kod i filhuvudet: {2!r} (endast metadata; ingen enhet härleds)\n\nObjekt i modellrymden: {3}\nVisade geometriinstanser: {4}\nVisade lager: {5}\nInläsning: {6:.3f}s läsning + {7:.3f}s scenbygge\nRSS-ökning / processens topp: {8} / {9} MiB\n\n{10}\nVisade typer: {11}\n\nAntal som inte ritats / inte stöds: {12}\n\nVisningens begränsningar: kurvornas tessellering är ungefärlig; tecken använder systemets typsnitt; objektens linjetyp/linjebredd och visst beteende hos annotativa/dynamiska block återges inte helt. Detta är en skrivskyddad granskningsvy, inte en CAD-redigerare eller ett analysresultat.",
     "Filter layers…":
         "Filtrera lager…",
     "Finding":
@@ -1171,8 +1171,8 @@ SV = {
         "ENHET: ANPASSAD {0} · {1:.8g} rå/enhet",
     "UNIT: CUSTOM {0} · {1:.8g} raw/unit · {2}":
         "ENHET: ANPASSAD {0} · {1:.8g} rå/enhet · {2}",
-    "{0} · {1} · {2:,} displayed{3}":
-        "{0} · {1} · {2:,} visade{3}",
+    "{0} · {1} · {2} displayed{3}":
+        "{0} · {1} · {2} visade{3}",
     "UNIT: {0} · {1} · {2}":
         "ENHET: {0} · {1} · {2}",
     "none":

@@ -638,8 +638,8 @@ TR = {
         "Kapsamın anlamı",
     "File":
         "Dosya",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3:,}\nDisplayed geometry instances: {4:,}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Dosya: {0}\nDXF sürümü: {1}\n$INSUNITS ham başlık kodu: {2!r} (yalnız bilgi; birim çıkarımı yapılmaz)\n\nModel alanı nesneleri: {3:,}\nGösterilen geometri örnekleri: {4:,}\nGösterilen katmanlar: {5}\nYükleme: {6:.3f} s ayrıştırma + {7:.3f} s sahne kurulumu\nRSS artışı / süreç tepesi: {8} / {9} MiB\n\n{10}\nGösterilen türler: {11}\n\nÇizilmeyen / desteklenmeyen sayılar: {12}\n\nGösterim sınırları: eğri parçalama yaklaşıktır; yazı glifleri yerel sistem yazı tipi ölçülerini kullanır; nesne çizgi tipi/kalınlığı ve bazı ölçekli/dinamik blok davranışları tam yansıtılmaz. Bu, salt okunur bir inceleme görünümüdür; CAD düzenleyicisi ya da analiz sonucu değildir.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Dosya: {0}\nDXF sürümü: {1}\n$INSUNITS ham başlık kodu: {2!r} (yalnız bilgi; birim çıkarımı yapılmaz)\n\nModel alanı nesneleri: {3}\nGösterilen geometri örnekleri: {4}\nGösterilen katmanlar: {5}\nYükleme: {6:.3f} s ayrıştırma + {7:.3f} s sahne kurulumu\nRSS artışı / süreç tepesi: {8} / {9} MiB\n\n{10}\nGösterilen türler: {11}\n\nÇizilmeyen / desteklenmeyen sayılar: {12}\n\nGösterim sınırları: eğri parçalama yaklaşıktır; yazı glifleri yerel sistem yazı tipi ölçülerini kullanır; nesne çizgi tipi/kalınlığı ve bazı ölçekli/dinamik blok davranışları tam yansıtılmaz. Bu, salt okunur bir inceleme görünümüdür; CAD düzenleyicisi ya da analiz sonucu değildir.",
     "Filter layers…":
         "Katmanları süz…",
     "Finding":
@@ -1288,8 +1288,8 @@ TR = {
         "BİRİM: ÖZEL {0} · {1:.8g} ham/birim",
     "UNIT: CUSTOM {0} · {1:.8g} raw/unit · {2}":
         "BİRİM: ÖZEL {0} · {1:.8g} ham/birim · {2}",
-    "{0} · {1} · {2:,} displayed{3}":
-        "{0} · {1} · {2:,} gösteriliyor{3}",
+    "{0} · {1} · {2} displayed{3}":
+        "{0} · {1} · {2} gösteriliyor{3}",
     "UNIT: {0} · {1} · {2}":
         "BİRİM: {0} · {1} · {2}",
     "none":
