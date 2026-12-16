@@ -391,10 +391,6 @@ def test_buyuk_koordinatta_kirpma_siniri_okunur():
     assert durum == "SINIR", durum
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="blok_gezgini: a CIRCLE/ARC is handed over as a circle whenever ezdxf's "
-                          "Circle.transform does not raise; ezdxf only compares |x|^2 and |y|^2 of the "
-                          "transformed axes with abs_tol=1e-9 (no perpendicularity, absolute tolerance)")
 @pytest.mark.parametrize("durum", ["45_derece_ic_referans", "kucuk_olcek"])
 def test_esit_olmayan_olcekte_daire_elips_olur(durum):
     """The image of a circle under a non-similarity is an ellipse; SCA must not hand over a circle.
@@ -404,7 +400,7 @@ def test_esit_olmayan_olcekte_daire_elips_olur(durum):
       semi-axes 2 and 1 (X = (x - y)/sqrt2, Y = sqrt2 (x + y) gives X^2 + Y^2/4 = 1). SCA: CIRCLE r 1.581.
     * xscale 1e-5, yscale 2e-5, r = 1000: ellipse 0.02 x 0.01; |x|^2 - |y|^2 = 3e-10 < abs_tol 1e-9,
       so ezdxf keeps a CIRCLE r 0.01. Same for ARC.
-    The walker's own ``tekduze`` flag is False in both cases; it is not consulted before the copy.
+    The default plane must use the accumulated map before selecting a DXF type.
     """
     doc = ezdxf.new()
     if durum == "45_derece_ic_referans":
@@ -424,3 +420,46 @@ def test_esit_olmayan_olcekte_daire_elips_olur(durum):
     a = y.nesne.dxf.major_axis.magnitude
     assert math.isclose(a, beklenen[0], rel_tol=1e-12) and math.isclose(a * y.nesne.dxf.ratio, beklenen[1],
                                                                        rel_tol=1e-12)
+
+
+@pytest.mark.parametrize("olcek,beklenen", [
+    pytest.param((-3, 3, 3), (6, 6), id="esit-ayna"),
+    pytest.param((-2, 7, 2), (4, 4), id="xy-farkli-cember-esit"),
+    pytest.param((-1, 1, 2), (4, 2), id="xy-esit-cember-farkli"),
+])
+def test_cemberin_kendi_duzlemi_donusumu_belirler(olcek, beklenen):
+    # The circle lies in XZ. Reflection and the outer Z rotation preserve the
+    # singular values; only the X and Z scales affect these semi-axes.
+    doc = ezdxf.new()
+    circle = doc.blocks.new("C").add_circle((0, 0), 2, dxfattribs={"extrusion": (0, 1, 0)})
+    center = (100, 50, 7)
+    attrs = dict(zip(("xscale", "yscale", "zscale"), olcek))
+    ref = doc.modelspace().add_blockref("C", center, dxfattribs={**attrs, "rotation": 30})
+    leaf, = list(bg.blok_yapraklari(ref))
+    assert leaf.kaynak_handle == circle.dxf.handle and leaf.aynali
+    e = leaf.nesne
+    if beklenen[0] == beklenen[1]:
+        assert leaf.tur == "CIRCLE"
+        assert tuple(e.ocs().to_wcs(e.dxf.center)) == pytest.approx(center)
+        assert (e.dxf.radius, e.dxf.radius) == pytest.approx(beklenen)
+    else:
+        assert leaf.tur == "ELLIPSE"
+        assert tuple(e.dxf.center) == pytest.approx(center)
+        a = e.dxf.major_axis.magnitude
+        assert (a, a * e.dxf.ratio) == pytest.approx(beklenen)
+
+
+def test_elipse_donusen_blok_dairesi_kesin_kolon_olmaz():
+    from pafta.birim import Ayar
+    from pafta.kolon import KolonOlcuDurumu, kolonlari_isle
+
+    doc = ezdxf.new()
+    doc.layers.add("KOLON")
+    circle = doc.blocks.new("C").add_circle((0, 0), 20)
+    msp = doc.modelspace()
+    msp.add_blockref("C", (100, 200), dxfattribs={"xscale": -1, "yscale": 2, "layer": "KOLON"})
+    sonuc = kolonlari_isle(doc, msp, ["KOLON"], Ayar.olustur("cm"), duzelt=False)
+    kolon, = sonuc.kolonlar
+    assert kolon.kaynak_handle == circle.dxf.handle
+    assert kolon.olcu_durumu == KolonOlcuDurumu.BELIRSIZ and not sonuc.kisa_kenarlar
+    assert any(b.kod == "KOLON_INSERT_COCUGU_DESTEKLENMIYOR" for b in sonuc.bulgular)

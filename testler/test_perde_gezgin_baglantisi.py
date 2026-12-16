@@ -593,21 +593,9 @@ def test_ezdxf_in_parcaladigi_ic_ice_referans_bugunku_gibi_okunur(monkeypatch):
     monkeypatch.setattr(perde, "_yerlesim_cocuklari", yalniz_ezdxf)
     assert sonuc_metni(kur(), KOSULAR[2])[0] == yeni
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="open finding, owner's decision: pieces of a nested reference that ezdxf explodes "
-                          "inherit the TOP reference's layer instead of the nested reference's")
-def test_bulgu_parcalanan_ic_ice_referansin_parcalari_ust_referansin_katmanini_alir():
-    """PROVEN FINDING, not fixed (either fix changes what is detected today).
 
-    A layer-"0" outline inside block IC; IC is referenced inside block DIS on a
-    NON-wall layer; DIS is referenced on the wall layer. The outline's effective
-    layer is that of the reference to IC: it is not wall geometry. With a plain
-    nested reference the engine agrees (nothing read, nothing reported). When
-    ezdxf cannot keep the nested reference as an INSERT (tilted extrusion under
-    a non-uniform scale) it hands over IC's pieces, and the engine gives them
-    the layer of the reference to DIS: a wall record appears that the same
-    drawing without the tilt does not have.
-    """
+def test_bulgu_parcalanan_ic_ice_referansin_parcalari_ust_referansin_katmanini_alir():
+    """The layer-0 outline belongs to IC's explicit DIGER layer even if exploded."""
     def perde_sayisi(egik):
         doc = ezdxf.new("R2010")
         for ad in (PERDE, DIGER):
@@ -621,7 +609,7 @@ def test_bulgu_parcalanan_ic_ice_referansin_parcalari_ust_referansin_katmanini_a
         return len(sonuc.perdeler)
 
     assert perde_sayisi(egik=False) == 1      # only DIS's own outline
-    assert perde_sayisi(egik=True) == 1       # today: 2
+    assert perde_sayisi(egik=True) == 1
 
 
 def _tanimsiz_referansli_cizim(ic_ice=False):
@@ -732,3 +720,33 @@ if __name__ == "__main__":
         altin = json.loads(ALTIN.read_text(encoding="utf-8"))
         farkli = [t for t in range(TOHUM_BASI, TOHUM_BASI + CIZIM_SAYISI) if ozetler(t) != altin["ozetler"][str(t)]]
         print("different:", len(farkli), farkli[:40])
+
+
+@pytest.mark.parametrize("seviye", [2, 3])
+def test_parcalanan_blokta_katman_tam_yoldan_gelir(seviye):
+    from pafta import perde
+
+    doc = ezdxf.new()
+    inner = doc.blocks.new("IC")
+    inherited = inner.add_line((0, 0), (10, 0))
+    explicit = inner.add_line((0, 3), (10, 3), dxfattribs={"layer": "ACIK"})
+    outer = doc.blocks.new("DIS")
+    tilt = {"extrusion": (0.3, 0.1, 0.9)}
+    if seviye == 2:
+        refs = [outer.add_blockref("IC", (0, 0), dxfattribs={**tilt, "layer": "ALT"}),
+                outer.add_blockref("IC", (40, 0), dxfattribs=tilt)]
+        layers = ["ALT", "ACIK", "UST", "ACIK"]
+    else:
+        middle = doc.blocks.new("ARA")
+        refs = [outer.add_blockref("ARA", (0, 0), dxfattribs={**tilt, "layer": "ORTA"}),
+                middle.add_blockref("IC", (0, 0)),
+                middle.add_blockref("IC", (40, 0), dxfattribs={"layer": "ALT"})]
+        layers = ["ORTA", "ACIK", "ALT", "ACIK"]
+    top = doc.modelspace().add_blockref("DIS", (0, 0), dxfattribs={"layer": "UST", "yscale": 2})
+    originals = [e.dxf.layer for e in (*refs, inherited, explicit)]
+    children, skipped, error = perde._ezdxf_cocuklari(top)
+    assert error is None and skipped == []
+    assert [e.dxftype() for e in children] == ["LINE"] * 4
+    assert [e.dxf.layer for e in children] == layers
+    assert [e.source_of_copy.dxf.handle for e in children] == [inherited.dxf.handle, explicit.dxf.handle] * 2
+    assert [e.dxf.layer for e in (*refs, inherited, explicit)] == originals

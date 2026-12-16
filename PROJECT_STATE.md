@@ -195,3 +195,14 @@ yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimd
 passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
 eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
 Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.
+
+### Yerel deney — astra/blok-geometri-matematik
+
+Taban `682f08a65aec161e572022464a65290b19a9726e`. Astra'nın iki hedefi
+sentetikte yeniden üretildi. Perdenin ezdxf geri dönüşü, açılan iç içe
+yerleşimin etkin katmanını sanal yaprağa taşıyor. Blok gezgini daire ve
+yay için birikimli matrisin OCS düzlemindeki norm ve diklik koşulunu
+sınayıp elipsi dönüşümden önce seçiyor. Dairesel blok kolon için mevcut
+BELIRSIZ sonucu doğrulandı. Üç eski başarısız node dahil 10 hedefli
+test geçti. Tam paket ve gerçek pafta çalıştırılmadı. Commit yok.
+Yama ve test kanıtları `~/Desktop/SCA-Blok-Geometri-Denetimi` dizininde.

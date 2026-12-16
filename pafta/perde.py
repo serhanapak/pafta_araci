@@ -2019,16 +2019,80 @@ def _kendi_kopyasi_var(entity):
     return known
 
 
-def _ezdxf_cocuklari(ref):
-    """(children, skipped, error) of one placement from ezdxf's own expansion.
+class _EzdxfIcerigi:
+    """View of a non-INSERT child for ezdxf's own virtual conversion."""
 
-    The reading the engine had before it was connected to the shared walker.
-    Kept for the placements where the walker's answer is not what the reports
-    hold today (``_yerlesim_cocuklari`` lists them).
-    """
+    def __init__(self, entity, matrix):
+        self.entity = entity
+        self.matrix = matrix
+
+    def dxftype(self):
+        return "INSERT"
+
+    def matrix44(self):
+        return self.matrix
+
+    def block(self):
+        return (self.entity,)
+
+
+def _ezdxf_katmanli_icerik(ref, atla, *, ust_matris=None, ust_katman="0", zincir=()):
+    """Keep the effective layer while expanding INSERTs ezdxf cannot represent."""
+    from ezdxf.explode import virtual_block_reference_entities
+    from ezdxf.math.transformtools import InsertTransformationError
+    from ezdxf.xclip import XClip
+
+    block = ref.block()
+    if block is None:
+        # Preserve ezdxf's own error for an undefined block.
+        yield from ref.virtual_entities(skipped_entity_callback=atla)
+        return
+    name = ref.dxf.name.casefold()
+    if name in zincir or len(zincir) > _bg.VARSAYILAN.azami_derinlik:
+        raise RecursionError("INSERT cycle or depth limit")
+    katman = ust_katman if ref.dxf.layer == "0" else ref.dxf.layer
+    matrix = ref.matrix44()
+    if ust_matris is not None:
+        matrix = matrix @ ust_matris
+    for source in block:
+        if source.dxftype() != "INSERT":
+            copies = virtual_block_reference_entities(_EzdxfIcerigi(source, matrix),
+                                                       skipped_entity_callback=atla)
+        else:
+            copy = source.copy()
+            try:
+                copy.transform(matrix)
+            except InsertTransformationError:
+                if not XClip(source).has_clipping_path:
+                    yield from _ezdxf_katmanli_icerik(source, atla, ust_matris=matrix,
+                                                      ust_katman=katman, zincir=(*zincir, name))
+                    continue
+                # Leave a clipped nested reference to the existing unsupported path.
+            except NotImplementedError:
+                atla(source, "non transformable")
+                continue
+            copies = (copy,)
+        for entity in copies:
+            if entity.dxf.layer == "0":
+                entity.dxf.layer = katman
+            yield entity
+
+
+def _ezdxf_cocuklari(ref):
+    """(children, skipped, error) of one placement from the fallback expansion."""
     skipped = []
+
+    def atla(entity, reason):
+        skipped.append((entity, reason))
+
     try:
-        children = list(ref.virtual_entities(skipped_entity_callback=lambda entity, reason: skipped.append((entity, reason))))
+        block = ref.block()
+        if block is not None and any(entity.dxftype() == "INSERT" for entity in block):
+            children = list(_ezdxf_katmanli_icerik(ref, atla))
+            for child in children:
+                child.set_source_block_reference(ref)
+        else:
+            children = list(ref.virtual_entities(skipped_entity_callback=atla))
     except Exception as exc:  # noqa: BLE001 - reported by the caller with the reference's handle
         return None, None, exc
     return children, skipped, None

@@ -135,6 +135,18 @@ def matris_ozeti(m: Matrix44, pay: float = 1e-9):
     return tekduze, ux.cross(uy).dot(uz) < 0.0, True
 
 
+def _cember_duzlemi_tekduze(entity, matris, xy_tekduze, pay):
+    """A circle stays circular iff the map is a similarity on its own plane."""
+    ocs = entity.ocs()
+    if ocs.uz in ((0, 0, 1), (0, 0, -1)):
+        return xy_tekduze
+    u, v = matris.transform_directions((ocs.ux, ocs.uy))
+    a, b = math.hypot(*u), math.hypot(*v)
+    return (0.0 < a < math.inf and 0.0 < b < math.inf
+            and abs(a - b) <= pay * max(a, b)
+            and abs(sum((x / a) * (y / b) for x, y in zip(u, v))) <= pay)
+
+
 def hucre_matrisleri(ref, politika: Politika = VARSAYILAN):
     """[(placement, matrix)] of one reference; several entries only for a MINSERT.
 
@@ -409,25 +421,15 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                 yield Yaprak(metin, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali)
                 continue
             try:
-                kopya = cocuk.copy()
+                # Choose the representation before transforming: ezdxf's
+                # circle check compares lengths alone with an absolute floor.
+                elips = tur in ("CIRCLE", "ARC") and not _cember_duzlemi_tekduze(
+                    cocuk, m, tekduze, politika.tekduzelik_payi)
+                kopya = _Ellipse.from_arc(cocuk) if elips else cocuk.copy()
                 kopya.set_source_of_copy(kaynak)
                 kopya.transform(m)
-            except Exception:  # noqa: BLE001 - e.g. an arc under non-uniform scale: reported, not approximated
+            except Exception:  # noqa: BLE001 - unsupported transformations are reported
                 neden = "donusum_desteklenmiyor" if tekduze else "esit_olmayan_olcekte_donusturulemiyor"
-                if not tekduze and tur in ("CIRCLE", "ARC"):
-                    # A circle under a non-uniform scale IS an ellipse: exact, and
-                    # what ezdxf's own expansion hands over.
-                    try:
-                        elips = _Ellipse.from_arc(cocuk)   # a free entity; to_ellipse() would add one to the source block
-                        elips.set_source_of_copy(kaynak)
-                        elips.transform(m)
-                    except Exception:  # noqa: BLE001
-                        yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
-                                      "daire/yay esit olmayan olcekte elipse cevrilebilir", tekduze)
-                        continue
-                    yield Yaprak(elips, "ELLIPSE", cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze,
-                                 aynali, _kirpma_sinifi(elips, kirpmalar) if kirpmalar else None)
-                    continue
                 if tekduze or tur not in ("LWPOLYLINE", "POLYLINE"):
                     yield _bildir(Atlanan(tur, neden, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, cocuk),
                                   "kopya birikimli matrisle donusturulebilir", tekduze)
@@ -462,7 +464,7 @@ def _referans(ref, katman, ust_matris, zincir, yerlesim, ad_yigini, derinlik, po
                     yield Yaprak(parca, parca.dxftype(), cocuk_katmani, cocuk_kimligi, yeni_zincir, yol,
                                  m, tekduze, aynali, _kirpma_sinifi(parca, kirpmalar) if kirpmalar else None)
                 continue
-            yield Yaprak(kopya, tur, cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali,
+            yield Yaprak(kopya, kopya.dxftype(), cocuk_katmani, cocuk_kimligi, yeni_zincir, yol, m, tekduze, aynali,
                          _kirpma_sinifi(kopya, kirpmalar) if kirpmalar else None)
 
 
