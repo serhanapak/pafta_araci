@@ -64,10 +64,11 @@ def test_katalog_sablonlarinda_binlik_virgul_bicimi_kalmadi():
 
 
 @pytest.mark.parametrize("dil, sure, bolge, mib", [
-    ("en", "Loaded read-only · 2.44s · x", "WCS region: 12.5, 3 — 40, 7.25", "1.5"),
+    ("en", "Loaded read-only · 2.44 s · x", "WCS region: 12.5, 3 — 40, 7.25", "1.5"),
     ("tr", "Salt okunur yüklendi · 2,44 s · x", "WCS bölgesi: 12,5; 3 — 40; 7,25", "1,5"),
     ("de", "Schreibgeschützt geladen · 2,44 s · x", "WCS-Bereich: 12,5; 3 — 40; 7,25", "1,5"),
-    ("sv", "Inläst skrivskyddat · 2,44s · x", "WCS-område: 12,5; 3 — 40; 7,25", "1,5"),
+    ("sv", "Inläst skrivskyddat · 2,44 s · x", "WCS-område: 12,5; 3 — 40; 7,25", "1,5"),
+    ("fr", "Chargé en lecture seule · 2,44 s · x", "Zone SCG : 12,5; 3 — 40; 7,25", "1,5"),
 ])
 def test_sure_bolge_ve_bellek_dilin_ondalik_isaretiyle(monkeypatch, dil, sure, bolge, mib):
     """The status bar wrote "2.44 s" next to "12 345" in Turkish (Beta 3 language audit #3)."""
@@ -75,7 +76,7 @@ def test_sure_bolge_ve_bellek_dilin_ondalik_isaretiyle(monkeypatch, dil, sure, b
     from gui.bicim import _format_number
     from gui.gorunum import _rss_mib
     monkeypatch.setattr(arayuz_dili, "DIL", dil)
-    assert arayuz_dili._tf("Loaded read-only · {0}s · {1}", _format_number(2.44, 2), "x") == sure
+    assert arayuz_dili._tf("Loaded read-only · {0} s · {1}", _format_number(2.44, 2), "x") == sure
     assert arayuz_dili._tf("WCS region: {0}, {1} — {2}, {3}",
                            *(_format_number(v) for v in (12.5, 3.0, 40.0, 7.25))) == bolge
     assert _rss_mib(1572864) == mib
@@ -98,3 +99,13 @@ def test_ondalik_bicim_yalniz_imlec_koordinatinda():
     for yol in [*kok.glob("dil*.py"), kok / "app.py"]:
         metin = yol.read_text(encoding="utf-8").replace("X {0:.3f}   Y {1:.3f}", "")
         assert not re.search(r"\{\d+:,?\.\d+f\}", metin), yol.name
+
+
+def test_sure_birimi_sayidan_boslukla_ayrilir():
+    """Every duration reads "3,14 s": English, French and Swedish wrote "3.18s" beside Turkish "3,14 s"."""
+    import re
+    from pathlib import Path
+    kok = Path(__file__).resolve().parents[1]
+    for yol in [kok / "gui" / "app.py", *sorted((kok / "gui").glob("dil*.py"))]:
+        bitisik = re.findall(r"\{\d\}s\b", yol.read_text(encoding="utf-8"))
+        assert not bitisik, (yol.name, bitisik)

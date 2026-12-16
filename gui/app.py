@@ -2109,8 +2109,8 @@ class MainWindow(QMainWindow):
         elif self._plan_regions and getattr(self._plan_regions[0], "baska_cizim_basligi", False):
             next_step = _t("This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed")
         self.statusBar().showMessage(
-            _tf("Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}", _format_number(self._load_metrics['total_seconds'], 2), warnings, next_step) if warnings else
-            _tf("Loaded read-only · {0}s · {1}", _format_number(self._load_metrics['total_seconds'], 2), next_step),
+            _tf("Loaded read-only · {0} s · {1} unsupported/unrendered entity instances · {2}", _format_number(self._load_metrics['total_seconds'], 2), warnings, next_step) if warnings else
+            _tf("Loaded read-only · {0} s · {1}", _format_number(self._load_metrics['total_seconds'], 2), next_step),
             30000,      # then the pointer coordinates come back in its place
         )
         # Region carried over from the previous window (language change).
@@ -3956,7 +3956,7 @@ class MainWindow(QMainWindow):
                 _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', _t('unknown')), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
             )
         text = (
-            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, _format_count(metrics.get('modelspace_entities', 0)), _format_count(metrics.get('display_entities', 0)), metrics.get('display_layers', 0), _format_number(metrics.get('parse_seconds', 0)), _format_number(metrics.get('scene_seconds', 0)), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
+            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6} s parse + {7} s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, _format_count(metrics.get('modelspace_entities', 0)), _format_count(metrics.get('display_entities', 0)), metrics.get('display_layers', 0), _format_number(metrics.get('parse_seconds', 0)), _format_number(metrics.get('scene_seconds', 0)), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
         )
         _message_box(QMessageBox.Icon.Information, self, _t("Drawing information"), text)
 

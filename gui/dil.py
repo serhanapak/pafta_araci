@@ -638,7 +638,7 @@ TR = {
         "Kapsamın anlamı",
     "File":
         "Dosya",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6} s parse + {7} s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
         "Dosya: {0}\nDXF sürümü: {1}\n$INSUNITS ham başlık kodu: {2!r} (yalnız bilgi; birim çıkarımı yapılmaz)\n\nModel alanı nesneleri: {3}\nGösterilen geometri örnekleri: {4}\nGösterilen katmanlar: {5}\nYükleme: {6} s ayrıştırma + {7} s sahne kurulumu\nRSS artışı / süreç tepesi: {8} / {9} MiB\n\n{10}\nGösterilen türler: {11}\n\nÇizilmeyen / desteklenmeyen sayılar: {12}\n\nGösterim sınırları: eğri parçalama yaklaşıktır; yazı glifleri yerel sistem yazı tipi ölçülerini kullanır; nesne çizgi tipi/kalınlığı ve bazı ölçekli/dinamik blok davranışları tam yansıtılmaz. Bu, salt okunur bir inceleme görünümüdür; CAD düzenleyicisi ya da analiz sonucu değildir.",
     "Filter layers…":
         "Katmanları süz…",
@@ -718,9 +718,9 @@ TR = {
         "Katmanlar",
     "Load saved calibration":
         "Kayıtlı kalibrasyonu yükle",
-    "Loaded read-only · {0}s · {1}":
+    "Loaded read-only · {0} s · {1}":
         "Salt okunur yüklendi · {0} s · {1}",
-    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
+    "Loaded read-only · {0} s · {1} unsupported/unrendered entity instances · {2}":
         "Salt okunur yüklendi · {0} s · {1} desteklenmeyen/çizilmeyen nesne örneği · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Tam kaynak yolu ve içerik özeti için kayıtlı referanslar yüklendi. Uygulamadan önce inceleyin.",

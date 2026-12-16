@@ -521,8 +521,8 @@ FR = {
         "Signification de l'étendue",
     "File":
         "Fichier",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Fichier : {0}\nVersion DXF : {1}\nCode brut $INSUNITS de l'en-tête : {2!r} (métadonnée seulement ; aucune unité déduite)\n\nEntités de l'espace objet : {3}\nInstances de géométrie affichées : {4}\nCalques affichés : {5}\nChargement : {6}s lecture + {7}s construction de la scène\nHausse RSS / pic du processus : {8} / {9} Mio\n\n{10}\nTypes affichés : {11}\n\nNombres non rendus / non pris en charge : {12}\n\nLimites de l'affichage : la tessellation des courbes est approximative ; les glyphes utilisent les polices du système ; les types et épaisseurs de ligne des entités et certains comportements de blocs annotatifs/dynamiques ne sont pas entièrement reproduits. C'est une vue de contrôle en lecture seule, pas un éditeur CAO ni un résultat d'analyse.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6} s parse + {7} s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Fichier : {0}\nVersion DXF : {1}\nCode brut $INSUNITS de l'en-tête : {2!r} (métadonnée seulement ; aucune unité déduite)\n\nEntités de l'espace objet : {3}\nInstances de géométrie affichées : {4}\nCalques affichés : {5}\nChargement : {6} s lecture + {7} s construction de la scène\nHausse RSS / pic du processus : {8} / {9} Mio\n\n{10}\nTypes affichés : {11}\n\nNombres non rendus / non pris en charge : {12}\n\nLimites de l'affichage : la tessellation des courbes est approximative ; les glyphes utilisent les polices du système ; les types et épaisseurs de ligne des entités et certains comportements de blocs annotatifs/dynamiques ne sont pas entièrement reproduits. C'est une vue de contrôle en lecture seule, pas un éditeur CAO ni un résultat d'analyse.",
     "Filter layers…":
         "Filtrer les calques…",
     "Finding":
@@ -601,10 +601,10 @@ FR = {
         "Calques",
     "Load saved calibration":
         "Charger l'étalonnage enregistré",
-    "Loaded read-only · {0}s · {1}":
-        "Chargé en lecture seule · {0}s · {1}",
-    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
-        "Chargé en lecture seule · {0}s · {1} instances d'entités non prises en charge/non rendues · {2}",
+    "Loaded read-only · {0} s · {1}":
+        "Chargé en lecture seule · {0} s · {1}",
+    "Loaded read-only · {0} s · {1} unsupported/unrendered entity instances · {2}":
+        "Chargé en lecture seule · {0} s · {1} instances d'entités non prises en charge/non rendues · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Références enregistrées chargées pour le même chemin source et le même hachage de contenu. Vérifiez avant d'appliquer.",
     "Low evidence · not a source axis":
