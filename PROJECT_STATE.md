@@ -195,3 +195,14 @@ yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimd
 passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
 eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
 Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.
+
+### Astra K1 — 682f08a sonrası doğrulama
+
+Varsayılan tam paket 4.211 geçti, 23 beklenen hata, 4 seçim dışı, 0
+beklenmeyen hata (141,74 s). Hedefli 342 geçti, 3 beklenen hata genel
+dikdörtgen kontrolü ve otomatik birimin 15/120 cm sınırlarıdır.
+e951350 ile G01 zemin ve normal 1'de 25 ve 19 güvenilir, K100'de 24
+güvenilir aynı kaynaklarda kaldı. K100 belirsiz 111 → 79, çıkan 32
+çizgi sekiz aks balonunun kenarları. Uzun gerçek dönüşüm regresyonu
+durduruldu. 128 pafta taranmadı. Ürün geneline doğrulama verilmedi.
+H01 83 güvenilir ve 9 belirsiz, P001 bodrum 32 güvenilir ve 203 belirsiz kaynak ve sınıf düzeyinde aynı kaldı. P001 etiket kayıtları aynı.
