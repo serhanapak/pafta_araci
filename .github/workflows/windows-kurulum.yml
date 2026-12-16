@@ -91,7 +91,8 @@ jobs:
             "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
             "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
             "$env:ChocolateyToolsLocation\InnoSetup\ISCC.exe",
-            "$env:ChocolateyInstall\bin\ISCC.exe"
+            "$env:ChocolateyInstall\bin\ISCC.exe",
+            "$env:ChocolateyInstall\lib\innosetup\tools\ISCC.exe"
           )
           function Uygun($yol) {
             if (-not $yol) { return $false }
@@ -104,12 +105,20 @@ jobs:
           if (-not $iscc) {
             $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
           }
+          if (-not $iscc) {
+            $iscc = Get-ChildItem "$env:ChocolateyInstall\lib\innosetup" -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -ExpandProperty FullName -First 1
+          }
           if (-not (Uygun $iscc)) {
             choco install innosetup --version=6.7.1 --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed' }
             $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $iscc) {
               $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+            }
+            if (-not $iscc) {
+              $iscc = Get-ChildItem "$env:ChocolateyInstall\lib\innosetup" -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty FullName -First 1
             }
           }
           if (-not (Uygun $iscc)) { throw 'ISCC.exe 6.3 or later not found' }
