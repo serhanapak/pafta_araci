@@ -87,8 +87,9 @@ jobs:
       - name: Inno Setup compiler (6.3 or later)
         shell: pwsh
         run: |
+          $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
           $yollar = @(
-            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$programFilesX86\Inno Setup 6\ISCC.exe",
             "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
             "$env:ChocolateyToolsLocation\InnoSetup\ISCC.exe",
             "$env:ChocolateyInstall\bin\ISCC.exe",
@@ -109,6 +110,10 @@ jobs:
             $iscc = Get-ChildItem "$env:ChocolateyInstall\lib\innosetup" -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
               Select-Object -ExpandProperty FullName -First 1
           }
+          if (-not $iscc) {
+            $iscc = Get-ChildItem @($env:ProgramFiles, $programFilesX86) -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -ExpandProperty FullName -First 1
+          }
           if (-not (Uygun $iscc)) {
             choco install innosetup --version=6.7.1 --no-progress -y
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed' }
@@ -118,6 +123,10 @@ jobs:
             }
             if (-not $iscc) {
               $iscc = Get-ChildItem "$env:ChocolateyInstall\lib\innosetup" -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty FullName -First 1
+            }
+            if (-not $iscc) {
+              $iscc = Get-ChildItem @($env:ProgramFiles, $programFilesX86) -Filter ISCC.exe -File -Recurse -ErrorAction SilentlyContinue |
                 Select-Object -ExpandProperty FullName -First 1
             }
           }
