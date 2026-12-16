@@ -53,7 +53,7 @@ Girdi standardı (README): "Lütfen yalnızca tek kata ait betonarme kalıp plan
 4. "Analiz sonuçları" panelini bekleyin. `demo_TR.dxf` için beklenen: birim cm (otomatik), 18 kolon, 2 perde adayı, 31 güvenilir kiriş, 0 belirsiz.
 5. Yönetmelik: Analiz → Yönetmelik → "TBDY 2018" (varsayılan) ya da "EN 1998-1:2004 (Eurocode 8, deneysel)". `demo_IT`, `demo_ES` ve `demo_SV` örnekleri EN 1998-1 içindir.
 6. Kendi planınızda SCA durup birim sorarsa, Birim'den planın gerçekten çizildiği birimi (mm, cm, m) seçin. Tahmin etmeyin. Etiketlerden okunan ölçek önerisi yalnız öneridir. Kâğıt ölçekli çizimlerde Analiz → Özel ölçek kalibrasyonu… kullanın.
-7. Süren analizi durdurmak için: Esc ya da Analiz → Analizi iptal et. Büyük planlarda bu yaklaşık 12 s'ye kadar sürebilir.
+7. Süren analizi durdurmak için: durum çubuğundaki **Analizi iptal et** düğmesi ya da Analiz → Analizi iptal et. Esc süren analizi durdurmaz; yalnız bölge seçimini ya da kalibrasyon noktası seçimini iptal eder. Büyük planlarda iptal yaklaşık 12 s'ye kadar sürebilir.
 
 ## 6. Sonuçları okuma
 
@@ -77,7 +77,7 @@ Girdi standardı (README): "Lütfen yalnızca tek kata ait betonarme kalıp plan
 | Ctrl+1 / Ctrl+2 / Ctrl+0 | sonucu doğru / yanlış işaretle / işareti kaldır (Kontrol sütunu) |
 | Ctrl+F | sonuçlarda etiket, sınıf ya da handle ile ara |
 | F | çizimi sığdır |
-| Esc | analizi iptal et |
+| Esc | bölge seçimini ya da kalibrasyon noktası seçimini iptal et (süren analizi durdurmaz) |
 | F1 | kullanım kılavuzu |
 
 ## 7. Dışa aktarma
@@ -143,6 +143,13 @@ Kullanım kılavuzuna göre SCA internet üzerinden hiçbir şey göndermez.
 3. Gerçek pafta, pafta ekran görüntüsü, işveren adı, parsel numarası ya da dosya yolu asla eklemeyin. Elemanı sözle anlatın, örneğin "B-2 ile B-3 aksları arasındaki 25/50 kiriş".
 
 Bilinen sınırlar (README): ayrı katmanda taramasız çizilmiş yuvarlak kolonlar kaçabilir; kolonsuz köşede birleşen kirişler belirsiz kalabilir; karma paftalar yanlış sonuç verir; ölçek önerisinin bilinen zayıflıkları var; EN 1998-1 profili deneyseldir; Windows masaüstü saha testleri henüz tamamlanmadı.
+
+Beta 3 için ayrıca bilinmesi gerekenler:
+- **Bölge (küme) ölçek önerisi:** bazı paftalarda büyütülmüş detaylar yüzünden yanlış ölçek (ör. 1/25) önerebilir. Öneriyi kabul etmeden önce plan başlığındaki ölçekle ve çizimdeki bir ölçüyle karşılaştırın.
+- **Avrupa planları:** analizden önce EN 1998-1 profilini seçin; varsayılan TBDY 2018 ile `demo_IT`, `demo_ES` ve `demo_SV`'de eşli kiriş çıkmayabilir.
+- **Çok sayıda belirsiz kiriş:** kesit, detay ve kiriş açılımı çizgileri bilerek belirsiz bırakılır. Birden çok çizim içeren paftada plan listesinden yalnız planı seçin.
+- **Tek katmanlı çizimler:** bütün elemanlar aynı katmandaysa kolon, kiriş ve perde güvenilir biçimde ayrılamaz; sonuçlar çoğunlukla belirsiz kalır.
+- **Antet ve logo:** antet çerçevesi ya da logo kolon katmanına çizilmişse "Perde şekli adayı" olarak listelenebilir. Bu satırlar sayılara ve çıktı çizimine girmez; formda not edin.
 
 ---
 

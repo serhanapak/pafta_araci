@@ -74,7 +74,7 @@ Kullanılan yardım: yok / hızlı başlangıç kılavuzu / F1 kullanım kılavu
 | T5 | Çıktı çizimini ve eleman listesini dışa aktarın: Dosya → Analiz DXF'ini dışa aktar…; Dosya → Eleman listesini dışa aktar (CSV)…; CSV'yi Excel'de açın | iki dosya da var; CSV açılıyor | | | | |
 | T6 | Çıktı DXF'ini AutoCAD'de açın; katmanları, renkleri ve konumları özgün dosyayla karşılaştırın (5.3 listesi) | 5.3 listesi dolduruldu | | | | |
 | T7 | İsteğe bağlı: kendi tek kat kalıp planlarınızdan birini analiz edin; yalnız ofisinizin izniyle ve bir kopya üzerinde (WBLOCK) | sonuç görünüyor ya da SCA bir iletiyle duruyor | | | | |
-| T8 | Süren bir analizi iptal edin: başlattıktan yaklaşık 5 s sonra Esc'ye basın ya da Analiz → Analizi iptal et | sonuçlarda "İptal edildi" satırı görünüyor | | | | |
+| T8 | Süren bir analizi iptal edin: başlattıktan yaklaşık 5 s sonra durum çubuğundaki «Analizi iptal et» düğmesine basın ya da Analiz → Analizi iptal et (Esc analizi durdurmaz) | sonuçlarda "İptal edildi" satırı görünüyor | | | | |
 | T9 | Arayüz dilini değiştirin (Görünüm → Dil / Language) ve geri alın | menüler değişiyor; sonuçlar kalıyor | | | | |
 | T10 | Kaldırın (Ayarlar → Uygulamalar → Yüklü uygulamalar; Windows 10'da Uygulamalar ve özellikler → SCA · Structural CAD Analyzer 0.2.2-beta.3 → Kaldır) | SCA listede görünmüyor | | | | |
 
@@ -83,7 +83,7 @@ Görev notları:
 - T4: "Sonraki belirsiz ▶" düğmesini (F3) kullanın. Örnek planda belirsiz kalem olmamalı. Kendi planınızda (T7) varsa, sonuç panelinden birine ulaşmak için gereken tık sayısını yazın (95 belgesi K26 hedefi: en çok 2 tık). Tık: ____
 - T5: Bu sürümde pencereden tam raporu dışa aktarma yoktur; eleman listesi CSV'dir. Çıktı DXF ayrı bir dosyadır; koşudan koşuya bayt bayt aynı değildir, bu beklenen bir durumdur.
 - T7: SCA'nın seçtiği birimi ya da size ne sorduğunu yazın. Sorunları yalnız sözle anlatın (örneğin "B-2 ile B-3 aksları arasındaki 25/50 kiriş eksik").
-- T8: Esc'ye basmadan "İptal edildi" satırına kadar geçen saniyeyi yazın: ____ s. Bilinen durum: büyük planlarda yaklaşık 12 s'ye kadar sürebilir. Örnek planda analiz iptal etmeden bitebilir; o zaman "çok hızlı" yazın ve varsa kendi planınızla (T7) deneyin.
+- T8: İptale bastıktan "İptal edildi" satırı görünene kadar geçen saniyeyi yazın: ____ s. Bilinen durum: büyük planlarda yaklaşık 12 s'ye kadar sürebilir. Örnek planda analiz iptal etmeden bitebilir; o zaman "çok hızlı" yazın ve varsa kendi planınızla (T7) deneyin.
 - T9: Değişimin kaç saniye sürdüğünü yazın: ____ s.
 - T10: Kaldırdıktan sonra denetleyin, evet ya da hayır yazın:
   - Başlat menüsü kısayolu kalktı: ____
