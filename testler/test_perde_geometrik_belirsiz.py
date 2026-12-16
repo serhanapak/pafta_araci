@@ -157,3 +157,31 @@ def test_wall_candidates_outside_the_floor_plan_regions_are_not_listed(tmp_path)
     assert ici  # the plan's own unnamed walls are still candidates
     assert all(max(p[0] for p in a["koseler"]) < 150000 for a in disari)
     assert len(disari) == len(ici)
+
+
+@pytest.mark.parametrize("kapsam_onayli", (False, True))
+def test_closed_outline_candidate_handles_name_their_own_drawings(kapsam_onayli, tmp_path):
+    """``analiz_handleleri`` name the outline in the analysed drawing (as written out),
+    ``kaynak_handleleri`` the same outline in the source drawing. A region copy
+    (``kapsam_onayli``) gives the outline a handle of its own; it used to report the
+    source handle under both names (2026-12-16)."""
+    import ezdxf
+
+    doc, _truth = _cizim(0, "X-12")
+    yol, cikti = tmp_path / "g.dxf", tmp_path / "o.dxf"
+    doc.saveas(yol)
+    with KatPaftasi(str(yol), kapsam_onayli=kapsam_onayli) as p:
+        adaylar = [a for a in p.temizle(str(cikti)).perde_geometrik_belirsiz_adaylari
+                   if a["tur"] == "KAPALI_KONTUR"]
+    assert adaylar
+    kaynak, yazilan = ezdxf.readfile(yol), ezdxf.readfile(cikti)
+
+    def kose_kumesi(noktalar):
+        return {(round(float(n[0]), 6), round(float(n[1]), 6)) for n in noktalar}
+
+    for aday in adaylar:
+        for belge, handlelar in ((yazilan, aday["analiz_handleleri"]), (kaynak, aday["kaynak_handleleri"])):
+            assert len(handlelar) == 1
+            nesne = belge.entitydb.get(handlelar[0])
+            assert nesne is not None and nesne.dxftype() == "LWPOLYLINE" and nesne.dxf.layer == "X-12"
+            assert kose_kumesi(nesne.get_points("xy")) == kose_kumesi(aday["koseler"])
