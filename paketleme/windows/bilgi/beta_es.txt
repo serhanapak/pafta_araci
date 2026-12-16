@@ -6,6 +6,7 @@ Lea esto antes de instalar
 
 • Cargue únicamente el plano de encofrado de hormigón armado de una sola planta. Cargar planos de arquitectura, secciones, detalles de armado o láminas mixtas puede producir resultados de análisis incorrectos.
 • Cada clase es un candidato hallado a partir de la geometría y las etiquetas; un ingeniero lo comprueba antes de usarlo.
+• Dibujos europeos, incluidos los planos de ejemplo demo_IT, demo_ES y demo_SV: en SCA elija Análisis → Norma de cálculo → EN 1998-1 (experimental) antes del análisis. Las etiquetas europeas de vigas y los nombres de capa de muros solo se reconocen con este perfil.
 • SCA nunca modifica el dibujo que abre; los resultados se guardan en archivos separados. Aun así, trabaje con una copia de su dibujo.
 • SCA funciona solo en este equipo: no necesita cuenta ni conexión a Internet y no envía datos.
 

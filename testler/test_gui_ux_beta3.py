@@ -642,3 +642,15 @@ def test_dogrulanmamis_olcek_kodu_olcek_olarak_okunur(qapp):
             assert _format_property("DOGRULANMAMIS_OLCEK") == ad
     finally:
         arayuz_dili.DIL = eski
+
+
+@pytest.mark.parametrize("kod", ["tr", "en", "de", "fr", "it", "es", "sv"])
+def test_kurulum_bilgi_sayfasi_avrupa_paftasi_icin_en1998_der(kod):
+    """Language audit #1, installer: the Windows installer's info page is the
+    first text a tester reads, and it names EN 1998-1 for European drawings.
+    Inno Setup reads the page as UTF-8 only with its BOM; lines end in CRLF."""
+    veri = (KOK / "paketleme" / "windows" / "bilgi" / f"beta_{kod}.txt").read_bytes()
+    assert veri.startswith(b"\xef\xbb\xbf")
+    metin = veri[3:].decode("utf-8")
+    assert "\n" not in metin.replace("\r\n", "")          # no bare LF line
+    assert "EN 1998-1" in metin and "demo_IT" in metin and "demo_SV" in metin

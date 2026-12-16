@@ -6,6 +6,7 @@ Bitte vor der Installation lesen
 
 • Bitte laden Sie nur den Stahlbeton-Schalplan eines einzelnen Geschosses hoch. Das Hochladen von Architekturplänen, Schnitten, Bewehrungsdetails oder gemischten Blättern kann zu fehlerhaften Analyseergebnissen führen.
 • Jede Klasse ist ein aus Geometrie und Beschriftungen gefundener Kandidat; vor der Verwendung prüft sie ein Ingenieur.
+• Europäische Zeichnungen, auch die Beispielpläne demo_IT, demo_ES und demo_SV: in SCA zuerst Analyse → Bemessungsnorm → EN 1998-1 (experimentell) wählen, dann analysieren.Europäische Balkenbeschriftungen und Wand-Layernamen werden nur in diesem Profil erkannt.
 • SCA ändert die geöffnete Zeichnung nie; die Ergebnisse werden in separaten Dateien gespeichert. Arbeiten Sie trotzdem mit einer Kopie Ihrer Zeichnung.
 • SCA läuft nur auf diesem Computer: Es braucht weder ein Konto noch eine Internetverbindung und sendet keine Daten.
 

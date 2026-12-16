@@ -6,6 +6,7 @@ Kurmadan önce okuyun
 
 • Lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.
 • Her sınıf geometri ve etiketlerden bulunmuş bir adaydır; kullanmadan önce mühendis kontrol eder.
+• Avrupa paftaları (demo_IT, demo_ES ve demo_SV örnek paftaları dahil): analizden önce SCA'da Analiz → Yönetmelik → EN 1998-1 (deneysel) seçin. Avrupa kiriş etiketleri ve perde katman adları yalnız bu profilde tanınır.
 • SCA açtığınız çizimi hiçbir zaman değiştirmez; sonuçlar ayrı dosyalara kaydedilir. Yine de çiziminizin bir kopyasıyla çalışın.
 • SCA yalnız bu bilgisayarda çalışır: hesap ya da internet bağlantısı gerektirmez ve hiçbir veri göndermez.
 
