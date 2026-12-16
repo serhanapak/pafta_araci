@@ -521,7 +521,7 @@ DE = {
         "Bedeutung der Ausdehnung",
     "File":
         "Datei",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6} s parse + {7} s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
         "Datei: {0}\nDXF-Version: {1}\n$INSUNITS-Rohcode der Kopfzeile: {2!r} (nur Metadaten; keine Einheitenableitung)\n\nObjekte im Modellbereich: {3}\nAngezeigte Geometrieinstanzen: {4}\nAngezeigte Layer: {5}\nLaden: {6} s Einlesen + {7} s Szenenaufbau\nRSS-Zuwachs / Prozessspitze: {8} / {9} MiB\n\n{10}\nAngezeigte Typen: {11}\n\nNicht dargestellt / nicht unterstützt: {12}\n\nDarstellungsgrenzen: Kurven werden näherungsweise zerlegt; Textglyphen nutzen lokale Systemschriftmetriken; Linientyp/Linienstärke einzelner Objekte und manches Verhalten beschriftungsabhängiger/dynamischer Blöcke wird nicht vollständig wiedergegeben. Dies ist eine schreibgeschützte Prüfansicht, kein CAD-Editor und kein Analyseergebnis.",
     "Filter layers…":
         "Layer filtern…",
@@ -601,9 +601,9 @@ DE = {
         "Layer",
     "Load saved calibration":
         "Gespeicherte Kalibrierung laden",
-    "Loaded read-only · {0}s · {1}":
+    "Loaded read-only · {0} s · {1}":
         "Schreibgeschützt geladen · {0} s · {1}",
-    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
+    "Loaded read-only · {0} s · {1} unsupported/unrendered entity instances · {2}":
         "Schreibgeschützt geladen · {0} s · {1} nicht unterstützte/nicht dargestellte Objektinstanzen · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Gespeicherte Referenzen für genau diesen Quellpfad und diese Inhaltsprüfsumme geladen. Vor dem Anwenden prüfen.",

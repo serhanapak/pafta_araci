@@ -521,8 +521,8 @@ ES = {
         "Significado de la extensión",
     "File":
         "Archivo",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Archivo: {0}\nVersión DXF: {1}\nCódigo bruto $INSUNITS de la cabecera: {2!r} (solo metadato; no se deduce ninguna unidad)\n\nEntidades del espacio modelo: {3}\nInstancias de geometría mostradas: {4}\nCapas mostradas: {5}\nCarga: {6}s lectura + {7}s construcción de la escena\nAumento de RSS / pico del proceso: {8} / {9} MiB\n\n{10}\nTipos mostrados: {11}\n\nRecuentos no representados / no admitidos: {12}\n\nLímites de visualización: la teselación de curvas es aproximada; los glifos usan las fuentes del sistema; los tipos y grosores de línea de las entidades y algunos comportamientos de bloques anotativos/dinámicos no se reproducen por completo. Es una vista de revisión de solo lectura, no un editor CAD ni un resultado de análisis.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6} s parse + {7} s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Archivo: {0}\nVersión DXF: {1}\nCódigo bruto $INSUNITS de la cabecera: {2!r} (solo metadato; no se deduce ninguna unidad)\n\nEntidades del espacio modelo: {3}\nInstancias de geometría mostradas: {4}\nCapas mostradas: {5}\nCarga: {6} s lectura + {7} s construcción de la escena\nAumento de RSS / pico del proceso: {8} / {9} MiB\n\n{10}\nTipos mostrados: {11}\n\nRecuentos no representados / no admitidos: {12}\n\nLímites de visualización: la teselación de curvas es aproximada; los glifos usan las fuentes del sistema; los tipos y grosores de línea de las entidades y algunos comportamientos de bloques anotativos/dinámicos no se reproducen por completo. Es una vista de revisión de solo lectura, no un editor CAD ni un resultado de análisis.",
     "Filter layers…":
         "Filtrar capas…",
     "Finding":
@@ -601,10 +601,10 @@ ES = {
         "Capas",
     "Load saved calibration":
         "Cargar calibración guardada",
-    "Loaded read-only · {0}s · {1}":
-        "Cargado en solo lectura · {0}s · {1}",
-    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
-        "Cargado en solo lectura · {0}s · {1} instancias de entidades no admitidas/no representadas · {2}",
+    "Loaded read-only · {0} s · {1}":
+        "Cargado en solo lectura · {0} s · {1}",
+    "Loaded read-only · {0} s · {1} unsupported/unrendered entity instances · {2}":
+        "Cargado en solo lectura · {0} s · {1} instancias de entidades no admitidas/no representadas · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Referencias guardadas cargadas para la misma ruta de origen y el mismo hash de contenido. Revíselas antes de aplicar.",
     "Low evidence · not a source axis":
