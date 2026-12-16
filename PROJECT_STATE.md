@@ -25,6 +25,7 @@ Kalıcı bölüm: proje sahibinin 2026-12-09 talimatıyla eklendi. Teknik durum 
   - *Kısa (bu dal):* SCA-002 kalan problemi, SCA-004, perde motoru doğrulaması; 2026-12-09 motor değişikliklerinin (§50, SCA-001/002/003) gerçek paftalarda ölçümü; küçük pencere/tema arayüz işi; v0.2.1 Windows saha testi engelleri.
   - *Orta (yol haritası P0–P1):* bağımsız GT/holdout ile ölçülmüş doğruluk (başka TR ofisi, AB), kiriş doğruluğu (nervürlü/eğik, gürültü), perde katmanı/rolü önerisi, aplikasyon çift sayımı, hız ve bellek, imzalı Windows+macOS dağıtımı ve native Windows doğrulaması, çevirilerin ana dili mühendislerce incelenmesi.
   - *Uzun (P2 ve ürün amacı):* EN 1998-1 / EN 1992-1-1 profillerinin Avrupa GT'siyle doğrulanması; yeterli onaylı örnek birikince kural motorunu ezmeyen öğrenen öneri modeli; tarafsız JSON dışa aktarımı ve (yazılı izinle) Open//Structures bağlantısı; şirketlerin güvenle kullanabileceği açık kaynak kalite kontrol aracı.
+  - *Uzun vadeli kalite hedefi (sahip, 2026-12-15):* değerlendirme ölçütlerinin her birinde ayrı ayrı en az 95/100; ağırlıklı ortalama yetmez. Amaç uluslararası kariyer için profesyonel portföy; yazılım kalitesi profesyonel ürün standardında. Ticari potansiyel "profesyonel kullanım potansiyeli" olarak değerlendirilir (satış ya da gelir şartı yok). Kanıtsız 95 işaretlenmez. Kartlar, kabul kriterleri ve Beta 3 → Beta 4 → V1.0 planı: `SCA_95_KALITE_HEDEFI_VE_YOL_HARITASI.md`; mevcut puanlar: `SCA_KAPSAMLI_PROFESYONEL_VE_KARIYER_DEGERLENDIRMESI.md`.
   - “Yüzde 100” bir sayı değil, yol haritasındaki P0 ve P1 maddelerinin kabul ölçütleriyle kapanmasıdır.
 - **Kanıt düzeyleri (sentetik başarı gerçek doğruluk değildir):**
   1. *Sentetik test ve laboratuvar* (pytest, `tools/*_audit.py`): yalnız üreticinin varsayımlarını ve regresyonu doğrular. Bir deney algoritmasının sonucu, ürün fonksiyonu aynı girdide doğrudan koşturulmadan ürün sonucu diye yazılmaz (2026-12-09 SCA-002 dersi, teknik denetim §57).
@@ -231,6 +232,15 @@ Katman sırası proje önceliğidir (motor doğruluğu → performans → kullan
 - Doğrulama: tam takım 4431 passed / 6 xfailed; 128 pafta `sonuclar_v45_perf_tam.jsonl` = v44 (fark 0); GUI yolu 15 pafta taban↔yeni alan alan aynı, tek fark büyük üç paftada iki kez eklenen `BOLGE_KARISIK_CIZIM_BAGLAMI` uyarısının bir kez eklenmesi. Sonraki koşu v46. Windows'ta doğrulanmadı.
 - Kalan: yükleme (yan süreç/ikili DXF), sanal blok kayıtları (~130 MB), katman bölmeleri, dil değişiminde yeniden okuma, G04 tepe artışı, yerel Qt belleği.
 
+### N2. Codex bağımsız denetim düzeltmeleri (2026-12-12)
+- Uç `1b9e5f5` (yerel, gönderilmedi): F1 (6de5cc5), F2 (93982c0), blok yerleşim kimliği (1b9e5f5).
+- Doğrulama: hedefli testler, tam takım bir kez (4403 passed; tek hata eski hatalı beklentiydi, düzeltildi), v44 = v43 128/128, tam rapor 127 pafta: 23 farkın hepsi beklenen, gerileme yok.
+- Açık: D184 ve b10 xfail; ortak HATCH, öz kesişim, hücre örneklemesi; sahip kararları (E2, perde çakışık, aks bağlamı, kapalı dikdörtgen kiriş, oran bandı); G04'te 80 kirişin yüzleri farklı yerleşimlerden. Gerçek paftada bağımsız doğruluk ölçümü yok; F1 gerçek paftada tetiklenmedi.
+
+### N. Nihai matematiksel düzeltme (2026-12-12; yerel dal, gönderilmedi)
+
+**§91 (2026-12-12; NİHAİ MATEMATİKSEL DÜZELTME, yerel):** dal `entegrasyon/nihai-matematik` uç `f9f21e3` (taban 682f08a; worktree scratchpad `n`, scratchpad silinebilir: dal ana depoda kayıtlı), GÖNDERİLMEDİ. Astra U/B/P + 61f2a22 birleşti; 19 kusur düzeltildi: birim CD-07/07b/E4 (karşı gösterim kanıtı; Codex 26 senaryoda yanlış otomatik birim 11→0), CD-12 sadeleştirme sapması, etiket CD-05/06/08–11, kolon CD-03/04/13/15, perde CD-14, aks CD-01/02, blok Gram (yaylı LW/HATCH), §13 kapsam kapısı (`KAPSAM_STATIK_KALIP_PLANI_DEGIL`, sahibin metni aynen). Tam takım 4377 passed / 11 xfailed; 128 pafta `sonuclar_v43_nihai_tam.jsonl` (son uç f9f21e3) = v42 = v41 (128/128 özet aynı, kaynak SHA aynı); 127 pafta tam rapor (cm zorlanmış): Astra etkisi 0, bu tur 38 pafta, hepsi açıklandı; bulunan CD-15 gerilemesi (genişliği bilinmeyen kirişte kutu yedeği kaybı) f9f21e3'te düzeltildi). Sentetik: Tur4 220→260/278, Tur3 614→808/819 (kalanlar politika). Rapor: masaüstü `SCA-Nihai-Matematiksel-Dogrulama/` (00–17). Sahip kararları 16'da (E2, perde çakışık aynı tür, aks kaynak bağlamı, kapalı dikdörtgen kiriş, 1acce88). Sonraki koşu v45. PUSH (2026-12-12, sahip onayıyla, force yok): `origin/entegrasyon/nihai-matematik` = `1b9e5f5`; gizlilik taraması temiz. CI run 49017585531: Windows 3.14, macOS 3.14, Ubuntu 3.14 GEÇTİ; Ubuntu 3.11 KALDI: 17 hata yalnız `testler/test_kiris_eslestirme_hedefli.py` (0dafce3; `sys.monitoring` Python 3.12+ ister), diğerleri 4371 passed. 3.11 atlaması ecfdd23 ile yapıldı, CI 49019753300 4/4 geçti. MAIN (2026-12-12, sahip onayıyla): `main` = `b959355` (merge a6794cc + sürüm 0.2.2b2; force yok); testler 49020437927 4/4 geçti; Windows beta paketi 49020485760 geçti, `SCA-v0.2.2-beta.2-win-x64.zip` 97.427.188 bayt SHA-256 fdebd02b0234beef2b3f5f45691acfc87d792d24f6adf5a234c795a6cc4e9b70 (imzasız, doğrulandı); paket 49020437910 osx-arm64 YALNIZ artifact yüklemesinde ağ hatasıyla KALDI (derleme ve duman testleri geçti). Talimat gereği durduruldu: macOS işi yeniden koşturma, saha testi klasörü ve release onay bekliyor. YAYIN (2026-12-13, sahip talimatıyla): GitHub pre-release `v0.2.2-beta.2` (hedef b959355; önceki sürümler duruyor). Paketler aynı commit'ten: win-x64 zip fdebd02b…9b70 (imzasız), macos-arm64 zip 359e0227…2107 (ad-hoc, notarize değil; paket run 49020437910 yeniden koşusu), linux-x64 tar.gz 17318e9f…8167 (CI artifact'ı yeniden derlenmeden tar.gz'ye alındı; glibc ≥ 2.43 ister, Ubuntu 26.04 koşucusu; 24.04/22.04'te açılmaz). Ekler: demo_TR/IT/ES/SV.dxf (18/2/31 doğrulandı), sentetik_12_cizgi.dwg, SAHA-TESTI-TR.md (Windows), LINUX-SAHA-TESTI-TR.md, TR+EN notlar. Hepsi indirilip SHA/bayt doğrulandı. Bağımsız Windows ve Linux masaüstü saha testleri (test eden adları belgelerde yazılmaz) BEKLENİYOR. AŞAMA SAHİP TALİMATIYLA DURDURULDU (2026-12-12): yeni iş yok, sahibin yeni talimatını bekle. Devir: masaüstü `18_CODEX_DEVIR_TESLIM.md`; tam rapor JSON'ları/araçlar `dogrulama/nihai_matematik_20261212/` (özel).
+
 ### K. Kapanış durumu ve gerçek sürüm engelleri (2026-12-11; teknik denetim §89)
 
 Deney dalı `deney/ortak-geometri` ucu `16e883c` (yerel; `main`'e motor kodu ve yeni sürüm yok). Kapanış görevleri tamamlandı; gerçek pafta kanıtı: 127 tam rapor bayt eşit, 128 tam mod v41 = v40. Sürüme geçmek için kalanlar, sırayla:
@@ -413,6 +423,11 @@ EN 1998-1 için Avrupa GT'si; EN 1992-1-1 maddeleri (resmî metin doğrulanmadan
 
 Gerçek paftalarda hafif eski/yeni karşılaştırmaya izin (yalnız etiket ölçeği kararı ve yalnız kiriş sınıfları; tam analiz ya da 128 pafta koşusu değil): SCA-002 çapraz temsil (§58) ve SCA-004 zincir kuralının (§61) commit'i buna bağlı; kiriş genişlik sınırlarında (10 ve 80 cm) tolerans payı bırakılıp bırakılmayacağı (§61 bulgusu); yalnız-LINE standart dışı ölçek grubunda beklenen davranış (SCA-002); perde oranında 5,994–5,999 bandının hangi toleransa bağlanacağı (proje sahibi 2–3 mühendisin saha geri bildirimini bekliyor); TS 500 dişli döşeme serbest aralık sınırının resmî metinden teyidi (şu an hiçbir kural buna bağlı değil); `gt/motor-dogrulama` dalının ne zaman ve hangi dala birleştirileceği (main öncesi tam doğrulama kuralı geçerli); gerçek pafta koşularının (128 pafta, `-m gercek`) ne zaman açılacağı; `dogrulama/gt_p074/sorular.md` cevapları; KB23'ün AutoCAD'deki çizgileri; `temizle` uç yakalama/silme varsayılan mı opt-in mi; ölü `isleyici.py` silinsin mi; uzak `gt/h01-olcum` dalının silinmesi; sonraki commit/push/release onayı (2026-12-10 izni o günkü işle sınırlıdır).
 
+**2026-12-15 (Opus ikinci oturum; ayrıntı `OPUS_BETA3_MOTOR_RAPORU.md` §10.10):**
+- (A), (B) ve açık parça zinciri deney dallarının motor dalına birleştirilip birleştirilmeyeceği.
+- Küme düzeyinde iki ölçekli başlık kuralı: (a) mevcut başlık–küme bağıyla, eşiksiz; ya da (b) yeni komşuluk eşiğiyle.
+- "Ticari" ve "Kurumsal" ürün seviyelerinin ≥ 95 hedef kümesinde olup olmadığı (`SCA_95_KALITE_HEDEFI_VE_YOL_HARITASI.md` §5.3).
+
 ### Ortak kural
 
 Ortak ajan hafızasını (bu dosya) her anlamlı aşamadan sonra doğrulanmış sonuçlarla güncelle; onay olmadan commit/push/merge/release yapma.
@@ -440,3 +455,176 @@ Sahip onaylı 8 madde. Perde katman adları profilden bağımsız (de StB+Wand, 
 - Mimari negatif grup (dosya adına göre G04, G07, G12, G15, G16, P036, P038; `dogrulama/araclar/mimari_negatif.py`): doğruluk ölçümüne girmez. P036 içinde "ZEMIN KAT KALIP PLANI" bölgesi var (13 kolon oradan); ad tek başına mimari/statik ayrımı değildir.
 - Kalan 19 "kat planı değil gibi" paftada K-etiketi yok, yalnız S/SB/PB (kolon aplikasyonu/temel olası; doğrulanmadı).
 - P013/P014/P015 geliştirmede kullanıldı: bağımsız doğruluk kanıtı değildir.
+
+### S.2 Kolon–kiriş ağı (2026-12-15, `duzeltme/beta3-motor` `d9d2bfb`, yerel, GÖNDERİLMEDİ)
+- `pafta/kiris_ag.py`: kiriş adayı, en az 3 elemanlı düşey eleman kümesine doğrudan ya da başka kirişler üzerinden ulaşmıyorsa BELIRSIZ (`KIRIS_KOLON_AGI_DISINDA`); ağdaki, iki ucu dayanan çift yüzlü aday donatı detayı/çoklu kontur sezgisini tartar (`KIRIS_AG_KANITIYLA_KABUL`); merdiven/görünüş/tekrar doku kanıtı tartılmaz. Şema 1.4 (`kiris_ag_disi_aday_sayisi`). Mutantlar Q06–Q10 yakalandı.
+- Tam takım 5513 passed / 3 xfailed. GT: P047 25/25, kiriş 38/0/0; H01 dikey 38/43, kiriş 53/30/1 (önce = sonra; kayıp 0). G09 ölçümü kolon katmanı nedeniyle ağı sınamadı (kapsam dışı).
+- v62 ↔ v61 (128, kaynak SHA aynı, hata 0): yalnız kiriş sayıları, 15 pafta. Görsel (çizim PNG'si) doğrulanan: P013 126→36, P014/P104 170→66, P008 49→36, P001 44→32, P090/G13 169→93 / 128→52 (düşenler kesit, detay, aynı DWG'deki mimari plan); P013'te 5 gerçek kiriş belirsizden güvenilire çıktı. Görsel doğrulanmayan küçük farklar: G02 660→644, G06 536→531, P091 35→31, G01 92→91, G14 8→7; G09 217→76 kapsam dışı; P038 mimari. Sonraki koşu v63.
+- Görülen açık kusurlar: P014 kesitindeki kolon kesitleri kolon sayılıyor; P013 yuvarlak kolon S12/S13 kaçıyor; plan bölgesi plan içindeki kesit işaretini başlık sanıyor; P014 K207/K212, P013 K104/K116 belirsiz kalıyor.
+
+### S.3 Kontur düzeltmesi ve inceleme (2026-12-15, `c4e68ab`, etiket `guvenli/v64-kontur`; önceki güvenli nokta `guvenli/v62-kiris-agi` = `d9d2bfb`)
+- v62'nin görsel bakılmamış farkları çizildi: G01/G14/P091 ve G02'nin 8 düşüşü doğru (izometrik detay, kiriş açılımı, kesit). Gerileme bulundu: kenar uzunluğu olmayan L biçimli düşey elemanlar ağa girmiyordu, G06/G02 makine dairesi etiketli kirişleri (KM01–KM05) belirsize düşüyordu. Kutu artık kontur ile merkez karesinin birleşimi (yalnız büyür). Q11 yakalandı; tam takım 5514/3 xfailed.
+- v64 ↔ v62 (128, kaynak SHA aynı, hata 0): yalnız G02 644→652, G06 531→536 (geri kazanılan gerçek kirişler).
+- Kök nedenler, çözülmedi: (1) plan bölgesi: başlıksız plan kolonları uzaklık sınırı olmadan en yakın alt başlığa tek tek atanıyor, plan sıraları farklı kesit/detay başlıklarına dağılıyor; “iç etiket” deneyi gerçek kolon detayı başlıklarını da düşürdü, GERİ ALINDI. Çözüm önerisi: kolonları önce ızgara kümesine ayır, kümeyi bütün olarak ata. (2) P013 S12/S13: planda başka kalem katmanında taramasız Ø40 daire; kolon motoru yalnız seçili katmanı okuyor. Öneri: kiriş uçlarının dayandığı kolon boyutlu daireler katmandan bağımsız aday. (3) K207/K212 (P014): kolonsuz dış köşe L birleşimi, iki belirsiz kiriş birbirine dayanıyor; K104/K116 (P013) büyük olasılıkla (2)'ye bağlı. Kesit kolonları (P014 A-A şeridi) (1) çözülmeden güvenle ayrılamıyor.
+
+### S.4 Beta 3 kapsam kararı ve dokümantasyon (2026-12-15, sahip talimatı)
+- KAPSAM (sahip): Beta 3 girdisi = bir dosya, bir kat, bir betonarme kalıp planı (AutoCAD WBLOCK ile ayrı dosya). Mimari plan, kesit, donatı detayı, görünüş, çok katlı/karma pafta kapsam dışı; otomatik ayrıştırma ve elle bölge seçimi Beta 3 için zorunlu değil, ertelendi (silinmedi). Öncelik: kolon, yuvarlak/L/düzensiz kolon, kiriş, kolon–kiriş ve kiriş–kiriş bağlantısı, perde, yanlış/eksik tespit, hız/bellek. Kapsam daraltması doğruluk artışı diye sunulmaz.
+- Motor dalı `duzeltme/beta3-motor`: güvenli nokta `c4e68ab` (etiket `guvenli/v64-kontur`, v64 regresyonu) + `e7db4ae` (arayüz boş ekranında 7 dilde kapsam uyarısı; `testler/test_kapsam_uyarisi.py`; tam takım 5521 passed / 3 xfailed). GÖNDERİLMEDİ.
+- Plan bölgesi ızgara deneyi `deney/plan-izgara` `2fd5c0f`: P013/P014 planları başlıksız PLAN bölgesi olarak doğru çıktı, ama tam takımda `test_plan_bolge_kume` iki testi kaldı (başlıksız komşu çizim plana giriyor). BAŞARISIZ sayıldı, motora katılmadı; kapsam kararıyla ertelendi.
+- README dalı `docs/readme-beta3` (`origin/main` üstü, worktree `~/sca-calisma/readme-beta3`) `ce7973c`: İngilizce/Türkçe README baştan (kapsam, WBLOCK rehberi, desteklenen/desteklenmeyen çizimler, kurulum, hızlı başlangıç, demo çıktısı, mimari, benchmark, sınırlamalar, yol haritası, katkı, atıf); gerçek arayüz ekran görüntüleri `docs/gorseller/beta3_*.png` (offscreen Qt, demo plan); DOI/teşekkür/lisans/imza bölümleri korundu; `docs/yol_haritasi.md`'ye Beta 3 dokümantasyon yayın kriterleri D1–D10. Temiz venv'de doğrulandı: kurulum, demo üret/koş, `pafta-temizle --tek-plan --json` (18/2/31/0), Python örneği. DOĞRULANMADI: DWG ve `--etiket-olcegi` komutları temiz ortamda (okuyucu/DWG yok). GÖNDERİLMEDİ.
+- Bağlantı denetimi: tüm yerel bağlantı/çapalar var; dış bağlantılar 200 (Figshare DOI 202 bot koruması). BULGU: `CITATION.cff` ve `codemeta.json` içindeki Software Heritage adresi `.../snapshot/<id>/` 404 veriyor (kayıt API'de var; çalışan biçim `https://archive.softwareheritage.org/swh:1:snp:<id>`). Dosyalar başka çalışmanın; değiştirilmedi, sahip onayı bekler.
+- Katalog geri bildirimi: tek ret (awelist #51) olgunluk/benimsenme kontrol listesinin kanıtsız işaretlenmesi nedeniyle; README biçimi değil. README'de yalnız birleşmiş iki liste (awesome-digital-civil-engineering, Awesome-AECO) yazıldı, ikisi de listelerde görüldü.
+- Tek kat benchmark iskeleti (özel) `dogrulama/benchmark_tek_kat/` (`kume.json`, `kos.py`): şimdilik P047 + H01 (ikisi de holdout değil). `e7db4ae`: düşey TP/FP/FN 63/0/5, güvenilir kiriş 91/30/1 (H01 ham referans). Bekleyen: P013/P014/P008/P001 planlarına sahip onaylı referans; o zamana kadar doğruluk yüzdesi yayımlanmaz.
+
+### S.5 Motor dışı görünürlük ve akademik denetim (2026-12-15)
+- Figshare DOI `10.6084/m9.figshare.35325967` ve DataCite kaydı doğrulandı; Figshare kaydı software türünde, hakemli makale değildir. Figshare API kaydında yazar/lisans alanları boş göründüğünden hesap sahibi düzeltmesi bekler.
+- Canlı GitHub Pages 200; `robots.txt`, `llms.txt`, canonical, DOI sayfası ve sitemap erişilebilir. Sitemap'te 37 URL ölçüldü. AI önerilme ve hesap içi Search Console/Bing sonuçları ölçülmedi; puan verilmedi.
+- SWH düzeltmesi, `CITATION.cff` ve `codemeta.json` için ayrı geçici clone'da hazırlandı ve yerel JSON/YAML/diff doğrulamasından geçti. Hedef çalışan biçim: `https://archive.softwareheritage.org/swh:1:snp:9753581c6099ed0f675db4465e29d482586c62f7`. DNS bu ortamda çözülemedi; PR #9'a push edilmedi.
+- Ayrıntılı kanıt ve katalog/dağıtım durumları masaüstü `SCA-Gorunurluk-Denetimi-20261215/15_MOTOR_DISI_KAPSAMLI_DENETIM_20261215.md` dosyasındadır. Bu denetimde motor, Claude worktree'leri, README, gh-pages, paketler ve uzak kayıtlar değiştirilmedi; başvuru, e-posta, push, merge ve release yapılmadı.
+- 2026-12-15 düzeltme takibi: SWH DNS/HTTP canlı doğrulaması başarılı (HTTP 200; snapshot browse yönlendirmesi). Figshare API'de authors ve license boş; DataCite'de Uğur Serhan Apak ve MIT lisansı mevcut, ORCID creators nameIdentifier olarak görünmüyor. Figshare hesap düzenlemesi bekliyor. Mevcut kirli çalışma ağacından yalnızca geçici wheel üretildi (`pafta_araci-0.2.1-py3-none-any.whl`, SHA-256 `71cf128784b4111be119231251769ed83894ed35b6ec9210a2871c2ba1900132`); PyPI ve TestPyPI endpoint'lerinde iki ad da 404 ölçüldü, yayın yapılmadı. Ayrıntı `16_DUZELTME_VE_GORUNURLUK_UYGULAMA_20261215.md` dosyasındadır.
+
+### S.6 Yükleme uyarısı, mimari denetim, DWG komut doğrulaması, yuvarlak kolon deneyi (2026-12-15, yerel, GÖNDERİLMEDİ)
+- Sahip talimatı (otomatik ayrıştırma YOK; kullanıcı WBLOCK'tan sorumlu): sahibin uyarı metni ("Lütfen yalnızca tek kata ait betonarme kalıp planını yükleyiniz. Mimari planların, kesitlerin, donatı detaylarının veya karma paftaların yüklenmesi hatalı analiz sonuçlarına neden olabilir.") arayüz boş ekranında 7 dilde ve 7 kullanım kılavuzunun başında: motor dalı `3da14b0` (`testler/test_kapsam_uyarisi.py` 14 test; GUI/dil/kılavuz testleri 901 passed). README dalı `8f2eded`: README EN/TR “Input standard” bölümü + `docs/beta_test_rehberi.md` + yeni ekran görüntüleri.
+- `MOTOR_MIMARI_DENETIMI.md` (motor dalı kökü, `523bfbd`): veri akışı, modül haritası, kalan karesel döngü (`kiris.py` aday × etiket, G02'de 2,6 s), tolerans dağınıklığı, tekrarlanan iş (yazı tipi yükleme 1,7 s; kayıt sonrası ikinci okuma %14), bellek, tek kat sadeleştirmeleri ve risk tablosu. Küçük davranış korumalı öneriler 1–4; 5–9 SAHİP ONAYI BEKLER (çıktı doğrulaması, tek plan hızlı yolu, kesit bağlam kuralı, modül bölme, bölge kopyası). Alt ajan iddiası "ortak.TOL_* motorda kullanılıyor" grep ile YANLIŞ çıktı (0 kullanım), raporda düzeltildi.
+- README DWG ve `--etiket-olcegi` komutları temiz venv + temiz derlenmiş okuyucuyla (`dotnet build`, .NET 10.0.403) doğrulandı: demo_TR'den ACadSharp yazıcısıyla üretilen DWG `--birim cm --tek-plan` → 18/2/31 (güvenilir 31); 1/5000 ölçeklenmiş m-başlıklı kâğıt ölçekli DWG bayraksız → BIRIM_BELIRSIZ ile durur ve "1/50 (m), KOLON, 20 eşleşme" önerir; `--etiket-olcegi` ile 18/2/31. Kaynak DWG SHA önce = sonra. Sınır: DWG'ler AutoCAD değil ACadSharp yazıcısı çıktısı.
+- Deney dalı `deney/yuvarlak-kolon` `b177538` (taban `523bfbd`): kolon katmanı dışındaki daire, çapı 2×kiris_en_min…2×kiris_en_max ve çevresinde kiriş genişliği aralıklı iki paralel kiriş katmanı çizgisi bitiyorsa kolon motorunun daire yoluna verilir (donatı bağlam elemesi aynen); katman adı/etiket yok; bulgu `KOLON_KIRIS_DAYANAKLI_DAIRE` (7 dil). P013: PENC4 üzerindeki 4 yuvarlak kolon (iki kat) bulundu, başka daire eklenmedi. Test `testler/test_yuvarlak_kolon.py` (12), mutant Q14–Q16 öldü; tam takım 5541 passed / 3 xfailed. 128 pafta v65 ↔ v64: yalnız P013 farklı (kolon 33 → 37, dört yuvarlak kolon + bulgu), kiriş sayıları ve öbür 127 pafta aynı, kaynak SHA değişmedi. `duzeltme/beta3-motor`a hızlı ileri katıldı, etiket `guvenli/v65-yuvarlak-kolon`. Sonraki koşu v66.
+- 2026-12-15 uluslararası tanıtım: PR #9 birleşmesi ve güncel main `dafc462` doğrulandı. Geçici clone'da yalnız `CITATION.cff` ve `codemeta.json` içeren `fix/swh-link-20261215` dalı, yerel commit `f701220bc3f503c9a35f567936a20c4a12c3a244` hazırlandı; push edilmedi. 50'den fazla yeni tanıtım/meslek/topluluk kanalı ve Beta 3 planı masaüstü `SCA-Gorunurluk-Denetimi-20261215/17_ULUSLARARASI_TANITIM_PLATFORMLARI_20261215.md` dosyasındadır; başvuru, e-posta ve reklam yapılmadı.
+- 2026-12-15 Beta 3 tanıtım eylem planı: 56 adaydan 20 kanal üç gruba ayrıldı; her kanal için hedef kitle, ücretsiz erişim, bağlantı, yöntem, zamanlama ve platforma özel İngilizce taslak hazırlandı. UTM/ölçüm sistemi ve onay kapısı `18_BETA3_TANITIM_EYLEM_PLANI_20261215.md` dosyasındadır. Gönderim, mesaj, e-posta, push, merge ve release yapılmadı.
+- 2026-12-15 AI görünürlüğü: ChatGPT, Gemini, Claude, Perplexity, Grok ve Microsoft Copilot için bağımsız sohbet oturumu erişimi yok; test yapılmış gibi sonuç yazılmadı. Yalnız ayrı public web araması baseline'ı ölçüldü. Ham test soruları, internet açık/kapalı matrisi ve kullanıcı müdahalesi gereksinimi `19_YAPAY_ZEKA_GORUNURLUGU_TESTI_20261215.md` dosyasındadır. AI puanı verilmedi.
+- 2026-12-15 Beta 3 motor dışı hazırlık: Uzak main `dafc462` üzerinden geçici `prep/beta3-visibility-20261215` dalında yalnız metadata SWH düzeltmesi yerel commit `522fbd8` ile hazırlandı; push edilmedi. Ayrı gh-pages worktree'sinde yalnız `llms.txt` kapsam/DOI/SWH keşfedilme iyileştirmesi yerel commit `a4ca828` ile hazırlandı; push edilmedi. Bağımsız mühendis test ve lansman kontrol listeleri `748b12c` ile eklendi. Canlı ana site, robots, llms, sitemap, DOI ve SWH HTTP ölçümleri 200/202/200 olarak doğrulandı. Ayrıntı masaüstü `SCA-Gorunurluk-Denetimi-20261215/20_BETA3_ONCESI_KAPSAMLI_HAZIRLIK_20261215.md` dosyasındadır.
+- 2026-12-15 SWH PR ve SEO yayın: Güncel main ile karşılaştırılmış, yalnız `CITATION.cff` ve `codemeta.json` içeren `fix/swh-canonical-20261215` dalı push edildi; commit `3b1da2d`, PR #10 açık ve merge edilmedi. gh-pages'e yalnız mevcut sürümle uyumlu `llms.txt` commit `a4ca828` yayımlandı; canlı CDN gecikme sonrası yeni kapsam/DOI/SWH metnini döndürdü. PR CI Ubuntu/Windows/macOS işlerinde kontrol sırasında beklemedeydi. Ayrıntı masaüstü `SCA-Gorunurluk-Denetimi-20261215/21_SWH_PR_VE_LLMS_YAYIN_RAPORU_20261215.md` dosyasındadır.
+- 2026-12-15 Beta 3 DevOps/release hazırlığı: PR #10'un tüm Ubuntu 3.11/3.14, Windows 3.14 ve macOS 3.14 kontrolleri başarılı; PR açık, merge edilmedi. Temiz ortamda `pafta_araci-0.2.2b2` wheel/sdist üretildi, wheel/sdist kurulum-import-CLI-kaldırma testleri geçti; SHA ve geçici CycloneDX SBOM üretildi; pip-audit bilinen açık bulmadı. macOS Intel, gerçek Windows masaüstü/DWG ve PyPI OIDC hesap ayarları doğrulanmadı. Yerel runbook commit'i `c0980b6`, push edilmedi. Ayrıntı masaüstü `22_BETA3_DAGITIM_VE_YAYIN_HAZIRLIK_RAPORU_20261215.md` dosyasındadır.
+
+### S.7 Fable motor oturumu: köşe kirişleri ölçüldü, L kesit yarım (2026-12-15, yerel, GÖNDERİLMEDİ)
+Tam devir: depo kökü `FABLE_MOTOR_DEVIR_RAPORU.md` (aynı metin `deney/fable-kiris-kose` kökünde commit'li). Oturum sahibin talimatıyla kullanım sınırının %70'inde durduruldu; dokuz görevden biri tamam, biri yarım, altısına başlanmadı. `duzeltme/beta3-motor` (`3f806d2`) ve `guvenli/v65-yuvarlak-kolon` (`b177538`) yerinde.
+- **Kolonsuz köşede birbirine dayanan kirişler (P014 K207/K212): prototip tamam, ölçüldü.** Dal `deney/fable-kiris-kose`, kod ucu `bc6ecd6` (üstünde yalnız rapor commit'i `19dd329`). Kök neden: köşe çifti çok çizgili kontur sayılıp belirsiz kalıyor, ağ kurtarması dayanak olarak yalnız güvenilir kirişi aldığından iki aday birbirini bekliyordu. Çözüm `kiris_ag.karsilikli_destek`: kararsız adaylar birbirini taşıyabilir (en büyük sabit nokta), grup ancak birbirinden `kiris_en_max`'tan uzak iki zemin noktasına (düşey eleman, güvenilir kiriş) basıyorsa kabul edilir; birleşim adayların ölçülen yarı genişlikleriyle sınanır, yan yana paralel kiriş taşımaz. Ek düzeltme: kiriş/perde ayırt edilemeyen aday ağ kurtarmasıyla da güvenilir yapılmaz. 128 pafta v66 (`sonuclar_v66_fable_kose.jsonl`) ↔ v65: 119 aynı; 9 paftada (P013, P014, P104, P075, P082, P086, P087, P089, G16) toplam 30 aday belirsizden güvenilire geçti, hepsi 2 üyeli köşe çifti ve her birinin yanında çizimde kiriş etiketi var (referans, ground truth değil); kolon/perde/sınıf sayıları aynı, kaynak SHA aynı. Tam takım `083e7e7`: 5560 passed / 1 failed / 3 xfailed; tek hata eskimiş mutant girdisi Q07, `bc6ecd6` ile giderildi (sonrasında yalnız iki dosya koştu: 45 passed; tam takım yeniden koşmadı). Entegrasyon sahibin kararı.
+- **L biçimli ve düzensiz kolonlar: YARIM, motora bağlı değil.** Dal `deney/fable-l-kolon` `54c05dd`: `geometri.ortogonal_kollar` (kapalı düz konturu kendi çerçevesinde en büyük iç dikdörtgenlerine ayırır; 1 mm'lik imleç kaymasını reddetmek yerine ölçüp sapma olarak taşır) ve `perde.kollu_kesit_sinifla` (kol oranından sınıf adayı; sapma sınıfı yalnız geri çektirebilir); 27 birim testi geçti, tam takım ve gerçek pafta koşusu YOK. Salt okuma ölçümü (taban raporları): 23 paftadaki 75 ölçüsüz konturun 67'si L kesit, P074–P103 ailesinde hepsinin bir kolu 6 oranını sağlıyor (30×255 + 30×85 cm gibi dönüşlü perdeler); P062'dekiler ince cidarlı şaft kesiti, belirsiz kalmaları doğru. Bağlama adımları, beklenen 128 pafta farkı ve iki yeni eşik (sahip onayı gerekir) raporun §3.6–§3.7'sinde.
+- **Reddedilen yaklaşım:** kolon katmanındaki dikdörtgen olmayan HATCH sınırlarını aday yapmak. P013/P014/P104'teki çok köşeli taramalar aynı paftadaki kesit çizimlerinin döşeme + kiriş kesitleri çıktı; aday yapılsalar sahte perde ve sahte dayanak üretirlerdi. `KOLON_HATCH_SINIRI_DESTEKLENMIYOR` bu paftalarda kaçan kolon anlamına gelmiyor.
+- **Tek plan yolu, tek ölçüm:** P014 taban motor, bölgesiz 14,5 s / 551 MB; `kapsam_onayli` 24,5 s / 2017 MB (etiket eşlemesi çalışıyor, K207/K212 etiketle güvenilir). Tasarım yapılmadı.
+- **Başlanmadı:** perde denetimi, `bbox.extents`, kayıt doğrulama deneyinin incelenmesi, bölge belgesi kopyası, tolerans haritası. Raporun §5'i yalnız başlangıç notudur.
+- **İncelenmesi gereken yan bulgu:** P094 ve P103'te kabul edilen ölçek 0,0004 ham/cm; aynı ham ölçülü L kesitler P093/P096/P097'de 0,0002 ile okunuyor ve bu iki paftada güvenilir kiriş 0. İki ölçek kararından biri yanlış olmalı; doğrulanmadı.
+- Sonraki 128 pafta koşusu **v67**. Özel araçlar ve tam raporlar `dogrulama/fable_motor_20261215/`.
+
+### S.8 Opus motor oturumu: köşe kirişi motor dalında, L/T/U motora bağlı (deney), ölçek kök nedeni, performans (2026-12-15, yerel, GÖNDERİLMEDİ)
+Tam rapor: depo kökü `OPUS_BETA3_MOTOR_RAPORU.md` (kopyası `duzeltme/beta3-motor` kökünde commit'li). Push, uzak merge, release YOK; Codex dallarına dokunulmadı. `guvenli/v65-yuvarlak-kolon` (`b177538`) yerinde; yeni yerel güvenli nokta etiketi `guvenli/v67-kose` = `becace5` (motor dalının doğrulanmış kodu; dal ucu `a4c39bd` yalnız rapor commit'leri).
+- **Köşe kirişi motor dalında (TAMAM):** Fable'ın "30" kabulü gerçekte 28 (9 pafta); hepsi L köşe çifti, 25 cm, çift sayım yok; kolon temasındaki gevşeklik bilerek değiştirilmedi. `duzeltme/beta3-motor` = `3f806d2` → `5945683` (merge) → `becace5` (mutant Q17–Q22, 6/6 yakalandı). Tam takım `becace5` 5563 passed / 3 xfailed. **v67** (`sonuclar_v67_opus_kose.jsonl`) = v66, 128/128.
+- **L/T/U kesitler motora bağlı, DENEY dalında:** `deney/opus-l-kolon` `88e86fb` (`becace5` + Fable `54c05dd` + bağlama). Tam dikdörtgen olmayan düz kontur kollarına ayrılıp sınıflanıyor (`kat._kollu_kesit_degerlendir`, anlamsal bloktan önce; başlık/kontur ailesi çelişkisi BELIRSIZ). Yeni rapor alanı `kol_olculeri`. Tam takım 5612 passed / 3 xfailed; mutant Q23–Q26 4/4. **v68** (`sonuclar_v68_opus_lkolon.jsonl`) ↔ v67: 25 pafta, hepsi BELIRSIZ → PERDE_ADAYI: 22 paftada 67 (Fable'ın beklediği liste), G06 32 + G02 8 (P093 ailesinin aynı 30×285+30×125 / 30×365+30×125 cm dönüşlü perdeleri), G09 2 (U çekirdek), P091 küme yolu 1; kolon/kiriş sayıları ve kaynak SHA'lar aynı; TR holdout T04–T15 değişmedi. İki eşik (`KOL_SAPMA_PAYI` 0,01, `KOLLU_PERDE_ALAN_PAYI` 0,5) DENEYSEL: duyarlılıkta 0,005–0,02 ve 0,3–0,7 bantlarında sınıf değişmiyor; sahip onayı olmadan motor dalına birleştirilmedi.
+- **Ölçek P093/P094/P103 (kök neden, kod yok):** P094/P103'te plan ızgarasına yerinde 2× büyütülmüş kolon kesitleri (LINE dikdörtgenleri) var; L perdeler dikdörtgen olmadığından kapalı şekil temsili öneri vermiyor, LINE yedeği 1/25 öneriyor ve tek ölçek bütün paftaya uygulanıyor. "Kiriş 0" düşüş değil: v4'ten beri 0 (aplikasyon paftası, kiriş yok). Öneriler (A: tek başlıkta iki ölçek → ÇELİŞKİLİ; B: L kolları öneriyle çelişirse veto) sahip onayı bekliyor.
+- **Perde:** dönüşlü perdeler L bağlamasıyla çözüldü; `PERDE_BILESIK_SINIR_DESTEKLENMIYOR` örnekleri: P062 içi boş kutu kesit (doğru red), G16 kolon katmanında açık zincir parçaları (kaçan perde adayı olabilir; zincir birleştirme önerisi, uygulanmadı).
+- **Performans:** `bbox.extents` profilsiz G02'de 10,8 s (Fable'ın 23 s'si profil şişmesi; kazanılabilir ~1–2 s, değiştirilmedi). Tek plan "2017 MB" ölçüm aracının rapor kopyalarıydı (motor 657 MB); rapor JSON'unun 60 MB'ı `yakinlik_diagnostigi` (sahip kararı). Kayıt sonrası tam doğrulama korundu. Uygulanan: `deney/opus-performans` `3f6ba87` kiriş eşleştirme eş parça önbelleği (altın kayıt 3.417 girdi fark 0; tam takım 5563 passed; 11 referans paftada tam rapor 11/11 aynı). Dönüşümlü 3 tur: tek plan yolunda P014 23,8 → 19,6 s, P013 17,4 → 13,3 s (rapor aynı); cm zorlanmış tam yolda (P047, P014, P001, G02, G06, G04) fark gürültü içinde; motor tepe belleği aynı (G02 1.631/1.632 MB; ölçüm betiğindeki 500 MB RSS farkı rapor dizgisi kopyalarından, motor kazancı değil). Motor dalına birleştirilmedi (sahip kararı).
+- Sonraki 128 pafta koşusu **v69**. Özel araçlar ve tam raporlar `dogrulama/opus_motor_20261215/` (`notlar.md`).
+
+### S.9 Opus ikinci oturum: sahibin onayladığı dokuz görev (2026-12-15, yerel, GÖNDERİLMEDİ)
+Tam rapor: `OPUS_BETA3_MOTOR_RAPORU.md` §10 (kopyası `duzeltme/beta3-motor` kökünde commit'li). Push, uzak merge, release YOK; Codex dallarına dokunulmadı. Güvenli etiketler yerinde; yeni yerel etiket `guvenli/v69-birlesik` = `e94621e`.
+- **Motor dalı `duzeltme/beta3-motor`: kod ucu `e94621e`, belge ucu `e817482`** (rapor §10 + yol haritasına 95 hedefi):
+  - L/T/U birleşti (`945f3d4`; eşikler sahip onaylı, "geometrik sınıflama sınırı": `096c731`).
+  - Performans birleşti (`680735a`).
+  - Altın kayıtlar: 1.157 farkın hepsi `682f08a` (Astra K1 simetrik eşleştirme); eski motor 48 girdinin 35'inde sıra/yöne bağlıydı, yeni 0. Kayıtlar açıklamadan sonra yeniden yazıldı; `testler/test_kiris_altin_kayit.py` eklendi (`548ae32`).
+  - Yakınlık teşhisi O(n²) → O(n), bilgi kaybı yok, rapor şeması 2.0 (`e94621e`): P014 tek plan raporu 193 → 78 MB, JSON ile tepe 1.060 → 697 MB.
+  - Kayıt sonrası tam DXF doğrulaması korundu.
+  - Tam takım 5615 passed / 3 xfailed. **v69** = v68 (128/128).
+- **Deney dalları (BİRLEŞTİRİLMEDİ, sahip kararı):**
+  - (A) `deney/opus-olcek-a-baslik` `0213f5d`: iki ölçek yazan başlık bütün pafta önerisini durdurur. Küme önerileri bu kurala bağlı değil; P094'teki 1/25 küme bilgisi açık kaldı (karar rapor §10.10). **v70:** 6 fark; 5 aplikasyon paftasında yanlış 1/25 durdu; G01'de doğru 1:1 cm önerisi kayboldu. İleti kusuru bulundu ve düzeltildi (`f3c14fc`). Tam takım 5634.
+  - (B) `deney/opus-olcek-b-kollu` `bec8184`: L/T/U kolları çapraz temsil denetiminde. **v71** = v69 (128/128): gerçek paftalarda L/T/U kolları rakip ölçekte en çok 2 konumda eşleşiyor (< 5), kural hiçbir paftada tetiklenmiyor. Tam takım 5621.
+  - Açık parça zinciri `deney/opus-acik-zincir`:
+    - `bb8a658`: kural. G16 teşhisi düzeltildi; parçalar merdiven kesitiymiş.
+    - **v72 ↔ v69:** 2 fark. P091'de asansör detayındaki perde açık parçalarla çizilmiş; T biçimli PERDE_ADAYI oldu, kapalı çizilmiş ikiziyle aynı kalınlıkta. G12 mimari paftasında kesitteki bir temel şeridi aday oldu ve perde dayanak kuralıyla üç kesit perdesini sürükledi (+5 BELIRSIZ).
+    - `e72e84c`: kiriş motorunun düşey görünüş kutularına (kot merdiveni, kesit/görünüş başlığı) köşesi ya da merkezi giren zincir aday olmaz. Yeni eşik yok. G12 raporu v69 ile bayt eşit. Tam takım 5638.
+    - **v73** (`e72e84c`) ↔ v69: yalnız P091 (detay perdesi); G12 aynı.
+    - Öneri: Beta 3'e birleştirilmesin; ana kalıp planında ölçülmüş kazanç yok.
+- **Performans (görev 9; `becace5` ↔ `e94621e`, dönüşümlü 3 tur, gerçek DWG, yalnız geliştirme paftaları; rapor §10.9):**
+  - Tam yol (cm zorlanmış; P047, P014, P001, G06, G02, G04): süre değişimi −%0,6…+%0,2, gürültü düzeyinde. G02 RSS 2.473 → 1.970 MB; ilk oturumda bu farkın motorun dışında olduğu gösterilmişti, kazanç iddia edilmiyor.
+  - Tek plan: P014 23,88 → 19,06 s (−%20,2), P013 17,27 → 13,18 s (−%23,7). JSON ile tepe bellek 1.051 → 681 ve 726 → 626 MB; rapor 193,2 → 78,5 ve 105,3 → 71,2 MB.
+  - Rapor SHA'ları üç turda aynı. Kaynak SHA'lar 2026-12-13 listesiyle aynı.
+- **Gözlem (salt okuma, `gh pr view 10`):** PR #10 (`fix/swh-canonical-20261215`) 2026-12-15 14:06 UTC'de `main`'e birleşmiş. Yukarıdaki iki Codex satırındaki "PR #10 açık" notu eskidi; Codex'in kaydı değiştirilmedi.
+- Sonraki 128 pafta koşusu **v74**. Değerlendirme belgeleri: `SCA_KAPSAMLI_PROFESYONEL_VE_KARIYER_DEGERLENDIRMESI.md`, `SCA_95_KALITE_HEDEFI_VE_YOL_HARITASI.md` (depo kökü, izlenmiyor).
+
+### S.10 Beta 3 test sürümü adayı: kurulum, kararlılık, arayüz, bağımsız denetim (2026-12-16; aday sahip izniyle `beta3/test-surumu` olarak GÖNDERİLDİ, bkz. S.11)
+Tam rapor masaüstü `SCA-Beta3-Test-Surumu-Raporu-20261216/00_SABAH_RAPORU.md` (özel); çalışma notları `dogrulama/beta3_hazirlik_20261216/notlar.md`. Uzak merge ve release YOK; gönderimler S.11'de. Bütün ağır koşular `taskpolicy -b`, sıralı, tek süreç (sahibin ısı talimatı); bu yüzden süreler önceki kayıtlarla karşılaştırılamaz, bellek karşılaştırılabilir.
+- **Motor dalı `duzeltme/beta3-motor` = `5e70065`**: (A) ölçek düzeltmesi birleşti. **v74** = v70; v69'a göre 6 pafta, hepsi açıklandı. Küme düzeyinde (a) deneyi `deney/opus-kume-baslik-a` `9108822` (**v75**: P058, P067, G01, G02 doğru cm ipucunu kaybediyor), birleştirilmedi; önerim hayır. B ve açık zincir Beta 3'e alınmadı (sahip talimatı).
+- **Beta 3 adayı: dal `beta3/test-surumu`**, worktree `~/sca-calisma/beta3-test`, kod ucu **`601311f`** (kök ağaç `7496aaa…`; gönderimden önceki yeniden yazımla eski `e005095`, S.11), üstünde devir belgesi commit'i. Taban `1d3ce15` (= `5e70065` + RC/README).
+- Birleşen dallar:
+  - `beta3/kararlilik`: fuzz çökmeleri D1, D2, D3, D9.
+  - `beta3/dagitim`: test eden belgeleri `docs/beta3/`, SHA-256 doğrulama, lisans bildirimleri, küçültme.
+  - `beta3/hata-yonetimi`: `pafta/hata.yutulan_hata`, kritik hatalar yeniden fırlatılır, `ADIM_HATASI_ATLANDI`.
+  - `beta3/genis-test`: 5.500 senaryolu kampanya, 8 katı xfail G1–G6.
+  - `beta3/ux`: İptal düğmesi, 5 tıklamada çıktı, gizlilik iletileri.
+  - `beta3/perde-kimlik`.
+  - `beta3/denetim-duzeltmeleri` (`66ddb78`, eski `d4cb51f`; denetçi bulguları O1, O2, O3, L2, L3 + belge `6f4ea08`, eski `c508237`).
+  - `beta3/sayi-bicimi` (`90677f8` + `4d28ebd`, eski `11c013d` + `bf1eec4`; ondalıklar arayüz dilinde, süre birimi her dilde boşluklu `81b3f00`, antet katı xfail `3b1c7df`).
+- Ayrıca doğrudan commit'ler:
+  - Inno Setup kurulumu `dd6a280` + `7912a6e`: yerelde derlenmedi; CI `windows-kurulum.yml` sonucu S.11.
+  - Ön filtre sahipsiz nesne `7743748`.
+  - `donusum.py` ölü kod `5fe3651`.
+- **128 pafta:**
+  - **v76** (`ca6065e`) = v74 (128/128, 0 fark; kaynak SHA aynı; hata 0).
+  - **v77** (`e005095` = `601311f` ağacı, koşu ağacı `~/sca-calisma/opus/v77`): v76 ile **128/128 aynı** (G02 tek başına yeniden koşuyla); kaynak SHA değişmedi, hata 0. Ayrıntı S.11.
+  - Sonraki koşu **v78**.
+- **Tam takım** son aday `bf1eec4` (yeniden yazımdan sonra `4d28ebd`): 5.935 geçti / 6 kaldı / 12 katı xfail (arka plan önceliği, 2.637 s). Kalan 6, zaman sınırlı GUI/iptal testi; normal öncelikte 6/6 geçti. Toplam **5.941 geçiyor**. Son ağaç `7496aaa…` bundan yalnız iki açıklama satırıyla farklı; `test_gunluk` 4/4.
+- **Bağımsız son denetim** `dogrulama/beta3_hazirlik_20261216/bagimsiz_denetim/BAGIMSIZ_SON_DENETIM.md` (denetlenen `6f83d7e`):
+  - Karar: "koşullu GO, bugünkü hâliyle NO-GO". Engeller: kurucu derlenmedi, CI yok, son adayda 128 pafta yok, Windows elle duman testi yok, belge yer tutucuları, son HEAD'de tam takım yok.
+  - 37 ölçüt ortalaması 57,8; 95'e uzaklık 37,2. Puanlar öneridir, geliştirmeye katılmamış bir insan onaylamalı.
+  - Beta 2 ↔ Beta 3, aynı koşulda: P047/H01 GT birebir aynı; H01 114 s / 1.098 MB → 115 s / 960 MB; fuzz çökmesi 10 → 0.
+- **Denetimden sonra düzeltilenler** (denetçi yeniden denetlemedi):
+  - O1 `0d63696`: ağ ızgarasında dev kutu. D6 yeniden üreticisi 10 km dairede 2.445 MB → 89 MB, 10⁹'da öldürülme → 89 MB; kolon sayısı aynı.
+  - O2 `ba4e0db`: dışa aktarma kaynakla aynı dosyayı harf farkıyla hedefleyince kaynağın üzerine yazıyordu; `samefile`.
+  - O3 `8339e12`: ölçek vetosu hata verirse öneri `CELISKILI`/`OLCEK_DENETIMI_YAPILAMADI`. 2026-12-10 §58 testi ters çevrildi; geri alınabilir, sahip kararı.
+  - L2 `9cd0f9e` (eski `c6c55e3`): günlükte 8.3 ev yolu ve çizim klasörü maskeleniyor.
+  - L3 `f1cde0b`: kurulum `_internal`'ı yalnız `SCA.exe` varsa siler; derlenmedi.
+- **Yeni bulgu (düzeltilmedi, sahip kararı):** P001'de antet çerçevesi ve logo harfleri (kalem katmanı PENC4) 11 "perde şekli adayı" olarak listeleniyor. Sayılara ve çıktıya girmiyor. Beta 2'de de aynı. Katı xfail `testler/test_antet_kontur_bulgusu.py`.
+- **Yapılmayanlar:**
+  - Ekranda AutoCAD karşılaştırması: ekran denetimi kapalı; yerine ezdxf ile bağımsız çizim ve karşılaştırma.
+  - Temiz Windows'ta kur/çalıştır/kaldır.
+  - Kurucunun yerelde derlenmesi (CI'da derlenir, S.11).
+  - pip-audit: dış servis, onay gerekir.
+  - Normal öncelikte performans ölçümü: ısı.
+- Koşu ağaçları (değiştirme): `~/sca-calisma/opus/v76` (`ca6065e`), `~/sca-calisma/opus/v77`, `~/sca-calisma/beta2-taban` (`b959355`).
+
+### S.11 Geliştirme arası ve devir (2026-12-16; sahip talimatı)
+**Devir raporu: depo kökü `DEVIR_RAPORU_20261216.md`** (dal `beta3/test-surumu`; önceki devir raporlarının yanında). Aylar sonra dönüşte önce onu okuyun.
+- **Sahip talimatı (2026-12-16):** geliştirmeye ara.
+  - Tamamen doğrulanmış değişiklikler Beta 3 aday dalına; doğrulaması eksik ya da deneysel olanlar ayrı dallarda yedek olarak GitHub'a.
+  - main ve yayımlanmış sürümler korunur.
+  - Release, force push ve dal silme yok.
+  - Yedekleme ve belgelemeden sonra geliştirme durur.
+- **Gönderim öncesi yeniden yazım** (yalnız gönderilmemiş commit'ler; force push gerekmedi):
+  - Örnek Windows kısa ev yolu gerçek bir kişinin adını taşıyordu: hem `c6c55e3`'ün mesajında hem iki açıklama satırını ekleyen yamasında. İkisinden de çıkarıldı.
+  - Son ağaç aynı kaldı (`7496aaa…`).
+  - Eşleme: `c6c55e3`→`9cd0f9e`, `c508237`→`6f4ea08`, `d4cb51f`→`66ddb78`, `11c013d`→`90677f8`, `bf1eec4`→`4d28ebd`, `6e0f587`→`8b22cc2` (artık dosya değiştirmez), `e005095`→`601311f`.
+  - Özel raporlar eski kimlikleri kullanır.
+- **Yedek dallar** (GitHub, `yedek/20261216/…`, 21 dal, 2026-12-16 ~09:55):
+  - 16 dal işaretçisi: uç commit dosya değiştirmez, `[skip ci]`; asıl uç = `^`.
+    - `beta3-aday-v77-oncesi`;
+    - `deney/opus-kume-baslik-a`, `deney/opus-olcek-b-kollu`, `deney/opus-acik-zincir`, `deney/kayit-dogrulama`, `deney/plan-izgara`;
+    - `aday/olcek-ve-kume`;
+    - `duzeltme/perde-insert-kontur`, `duzeltme/ortak-katman-hatch`, `duzeltme/geometri-kahin`;
+    - `duzeltme/codex-{benchmark,devir,x5,dugme,atomik}`;
+    - `yedek/paket-oncesi-011d715`.
+  - 5 anlık görüntü (commit edilmemiş işler; çalışma ağaçlarına dokunulmadı): `calisma-kopyasi` (iki kariyer belgesi hariç), `astra-*-calisma` ×4.
+  - CI tetiklenmedi. Gönderimden sonra her yerel dalın commit'leri uzakta (fetch ile doğrulandı).
+  - Yalnız yerel kalan: `yedek-yerel/calisma-kopyasi-20261216` (kariyer belgeleri dahil).
+- **Gizlilik taraması:**
+  - Yöntem: gönderilen her commit'in mesajı, yazarı, eklenen her satırı ve yolları; özel eşlemelerden 191 terim, kişi adları, e-posta, ev yolu, parsel.
+  - Pafta adı, kişi, e-posta ve kadastro bulgusu 0.
+  - Dört README/kapsam görseli gözle açıldı: hepsi sentetik demo ya da boş başlangıç ekranı.
+  - `CLAUDE.md` ve bu belgedeki iki test eden adı çıkarıldı.
+- **v77** (`sonuclar_v77_beta3_son.jsonl`; 08:15–10:20, arka plan önceliği, `--paralel 1`):
+  - 128 kaydın 127'si v76 ile birebir aynı: durumlar, eleman sayıları, sınıflar (`tam_kars.py`, `kayit_analiz.py`). Kaynak değişimi 0.
+  - G02 toplu koşuda sürücünün 20 dk sınırına takıldı (`ZAMAN_ASIMI_20dk`).
+    - Tek başına, sınırsız yeniden koşu (`sonuclar_v77b_G02_tek.jsonl`, betik `dogrulama/beta3_hazirlik_20261216/kanit_son/g02_tek.sh`): 941 s, tepe 1.888 MB (v76: 1.036 s, 2.310 MB); kaynak değişmedi.
+    - G02'si bu kayıtla değiştirilen kopya (`sonuclar_v77c_G02_birlesik.jsonl`) ↔ v76: **128/128 aynı, fark 0**.
+  - Zaman aşımının nedeni ortam: koşunun ilk saatinde makinede yeniden yazım ve gizlilik taraması çalışıyordu.
+    - Küçük paftalarda medyan süre oranı 1,34.
+    - En ağır 10 paftanın hepsi daha hızlı bitti (ör. P073 602 → 377 s); tepe bellek de düştü (P073 1.922 → 1.336 MB).
+    - Olası neden O1 (`0d63696`). v76 ağacında A/B yapılmadı (sahip talimatı: yeni test yok).
+    - Arka plan önceliğindeki süreler performans ölçümü değildir.
+- **Aday dalın gönderimi:** 2026-12-16, sahip izniyle; yeni dal, force yok. Kod ucu `601311f`; üstünde devir belgesi commit'i (kimlik: `git rev-parse origin/beta3/test-surumu`).
+- **CI:** gönderimle `testler` (4 iş) ve `windows-kurulum` başladı.
+  - Kullanım sınırı nedeniyle takibi sahip talimatıyla **Codex'e bırakıldı**; komutlar devir raporu §11.
+  - Sonucu bu satıra yazın. Yalnız bu dosya ile `CLAUDE.md` değişirse CI yeniden başlamaz.
+- **Karar:** motor ve otomatik doğrulama açısından GO; mühendislere dağıtım açısından NO-GO. Açık koşullar: CI, gerçek Windows masaüstünde elle duman testi, indirme adresi ve SHA-256 (release; sahibin kararı). Gerekçe: devir raporu §5.
+- **Dokunulmayanlar:**
+  - `rc/v0.2.2-beta.3` (eski aday, `beta3/test-surumu`'nun atası);
+  - Codex çalışma ağacı;
+  - `~/SCA-PyPI-20261214` (9 commit edilmemiş değişiklik; sahibine bildirildi).
+- **Sıradaki işler:** devir raporu §6 (kararlar) ve §7 (öncelik sırası). Sonraki 128 pafta koşusu **v78**.
