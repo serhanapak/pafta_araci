@@ -69,6 +69,7 @@ from pafta.kiris_eslestirme import (  # noqa: F401
     _parcalari_ve_ciftleri_bul,
     _shared_rail_pairs,
 )
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 # Block report of the direct path (KIRIS_INSERT_TEMSILI_INCELENMEDI): every
 # definition under a reference is walked (no depth limit, as before), nothing
@@ -4323,7 +4324,10 @@ def _dusey_gorunus_bolgelerini_topla(msp, kaynak_doc):
             # The whole source sheet's boxes do not depend on the analysis:
             # a read-only source keeps them between analyses (pafta.onbellek).
             bolgeler.extend(belge_kalici_sonuc(belge, "cizim_baglam.dusey_gorunus", dusey_gorunus_bolgeleri))
-        except Exception:  # noqa: BLE001 - context only lowers confidence; without it nothing changes
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001 - context only lowers confidence; without it nothing changes
+            _yutulan_hata("kiris._dusey_gorunus_bolgelerini_topla", _hata)
             continue
     return bolgeler
 
@@ -5236,6 +5240,8 @@ def kirisleri_isle(
                     if event.katman.casefold() in selected_layers:
                         found.append({"handle": event.kaynak_handle, "entity_turu": kind,
                                       "katman": event.katman, "insert_zinciri": list(event.zincir)})
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - anything the walker cannot read stays on the direct enumeration
                 return None
             return found

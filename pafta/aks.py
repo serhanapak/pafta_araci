@@ -24,6 +24,7 @@ from pafta.dil import _m, _mf
 from pafta.donusum import referans_gecerli as _referans_gecerli
 from pafta import blok_gezgini as _bg
 from pafta import iz as _iz
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # Block references are walked by the shared walker: every definition under a
 # reference (no depth limit, as before), invisible entities included, a
@@ -717,6 +718,8 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
             bx1, by1 = max(p[0] for p in coords), max(p[1] for p in coords)
             xmin, ymin, xmax, ymax = read_region
             return not (bx1 < xmin or bx0 > xmax or by1 < ymin or by0 > ymax)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             return None
 
@@ -729,6 +732,8 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
         visited.add(key)
         try:
             block = doc.blocks.get(name)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             return False
         if block is None:
@@ -865,7 +870,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                           context, nested_chain, child_placement,
                           balloon_symbol_line_handles(block, layer),
                           insert_ancestry + (block_name,))
-        except (AnalizIptalEdildi, _GezginUyusmazligi):
+        except (*_KRITIK_HATALAR, _GezginUyusmazligi):
             # A cancellation asked for while the nested block is read is not a
             # reading error of this reference: it ends the whole read.
             raise
@@ -1153,6 +1158,8 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                             return None     # an entity the walker could not hand over: collect reads it
                     elif event.neden not in ("xclip_desteklenmiyor", "dongu_veya_derinlik"):
                         return None
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - whatever the walker cannot read stays with ``collect``
             return None
         return events
@@ -1236,7 +1243,7 @@ def kaynak_akslari_oku(doc, msp, katmanlar, ayar, bolge=None, iptal_kontrol=None
                 matrices, _, context, placement_id, symbol_lines, _ = cell
                 collect_entity(event.nesne, event.tur, event.katman, matrices, context, event.zincir,
                                placement_id, symbol_lines)
-        except AnalizIptalEdildi:
+        except _KRITIK_HATALAR:
             raise
         except Exception as hata:  # noqa: BLE001 - collect reads the reference instead and raises what it always raised
             if izl is not None:

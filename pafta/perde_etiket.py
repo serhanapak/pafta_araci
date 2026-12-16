@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pafta.geometri import metin_wcs_noktasi, metin_wcs_yonu
 from pafta.kiris_etiket import (_boyuna_aralik, _boyuna_ortusur, _cizgiler, _komsu_cizgiler, _metin,
                                 _tekil_etiketler)
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # "PB33 (30/260)", "P12 25/400", "SW3 30x250": code, then two sizes in cm.
 _PERDE_ETIKETI = re.compile(
@@ -61,6 +62,8 @@ def _etiketler(msp):
         try:
             p = metin_wcs_noktasi(e)
             yon = metin_wcs_yonu(e)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if yon is None:
@@ -173,6 +176,8 @@ def _cizgi_kayitlari(msp, katmanlar):
     for e in msp.query("LINE LWPOLYLINE"):
         try:
             lay = e.dxf.layer
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if str(lay).casefold() not in istenen:
@@ -181,6 +186,8 @@ def _cizgi_kayitlari(msp, katmanlar):
         if e.dxftype() == "LINE":
             try:
                 a, b = e.dxf.start, e.dxf.end
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001
                 continue
             L = math.hypot(b.x - a.x, b.y - a.y)
@@ -197,6 +204,8 @@ def _cizgi_kayitlari(msp, katmanlar):
             pts = [ocs.to_wcs((float(p[0]), float(p[1]), elev)) for p in raw]
             pts = [(float(p.x), float(p.y)) for p in pts]
             bulges = [float(p[2]) for p in raw]
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if e.closed and pts:
@@ -232,6 +241,8 @@ def etiketli_perde_seritleri(doc, cm_per_birim: float, katmanlar) -> list[Etiket
         try:
             p = metin_wcs_noktasi(e)
             yon = metin_wcs_yonu(e)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if yon is None:

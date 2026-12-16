@@ -133,5 +133,18 @@ def belge_kalici_sonuc(doc, ad: str, uret):
         return uret(doc)
     kayit = depo.get(ad)
     if kayit is None or kayit[0] != anahtar:
-        kayit = depo[ad] = (anahtar, uret(doc))
+        # A result built while an optional step failed (pafta.hata.yutulan_hata)
+        # is incomplete: it is returned, its records reach this analysis's
+        # report, but it is not kept. A later analysis would otherwise reuse
+        # the incomplete result without the error, and its report would look
+        # normal.
+        from pafta.hata import yutulan_hata_toplayici, yutulan_hatalari_aktar
+        olaylar: list = []
+        with yutulan_hata_toplayici(olaylar):
+            sonuc = uret(doc)
+        if olaylar:
+            yutulan_hatalari_aktar(olaylar)
+            depo.pop(ad, None)
+            return sonuc
+        kayit = depo[ad] = (anahtar, sonuc)
     return copy.deepcopy(kayit[1])

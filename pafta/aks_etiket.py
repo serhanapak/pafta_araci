@@ -18,6 +18,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from pafta.kiris_etiket import MIN_OY, MIN_PAY
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 # A line end lies on the balloon when its distance to the centre equals the
 # radius within this fraction (the reader's own balloon/end tolerance).
@@ -46,6 +47,8 @@ def aks_katmani_onerisi(doc, haric=()) -> AksKatmaniOnerisi:
     for e in msp.query("CIRCLE"):
         try:
             c, r = e.dxf.center, float(e.dxf.radius)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if r > 0 and math.isfinite(r) and math.isfinite(c.x) and math.isfinite(c.y):
@@ -70,6 +73,8 @@ def aks_katmani_onerisi(doc, haric=()) -> AksKatmaniOnerisi:
             if not _is_axis_label((metin or "").strip()):
                 continue
             p = e.dxf.insert
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         for i in yakin(float(p.x), float(p.y)):
@@ -83,6 +88,8 @@ def aks_katmani_onerisi(doc, haric=()) -> AksKatmaniOnerisi:
     for e in msp.query("LINE"):
         try:
             a, b, katman = e.dxf.start, e.dxf.end, str(e.dxf.layer)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if katman.casefold() in haric_adlar:

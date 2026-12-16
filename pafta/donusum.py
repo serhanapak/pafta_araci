@@ -28,6 +28,7 @@ import math
 from ezdxf.math import Matrix44
 
 from pafta.onbellek import yuva
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 GECERLI, SONLU_DEGIL, TEKIL, COZUNURLUK_ALTI = "GECERLI", "SONLU_DEGIL", "TEKIL", "COZUNURLUK_ALTI"
 COZUNURLUK_BIT = 12
@@ -118,8 +119,12 @@ def blok_icerik_kutusu(blok):
         for entity in blok:
             try:
                 _icerik_noktalari(entity, kutu)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - one unreadable child does not hide the others
                 continue
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         kutu = None
     sonuc = tuple(kutu) if kutu is not None and all(math.isfinite(v) for v in kutu) else None
@@ -210,6 +215,8 @@ def referans_durumu(ref, ust_matris: Matrix44 | None = None, **secenek) -> str:
         if ust_matris is not None:
             m = m @ ust_matris
         return donusum_durumu(m, blok_icerik_kutusu(ref.block()), **secenek)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - an unreadable reference is never treated as usable
         return SONLU_DEGIL
 

@@ -32,6 +32,7 @@ from pafta.dil import _m, _mf
 from pafta.yonetmelik import aktif, perde_oran_ifadesi, perde_oran_alti_ifadesi
 from pafta.donusum import referans_gecerli as _referans_gecerli
 from pafta import blok_gezgini as _bg
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 PERDE_EKSEN_KATMAN = "PERDE_EKSEN"
 
@@ -1333,6 +1334,8 @@ def _perde_etiketleri(msp):
             if not match or not _eleman_etiketi_gibi(text, match):
                 continue
             point = metin_wcs_noktasi(text_entity)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - a broken text is simply not a label
             continue
         a, b = int(match.group(1)), int(match.group(2))
@@ -1758,6 +1761,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             return False
         try:
             block = doc.blocks.get(name)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             return False
         if block is None:   # a reference to a block with no definition holds no geometry
@@ -2317,6 +2322,8 @@ def _ezdxf_cocuklari(ref):
                 child.set_source_block_reference(ref)
         else:
             children = list(ref.virtual_entities(skipped_entity_callback=atla))
+    except _KRITIK_HATALAR:
+        raise
     except Exception as exc:  # noqa: BLE001 - reported by the caller with the reference's handle
         return None, None, exc
     return children, skipped, None
@@ -2412,6 +2419,8 @@ def _gezgin_yerlesimleri(insert, layers, policy, done):
                 # it handed over the nested block's pieces instead.
                 try:
                     child.copy().transform(matrix if matrix is not None else cell_matrix(cell))
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:  # noqa: BLE001
                     fallback = True
                     break
@@ -2467,6 +2476,8 @@ def _gezgin_yerlesimleri(insert, layers, policy, done):
                 # those may lie on other layers than the entity itself.
                 try:
                     entity.copy()
+                except _KRITIK_HATALAR:
+                    raise
                 except Exception:  # noqa: BLE001 - the copying pass decides what this is
                     if iz_ is not None:
                         iz_yol(cell, "kopyali_gecis", "KOPYALANAMAYAN_NESNE")
@@ -2479,6 +2490,8 @@ def _gezgin_yerlesimleri(insert, layers, policy, done):
                 copy = entity.copy()
                 copy.set_source_of_copy(getattr(entity, "source_of_copy", None) or entity)
                 copy.transform(event.matris)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:  # noqa: BLE001 - the copying pass decides what this is
                 if iz_ is not None:
                     iz_yol(cell, "kopyali_gecis", "KOPYASIZ_DONUSUM_BASARISIZ")

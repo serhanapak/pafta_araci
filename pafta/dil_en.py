@@ -1019,4 +1019,6 @@ EN = {
         "A drawing title on the sheet states more than one drawing scale ({0}); one scale cannot be applied to the whole sheet. The unit {1} was selected automatically from geometry; dimensions of parts drawn at another scale are read wrongly. Select a single plan as the analysis region.",
     " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
         " A drawing title on the sheet states more than one drawing scale ({0}); one scale cannot apply to the whole sheet, so no scale was suggested from the column labels.",
+    'Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın.':
+        'One or more analysis steps were skipped because of an unexpected error; warnings and classifications that depend on these steps may be missing. Verify the results manually.',
 }

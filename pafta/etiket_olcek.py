@@ -50,6 +50,7 @@ from pafta.geometri import (
 )
 from pafta.dil import _m, _mf
 from pafta import iz as _iz
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 _BOYUT = re.compile(r"(?<![\d.,])(\d{2,3})\s*[/xX×]\s*(\d{2,3})(?![\d.,])")
 # Physical section sizes a column label plausibly states, in cm.
@@ -156,6 +157,8 @@ def _sekiller(msp):
     for h in msp.query("HATCH"):
         try:
             olcu = _hatch_kolon_olculeri(h, Matrix44())
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - a malformed hatch is just not evidence
             continue
         if olcu is not None:
@@ -301,7 +304,10 @@ def _cizgi_sekilleri(msp):
         # to be caught, otherwise it would surface in the caller's loop and
         # take a valid closed-shape suggestion down with it.
         donguler = list(_dikdortgen_line_donguleri(msp, katmanlar))
-    except Exception:  # noqa: BLE001 - loop search is optional evidence
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001 - loop search is optional evidence
+        _yutulan_hata("etiket_olcek._cizgi_sekilleri", _hata)
         donguler = ()
     for pts, kenarlar, _alan, _handles, ents in donguler:
         yield _sekil(ents[0].dxf.layer, "line", pts, kenarlar)
@@ -329,6 +335,8 @@ def _etiketler(msp):
         try:
             metin = t.plain_text() if t.dxftype() == "MTEXT" else t.dxf.text
             konum = metin_wcs_noktasi(t)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         m = _BOYUT.search(metin or "")
@@ -423,7 +431,10 @@ def _coklu_olcek_basligiyla_durdur(oneri, msp) -> EtiketOlcekOnerisi:
         return oneri
     try:
         beyan = coklu_olcek_basliklari(msp)
-    except Exception:  # noqa: BLE001 - titles are extra caution; without them the decision stands
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001 - titles are extra caution; without them the decision stands
+        _yutulan_hata("etiket_olcek._coklu_olcek_basligiyla_durdur", _hata)
         return oneri
     izl = _iz.etkin()
     if not beyan:
@@ -466,7 +477,10 @@ def etiket_olcek_onerisi(doc, coklu_olcek_basligi: bool = True) -> EtiketOlcekOn
             # withdrew correct suggestions on real sheets (docs section 74).
             oneri = _dusey_gorunus_disinda_dogrula(oneri, dusey_gorunus_bolgeleri(doc, baslik=False),
                                                    etiketler, kapali, cizgiler)
+        except _KRITIK_HATALAR:
+            raise
         except Exception as hata:  # noqa: BLE001 - context is extra caution; without it the decision stands
+            _yutulan_hata("etiket_olcek.etiket_olcek_onerisi", hata)
             if izl is not None:
                 izl.kaydet("etiket", "dusey_gorunus", "atlandi", neden="BAGLAM_HATASI",
                            ek={"hata": type(hata).__name__})

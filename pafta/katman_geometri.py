@@ -31,6 +31,7 @@ import math
 from pafta.geometri import sekil_kutusu, sekle_isaretli_uzaklik, tasiyici_sekli
 from pafta.perde_etiket import MIN_OY, MIN_PAY
 from pafta.perde_serit import _acik_cizgiler
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 
 def _aday_katmanlar(msp, haric):
@@ -39,6 +40,8 @@ def _aday_katmanlar(msp, haric):
     for e in msp.query("LINE LWPOLYLINE POLYLINE"):
         try:
             lay = str(e.dxf.layer)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         if lay.casefold() in haric_adlar:
@@ -105,6 +108,8 @@ def kolon_katmani_geometriden(doc, msp, ayar, haric=(), iptal_kontrol=None, aks_
         try:
             sonuc = kolonlari_isle(doc, msp, [lay], ayar, duzelt=False, iptal_kontrol=iptal_kontrol,
                                    ortusme_denetimi=False)
+        except _KRITIK_HATALAR:
+            raise
         except Exception as exc:  # noqa: BLE001 - a layer that cannot be read as columns does not vote
             from pafta.hata import AnalizIptalEdildi
             if isinstance(exc, AnalizIptalEdildi):
@@ -245,6 +250,8 @@ def perde_adaylari_geometriden(doc, msp, ayar, cm_per_birim, kolon_sekilleri, ha
     try:
         sonuc = (perdeleri_isle(doc, msp, kontur_katmanlari, ayar, duzelt=False, iptal_kontrol=iptal_kontrol)
                  if kontur_katmanlari else None)
+    except _KRITIK_HATALAR:
+        raise
     except Exception as exc:  # noqa: BLE001 - unreadable layers give no candidate
         from pafta.hata import AnalizIptalEdildi
         if isinstance(exc, AnalizIptalEdildi):

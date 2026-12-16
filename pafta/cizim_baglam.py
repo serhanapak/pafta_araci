@@ -25,6 +25,7 @@ import re
 from dataclasses import dataclass, replace
 
 from pafta.cizim_kume import KumeSonucu, cizim_kumelerini_bul
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 # A level mark: an explicit sign and a decimal part; an optional short prefix
 # ("KOT", "EL.", "OK") and an optional unit. Plain numbers are dimensions.
@@ -122,6 +123,8 @@ def _kot_yazilari(msp):
                 yon = metin_wcs_yonu(e)
                 aci = round(math.degrees(math.atan2(yon[1], yon[0]))) % 360 if yon else 0
                 yield v, float(p.x), float(p.y), h, aci
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - one unreadable text never stops the search
             continue
 
@@ -186,7 +189,10 @@ def dusey_gorunus_bolgeleri(doc, kume_sonucu: KumeSonucu | None = None, baslik: 
         try:
             from pafta.plan_bolge import _basliklar
             plan_basliklari = [(x, y) for x, y, _h, _metin, tur in _basliklar(msp) if tur not in (None, "DIGER")]
-        except Exception:  # noqa: BLE001
+        except _KRITIK_HATALAR:
+            raise
+        except Exception as _hata:  # noqa: BLE001
+            _yutulan_hata("cizim_baglam.dusey_gorunus_bolgeleri", _hata)
             plan_basliklari = []
         yakin = BASLIK_PLAN_YAKINLIK_HUCRE * sonuc.hucre
         for kume in ince.kumeler:
@@ -235,6 +241,8 @@ def _kutu_olabilir(msp, baslik: bool) -> bool:
         from pafta.plan_bolge import _basliklar, _sade
         return any(any(w in _sade(metin) for w in GORUNUS_KESIT_KELIMELERI)
                    for _x, _y, _h, metin, _tur in _basliklar(msp))
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - when in doubt, do the full search
         return True
 
@@ -261,7 +269,10 @@ def _baslik_celiskilerini_isaretle(msp, bolgeler) -> None:
             if s_ic and (A._kaynaklardan_oneri(e_ic, s_ic, lambda: []).durum in ("ONERI", "CELISKILI")
                          or A._desteklenmeyen_destek(s_ic, e_ic) >= A.MIN_ESLESME):
                 bolgeler[i] = replace(b, celiskili=True)
-    except Exception:  # noqa: BLE001 - without the check the boxes stay as found
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:  # noqa: BLE001 - without the check the boxes stay as found
+        _yutulan_hata("cizim_baglam._baslik_celiskilerini_isaretle", _hata)
         return
 
 
@@ -269,6 +280,8 @@ def _sade_guvenli(metin) -> str:
     try:
         from pafta.plan_bolge import _sade
         return _sade(metin)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001
         return ""
 

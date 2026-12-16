@@ -1020,4 +1020,6 @@ DE = {
         "Ein Zeichnungstitel auf dem Blatt nennt mehr als einen Zeichnungsmaßstab ({0}); ein einziger Maßstab kann nicht auf das ganze Blatt angewendet werden. Die Einheit {1} wurde automatisch aus der Geometrie gewählt; Maße von Teilen in einem anderen Maßstab werden falsch gelesen. Wählen Sie einen einzelnen Plan als Analysebereich.",
     " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
         " Ein Zeichnungstitel auf dem Blatt nennt mehr als einen Zeichnungsmaßstab ({0}); ein einziger Maßstab gilt nicht für das ganze Blatt, daher wurde aus den Stützenbeschriftungen kein Maßstab vorgeschlagen.",
+    'Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın.':
+        'Ein oder mehrere Analyseschritte wurden wegen eines unerwarteten Fehlers übersprungen; von diesen Schritten abhängige Warnungen und Klassifizierungen können fehlen. Prüfen Sie die Ergebnisse manuell.',
 }

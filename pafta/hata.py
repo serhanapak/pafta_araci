@@ -1,4 +1,9 @@
 from collections import Counter
+from collections.abc import Callable
+import contextlib
+import contextvars
+import functools
+from typing import Any, Concatenate, ParamSpec, TypeVar
 from dataclasses import dataclass, field
 from enum import Enum
 import json
@@ -21,6 +26,69 @@ SIDDETLER = SIDDET
 
 class AnalizIptalEdildi(Exception):
     """Cooperative cancellation requested at a safe analysis-loop boundary."""
+
+
+# Errors a broad ``except Exception`` must never swallow: a cancelled
+# analysis must stop, and an out-of-memory step must not quietly yield a
+# partial (and therefore possibly wrong) engineering result.
+KRITIK_HATALAR = (AnalizIptalEdildi, MemoryError)
+
+_YUTULAN_HATALAR: contextvars.ContextVar[list | None] = contextvars.ContextVar("sca_yutulan_hatalar", default=None)
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def yutulan_hata(adim: str, hata: BaseException) -> None:
+    """Called from a broad handler of an optional analysis step.
+
+    Re-raises cancellation and ``MemoryError``; otherwise records the step
+    name and the exception TYPE (never its text: it may hold paths or project
+    data) so the report can say that the step was skipped. Outside an
+    analysis (no collector) the call only re-raises critical errors.
+    """
+    if isinstance(hata, KRITIK_HATALAR):
+        raise hata
+    liste = _YUTULAN_HATALAR.get()
+    if liste is not None:
+        kayit = (str(adim), type(hata).__name__)
+        if kayit not in liste:
+            liste.append(kayit)
+
+
+@contextlib.contextmanager
+def yutulan_hata_toplayici(liste: list):
+    """Collect :func:`yutulan_hata` records of the enclosed work into ``liste``."""
+    token = _YUTULAN_HATALAR.set(liste)
+    try:
+        yield liste
+    finally:
+        _YUTULAN_HATALAR.reset(token)
+
+
+def yutulan_hatalari_toplayan(yontem: Callable[Concatenate[Any, _P], _R]) -> Callable[Concatenate[Any, _P], _R]:
+    """Method decorator: the call runs inside a collector kept on the instance.
+
+    The records gather in ``self._yutulan_hatalar`` across every decorated
+    method of one object (construction, cleaning, axis pass). The wrapped
+    signature is kept for callers, ``inspect`` and type checkers.
+    """
+    @functools.wraps(yontem)
+    def sarici(self: Any, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+        liste = self.__dict__.setdefault("_yutulan_hatalar", [])
+        with yutulan_hata_toplayici(liste):
+            return yontem(self, *args, **kwargs)
+    return sarici
+
+
+def yutulan_hatalari_aktar(kayitlar) -> None:
+    """Forward ``(step, type)`` records gathered by a nested collector to the active one."""
+    liste = _YUTULAN_HATALAR.get()
+    if liste is None:
+        return
+    for kayit in kayitlar:
+        kayit = (str(kayit[0]), str(kayit[1]))
+        if kayit not in liste:
+            liste.append(kayit)
 
 
 class _Kod:
@@ -49,6 +117,9 @@ class HataKodu:
         lambda: _m("DWG okuyucusu desteklenmeyen veya eksik CAD verisi bildirimi üretti; analiz sonucu bu sınırlamayla değerlendirilmelidir."),
     )
     DOSYA_BASARISIZ = _Kod("DOSYA_BASARISIZ", Kategori.ISLEMSEL, lambda: _m("Dosya işlenirken kritik hata oluştu."))
+    ADIM_HATASI_ATLANDI = _Kod("ADIM_HATASI_ATLANDI", Kategori.ISLEMSEL,
+        lambda: _m("Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın."),
+    )
     KIRIS_CAKISIK_SILINEN = _Kod("KIRIS_CAKISIK_SILINEN", Kategori.GEOMETRIK,
         lambda: _m("Mükerrer/silinen çizgi geometrik çakışması tespit edildi."),
     )

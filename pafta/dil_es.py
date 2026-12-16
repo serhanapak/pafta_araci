@@ -1020,4 +1020,6 @@ ES = {
         "Un título de dibujo del plano indica más de una escala de dibujo ({0}); no se puede aplicar una sola escala a todo el plano. La unidad {1} se eligió automáticamente a partir de la geometría; las medidas de las partes dibujadas a otra escala se leen mal. Seleccione una sola planta como zona de análisis.",
     " Paftadaki bir çizim başlığı birden çok çizim ölçeği yazıyor ({0}); tek ölçek bütün paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.":
         " Un título de dibujo de la hoja indica más de una escala de dibujo ({0}); una sola escala no puede aplicarse a toda la hoja, por lo que no se propuso ninguna escala a partir de las etiquetas de pilares.",
+    'Bir veya daha fazla analiz adımı beklenmeyen bir hata nedeniyle atlandı; bu adımlara bağlı uyarılar ve sınıflandırmalar eksik olabilir. Sonuçları elle doğrulayın.':
+        'Uno o más pasos del análisis se omitieron por un error inesperado; pueden faltar advertencias y clasificaciones que dependen de esos pasos. Verifique los resultados manualmente.',
 }

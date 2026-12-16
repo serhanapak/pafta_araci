@@ -22,6 +22,7 @@ from pafta.geometri import blok_olaylari, kaynak_geometrisi, metin_wcs_noktasi, 
 from pafta.hata import Bulgu
 from pafta.dil import _m, _mf
 from pafta.onbellek import yuva
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR, yutulan_hata as _yutulan_hata
 
 
 _GEOMETRY_TYPES = {
@@ -57,6 +58,8 @@ def _extent(entity, geo=None):
             value.extmin.x, value.extmin.y, value.extmax.x, value.extmax.y
         ))
         return result if all(math.isfinite(x) for x in result) else None
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return None
 
@@ -129,6 +132,8 @@ def _entity_occurrences(doc):
         try:
             # Whole-sheet inventory: read the shared table, never add to it.
             olaylar = bg.ortak_olaylar(entity, geo, kaydet=False)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - the reference stays in the count; a failed expansion is not an empty block
             yield entity, str(entity.dxf.get("layer", "0")), str(entity.dxf.get("handle", "")), [], "INSERT_CONTAINER", bos
             continue
@@ -196,6 +201,8 @@ def _entity_occurrences_eski(doc):
                             yield proxy, effective, source_handle, list(next_chain), "BLOCK_CHILD"
                     else:
                         yield virtual, layer, "", list(next_chain), "BLOCK_CHILD_ID_UNRESOLVED"
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             # The root INSERT remains in the queue; failed expansion is not a
             # successful empty block.
@@ -211,6 +218,8 @@ def _entity_text(entity):
             return str(entity.dxf.text)
         if entity.dxftype() == "MTEXT":
             return str(entity.plain_text())
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         pass
     return ""
@@ -245,6 +254,8 @@ def _simple_source_geometry(entity):
                     "radius": float(entity.dxf.radius),
                     "start_angle": float(entity.dxf.start_angle),
                     "end_angle": float(entity.dxf.end_angle)}
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         return None
     return None
@@ -363,6 +374,8 @@ def _entity_layer_name(entity):
         return None
     try:
         value = namespace.get("layer", None)
+    except _KRITIK_HATALAR:
+        raise
     except Exception:
         # EntityDB can contain non-graphical records and R12 upgrade helpers;
         # an unavailable layer is provenance uncertainty, not an analysis error.
@@ -580,6 +593,8 @@ def _drawing_region_proposals(doc, *, max_regions=200, max_handles=120):
                 context = source_text_context(raw)
                 normalized = normalize_source_text(raw)
                 label_match = re.match(r"^\s*(KZ|MK|K|SZ|S|P)\s*[-–]?\s*(\d+)(?:\b|\s|\()", normalized)
+            except _KRITIK_HATALAR:
+                raise
             except Exception:
                 # A text without a box used to be skipped before it was read.
                 if _extent(entity, geo) is None:
@@ -1934,6 +1949,8 @@ def _kiris_kutulari(beam_candidates):
                 half = 0.0
             row = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), half)
             boxes[index] = row if all(math.isfinite(v) for v in row) else (-np.inf, -np.inf, np.inf, np.inf, 0.0)
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - anything odd goes to the exact path
             boxes[index] = (-np.inf, -np.inf, np.inf, np.inf, 0.0)
     onbellek[:] = [beam_candidates, (beams, boxes)]
@@ -2039,6 +2056,8 @@ def _record_source_ring(doc, item):
             points = _duz_kapali_noktalari(entities[0])
             if points and len(points) >= 3:
                 return points
+        except _KRITIK_HATALAR:
+            raise
         except Exception:
             return []
     line_entities = [entity for entity in entities if entity.dxftype() == "LINE"]
@@ -2101,7 +2120,10 @@ def link_hatch_and_carrier_evidence(doc, verticals, compound_candidates, beam_ca
             points = _duz_kapali_noktalari(hatch)
             if points and len(points) >= 3:
                 hatches.append((hatch, points))
-    except Exception:
+    except _KRITIK_HATALAR:
+        raise
+    except Exception as _hata:
+        _yutulan_hata("profil.link_hatch_and_carrier_evidence", _hata)
         hatches = []
 
     candidates = list(verticals or ()) + list(compound_candidates or ())

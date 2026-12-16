@@ -33,6 +33,7 @@ from pafta.geometri import (genislik_sinirlari, koordinat_buyuklugu, sekil_kutus
                             tasiyici_sekli)
 from pafta.perde import perde_orani_sinifla
 from pafta.perde_etiket import _KALINLIK_CM, _PARALEL_COS, EtiketliPerdeSeridi
+from pafta.hata import KRITIK_HATALAR as _KRITIK_HATALAR
 
 _ORTAK_PAY = 0.9          # the common stretch covers at least this share of the shorter face
 _UC_PAYI = 1.0            # an end "stands at" an element within one wall thickness
@@ -68,6 +69,8 @@ def _acik_cizgiler(msp, katmanlar):
                 if len(pts) >= 4 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) == 0.0:
                     continue
                 bulges = [float(p[2]) for p in raw]
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001 - an unreadable entity is not a wall face
             continue
         for i, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
@@ -237,6 +240,8 @@ def _etkin_kalem(doc, katman):
     try:
         lay = doc.layers.get(katman)
         l_renk, l_kal = int(lay.dxf.get("color", 7)), int(lay.dxf.get("lineweight", -3))
+    except _KRITIK_HATALAR:
+        raise
     except Exception:  # noqa: BLE001 - a layer missing from the table has AutoCAD's defaults
         l_renk, l_kal = 7, -3
     sayim: dict = {}
@@ -246,6 +251,8 @@ def _etkin_kalem(doc, katman):
                 continue
             renk = int(e.dxf.get("color", 256))
             kal = int(e.dxf.get("lineweight", -1))
+        except _KRITIK_HATALAR:
+            raise
         except Exception:  # noqa: BLE001
             continue
         renk = l_renk if renk in (0, 256) else renk
