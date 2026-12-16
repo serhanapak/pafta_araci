@@ -74,3 +74,14 @@ def test_kullanici_verisi_konumlari_programin_yazdigi_yerlerle_ayni():
     kontrol = (KOK / "gui" / "kontrol.py").read_text(encoding="utf-8")
     assert 'app.setApplicationName("Structural CAD Analyzer")' in app
     assert 'ad = "Structural CAD Analyzer"' in kontrol and 'os.environ.get("APPDATA")' in kontrol
+
+
+def test_eski_moduller_yalniz_onceki_sca_kurulumundan_silinir():
+    """Beta 3 independent audit L3: another program's _internal folder is never removed."""
+    metin = _metin()
+    assert _bolum(metin, "InstallDelete") == [
+        'Type: filesandordirs; Name: "{app}\\_internal"; Check: OncekiScaKurulumu']
+    kod = metin[metin.index("[Code]"):]
+    govde = kod[kod.index("function OncekiScaKurulumu(): Boolean;"):]
+    govde = govde[:govde.index("end;") + 4]
+    assert "Result := FileExists(ExpandConstant('{app}\\SCA.exe'));" in govde
