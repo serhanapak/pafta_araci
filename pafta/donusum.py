@@ -192,20 +192,6 @@ def donusum_durumu(m: Matrix44, kutu=None, *, bit: int = COZUNURLUK_BIT, ek_buyu
             or (y1 - y0 > kaynak_esik and (y1 - y0) * ly <= esik)):
         return COZUNURLUK_ALTI
     return GECERLI
-    kalan = [ext * l > esik for ext, l in yonler]
-    # The whole content collapses: nothing of it can be told apart any more.
-    if not any(kalan):
-        return COZUNURLUK_ALTI
-    # One direction is lost. That is the TRANSFORM's doing only when the same
-    # extent would have survived under the other axis's scale (an anisotropic
-    # squeeze). A content that is merely thin (a nearly vertical line, 1e-7
-    # wide) loses its thinness at any large coordinate under a plain placement:
-    # the reference is valid, and was wrongly excluded before (audit 2026-12-11).
-    buyuk = max(lx, ly)
-    for (ext, l), kaldi in zip(yonler, kalan):
-        if not kaldi and ext * buyuk > esik:
-            return COZUNURLUK_ALTI
-    return GECERLI
 
 
 def referans_durumu(ref, ust_matris: Matrix44 | None = None, **secenek) -> str:
