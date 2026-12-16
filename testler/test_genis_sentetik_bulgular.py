@@ -2,7 +2,7 @@
 
 Campaign: ``tools/genis_sentetik_kampanya.py`` (5 500 synthetic drawings, eight
 families x seven metamorphic variants, 2026-12-16; raw results outside the
-repository). Section numbers ``G1`` ... ``G6`` and ``P1`` ... ``P6`` refer to the
+repository). Section numbers ``G1`` ... ``G6`` and ``P1`` ... ``P7`` refer to the
 campaign report of that date.
 
 Every expectation is geometric and fixed by construction (a closed outline
@@ -287,6 +287,24 @@ def test_cizgi_dongusu_kose_boslugu(tmp_path, bosluk, bulunur):
     _dikdortgen(msp, 580, -20, 620, 20, "KOLON")
     _kiris_yuzleri(msp, 20, 580)
     rapor = ciz_ve_analiz(doc, f"bosluk_{bosluk}", tmp_path, birim_zorla="cm")
+    assert bool(_yakindaki(rapor, 0.0, 0.0, 1.0)) is bulunur
+
+
+# ------------------------------------------------------------------ P7: open polyline outline
+@pytest.mark.parametrize("ad,noktalar,bulunur", [
+    # closed geometry, last vertex repeats the first, but the CLOSED flag is not set: read as closed
+    ("bayraksiz", [(-20, -20), (20, -20), (20, 20), (-20, 20), (-20, -20)], True),
+    # one side missing: not a closed outline, the column is left out (campaign: 329 of 1 211 missed)
+    ("eksik_kenar", [(-20, -20), (20, -20), (20, 20), (-20, 20)], False),
+])
+def test_acik_cizgi_kolon_konturu(tmp_path, ad, noktalar, bulunur):
+    """Pinned (P7): an open LWPOLYLINE is a column outline only when its ends meet."""
+    doc = _belge()
+    msp = doc.modelspace()
+    msp.add_lwpolyline(noktalar, close=False, dxfattribs={"layer": "KOLON"})
+    _dikdortgen(msp, 580, -20, 620, 20, "KOLON")
+    _kiris_yuzleri(msp, 20, 580)
+    rapor = ciz_ve_analiz(doc, f"acik_{ad}", tmp_path, birim_zorla="cm")
     assert bool(_yakindaki(rapor, 0.0, 0.0, 1.0)) is bulunur
 
 
