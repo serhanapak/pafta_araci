@@ -65,8 +65,8 @@ SV = {
         "överlappande konturer: {0} till {1} separata element",
     "unknown":
         "okänt",
-    "{0:.1f} GB":
-        "{0:.1f} GB",
+    "{0} GB":
+        "{0} GB",
     "Low (8 GB class or ≤ 2 cores)":
         "Låg (8 GB-klass eller ≤ 2 kärnor)",
     "Medium":
@@ -93,8 +93,8 @@ SV = {
         "Datorklass",
     "Single-core speed score":
         "Hastighetspoäng för en kärna",
-    "{0:.1f} million operations/s (compares machines only)":
-        "{0:.1f} miljoner operationer/s (jämför bara datorer)",
+    "{0} million operations/s (compares machines only)":
+        "{0} miljoner operationer/s (jämför bara datorer)",
     "Memory of the open drawing":
         "Minne för den öppna ritningen",
     "the open drawing is released before another is read":
@@ -113,8 +113,8 @@ SV = {
         "Ritningen målas av Qts rastermotor på alla datorer; analysresultaten beror aldrig på grafikkortet.",
     "Low memory":
         "Lite minne",
-    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
-        "Analysen av den här ritningen väntas behöva cirka {0:.1f} GB mer minne; {1:.1f} GB är ledigt. Datorn kan bli mycket långsam. Stäng andra program innan du fortsätter.\n\nStarta analysen ändå?",
+    "The analysis of this drawing is expected to need about {0} GB more memory; {1} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "Analysen av den här ritningen väntas behöva cirka {0} GB mer minne; {1} GB är ledigt. Datorn kan bli mycket långsam. Stäng andra program innan du fortsätter.\n\nStarta analysen ändå?",
     'Work area':
         'Arbetsyta',
     'Switch between light and dark work area':
@@ -521,8 +521,8 @@ SV = {
         "Utsträckningens betydelse",
     "File":
         "Arkiv",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Fil: {0}\nDXF-version: {1}\nRå $INSUNITS-kod i filhuvudet: {2!r} (endast metadata; ingen enhet härleds)\n\nObjekt i modellrymden: {3}\nVisade geometriinstanser: {4}\nVisade lager: {5}\nInläsning: {6:.3f}s läsning + {7:.3f}s scenbygge\nRSS-ökning / processens topp: {8} / {9} MiB\n\n{10}\nVisade typer: {11}\n\nAntal som inte ritats / inte stöds: {12}\n\nVisningens begränsningar: kurvornas tessellering är ungefärlig; tecken använder systemets typsnitt; objektens linjetyp/linjebredd och visst beteende hos annotativa/dynamiska block återges inte helt. Detta är en skrivskyddad granskningsvy, inte en CAD-redigerare eller ett analysresultat.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Fil: {0}\nDXF-version: {1}\nRå $INSUNITS-kod i filhuvudet: {2!r} (endast metadata; ingen enhet härleds)\n\nObjekt i modellrymden: {3}\nVisade geometriinstanser: {4}\nVisade lager: {5}\nInläsning: {6}s läsning + {7}s scenbygge\nRSS-ökning / processens topp: {8} / {9} MiB\n\n{10}\nVisade typer: {11}\n\nAntal som inte ritats / inte stöds: {12}\n\nVisningens begränsningar: kurvornas tessellering är ungefärlig; tecken använder systemets typsnitt; objektens linjetyp/linjebredd och visst beteende hos annotativa/dynamiska block återges inte helt. Detta är en skrivskyddad granskningsvy, inte en CAD-redigerare eller ett analysresultat.",
     "Filter layers…":
         "Filtrera lager…",
     "Finding":
@@ -601,10 +601,10 @@ SV = {
         "Lager",
     "Load saved calibration":
         "Läs in sparad kalibrering",
-    "Loaded read-only · {0:.2f}s · {1}":
-        "Inläst skrivskyddat · {0:.2f}s · {1}",
-    "Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}":
-        "Inläst skrivskyddat · {0:.2f}s · {1} objektinstanser som inte stöds/inte ritats · {2}",
+    "Loaded read-only · {0}s · {1}":
+        "Inläst skrivskyddat · {0}s · {1}",
+    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
+        "Inläst skrivskyddat · {0}s · {1} objektinstanser som inte stöds/inte ritats · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Sparade referenser lästes in för exakt samma källsökväg och innehållshash. Granska innan du tillämpar.",
     "Low evidence · not a source axis":
@@ -1047,8 +1047,8 @@ SV = {
         "WCS-koordinater; råa ritningsenheter",
     "WCS point {0}":
         "WCS-punkt {0}",
-    "WCS region: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}":
-        "WCS-område: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}",
+    "WCS region: {0}, {1} — {2}, {3}":
+        "WCS-område: {0}; {1} — {2}; {3}",
     "WCS span":
         "WCS-spann",
     "WCS witness points projected along OCS dimension direction":
@@ -1077,8 +1077,8 @@ SV = {
         "Vittnes- + baslinjehandles",
     "Write estimated axes to DXF (AKS_TAHMIN)":
         "Skriv uppskattade axlar till DXF (AKS_TAHMIN)",
-    "X {0:,.3f}   Y {1:,.3f}   (raw drawing units)":
-        "X {0:,.3f}   Y {1:,.3f}   (råa ritningsenheter)",
+    "X {0:.3f}   Y {1:.3f}   (raw drawing units)":
+        "X {0:.3f}   Y {1:.3f}   (råa ritningsenheter)",
     "X —   Y —   (raw drawing units)":
         "X —   Y —   (råa ritningsenheter)",
     "Zoom in":

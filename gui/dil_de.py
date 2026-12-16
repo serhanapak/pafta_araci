@@ -65,8 +65,8 @@ DE = {
         "überlappende Umrisse: {0} bis {1} getrennte Bauteile",
     "unknown":
         "unbekannt",
-    "{0:.1f} GB":
-        "{0:.1f} GB",
+    "{0} GB":
+        "{0} GB",
     "Low (8 GB class or ≤ 2 cores)":
         "Niedrig (8-GB-Klasse oder ≤ 2 Kerne)",
     "Medium":
@@ -93,8 +93,8 @@ DE = {
         "Geräteklasse",
     "Single-core speed score":
         "Einkern-Geschwindigkeitswert",
-    "{0:.1f} million operations/s (compares machines only)":
-        "{0:.1f} Millionen Operationen/s (nur zum Vergleich von Rechnern)",
+    "{0} million operations/s (compares machines only)":
+        "{0} Millionen Operationen/s (nur zum Vergleich von Rechnern)",
     "Memory of the open drawing":
         "Speicher der offenen Zeichnung",
     "the open drawing is released before another is read":
@@ -113,8 +113,8 @@ DE = {
         "Die Zeichnung wird auf jedem Rechner mit der Raster-Engine von Qt gezeichnet; Analyseergebnisse hängen nie von der Grafikkarte ab.",
     "Low memory":
         "Wenig Speicher",
-    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
-        "Die Analyse dieser Zeichnung braucht voraussichtlich etwa {0:.1f} GB zusätzlichen Speicher; {1:.1f} GB sind frei. Der Rechner kann stark langsamer werden. Schließen Sie vorher andere Programme.\n\nAnalyse trotzdem starten?",
+    "The analysis of this drawing is expected to need about {0} GB more memory; {1} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "Die Analyse dieser Zeichnung braucht voraussichtlich etwa {0} GB zusätzlichen Speicher; {1} GB sind frei. Der Rechner kann stark langsamer werden. Schließen Sie vorher andere Programme.\n\nAnalyse trotzdem starten?",
     'Work area':
         'Arbeitsfläche',
     'Switch between light and dark work area':
@@ -521,8 +521,8 @@ DE = {
         "Bedeutung der Ausdehnung",
     "File":
         "Datei",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Datei: {0}\nDXF-Version: {1}\n$INSUNITS-Rohcode der Kopfzeile: {2!r} (nur Metadaten; keine Einheitenableitung)\n\nObjekte im Modellbereich: {3}\nAngezeigte Geometrieinstanzen: {4}\nAngezeigte Layer: {5}\nLaden: {6:.3f} s Einlesen + {7:.3f} s Szenenaufbau\nRSS-Zuwachs / Prozessspitze: {8} / {9} MiB\n\n{10}\nAngezeigte Typen: {11}\n\nNicht dargestellt / nicht unterstützt: {12}\n\nDarstellungsgrenzen: Kurven werden näherungsweise zerlegt; Textglyphen nutzen lokale Systemschriftmetriken; Linientyp/Linienstärke einzelner Objekte und manches Verhalten beschriftungsabhängiger/dynamischer Blöcke wird nicht vollständig wiedergegeben. Dies ist eine schreibgeschützte Prüfansicht, kein CAD-Editor und kein Analyseergebnis.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Datei: {0}\nDXF-Version: {1}\n$INSUNITS-Rohcode der Kopfzeile: {2!r} (nur Metadaten; keine Einheitenableitung)\n\nObjekte im Modellbereich: {3}\nAngezeigte Geometrieinstanzen: {4}\nAngezeigte Layer: {5}\nLaden: {6} s Einlesen + {7} s Szenenaufbau\nRSS-Zuwachs / Prozessspitze: {8} / {9} MiB\n\n{10}\nAngezeigte Typen: {11}\n\nNicht dargestellt / nicht unterstützt: {12}\n\nDarstellungsgrenzen: Kurven werden näherungsweise zerlegt; Textglyphen nutzen lokale Systemschriftmetriken; Linientyp/Linienstärke einzelner Objekte und manches Verhalten beschriftungsabhängiger/dynamischer Blöcke wird nicht vollständig wiedergegeben. Dies ist eine schreibgeschützte Prüfansicht, kein CAD-Editor und kein Analyseergebnis.",
     "Filter layers…":
         "Layer filtern…",
     "Finding":
@@ -601,10 +601,10 @@ DE = {
         "Layer",
     "Load saved calibration":
         "Gespeicherte Kalibrierung laden",
-    "Loaded read-only · {0:.2f}s · {1}":
-        "Schreibgeschützt geladen · {0:.2f} s · {1}",
-    "Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}":
-        "Schreibgeschützt geladen · {0:.2f} s · {1} nicht unterstützte/nicht dargestellte Objektinstanzen · {2}",
+    "Loaded read-only · {0}s · {1}":
+        "Schreibgeschützt geladen · {0} s · {1}",
+    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
+        "Schreibgeschützt geladen · {0} s · {1} nicht unterstützte/nicht dargestellte Objektinstanzen · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Gespeicherte Referenzen für genau diesen Quellpfad und diese Inhaltsprüfsumme geladen. Vor dem Anwenden prüfen.",
     "Low evidence · not a source axis":
@@ -1047,8 +1047,8 @@ DE = {
         "WCS-Koordinaten; Zeichnungs-Rohwerte",
     "WCS point {0}":
         "WCS-Punkt {0}",
-    "WCS region: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}":
-        "WCS-Bereich: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}",
+    "WCS region: {0}, {1} — {2}, {3}":
+        "WCS-Bereich: {0}; {1} — {2}; {3}",
     "WCS span":
         "WCS-Strecke",
     "WCS witness points projected along OCS dimension direction":
@@ -1077,8 +1077,8 @@ DE = {
         "Handles von Hilfs- und Maßlinien",
     "Write estimated axes to DXF (AKS_TAHMIN)":
         "Geschätzte Achsen in DXF schreiben (AKS_TAHMIN)",
-    "X {0:,.3f}   Y {1:,.3f}   (raw drawing units)":
-        "X {0:,.3f}   Y {1:,.3f}   (Zeichnungs-Rohwerte)",
+    "X {0:.3f}   Y {1:.3f}   (raw drawing units)":
+        "X {0:.3f}   Y {1:.3f}   (Zeichnungs-Rohwerte)",
     "X —   Y —   (raw drawing units)":
         "X —   Y —   (Zeichnungs-Rohwerte)",
     "Zoom in":

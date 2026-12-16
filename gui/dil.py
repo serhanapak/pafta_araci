@@ -182,8 +182,8 @@ TR = {
         "üst üste binen konturlar: {0} ile {1} arasında ayrı eleman",
     "unknown":
         "bilinmiyor",
-    "{0:.1f} GB":
-        "{0:.1f} GB",
+    "{0} GB":
+        "{0} GB",
     "Low (8 GB class or ≤ 2 cores)":
         "Düşük (8 GB sınıfı veya ≤ 2 çekirdek)",
     "Medium":
@@ -210,8 +210,8 @@ TR = {
         "Makine sınıfı",
     "Single-core speed score":
         "Tek çekirdek hız puanı",
-    "{0:.1f} million operations/s (compares machines only)":
-        "{0:.1f} milyon işlem/s (yalnız makineleri karşılaştırır)",
+    "{0} million operations/s (compares machines only)":
+        "{0} milyon işlem/s (yalnız makineleri karşılaştırır)",
     "Memory of the open drawing":
         "Açık çizimin belleği",
     "the open drawing is released before another is read":
@@ -230,8 +230,8 @@ TR = {
         "Çizim her makinede Qt'nin raster motoruyla boyanır; analiz sonuçları ekran kartına hiçbir zaman bağlı değildir.",
     "Low memory":
         "Bellek az",
-    "The analysis of this drawing is expected to need about {0:.1f} GB more memory; {1:.1f} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
-        "Bu çizimin analizi yaklaşık {0:.1f} GB ek bellek gerektirebilir; {1:.1f} GB boş. Bilgisayar ciddi biçimde yavaşlayabilir. Devam etmeden önce diğer programları kapatın.\n\nAnaliz yine de başlatılsın mı?",
+    "The analysis of this drawing is expected to need about {0} GB more memory; {1} GB is free. The computer may slow down sharply. Close other programs before continuing.\n\nStart the analysis anyway?":
+        "Bu çizimin analizi yaklaşık {0} GB ek bellek gerektirebilir; {1} GB boş. Bilgisayar ciddi biçimde yavaşlayabilir. Devam etmeden önce diğer programları kapatın.\n\nAnaliz yine de başlatılsın mı?",
     'Work area':
         'Çalışma alanı',
     'Switch between light and dark work area':
@@ -638,8 +638,8 @@ TR = {
         "Kapsamın anlamı",
     "File":
         "Dosya",
-    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
-        "Dosya: {0}\nDXF sürümü: {1}\n$INSUNITS ham başlık kodu: {2!r} (yalnız bilgi; birim çıkarımı yapılmaz)\n\nModel alanı nesneleri: {3}\nGösterilen geometri örnekleri: {4}\nGösterilen katmanlar: {5}\nYükleme: {6:.3f} s ayrıştırma + {7:.3f} s sahne kurulumu\nRSS artışı / süreç tepesi: {8} / {9} MiB\n\n{10}\nGösterilen türler: {11}\n\nÇizilmeyen / desteklenmeyen sayılar: {12}\n\nGösterim sınırları: eğri parçalama yaklaşıktır; yazı glifleri yerel sistem yazı tipi ölçülerini kullanır; nesne çizgi tipi/kalınlığı ve bazı ölçekli/dinamik blok davranışları tam yansıtılmaz. Bu, salt okunur bir inceleme görünümüdür; CAD düzenleyicisi ya da analiz sonucu değildir.",
+    "File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.":
+        "Dosya: {0}\nDXF sürümü: {1}\n$INSUNITS ham başlık kodu: {2!r} (yalnız bilgi; birim çıkarımı yapılmaz)\n\nModel alanı nesneleri: {3}\nGösterilen geometri örnekleri: {4}\nGösterilen katmanlar: {5}\nYükleme: {6} s ayrıştırma + {7} s sahne kurulumu\nRSS artışı / süreç tepesi: {8} / {9} MiB\n\n{10}\nGösterilen türler: {11}\n\nÇizilmeyen / desteklenmeyen sayılar: {12}\n\nGösterim sınırları: eğri parçalama yaklaşıktır; yazı glifleri yerel sistem yazı tipi ölçülerini kullanır; nesne çizgi tipi/kalınlığı ve bazı ölçekli/dinamik blok davranışları tam yansıtılmaz. Bu, salt okunur bir inceleme görünümüdür; CAD düzenleyicisi ya da analiz sonucu değildir.",
     "Filter layers…":
         "Katmanları süz…",
     "Finding":
@@ -718,10 +718,10 @@ TR = {
         "Katmanlar",
     "Load saved calibration":
         "Kayıtlı kalibrasyonu yükle",
-    "Loaded read-only · {0:.2f}s · {1}":
-        "Salt okunur yüklendi · {0:.2f} s · {1}",
-    "Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}":
-        "Salt okunur yüklendi · {0:.2f} s · {1} desteklenmeyen/çizilmeyen nesne örneği · {2}",
+    "Loaded read-only · {0}s · {1}":
+        "Salt okunur yüklendi · {0} s · {1}",
+    "Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}":
+        "Salt okunur yüklendi · {0} s · {1} desteklenmeyen/çizilmeyen nesne örneği · {2}",
     "Loaded saved references for the exact source path and content hash. Review before applying.":
         "Tam kaynak yolu ve içerik özeti için kayıtlı referanslar yüklendi. Uygulamadan önce inceleyin.",
     "Low evidence · not a source axis":
@@ -1164,8 +1164,8 @@ TR = {
         "WCS koordinatları; ham çizim birimi",
     "WCS point {0}":
         "WCS noktası {0}",
-    "WCS region: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}":
-        "WCS bölgesi: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}",
+    "WCS region: {0}, {1} — {2}, {3}":
+        "WCS bölgesi: {0}; {1} — {2}; {3}",
     "WCS span":
         "WCS açıklığı",
     "WCS witness points projected along OCS dimension direction":
@@ -1194,8 +1194,8 @@ TR = {
         "Uzatma + ölçü çizgisi handle'ları",
     "Write estimated axes to DXF (AKS_TAHMIN)":
         "Tahmini aksları DXF'e yaz (AKS_TAHMIN)",
-    "X {0:,.3f}   Y {1:,.3f}   (raw drawing units)":
-        "X {0:,.3f}   Y {1:,.3f}   (ham çizim birimi)",
+    "X {0:.3f}   Y {1:.3f}   (raw drawing units)":
+        "X {0:.3f}   Y {1:.3f}   (ham çizim birimi)",
     "X —   Y —   (raw drawing units)":
         "X —   Y —   (ham çizim birimi)",
     "Zoom in":

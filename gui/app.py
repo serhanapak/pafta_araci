@@ -1245,7 +1245,7 @@ class MainWindow(QMainWindow):
         from PySide6 import __version__ as pyside_version
 
         def gib(value):
-            return _tf("{0:.1f} GB", value / donanim.GIB) if value is not None else _t("unknown")
+            return _tf("{0} GB", _format_number(value / donanim.GIB, 1)) if value is not None else _t("unknown")
 
         total, free = donanim.bellek()
         hardware = donanim.Donanim(total, free, donanim.cekirdek_sayisi(),
@@ -1271,8 +1271,8 @@ class MainWindow(QMainWindow):
         ]
         if measure:
             rows.append((_t("Single-core speed score"),
-                         _tf("{0:.1f} million operations/s (compares machines only)",
-                             donanim.islemci_olcumu() / 1e6)))
+                         _tf("{0} million operations/s (compares machines only)",
+                             _format_number(donanim.islemci_olcumu() / 1e6, 1))))
         if self._drawing_memory:
             rows.append((_t("Memory of the open drawing"), gib(self._drawing_memory)))
         adaptations = []
@@ -2108,8 +2108,8 @@ class MainWindow(QMainWindow):
         elif self._plan_regions and getattr(self._plan_regions[0], "baska_cizim_basligi", False):
             next_step = _t("This file holds one floor plan beside other titled drawings (sections, details, tables): pick it in the Plan list of the Analysis toolbar so that only the plan is analysed")
         self.statusBar().showMessage(
-            _tf("Loaded read-only · {0:.2f}s · {1} unsupported/unrendered entity instances · {2}", self._load_metrics['total_seconds'], warnings, next_step) if warnings else
-            _tf("Loaded read-only · {0:.2f}s · {1}", self._load_metrics['total_seconds'], next_step),
+            _tf("Loaded read-only · {0}s · {1} unsupported/unrendered entity instances · {2}", _format_number(self._load_metrics['total_seconds'], 2), warnings, next_step) if warnings else
+            _tf("Loaded read-only · {0}s · {1}", _format_number(self._load_metrics['total_seconds'], 2), next_step),
             30000,      # then the pointer coordinates come back in its place
         )
         # Region carried over from the previous window (language change).
@@ -2207,7 +2207,7 @@ class MainWindow(QMainWindow):
             self._clear_calibration_overlay()
             self._clear_stale_analysis(_t("Analysis region changed; the previous region calibration was cleared."))
         self._region_bounds = new_region
-        self.region_label.setText(_tf("WCS region: {0:.3f}, {1:.3f} — {2:.3f}, {3:.3f}", xmin, ymin, xmax, ymax))
+        self.region_label.setText(_tf("WCS region: {0}, {1} — {2}, {3}", _format_number(xmin), _format_number(ymin), _format_number(xmax), _format_number(ymax)))
         if self._region_overlay is not None:
             self.scene.removeItem(self._region_overlay)
         self._region_overlay = QGraphicsRectItem(QRectF(xmin, -ymax, xmax - xmin, ymax - ymin))
@@ -2325,9 +2325,9 @@ class MainWindow(QMainWindow):
         need, free = shortage
         answer = _message_box(
             QMessageBox.Icon.Warning, self, _t("Low memory"),
-            _tf("The analysis of this drawing is expected to need about {0:.1f} GB more memory; "
-                "{1:.1f} GB is free. The computer may slow down sharply. Close other programs "
-                "before continuing.\n\nStart the analysis anyway?", need / donanim.GIB, free / donanim.GIB),
+            _tf("The analysis of this drawing is expected to need about {0} GB more memory; "
+                "{1} GB is free. The computer may slow down sharply. Close other programs "
+                "before continuing.\n\nStart the analysis anyway?", _format_number(need / donanim.GIB, 1), _format_number(free / donanim.GIB, 1)),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         return answer == QMessageBox.StandardButton.Yes
 
@@ -3955,7 +3955,7 @@ class MainWindow(QMainWindow):
                 _tf("\nDWG reader: ACadSharp {0}; status {1}; notices {2}; review required={3}\n", self._reader_summary.get('source_commit', ''), self._reader_summary.get('status', _t('unknown')), self._reader_summary.get('warning_counts', {}), self._reader_summary.get('requires_review', False))
             )
         text = (
-            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6:.3f}s parse + {7:.3f}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, _format_count(metrics.get('modelspace_entities', 0)), _format_count(metrics.get('display_entities', 0)), metrics.get('display_layers', 0), metrics.get('parse_seconds', 0), metrics.get('scene_seconds', 0), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
+            _tf("File: {0}\nDXF version: {1}\n$INSUNITS raw header code: {2!r} (metadata only; no unit inference)\n\nModelspace entities: {3}\nDisplayed geometry instances: {4}\nDisplayed layers: {5}\nLoad: {6}s parse + {7}s scene build\nRSS increase / process peak: {8} / {9} MiB\n\n{10}\nDisplayed types: {11}\n\nNot rendered / unsupported counts: {12}\n\nDisplay limitations: curve tessellation is approximate; text glyphs use local system font metrics; entity linetype/lineweight and some annotative/dynamic block behavior are not fully reproduced. This is a read-only review viewport, not a CAD editor or analysis result.", Path(self._file_path).name, self._dxf_version, self._unit_code, _format_count(metrics.get('modelspace_entities', 0)), _format_count(metrics.get('display_entities', 0)), metrics.get('display_layers', 0), _format_number(metrics.get('parse_seconds', 0)), _format_number(metrics.get('scene_seconds', 0)), _rss_mib(metrics.get('rss_delta_bytes')), _rss_mib(metrics.get('peak_rss_bytes')), reader_details, type_counts, unsupported)
         )
         _message_box(QMessageBox.Icon.Information, self, _t("Drawing information"), text)
 
@@ -3964,7 +3964,7 @@ class MainWindow(QMainWindow):
         self._fit_view_to_bounds(target, padding_ratio=0.025)
 
     def _cursor_moved(self, pos: QPointF):
-        self.coords_label.setText(_tf("X {0:,.3f}   Y {1:,.3f}   (raw drawing units)", pos.x(), -pos.y()))
+        self.coords_label.setText(_tf("X {0:.3f}   Y {1:.3f}   (raw drawing units)", pos.x(), -pos.y()))
 
     def _select_at(self, point: QPointF):
         for graphic in self.scene.items(point):

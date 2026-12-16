@@ -61,3 +61,40 @@ def test_katalog_sablonlarinda_binlik_virgul_bicimi_kalmadi():
     # Only gui.bicim._format_count groups digits; the catalogs and the window must not.
     for yol in [*kok.glob("dil*.py"), kok / "app.py"]:
         assert ":,}" not in yol.read_text(encoding="utf-8"), yol.name
+
+
+@pytest.mark.parametrize("dil, sure, bolge, mib", [
+    ("en", "Loaded read-only · 2.44s · x", "WCS region: 12.5, 3 — 40, 7.25", "1.5"),
+    ("tr", "Salt okunur yüklendi · 2,44 s · x", "WCS bölgesi: 12,5; 3 — 40; 7,25", "1,5"),
+    ("de", "Schreibgeschützt geladen · 2,44 s · x", "WCS-Bereich: 12,5; 3 — 40; 7,25", "1,5"),
+    ("sv", "Inläst skrivskyddat · 2,44s · x", "WCS-område: 12,5; 3 — 40; 7,25", "1,5"),
+])
+def test_sure_bolge_ve_bellek_dilin_ondalik_isaretiyle(monkeypatch, dil, sure, bolge, mib):
+    """The status bar wrote "2.44 s" next to "12 345" in Turkish (Beta 3 language audit #3)."""
+    from gui import dil as arayuz_dili
+    from gui.bicim import _format_number
+    from gui.gorunum import _rss_mib
+    monkeypatch.setattr(arayuz_dili, "DIL", dil)
+    assert arayuz_dili._tf("Loaded read-only · {0}s · {1}", _format_number(2.44, 2), "x") == sure
+    assert arayuz_dili._tf("WCS region: {0}, {1} — {2}, {3}",
+                           *(_format_number(v) for v in (12.5, 3.0, 40.0, 7.25))) == bolge
+    assert _rss_mib(1572864) == mib
+
+
+@pytest.mark.parametrize("dil", ["en", "tr", "de", "fr", "it", "es", "sv"])
+def test_imlec_koordinati_cad_bicimi(monkeypatch, dil):
+    """Pointer coordinates follow AutoCAD: point decimal, no digit grouping, in every language."""
+    from gui import dil as arayuz_dili
+    monkeypatch.setattr(arayuz_dili, "DIL", dil)
+    metin = arayuz_dili._tf("X {0:.3f}   Y {1:.3f}   (raw drawing units)", 1234.5, -7.25)
+    assert metin.startswith("X 1234.500   Y -7.250   ("), metin
+
+
+def test_ondalik_bicim_yalniz_imlec_koordinatinda():
+    """Fixed float specs ignore the language; only the CAD-style pointer readout keeps them."""
+    import re
+    from pathlib import Path
+    kok = Path(__file__).resolve().parents[1] / "gui"
+    for yol in [*kok.glob("dil*.py"), kok / "app.py"]:
+        metin = yol.read_text(encoding="utf-8").replace("X {0:.3f}   Y {1:.3f}", "")
+        assert not re.search(r"\{\d+:,?\.\d+f\}", metin), yol.name
