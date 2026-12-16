@@ -124,6 +124,7 @@ jobs:
             # process starts; resolve the documented install directory directly.
             $programFilesX86 = Join-Path $env:SystemDrive 'Program Files (x86)'
             $yollar += "$programFilesX86\Inno Setup 6\ISCC.exe"
+            $yollar += 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
             $iscc = $yollar | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $iscc) {
               $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
