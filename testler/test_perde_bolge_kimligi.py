@@ -48,14 +48,19 @@ def _cizim(tmp_path, temsil):
             msp.add_line(a, b, dxfattribs={"layer": "PERDE"})
     else:
         blok = doc.blocks.new("PB")
-        blok.add_lwpolyline([(0, 0), (x1 - x0, 0), (x1 - x0, y1 - y0), (0, y1 - y0)], close=True,
-                            dxfattribs={"layer": "PERDE"})
-        if temsil == "INSERT":
-            msp.add_blockref("PB", (x0, y0), dxfattribs={"layer": "PERDE"})
-            msp.add_blockref("PB", (x0, y0 + IKINCI), dxfattribs={"layer": "PERDE"})
-        else:   # MINSERT: two rows of one reference
+        yerel = [(0, 0), (x1 - x0, 0), (x1 - x0, y1 - y0), (0, y1 - y0)]
+        if temsil == "HATCH_INSERT":
+            # A region copy keeps a hatch child in a block of its own per placement
+            # (a wrapper reference), not flattened like a polyline wall face.
+            blok.add_hatch(dxfattribs={"layer": "PERDE"}).paths.add_polyline_path(yerel, is_closed=True)
+        else:
+            blok.add_lwpolyline(yerel, close=True, dxfattribs={"layer": "PERDE"})
+        if temsil == "MINSERT":     # two rows of one reference
             msp.add_blockref("PB", (x0, y0), dxfattribs={"layer": "PERDE"}).grid(
                 size=(2, 1), spacing=(IKINCI, IKINCI))
+        else:
+            msp.add_blockref("PB", (x0, y0), dxfattribs={"layer": "PERDE"})
+            msp.add_blockref("PB", (x0, y0 + IKINCI), dxfattribs={"layer": "PERDE"})
     yol = tmp_path / f"perde_{temsil}.dxf"
     doc.saveas(yol)
     return yol
@@ -150,7 +155,7 @@ def test_ortak_nesne_celiskisi_bolge_kopyasinda_da_bildirilir(tmp_path, temsil):
     assert sorted(map(_karar, sonuc["bolge"])) == dogrudan
 
 
-@pytest.mark.parametrize("temsil", ["INSERT", "MINSERT"])
+@pytest.mark.parametrize("temsil", ["INSERT", "MINSERT", "HATCH_INSERT"])
 def test_blok_yerlesimleri_bolge_kopyasinda_ayri_kalir(tmp_path, temsil):
     """Two placements of one block on a shared layer stay two records, decided alike on every path."""
     yol = _cizim(tmp_path, temsil)
@@ -164,7 +169,7 @@ def test_blok_yerlesimleri_bolge_kopyasinda_ayri_kalir(tmp_path, temsil):
 
 
 @pytest.mark.parametrize("yol_adi", list(YOLLAR))
-@pytest.mark.parametrize("temsil", ["LWPOLYLINE", "HATCH", "LINE_LOOP", "INSERT", "MINSERT"])
+@pytest.mark.parametrize("temsil", ["LWPOLYLINE", "HATCH", "LINE_LOOP", "INSERT", "MINSERT", "HATCH_INSERT"])
 def test_perde_handlelari_kendi_belgelerindeki_perdeyi_gosterir(tmp_path, temsil, yol_adi):
     """``analiz_handle`` names the wall in the analysed and the output document, ``kaynak_handle``
     (with its reference and cell) the wall in the source drawing."""
@@ -172,7 +177,7 @@ def test_perde_handlelari_kendi_belgelerindeki_perdeyi_gosterir(tmp_path, temsil
     cikti = tmp_path / "cikti.dxf"
     kayitlar, geometri = _analiz(yol, cikti, PERDE_SECIMI, YOLLAR[yol_adi])
     perdeler = [k for k in kayitlar if k["katman"] == "PERDE"]
-    assert len(perdeler) == (2 if temsil in ("INSERT", "MINSERT") else 1)
+    assert len(perdeler) == (2 if temsil in ("INSERT", "MINSERT", "HATCH_INSERT") else 1)
     assert {k["sinif"] for k in perdeler} == {"PERDE_ADAYI"}
     kaynak = ezdxf.readfile(yol)
     yazilan = ezdxf.readfile(cikti)
