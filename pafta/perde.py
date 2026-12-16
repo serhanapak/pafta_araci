@@ -219,6 +219,13 @@ class PerdeBilgi:
     yerlesim_satir: int | None = None
     yerlesim_sutun: int | None = None
     kaynak_iliskileri: tuple[dict, ...] = ()
+    # Handle of the entity the wall was read from in the analysed document
+    # (a block child: its definition entity there). It equals ``handle`` when
+    # the analysis runs on the source document; on a region copy ``handle``
+    # stays the source handle while the analysed entity has a handle of its
+    # own. Empty when not known: readers fall back to ``handle``. Kept last so
+    # existing positional construction remains compatible.
+    analiz_handle: str = ""
 
 
 @dataclass
@@ -1785,6 +1792,25 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         return ((context or {}).get("kaynak_handle")
                 or getattr(doc, "_bolge_kaynak_handle", {}).get(handle) or handle)
 
+    entity_db = getattr(doc, "entitydb", None)
+
+    def analysis_id(entity):
+        """Handle of the entity of ``doc`` that ``entity`` was read from, else "".
+
+        A model-space entity is its own; a block child is a transformed copy
+        of its definition entity. Only an entity that is this document's own
+        under that handle counts (a copy may name an entity of another one).
+        """
+        if entity_db is None:
+            return ""
+        for candidate in (entity, getattr(entity, "source_of_copy", None)):
+            if candidate is None:
+                continue
+            handle = str(candidate.dxf.get("handle", "") or "")
+            if handle and entity_db.get(handle) is candidate:
+                return handle
+        return ""
+
     def add_placement(entries):
         # A verified cycle owns its edges before the label-based open-face
         # search. All other entities keep their original processing order.
@@ -1805,6 +1831,8 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
         source_handle = source_id(entity, context)
         insert_context = dict(context or {}, kaynak_handle=source_handle)
         item = _bilgi_uret(entity, layer, insert_context, loop=loop)
+        if item is not None:
+            item.analiz_handle = analysis_id(entity)
         if iz_ is not None:
             if item is None:
                 _iz_kaydet(iz_, "aday", "elendi",
@@ -2136,6 +2164,7 @@ def perdeleri_isle(doc, msp, katmanlar, ayar, duzelt=True, ortak_katmanlar=None,
             geometri_noktalari=tuple(points), kutu=(min(xs), min(ys), max(xs), max(ys)),
             alan=thickness * length, sinif=classification or "BELIRSIZ", sinif_gerekcesi=reason,
             kaynak_iliskileri=tuple(first.kaynak_iliskileri) + tuple(second.kaynak_iliskileri),
+            analiz_handle=first.analiz_handle,
         )
         if iz_ is not None:
             _iz_kaydet(iz_, "acik_cizgi_cifti", "gecti", iz_ph + _iz_handleleri(adlar, *(

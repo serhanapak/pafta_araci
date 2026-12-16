@@ -233,12 +233,20 @@ def _sayi(v):
     return v.hex() if isinstance(v, float) else repr(v)
 
 
+# ``PerdeBilgi.analiz_handle`` (2026-12-16) names the wall's entity in the analysed
+# document. These runs analyse the source drawing itself, where it equals ``handle``
+# (``test_kaynak_cizimde_analiz_handle_handle_ile_ayni``); it is left out of the digest
+# so the digests recorded before the field existed stay valid.
+_OZET_DISI_ALANLAR = frozenset({"analiz_handle"})
+
+
 def _duz(deger):
     """Canonical nested structure: floats bit-exact (hex), -0.0 kept apart from 0.0."""
     if isinstance(deger, float):
         return deger.hex()
     if dataclasses.is_dataclass(deger) and not isinstance(deger, type):
-        return {ad.name: _duz(getattr(deger, ad.name)) for ad in dataclasses.fields(deger)}
+        return {ad.name: _duz(getattr(deger, ad.name)) for ad in dataclasses.fields(deger)
+                if ad.name not in _OZET_DISI_ALANLAR}
     if isinstance(deger, dict):
         return {str(k): _duz(v) for k, v in deger.items()}
     if isinstance(deger, (list, tuple)):
@@ -307,6 +315,23 @@ def test_motor_dogrulanmis_altin_kaydi_aynen_verir():
                     "PERDE_INSERT_XCLIP_DESTEKLENMIYOR", "PERDE_IC_ICE_INSERT_DESTEKLENMIYOR",
                     "PERDE_INSERT_COCUGU_DESTEKLENMIYOR", "PERDE_HATCH_GECERSIZ"):
         assert sayac[anahtar] > 20, anahtar
+
+
+def test_kaynak_cizimde_analiz_handle_handle_ile_ayni():
+    """On the source drawing the analysed entity is the source entity: ``analiz_handle``,
+    left out of the digests above, equals ``handle`` and names an entity of the drawing
+    (both are empty for a piece of a block that carries no source)."""
+    dolu = 0
+    for tohum in range(TOHUM_BASI, TOHUM_BASI + 120):
+        for kosu in KOSULAR:
+            doc = cizim(tohum)
+            _metin, sonuc = sonuc_metni(doc, kosu)
+            for perde in (sonuc.perdeler if sonuc is not None else ()):
+                assert perde.analiz_handle == perde.handle, (tohum, kosu, perde.tur, perde.handle)
+                if perde.analiz_handle:
+                    assert doc.entitydb.get(perde.analiz_handle) is not None, (tohum, kosu, perde.analiz_handle)
+                    dolu += 1
+    assert dolu > 1000
 
 
 def _sayarak(monkeypatch):

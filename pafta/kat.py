@@ -1107,7 +1107,8 @@ def _etiketli_seritten_perdeler(seritler, kalem=False, doc=None):
                              _m("Kolon kalemiyle çizilmiş kiriş katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı")
                              if kalem else
                              _m("Kolon katmanında iki paralel yüz çizgisi: aralığı perde kalınlığı, ortak boyu perde oranında ve ucu bir düşey elemana dayanıyor; etiketsiz, yalnız geometrik perde adayı, yapı türü/yönetmelik uygunluğu doğrulanmadı")),
-            kaynak_iliskileri=iliski))
+            # Strip faces are read from the analysed document itself.
+            kaynak_iliskileri=iliski, analiz_handle=s.handles[0]))
     return out
 
 
@@ -1501,9 +1502,13 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
             geometri_kaydi.append((item, k))
         if k.tur != 'INSERT': by_entity[k.handle]=item
     for p in perdeler:
-        if p.handle in by_entity:
+        # ``by_entity`` is keyed by analysis-document handles. On a region copy
+        # ``PerdeBilgi.handle`` is the source handle, so the wall's own
+        # analysis handle is compared (the old value when it is not known).
+        analysis_handle = getattr(p, 'analiz_handle', '') or p.handle or ''
+        if analysis_handle in by_entity:
             if ortak_katman_kullanici_celiskisi:
-                item=by_entity[p.handle]
+                item=by_entity[analysis_handle]
                 item.update(sinif='BELIRSIZ',sinif_guveni='BELIRSIZ',
                             gerekce=_m('Aynı kaynak nesne kullanıcı tarafından hem kolon hem perde rolünde seçilmiş'))
             continue
@@ -1525,7 +1530,6 @@ def _dikey_siniflandir(doc, kolonlar, perdeler, birim, zorla, kolon_katmanlari,
         wall_class = perde_orani_sinifla(*sides) if p.geometri_dogrulandi and sides else None
         candidate=wall_class == 'PERDE_ADAYI'
         boundary_unknown=wall_class == 'SINIRDA_BELIRSIZ'
-        analysis_handle = p.handle or ''
         source_child_handle = _kaynak_handle_coz(p.kaynak_handle or p.handle, kaynak, isolated)
         source_parent_handle = _kaynak_insert_coz(p.kaynak_insert_handle, kaynak_insertleri, isolated)
         source_chain = _kaynak_zinciri_coz(p.insert_zinciri, kaynak_insertleri, isolated)
