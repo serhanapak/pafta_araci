@@ -31,7 +31,7 @@ from pafta import yonetmelik
 from pafta.yonetmelik import profil_al as yonetmelik_profili_al
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
-from pafta.duzelt import guvenli_kaydet
+from pafta.duzelt import ayni_dosya_mi, guvenli_kaydet
 from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hatalari_toplayan
 from pafta.bolge import (
     TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula,
@@ -2658,7 +2658,7 @@ class KatPaftasi:
         cikis = Path(cikis_yolu)
         if self.dwg_okuyucu and cikis.suffix.lower() != ".dxf":
             raise ValueError(_m("DWG analiz çıktısı .dxf olmalıdır; kaynak DWG üzerine yazılmaz"))
-        if self.dwg_okuyucu and cikis.resolve() == self.dosya_yolu.resolve():
+        if self.dwg_okuyucu and ayni_dosya_mi(cikis, self.dosya_yolu):
             raise ValueError(_m("DWG analiz çıktısı kaynak DWG ile aynı dosyaya çözümlenemez"))
         return cikis
 

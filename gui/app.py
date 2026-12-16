@@ -38,6 +38,7 @@ from gui import kontrol as kontrol_deposu
 from gui.dil import _t, _tf
 from gui import donanim
 from gui.calibration import CalibrationStore, block_dimension_count, dimension_suggestions, source_sha256
+from pafta.duzelt import ayni_dosya_mi
 from pafta.olcu_ipucu import exploded_dimension_evidence
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, Signal, QStandardPaths
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QIcon, QInputDevice, QPainter, QPalette, QPainterPath, QPen, QPixmap, QTransform
@@ -2441,7 +2442,7 @@ class MainWindow(QMainWindow):
         target = Path(target_text).expanduser()
         if target.suffix.lower() != ".dxf":
             target = target.with_suffix(".dxf")
-        if self._file_path and target.resolve() == Path(self._file_path).resolve():
+        if self._file_path and ayni_dosya_mi(target, self._file_path):
             _message_box(QMessageBox.Icon.Warning, self, _t("Separate output required"), _t("The source drawing cannot be used as the analysis output target."))
             return
         if not self._cikti_kaynagi_guncel(*self._sonuc_kaynagi()):

@@ -231,3 +231,26 @@ def test_farkli_giris_ve_cikis_dosyalarinda_cikis_yedeklenmez(tmp_path):
     assert cikis.exists()
     assert not Path(str(cikis) + ".bak").exists()
     ezdxf.readfile(cikis)
+
+
+def test_ayni_dosya_mi_harf_farkini_dosya_sistemine_gore_degerlendirir(tmp_path):
+    """Beta 3 independent audit O2: compare files, not path text."""
+    kaynak = tmp_path / "Plan.dxf"
+    kaynak.write_text("x", encoding="utf-8")
+    harf_farki = tmp_path / "PLAN.dxf"
+    assert ayni_dosya_mi(kaynak, harf_farki) == harf_farki.exists()
+    assert ayni_dosya_mi(kaynak, kaynak)
+    assert not ayni_dosya_mi(kaynak, tmp_path / "baska.dxf")
+    assert not ayni_dosya_mi(kaynak, None)
+
+
+def test_ayni_dosya_mi_sabit_baglantiyi_ayni_dosya_sayar(tmp_path):
+    import os
+    kaynak = tmp_path / "plan.dxf"
+    kaynak.write_text("x", encoding="utf-8")
+    baglanti = tmp_path / "baglanti.dxf"
+    try:
+        os.link(kaynak, baglanti)
+    except (OSError, NotImplementedError):
+        pytest.skip("hard links are not available on this file system")
+    assert ayni_dosya_mi(kaynak, baglanti)
