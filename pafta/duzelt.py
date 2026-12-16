@@ -9,9 +9,21 @@ from pafta.dil import _m, _mf
 
 
 def ayni_dosya_mi(yol1, yol2):
-    """İki dosya yolunun aynı fiziksel dosyaya işaret edip etmediğini kontrol eder."""
+    """İki yolun aynı fiziksel dosyayı gösterip göstermediği.
+
+    Yol metni değil dosya karşılaştırılır: büyük/küçük harfe duyarsız dosya
+    sistemlerinde (macOS, Windows) "PLAN.dxf" ile "Plan.dxf" aynı dosyadır;
+    sembolik ve sabit bağlantı da öyle. Yalnız ``resolve()`` karşılaştırması
+    bu durumda kaynağın üzerine yazmaya izin veriyordu (Beta 3 bağımsız
+    denetimi, O2).
+    """
     if not yol1 or not yol2:
         return False
+    try:
+        if os.path.exists(yol1) and os.path.exists(yol2) and os.path.samefile(yol1, yol2):
+            return True
+    except OSError:
+        pass
     return Path(yol1).resolve() == Path(yol2).resolve()
 
 

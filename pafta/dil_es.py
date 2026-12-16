@@ -6,6 +6,8 @@ by a native-speaking engineer.
 """
 
 ES = {
+    ' Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri çalıştırılamadı; doğrulanmamış ölçek önerilmedi.':
+        ' Las etiquetas de pilares indican una escala, pero uno de los controles de seguridad de esta propuesta no pudo ejecutarse; no se propuso una escala no verificada.',
     'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
         'No se encontró ninguna capa de ejes por su nombre; las líneas que salen de los globos de eje etiquetados señalan la capa {0} ({1} globos). Esa capa se ha leído como capa de ejes.',
     'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':

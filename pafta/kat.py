@@ -31,7 +31,7 @@ from pafta import yonetmelik
 from pafta.yonetmelik import profil_al as yonetmelik_profili_al
 from pafta.kural import tbdy_on_kontrol, hatalari_ciz
 from pafta.rapor import AnalizRaporu
-from pafta.duzelt import guvenli_kaydet
+from pafta.duzelt import ayni_dosya_mi, guvenli_kaydet
 from pafta.hata import AnalizIptalEdildi, Bulgu, HataKodu, yutulan_hatalari_toplayan
 from pafta.bolge import (
     TUM_PAFTA, EkMetinliKaynakBelge, bolge_belgesi_olustur, bolge_dogrula,
@@ -2023,6 +2023,10 @@ class KatPaftasi:
                             "paftaya uygulanamayacağı için kolon etiketlerinden ölçek önerilmedi.",
                             _olcek_beyani_metni(oneri.beyan)),
                         ) + hata.args[1:]
+                    elif oneri is not None and oneri.durum == "CELISKILI" and oneri.neden == "OLCEK_DENETIMI_YAPILAMADI":
+                        hata.args = (hata.args[0] + _m(
+                            " Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri "
+                            "çalıştırılamadı; doğrulanmamış ölçek önerilmedi."),) + hata.args[1:]
                     elif hata.blok_ici_etiket_adedi:
                         hata.args = (hata.args[0] + _mf(
                             " Çizimde blok içine yazılmış {0} kesit etiketi var; etiketten ölçek önerisi blok "
@@ -2658,7 +2662,7 @@ class KatPaftasi:
         cikis = Path(cikis_yolu)
         if self.dwg_okuyucu and cikis.suffix.lower() != ".dxf":
             raise ValueError(_m("DWG analiz çıktısı .dxf olmalıdır; kaynak DWG üzerine yazılmaz"))
-        if self.dwg_okuyucu and cikis.resolve() == self.dosya_yolu.resolve():
+        if self.dwg_okuyucu and ayni_dosya_mi(cikis, self.dosya_yolu):
             raise ValueError(_m("DWG analiz çıktısı kaynak DWG ile aynı dosyaya çözümlenemez"))
         return cikis
 
@@ -2979,6 +2983,8 @@ class KatPaftasi:
                 _mf("Birim geometriden otomatik {0} seçildi, ancak kolon yazıları başka bir ölçek gösteriyor: {1} ({2} eşleşme). Ölçüler yazılı kesitlerle uyuşmuyor olabilir; bildiğiniz bir ölçüyle doğrulayın.", birim, oneri.olcek_metni or f"{oneri.cm_per_birim:g} cm", oneri.eslesme_adedi),
                 detay=oneri.ozet(),
             ))
+        elif oneri.durum == "CELISKILI" and oneri.neden == "OLCEK_DENETIMI_YAPILAMADI":
+            pass  # the skipped check is reported as ADIM_HATASI_ATLANDI; no scale claim either way
         elif oneri.durum == "CELISKILI" and oneri.neden == "COKLU_OLCEK_BASLIGI":
             rapor.bulgular.append(Bulgu(
                 "ETIKET_OLCEGI_BIRDEN_COK", "UYARI",

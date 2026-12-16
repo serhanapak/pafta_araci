@@ -6,6 +6,8 @@ by a native-speaking engineer.
 """
 
 IT = {
+    ' Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri çalıştırılamadı; doğrulanmamış ölçek önerilmedi.':
+        ' Le etichette dei pilastri indicano una scala, ma uno dei controlli di sicurezza di questa proposta non è stato eseguito; non è stata proposta una scala non verificata.',
     'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
         "Nessun layer degli assi trovato per nome; le linee che partono dai pallini d'asse etichettati indicano il layer {0} ({1} pallini). Questo layer è stato letto come layer degli assi.",
     'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':

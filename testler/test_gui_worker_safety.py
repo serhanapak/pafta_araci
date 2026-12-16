@@ -127,6 +127,54 @@ def test_analysis_dxf_export_uses_separate_target_and_atomic_copy(monkeypatch, t
     window.close()
 
 
+@pytest.mark.parametrize("bicim", ["harf", "sabit_baglanti"])
+def test_analysis_dxf_export_never_overwrites_the_source_file(monkeypatch, tmp_path, bicim):
+    """Beta 3 independent audit O2: the export target is compared as a file, not as path text.
+
+    On a case-insensitive disk "PLAN.dxf" is "Plan.dxf"; the old ``resolve()`` comparison let
+    the atomic replace overwrite the source drawing with the analysis output.
+    """
+    import hashlib
+    import ezdxf
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    import gui.app as app_module
+    from gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "Plan.dxf"
+    output = tmp_path / "analysis-temp.dxf"
+    doc = ezdxf.new()
+    doc.modelspace().add_line((0, 0), (10, 10))
+    doc.saveas(source)
+    other = ezdxf.new()
+    other.modelspace().add_circle((0, 0), 5)
+    other.saveas(output)
+    before = source.read_bytes()
+    if bicim == "harf":
+        target = tmp_path / "PLAN.dxf"
+        same_file = target.exists()        # case-insensitive file system (macOS, Windows)
+    else:
+        target = tmp_path / "link.dxf"
+        try:
+            os.link(source, target)
+        except (OSError, NotImplementedError):
+            pytest.skip("hard links are not available on this file system")
+        same_file = True
+    boxes = []
+    monkeypatch.setattr(app_module, "_message_box", lambda *args, **kwargs: boxes.append(args[2:4]))
+    window = MainWindow()
+    window._file_path = str(source)
+    window._source_sha256 = hashlib.sha256(before).hexdigest()
+    window._analysis_output_path = str(output)
+    window._last_report = object()
+    window._last_axis_report = object()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(target), "DXF"))
+    window._export_analysis_dxf()
+    window.close()
+    assert source.read_bytes() == before
+    assert bool(boxes) == same_file, boxes
+
+
 def test_worker_forwards_manual_wall_and_axis_roles(monkeypatch, tmp_path):
     import pafta.kat as kat_module
     from gui.app import AnalysisWorker

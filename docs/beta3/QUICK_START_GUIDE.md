@@ -53,7 +53,7 @@ Input standard (README): "Please upload only the reinforced-concrete formwork pl
 4. Wait for the "Analysis results" panel. Expected for `demo_TR.dxf`: unit cm (automatic), 18 columns, 2 wall candidates, 31 reliable beams, 0 uncertain.
 5. Design code: Analysis → Design code → "TBDY 2018" (default) or "EN 1998-1:2004 (Eurocode 8, experimental)". The sample plans `demo_IT`, `demo_ES` and `demo_SV` are meant for EN 1998-1.
 6. If SCA stops and asks for the unit on your own plan, choose the unit the plan is really drawn in (mm, cm, m) under Unit. Do not guess. A scale suggestion read from labels is only a suggestion. For paper-scale drawings use Analysis → Calibrate custom scale….
-7. To stop a running analysis: Esc or Analysis → Cancel analysis. On large plans this can take up to about 12 s.
+7. To stop a running analysis: the **Cancel analysis** button in the status bar, or Analysis → Cancel analysis. Esc does not stop a running analysis; it only cancels a region selection or a calibration pick. On large plans cancelling can take up to about 12 s.
 
 ## 6. Read the results
 
@@ -77,7 +77,7 @@ The summary row gives the numbers of vertical elements, columns, wall candidates
 | Ctrl+1 / Ctrl+2 / Ctrl+0 | mark result correct / wrong / clear the mark (Check column) |
 | Ctrl+F | search results by label, class or handle |
 | F | fit drawing |
-| Esc | cancel the analysis |
+| Esc | cancel a region selection or a calibration pick (does not stop a running analysis) |
 | F1 | user guide |
 
 ## 7. Export
@@ -143,6 +143,13 @@ According to the user guide, SCA sends nothing over the internet.
 3. Never attach real drawings, screenshots of them, client names, parcel numbers or file paths. Describe the element in words, for example "the beam between axes B-2 and B-3, 25/50".
 
 Known limitations (README): round columns on another layer without hatch can be missed; beams meeting at a corner without a column can stay uncertain; mixed sheets give wrong results; the scale suggestion has known weaknesses; the EN 1998-1 profile is experimental; Windows desktop field tests are still pending.
+
+Also known for Beta 3:
+- **Region (cluster) scale suggestion:** on some sheets enlarged details can make it suggest a wrong scale (for example 1/25). Before accepting it, compare it with the scale in the plan title and with one dimension in the drawing.
+- **European plans:** choose the EN 1998-1 profile before the analysis; with the default TBDY 2018, `demo_IT`, `demo_ES` and `demo_SV` may show no paired beams.
+- **Many uncertain beams:** section, detail and beam-elevation lines are left uncertain on purpose. On a sheet with several drawings, pick only the plan in the Plan list.
+- **Single-layer drawings:** when every element is on one layer, columns, beams and walls cannot be told apart reliably; most results stay uncertain.
+- **Title block and logo:** a title-block frame or logo drawn on the column layer can be listed as a "Wall-shape candidate". These rows enter no count and no output drawing; note them in the form.
 
 ---
 

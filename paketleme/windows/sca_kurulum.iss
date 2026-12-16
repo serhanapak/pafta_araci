@@ -145,8 +145,10 @@ sv.VeriSilSoru=Ta även bort SCA:s inställningar, listan över senaste filer, m
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [InstallDelete]
-; An upgrade must not run on modules left by an older build.
-Type: filesandordirs; Name: "{app}\_internal"
+; An upgrade must not run on modules left by an older build. Only an SCA installation is
+; cleaned: an _internal folder of another program in a folder the user chose is not ours
+; (Beta 3 independent audit, L3).
+Type: filesandordirs; Name: "{app}\_internal"; Check: OncekiScaKurulumu
 
 [Files]
 ; The zip package's shortcut script is not needed: setup makes the shortcuts.
@@ -183,6 +185,12 @@ const
   AyarAnahtari = 'Software\SCA\Structural CAD Analyzer';
   UstAnahtar = 'Software\SCA';
   VeriKlasoru = 'Structural CAD Analyzer';
+
+function OncekiScaKurulumu(): Boolean;
+begin
+  { The chosen folder already holds SCA: its program file is there. }
+  Result := FileExists(ExpandConstant('{app}\SCA.exe'));
+end;
 
 function KullaniciVerisiSilinsin(): Boolean;
 begin

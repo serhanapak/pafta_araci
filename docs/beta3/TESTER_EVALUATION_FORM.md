@@ -74,7 +74,7 @@ Help used: none / quick-start guide / F1 user guide / another person.
 | T5 | Export the output drawing and the element list: File → Export analysis DXF…; File → Export element list (CSV)…; open the CSV in Excel | both files exist; the CSV opens | | | | |
 | T6 | Open the output DXF in AutoCAD and compare layers, colours and positions with the original (checklist 5.3) | checklist 5.3 is filled in | | | | |
 | T7 | Optional: analyse one of your own single-floor formwork plans, only with your office's permission and on a copy (WBLOCK) | result appears, or SCA stops with a message | | | | |
-| T8 | Cancel a running analysis: press Esc or Analysis → Cancel analysis about 5 s after starting | a "Cancelled" row appears in the results | | | | |
+| T8 | Cancel a running analysis: about 5 s after starting, press the «Cancel analysis» button in the status bar or use Analysis → Cancel analysis (Esc does not stop an analysis) | a "Cancelled" row appears in the results | | | | |
 | T9 | Switch the interface language (View → Language / Dil) to another language and back | menus change; results stay | | | | |
 | T10 | Uninstall (Settings → Apps → Installed apps; on Windows 10: Apps & features → SCA · Structural CAD Analyzer 0.2.2-beta.3 → Uninstall) | SCA no longer appears in the list | | | | |
 
@@ -83,7 +83,7 @@ Notes on the tasks:
 - T4: Use the "Next uncertain ▶" button (F3). The sample plan should have no uncertain items. If your own plan (T7) has some, count the clicks needed to reach one from the result panel (95-document target K26: 2 clicks or fewer). Clicks: ____
 - T5: This version has no export of the full report in the window. The CSV is the element list. The output DXF is a separate file; it is not byte-identical from run to run, which is expected.
 - T7: Write the unit SCA chose, or what it asked. Describe problems in words only (for example "the beam between axes B-2 and B-3, 25/50, is missing").
-- T8: Write the seconds from pressing Esc to the "Cancelled" row: ____ s. Known: up to about 12 s on large plans. On the sample plan the analysis may finish before you can cancel; then write "too fast" and use your own plan (T7) if you have one.
+- T8: Write the seconds from pressing cancel to the "Cancelled" row: ____ s. Known: up to about 12 s on large plans. On the sample plan the analysis may finish before you can cancel; then write "too fast" and use your own plan (T7) if you have one.
 - T9: Write the seconds the switch took: ____ s.
 - T10: After uninstalling, check and write yes or no:
   - Start menu shortcut removed: ____

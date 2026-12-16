@@ -5,6 +5,8 @@ message has an entry with the same placeholders.
 """
 
 EN = {
+    ' Kolon etiketleri bir ölçek gösteriyor, ancak bu önerinin güvenlik denetimlerinden biri çalıştırılamadı; doğrulanmamış ölçek önerilmedi.':
+        ' The column labels indicate a scale, but one of the safety checks of this suggestion could not run; an unverified scale was not suggested.',
     'Aks katmanı adıyla bulunamadı; etiketli aks balonlarından çıkan çizgiler {0} katmanını gösteriyor ({1} balon). Bu katman aks katmanı olarak okundu.':
         'No grid layer was found by name; the lines running out of labelled grid bubbles point at layer {0} ({1} bubbles). That layer was read as the grid layer.',
     'Analiz edilen çizimde mahal adları ({0}) ile yapısal eleman etiketleri birlikte bulunuyor: mimari ve statik çizim üst üste olabilir. Eleman sınıfları değiştirilmedi; adayları kaynak çizimle karşılaştırın.':

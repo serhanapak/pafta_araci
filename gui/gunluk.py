@@ -57,22 +57,54 @@ def _degistir(metin: str, aranan: str, yeni: str) -> str:
     return metin
 
 
+def _kisa_yol(yol: str) -> str | None:
+    """Windows 8.3 short spelling of a path (``C:\\Users\\UZUNKU~1``), or None elsewhere."""
+    try:
+        import ctypes
+        tampon = ctypes.create_unicode_buffer(1024)
+        n = ctypes.windll.kernel32.GetShortPathNameW(str(yol), tampon, 1024)  # type: ignore[attr-defined]
+        return tampon.value if 0 < n < 1024 else None
+    except Exception:  # noqa: BLE001 - not Windows, or no short name: nothing more to hide
+        return None
+
+
+def _gizlenecek_mi(yol: str) -> bool:
+    return bool(yol) and yol not in ("/", "\\") and len(yol) > 3
+
+
 def ev_gizle(metin: str) -> str:
-    """Home folder -> ``~`` (the user name is part of it); safe to show and share."""
+    """Home folder -> ``~`` (the user name is part of it); safe to show and share.
+
+    Windows can write the same folder in its 8.3 short form (``C:\\Users\\UZUNKU~1``),
+    which still names the user (Beta 3 independent audit, L2).
+    """
     metin = str(metin)
     ev = str(Path.home())
-    if ev and ev not in ("/", "\\") and len(ev) > 3:
-        metin = _degistir(metin, ev, "~")
+    bicimler = [ev, _kisa_yol(ev) or ""]
+    for bicim in sorted({b for b in bicimler if _gizlenecek_mi(b)}, key=len, reverse=True):
+        metin = _degistir(metin, bicim, "~")
     return metin
 
 
 def gizle(metin: str) -> str:
-    """Drawing paths and names -> <drawing>; home folder -> ~."""
+    """Drawing paths and names -> <drawing>; their folders -> <drawing-folder>; home -> ~.
+
+    A project folder usually carries the project or the client's name, and outputs
+    are written next to the drawing (Beta 3 independent audit, L2).
+    """
     for yol in sorted(_ACIK_DOSYALAR, key=len, reverse=True):
         metin = _degistir(metin, yol, "<drawing>")
         ad = Path(yol).name
         if ad:
             metin = _degistir(metin, ad, "<drawing>")
+    klasorler = set()
+    for yol in _ACIK_DOSYALAR:
+        klasor = str(Path(yol).parent)
+        for bicim in (klasor, _kisa_yol(klasor) or ""):
+            if _gizlenecek_mi(bicim) and bicim != str(Path.home()):
+                klasorler.add(bicim)
+    for klasor in sorted(klasorler, key=len, reverse=True):
+        metin = _degistir(metin, klasor, "<drawing-folder>")
     return ev_gizle(metin)
 
 

@@ -21,3 +21,22 @@ def test_unhandled_error_is_logged_without_the_drawing_path(monkeypatch, tmp_pat
 def test_hide_replaces_home_folder():
     ev = str(Path.home())
     assert gunluk.gizle(ev + "/x.py").startswith("~")
+
+
+# ---- Beta 3 independent audit L2
+def test_ev_klasorunun_kisa_windows_yazimi_da_gizlenir(monkeypatch):
+    from gui import gunluk
+    monkeypatch.setattr(gunluk.Path, "home", classmethod(lambda cls: gunluk.Path("/Users/uzun.kullanici")))
+    monkeypatch.setattr(gunluk, "_kisa_yol", lambda yol: "/Users/UZUNKU~1" if yol == "/Users/uzun.kullanici" else None)
+    metin = gunluk.ev_gizle("a /Users/UZUNKU~1/AppData/x.py b /Users/uzun.kullanici/y")
+    assert metin == "a ~/AppData/x.py b ~/y"
+    assert "UZUNKU" not in metin and "uzun.kullanici" not in metin
+
+
+def test_acik_cizimin_klasoru_de_gizlenir(monkeypatch):
+    from gui import gunluk
+    monkeypatch.setattr(gunluk, "_ACIK_DOSYALAR", [])
+    gunluk.acik_dosya_bildir("/srv/projeler/Musteri Ornek AS/kat1.dxf")
+    metin = gunluk.gizle("cannot write '/srv/projeler/Musteri Ornek AS/kat1.analysis.dxf'; read /srv/projeler/Musteri Ornek AS/kat1.dxf")
+    assert "Musteri" not in metin
+    assert metin == "cannot write '<drawing-folder>/kat1.analysis.dxf'; read <drawing>"

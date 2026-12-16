@@ -342,3 +342,76 @@ def test_two_ends_stopping_short_of_one_column_from_two_sides_are_one_support_po
              _kiris(300, -200 + H, 300, -H), _kiris(300 - H, 0, 60, 0)]
     assert desteklenen_uc_sayilari(halka, DIKEY, 80, dayanak=set()) == [1, 0, 0, 0, 1]
     assert _karsilikli(halka) == {}
+
+
+# ---- Beta 3 independent audit O1: an oversized column box must not fill the grid.
+def _ag_kolon(x, y, kenar):
+    return {"merkez": [x, y], "kisa_kenar": kenar, "uzun_kenar": kenar}
+
+
+def _ag_kiris(x0, y0, x1, y1):
+    return {"geometri": [[x0, y0], [x1, y1]]}
+
+
+def _ag_tanimi(adaylar, dikey, tol):
+    """The network by its definition, without any grid (reference)."""
+    import math as _math
+    from pafta import kiris_ag as ka
+    kutular = ka._kume_kutulari([k for k in (ka._kutu(e, tol) for e in dikey) if k], tol)
+    if len(kutular) < 2:
+        return None
+    seg = [ka._uclar(a) for a in adaylar]
+    ag = {i for i, s in enumerate(seg) if s is not None and any(ka._kutudan_gecer(s, k) for k in kutular)}
+    degisti = True
+    while degisti:
+        degisti = False
+        for j, t in enumerate(seg):
+            if t is None or j in ag:
+                continue
+            if any(ka._nokta_seg(t[0], t[1], seg[i]) <= tol or ka._nokta_seg(t[2], t[3], seg[i]) <= tol for i in ag):
+                ag.add(j)
+                degisti = True
+    assert all(_math.isfinite(v) for k in kutular for v in k)
+    return ag
+
+
+def test_dev_kolon_kutusu_izgarayi_doldurmaz():
+    import tracemalloc
+    from pafta.kiris_ag import kolon_kiris_agi
+    dikey = [_ag_kolon(0, 0, 40), _ag_kolon(500, 0, 40), _ag_kolon(1000, 0, 40), _ag_kolon(0, 0, 4.0e5)]
+    adaylar = [_ag_kiris(0, 0, 500, 0), _ag_kiris(500, 0, 1000, 0)]
+    tracemalloc.start()
+    try:
+        ag = kolon_kiris_agi(adaylar, dikey, 50.0)
+        _, tepe = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert ag == {0, 1}
+    # The old grid held one entry per 400-unit cell of the 400 km box: about 10^6 cells.
+    assert tepe < 20 * 1024 * 1024, tepe
+
+
+def test_sonsuz_merkezli_kutu_cokmez():
+    from pafta.kiris_ag import kolon_kiris_agi
+    dikey = [_ag_kolon(0, 0, 40), _ag_kolon(500, 0, 40), _ag_kolon(1000, 0, 40), _ag_kolon(float("inf"), 0, 40)]
+    assert kolon_kiris_agi([_ag_kiris(0, 0, 500, 0)], dikey, 50.0) == {0}
+
+
+@pytest.mark.parametrize("tohum", range(40))
+def test_ag_izgarasiz_tanimla_ayni(tohum):
+    """Grid and wide-box list are pre-filters only: the network equals its definition."""
+    import random
+    from pafta.kiris_ag import kolon_kiris_agi
+    r = random.Random(tohum)
+    tol = r.choice([25.0, 40.0, 80.0])
+    dikey = [_ag_kolon(r.uniform(0, 3000), r.uniform(0, 3000), r.choice([30, 40, 60])) for _ in range(r.randint(3, 12))]
+    if tohum % 2:
+        dikey.append(_ag_kolon(r.uniform(0, 3000), r.uniform(0, 3000), r.choice([2.0e4, 6.0e4])))  # wide box
+    adaylar = []
+    for _ in range(r.randint(5, 40)):
+        x, y = r.uniform(-500, 3500), r.uniform(-500, 3500)
+        if r.random() < 0.5:
+            adaylar.append(_ag_kiris(x, y, x + r.uniform(-800, 800), y))
+        else:
+            adaylar.append(_ag_kiris(x, y, x, y + r.uniform(-800, 800)))
+    assert kolon_kiris_agi(adaylar, dikey, tol) == _ag_tanimi(adaylar, dikey, tol)
