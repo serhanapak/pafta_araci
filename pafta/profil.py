@@ -2009,7 +2009,8 @@ def _beam_polygon_links(polygon, beam_candidates):
 
 
 def _record_source_ring(doc, item):
-    direct = item.get("geometri_noktalari") or item.get("koseler") or []
+    direct = (item.get("geometri_noktalari") or item.get("koseler")
+              or item.get("source_contour_wcs_raw") or [])
     if len(direct) >= 3:
         return [(float(point[0]), float(point[1])) for point in direct]
     handles = list(item.get("kaynak_handleleri") or ())

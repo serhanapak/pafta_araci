@@ -195,3 +195,41 @@ yerel sayısal pay ve sıra bağımsızlığı deneyi. 2.376 sentetik gösterimd
 passed, 3 xfailed. Tam pakette görülen iki hata için sonlu uç kontrolü
 eklendi. Tam paket tekrar edilmedi, uzun gerçek koşu isteğe göre durduruldu.
 Sınırlar ve performans için teknik denetimde Astra K1 bölümüne bak.
+
+### Yerel deney — astra/perde-matematik (2026-12-12)
+
+Başlangıç `682f08a65aec161e572022464a65290b19a9726e`. Astra S2 tek 25 × 250 cm
+perdede yeniden üretildi. Kapalı LWPOLYLINE tek aday, açık bayraklı ve ilk
+köşesine dönen LWPOLYLINE belirsiz, kapalı 2B POLYLINE kayıp, dört LINE
+dört belirsiz kenar. `7d46a07` arşivinde yalnız iki INSERT konum/ilişki
+testi ve model uzayı kontrolü geçti. Yarım dallar birleştirilmedi.
+
+Önceki hedefli paket 612 geçti, 19 xfail. P050, P054, P056 eski motor
+kayıtları alındı (etiket kalibrasyonu, 62 LINE_PAIR ve iki tek LINE).
+Üç dosyanın SHA-256 değeri okuma öncesi ve sonrasında aynı.
+
+İlk düzeltme sonrası yedi gösterim × 26 sentetik durumun tamamında
+merkez, boyut, oran, alan, sınıf, eksen, kaynaklar ve rapor konturu
+analitik referansla uyuştu (önce 13/182). Astra'nın beş hatası ve iki
+kontrolü doğrudan geçti. Bu aşama gerçek pafta doğruluğu göstermez.
+
+720 mevcut blok çiziminde 163 çizimin 326 sonucu kaynaklarıyla doğrulandı
+ve altın kayıtta güncellendi. Tek perde modunda 1.336 LINE → 334 çevrim,
+189 doğrulanan 2B POLYLINE, bir eğik belirsiz sınır. Ortak katman modu aynı.
+
+P050, P054 ve P056 eski/yeni karşılaştırmasında 64 perde motoru kaydının,
+226 dikey kaydın seçili alanlarının ve 18 ortak adayın tamamı eşit. Üç
+kaynak SHA-256 her iki koşuda korundu. Bu paftalarda açık yüzler vardı.
+
+**Son gözlem (2026-12-12).** Aynı hedefli modüller 612 geçti / 19 xfail →
+617 geçti / 14 xfail. Ek yedi kontrol eskide 6 başarısız, 1 geçti,
+deneyde 7 geçti. Hedefli toplam 624 geçti / 14 xfail. Standart paket
+4.222 geçti, 18 xfail, 4 gerçek test seçilmedi, 1 donanım hatası. Korumalı
+ortamda bellek boyutu başlangıçta da okunamadı. Aynı tek test sistem
+erişimiyle geçti. Tam paket tekrar edilmedi. 24 LINE sıralaması ve açık
+uç, ayrı katman/kot/yerleşim, yinelenen kenar kontrolleri geçti.
+Analitik 182 durumda en büyük kenar sapması 2,33 × 10⁻⁹ cm. Gerçek paftalar
+yeni kapalı çevrimlerin doğruluğunu kanıtlamaz. Özel veriler bu depoya
+eklenmedi. Proje sahibinin son yönlendirmesiyle yalnızca gözlemler
+kaydedildi. Yerel değişiklikler commit edilmedi, yayın veya birleşme yok.
+Ayrıntılı kayıt masaüstündeki SCA-Gece-Perde/RAPOR.md dosyasındadır.
