@@ -1,0 +1,27 @@
+name: IndexNow (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout published site from gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Submit the current 37-URL sitemap to IndexNow
+        working-directory: site
+        env:
+          INDEXNOW_KEY: b4a98b89-96fb-433c-951c-1eafc5bd2beb
+          INDEXNOW_KEY_LOCATION: https://serhanapak.github.io/pafta_araci/b4a98b89-96fb-433c-951c-1eafc5bd2beb.txt
+          INDEXNOW_HOST: serhanapak.github.io
+          INDEXNOW_SITE_PREFIX: https://serhanapak.github.io/pafta_araci/
+          INDEXNOW_INITIAL: 'true'
+        run: python3 .github/scripts/indexnow.py 0 manual
