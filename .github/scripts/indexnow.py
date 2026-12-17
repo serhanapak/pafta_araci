@@ -29,6 +29,8 @@ def previous_urls(before):
         return set()
 
 before, after = sys.argv[1:3]
+if os.environ.get("INDEXNOW_INITIAL") == "true":
+    before = "0"
 old, new = previous_urls(before), current_urls()
 changed_files = subprocess.check_output(
     ["git", "diff", "--name-only", before, after], text=True

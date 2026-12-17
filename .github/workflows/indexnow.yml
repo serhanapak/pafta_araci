@@ -27,4 +27,5 @@ jobs:
           INDEXNOW_KEY_LOCATION: https://serhanapak.github.io/pafta_araci/b4a98b89-96fb-433c-951c-1eafc5bd2beb.txt
           INDEXNOW_HOST: serhanapak.github.io
           INDEXNOW_SITE_PREFIX: https://serhanapak.github.io/pafta_araci/
+          INDEXNOW_INITIAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: python3 .github/scripts/indexnow.py "$GITHUB_EVENT_BEFORE" "$GITHUB_SHA"
