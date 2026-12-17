@@ -1,0 +1,30 @@
+name: IndexNow
+
+on:
+  push:
+    branches: [gh-pages]
+    paths:
+      - '**.html'
+      - 'sitemap.xml'
+      - 'robots.txt'
+      - '**.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Notify IndexNow about changed sitemap URLs
+        env:
+          INDEXNOW_KEY: b4a98b89-96fb-433c-951c-1eafc5bd2beb
+          INDEXNOW_KEY_LOCATION: https://serhanapak.github.io/pafta_araci/b4a98b89-96fb-433c-951c-1eafc5bd2beb.txt
+          INDEXNOW_HOST: serhanapak.github.io
+          INDEXNOW_SITE_PREFIX: https://serhanapak.github.io/pafta_araci/
+        run: python3 .github/scripts/indexnow.py "$GITHUB_EVENT_BEFORE" "$GITHUB_SHA"
