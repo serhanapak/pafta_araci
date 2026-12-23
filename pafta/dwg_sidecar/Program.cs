@@ -19,7 +19,48 @@ void Notify(object? sender, NotificationEventArgs e)
     if (type.Equals("Error", StringComparison.OrdinalIgnoreCase)
         && message.StartsWith("Could not read DIMSTYLE with handle", StringComparison.Ordinal))
         type = "DegradedStyle";
+    // A LAYOUT object is a sheet's page setup (plot settings, paper size),
+    // not geometry: model space and every block are still read and their
+    // inventories still checked downstream. Seen on a real Sta4CAD export
+    // written by another DWG library (public dataset, docs §90): the whole
+    // drawing was rejected for its two unreadable LAYOUT records. Reported,
+    // never hidden, as a non-blocking degradation.
+    if (type.Equals("Error", StringComparison.OrdinalIgnoreCase)
+        && message.StartsWith("Could not read LAYOUT with handle", StringComparison.Ordinal))
+        type = "DegradedLayout";
     notices.Add(new ReaderNotice(type, message));
+}
+
+// ACadSharp's DXF writer does not write ACAD_TABLE, and the whole conversion
+// stopped on any sheet with a table (two real sheets, public dataset, docs
+// §90). A table is a schedule (annotation), not drawing geometry, and the
+// analysis does not read ACAD_TABLE from a DXF input either: the table is
+// left out of the DXF handed to the analysis and reported, never hidden, as
+// a non-blocking TableNotAnalysed notice with its handle and display block.
+// (Writing it as an INSERT of its display block made the DWG path analyse
+// table cells that the DXF path ignores, and its extra INSERT could mask a
+// dropped INSERT in the type-count check; code review, §90.)
+// The source inventories above are taken before this step: a missing
+// ACAD_TABLE shows as a non-critical type difference in the Python report.
+int TablolariAnalizdenCikar(ACadSharp.CadDocument document)
+{
+    var adet = 0;
+    foreach (var record in document.BlockRecords.ToList())
+    {
+        foreach (var table in record.Entities.OfType<ACadSharp.Entities.TableEntity>().ToList())
+        {
+            var handle = table.Handle;
+            var block = table.Block;
+            var count = block?.Entities.Count ?? 0;
+            record.SortEntitiesTable?.Remove(table);
+            record.Entities.Remove(table);
+            notices.Add(new ReaderNotice("TableNotAnalysed",
+                $"ACAD_TABLE {handle:X} in {record.Name} (display block {block?.Name ?? "none"}, {count} entities) "
+                + "is a table, not drawing geometry; it is left out of the DXF given to the analysis"));
+            adet++;
+        }
+    }
+    return adet;
 }
 
 try
@@ -32,6 +73,10 @@ try
         throw new InvalidOperationException("Input and output paths must differ");
 
     var document = DwgReader.Read(input, Notify);
+    // The source inventory is fixed here, before anything is left out of the
+    // output: the entity count must reconcile with the type counts below, and
+    // both describe the DWG as read, not the DXF that is written.
+    var entityCount = document.Entities.Count;
     var modelspaceTypeCounts = document.Entities
         .GroupBy(entity => entity.ObjectName, StringComparer.OrdinalIgnoreCase)
         .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
@@ -50,7 +95,7 @@ try
     {
         WriteResult(new("reader_error", document.Header.Version.ToString(),
             Convert.ToInt32(document.Header.InsUnits),
-            Convert.ToInt32(document.Header.MeasurementUnits), document.Entities.Count,
+            Convert.ToInt32(document.Header.MeasurementUnits), entityCount,
             document.Layers.Count, document.BlockRecords.Count, notices,
             ModelspaceTypeCounts: modelspaceTypeCounts,
             BlockDefinitionCount: blockDefinitionCount,
@@ -59,6 +104,7 @@ try
     }
 
     Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+    TablolariAnalizdenCikar(document);
     DxfWriter.Write(output, document, false, null, Notify);
     if (notices.Any(IsBlockingNotice))
     {
@@ -66,7 +112,7 @@ try
         catch (IOException) { }
         WriteResult(new("writer_error", document.Header.Version.ToString(),
             Convert.ToInt32(document.Header.InsUnits),
-            Convert.ToInt32(document.Header.MeasurementUnits), document.Entities.Count,
+            Convert.ToInt32(document.Header.MeasurementUnits), entityCount,
             document.Layers.Count, document.BlockRecords.Count, notices,
             "DXF writer produced a blocking notice; partial output was discarded",
             modelspaceTypeCounts,
@@ -79,7 +125,7 @@ try
 
     WriteResult(new("converted", document.Header.Version.ToString(),
         Convert.ToInt32(document.Header.InsUnits),
-        Convert.ToInt32(document.Header.MeasurementUnits), document.Entities.Count,
+        Convert.ToInt32(document.Header.MeasurementUnits), entityCount,
         document.Layers.Count, document.BlockRecords.Count, notices,
         ModelspaceTypeCounts: modelspaceTypeCounts,
         BlockDefinitionCount: blockDefinitionCount,
@@ -95,7 +141,9 @@ catch (Exception ex)
 
 static bool IsBlockingNotice(ReaderNotice notice)
 {
-    if (notice.Type.Equals("DegradedStyle", StringComparison.Ordinal))
+    if (notice.Type.Equals("DegradedStyle", StringComparison.Ordinal)
+        || notice.Type.Equals("DegradedLayout", StringComparison.Ordinal)
+        || notice.Type.Equals("TableNotAnalysed", StringComparison.Ordinal))
         return false;
     if (notice.Type.Equals("Error", StringComparison.OrdinalIgnoreCase))
         return true;

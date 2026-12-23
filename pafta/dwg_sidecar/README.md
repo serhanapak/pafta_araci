@@ -39,5 +39,21 @@ conversion; the analyzer does not continue with a partial DXF as if conversion
 had completed cleanly. Dimension-association/style metadata notices are
 reported but do not by themselves discard otherwise readable geometry.
 
+Three narrow exceptions are reported as non-blocking notices (never hidden;
+the conversion is marked `converted_with_warnings` and requires review):
+
+- `DegradedStyle`: an unreadable DIMSTYLE record (annotation styling).
+- `DegradedLayout`: an unreadable LAYOUT record (a sheet's page setup, not
+  geometry). Seen on a real Sta4CAD export written by another DWG library;
+  model space and every block are still read and their per-type inventories
+  still compared by the Python side.
+- `TableNotAnalysed`: ACadSharp's DXF writer cannot write `ACAD_TABLE`, and
+  every sheet with a table used to stop. A table is a schedule (annotation),
+  not drawing geometry, and the analysis ignores `ACAD_TABLE` in a DXF input
+  as well, so the table is left out of the DXF handed to the analysis; the
+  notice gives its handle and display block (`*T...`). The source inventory
+  still lists the table, so the Python report shows it as a non-critical
+  `ACAD_TABLE` difference; every geometry-type loss is still checked.
+
 LibreDWG remains an independent, external conversion option. ODA File
 Converter is not bundled and remains a separate validation tool.

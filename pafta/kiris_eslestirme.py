@@ -85,6 +85,7 @@ class _EslestirmeDurumu:
         "support_endpoint_grid", "support_endpoint_cell", "support_lines_by_handle",
         "support_label_cache", "crossing_width_cache", "parsed_width_labels", "label_index",
         "local_id_cache", "witness_grid_state", "peer_midpoint_grid", "parsed_fragment_labels",
+        "peer_group_cache",
         # pair edges and the endpoint cap index
         "pair_edges", "touching", "contained_section_supported_edges",
         "cap_cell", "cap_grid", "cap_always", "edge_order",
@@ -775,7 +776,26 @@ def _eslestirme_ayri_kiris_etiketi_olan_parcalar(durum, first_index, second_inde
     # separate members even when perpendicular T-joint lines touch only
     # one side. Require a unique companion on both spans; ambiguous CAD
     # layouts remain available for manual review.
+    # Speed only (public dataset, docs §90): a fragment met in many gap
+    # candidates recomputed its peers for every pair; on a real 48k-entity
+    # sheet this check dominated the beam stage. The peers depend only on the
+    # fragment list, the midpoint grid and fixed settings, none of which is
+    # changed while fragments are bridged and merged. The cache holds the
+    # list and the grid themselves and is emptied when either is replaced
+    # (an id() key could meet a new list allocated at a freed list's address).
+    peer_group_cache = durum.peer_group_cache
+    if (peer_group_cache.get("groups") is not groups
+            or peer_group_cache.get("grid") is not peer_midpoint_grid):
+        peer_group_cache.clear()
+        peer_group_cache.update(groups=groups, grid=peer_midpoint_grid, peers={})
+    peers_by_index = peer_group_cache["peers"]
+
     def local_peer_groups(group_index):
+        if group_index not in peers_by_index:
+            peers_by_index[group_index] = tuple(_local_peer_groups(group_index))
+        return list(peers_by_index[group_index])
+
+    def _local_peer_groups(group_index):
         p, q, _ = groups[group_index]
         u, length = _eslestirme_geometry(p, q)
         if u is None:
@@ -2068,6 +2088,7 @@ def _parcalari_ve_ciftleri_bul(cizgiler, handles, ayar, merkezler, analysis_hand
     durum.label_index = {}
 
     durum.local_id_cache = {}
+    durum.peer_group_cache = {}
 
     durum.witness_grid_state = {}
 

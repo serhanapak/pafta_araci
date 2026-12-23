@@ -1398,7 +1398,7 @@ class MainWindow(QMainWindow):
             self._release_drawing_memory()
         self.statusBar().showMessage(_t("Reading CAD drawing…"))
         self._busy_start(_t("Reading CAD drawing…"))
-        self._load_worker = DrawingLoadWorker(file_path, self)
+        self._load_worker = DrawingLoadWorker(file_path, self, design_code=self._design_code)
         self._load_worker.completed.connect(self._drawing_loaded)
         self._load_worker.failed.connect(self._drawing_load_failed)
         self._load_worker.finished.connect(self._drawing_load_finished)

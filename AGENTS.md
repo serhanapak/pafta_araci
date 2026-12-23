@@ -55,7 +55,15 @@ PAFTA_ACADSHARP_READER=$PWD/pafta/dwg_sidecar/bin/Release/net10.0/PaftaDwgReader
 .venv/bin/python temizle.py --dwg-okuyucu acadsharp --etiket-olcegi [--birim cm] [--yonetmelik EN1998-1] girdi.dwg cikti.dxf
 # Arayüz
 .venv/bin/python -c "from gui.app import main; main()"
+# Herkese açık gerçek pafta veri seti (Git dışı pafta_dataset/; GT yok, teknik denetim §90)
+.venv/bin/python -m tools.veri_seti indir --liste pafta_dataset/kaynaklar.json --hedef pafta_dataset --dwg-oku
+.venv/bin/python -m tools.veri_seti dogrula --hedef pafta_dataset
+.venv/bin/python -m tools.veri_seti analiz --hedef pafta_dataset --cikti sonuc.jsonl [--rapor-dizini R] [--sadece KOD…]
+.venv/bin/python -m tools.veri_seti karsilastir eski_sonuc.jsonl sonuc.jsonl
 ```
+Eski/yeni motor karşılaştırmasında iki koşu aynı `tools/veri_seti.py` ile yapılır (rapor özeti normalizasyonu
+koşturucudadır); yalnız motor ağacı ve gerekirse `PAFTA_ACADSHARP_READER` değişir. DWG okuyucusu değişince sahte
+okuyuculu testler yetmez: gerçek bir DWG'yi dönüştürerek dene.
 Testler kullanıcının gerçek ayarlarına asla yazmamalı: `SCA_AYAR_DOSYASI` geçici dosyaya. Arayüz testleri
 `QT_QPA_PLATFORM=offscreen` ve `SCA_DIL=en`. Motor dili testlerde `SCA_MOTOR_DILI=tr` (conftest).
 
