@@ -108,3 +108,30 @@ def test_cancelled_collection_returns_nothing(tmp_path):
     _drawing(src)
     build = _collect_display(ezdxf.readfile(src), cancelled=lambda: True)
     assert build.cancelled and not build.records and not build.texts
+
+
+def test_plan_bolgesi_onerisi_secili_yonetmelik_profilini_kullanir(monkeypatch):
+    """The load-time plan suggestion reads layers with the selected design code.
+
+    A layer vocabulary that exists only under EN 1998-1 (Tekla Structural
+    Designer's COLN) must reach the suggestion the same way it reaches the engine.
+    """
+    import ezdxf
+    from pafta import katman as katman_mod
+    from gui import yukleme
+
+    doc = ezdxf.new("R2010")
+    doc.layers.add("S-_COLN----_E")
+    gorulen = []
+
+    def sahte_bul(belge, kolonlar):
+        gorulen.append(list(kolonlar))
+        return []
+
+    monkeypatch.setattr("pafta.plan_bolge.plan_bolgelerini_bul", sahte_bul)
+    doc.modelspace().add_lwpolyline([(0, 0), (400, 0), (400, 400), (0, 400)], close=True,
+                                    dxfattribs={"layer": "S-_COLN----_E"})
+    yukleme._find_plan_regions(doc, None)
+    yukleme._find_plan_regions(doc, "EN1998-1")
+    assert gorulen == [[], ["S-_COLN----_E"]]
+    assert katman_mod._avrupa_profili() is False  # the profile does not leak out of the call

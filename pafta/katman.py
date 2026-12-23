@@ -61,6 +61,77 @@ def _avrupa_profili():
     return yonetmelik.aktif().kod == "EN1998-1"
 
 
+# EN 1998-1 profile only (public dataset, docs/teknik_denetim_20261206.md
+# §90): "WALL" names any wall. On seven downloaded international sheets the
+# layers chosen as structural-wall layers included architectural, masonry or
+# partition walls (A-WALL, AR-wall, I-WALL, L-SITE-WALL, Brick Wall, BLOCK
+# WALL, parapet wall), and on one of them the structural "S-Walls" layer was
+# not chosen (plural). Under EN 1998-1 such a wall layer is not taken
+# automatically (it is reported, the user can still select it). The plural
+# WALLS is taken only when the name itself says structural (S- designator or
+# a structural word): a bare WALLS layer on a real sheet held architectural
+# walls and only added uncertain items. Gated so that Turkish results cannot change.
+AB_PERDE_COGUL = ("WALLS",)
+# EN 1998-1 profile only: Tekla Structural Designer exports name layers
+# S-_COLN----_E (column outlines), S-_ANOTGRID_E (grid lines); the tokens
+# COLN and ANOTGRID were not recognised, so a real TSD general arrangement
+# had no column or grid layer (public dataset, §90).
+AB_TAM_ESLESME = {"KOLON": ("COLN", "COLNS"), "AKS": ("ANOTGRID",)}
+YAPISAL_DUVAR_ANAHTARLARI = {"SHEAR", "SHEARWALL", "SHEARWALLS", "STRUCTURAL", "STRUCT", "STR", "RC",
+                             "CONCRETE", "CONC", "BEARING", "LOADBEARING"}
+# Material and role words that always mean a non-RC or non-structural wall.
+MIMARI_DUVAR_ANAHTARLARI = {
+    "BRICK", "BRICKS", "MASONRY", "CMU", "PARTITION", "PARTITIONS", "PARAPET", "PARAPETS",
+    "PARAPHET", "CURTAIN", "GLASS", "GLAZING", "GYPSUM", "DRYWALL", "STUD", "STUDS",
+    "CLADDING", "PLASTER", "FURRING",
+}
+# Words with a second meaning: BLOCK is also a building block ("SHEAR WALL
+# BLOCK A"), LINING also an RC lining wall, FINISH a finished level. They
+# count only when the name has no structural word of its own.
+MIMARI_DUVAR_IKI_ANLAMLI = {"BLOCK", "BLOCKS", "LINING", "FINISH", "FINISHES"}
+# Discipline designators that mean "not the structural engineer's wall":
+# US National CAD Standard A- architectural, I- interiors, L- landscape
+# (A-WALL, I-WALL, L-SITE-WALL; two-letter codes such as AD-, AR- too); A- is
+# also the architect in the Swedish SB11 naming. Other letters are left alone
+# on purpose: K- is "konstruktion" (structural) in SB11 (K-BETONGVÄGG), S- is
+# structural in NCS. The designator is read on the name after an
+# external-reference prefix (ARCH|A-WALL, PLAN$0$S-WALL).
+_DISIPLIN_ONEKI = re.compile(r"^([A-Z])[A-Z]?[-_][A-Z]")
+MIMARI_DISIPLINLER = {"A", "I", "L"}
+
+
+def _disiplin_harfi(ad):
+    """First letter of a one- or two-letter discipline designator, read after any xref prefix."""
+    kok = normalize(ad).strip().rsplit("|", 1)[-1]
+    kok = re.split(r"\$\d+\$", kok)[-1].strip()
+    eslesme = _DISIPLIN_ONEKI.match(kok)
+    return eslesme.group(1) if eslesme else None
+
+
+def _yapisal_duvar_adi(ad, tokens):
+    """The layer name itself says structural: S- designator or a structural word."""
+    return bool(_disiplin_harfi(ad) == "S" or set(tokens) & YAPISAL_DUVAR_ANAHTARLARI)
+
+
+def _mimari_duvar_baglami(ad, tokens):
+    """Tokens saying a wall layer is architectural/masonry/partition (EN profile only).
+
+    Material words decide on their own (S-WALL-MASONRY is a masonry wall).
+    A two-meaning word or an A-/I-/L- designator decides only when the name
+    has no structural word of its own (L-SHAPED SHEAR WALL, SHEAR WALL BLOCK A).
+    """
+    if not _avrupa_profili():
+        return set()
+    tokens = set(tokens)
+    isaret = tokens & MIMARI_DUVAR_ANAHTARLARI
+    if not _yapisal_duvar_adi(ad, tokens):
+        isaret |= tokens & MIMARI_DUVAR_IKI_ANLAMLI
+        harf = _disiplin_harfi(ad)
+        if harf in MIMARI_DISIPLINLER:
+            isaret.add(f"{harf}-")
+    return isaret
+
+
 TAM_ESLESME = {
     "KOLON": ("COL", "COLS"),
     "AKS": ("OSI",),
@@ -184,9 +255,15 @@ def _siniflandir(ad):
                 bulunan.append(kategori)
                 break
 
+    if _avrupa_profili():
+        for kategori, tamlar in AB_TAM_ESLESME.items():
+            if kategori not in bulunan and any(p in tamlar for p in parcalar):
+                bulunan.append(kategori)
+
     if "PERDE" not in bulunan and "EKSEN" not in parcalar and _avrupa_profili():
         duvar, beton = AB_PERDE_BILESIK
         if (any(p in AB_PERDE_ESLESMELERI for p in parcalar)
+                or (any(p in AB_PERDE_COGUL for p in parcalar) and _yapisal_duvar_adi(ad, parcalar))
                 or (any(p in duvar for p in parcalar) and any(p in beton for p in parcalar))):
             bulunan.append("PERDE")
 
@@ -206,6 +283,10 @@ def _katman_baglam(ad, kategoriler):
                        if token.startswith(("DET", "DETAIL", "SECCION", "SECTION", "ELEVACION", "ELEVATION", "CORTE")))
     if structural and view_tokens:
         return "GORUNUS", sorted(view_tokens)
+    if "PERDE" in kategoriler:
+        mimari = _mimari_duvar_baglami(ad, tokens)
+        if mimari:
+            return "MIMARI", sorted(mimari)
     if "KIRIS" in kategoriler and tokens & KIRIS_GRAFIK_EKLERI:
         return "GRAFIK", sorted(tokens & KIRIS_GRAFIK_EKLERI)
     if "KOLON" in kategoriler and tokens & KOLON_GRAFIK_EKLERI:

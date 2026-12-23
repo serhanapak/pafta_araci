@@ -3850,3 +3850,94 @@ verilmez. Kapalı kirişlerin boyu yerel eksenlerinde ölçülür.
   Bu ilk karşılaştırmalar sonlu uç kontrolünden önce yapıldı.
 - İzole eşleştirme ölçümü iki sentetik grupta yaklaşık %13 ve %23 yavaşladı.
   Tam doğrulama ve belirsiz eşleştirme tercihlerinin incelemesi açık.
+
+## §90 İnternetten toplanan gerçek statik pafta veri seti ve buna göre yapılan geliştirmeler (2026-12-20 – 2026-12-21)
+
+Bağlam: geliştiricinin talebi: internetten gerçek DWG/DXF/IFC statik paftaları bul, doğrula, indir; sentetik veri üretme; sonra bu verilere göre aracı geliştir; **push yapma** (gönderimi geliştirici yapacak). Çalışma bir bulut oturumunda yapıldı (Linux x86_64, Python 3.13.18, ezdxf 1.4.5; ACadSharp okuyucusu Ubuntu arşivindeki .NET 10.0.116 ile `linux-x64` için derlendi). Taban: `main` ucu `68466a9` (§89 işleri bunun atası). Değişiklikler commit edilmedi; oturum dalı `claude/determined-tesla-251rnv` uzakta `68466a9`'da duruyor. Bu bölüm yalnız kod (TR-…, INT-…, IFC-…) kullanır; kaynak adresleri ve lisans notları Git dışındaki `pafta_dataset/manifest.json` ile `pafta_dataset/RAPOR.md` içindedir.
+
+**Kanıt düzeyi:** veri setindeki hiçbir dosyanın elle doğrulanmış GT'si yoktur. Aşağıdaki her sayı düzey 2'dir (gerçek pafta tutarlılığı: değişikliğin etkisi ve kararlılığı); doğruluk değildir.
+
+### 90.1 Veri seti
+
+- `pafta_dataset/` (yeni `.gitignore` satırı; ayrıca `*.ifc`, `*.ifczip`, `*.ifcxml`). 77 dosya, 203 MB: TR 16, uluslararası 42, IFC 19. Biçim: DWG 41, DXF 17, IFC 19. Analize giren çizim: 58 (41 DWG + 17 DXF).
+- TR: Sta4CAD v12 DWG çıktıları (kalıp planı, kolon aplikasyonu, temel aplikasyonu, tünel kalıp, güçlendirme, mantar döşeme; ayrıca plan olmayan kiriş/nervür açılımları ve perde detayı), bir ruhsat projesinden kırpılmış beş DXF (KM/VM önekli Türkçe katmanlar, 1/100) ve güncel bir Sta4CAD sürümünün başka bir DWG kitaplığıyla yazdığı deneme modeli (gerçek yapı değil; yalnız okuyucu biçimi için tutuldu, raporda işaretli).
+- Uluslararası: ABD Revit ihraçları (gerçekten inç birimli), Hindistan (R14 DXF), Mısır, Nijerya, Bangladeş, Kazakistan (Rusça), İspanya, Fransa (LibreCAD), Çin (makale veri eki), Tekla Structural Designer; kat/çatı kalıbı (framing/GA), temel, kolon yerleşimi ve detay paftaları.
+- IFC: Revit 2011–2025, Tekla 16.1–2022, ArchiCAD 18 ve iki Japon/Çin aracı; IFC2X3 ve IFC4; biri uluslararası DWG paftalarıyla aynı projenin yapısal modeli.
+- Toplama: altı bağımsız arama ajanı (GitHub kod/depo araması, web araması, IFC depoları, veri kümeleri) 104 tekil aday buldu; yedi doğrulama ajanı her adayı indirip sihirli bayt, katman, varlık sayısı ve README/LİSANS ile çürütmeye çalıştı. ezdxf/ezdwg imzalı ya da betikle üretildiği kodundan görülen adaylar alınmadı (talebin "sentetik yok" şartı). Doğrulamadan sonra yedi dosya çıkarıldı: kullanıcı yükleme klasöründe, aynı ağaçta kişisel belgeler bulunan bir web uygulaması çizimi (gizlilik; yerel kopyalar silindi), plan olmayan bir istinat detayı, ahşap çatı planı, iki test fikstürü, oyuncak bir IFC ve kaynağı belirsiz bir IFC.
+- Her dosya SHA-256 ile sabitlendi. `kaynaklar.json`'dan boş klasöre yeniden indirme: 77/77 dosyanın SHA-256'sı aynı. Bu oturumun ağı yalnız izinli adreslere çıkabildi (GitHub ve paket depoları); IFC depoları ve CAD paylaşım siteleri bu yüzden denenemedi, `RAPOR.md` bunları ayrı listeler.
+
+### 90.2 Yeni araç `tools/veri_seti.py`
+
+Komutlar: `indir`, `denetle`, `dogrula`, `yenile`, `cikar`, `analiz`, `karsilastir`, `rapor` (`python -m tools.veri_seti <komut>`). İndirilen her dosya güvenilmez sayılır:
+
+- **İndirme:** yalnız https (yönlendirme de https olmak zorunda; https'ten http'ye inen yanıt reddedilir), boyut sınırı (400 MB), Content-Length eksik gelirse yeniden deneme ve red (CPython `read(amt)` erken bitişte hata vermez), SHA-256 denetimi. Bir kaynak önce çalışma klasöründe işlenir ve ancak tamamı başarılıysa yerleştirilir (eski dosyalar yedeklenip hata hâlinde geri konur); bir kaynaktaki herhangi bir istisna yalnız o kaynağı başarısız yapar, sonraki kaynaklar işlenir ve manifest yazılır.
+- **Arşiv:** üye yolu yalnız adından denetlenir, dosya sistemine dokunulmaz (Windows'ta UNC adını çözmek o sunucuya bağlanmak demektir): mutlak yol, `//sunucu`, `\\sunucu`, sürücü harfi, `:` ve `..` reddedilir; ters bölüyle biten ya da MS-DOS dizin bitli girdiler dizin sayılır; sembolik bağlantı atlanır; büyük/küçük harf duyarsız aynı ada ikinci üye yazılmaz; açılmış boyut (4 GiB) ve öğe sayısı (20.000) sınırlı; şifreli/desteklenmeyen üye kaynak hatasıdır. RAR/7z yalnız `bsdtar` ile: önce listelenip yollar ve bildirilen boyutlar denetlenir, açma sırasında klasör boyutu izlenir ve sınır aşılınca süreç durdurulur (incelemenin 43.851 baytlık 300 MB'lık 7z bombası diske tek bayt yazılmadan reddedildi). Üye sırası POSIX yol dizgisine göredir (Windows'ta da aynı kod).
+- **Biçim tanıma:** baytlardan; ASCII DXF satır satır (düzenli ifade geri izlemesi yok; incelemede 105 baytlık bir girdi eski ifadeyi 11 s kilitliyordu), BOM'lu DXF ayrıca işaretlenir (motor BOM'lu DXF'i okumaz), `ISO-10303-21` dosyası ancak `FILE_SCHEMA` IFC ise IFC'dir, değilse `step`.
+- **Envanter:** DXF başlık değerleri, yalnız yapısal desene uyan katman adları (xref ve `$0$`, `$1$`… bind önekleri atılarak; A-/I- disiplin önekli mimari katmanlar ve AKSESUAR gibi sözcük içi eşleşmeler sayılmaz), varlık ve yazı türü sayıları. Kişi adı, kurum, antet yazısı, `$LASTSAVEDBY` ve IFC `FILE_NAME` ad/yazar/kurum/onay alanları kopyalanmaz; `FILE_NAME` tam yedi alana ayrışmazsa hiç okunmaz; çözülemeyen baytlı katman adları kaçış dizisiyle yazılır.
+- **Türk eleman etiketi ipucu:** S/SB/SZ, K/KB/KZ, P/PB/PZ + kesit (`K301 (25/50)`). Mimari paftalarda yalın K ve P doğrama işaretidir (`K1 90/210` kapı, `P1 120/150` pencere): yalın K'de ikinci değer ≥ 200, yalın P'de birinci değer > 60 ya da ikinci < 100 sayılmaz; kat/bodrum harfli işaretler (KZ, PB…) hep sayılır. Örnekler veri setindeki gerçek yazılardır (Sta4CAD `K301  (25/50)`, ruhsat projesi `KZ0003  (120/50)`, `PB0900 (40/95)`).
+- **Analiz (`analiz`):** her çizim ayrı süreçte ve ayrı süreç grubunda, kendi geçici klasörüyle; zaman aşımında bütün grup (DWG okuyucusu dahil) durdurulur. Masaüstü akışı: `temizle` + `aks_uret`. Üç yol: otomatik; birim durmasında etiket ölçeği önerisinin kabulü; manifestteki `$INSUNITS` mm/cm/m ise başlık biriminin kullanıcı seçimi gibi zorlanması. Uluslararası klasör EN 1998-1 profiliyle, TR klasörü TBDY 2018 ile. Kaynak SHA-256 önce/sonra; kaynak değişirse çıkış kodu 1. Motorun okuyamadığı DXF `DXF_OKUNAMADI`, çökme `COKME`. Tam rapor özeti: yol ve geçici klasörler yer tutucuya, DWG çıktısının bayt sayısı (`output_bytes`, üretilen DXF kendi kayıt zamanını taşır; aynı DWG'nin iki analizinde 498.119 / 498.117) `<degisken>`'e çevrilip SHA-256 alınır. `--rapor-dizini` normalize raporları yazar ve aynı çizimin eski raporlarını siler.
+- **Karşılaştırma (`karsilastir`):** durum, neden kodu (`Tür [KOD]`), kaynak değişimi, yol yol sayımlar, katmanlar, kiriş katmanı önerisi, küme önerisi, etiket ölçeği ve tam rapor özeti.
+- Testler `testler/test_veri_seti.py` (120; ağ kullanmaz, `file://` ve sahte yanıt nesneleri).
+
+### 90.3 Bağımsız inceleme
+
+Dört inceleme ajanı (araç güvenliği, araç doğruluğu, katman kuralı, DWG köprüsü ve testler) 28 bulgu verdi; dört doğrulama ajanı her bulguyu incelenen sürümün kopyasında yeniden üretip çürütmeye çalıştı: **28'i de doğrulandı**, hiçbiri çürütülmedi. Hepsi düzeltildi ve her biri için test yazıldı (§90.2'deki güvenlik maddelerinin çoğu bu bulgulardır). Önemlileri: RAR/7z sıkıştırma bombası, DXF tanıma ifadesinde üstel geri izleme, UNC adının çözülmesi, https'ten http'ye yönlendirme, eksik gövdenin tam sayılması, tek bozuk kaynağın bütün indirmeyi düşürmesi, `yenile`nin DWG envanterini silmesi, `karsilastir`ın kaynak değişimini ve neden farkını görmemesi, zaman aşımında DWG okuyucusunun öksüz kalması, tablo köprüsünün tür-adet denetimini zayıflatması (§90.4 1b), EN kuralının iki harfli ve xref önekli mimari adları kaçırması, arayüzün plan önerisinin profil dışı kalması ve iki testin hiçbir şeyi sınamaması (Windows yolunu JSON metninde aramak; Program.cs yerine sabit dizgi sınamak).
+
+Ayrıca kendi kontrollerimde iki hata buldum: (a) tablo köprüsünün ikinci sürümü varlık sayısını tablolar çıkarıldıktan **sonra** yazıyordu; Python tarafı tür sayılarıyla tutmadığı için tablo içeren her DWG'yi reddetti. Sahte okuyuculu testler bunu göremez; gerçek dönüşümle yakalandı, kaynak metni sınayan test eklendi. (b) Kapı/pencere işaretlerini dışlamak için etiket ipucundan yalın K/P'yi çıkarmıştım; Sta4CAD kiriş etiketleri (`K301 (25/50)`) de gitti (TR-004 30 → 0). Sayısal ayırt ediciyle geri alındı (§90.2).
+
+### 90.4 Değişiklikler (motor, köprü, arayüz)
+
+1. **DWG köprüsü (`pafta/dwg_sidecar/Program.cs`).** (a) `Could not read LAYOUT with handle` artık engellemeyen `DegradedLayout` bildirimidir: LAYOUT bir sayfanın çizdirme ayarıdır, geometri değildir; DIMSTYLE emsali gibi raporda görünür ve inceleme ister; model uzayı ve blokların tür envanteri Python tarafında yine karşılaştırılır (geometri kaybı yine reddedilir; test). Etkisi: güncel Sta4CAD'in başka bir kitaplıkla yazdığı DWG (TR-001) açılıyor. (b) ACadSharp'ın DXF yazıcısı `ACAD_TABLE` yazamadığı için tablo içeren her DWG reddediliyordu (INT-027, INT-034). Motor DXF girdisinde `ACAD_TABLE`'ı hiç okumaz; tablo artık analize verilen DXF'e yazılmaz ve handle'ı, görüntü bloğu ve öğe sayısıyla engellemeyen `TableNotAnalysed` bildirimi olarak raporlanır (Python raporunda `warning_counts`/`warning_samples`); kaynak envanteri tablo çıkarılmadan önce sabitlenir, kayıp yalnız kritik olmayan `ACAD_TABLE` tür farkı olarak görünür. İlk deneme (tabloyu görüntü bloğunun `INSERT`'i olarak yazmak) inceleme sonucu bırakıldı: fazladan `INSERT` yazıcının düşürdüğü bir `INSERT`'i tür-adet denetiminde gizleyebiliyordu, DWG yolu DXF yolunun okumadığı tablo hücrelerini analiz ediyordu ve yeni `INSERT` kaynakta olmayan bir handle alıyordu. Testler `testler/test_dwg_okuyucu.py` (+6), README güncellendi.
+2. **Katman sözlüğü, yalnız EN 1998-1 profilinde (`pafta/katman.py`).** TBDY 2018 (varsayılan) sonucu değişmez: kurallar `_avrupa_profili()` kapılıdır; testler TBDY'de eski kararları sabitler. (a) PERDE sınıfına düşen ve adında yığma/mimari/bölme malzeme sözcüğü (BRICK, MASONRY, CMU, PARTITION, PARAPET, CURTAIN, GLASS, GYPSUM, DRYWALL, STUD, CLADDING, PLASTER…) geçen katman otomatik seçilmez; iki anlamlı sözcükler (BLOCK, LINING, FINISH) ve A-/I-/L- disiplin öneki (xref `|` ve `$n$` bind önekinden sonra, iki harfli belirteçler dahil) yalnız adda yapısal sözcük (SHEAR, STRUCTURAL, RC, CONCRETE, BEARING…) yoksa dışlar. Dışlanan katman `KATMAN_BAGLAMI_BELIRSIZ` (bağlam `MIMARI`) bulgusuyla bildirilir, kullanıcı elle seçebilir. K- (İsveç SB11'de yapı) ve S- önekleri dokunulmaz. (b) Çoğul WALLS yalnız S- öneki ya da yapısal sözcükle PERDE olur; yalın WALLS bir gerçek paftada mimari duvarlardı (ilk sürüm 64 belirsiz eleman ekledi; daraltıldı). (c) Tekla Structural Designer adları: `COLN`/`COLNS` → KOLON, `ANOTGRID` → AKS. Testler `testler/test_katman_mimari_duvar.py` (70).
+3. **Arayüz (`gui/yukleme.py`, `gui/app.py`).** Yükleme sırasındaki plan bölgesi önerisi seçili yönetmelik profilini kullanır (önceden her zaman TBDY 2018'le çalışıyordu; EN profilindeki TSD kolon katmanıyla öneri 0 çıkıyordu). Test `testler/test_gui_yukleme.py` (+1).
+4. **Hız (`pafta/kiris_eslestirme.py`).** `_eslestirme_ayri_kiris_etiketi_olan_parcalar` içindeki yerel eş grubu hesabı önbelleğe alındı. Eşler yalnız parça listesine, orta nokta ızgarasına ve sabit ayarlara bağlıdır; ikisi de köprüleme ve birleştirme boyunca değişmez (liste yerinde değiştirilmez, işlev birleştirmeden sonra çağrılmaz). Önbellek liste ve ızgaranın kendisini tutar, biri değişirse boşaltılır; ilk sürümdeki `id()` anahtarı, serbest kalan bir listenin adresinde kurulan yeni listeyle eşleşebilirdi (bugünkü çağrı düzeninde olmuyordu; son kontrolde sağlamlaştırıldı). Kiriş altın kaydı (bu makinede değişmemiş kodla yazılıp yeni kodla karşılaştırıldı): 3.000 girdi fark 0 (8,01 → 7,17 s), 17 hedefli girdi fark 0, 400 büyük sahne fark 0 (41,7 → 30,8 s); son kodla üçü de yeniden fark 0.
+5. **`.gitignore`**: `/pafta_dataset/`, `*.ifc`, `*.ifczip`, `*.ifcxml`.
+
+### 90.5 Ölçüm: taban ↔ yeni (aynı 58 çizim, aynı koşturucu)
+
+Yöntem: iki koşu da son `tools/veri_seti.py` ile yapıldı (rapor normalizasyonu koşturucudadır); taban için motor ağacı `68466a9` (ayrı çalışma ağacı) ve aynı kaynaktan derlenmiş eski okuyucu (`PAFTA_ACADSHARP_READER`), yeni için çalışma ağacı ve yeni okuyucu. Dört koşu eşzamanlıydı (taban/yeni × 57 çizim / INT-035; 4 çekirdek). Uluslararası klasör EN 1998-1, TR klasörü TBDY 2018 ile. Karşılaştırma: `karsilastir` alanları ve her yolun (otomatik, etiket ölçeği, başlık birimi) tam rapor özeti.
+
+57 çizim (INT-035 hariç):
+
+- 47 çizimde üç yolun da tam rapor özeti aynı. TBDY ile koşan 16 TR paftasının 15'i aynı; farklı olan TR-001 önceden hiç açılmıyordu.
+- Çökme 0 / 0; kaynak SHA-256 değişimi 0 / 0. Durum: taban TAMAM 11, `BIRIM_DURDU` 43, `DWG_OKUNAMADI` 3; yeni TAMAM 12, `BIRIM_DURDU` 45, `DWG_OKUNAMADI` 0. Yenideki duruş nedenleri: inç/feet başlığı 25, belirsiz birim 10, başlık–geometri tutarsız 6, başlık uyuşmuyor 4. Etiket ölçeği yolu TAMAM 10 → 11; başlık birimi yolu TAMAM 12 → 11 (INT-004 artık otomatik yolda TAMAM).
+- Toplam analiz süresi 286,8 → 281,4 s (eşzamanlı koşu, kaba); en yüksek tepe bellek 629,8 → 628,0 MB.
+
+On farkın hepsi (P = perde + perde adayı, B = dikey belirsiz):
+
+| Kod | Kaynağı | Taban | Yeni |
+|---|---|---|---|
+| INT-027, INT-034 | köprü, `TableNotAnalysed` | `DWG_OKUNAMADI` | `BIRIM_DURDU` (inç başlığı; motor inç desteklemez) |
+| TR-001 | köprü, `DegradedLayout` | `DWG_OKUNAMADI` | otomatik `BIRIM_DURDU` (inç başlığı); etiket ölçeği yolu (1/50) TAMAM: K9 P0, kiriş 10/4, aks 3/2 |
+| INT-004 | Tekla `COLN`, `ANOTGRID` | otomatik `BIRIM_DURDU`; başlık mm yolu K0 P6, kiriş 37/4, aks 0/0 | otomatik TAMAM (mm, geometriden): K25 P6, kiriş 37/4, aks 7/7 |
+| INT-001 | perde katmanı `Brick Wall` → `S-Walls` (S- öneki, çoğul) | K58 P87 B171 | K58 P126 B192 (kolon, kiriş, aks aynı) |
+| INT-036 | `balcony and paraphet wall` çıktı | P6 B103 | P5 B65 (başlık mm yolu) |
+| INT-038 | `BRICK WALL`, `PARAPET WALL` çıktı | P7 B227 | P4 B225 (başlık mm yolu) |
+| INT-024 | `A-WALL` çıktı | B202 | B197 (başlık mm yolu) |
+| INT-006 | `BLOCK WALL` çıktı | sayımlar aynı | yalnız rapor özeti farklı |
+| INT-031 | `A-WALL`, `A-WALL-PATT`, `I-WALL`, `L-SITE-WALL` çıktı | sayımlar 0 | yalnız rapor özeti farklı |
+
+Kolon ve kiriş sayısı değişen çizim yok; tek istisna INT-004 (kolon katmanı artık tanınıyor, birim geometriden kanıtlanıyor). Perde ve belirsiz sayısındaki değişim EN profilinde mimari duvar katmanlarının perde katmanı olmaktan çıkmasıdır; bu duvarların taşıyıcı olmadığı yalnız katman adı ve önekiyle söylenebilir, GT ile doğrulanmadı.
+
+INT-035 (48.873 nesne, EN 1998-1): otomatik yol `BIRIM_GEO_TUTARSIZ`'da durur. Yeni kodla başlık mm yolu: K2348 P29 B556, kiriş 4/1703, aks 341/270; perde katmanlarından `AR-wall` (iki harfli mimari belirteç) çıktı. Süre 984 s (dört koşu eşzamanlıyken), tepe bellek 1,71 GB. Değişmemiş kod aynı anda başlatıldı ve 2.600 s'de hâlâ kiriş eşleştirmesinin ilk aşamasındaydı (köprüleme; py-spy yığınının tepesinde bu oturumda önbelleğe alınan `local_peer_groups`); yani bu paftada hızlanma en az 2,6 kattır. Kesin oran ve kiriş sonucunun eski kodla eşitliği bu paftada ölçülmedi; sonucun değişmediği altın kayda ve 47 aynı gerçek paftaya dayanır.
+
+Son kontrol: önbellek sağlamlaştırıldıktan sonra (§90.4 madde 4) yeni motor 58 çizimde yeniden koşturuldu; 57 çizim ve INT-035'in hepsinde `karsilastir` farkı 0, üç yolun rapor özetleri ilk yeni koşuyla aynı (INT-035 1.085 s, daha yoğun yük altında).
+
+### 90.6 Değiştirilmeyen bulgular (sahip kararı ya da ölçüm gerektirir)
+
+1. **İnç/feet birimli gerçek paftalar** (ABD Revit ihraçları): motor yalnız mm/cm/m kabul eder (`BIRIM_BASLIK_DESTEKLENMIYOR`); kullanıcı da inç seçemez (CLI `--birim mm|cm|m`). Altyapı (`OlcekModeli`, kalibrasyon) inç için sabit ölçekle genişletilebilir; birim en hassas alan olduğu için yapılmadı. Ayrıca bazı metrik paftalar varsayılan imperial şablondan inç başlığı taşır.
+2. **TR, "VM Kolon İzi" katmanı (TR-015):** otomatik katman seçiminde başka kattaki kolonların izleri (47 kapalı çizgi) de kolon katmanı sayılıyor; etiket ölçeği yolunda (açık seçim) olmuyor. "İZ/İZİ" sözcüğünü görünüş bağlamına almak TR sonucunu değiştirir: 128 paftada ölçülmeden yapılmadı.
+3. **EN kapılı katman kurallarının TR'ye açılması:** mimari duvar kuralı TBDY profilinde kapalı. Türkçe karşılıkları (tuğla, bims, bölme duvar katmanları) için ayrı sözcük listesi ve özel 128 pafta ölçümü gerekir; yapılmadı.
+4. **Kolon katmanı adı olmayan ya da kolonları 0 katmanında olan paftalar** (INT-026 ve benzerleri): motor ad tahmini yapmaz; kolon bulunmaz. Çince katman adları (柱/梁/轴线) sözlükte yok (kapsam TR + Avrupa).
+5. **PDF'ten içe aktarılmış pafta** (INT-025): katman bilgisi yok, analiz anlamsız; motor doğru biçimde birimde duruyor.
+6. **Aks sayıları:** bazı paftalarda belirgin dengesizlik (TR-017: 54 düşey / 1 yatay, kırpılmış yarım plan); çok çizimli tek modelde aks sayısı yüksek (INT-002). GT olmadan değerlendirilmedi.
+7. **48 bin nesneli pafta (INT-035) süresi:** yeni kodla 984–1.085 s ve 1,71 GB; değişmemiş kod 2.600 s'yi geçti. Kalan sıcak noktalar `_eslestirme_section_supported_fragment_continuation` ve `_eslestirme_t_birlesiminde_sinir_devami` (ikili döngüler); dokunulmadı.
+8. **Köprü bildirim politikası:** `DegradedLayout` ve `TableNotAnalysed` engellemeyen ama inceleme isteyen bildirimlerdir; DIMSTYLE emsaline dayanır. Sahibin onayı istenir.
+
+### 90.7 Testler
+
+Tam paket (bu oturumdaki bütün değişikliklerle, Linux, Python 3.13.18): **4585 passed, 16 skipped, 4 deselected, 6 xfailed** (201,5 s; önbellek sağlamlaştırıldıktan sonra yeniden: aynı sayılar). Python 3.11.18 ile (CI'ın en düşük sürümü, geçici ortam) yeni ve değişen üç test dosyası: 218 passed. Taban `68466a9` aynı makinede: 4388 passed, 16 skipped, 4 deselected, 6 xfailed. Yeni: `test_veri_seti.py` 120, `test_katman_mimari_duvar.py` 70, `test_dwg_okuyucu.py` +6, `test_gui_yukleme.py` +1. CI'da koşmadı (gönderim yok); Windows ve macOS'ta denenmedi.
+
+### 90.8 Gönderim
+
+Commit ve push yapılmadı. Değişen ve yeni dosyalar üçüncü taraf adları (veri setindeki kişi/kurum/proje adları, 79 desen) ve kişisel bilgi için tarandı: üçüncü taraf ad desenlerinde 0 eşleşme; e-posta biçimli 16 eklenen satırın hepsi `@pytest.mark` süsleyicisi; yerel yol ve oturum izi 0. Veri seti, analiz çıktıları ve okuyucu derlemesi Git dışındadır.

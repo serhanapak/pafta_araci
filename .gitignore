@@ -37,6 +37,12 @@ aks_kat.dxf
 # Yerel müşteri çizimleri ve insan inceleme çıktıları depoya eklenmemelidir.
 /test_verileri/
 /dogrulama/
+# İnternetten indirilen üçüncü taraf statik pafta veri seti (tools/veri_seti.py);
+# kendi lisanslarıyla, kişi/kurum adı taşıyabilir: depoya girmez.
+/pafta_dataset/
+*.ifc
+*.ifczip
+*.ifcxml
 /yerel_veri/
 /yerel_cikti/
 /ciktilar/

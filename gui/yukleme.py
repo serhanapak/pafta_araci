@@ -96,13 +96,20 @@ class _TemporaryOwnerBundle:
             owner.cleanup()
 
 
-def _find_plan_regions(doc) -> list:
-    """Titled floor plans in a multi-drawing file; a suggestion list only."""
+def _find_plan_regions(doc, design_code: str | None = None) -> list:
+    """Titled floor plans in a multi-drawing file; a suggestion list only.
+
+    Layer names are read with the design-code profile selected for the
+    analysis: some layer vocabularies are profile-specific (pafta/katman.py),
+    and the suggestion must find the same column layers as the engine.
+    """
     try:
+        from pafta import yonetmelik
         from pafta.katman import katman_tani
         from pafta.plan_bolge import plan_bolgelerini_bul
-        columns = katman_tani(doc, None).katmanlar.get("KOLON") or []
-        return [p for p in plan_bolgelerini_bul(doc, columns) if p.tur == "PLAN"]
+        with yonetmelik.etkin(design_code):
+            columns = katman_tani(doc, None).katmanlar.get("KOLON") or []
+            return [p for p in plan_bolgelerini_bul(doc, columns) if p.tur == "PLAN"]
     except Exception:  # noqa: BLE001 - a hint must never block opening a drawing
         return []
 
@@ -333,9 +340,10 @@ class DrawingLoadWorker(QThread):
     completed = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, file_path: str, parent=None):
+    def __init__(self, file_path: str, parent=None, design_code: str | None = None):
         super().__init__(parent)
         self.file_path = file_path
+        self.design_code = design_code
         self._reader_owner = None
         self._cancel_requested = threading.Event()
         # Process memory added by reading this drawing (any platform).
@@ -395,7 +403,7 @@ class DrawingLoadWorker(QThread):
                 return
             if source_sha256(self.file_path) != source_digest or source_sha256(snapshot_path) != source_digest:
                 raise RuntimeError(_t("Drawing changed while it was being loaded; loaded data was discarded"))
-            plans = _find_plan_regions(doc)
+            plans = _find_plan_regions(doc, self.design_code)
             # Geometry for the view is built here, not on the GUI thread: on a
             # 200k-entity sheet it froze the window for ~3 s.
             display = _collect_display(doc, self._cancel_requested.is_set)

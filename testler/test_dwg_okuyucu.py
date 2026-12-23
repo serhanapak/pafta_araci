@@ -245,6 +245,127 @@ def test_unreadable_dimstyle_is_reported_not_hidden(tmp_path, monkeypatch):
     assert source.read_bytes() == b"unchanged"
 
 
+def test_unreadable_layout_is_reported_not_hidden(tmp_path, monkeypatch):
+    """A real Sta4CAD export written by another DWG library was rejected for
+    two unreadable LAYOUT (page setup) records (public dataset, docs §90).
+
+    The sidecar reports them as non-blocking DegradedLayout notices; model
+    space is still inventoried and compared, and review is required.
+    """
+    source = tmp_path / "sta4cad_export.dwg"
+    source.write_bytes(b"unchanged")
+    notices = [{"type": "DegradedLayout", "message": "Could not read LAYOUT with handle: 30"},
+               {"type": "DegradedLayout", "message": "Could not read LAYOUT with handle: 34"}]
+    _mock_acadsharp_conversion(monkeypatch, ["LINE"], {"LINE": 1}, notices=notices)
+    owner, output, report = dwg_mod.acadsharp_dxf_hazirla(source)
+    assert report["status"] == "converted_with_warnings"
+    assert report["requires_review"] is True
+    assert report["warning_counts"] == {"DegradedLayout": 2}
+    owner.cleanup()
+    assert source.read_bytes() == b"unchanged"
+
+
+def test_degraded_layout_does_not_hide_a_geometry_loss(tmp_path, monkeypatch):
+    source = tmp_path / "sta4cad_export.dwg"
+    source.write_bytes(b"unchanged")
+    _mock_acadsharp_conversion(monkeypatch, [], {"LINE": 1},
+                               notices=[{"type": "DegradedLayout", "message": "Could not read LAYOUT with handle: 30"}])
+    with pytest.raises(DwgDonusumHatasi, match="modelspace geometrik nesne türü sayısı azaldı"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+def _mock_table_conversion(monkeypatch, output_inserts, source_inserts):
+    monkeypatch.setattr(dwg_mod, "_acadsharp_command", lambda: ["reader-test-double"])
+
+    def run(command, **kwargs):
+        doc = ezdxf.new()
+        doc.header["$INSUNITS"] = 0
+        doc.header["$MEASUREMENT"] = 0
+        doc.blocks.new("*T2").add_line((0, 0), (10, 0))  # the table's display block stays, unreferenced
+        doc.blocks.new("DETAY").add_line((0, 0), (5, 5))
+        doc.modelspace().add_line((0, 0), (1, 1))
+        for i in range(output_inserts):
+            doc.modelspace().add_blockref("DETAY", (i * 10, 0))
+        doc.saveas(command[-1])
+        payload = {
+            "status": "converted", "insunits": 0, "measurement": 0, "protocolVersion": 1,
+            "notices": [{"type": "TableNotAnalysed",
+                         "message": "ACAD_TABLE 1985 in *Model_Space (display block *T2, 1 entities) is a table, "
+                                    "not drawing geometry; it is left out of the DXF given to the analysis"}],
+            "entityCount": 2 + source_inserts,
+            "modelspaceTypeCounts": {"LINE": 1, "ACAD_TABLE": 1, **({"INSERT": source_inserts} if source_inserts else {})},
+            "blockDefinitionCount": 2, "blockEntityTypeCounts": {"LINE": 2},
+        }
+        return subprocess.CompletedProcess(command, 0, json.dumps(payload), "")
+
+    monkeypatch.setattr(dwg_mod.subprocess, "run", run)
+
+
+def test_table_left_out_of_analysis_is_reported(tmp_path, monkeypatch):
+    """ACAD_TABLE is left out of the analysed DXF (the DXF path ignores tables too).
+
+    The source inventory still lists the table: the report shows a
+    non-critical ACAD_TABLE difference and the notice, and review is required.
+    """
+    source = tmp_path / "with_table.dwg"
+    source.write_bytes(b"unchanged")
+    _mock_table_conversion(monkeypatch, output_inserts=1, source_inserts=1)
+    owner, output, report = dwg_mod.acadsharp_dxf_hazirla(source)
+    assert report["status"] == "converted_with_warnings"
+    assert report["requires_review"] is True
+    assert report["warning_counts"] == {"TableNotAnalysed": 1}
+    farklar = {d["entity_type"]: d["delta"] for d in report["comparable_entity_type_differences"]}
+    assert farklar == {"ACAD_TABLE": -1}
+    assert report["critical_modelspace_geometry_losses"] == []
+    owner.cleanup()
+    assert source.read_bytes() == b"unchanged"
+
+
+def test_table_notice_does_not_mask_a_dropped_insert(tmp_path, monkeypatch):
+    """A table being left out must not hide another INSERT the writer dropped (code review, §90)."""
+    source = tmp_path / "with_table.dwg"
+    source.write_bytes(b"unchanged")
+    _mock_table_conversion(monkeypatch, output_inserts=1, source_inserts=2)
+    with pytest.raises(DwgDonusumHatasi, match="modelspace geometrik nesne türü sayısı azaldı"):
+        dwg_mod.acadsharp_dxf_hazirla(source)
+    assert source.read_bytes() == b"unchanged"
+
+
+def test_sidecar_source_keeps_the_degradations_narrow():
+    """The bridge downgrades only these exact reader messages and notice types; other errors still block."""
+    kaynak = (Path(dwg_mod.__file__).resolve().parent / "dwg_sidecar" / "Program.cs").read_text(encoding="utf-8")
+    assert 'message.StartsWith("Could not read LAYOUT with handle", StringComparison.Ordinal)' in kaynak
+    assert 'type = "DegradedLayout";' in kaynak
+    assert "OfType<ACadSharp.Entities.TableEntity>()" in kaynak
+    # Only these three notice types are exempted before the message is looked at.
+    muaf = kaynak[kaynak.index("static bool IsBlockingNotice"):]
+    muaf = muaf[:muaf.index("return false;")]
+    import re as _re
+    assert set(_re.findall(r'notice\.Type\.Equals\("([A-Za-z]+)"', muaf)) == {"DegradedStyle", "DegradedLayout",
+                                                                              "TableNotAnalysed"}
+    # The table notice's own text must not contain a word that makes any notice blocking.
+    bildirim = kaynak[kaynak.index('new ReaderNotice("TableNotAnalysed",'):]
+    bildirim = bildirim[:bildirim.index("));")]
+    for kelime in ("UnknownEntity", "Entity not implemented", "Could not read", "Failed to parse"):
+        assert kelime not in bildirim
+
+
+def test_sidecar_reports_the_source_entity_count_taken_before_tables_are_left_out():
+    """entityCount must reconcile with modelspaceTypeCounts, which describe the DWG as read.
+
+    A count read after the tables were removed made every sheet with a table fail the
+    protocol check (two real sheets, docs §90); the mocked tests above cannot see that.
+    """
+    kaynak = (Path(dwg_mod.__file__).resolve().parent / "dwg_sidecar" / "Program.cs").read_text(encoding="utf-8")
+    govde = kaynak[kaynak.index("var document = DwgReader.Read(input, Notify);"):kaynak.index("catch (Exception ex)")]
+    sayim = govde.index("var entityCount = document.Entities.Count;")
+    assert sayim < govde.index("var modelspaceTypeCounts = document.Entities")
+    assert sayim < govde.index("TablolariAnalizdenCikar(document);")
+    assert "document.Entities.Count" not in govde[sayim + len("var entityCount = document.Entities.Count;"):]
+    assert govde.count("Convert.ToInt32(document.Header.MeasurementUnits), entityCount,") == 3
+
+
 @pytest.mark.parametrize('payload', [None, [], {'status': 'converted', 'notices': [None]},
                                      {'status': 'converted', 'notices': 'bad notice'}])
 def test_invalid_reader_json_shape_is_controlled_and_cleaned(tmp_path, monkeypatch, payload):
