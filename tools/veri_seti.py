@@ -1139,7 +1139,18 @@ def rapor_normal_json(rapor, cizim: Path) -> str | None:
     except Exception:  # noqa: BLE001 - a report that cannot be serialised has no digest
         return None
     gecici = tempfile.gettempdir()
-    yollar = tuple(x for x in {str(cizim), str(cizim.parent), gecici} if x)
+    yollar = tuple(
+        x
+        for x in {
+            str(cizim),
+            cizim.as_posix(),
+            str(cizim.parent),
+            cizim.parent.as_posix(),
+            gecici,
+            Path(gecici).as_posix(),
+        }
+        if x
+    )
 
     def _temizle(deger):
         if isinstance(deger, dict):
